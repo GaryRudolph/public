@@ -34,7 +34,7 @@ import shlex
 import sys
 
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
-START = r"(?:^|[;&|(`\n]|\$\()\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|[A-Za-z_]\w*=\S*\s+)*"
+START = r"(?:^|(?P<opener>[;&|(`\n]|\$\())\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|[A-Za-z_]\w*=\S*\s+)*"
 GH_PR_CREATE = re.compile(START + r"gh\s+pr\s+create\b")
 GH_API = re.compile(START + r"gh\s+api\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
@@ -66,8 +66,9 @@ def strip_heredocs(command):
     return "\n".join(out)
 
 
-def command_end(text, start):
-    """Where the command starting at start ends: its first `;`, `&`, `|` or newline outside quotes and `$( )`.
+def command_end(text, start, closer=None):
+    """Where the command starting at start ends: its first `;`, `&`, `|`, newline or comment outside quotes
+    and `$( )`, or the closer of the substitution it runs in (`)` or a backtick).
 
     A separator inside a quoted argument, such as a title with a `;`, doesn't end it, and neither does
     a backslash-newline continuation or the `&` of a redirect (`2>&1`, `&>`).
@@ -88,6 +89,10 @@ def command_end(text, start):
             i += 1
         elif c == ")" and depth:
             depth -= 1
+        elif c == closer and not depth:
+            return i
+        elif c == "#" and (i == start or text[i - 1] in " \t"):
+            return i
         elif c == "&" and ((i > start and text[i - 1] in "<>") or text[i + 1:i + 2] == ">"):
             pass
         elif c in ";&|\n" and not depth:
@@ -96,9 +101,10 @@ def command_end(text, start):
     return len(text)
 
 
-def command_words(text, start):
-    """The words of the command whose arguments start at start."""
-    segment = text[start:command_end(text, start)].replace("\\\n", " ")
+def command_words(text, match):
+    """The words of the command whose arguments start where match ends."""
+    closer = {"(": ")", "$(": ")", "`": "`"}.get(match.group("opener"))
+    segment = text[match.end():command_end(text, match.end(), closer)].replace("\\\n", " ")
     try:
         return shlex.split(segment, comments=False, posix=True)
     except ValueError:
@@ -171,11 +177,11 @@ def decide(event):
         command = tool_input.get("command") or ""
         visible = strip_heredocs(command)
         for m in GH_PR_CREATE.finditer(visible):
-            body = gh_pr_create_body(command_words(visible, m.end()), command, cwd)
+            body = gh_pr_create_body(command_words(visible, m), command, cwd)
             if body is not None:
                 bodies.append(body)
         for m in GH_API.finditer(visible):
-            body = gh_api_body(command_words(visible, m.end()), command, cwd)
+            body = gh_api_body(command_words(visible, m), command, cwd)
             if body is not None:
                 bodies.append(body)
     for body in bodies:

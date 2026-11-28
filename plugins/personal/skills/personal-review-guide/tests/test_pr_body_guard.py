@@ -65,10 +65,18 @@ with tempfile.TemporaryDirectory() as d:
           run(bash("gh pr create --title 'a\nb' --body-file body.md", d)), False)
     check("backslash-newline continuation before --body-file: file still read",
           run(bash("gh pr create --title x \\\n  --body-file body.md", d)), False)
-    check("redirect after --body-file: file still read",
+    check("redirect before --body-file: file still read",
           run(bash("gh pr create -t x 2>&1 --body-file body.md", d)), False)
     check("--body-file in a later command: not this command's",
           run(bash("gh pr create -t x; cat --body-file body.md", d)), True)
+    check("comment with an apostrophe: later lines aren't this command's",
+          run(bash("gh pr create --fill  # don't wait\ncat --body-file body.md", d)), True)
+    check("inside $( ): the ) isn't part of the path",
+          run(bash("url=$(gh pr create -t x -F bad.md)", d)), True)
+    check("inside $( ) with a good file: allowed",
+          run(bash("url=$(gh pr create -t x --body-file body.md); echo $url", d)), False)
+    check("inside backticks: the backtick isn't part of the path",
+          run(bash("echo `gh pr create -t x -F bad.md`", d)), True)
     check("gh api, quoted ; before -F body=@file: file still read",
           run(bash("gh api repos/o/r/pulls -f title='a; b' -F body=@body.md", d)), False)
 check("after cd &&: still seen", run(bash("cd repo && gh pr create --fill")), True)
