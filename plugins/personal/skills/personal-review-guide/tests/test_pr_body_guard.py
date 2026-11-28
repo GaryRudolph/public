@@ -81,6 +81,12 @@ with tempfile.TemporaryDirectory() as d:
           run(bash("gh pr create -t `printf a; printf b` --body-file body.md", d)), False)
     check("...and inside $( ): file still read",
           run(bash("url=$(gh pr create -t `printf a; printf b` --body-file body.md)", d)), False)
+    check("continuation inside a path: joined, as the shell does",
+          run(bash("gh pr create -t x -F bad\\\n.md", d)), True)
+    check("arithmetic $(( )) inside $( ): file still read",
+          run(bash("url=$(gh pr create -t $((1+2)) --body-file body.md)", d)), False)
+    check("comment inside a nested $( ): file still read",
+          run(bash("gh pr create -t $(printf x # note\nprintf y) --body-file body.md", d)), False)
     check("gh api, quoted ; before -F body=@file: file still read",
           run(bash("gh api repos/o/r/pulls -f title='a; b' -F body=@body.md", d)), False)
 check("after cd &&: still seen", run(bash("cd repo && gh pr create --fill")), True)

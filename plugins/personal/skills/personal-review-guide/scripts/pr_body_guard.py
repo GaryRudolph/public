@@ -84,6 +84,9 @@ def command_end(text, start, closer=None):
                 quote = None
         elif c in "'\"" or (c == "`" and closer != "`"):
             quote = c  # a backtick substitution's separators are its own, like a quoted string's
+        elif text.startswith("$((", i):  # arithmetic: both parens close it
+            depth += 2
+            i += 2
         elif text.startswith("$(", i):
             depth += 1
             i += 1
@@ -91,7 +94,7 @@ def command_end(text, start, closer=None):
             depth -= 1
         elif c == closer and not depth:
             return i
-        elif c == "#" and (i == start or text[i - 1] in " \t"):
+        elif c == "#" and not depth and (i == start or text[i - 1] in " \t"):
             return i
         elif c == "&" and ((i > start and text[i - 1] in "<>") or text[i + 1:i + 2] == ">"):
             pass
@@ -104,7 +107,7 @@ def command_end(text, start, closer=None):
 def command_words(text, match):
     """The words of the command whose arguments start where match ends."""
     closer = {"(": ")", "$(": ")", "`": "`"}.get(match.group("opener"))
-    segment = text[match.end():command_end(text, match.end(), closer)].replace("\\\n", " ")
+    segment = text[match.end():command_end(text, match.end(), closer)].replace("\\\n", "")
     try:
         return shlex.split(segment, comments=False, posix=True)
     except ValueError:
