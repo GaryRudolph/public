@@ -220,7 +220,7 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Verified: read both sides.
 - Recommendation: options: (a) a `CLAUDE_CONFIG_DIRS` list in `local.mk` that the Claude targets loop over, ported to the bok (recommended); (b) a per-machine `CLAUDE_DATA_HOME` override for one dir; (c) keep `~/.claude` and document that routed profiles get no allowlist. Either way, `make status` names the dirs it doesn't manage.
 - Status: decided
-- Resolution: a243767 (#97): option (a), a `CLAUDE_CONFIG_DIRS` list, and `make status` names dirs it doesn't manage. Read by r2; what that list now strips from accounts outside Lolay is r2.f6
+- Resolution: a243767 (#97): option (a), a `CLAUDE_CONFIG_DIRS` list, and `make status` names dirs it doesn't manage. Read by r2; what that list now strips from accounts outside Lolay is r2.f10
 
 ## tests
 
