@@ -77,6 +77,10 @@ with tempfile.TemporaryDirectory() as d:
           run(bash("url=$(gh pr create -t x --body-file body.md); echo $url", d)), False)
     check("inside backticks: the backtick isn't part of the path",
           run(bash("echo `gh pr create -t x -F bad.md`", d)), True)
+    check("backtick substitution with a ; before --body-file: file still read",
+          run(bash("gh pr create -t `printf a; printf b` --body-file body.md", d)), False)
+    check("...and inside $( ): file still read",
+          run(bash("url=$(gh pr create -t `printf a; printf b` --body-file body.md)", d)), False)
     check("gh api, quoted ; before -F body=@file: file still read",
           run(bash("gh api repos/o/r/pulls -f title='a; b' -F body=@body.md", d)), False)
 check("after cd &&: still seen", run(bash("cd repo && gh pr create --fill")), True)

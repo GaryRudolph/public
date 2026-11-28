@@ -82,8 +82,8 @@ def command_end(text, start, closer=None):
         if quote:
             if c == quote:
                 quote = None
-        elif c in "'\"":
-            quote = c
+        elif c in "'\"" or (c == "`" and closer != "`"):
+            quote = c  # a backtick substitution's separators are its own, like a quoted string's
         elif text.startswith("$(", i):
             depth += 1
             i += 1
