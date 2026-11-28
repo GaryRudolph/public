@@ -34,9 +34,9 @@ import shlex
 import sys
 
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
-START = r"(?:^|[;&|(`\n]|\$\()\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|[A-Za-z_]\w*=\S*\s+)*"
-GH_PR_CREATE = re.compile(START + r"gh\s+pr\s+create\b([^;&|\n]*)")
-GH_API = re.compile(START + r"gh\s+api\b([^;&|\n]*)")
+START = r"(?:^|(?P<opener>[;&|(`\n]|\$\())\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|[A-Za-z_]\w*=\S*\s+)*"
+GH_PR_CREATE = re.compile(START + r"gh\s+pr\s+create\b")
+GH_API = re.compile(START + r"gh\s+api\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
 GUIDE = re.compile(r"##\s+Review guide", re.I)
@@ -66,7 +66,48 @@ def strip_heredocs(command):
     return "\n".join(out)
 
 
-def words(segment):
+def command_end(text, start, closer=None):
+    """Where the command starting at start ends: its first `;`, `&`, `|`, newline or comment outside quotes
+    and `$( )`, or the closer of the substitution it runs in (`)` or a backtick).
+
+    A separator inside a quoted argument, such as a title with a `;`, doesn't end it, and neither does
+    a backslash-newline continuation or the `&` of a redirect (`2>&1`, `&>`).
+    """
+    quote, depth, i = None, 0, start
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            i += 2
+            continue
+        if quote:
+            if c == quote:
+                quote = None
+        elif c in "'\"" or (c == "`" and closer != "`"):
+            quote = c  # a backtick substitution's separators are its own, like a quoted string's
+        elif text.startswith("$((", i):  # arithmetic: both parens close it
+            depth += 2
+            i += 2
+        elif text.startswith("$(", i):
+            depth += 1
+            i += 1
+        elif c == ")" and depth:
+            depth -= 1
+        elif c == closer and not depth:
+            return i
+        elif c == "#" and not depth and (i == start or text[i - 1] in " \t"):
+            return i
+        elif c == "&" and ((i > start and text[i - 1] in "<>") or text[i + 1:i + 2] == ">"):
+            pass
+        elif c in ";&|\n" and not depth:
+            return i
+        i += 1
+    return len(text)
+
+
+def command_words(text, match):
+    """The words of the command whose arguments start where match ends."""
+    closer = {"(": ")", "$(": ")", "`": "`"}.get(match.group("opener"))
+    segment = text[match.end():command_end(text, match.end(), closer)].replace("\\\n", "")
     try:
         return shlex.split(segment, comments=False, posix=True)
     except ValueError:
@@ -93,9 +134,8 @@ def option_values(argv, names):
     return values
 
 
-def gh_pr_create_body(args, command, cwd):
+def gh_pr_create_body(argv, command, cwd):
     """Text that would be the body, or None when the body isn't the agent's (--web)."""
-    argv = words(args)
     if "--web" in argv or "-w" in argv:
         return None
     text = command
@@ -104,9 +144,8 @@ def gh_pr_create_body(args, command, cwd):
     return text
 
 
-def gh_api_body(args, command, cwd):
+def gh_api_body(argv, command, cwd):
     """Text that would be the body when this gh api call creates a PR, else None."""
-    argv = words(args)
     paths = [w for w in argv if not w.startswith("-") and PULLS_PATH.search(w.split("?")[0])]
     if not paths:
         return None
@@ -141,11 +180,11 @@ def decide(event):
         command = tool_input.get("command") or ""
         visible = strip_heredocs(command)
         for m in GH_PR_CREATE.finditer(visible):
-            body = gh_pr_create_body(m.group(1), command, cwd)
+            body = gh_pr_create_body(command_words(visible, m), command, cwd)
             if body is not None:
                 bodies.append(body)
         for m in GH_API.finditer(visible):
-            body = gh_api_body(m.group(1), command, cwd)
+            body = gh_api_body(command_words(visible, m), command, cwd)
             if body is not None:
                 bodies.append(body)
     for body in bodies:

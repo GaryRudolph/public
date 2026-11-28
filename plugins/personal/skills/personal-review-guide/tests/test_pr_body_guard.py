@@ -55,6 +55,40 @@ with tempfile.TemporaryDirectory() as d:
     check("--body-file with guide: allowed", run(bash("gh pr create -t x --body-file body.md", d)), False)
     check("-F file without guide: denied", run(bash("gh pr create -t x -F bad.md", d)), True)
     check("unreadable body file: fails open", run(bash("gh pr create -t x --body-file nope.md", d)), False)
+    check("title with a ; before --body-file: file still read",
+          run(bash("gh pr create --title 'tests pass; only TestFlight left' --body-file body.md", d)), False)
+    check("title with a ; before a bad -F: still denied",
+          run(bash("gh pr create --title \"a; b\" -F bad.md", d)), True)
+    check("title with | and & before --body-file: file still read",
+          run(bash("gh pr create --title 'a | b & c' --body-file body.md", d)), False)
+    check("multi-line quoted title before --body-file: file still read",
+          run(bash("gh pr create --title 'a\nb' --body-file body.md", d)), False)
+    check("backslash-newline continuation before --body-file: file still read",
+          run(bash("gh pr create --title x \\\n  --body-file body.md", d)), False)
+    check("redirect before --body-file: file still read",
+          run(bash("gh pr create -t x 2>&1 --body-file body.md", d)), False)
+    check("--body-file in a later command: not this command's",
+          run(bash("gh pr create -t x; cat --body-file body.md", d)), True)
+    check("comment with an apostrophe: later lines aren't this command's",
+          run(bash("gh pr create --fill  # don't wait\ncat --body-file body.md", d)), True)
+    check("inside $( ): the ) isn't part of the path",
+          run(bash("url=$(gh pr create -t x -F bad.md)", d)), True)
+    check("inside $( ) with a good file: allowed",
+          run(bash("url=$(gh pr create -t x --body-file body.md); echo $url", d)), False)
+    check("inside backticks: the backtick isn't part of the path",
+          run(bash("echo `gh pr create -t x -F bad.md`", d)), True)
+    check("backtick substitution with a ; before --body-file: file still read",
+          run(bash("gh pr create -t `printf a; printf b` --body-file body.md", d)), False)
+    check("...and inside $( ): file still read",
+          run(bash("url=$(gh pr create -t `printf a; printf b` --body-file body.md)", d)), False)
+    check("continuation inside a path: joined, as the shell does",
+          run(bash("gh pr create -t x -F bad\\\n.md", d)), True)
+    check("arithmetic $(( )) inside $( ): file still read",
+          run(bash("url=$(gh pr create -t $((1+2)) --body-file body.md)", d)), False)
+    check("comment inside a nested $( ): file still read",
+          run(bash("gh pr create -t $(printf x # note\nprintf y) --body-file body.md", d)), False)
+    check("gh api, quoted ; before -F body=@file: file still read",
+          run(bash("gh api repos/o/r/pulls -f title='a; b' -F body=@body.md", d)), False)
 check("after cd &&: still seen", run(bash("cd repo && gh pr create --fill")), True)
 check("gh pr list: ignored", run(bash("gh pr list")), False)
 check("heredoc that mentions gh pr create: ignored",
