@@ -7,7 +7,7 @@
 - Slices: 1 agents/, plugins/workstation/, dotfiles/, macos-launchers/, setup/, .github/, root files (6,552 lines); 2 personal-secrets, personal-ship-pr, personal-repo-baseline, personal-review-guide, personal-release, plugins/personal/scripts/, hooks/, tests/ (4,342); 3 personal-standards, plan-orchestrate, plan-model-tiers, plan-tag-tiers, codebase-review, review-walk, media-preview, my-voice, handoff, plugins/personal/cursor/, plugins/README.md, specs/ less specs/reviews/, howtos/ (5,267); left out: specs/reviews/ (517, r1's record and fix claims, read by the fix review)
 - Reviewers: correctness, one fresh reviewer per slice given `git diff <from>..<to> -- <slice paths>` (the reference's slice fallback, not `/code-review`), level xhigh from `[study]` commits with `[security]` tags; drift, tests and duplication across the whole range; a fix reviewer for r1's 26 open findings; Opus, xhigh; floor low
 - Verifier: dropped 5 of 25 after merging duplicates (the PR hooks' narrow command-start regex, `origin.py`'s unused `--repo`/`--json` modes, the untested `by_workflow` wiring, `CI=true` on a workstation, and a `test-extensions` failure that came from concurrent runs); lowered six severities and narrowed two findings
-- Accepted, not raised again: none. r1.f4's leftover, Cursor IDE `terminalAllowlist` staying prefix, was accepted by the Owner on 2026-11-23 and is recorded in r1.f4's Resolution
+- Accepted, not raised again: r2.f10 (Owner, 2026-11-29). r1.f4's leftover, Cursor IDE `terminalAllowlist` staying prefix, was accepted by the Owner on 2026-11-23 and is recorded in r1.f4's Resolution
 - Tests: `make -C agents validate test` passes at 0dcb5e6, run alone; sops (twice) and gltfpack skip locally, and CI installs both
 
 One class recurs four times here: a fix lands in one copy of shared logic and not in its sibling (r2.f12, r2.f13, r2.f18, r2.f19). The summary proposes a rule for it.
@@ -124,7 +124,9 @@ One class recurs four times here: a fix lands in one copy of shared logic and no
 - Evidence: since #100 and #102, Claude Code gets this allowlist only as org managed settings, and `make install` removes what it wrote before so "the managed settings are the one copy". `agents/org/settings.json` lists only Lolay. The exported `CLAUDE_CONFIG_DIRS` is `~/.claude-lolay:~/.claude-agerpoint:~/.claude-ussander`, and fish routes the last two to their own accounts. `cmd_install` runs `clear_claude_dir` over every dir, so the Agerpoint and US Sander dirs lose the denies (`rm -rf /`, `sudo`, `dd`, `mkfs`) and the named MCP allows with nothing in their place; the plugin has no deny hook to stand in. The scout adds the managed rules to every dir's set, so with `CLAUDE_MANAGED_SETTINGS` pointing at the Lolay render it reports commands as covered in sessions that will still prompt. Neither #100's nor #102's review guide mentions accounts outside Lolay.
 - Verified: read the registry, the exports, the routing, the install loop and the scout's merge. Not reproduced against live accounts.
 - Recommendation: options: (a) add the Agerpoint and US Sander orgs to `agents/org/settings.json` and paste there; (b) keep the local Claude render for config dirs whose account has no org entry; (c) accept it and write the gap into agent-distribution.md, runbook s6 and allowlists/README.md. Recommended: (a) where you administer the org, else (b) for that dir. In every case the scout should attach managed rules to the dirs they reach.
-- Status: open
+- Status: accepted
+- Reason: intended. The Owner decided on 2026-11-29 that `make install` strips this repo's Claude Code rules from every listed config dir: the Agerpoint and US Sander accounts have, or will have, their own plugins and their own process for syncing managed settings into their organizations, so this repo's rules don't belong there. Don't raise it again unless that changes. The note goes into `specs/agent-distribution.md` and `agents/allowlists/README.md` with the r2.f11 fix.
+- Resolution: Owner's call on #110, 2026-11-29
 
 ### r2.f11 - AGENTS.md says `agents/lib/` is byte for byte with the Agerpoint bok; the range forked it
 
@@ -135,7 +137,8 @@ One class recurs four times here: a fix lands in one copy of shared logic and no
 - Evidence: AGENTS.md: "`agents/lib/` is shared byte for byte with the Agerpoint bok's `agents/lib/`, except `actions-check.py` … Port changes both ways." The range's guides disagree: #98 (e93966d) says "`agents/lib/` now differs from the Agerpoint bok. Not ported, per the walk"; #97 and #99 say to port. The range added `allowlist.jq` and `claude-dirs.sh`, and `allowlists.sh` now points at `agents/org/render.sh`, outside `agents/lib`. #102 removed the Claude Code render for every `ORG`, so a byte-for-byte port would drop Claude rules for `ORG=agerpoint` too, and the bok has no `agents/org/`. The walk that decided "nothing is ported" was removed before merge, so no spec records it.
 - Verified: `git log --format=%B -1 e93966d | grep 'Not ported'`; `git log --format=%B -1 a243767 | grep 'same port'`; `git diff --name-status fe5a3fe..0dcb5e6 -- agents/lib | grep ^A`.
 - Recommendation: options: (a) the lib has forked as of #98: say so in AGENTS.md and agent-distribution.md, and name what still gets ported; (b) it's still shared: list `allowlist.jq` and `claude-dirs.sh` as pending ports and decide how `ORG=agerpoint` gets Claude rules. Recommended: (a), since #102 already made the two diverge in behavior.
-- Status: open
+- Status: decided
+- Resolution: Owner's call on #110, 2026-11-29: `agents/lib/` is no longer kept byte for byte with the Agerpoint bok; remove every mention of that from `AGENTS.md`, `specs/agent-distribution.md` and the code comments. Fix pending
 
 ### r2.f12 - Allowlist scout writes Gemini allows as prefixes; the installer made them exact for r1.f1
 
