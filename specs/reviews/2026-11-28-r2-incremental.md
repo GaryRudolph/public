@@ -3,7 +3,7 @@ Incremental review of `main` from fe5a3fe to 0dcb5e6 (65 commits, 16,678 changed
 ## Review guide
 
 Review tier: [skim], records only; the decisions below are the reading.
-Verdict: 1 high, 5 medium, 10 low, 4 info; 5 decisions, 2 settled and 3 open for you. r1's fixes held: 18 fixed, 6 decided, 2 still open.
+Verdict: 1 high, 5 medium, 10 low, 4 info; 6 decisions, 3 settled and 3 open for you (r2.f12 is a fix finding the Owner ruled on). r1's fixes held: 18 fixed, 6 decided, 2 still open.
 Review time: ~6 min
 
 ## Decisions
