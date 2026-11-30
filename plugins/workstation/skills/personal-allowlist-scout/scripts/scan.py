@@ -421,12 +421,17 @@ def gemini_allow_prefixes_from_text(text: str):
     simple [[rule]] shape this project renders and that users typically
     hand-write. A commandPrefix is a prefix; a commandRegex in the installer's
     exact form covers only its command, and any other regex or argsPattern
-    covers nothing; deny / ask_user never count."""
+    covers nothing; deny / ask_user never count, and neither does a rule whose
+    toolName isn't run_shell_command."""
     out = []
     blocks = re.split(r"(?m)^\s*\[\[\s*rule\s*\]\]\s*$", text)
     for b in blocks:
         dm = re.search(r'(?m)^\s*decision\s*=\s*"([^"]+)"', b)
         if not dm or dm.group(1) != "allow":
+            continue
+        # Only a run_shell_command rule allows a shell command.
+        tm = re.search(r'(?m)^\s*toolName\s*=\s*"([^"]+)"', b)
+        if not tm or tm.group(1) != "run_shell_command":
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", b)
         if cpm:

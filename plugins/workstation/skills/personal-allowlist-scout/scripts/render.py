@@ -282,6 +282,12 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
         dm = re.search(r'(?m)^\s*decision\s*=\s*"([^"]+)"', block)
         if not dm or dm.group(1) != "allow":
             continue
+        # commandRegex / commandPrefix only mean a shell command on a
+        # run_shell_command rule; the same text on another tool's rule allows
+        # nothing here.
+        tm = re.search(r'(?m)^\s*toolName\s*=\s*"([^"]+)"', block)
+        if not tm or tm.group(1) != "run_shell_command":
+            continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", block)
         if cpm and segment.strip() in _toml_values(cpm.group(1)):
             return True
