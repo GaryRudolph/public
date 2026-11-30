@@ -21,28 +21,14 @@ import shlex
 import sys
 
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
-ASSIGN = r"""[A-Za-z_]\w*=(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s"'\\])*\s+"""
+# An env assignment before the command: its value may hold quotes, a `$( )` (one paren level deep) or backticks.
+ASSIGN = (r"""[A-Za-z_]\w*=(?:"(?:[^"\\]|\\.)*"|'[^']*'|\$\((?:[^()]|\([^()]*\))*\)|`[^`]*`|\\.|[^\s"'`\\])*\s+""")
 GH = re.compile(r"\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|" + ASSIGN + r")*"
                 r"gh\s+(?:(?P<pr>pr\s+create)|(?P<api>api))\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")  # not a here-string (<<<)
 CONTINUATION = re.compile(r"\\\r?\n")
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field", "--input")
-
-
-def strip_heredocs(command):
-    """The command without heredoc bodies, so a heredoc that writes about `gh pr create` isn't a run of it."""
-    out, lines, i = [], command.split("\n"), 0
-    while i < len(lines):
-        line = lines[i]
-        out.append(line)
-        i += 1
-        for m in HEREDOC.finditer(line):
-            tag = m.group(2)
-            while i < len(lines) and lines[i].strip() != tag:
-                i += 1
-            i += 1
-    return "\n".join(out)
 
 
 def command_end(text, start, closer=None):
@@ -95,31 +81,45 @@ def command_words(text, start, closer=None):
         return segment.split()
 
 
-def command_starts(text):
-    """`(offset, closer)` for each place a command may start outside quotes, in the order met.
+def scan(text):
+    """`(visible, starts)`: the text without heredoc bodies, and `(offset, closer)` for each place in it where a
+    command may start outside quotes, in the order met.
 
-    The same state `command_end` keeps, as a stack: a quote or a `$( )`, `( )`, backtick or `$(( ))` opens a
-    frame and its closer ends it. A `;`, `&`, `|` or newline in a command context starts the next command; in
-    a quote it doesn't. A double quote can hold a `$( )` or backtick the shell runs, so those open a command
-    context there too. closer is the `)` or backtick ending the substitution a start is in, else None.
+    One pass keeps the state `command_end` keeps, as a stack: a quote or a `$( )`, `( )`, backtick or `$(( ))`
+    opens a frame and its closer ends it. A `;`, `&`, `|` or newline in a command context starts the next
+    command; in a quote it doesn't. A double quote or an arithmetic expansion can hold a `$( )` or backtick the
+    shell runs, so those open a command context there too. closer is the `)` or backtick ending the
+    substitution a start is in, else None.
+
+    A `<<TAG` counts as a heredoc only in a command context (not in a quote, an arithmetic expansion or a
+    comment), and drops the lines after the next newline there through the one that is TAG, so a heredoc that
+    writes about `gh pr create` isn't a run of it, and a quoted `<<EOF` doesn't swallow the commands after it.
     """
+    out, size = [], 0
     starts = [(0, None)]
     stack = []  # "'", "$" (`$'...'`), '"', ")" (a `$( )` or `( )`), "`", "A" (an arithmetic paren)
-
-    def closer():
-        return stack[-1] if stack and stack[-1] in ")`" else None
-
+    pending = []  # tags of heredocs whose bodies start at the next newline in a command context
     n, i = len(text), 0
     while i < n:
         c, top = text[i], (stack[-1] if stack else None)
+        j, opens = i + 1, False  # the step consumes text[i:j]; a command starts at j when opens
+        nxt = None
         if c == "\\" and top != "'":
-            i += 3 if text.startswith("\r\n", i + 1) else 2
-            continue
-        if top in ("'", "$"):  # "$" is $'...', where a backslash escapes a quote
+            j = i + (3 if text.startswith("\r\n", i + 1) else 2)
+        elif top in ("'", "$"):  # "$" is $'...', where a backslash escapes a quote
             if c == "'":
                 stack.pop()
         elif top == "A":
-            if c == "(":
+            if text.startswith("$((", i):
+                stack += ["A", "A"]
+                j = i + 3
+            elif text.startswith("$(", i):
+                stack.append(")")
+                j, opens = i + 2, True
+            elif c == "`":
+                stack.append("`")
+                opens = True
+            elif c == "(":
                 stack.append("A")
             elif c == ")":
                 stack.pop()
@@ -127,44 +127,63 @@ def command_starts(text):
             stack.pop()
         elif text.startswith("$((", i):
             stack += ["A", "A"]
-            i += 2
+            j = i + 3
         elif text.startswith("$(", i):
             stack.append(")")
-            i += 1
-            starts.append((i + 1, ")"))
+            j, opens = i + 2, True
         elif top != '"' and text.startswith("$'", i):  # inside double quotes a $' is literal
             stack.append("$")
-            i += 1
+            j = i + 2
         elif c == "`":
             if top == "`":
                 stack.pop()
             else:
                 stack.append("`")
-                starts.append((i + 1, "`"))
+                opens = True
         elif top == '"':
             pass
         elif c in "'\"":
             stack.append(c)
         elif c == "(":
             stack.append(")")
-            starts.append((i + 1, ")"))
+            opens = True
         elif c == ")":
             if top == ")":
                 stack.pop()
         elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
-            while i + 1 < n and text[i + 1] != "\n":  # a comment's quotes and separators are text
-                i += 1
-        elif c in ";|\n" or (c == "&" and not ((i > 0 and text[i - 1] in "<>") or text[i + 1:i + 2] == ">")):
-            starts.append((i + 1, closer()))
-        i += 1
-    return starts
+            j = text.find("\n", i)  # a comment's quotes, separators and `<<` are text
+            j = n if j < 0 else j
+        elif c == "<" and HEREDOC.match(text, i):
+            m = HEREDOC.match(text, i)
+            pending.append(m.group(2))
+            j = m.end()
+        elif c == "\n":
+            opens = True
+            if pending:  # skip the bodies: each runs through the line that is its tag
+                nxt = j
+                for tag in pending:
+                    while nxt < n:
+                        end = text.find("\n", nxt)
+                        end = n if end < 0 else end
+                        line, nxt = text[nxt:end], min(end + 1, n)
+                        if line.strip() == tag:
+                            break
+                pending = []
+        elif c in ";|" or (c == "&" and not ((i > 0 and text[i - 1] in "<>") or text[i + 1:i + 2] == ">")):
+            opens = True
+        out.append(text[i:j])
+        size += j - i
+        if opens:
+            starts.append((size, stack[-1] if stack and stack[-1] in ")`" else None))
+        i = j if nxt is None else nxt
+    return "".join(out), starts
 
 
 def gh_calls(command):
     """`(kind, argv)` for each `gh pr create` (`pr`) and `gh api` (`api`) the command runs, as the module doc says."""
-    visible = strip_heredocs(command)
+    visible, starts = scan(command)
     seen, calls = set(), []
-    for start, closer in command_starts(visible):
+    for start, closer in starts:
         m = GH.match(visible, start)
         if m and m.end() not in seen:
             seen.add(m.end())

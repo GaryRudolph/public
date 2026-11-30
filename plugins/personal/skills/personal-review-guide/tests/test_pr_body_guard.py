@@ -130,6 +130,24 @@ check("ANSI-C string with an escaped quote and a mention: allowed",
       run(bash("echo $'it\\'s; gh pr create --fill'")), False)
 check("$' inside double quotes is literal: the mention stays quoted",
       run(bash('echo "$\'; gh pr create --fill"')), False)
+check("env prefix with a $( ) value: denied", run(bash("GH_TOKEN=$(gh auth token) gh pr create --fill")), True)
+check("env prefix with a backtick value: denied", run(bash("GH_TOKEN=`gh auth token` gh pr create --fill")), True)
+check("env prefix with a nested $( ) value, --web: allowed",
+      run(bash("X=$(echo $(a b)) gh pr create --web")), False)
+check("quoted <<EOF is not a heredoc: the real call after it is seen",
+      run(bash("printf '%s\\n' '<<EOF'\ngh pr create --fill")), True)
+check("<<EOF in a comment is not a heredoc: the real call after it is seen",
+      run(bash("echo hi # <<EOF\ngh pr create --fill")), True)
+check("<<EOF in double quotes is not a heredoc",
+      run(bash('echo "use <<EOF"\ngh pr create --fill')), True)
+check("a real call after a heredoc's terminator: denied",
+      run(bash("cat <<'EOF'\nnotes\nEOF\ngh pr create --fill")), True)
+check("two heredocs on one line, then a real call: denied",
+      run(bash("cat <<A <<B\nx\nA\ny\nB\ngh api repos/o/r/pulls -f title=x")), True)
+check("$( ) inside an arithmetic expansion runs: denied",
+      run(bash("value=$(( $(gh pr create --fill) + 1 ))")), True)
+check("a mention inside a quoted string in an arithmetic-free $( ): allowed",
+      run(bash("v=$(echo 'x; gh pr create --fill')")), False)
 check("here-string before a real call: denied", run(bash('cat <<< "hi"\ngh pr create --fill')), True)
 check("here-string with a heredoc after it: the heredoc is still stripped",
       run(bash("cat <<< hi; cat <<'EOF'\ngh pr create --fill\nEOF")), False)
