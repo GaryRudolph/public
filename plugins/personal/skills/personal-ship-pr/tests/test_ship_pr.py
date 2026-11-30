@@ -391,6 +391,17 @@ fires("$( ) inside an arithmetic expansion", hook(bash("value=$(( $(gh pr create
 fires("ANSI-C string with a $ before a quoted separator, --web", hook(bash("gh pr create --title $'a$; b' --web")), False)
 fires("quoted non-identifier heredoc delimiter: body isn't a run", hook(bash("cat <<'EOF-1'\ngh pr create --draft\nEOF-1")), False)
 fires("...and the call after it is", hook(bash("cat <<'EOF-1'\nnotes\nEOF-1\ngh pr create --draft")), True)
+fires("numeric heredoc delimiter: body isn't a run", hook(bash("cat <<1\ngh pr create --draft\n1")), False)
+fires("escaped heredoc delimiter: body isn't a run", hook(bash("cat <<\\EOF\ngh pr create --draft\nEOF")), False)
+fires("concatenated-quote delimiter: the call after the terminator",
+      hook(bash("cat <<'EOF'-1\nnotes\nEOF-1\ngh pr create --draft")), True)
+fires("nested subshells ((cd repo; gh pr create) && ...): the call is seen",
+      hook(bash("((cd repo; gh pr create --draft) && echo ok)")), True)
+fires("heredoc delimiter followed by a subshell close: body isn't a run",
+      hook(bash("( cat <<EOF)\ngh pr create --draft\nEOF")), False)
+fires("backslash-newline inside a double-quoted delimiter is joined",
+      hook(bash('cat <<"E\\\nF"\ngh pr create --draft\nEF')), False)
+fires("(( 1<<2 )) is arithmetic: the call after it", hook(bash("(( x = 1<<2 ))\ngh pr create --draft")), True)
 fires("<<- with a tab-indented terminator", hook(bash("cat <<-EOF\n\tgh pr create --draft\n\tEOF")), False)
 fires("here-string before a real call", hook(bash('cat <<< "hi"\ngh pr create --draft')), True)
 fires("a real gh pr create after a quoted mention", hook(bash('echo "gh pr create --fill"; gh pr create --fill')), True)

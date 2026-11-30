@@ -146,6 +146,41 @@ check("quoted heredoc delimiter that isn't an identifier: its body isn't a run",
       run(bash("cat <<'EOF-1'\ngh pr create --fill\nEOF-1")), False)
 check("...and the real call after it is seen",
       run(bash("cat <<'EOF-1'\nnotes\nEOF-1\ngh pr create --fill")), True)
+for name, cmd in [
+    ("numeric delimiter", "cat <<1\ngh pr create --fill\n1"),
+    ("escaped delimiter", "cat <<\\EOF\ngh pr create --fill\nEOF"),
+    ("escaped delimiter with <<-", "cat <<-\\EOF\n\tgh pr create --fill\n\tEOF"),
+    ("concatenated quotes in the delimiter", 'cat <<E"O"F\ngh pr create --fill\nEOF'),
+    ("double-quoted delimiter with a space", 'cat <<"E F"\ngh pr create --fill\nE F'),
+    ("ANSI-C delimiter without escapes", "cat <<$'EOF'\ngh pr create --fill\nEOF"),
+]:
+    check(name + ": the body isn't a run", run(bash(cmd)), False)
+check("ANSI-C delimiter with an escaped quote: the body isn't a run, the call after the terminator is",
+      run(bash("cat <<$'E\\'F'\ngh pr create --draft\nE'F")), False)
+check("...and a real call after that terminator is seen",
+      run(bash("cat <<$'E\\'F'\nnotes\nE'F\ngh pr create --fill")), True)
+check("ANSI-C delimiter with \\x41 isn't parsed (fails toward seeing the body)",
+      run(bash("cat <<$'\\x41'\ngh pr create --fill\nA")), True)
+check("nested subshells ((cd repo; gh pr create) && ...) aren't arithmetic: the call is seen",
+      run(bash("((cd repo; gh pr create --fill) && echo ok)")), True)
+check("(( )) with a nested paren is still arithmetic",
+      run(bash("(( x = (1+2)<<3 ))\ngh pr create --fill")), True)
+check("'EOF'-1 is one delimiter, EOF-1: the real call after its terminator is seen",
+      run(bash("cat <<'EOF'-1\nnotes\nEOF-1\ngh pr create --fill")), True)
+check("'EOF'-1: a line EOF doesn't end it, so the call before EOF-1 is body",
+      run(bash("cat <<'EOF'-1\nEOF\ngh pr create --fill\nEOF-1")), False)
+check("heredoc delimiter followed by a subshell close: the body isn't a run",
+      run(bash("( cat <<EOF)\ngh pr create --fill\nEOF")), False)
+check("...and a real call after its terminator is seen",
+      run(bash("( cat <<EOF)\nnotes\nEOF\ngh pr create --fill")), True)
+check("((1<<2)) with no blanks is arithmetic: the call after it is seen",
+      run(bash("((x=1<<2))\ngh pr create --fill")), True)
+check("backslash-newline inside a double-quoted delimiter is joined",
+      run(bash('cat <<"E\\\nF"\ngh pr create --fill\nEF')), False)
+check("(( 1<<2 )) is arithmetic, not a heredoc: the real call after it is seen",
+      run(bash("(( x = 1<<2 ))\ngh pr create --fill")), True)
+check("$((1<<2)) is arithmetic: the real call after it is seen",
+      run(bash("echo $((1<<2))\ngh pr create --fill")), True)
 check("<<- ends at a tab-indented terminator",
       run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF\ngh pr create --fill")), True)
 check("<<- body is not a run", run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF")), False)
