@@ -242,7 +242,9 @@ def _video_out(args: argparse.Namespace, limits: VideoLimits) -> Path:
 def _same_file(a: Path, b: Path) -> bool:
     if a.exists() and b.exists():
         return os.path.samefile(a, b)
-    return a.resolve() == b.resolve()
+    # Not both on disk yet: compare casefolded, since a case-insensitive volume
+    # (macOS, Windows) names the same path either way.
+    return str(a.resolve()).casefold() == str(b.resolve()).casefold()
 
 
 def _output_for(out: Path, sources: list[Path]) -> Path:

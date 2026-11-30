@@ -162,6 +162,11 @@ expect_eq "in-place still exits 0" "$?" "0"
 expect_eq "in-place source is unchanged" "$(cmp -s inplace/shot.jpg "$work/shot.before" && echo same || echo changed)" "same"
 expect_eq "in-place still gets a -preview name" "$(field "$out" path)" "shot-preview.jpg"
 expect_eq "in-place preview is 2048 wide" "$(field "$out" width)" "2048"
+# The same folder spelled in another case: the same folder on macOS, so the
+# -preview fallback must cover it here too, with nothing on disk to compare.
+out=$(cd inplace && python3 "$preview" stills shot.jpg -d ../INPLACE)
+expect_eq "other-case folder leaves the source unchanged" "$(cmp -s inplace/shot.jpg "$work/shot.before" && echo same || echo changed)" "same"
+expect_eq "other-case folder gets a -preview name" "$(field "$out" path)" "../INPLACE/shot-preview.jpg"
 # Two sources, same stem, different folders, one output folder: refused before
 # any file is written, naming both.
 mkdir -p a b
