@@ -273,6 +273,40 @@ class MakePrerequisites(unittest.TestCase):
             got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
             self.assertEqual(got["make ci"], scan.REMOTE, call)
 
+    def test_qualified_make_path_is_a_call(self):
+        for call in ("/usr/bin/make publish", "./make publish", "command /usr/local/bin/gmake publish"):
+            got = self.scan_makefile("build:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make build"], scan.REMOTE, call)
+
+    def test_recipe_prefix_set_by_the_makefile(self):
+        got = self.scan_makefile(".RECIPEPREFIX := >\ncheck:\n> $(MAKE) publish\n" + self.PUBLISH.replace("\t", ">"))
+        self.assertEqual(got["make check"], scan.REMOTE)
+        # Reset to a tab, the recipe is read as before.
+        got = self.scan_makefile(".RECIPEPREFIX = >\n.RECIPEPREFIX =\ncheck:\n\t$(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+
+    def test_blank_and_comment_lines_inside_a_recipe(self):
+        for gap in ("\n\n", "\n\n\n", "\n# note\n\n", "\n# note\n"):
+            got = self.scan_makefile("ci:\n\tpytest\n%s\t$(MAKE) publish\n%s" % (gap, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, repr(gap))
+
+    def test_variable_inside_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(TARGET)", "$(MAKE) $(PREFIX)test", "$(MAKE) test${SUFFIX}"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_unquoted_shell_wrappers_are_unclassified(self):
+        for call in ("eval $(MAKE) publish", "sh -c $(MAKE) test", "bash -c make", "/bin/sh -c make test",
+                     "env sh -c 'make test'"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_repeated_rules_keep_every_recipe(self):
+        # make runs only the last recipe of a repeated rule; the scout reads all of them,
+        # which can only classify a target more dangerously than what runs.
+        got = self.scan_makefile("check:\n\tnpm publish\ncheck:\n\ttrue\n")
+        self.assertEqual(got["make check"], scan.REMOTE)
+
     def test_commands_that_only_name_make_are_not_calls(self):
         for cmd in ("echo run make publish", "which make", "apt-get install -y make"):
             got = self.scan_makefile("ci:\n\t%s\n%s" % (cmd, self.PUBLISH))

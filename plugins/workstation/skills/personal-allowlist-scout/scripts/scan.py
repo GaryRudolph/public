@@ -709,8 +709,14 @@ def parse_makefile(text: str):
     i = 0
     n = len(lines)
     target_re = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*::?\s*(?:[^=].*)?$")
+    prefix = "\t"  # .RECIPEPREFIX changes it from here on
     while i < n:
         line = lines[i]
+        pm = re.match(r"^\.RECIPEPREFIX\s*[:?+]?=\s*(.*)$", line)
+        if pm:
+            prefix = pm.group(1)[:1] or "\t"
+            i += 1
+            continue
         m = target_re.match(line)
         # A target line has a colon that is not part of := / ::= assignment.
         if m and ":" in line and not re.search(r":=", line):
@@ -720,16 +726,16 @@ def parse_makefile(text: str):
             body = [inline.strip()] if inline.strip() else []
             j = i + 1
             while j < n:
-                nxt = lines[j]
-                if nxt.startswith("\t"):
-                    body.append(nxt.strip())
+                if lines[j].startswith(prefix):
+                    body.append(lines[j][len(prefix):].strip())
                     j += 1
-                elif nxt.strip() == "":
-                    j += 1
-                    # blank line inside a recipe is allowed; peek ahead
-                    if j < n and lines[j].startswith("\t"):
-                        continue
-                    break
+                    continue
+                # Blank and comment lines don't end a recipe; the next recipe line may follow.
+                k = j
+                while k < n and (not lines[k].strip() or lines[k].startswith("#")):
+                    k += 1
+                if k > j and k < n and lines[k].startswith(prefix):
+                    j = k
                 else:
                     break
             if name in targets:
@@ -811,6 +817,11 @@ def _shell_commands(line: str):
     return cmds
 
 
+def _base(word: str) -> str:
+    """The command name of a word: /usr/bin/make is make."""
+    return word.rsplit("/", 1)[-1]
+
+
 def _make_calls(body: str):
     """The targets a recipe passes to make, and why any call can't be followed:
     (targets, unresolved reasons). A call is followed only when it names targets
@@ -818,6 +829,8 @@ def _make_calls(body: str):
     targets, unresolved = [], []
     moved = False
     text = body.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
+    # A make variable inside a word (`test$(T)`) keeps the word whole, so it can't pass for a target.
+    text = re.sub(r"\$[({][A-Za-z_][\w.-]*[)}]", "__VAR__", text)
     for line in text.splitlines():
         for words in _shell_commands(line.lstrip("@-+ \t")):
             head = words[0]
@@ -827,11 +840,13 @@ def _make_calls(body: str):
             if head in _NOT_RUN:
                 continue
             # The first make word is the call, whatever wraps it: timeout, nice -n 5,
-            # env -u X, a leading redirection.
-            at = next((k for k, w in enumerate(words) if w in _MAKE_WORDS), None)
+            # env -u X, a leading redirection, /usr/bin/make.
+            at = next((k for k, w in enumerate(words) if _base(w) in _MAKE_WORDS), None)
+            before = words if at is None else words[:at]
+            if any(_base(w) in _SHELLS for w in before) and any(map(_MAKE_TOKEN.search, words)):
+                unresolved.append("make runs inside a shell string")
+                continue
             if at is None:
-                if any(w in _SHELLS for w in words) and any(map(_MAKE_TOKEN.search, words)):
-                    unresolved.append("make runs inside a shell string")
                 continue
             args = words[at + 1:]
             found, i = [], 0
