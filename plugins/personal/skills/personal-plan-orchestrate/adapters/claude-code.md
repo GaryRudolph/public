@@ -96,7 +96,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   instead of a fresh `claude/…` one, so the run stays on one branch and
   path (b) has nothing to move. Push the task branch first: a
   `source_revision` that isn't on the remote fails at start
-  (`ref_not_found`). Pass `model` `claude-opus-5-5` and `permission_mode`
+  (`ref_not_found`). Pass `model` `claude-opus-5-5`, `effort` `high` (the `[deep]` row of the tier table in plan-execution.md), and `permission_mode`
   this session's (`get_session` with no id): left unset, a probe's child
   got `default`. If this session's mode is `plan`, use the card below
   instead: a child in plan mode stalls at plan approval. A plan spanning repos passes only the plan's repo; the new

@@ -8,11 +8,11 @@ Status: implemented, 2026-11-06. Part 1 of the same work (a runner's assigned br
 
 Cards (`mcp__ccd_session__spawn_task`) take three fields: `title`, `tldr`, `prompt`. The card starts a session in the spawning session's repo, locally or in the cloud, on whatever model the app picks. So a card for work in another repo lands in the wrong primary repo, a card for an `[exec]` wave starts on Opus or a card for a `[deep]` wave on Sonnet, and order and branch have to live in titles and prompts ("Number ordered task cards").
 
-`create_session` takes `source_url`, `source_revision`, `outcome_branch`, `model`, `permission_mode` (no wider than the parent's), `title`, `tags`, `environment_id` and `prompt`, and starts at once. It exists only in Claude Code cloud sessions. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
+`create_session` takes `source_url`, `source_revision`, `outcome_branch`, `model`, `effort`, `permission_mode` (no wider than the parent's), `title`, `tags`, `environment_id` and `prompt`, and starts at once. It exists only in Claude Code cloud sessions. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
 
 ## The probe
 
-One throwaway session, 2026-11-06, from this session (a Claude Code cloud runner on Opus): `create_session` with `source_url` GaryRudolph/public, `source_revision` and PR base `claude/peaceful-volta-be4jqf` (this session's branch), `outcome_branch` `claude/outcome-probe-wren`, `model` `claude-haiku-5-5`. It committed one file, pushed, opened a draft PR, then started a grandchild on `claude-sonnet-5-5` and archived it. Cost: $0.024.
+One throwaway session, 2026-11-06 (historical: its no-effort result is superseded, see Model choice), from this session (a Claude Code cloud runner on Opus): `create_session` with `source_url` GaryRudolph/public, `source_revision` and PR base `claude/peaceful-volta-be4jqf` (this session's branch), `outcome_branch` `claude/outcome-probe-wren`, `model` `claude-haiku-5-5`. It committed one file, pushed, opened a draft PR, then started a grandchild on `claude-sonnet-5-5` and archived it. Cost: $0.024.
 
 | Question | Result |
 |---|---|
