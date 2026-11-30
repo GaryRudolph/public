@@ -2,11 +2,12 @@
 
 Source: #110, register specs/reviews/2026-11-28-r2-incremental-findings.md at 9360c49
 Order: the summary's order (r2.f15, r2.f16, r2.f7); all three are low decisions with no order between them
-Status: 0 of 3 recorded; next r2.f15
+Status: 1 of 3 recorded; next r2.f16
 
 ## r2.f15 Cursor CLI allows now grant, and whether `Shell(<base>:<args>)` matches exactly is untested
 Kind: decision
-Outcome: pending
+Outcome: accepted: keep the `Shell(<base>:<args>)` allows as rendered, without the Mac test; fix if Cursor CLI turns out to read args as a prefix
+Note: "I don't have cursor right now, so we'll skip the test, and blindly make the change and address issues later when they come up."
 
 ## r2.f16 test-doctor's triage checks skip silently in CI, past CI's `SKIP:` guard
 Kind: decision
