@@ -122,6 +122,17 @@ check("real gh pr create after ; in a $( ): denied",
 check("real gh api after a quoted ): denied",
       run(bash("echo 'a)' && gh api repos/o/r/pulls -f title=x")), True)
 check("env prefix: denied", run(bash("GH_TOKEN=x gh pr create --fill")), True)
+check("env prefix with a quoted value holding a space: denied", run(bash('GH_TOKEN="a b" gh pr create --fill')), True)
+check("env prefix with a single-quoted value: denied", run(bash("A='x y' B=2 gh pr create --fill")), True)
+check("ANSI-C string with an escaped quote, then a real call: denied",
+      run(bash("echo $'it\\'s'; gh pr create --fill")), True)
+check("ANSI-C string with an escaped quote and a mention: allowed",
+      run(bash("echo $'it\\'s; gh pr create --fill'")), False)
+check("$' inside double quotes is literal: the mention stays quoted",
+      run(bash('echo "$\'; gh pr create --fill"')), False)
+check("here-string before a real call: denied", run(bash('cat <<< "hi"\ngh pr create --fill')), True)
+check("here-string with a heredoc after it: the heredoc is still stripped",
+      run(bash("cat <<< hi; cat <<'EOF'\ngh pr create --fill\nEOF")), False)
 check("CRLF continuation: not a separator, still this command's",
       run(bash("gh pr create -t x \\\r\n --web")), False)
 

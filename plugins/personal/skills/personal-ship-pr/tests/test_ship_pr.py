@@ -380,6 +380,9 @@ for name, cmd in [
     ("echo with a &", 'echo "a & gh api repos/o/r/pulls -f title=x"'),
 ]:
     fires(name + " is not a run", hook(bash(cmd)), False)
+fires("env prefix with a quoted value holding a space", hook(bash('GH_TOKEN="a b" gh pr create --draft')), True)
+fires("ANSI-C string with an escaped quote, then a real call", hook(bash("echo $'it\\'s'; gh pr create --draft")), True)
+fires("here-string before a real call", hook(bash('cat <<< "hi"\ngh pr create --draft')), True)
 fires("a real gh pr create after a quoted mention", hook(bash('echo "gh pr create --fill"; gh pr create --fill')), True)
 fires("a real gh pr create inside double quotes' $( )", hook(bash('echo "opened $(gh pr create --draft)"')), True)
 fires("--web with a quoted body that mentions the commands: no PR yet",

@@ -21,10 +21,11 @@ import shlex
 import sys
 
 MCP_CREATE = re.compile(r"^mcp__.+__create_pull_request$")
-GH = re.compile(r"\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|[A-Za-z_]\w*=\S*\s+)*"
+ASSIGN = r"""[A-Za-z_]\w*=(?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s"'\\])*\s+"""
+GH = re.compile(r"\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|" + ASSIGN + r")*"
                 r"gh\s+(?:(?P<pr>pr\s+create)|(?P<api>api))\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")  # not a here-string (<<<)
 CONTINUATION = re.compile(r"\\\r?\n")
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field", "--input")
 
@@ -58,8 +59,11 @@ def command_end(text, start, closer=None):
             i += 3 if text.startswith("\r\n", i + 1) else 2
             continue
         if quote:
-            if c == quote:
+            if c == quote or (quote == "$" and c == "'"):
                 quote = None
+        elif text.startswith("$'", i):  # ANSI-C quoting: a backslash escapes a quote inside it
+            quote = "$"
+            i += 1
         elif c in "'\"" or (c == "`" and closer != "`"):
             quote = c  # a backtick substitution's separators are its own, like a quoted string's
         elif text.startswith("$((", i):  # arithmetic: both parens close it
@@ -100,7 +104,7 @@ def command_starts(text):
     context there too. closer is the `)` or backtick ending the substitution a start is in, else None.
     """
     starts = [(0, None)]
-    stack = []  # "'", '"', ")" (a `$( )` or `( )`), "`", "A" (an arithmetic paren)
+    stack = []  # "'", "$" (`$'...'`), '"', ")" (a `$( )` or `( )`), "`", "A" (an arithmetic paren)
 
     def closer():
         return stack[-1] if stack and stack[-1] in ")`" else None
@@ -111,7 +115,7 @@ def command_starts(text):
         if c == "\\" and top != "'":
             i += 3 if text.startswith("\r\n", i + 1) else 2
             continue
-        if top == "'":
+        if top in ("'", "$"):  # "$" is $'...', where a backslash escapes a quote
             if c == "'":
                 stack.pop()
         elif top == "A":
@@ -128,6 +132,9 @@ def command_starts(text):
             stack.append(")")
             i += 1
             starts.append((i + 1, ")"))
+        elif top != '"' and text.startswith("$'", i):  # inside double quotes a $' is literal
+            stack.append("$")
+            i += 1
         elif c == "`":
             if top == "`":
                 stack.pop()
