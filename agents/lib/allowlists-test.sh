@@ -1126,7 +1126,7 @@ done
 #   Cursor CLI  permissions.allow  Shell(<base>:<args>), split as the renderer splits it
 #   Claude Code permissions.allow  Bash(<entry>), and the old prefix Bash(<entry>:*)
 #               (the managed settings render)
-#   Gemini      policy TOML        a `commandPrefix = "<entry>"` line
+#   Gemini      policy TOML        a `commandRegex` line, the entry as gemini_allow_regex writes it
 jq -r '.terminalAllowlist[]'  "$H41/.cursor/permissions.json" > "$TEST_DIR/t41.ide"
 jq -r '.permissions.allow[]'  "$H41/.cursor/cli-config.json"  > "$TEST_DIR/t41.cli"
 jq -r '.permissions.allow[]'  "$TEST_DIR/t41.claude.json"     > "$TEST_DIR/t41.claude"
@@ -1136,7 +1136,7 @@ for removed in 'op read' 'op run' 'curl -X GET' 'curl --get' 'curl -G' 'wget --m
         fail "T41: shell.allow still holds '$removed'"
     fi
     cli_form=$(jq -rn --arg e "$removed" '$e | capture("^(?<base>\\S+)\\s+(?<args>.+)$") | "Shell(" + .base + ":" + .args + ")"')
-    gemini_line="commandPrefix = $(jq -rn --arg e "$removed" '$e | tojson')"
+    gemini_line="commandRegex = $(jq -rn --arg e "$removed" "$(cat "$AGENTS_DIR/lib/allowlist.jq")"'$e | gemini_allow_regex | tojson')"
     grep -qxF -- "$removed"           "$TEST_DIR/t41.ide"    && fail "T41: '$removed' is in Cursor IDE terminalAllowlist"
     grep -qxF -- "$cli_form"          "$TEST_DIR/t41.cli"    && fail "T41: '$cli_form' is in Cursor CLI permissions.allow"
     grep -qxF -- "Bash($removed)"     "$TEST_DIR/t41.claude" && fail "T41: 'Bash($removed)' is in Claude Code permissions.allow"
