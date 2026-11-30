@@ -94,6 +94,108 @@ check("gh pr list: ignored", run(bash("gh pr list")), False)
 check("heredoc that mentions gh pr create: ignored",
       run(bash("cat > notes.md <<'EOF'\ngh pr create --fill\nEOF")), False)
 
+print("mentions of gh pr create / gh api that aren't runs of them")
+for name, cmd in [
+    ("grep with \\| alternation in quotes", 'grep -rn "gh api\\|gh pr create" plugins/'),
+    ("rg with a group in quotes", 'rg -n "(gh pr create|gh api)" .'),
+    ("commit message with a ; before the mention", 'git commit -m "Guard PR bodies; gh pr create needs a review guide"'),
+    ("commit message line that starts with the command",
+     'git commit -m "Guard PR bodies\n\ngh pr create --fill is denied without a review guide\ngh api repos/o/r/pulls -f title=x"'),
+    ("commit message heredoc line that starts with the command",
+     "git commit -m \"$(cat <<'EOF'\nGuard PR bodies\n\ngh pr create --fill needs a guide\nEOF\n)\""),
+    ("echo with a & before the mention", 'echo "a & gh api repos/o/r/pulls -f title=x"'),
+    ("single quotes", "echo 'x; gh pr create --fill'"),
+    ("escaped separator", "echo a\\; gh pr create --fill"),
+    ("in a comment", "ls  # then gh pr create --fill\nls"),
+    ("comment with an apostrophe, then the mention in quotes", "ls  # don't\necho \"a; gh pr create --fill\""),
+    ("a $( ) that only echoes it", 'echo "$(echo "a; gh pr create --fill")"'),
+]:
+    check(name + ": allowed", run(bash(cmd)), False)
+check("real gh pr create after a quoted mention: still denied",
+      run(bash('echo "gh pr create --fill"; gh pr create --fill')), True)
+check("real gh pr create in a $( ) inside double quotes: denied",
+      run(bash('echo "opened $(gh pr create --fill)"')), True)
+check("real gh pr create in backticks inside double quotes: denied",
+      run(bash('echo "opened `gh pr create --fill`"')), True)
+check("real gh pr create after ; in a $( ): denied",
+      run(bash("url=$(cd repo; gh pr create --fill)")), True)
+check("real gh api after a quoted ): denied",
+      run(bash("echo 'a)' && gh api repos/o/r/pulls -f title=x")), True)
+check("env prefix: denied", run(bash("GH_TOKEN=x gh pr create --fill")), True)
+check("env prefix with a quoted value holding a space: denied", run(bash('GH_TOKEN="a b" gh pr create --fill')), True)
+check("env prefix with a single-quoted value: denied", run(bash("A='x y' B=2 gh pr create --fill")), True)
+check("ANSI-C string with an escaped quote, then a real call: denied",
+      run(bash("echo $'it\\'s'; gh pr create --fill")), True)
+check("ANSI-C string with an escaped quote and a mention: allowed",
+      run(bash("echo $'it\\'s; gh pr create --fill'")), False)
+check("$' inside double quotes is literal: the mention stays quoted",
+      run(bash('echo "$\'; gh pr create --fill"')), False)
+check("env prefix with a $( ) value: denied", run(bash("GH_TOKEN=$(gh auth token) gh pr create --fill")), True)
+check("env prefix with a backtick value: denied", run(bash("GH_TOKEN=`gh auth token` gh pr create --fill")), True)
+check("env prefix with a nested $( ) value, --web: allowed",
+      run(bash("X=$(echo $(a b)) gh pr create --web")), False)
+check("quoted <<EOF is not a heredoc: the real call after it is seen",
+      run(bash("printf '%s\\n' '<<EOF'\ngh pr create --fill")), True)
+check("<<EOF in a comment is not a heredoc: the real call after it is seen",
+      run(bash("echo hi # <<EOF\ngh pr create --fill")), True)
+check("<<EOF in double quotes is not a heredoc",
+      run(bash('echo "use <<EOF"\ngh pr create --fill')), True)
+check("a real call after a heredoc's terminator: denied",
+      run(bash("cat <<'EOF'\nnotes\nEOF\ngh pr create --fill")), True)
+check("quoted heredoc delimiter that isn't an identifier: its body isn't a run",
+      run(bash("cat <<'EOF-1'\ngh pr create --fill\nEOF-1")), False)
+check("...and the real call after it is seen",
+      run(bash("cat <<'EOF-1'\nnotes\nEOF-1\ngh pr create --fill")), True)
+check("<<- ends at a tab-indented terminator",
+      run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF\ngh pr create --fill")), True)
+check("<<- body is not a run", run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF")), False)
+check("<< does not end at an indented terminator: the rest is the body",
+      run(bash("cat <<EOF\nx\n  EOF\ngh pr create --fill\nEOF")), False)
+check("CRLF terminator", run(bash("cat <<EOF\r\ngh pr create --fill\r\nEOF\r\n")), False)
+check("ANSI-C string with a $ before a quoted separator: --web still this command's",
+      run(bash("gh pr create --title $'a$; b' --web")), False)
+check("two heredocs on one line, then a real call: denied",
+      run(bash("cat <<A <<B\nx\nA\ny\nB\ngh api repos/o/r/pulls -f title=x")), True)
+check("$( ) inside an arithmetic expansion runs: denied",
+      run(bash("value=$(( $(gh pr create --fill) + 1 ))")), True)
+check("a mention inside a quoted string in an arithmetic-free $( ): allowed",
+      run(bash("v=$(echo 'x; gh pr create --fill')")), False)
+check("here-string before a real call: denied", run(bash('cat <<< "hi"\ngh pr create --fill')), True)
+check("here-string with a heredoc after it: the heredoc is still stripped",
+      run(bash("cat <<< hi; cat <<'EOF'\ngh pr create --fill\nEOF")), False)
+check("CRLF continuation: not a separator, still this command's",
+      run(bash("gh pr create -t x \\\r\n --web")), False)
+
+print("a real gh pr create whose body mentions the commands: judged on its own body")
+mention = "\nRun `gh pr create` or\ngh pr create --fill\ngh api repos/o/r/pulls -f title=x\nto reproduce.\n"
+check("--web with a mention in a quoted body: allowed (the browser has the body)",
+      run(bash("gh pr create --web --title x --body 'Notes:" + mention + "'")), False)
+check("guide plus mentions of both commands: allowed",
+      run(bash("gh pr create --title x --body '" + GOOD + mention + "'")), False)
+check("no guide, mentions of both commands: denied",
+      run(bash("gh pr create --title x --body 'Summary" + mention + "'")), True, "`## Review guide` heading")
+check("gh api with a guide and mentions: allowed",
+      run(bash("gh api repos/o/r/pulls -f title=x -f body='" + GOOD + mention + "'")), False)
+check("gh api without a guide, mentions: denied",
+      run(bash("gh api repos/o/r/pulls -f title=x -f body='Summary" + mention + "'")), True)
+check("body mention can't borrow a good body-file check",
+      run(bash("gh pr create --title x --body 'Summary" + mention + "'", None)), True)
+heredoc_mention = ("gh pr create --title x --body \"$(cat <<'EOF'\n" + GOOD + "gh pr create --fill\n"
+                   "gh api repos/o/r/pulls -f title=x\nEOF\n)\"")
+check("heredoc body with a guide and mentions: allowed", run(bash(heredoc_mention)), False)
+
+print("a copy of the hook with no plugin root above it fails open")
+with tempfile.TemporaryDirectory() as d:
+    deep = os.path.join(d, "a", "b", "c")
+    os.makedirs(deep)
+    lone = os.path.join(deep, "pr_body_guard.py")
+    with open(GUARD) as src, open(lone, "w") as dst:
+        dst.write(src.read())
+    r = subprocess.run([sys.executable, "-I", lone], input=json.dumps(bash("gh pr create --fill")),
+                       capture_output=True, text=True)
+    check("no pr_create.py: silent, exit 0",
+          None if r.returncode == 0 and not r.stdout.strip() else (r.returncode, r.stdout, r.stderr), False)
+
 print("gh api")
 check("POST to pulls with guide: allowed",
       run(bash(f"gh api -X POST repos/o/r/pulls -f title=x -f head=b -f base=main -f body='{GOOD}'")), False)

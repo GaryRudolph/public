@@ -295,7 +295,9 @@ way the harness offers:
 On Claude Code the plugin's `PostToolUse` hook
 ([`scripts/ship_pr_hook.py`](scripts/ship_pr_hook.py)) fires after any call
 that may have opened a PR (`create_pull_request` on a GitHub MCP server,
-`gh pr create`, a `gh api` POST to `pulls`) and tells the agent to carry
+`gh pr create`, a `gh api` POST to `pulls`; a command that only mentions them
+in quotes doesn't count, and the PR body guard finds them the same way
+through `../../scripts/pr_create.py`) and tells the agent to carry
 this loop on from step 2. It can't tell whether a conditional command
 (`a || gh pr create`) actually ran, so first confirm a new PR exists from
 that call; an existing PR doesn't count. It doesn't check whether the
