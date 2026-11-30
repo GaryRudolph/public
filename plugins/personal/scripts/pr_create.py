@@ -97,14 +97,18 @@ def read_word(text, i):
             else:
                 return None
         elif c == "'" or text.startswith("$'", i):
-            ansi = c == "$"  # $'...': a backslash escapes a quote, kept as written
-            j = i + (2 if ansi else 1)
-            k = j
+            ansi = c == "$"  # $'...': a backslash escapes a quote; only \' \\ \" are decoded, any other escape gives up
+            k, buf = i + (2 if ansi else 1), []
             while k < n and text[k] != "'":
-                k += 2 if ansi and text[k] == "\\" else 1
+                if ansi and text[k] == "\\":
+                    if text[k + 1:k + 2] not in ("'", "\\", '"'):
+                        return None
+                    k += 1
+                buf.append(text[k])
+                k += 1
             if k >= n:
                 return None
-            word.append(text[j:k])
+            word.append("".join(buf))
             i = k + 1
         elif c == '"':
             i += 1
@@ -120,6 +124,20 @@ def read_word(text, i):
             word.append(c)
             i += 1
     return ("".join(word), i) if i > start else None
+
+
+def closes_arithmetic(text, i):
+    """True when the `((` at text[i] closes with `))`, so it's an arithmetic command, not nested subshells
+    (`((cd repo; gh pr create) && echo ok)`): the paren that brings the depth back to one is followed by another."""
+    depth = 2
+    for k in range(i + 2, len(text)):
+        if text[k] == "(":
+            depth += 1
+        elif text[k] == ")":
+            depth -= 1
+            if depth == 1:
+                return text[k + 1:k + 2] == ")"
+    return False
 
 
 def heredoc_at(text, i):
@@ -143,8 +161,9 @@ def scan(text):
     substitution a start is in, else None.
 
     A `<<WORD` counts as a heredoc only in a command context (not in a quote, an arithmetic expansion or a
-    comment), its delimiter the shell word read by `read_word`, and drops the lines after the next newline there through the one that is TAG, so a heredoc that
-    writes about `gh pr create` isn't a run of it, and a quoted `<<EOF` doesn't swallow the commands after it.
+    comment). Its delimiter is the shell word `read_word` reads, and the scan drops the lines after the next
+    newline there through the one that equals it, so a heredoc that writes about `gh pr create` isn't a run
+    of it, and a quoted `<<EOF` doesn't swallow the commands after it.
     """
     out, size = [], 0
     starts = [(0, None)]
@@ -195,7 +214,7 @@ def scan(text):
             pass
         elif c in "'\"":
             stack.append(c)
-        elif text.startswith("((", i):  # an arithmetic command: a `<<` in it is a shift
+        elif text.startswith("((", i) and closes_arithmetic(text, i):  # a `<<` in it is a shift
             stack += ["A", "A"]
             j = i + 2
         elif c == "(":
@@ -207,8 +226,8 @@ def scan(text):
         elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
             j = text.find("\n", i)  # a comment's quotes, separators and `<<` are text
             j = n if j < 0 else j
-        elif c == "<" and heredoc_at(text, i):
-            tag, dash, j = heredoc_at(text, i)
+        elif c == "<" and (heredoc := heredoc_at(text, i)):
+            tag, dash, j = heredoc
             pending.append((tag, dash))
         elif c == "\n":
             opens = True

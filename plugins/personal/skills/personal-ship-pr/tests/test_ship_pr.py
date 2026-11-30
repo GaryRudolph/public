@@ -395,6 +395,8 @@ fires("numeric heredoc delimiter: body isn't a run", hook(bash("cat <<1\ngh pr c
 fires("escaped heredoc delimiter: body isn't a run", hook(bash("cat <<\\EOF\ngh pr create --draft\nEOF")), False)
 fires("concatenated-quote delimiter: the call after the terminator",
       hook(bash("cat <<'EOF'-1\nnotes\nEOF-1\ngh pr create --draft")), True)
+fires("nested subshells ((cd repo; gh pr create) && ...): the call is seen",
+      hook(bash("((cd repo; gh pr create --draft) && echo ok)")), True)
 fires("(( 1<<2 )) is arithmetic: the call after it", hook(bash("(( x = 1<<2 ))\ngh pr create --draft")), True)
 fires("<<- with a tab-indented terminator", hook(bash("cat <<-EOF\n\tgh pr create --draft\n\tEOF")), False)
 fires("here-string before a real call", hook(bash('cat <<< "hi"\ngh pr create --draft')), True)
