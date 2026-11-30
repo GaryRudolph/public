@@ -317,6 +317,7 @@ The record, the log and the outputs are the same everywhere.
 
 A monthly scheduled task runs this skill in `status` mode on each repo (or
 `estate` status on the home repo) and, only when a review is due, runs it
-through step 7: it pushes the task branch, opens the draft PR and the
-issue, and reports. A review PR that sits unread is the signal that the
-cadence is wrong.
+through step 6, then the first half of step 7: it pushes the task branch,
+opens the draft PR and the issue, and reports. The walk and remediation
+offers wait for the Owner's next session. A review PR that sits unread is
+the signal that the cadence is wrong.
