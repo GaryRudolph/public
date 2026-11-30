@@ -132,7 +132,7 @@ The four first-class harness targets and the token format each uses:
 | **Cursor IDE** | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
 | **Cursor CLI** | `<repo>/.cursor/cli.json` | `permissions.allow` | `"Shell(<base>:<args>)"` for a multi-word segment, args literal (`Shell(make:test)`); no token for a one-word segment, or one containing `*` or `?` or a colon in its first word |
 | **Claude Code** | `<repo>/.claude/settings.json` | `permissions.allow` | `"Bash(<cmd>)"`, the exact command; no token for a segment containing `*` |
-| **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandPrefix = "<segment>"`, `decision = "allow"`, `priority = 100` |
+| **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
 **Cursor CLI rule.** Cursor's permissions docs define `Shell(commandBase)`
 (the command's first token, any arguments: `Shell(git)` allows every `git`
@@ -158,6 +158,15 @@ The agent allowlist installer renders allows the same way in both tools
 `Shell(cmd:*)`, `Bash(cmd:*)` or `Bash(cmd *)` as the prefix `cmd`, and
 `Bash(cmd)` with no wildcard as covering only `cmd`, as Claude Code reads it. This keeps § 4 rule 2:
 no entry subsumes a command the scout would never propose.
+
+**Gemini rule.** `render.py` writes the allow as an exact `commandRegex`, as
+the agent allowlist installer does (`gemini_allow_regex` in
+`agents/lib/allowlist.jq`; r1.f1, r2.f12): the segment JSON-escaped, then
+RE2-escaped, then a closing `"`, so `make test` becomes
+`commandRegex = "make test\""`. A `commandPrefix` would also allow `make test
+--eval=...`. A segment already covered by an exact `commandRegex` of that form
+or by a `commandPrefix` equal to it isn't written again. Denies stay
+`commandPrefix`, and the scout never writes one.
 
 **A bare entry covers nothing.** Neither Cursor CLI nor Claude Code reads an
 unwrapped string such as `"make test"` in `permissions.allow`; the agent

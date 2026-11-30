@@ -48,6 +48,13 @@ has the per-server classes.
 | Cursor CLI | The installer, `~/.cursor/cli-config.json` | `Shell(<base>:<args>)`, exact by our reading (untested, below); no rule for one word | `Shell(<base>:<args>*)` | `Mcp(server:tool)` | none |
 | Gemini CLI | The installer, `~/.gemini/policies/<org>-managed.toml` | `commandRegex`, exact | `commandPrefix` | none | none |
 
+The installer takes the Claude Code rules out of every config dir it walks,
+including `~/.claude-agerpoint` and `~/.claude-ussander`, though
+`../org/settings.json` lists only Lolay. That is intended (Owner, 2026-11-29):
+those accounts have, or will have, their own plugins and their own process for
+syncing managed settings into their organizations, so this repo's rules don't
+belong there.
+
 Cursor IDE alone still matches allows as prefixes. `permissions.json` has no
 documented exact form, and the Owner's call (2026-11-23, r1.f1 m4) is to keep it that
 way: `git log`, `make test` and `git fetch` keep auto-running there, and

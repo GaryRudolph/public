@@ -394,6 +394,41 @@ JSON
     expect_decision allow 'git push origin main'
     # Unsandboxed approval still passes a non-ALWAYS_DENY hit.
     expect_decision allow 'curl example.com' false
+
+    # preToolUse (r2.f1): a Shell payload goes through the real hook. Only a
+    # bare argv-safe pytest/ruff path is rewritten; every other command, and
+    # any with a cd or env prefix, comes back unchanged as {}.
+    pretool_out() {
+        jq -n --arg c "$1" '{tool_name: "Shell", tool_input: {command: $c, working_directory: "/w"}}' \
+            | HOME="$DENY_HOME" bash "$REAL_DENY" | jq -c .
+    }
+    expect_unchanged() {
+        local got
+        got=$(pretool_out "$1")
+        [ "$got" = '{}' ] || fail "preToolUse: want {} for [$1], got [$got]"
+    }
+    expect_rewritten() {
+        local got
+        got=$(pretool_out "$1" | jq -r '.updated_input.command // empty')
+        [ "$got" = "$2" ] || fail "preToolUse: want [$2] for [$1], got [$got]"
+    }
+    expect_unchanged 'cd x && rm -rf *'
+    expect_unchanged 'cd build && rm -rf *'
+    expect_unchanged 'FOO=1 make build'
+    expect_unchanged 'NODE_ENV=production npm run build'
+    expect_unchanged 'cd web; npm ci && npm test'
+    expect_unchanged 'git status'
+    expect_unchanged 'cd /w && /opt/homebrew/bin/ruff check .'
+    expect_unchanged 'FOO=1 /opt/homebrew/bin/ruff check .'
+    expect_unchanged '/opt/homebrew/bin/ruff check . ; rm -rf *'
+    expect_unchanged 'ruff check .'
+    expect_rewritten '/Users/me/proj/.venv/bin/python -m pytest tests/' '.venv/bin/python -m pytest tests/'
+    expect_rewritten '/opt/homebrew/bin/ruff check .' 'ruff check .'
+    expect_rewritten '/opt/homebrew/bin/python3 -m pytest -q' 'python3 -m pytest -q'
+    # The rewrite keeps the rest of the tool input.
+    got=$(jq -n '{tool_name: "Shell", tool_input: {command: "/a/b/.venv/bin/ruff check .", working_directory: "/w"}}' \
+        | HOME="$DENY_HOME" bash "$REAL_DENY" | jq -r '.updated_input.working_directory')
+    [ "$got" = "/w" ] || fail "preToolUse: rewrite dropped working_directory, got [$got]"
 fi
 
 # ---------------------------------------------------------------------------

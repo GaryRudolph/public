@@ -14,11 +14,10 @@
 # terminalDenylist into permissions.json as plain strings, which the IDE
 # ignores. The same deny entries are also rendered into
 # ~/.cursor/cli-config.json (Cursor CLI) as prefix rules,
-# Shell(<base>:<args>*), and into ~/.claude/settings.json (Claude Code) as
-# Bash(<entry>:*); both tools read those. Before that wrapping, the installer
-# wrote them as bare strings, which neither tool matched, so the denies did
-# nothing anywhere. The IDE is now the only harness where they do nothing,
-# and this hook narrows that gap.
+# Shell(<base>:<args>*), which that tool reads. Claude Code gets its denies
+# only through org managed settings (agents/org/), per org; the installer
+# writes nothing for it. The IDE is the one harness where the denies do
+# nothing without this hook, which narrows that gap.
 #
 # Live path: ~/.cursor/hooks/enforce-denylist.sh (copy preferred over a
 # symlink into a git worktree). Wired from ~/.cursor/hooks.json as
@@ -41,12 +40,14 @@
 #
 # Argv-safe pytest/ruff (any interpreter path; pytest; uv/poetry run;
 # ruff check / format --check/--diff) is allowed per segment — it must
-# not wait on a denylist card. preToolUse also rewrites absolute venv
-# paths, env-var prefixes, and `cd … &&` wrappers to a prefix that is
-# already on terminalAllowlist, because Cursor auto-run is still
-# prefix-only on the raw command string. python -c, python script.py,
-# python -m anything else, ruff format without --check/--diff, and
-# conda run are not argv-safe.
+# not wait on a denylist card. preToolUse also rewrites an absolute venv or
+# interpreter path to a prefix that is already on terminalAllowlist, because
+# Cursor auto-run is still prefix-only on the raw command string. It does
+# that only for a bare, argv-safe pytest/ruff command. A command with a
+# `cd … &&` or env-var prefix, or with a shell operator in it, is left
+# unchanged (`{}`): dropping the prefix would change what runs and where.
+# python -c, python script.py, python -m anything else, ruff format without
+# --check/--diff, and conda run are not argv-safe.
 
 set -uo pipefail
 
@@ -133,79 +134,51 @@ argv_is_safe_tool() {
   return 1
 }
 
-strip_leading_env() {
-  local s="$1"
-  while [[ "$s" =~ ^[A-Za-z_][A-Za-z0-9_]*=([^[:space:]]*|\"[^\"]*\"|\'[^\']*\')[[:space:]]+(.*)$ ]]; do
-    s="${BASH_REMATCH[2]}"
-  done
-  printf '%s' "$s"
-}
-
-strip_leading_cd() {
-  local s="$1" rest
-  case "$s" in
-    cd\ *)
-      rest="${s#*&& }"
-      if [ "$rest" != "$s" ]; then
-        printf '%s' "$rest"
-        return 0
-      fi
-      ;;
-  esac
-  printf '%s' "$s"
-}
-
-# Map common auto-run misses onto prefixes already in agerpoint.json.
+# Maps an interpreter or ruff path onto a prefix already in agerpoint.json.
+# Prints the rewritten command and returns 0 only when the command is one
+# bare argv-safe pytest/ruff invocation whose path was rewritten; otherwise
+# prints nothing and returns 1, and the caller leaves the command alone.
 rewrite_for_allowlist() {
-  local s="$1"
-  s=$(strip_leading_env "$s")
-  s=$(strip_leading_cd "$s")
-  s=$(strip_leading_env "$s")
+  local s="$1" new
+  # A shell operator makes it several commands; a cd or env prefix scopes it.
+  case "$s" in
+    *[\;\|\&\(\)\{\}\`\$]* | *$'\n'*) return 1 ;;
+    cd\ * ) return 1 ;;
+  esac
+  [[ "$s" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && return 1
+  argv_is_safe_tool "$s" || return 1
 
   if [[ "$s" =~ (^|[[:space:]])([^[:space:]]*/)?\.venv/bin/python3?[[:space:]]+-m[[:space:]]+ ]]; then
-    s=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])([^[:space:]]*/)?\.venv/bin/python3?[[:space:]]+-m[[:space:]]+#\1.venv/bin/python -m #')
-    printf '%s' "$s"
-    return 0
+    new=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])([^[:space:]]*/)?\.venv/bin/python3?[[:space:]]+-m[[:space:]]+#\1.venv/bin/python -m #')
+  elif [[ "$s" =~ (^|[[:space:]])([^[:space:]]*/)?\.venv/bin/ruff[[:space:]] ]]; then
+    new=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])([^[:space:]]*/)?\.venv/bin/ruff[[:space:]]#\1.venv/bin/ruff #')
+  elif [[ "$s" =~ (^|[[:space:]])[/~][^[:space:]]+/python3?[[:space:]]+-m[[:space:]]+ ]]; then
+    new=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])[/~][^[:space:]]+/python3?[[:space:]]+-m[[:space:]]+#\1python3 -m #')
+  elif [[ "$s" =~ (^|[[:space:]])[/~][^[:space:]]+/ruff[[:space:]] ]]; then
+    new=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])[/~][^[:space:]]+/ruff[[:space:]]#\1ruff #')
+  else
+    return 1
   fi
-  if [[ "$s" =~ (^|[[:space:]])([^[:space:]]*/)?\.venv/bin/ruff[[:space:]] ]]; then
-    s=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])([^[:space:]]*/)?\.venv/bin/ruff[[:space:]]#\1.venv/bin/ruff #')
-    printf '%s' "$s"
-    return 0
-  fi
-  if [[ "$s" =~ (^|[[:space:]])[/~][^[:space:]]+/python3?[[:space:]]+-m[[:space:]]+ ]]; then
-    s=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])[/~][^[:space:]]+/python3?[[:space:]]+-m[[:space:]]+#\1python3 -m #')
-    printf '%s' "$s"
-    return 0
-  fi
-  if [[ "$s" =~ (^|[[:space:]])[/~][^[:space:]]+/ruff[[:space:]] ]]; then
-    s=$(printf '%s' "$s" | sed -E 's#(^|[[:space:]])[/~][^[:space:]]+/ruff[[:space:]]#\1ruff #')
-    printf '%s' "$s"
-    return 0
-  fi
-  printf '%s' "$s"
-}
-
-command_is_argv_safe() {
-  local s
-  s=$(strip_leading_env "$1")
-  s=$(strip_leading_cd "$s")
-  s=$(strip_leading_env "$s")
-  argv_is_safe_tool "$s"
+  [ "$new" != "$s" ] || return 1
+  printf '%s' "$new"
 }
 
 if [ "${1:-}" = "--self-test" ]; then
   fail=0
   expect_safe() {
-    command_is_argv_safe "$1" || { printf 'FAIL safe: %s\n' "$1" >&2; fail=1; }
+    argv_is_safe_tool "$1" || { printf 'FAIL safe: %s\n' "$1" >&2; fail=1; }
   }
   expect_unsafe() {
-    command_is_argv_safe "$1" && { printf 'FAIL unsafe: %s\n' "$1" >&2; fail=1; }
+    argv_is_safe_tool "$1" && { printf 'FAIL unsafe: %s\n' "$1" >&2; fail=1; }
+  }
+  expect_rewrite() {
+    local got
+    got=$(rewrite_for_allowlist "$1") || got=""
+    [ "$got" = "$2" ] || { printf 'FAIL rewrite [%s]: want [%s], got [%s]\n' "$1" "$2" "$got" >&2; fail=1; }
   }
   expect_safe "pytest"
   expect_safe "python -m pytest tests/"
   expect_safe "/Users/me/proj/.venv/bin/python -m pytest"
-  expect_safe "PYTHONDONTWRITEBYTECODE=1 python -m pytest"
-  expect_safe "cd /tmp && ruff check ."
   expect_safe "uv run pytest"
   expect_safe "poetry run ruff check"
   expect_safe ".venv/bin/ruff check agents"
@@ -213,10 +186,16 @@ if [ "${1:-}" = "--self-test" ]; then
   expect_unsafe "python scripts/run.py"
   expect_unsafe "ruff format agents/foo.py"
   expect_unsafe "conda run -n reconstruction python -m pytest"
-  got=$(rewrite_for_allowlist "/Users/me/proj/.venv/bin/python -m pytest tests/")
-  [ "$got" = ".venv/bin/python -m pytest tests/" ] || { printf 'FAIL rewrite python: %s\n' "$got" >&2; fail=1; }
-  got=$(rewrite_for_allowlist "FOO=1 /opt/homebrew/bin/ruff check .")
-  [ "$got" = "ruff check ." ] || { printf 'FAIL rewrite ruff: %s\n' "$got" >&2; fail=1; }
+  expect_rewrite "/Users/me/proj/.venv/bin/python -m pytest tests/" ".venv/bin/python -m pytest tests/"
+  expect_rewrite "/opt/homebrew/bin/ruff check ." "ruff check ."
+  # Nothing to rewrite, a prefix, or a second command: left alone.
+  expect_rewrite "ruff check ." ""
+  expect_rewrite "git status" ""
+  expect_rewrite "cd build && rm -rf *" ""
+  expect_rewrite "FOO=1 make build" ""
+  expect_rewrite "FOO=1 /opt/homebrew/bin/ruff check ." ""
+  expect_rewrite "cd web && /opt/homebrew/bin/ruff check ." ""
+  expect_rewrite "/opt/homebrew/bin/ruff check . ; rm -rf *" ""
   [ "$fail" -eq 0 ] || exit 1
   printf 'ok\n'
   exit 0
@@ -229,8 +208,7 @@ tool_name=$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null) || t
 if [ "$tool_name" = "Shell" ]; then
   orig=$(printf '%s' "$input" | jq -r 'if (.tool_input | type) == "object" then .tool_input.command // empty elif (.tool_input | type) == "string" then .tool_input else empty end' 2>/dev/null) || orig=""
   if [ -n "$orig" ]; then
-    new=$(rewrite_for_allowlist "$orig")
-    if [ -n "$new" ] && [ "$new" != "$orig" ]; then
+    if new=$(rewrite_for_allowlist "$orig") && [ -n "$new" ]; then
       printf '%s' "$input" | jq --arg c "$new" '
         if (.tool_input | type) == "object" then
           {updated_input: (.tool_input + {command: $c})}

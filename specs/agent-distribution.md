@@ -268,9 +268,9 @@ the core as the generated `personal-core` rule, `CURSOR_MODE=plugin`
 removes it.) Removal leaves content outside
 the block and links the installer didn't make, and a second run is a no-op
 (covered by `blocks-test.sh` test 8, `extensions-test.sh` test 12, and
-`roundtrip-test.sh`). The installer libs are now shared byte for byte with
-the Agerpoint bok (`ORG` selects the identity), which also brought Cursor
-copy mode, the managed denylist hook, and a full `make uninstall`.
+`roundtrip-test.sh`). The installer libs take their identity from `ORG`;
+they also provide Cursor copy mode, the managed denylist hook, and a full
+`make uninstall`.
 Per-machine choices go in the gitignored `agents/local.mk`. `make uninstall`
 ignores the modes and removes everything, including links to the old
 `agents/skills/`, then prints how to remove the plugins, which the Makefile
@@ -284,6 +284,13 @@ into each org from an issue (`agents/org/README.md`), which also reaches cloud
 sessions. Once they were live, the installer stopped writing Claude Code's
 rules into each config dir's `settings.json`; `make install` now takes out
 what it wrote there before, so the managed settings are the one copy.
+
+That holds for every config dir `make install` walks, including
+`~/.claude-agerpoint` and `~/.claude-ussander`, while `agents/org/settings.json`
+lists only Lolay. It is intended (Owner, 2026-11-29): those accounts have, or
+will have, their own plugins and their own process for syncing managed
+settings into their organizations, so this repo's Claude Code rules don't
+belong there. Don't add them back here.
 
 ## Standards versus skills
 
