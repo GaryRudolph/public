@@ -228,7 +228,7 @@ r7 incremental, main 4be1c09..9d02f6a (34 commits, 2,140 lines)
 1 high, 4 medium, 2 low; 3 dropped by the verifier; 2 decisions
 Fix review: r6.f2 fixed, r6.f5 still open
 Record: specs/reviews/2026-11-03-r7-incremental.md (branch review/r7-incremental)
-Next: open the review PR and issue?
+PR: #<n> (draft), issue: #<n>
 ```
 
 ## Reviewers
@@ -317,6 +317,7 @@ The record, the log and the outputs are the same everywhere.
 
 A monthly scheduled task runs this skill in `status` mode on each repo (or
 `estate` status on the home repo) and, only when a review is due, runs it
-through step 6, pushes the task branch, and reports; opening the PR and
-the issue still waits for the Owner. A due
-review that no one opens is the signal that the cadence is wrong.
+through step 6, then the first half of step 7: it pushes the task branch,
+opens the draft PR and the issue, and reports. The walk and remediation
+offers wait for the Owner's next session. A review PR that sits unread is
+the signal that the cadence is wrong.

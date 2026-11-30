@@ -171,12 +171,15 @@ or `REVIEW.md`; anything else is a decision.
 
 Publish the summary as an Artifact page where the harness has one, and
 print the terminal summary (reference.md). Commit the record on the task
-branch (on a runner, push). Then ask, in one choice dialog, whether to open
-the review PR and the tracking issue. The PR body is the summary, with its
-`Review tier: [skim]` line; the issue follows reference.md "Issue" and its
-number goes back into the log row in a follow-up commit. The PR body guard
+branch (on a runner, push). Then, without asking (codebase-review.md
+"Outputs"), in this order: open the tracking issue, which follows
+reference.md "Issue"; put its number in the log row and commit (on a runner,
+push); and only then open the review PR as a draft and run
+[`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it. Opening the PR
+starts the ship loop, so every commit the record needs lands before it.
+The PR body is the summary, with its `Review tier: [skim]` line. The PR body guard
 needs both the `## Review guide` heading and the `Review tier:` line; the
-summary template has them. In an estate, the home PR and issue first, then
+summary template has them. In an estate, the home issue and PR first, then
 one PR per member, each with its log row and delegated register, a body
 from reference.md "Member PR", and the member's own issue for its
 delegated findings. Delegated findings get their remediation in their

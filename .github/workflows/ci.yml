@@ -5,9 +5,10 @@
 # which the secrets kits and the other scripts must support. The repo is
 # public, so macOS minutes are free.
 #
-# sops, age, ffmpeg and gltfpack are installed on both so test-kit.sh,
-# test-single-repo.sh and test-media-preview.sh run; without them they print
-# "SKIP: ..." and exit 0, which is why the last step fails the job on a SKIP.
+# sops, age, ffmpeg, gltfpack and triage are installed on both so
+# test-kit.sh, test-single-repo.sh, test-media-preview.sh and test-doctor.sh
+# run; without them they print "SKIP: ..." and exit 0, which is why the last
+# step fails the job on a SKIP.
 #
 # `validate` prints plugin manifest warnings (no version, no LICENSE, no
 # icon). They are known, and `claude plugin validate` exits 0 on them, so the
@@ -74,6 +75,27 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install sops age ffmpeg
 
+      # triage runs `make doctor` in test-doctor.sh. Pinned, and checked
+      # against the release's checksums like setup/claude-cloud/README.md.
+      - name: Install triage
+        env:
+          TRIAGE_VERSION: "0.5.0"
+        run: |
+          os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            arm64|aarch64) arch=arm64 ;;
+            *) echo "::error::no triage build for $(uname -m)"; exit 1 ;;
+          esac
+          f="triage_${TRIAGE_VERSION}_${os}_${arch}.tar.gz"
+          base="https://github.com/lolay/triage/releases/download/v${TRIAGE_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O "$base/$f" -O "$base/checksums.txt"
+          grep " $f\$" checksums.txt | shasum -a 256 -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$f" -C "$HOME/.local/bin" triage
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Tool versions
         # sed -n 1p, not head -1: head exits after one line, and under
         # pipefail the writer's broken pipe (make 3.81 on macOS) fails the step.
@@ -89,6 +111,7 @@ jobs:
           age --version
           ffmpeg -version | sed -n 1p
           npm ls --global gltfpack | grep gltfpack
+          triage --version
 
       - name: Validate and test
         run: make -C agents validate test 2>&1 | tee "$RUNNER_TEMP/ci.log"
