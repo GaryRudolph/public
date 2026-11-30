@@ -26,7 +26,8 @@ ASSIGN = (r"""[A-Za-z_]\w*=(?:"(?:[^"\\]|\\.)*"|'[^']*'|\$\((?:[^()]|\([^()]*\))
 GH = re.compile(r"\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|" + ASSIGN + r")*"
                 r"gh\s+(?:(?P<pr>pr\s+create)|(?P<api>api))\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
-HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")  # not a here-string (<<<)
+# A heredoc operator, not a here-string (<<<): a quoted delimiter is any word, a bare one an identifier-like word.
+HEREDOC = re.compile(r"""(?<!<)<<(?!<)(?P<dash>-?)\s*(?:'(?P<sq>[^'\n]+)'|"(?P<dq>[^"\n]+)"|(?P<bare>[A-Za-z_][\w.-]*))""")
 CONTINUATION = re.compile(r"\\\r?\n")
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field", "--input")
 
@@ -45,10 +46,10 @@ def command_end(text, start, closer=None):
             i += 3 if text.startswith("\r\n", i + 1) else 2
             continue
         if quote:
-            if c == quote or (quote == "$" and c == "'"):
+            if c == ("'" if quote == "$'" else quote):
                 quote = None
         elif text.startswith("$'", i):  # ANSI-C quoting: a backslash escapes a quote inside it
-            quote = "$"
+            quote = "$'"
             i += 1
         elif c in "'\"" or (c == "`" and closer != "`"):
             quote = c  # a backtick substitution's separators are its own, like a quoted string's
@@ -155,18 +156,18 @@ def scan(text):
             j = n if j < 0 else j
         elif c == "<" and HEREDOC.match(text, i):
             m = HEREDOC.match(text, i)
-            pending.append(m.group(2))
+            pending.append((m.group("sq") or m.group("dq") or m.group("bare"), bool(m.group("dash"))))
             j = m.end()
         elif c == "\n":
             opens = True
             if pending:  # skip the bodies: each runs through the line that is its tag
                 nxt = j
-                for tag in pending:
+                for tag, dash in pending:  # `<<-` ignores leading tabs on the terminator, `<<` nothing
                     while nxt < n:
                         end = text.find("\n", nxt)
                         end = n if end < 0 else end
-                        line, nxt = text[nxt:end], min(end + 1, n)
-                        if line.strip() == tag:
+                        line, nxt = text[nxt:end].rstrip("\r"), min(end + 1, n)
+                        if (line.lstrip("\t") if dash else line) == tag:
                             break
                 pending = []
         elif c in ";|" or (c == "&" and not ((i > 0 and text[i - 1] in "<>") or text[i + 1:i + 2] == ">")):

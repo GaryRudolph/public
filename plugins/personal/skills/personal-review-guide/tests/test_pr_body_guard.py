@@ -142,6 +142,18 @@ check("<<EOF in double quotes is not a heredoc",
       run(bash('echo "use <<EOF"\ngh pr create --fill')), True)
 check("a real call after a heredoc's terminator: denied",
       run(bash("cat <<'EOF'\nnotes\nEOF\ngh pr create --fill")), True)
+check("quoted heredoc delimiter that isn't an identifier: its body isn't a run",
+      run(bash("cat <<'EOF-1'\ngh pr create --fill\nEOF-1")), False)
+check("...and the real call after it is seen",
+      run(bash("cat <<'EOF-1'\nnotes\nEOF-1\ngh pr create --fill")), True)
+check("<<- ends at a tab-indented terminator",
+      run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF\ngh pr create --fill")), True)
+check("<<- body is not a run", run(bash("cat <<-EOF\n\tgh pr create --fill\n\tEOF")), False)
+check("<< does not end at an indented terminator: the rest is the body",
+      run(bash("cat <<EOF\nx\n  EOF\ngh pr create --fill\nEOF")), False)
+check("CRLF terminator", run(bash("cat <<EOF\r\ngh pr create --fill\r\nEOF\r\n")), False)
+check("ANSI-C string with a $ before a quoted separator: --web still this command's",
+      run(bash("gh pr create --title $'a$; b' --web")), False)
 check("two heredocs on one line, then a real call: denied",
       run(bash("cat <<A <<B\nx\nA\ny\nB\ngh api repos/o/r/pulls -f title=x")), True)
 check("$( ) inside an arithmetic expansion runs: denied",
