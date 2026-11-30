@@ -2,7 +2,7 @@
 
 How to meet the generic rules in [security.md](security.md) and [architecture.md](architecture.md) on Google Cloud and Firebase. Quotas, propagation times and launch stages change, so this file links Google's docs for the numbers instead of restating them.
 
-Contents: [Ops Plane on IAP](#ops-plane-on-iap) · [Access Groups in Terraform](#access-groups-in-terraform) · [Revocation](#revocation) · [Break-Glass](#break-glass) · [Identity Platform](#identity-platform) · [Firebase Emulator Guard](#firebase-emulator-guard) · [CI Identity](#ci-identity) · [Runtime Secrets](#runtime-secrets) · [Encryption and Erasure](#encryption-and-erasure) · [Resource History Stores](#resource-history-stores) · [Activity Log](#activity-log)
+Contents: [Ops Plane on IAP](#ops-plane-on-iap) · [Access Groups in Terraform](#access-groups-in-terraform) · [Revocation](#revocation) · [Break-Glass](#break-glass) · [Identity Platform](#identity-platform) · [Firebase Emulator Guard](#firebase-emulator-guard) · [CI Identity](#ci-identity) · [Runtime Secrets](#runtime-secrets) · [Encryption and Erasure](#encryption-and-erasure) · [Health on Cloud Run and Firebase Hosting](#health-on-cloud-run-and-firebase-hosting) · [Resource History Stores](#resource-history-stores) · [Activity Log](#activity-log)
 
 ## Ops Plane on IAP
 
@@ -85,6 +85,16 @@ The generic rules are in [security.md](security.md#encryption-and-erasure).
 - **Backups count toward the erasure window**: [Firestore backups][fs-backups], point-in-time recovery and Cloud SQL backups keep whatever the database held, wrapped keysets included. Use their longest retention, not the PITR window
 - **BigQuery copies count too**: the [Stream Firestore to BigQuery][fs-bq] extension is a best-effort analytics copy that keeps rows the purge job deleted. Purge it separately, and never serve history from it
 
+## Health on Cloud Run and Firebase Hosting
+
+The generic rules are in [architecture.md](architecture.md#health).
+
+- **Probes on `/health`** — a Cloud Run startup or liveness probe can use `/health`, because a dependency outage never fails it (only a failed self check answers `503`, and that replaces just the broken instance), and a request waits on a stale round for at most the [early-round budget](architecture.md#checks) (500 ms, under Cloud Run's 1-second default probe timeout) ([up, not operating](architecture.md#http-status-up-not-operating)). Never `/healthz`: Cloud Run reserves paths ending in `z` ([reserved paths][run-reserved])
+- **CPU only during requests** — with request-based billing (`cpu_idle`), the background loop barely runs between requests and a cold instance has no results, which is why a stale request runs the round early ([Checks](architecture.md#checks), rule 1)
+- **Build values from Cloud Build** — pass the version, build code, commit, ref, environment and run id as substitutions into the image's build args, and from there into the binary. Give each one a default in the config's `substitutions:` block (`_RUN_ID: ''`, `_ENVIRONMENT: local`): a manual `gcloud builds submit` fails on an undefined substitution unless `options.substitutionOption` is `ALLOW_LOOSE`, which triggers usually set and manual builds don't
+- **Firebase Hosting** — `cleanUrls: true` serves `health.html` at `/health` and answers `/health.html` with a `301` to it; no rewrite is needed. Give `/health`, `/health.json` and `/health.html` each a `Cache-Control: no-store` header rule, after any broader rule that also matches them (a `**/*.@(html|json)` cache rule), and check the live headers with `curl -sI` after the first deploy. A single-page app's `**` rewrite doesn't catch them, because Hosting serves a file that exists before it applies rewrites
+- **Uptime checks** — a Cloud Monitoring uptime check on `/health` alerts on the status code; one on `/health.json` with a JSONPath content matcher (`$.status` equals `pass`) alerts on the body (`/health` is HTML on a static site) (`json_path_matcher` on [`google_monitoring_uptime_check_config`][uptime-jsonpath])
+
 ## Resource History Stores
 
 The generic rules are in [architecture.md](architecture.md#resource-history).
@@ -146,3 +156,5 @@ The generic rules are in [architecture.md](architecture.md#activity-log).
 [run-sa]: https://docs.cloud.google.com/run/docs/securing/service-identity
 [sa-actas]: https://docs.cloud.google.com/iam/docs/service-account-permissions
 [sm-audit]: https://docs.cloud.google.com/secret-manager/docs/audit-logging
+[run-reserved]: https://docs.cloud.google.com/run/docs/known-issues#reserved-url-paths
+[uptime-jsonpath]: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/monitoring_uptime_check_config

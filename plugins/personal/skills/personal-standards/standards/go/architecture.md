@@ -4,7 +4,7 @@ Follows [architecture.md](../architecture.md).
 
 Target the latest stable Go for new projects (**Go 1.27** as of 2026-10-06); look it up per [Starting New Projects](../architecture.md#starting-new-projects) rather than trusting this line.
 
-Contents: [Technology Stack](#technology-stack) · [Project Layout](#project-layout) · [Configuration](#configuration) · [HTTP Routing](#http-routing) · [Manual Constructor Injection](#manual-constructor-injection) · [Repository Pattern](#repository-pattern) · [Firestore Modeling](#firestore-modeling) · [Resource History — Firestore](#resource-history--firestore) · [Error Catalog](#error-catalog) · [Graceful Shutdown](#graceful-shutdown) · [Constructor Injection + Factory Builder](#constructor-injection--factory-builder)
+Contents: [Technology Stack](#technology-stack) · [Project Layout](#project-layout) · [Configuration](#configuration) · [HTTP Routing](#http-routing) · [Manual Constructor Injection](#manual-constructor-injection) · [Repository Pattern](#repository-pattern) · [Firestore Modeling](#firestore-modeling) · [Resource History — Firestore](#resource-history--firestore) · [Error Catalog](#error-catalog) · [Health](#health) · [Graceful Shutdown](#graceful-shutdown) · [Constructor Injection + Factory Builder](#constructor-injection--factory-builder)
 
 ## Technology Stack
 
@@ -18,6 +18,7 @@ Contents: [Technology Stack](#technology-stack) · [Project Layout](#project-lay
 | Validation | `github.com/go-playground/validator/v10` |
 | Configuration | `github.com/caarlos0/env/v11` |
 | Structured logging | `log/slog` |
+| Coalescing concurrent calls | `golang.org/x/sync/singleflight` |
 | JWT | `github.com/golang-jwt/jwt/v5` |
 
 ## Project Layout
@@ -560,6 +561,76 @@ Constructors leave `Instance` empty: `writeProblem` fills it with the request id
 1. **Service** — returns domain errors (`ErrNotFound`, `*Problem`)
 2. **Handler** — maps errors to a `*Problem` and writes it with `writeProblem(w, r, p)`, which sends `application/problem+json` with the request id as `instance` (see [security.md](security.md#error-boundaries))
 3. **Middleware** — catches unexpected panics/errors, logs, returns an `about:blank` 500 problem
+
+## Health
+
+The rules are in [architecture.md](../architecture.md#health). One `internal/health` package serves every service in a repo: a `Monitor` that keeps the check results, and a `Handler` that serves the three paths from them.
+
+| Rule | Go |
+|---|---|
+| Cached, refreshed in the background | `Monitor.Run(ctx)`: a round at once, then a `time.Ticker` every interval, started with `go monitor.Run(ctx)` from `main` |
+| Early round when stale | `Monitor.Fresh(ctx)`, called by the handler before it reads the cache: runs a round only when the last one finished more than an interval ago, and waits for it under `context.WithTimeout(r.Context(), 500*time.Millisecond)`, so a hung dependency can't outlast a probe's timeout |
+| Concurrent | `sync.WaitGroup.Go` per probe, results written to a slice by index |
+| Coalesced | `golang.org/x/sync/singleflight`: `DoChan("round", ...)`, so the ticker and every stale request share one round. The function re-checks the last round's time under the mutex first and returns if one just finished, since `singleflight` forgets the key the moment a round ends. The round runs on `context.WithoutCancel(ctx)`, so a request that gives up doesn't cancel it for the others |
+| Per-check timeout the round enforces | `context.WithTimeout`, plus a `select` on the probe's result channel (buffered, `make(chan error, 1)`, so a late probe's send never blocks) and `ctx.Done()`, so a probe that ignores its context costs only its own goroutine |
+| Panic isolated | A deferred `recover()` in the goroutine that calls the probe, mapped to `output: "panic"` |
+| Breaker | A `failures` count and an `openUntil` time per probe, under the monitor's mutex; none for a `Self` probe |
+| Self checks | `Probe.Self`: the handler sets `status: fail` and writes `503` when any `Self` probe's last result is `fail`, and `200` otherwise |
+| Errors private | `output` from a `switch` on `errors.Is(err, context.DeadlineExceeded)` and the panic sentinel; the error itself goes to `slog` |
+
+```go
+type Probe struct {
+	Check func(ctx context.Context) error // nil when the dependency answers
+	Name  string                          // the key under checks: firestore, billing
+	Type  ComponentType                   // Datastore, Component or System
+	Self  bool                            // tests this instance only: a fail makes the document fail and the paths 503
+}
+
+func (m *Monitor) round(ctx context.Context) {
+	ch := m.rounds.DoChan("round", func() (any, error) {
+		m.runProbes(context.WithoutCancel(ctx))
+		return nil, nil
+	})
+	select {
+	case <-ch:
+	case <-ctx.Done():
+	}
+}
+
+func (m *Monitor) runProbes(ctx context.Context) {
+	results := make([]Check, len(m.probes))
+	var wg sync.WaitGroup
+	for i, p := range m.probes {
+		wg.Go(func() { results[i] = m.checkOne(ctx, p) }) // breaker, timeout, recover
+	}
+	wg.Wait()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i, p := range m.probes {
+		m.results[p.Name] = results[i]
+	}
+	m.lastRun = m.clock.Now()
+}
+```
+
+The handler registers the paths on the service's mux. A `GET` pattern also answers `HEAD`. Each path also gets a method-less pattern that answers `405` with `Allow: GET, HEAD`: `ServeMux` would send its own `405` only when no other pattern matches, so a catch-all (`/`, `/{path...}`) would otherwise take `POST /health`. The exact path is more specific than the catch-all, and the `GET` pattern more specific than the exact path, so each request lands on the right one. Write the `405` as a problem response ([Router Errors](#router-errors)):
+
+```go
+func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		h.serve(w, r, wantsHTML(r.Header.Get("Accept")))
+	})
+	mux.HandleFunc("GET /health.json", func(w http.ResponseWriter, r *http.Request) { h.serve(w, r, false) })
+	mux.HandleFunc("GET /health.html", func(w http.ResponseWriter, r *http.Request) { h.serve(w, r, true) })
+	for _, path := range []string{"/health", "/health.json", "/health.html"} {
+		mux.HandleFunc(path, methodNotAllowed("GET, HEAD")) // sets Allow, writes a 405 problem
+	}
+}
+```
+
+- **The build** — `-ldflags "-X"` values ([versioning.md](../versioning.md#homebrew-tap--github-releases)) into package variables, gathered into one `Build` struct with `json:",omitempty"` on `<app>Version`
+- **Test it with a fake clock** — the interval, breaker cooldown and `checkedAt` all read an injected `Clock`, so a test drives them without sleeping; a probe whose `Check` blocks on a channel proves the round runs probes concurrently and doesn't wait past the timeout
+- **`wantsHTML`** — the most specific matching `Accept` range sets each type's quality; `text/html` must beat both JSON types strictly, so `*/*`, an empty header and a tie stay JSON
 
 ## Graceful Shutdown
 

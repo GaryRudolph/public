@@ -298,38 +298,52 @@ Notes:
 
 ### Backend service
 
-An HTTP service reports its own build on its health endpoint ([architecture.md](architecture.md#api-design) house conventions), so a deploy can be verified by polling it.
+An HTTP service and a static site report their own build in the `build` object of its health document ([architecture.md](architecture.md#health)), so a deploy can be verified by polling it.
 
 #### Grammar
 
 ```bnf
-<health-build>       ::= <build-version>      ; uniform across local, staging, production
-<health-build-code>  ::= <build-code>
+<health-build-version>  ::= <build-version>   ; uniform across local, staging, production
+<health-build-code>     ::= <build-code>
+<health-build-commit>   ::= <full sha>
 ```
 
 #### Surfaces
 
-| Channel | `GET /health` `build` | `buildCode` |
-|---|---|---|
-| Local | `2.4.0+abc1234` | `1469` |
-| Staging deploy | `2.4.0+abc1234` | `1469` |
-| Production deploy | `2.4.1+def5678` | `1470` |
+| Channel | `build.version` | `build.buildCode` | `build.ref` | `build.environment` |
+|---|---|---|---|---|
+| Local | `2.4.0+abc1234` | `1469` | the branch | `local` |
+| Dev deploy | `2.4.0+abc1234` | `1469` | `main` | `dev` |
+| Production deploy | `2.4.1+def5678` | `1470` | `v2.4.1` | `prod` |
 
 ```http
 HTTP/1.1 200 OK
 Content-Type: application/json
 Cache-Control: no-store
+Vary: Accept
 Example-Request-Id: 7c1e3a0b-5f2d-4c8e-9a6b-2d4f8e1c3b5a
 
-{ "build": "2.4.1+def5678", "buildCode": 1470 }
+{
+  "status": "pass",
+  "service": "example-api",
+  "checkedAt": "2026-11-29T19:52:07Z",
+  "build": {
+    "version": "2.4.1+def5678",
+    "buildCode": 1470,
+    "commit": "def5678c9d2f41a7b0e3c58d1f6a2b9e7c4d0a13",
+    "ref": "v2.4.1",
+    "environment": "prod",
+    "runId": "46204891541"
+  }
+}
 ```
 
 Notes:
 
-- **Baked in at build time** — the same constants as a CLI binary ([per-language mechanisms](#homebrew-tap--github-releases)), never read from git or the deploy environment at runtime, so the answer is the artifact's own
-- **Only its own build** — `/health` is unauthenticated, so it never names the runtime, framework, third-party or bundled-tool versions; those go in logs or behind auth ([ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x22-V13-Configuration.md) 13.4.6). The service's own build is the one deliberate exception, because deploy verification needs it
+- **Baked in at build time** — the same constants as a CLI binary ([per-language mechanisms](#homebrew-tap--github-releases)), passed in by the build (a Cloud Build substitution, a Docker build arg, a bundler define), never read from git or the deploy environment at runtime, so the answer is the artifact's own. A static site writes them into `health.json` at build time
+- **Only its own build** — the document is unauthenticated, so it never names the runtime, framework, third-party or bundled-tool versions; those go in logs or behind auth ([ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x22-V13-Configuration.md) 13.4.6). The surface's own build is the one deliberate exception, because deploy verification needs it, and the optional `<app>Version` for the product's own open-source engine the only other ([architecture.md](architecture.md#security))
 - **`no-store`** — health responses send `Cache-Control: no-store`, so post-deploy polling through a CDN or proxy sees the build that's live
-- **Deploy check** — the pipeline polls `GET /health` until `build` names the commit it shipped
+- **Deploy check** — the pipeline polls `/health.json` until `build.commit` names the commit it shipped, or for a static site until the live files equal the ones it built ([Deploy verification](architecture.md#deploy-verification))
 
 ### npm (published library)
 

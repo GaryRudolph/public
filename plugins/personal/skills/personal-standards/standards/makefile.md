@@ -58,6 +58,7 @@ not replace, the core verbs.
 | Target | Section | Notes |
 |--------|---------|-------|
 | `bump` | `##@ Release` | Version bump |
+| `verify-deploy` | `##@ Release` | Read-only: polls the live health document until it's the build just deployed ([architecture.md](architecture.md#deploy-verification)); `URL=` names the host. Needs no `CONFIRM_*` |
 | `deploy`, `release`, `publish-*` | `##@ Danger` | Require `CONFIRM_*=1` |
 
 Every leaf defines the **full core verb set**. Where a verb does not apply, provide
