@@ -138,7 +138,7 @@ Two IETF drafts cover common gaps. Follow them when you need the feature, and mo
 - **Strict decoding** — an unknown request member, or one that's output-only, is a `422` validation problem with a `pointer` to it, never silently dropped. [AIP-203] differs: it clears output-only input without an error. ProtoJSON parsers reject unknown fields by default
 - **Custom methods** — an operation that isn't create, get, list, update or delete is a colon method: `POST /books/{id}:archive`, with a lowerCamel verb, and `GET` for one that only reads ([AIP-136] matches). Go's `ServeMux` wildcards must be whole segments, so `/books/{id}:archive` doesn't parse: route `POST /books/{id}` and split the segment on its last `:`
 - **`/me` is a lookup** — `GET /api/v1/me` is read-only and returns the caller's ids for that user context (`{ "data": { "accountId": "…" } }`). Every other read and write goes through `/accounts/{id}`, and nothing nests under `/me`
-- **Health** — `/health`, `/health.json` and `/health.html`, outside `/api/vN`, auth and the envelope: always `200` while the process answers, with dependency checks read from a cache ([Health](#health))
+- **Health** — `/health`, `/health.json` and `/health.html`, outside `/api/vN`, auth and the envelope: `200` whatever the dependencies are doing, `503` only when a self check finds this instance broken, with checks read from a cache ([Health](#health))
 - **No fixed path segment ends in `z`** — no `/healthz` or `/readyz`: Cloud Run reserves some paths ending in `z` and recommends avoiding them all ([Cloud Run reserved paths])
 - **Success envelope** — every success response except the health paths, with pagination state in `meta`:
 
@@ -308,7 +308,7 @@ Each check:
 | Member | Meaning |
 |---|---|
 | `status` | One of three: `pass`; `fail`; or `warn`, only before the check's first round, with `output: "not checked yet"` |
-| `componentType` | `datastore` (a database), `component` (another service of ours) or `system` (anything else) |
+| `componentType` | `datastore` (a database), `component` (another service of ours) or `system` (anything else, a bundled tool included) |
 | `observedValue`, `observedUnit` | The check's latency, in `ms` |
 | `time` | When the check ran |
 | `output` | Why it isn't `pass`, in fixed words only: `timeout`, `error`, `panic`, `circuit open`, `not checked yet` |
@@ -321,7 +321,29 @@ The status code means **up**: `200` whenever the instance works, whatever its de
 
 Platform probes (Cloud Run startup and liveness, Kubernetes, a load balancer's health check) and simple uptime checks see only the code. If a dependency outage turned `/health` into a `503`, every instance's probe would fail at once and the platform would restart or drain the whole fleet over something a restart can't fix. So a failed dependency is never a failed probe, and a monitor that cares about dependencies reads the body. Never return a non-`200` from a health path because a dependency check failed.
 
-`fail` means **this instance is broken**, in a way that replacing it fixes. Only a **self check** can say so: one that tests the instance itself, never anything over the network (a worker pool that stopped taking work, a wedged event loop, config or a secret it failed to load). When a self check fails, the top-level `status` is `fail` and every health path answers `503` with the same body, so the probe replaces that one instance and its neighbours carry on. Self checks run in the same rounds, but local and cheap, with no breaker. Add one only for a failure you've seen and know a restart cures: a self check that's wrong restarts healthy instances in a loop. A service with none (most of them) answers `200` whenever the process answers.
+`fail` means **this instance is broken**, in a way that replacing it fixes. Only a **self check** can say so: one that tests the instance itself, never anything over the network or in the image (a worker pool that stopped taking work, a wedged event loop, a local resource it can no longer use). When a self check fails, the top-level `status` is `fail` and every health path answers `503` with the same body, so the probe replaces that one instance and its neighbours carry on. Self checks run in the same rounds, but local and cheap, with no breaker. Add one only for a failure you've seen and know a restart cures: a self check that's wrong restarts healthy instances in a loop. A service with none (most of them) answers `200` whenever the process answers.
+
+Anything the instance calls or runs that isn't the instance's own state is a **dependency**, and its failure is `warn` with `200`: a database, another service, a third-party API, and a tool bundled in the image (a CLI it shells out to). A replacement built from the same image has the same broken tool, so a restart can't fix it; the fix is a rollback, which an alert on that check's status prompts.
+
+| Situation | Checks | `status` | Code |
+|---|---|---|---|
+| Every dependency answers | each `pass` | `pass` | `200` |
+| Cold instance; the first round isn't done within the wait budget | `warn`, `not checked yet` | `warn` | `200` |
+| The database times out | `fail`, `timeout` | `warn` | `200` |
+| The database is down for minutes | `fail`, `circuit open` | `warn` | `200` |
+| Another service of ours is down | `fail`, `error` | `warn` | `200` |
+| A dependency check's own code panics | `fail`, `panic` | `warn` | `200` |
+| A bundled CLI is missing or broken in the image | `fail`, `error` | `warn` | `200` |
+| A self check fails (worker pool stopped) | `fail` | `fail` | `503` |
+| A self check and a dependency both fail | both `fail` | `fail` | `503` |
+| The process is deadlocked or crashed | | | no response: the probe's timeout catches it |
+| Config or a secret fails to load at startup | | | none: the process exits, so it never serves and the platform keeps the old revision |
+| A static site's file is served | | `pass` | `200` |
+| A deploy lost a static site's file | | | `404` from the host: the uptime check alerts that it's down |
+| `HEAD` on a health path | | as `GET` | as `GET`, no body |
+| `POST` on a health path | | | `405` with `Allow: GET, HEAD` |
+
+Success is exactly `200`, never another `2xx`: not `204` (the body is the point), not `202` or `206`, and not `304` (`no-store` sends no validators). The draft allows any `2xx` for `pass` and `warn`; one code lets a code-only monitor use the same rule everywhere.
 
 ### Checks
 
