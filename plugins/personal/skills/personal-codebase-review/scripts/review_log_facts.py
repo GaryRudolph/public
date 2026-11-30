@@ -122,15 +122,11 @@ def default_branch(repo, fetch):
         return "", "", "none found"
     fetched = "not fetched"
     if fetch and git(repo, "remote"):
-        deepen = ["--unshallow"] if is_shallow(repo) else []
+        deepen = ["--unshallow"] if review_facts.is_shallow(repo) else []
         r = subprocess.run(["git", "fetch", "-q", *deepen, "origin", name], cwd=repo, capture_output=True, text=True)
         fetched = ("fetched, unshallowed" if deepen else "fetched") if r.returncode == 0 else "fetch failed"
     ref = f"origin/{name}" if git(repo, "rev-parse", "--verify", "--quiet", f"origin/{name}") else name
     return name, ref, fetched
-
-
-def is_shallow(repo):
-    return git(repo, "rev-parse", "--is-shallow-repository") == "true"
 
 
 def load_origin():
@@ -265,7 +261,7 @@ def report_repo(repo, args):
     print(f"  default_branch: {name} ({ref}, {fetched})")
     print(f"  head: {head}")
     print(f"  checked_out: {git(repo, 'branch', '--show-current') or '(detached)'}")
-    print(f"  shallow: {'yes' if is_shallow(repo) else 'no'}")
+    print(f"  shallow: {'yes' if review_facts.is_shallow(repo) else 'no'}")
     print(f"  records_read_from: {ref}")
 
     rows = log_rows(repo, ref)
@@ -300,7 +296,7 @@ def report_repo(repo, args):
         if to_sha:
             reach = "yes" if subprocess.run(["git", "merge-base", "--is-ancestor", to_sha, head], cwd=repo,
                                             capture_output=True).returncode == 0 else "no"
-        found = "yes" if to_sha else ("outside local history (shallow)" if is_shallow(repo) else "no")
+        found = "yes" if to_sha else ("outside local history (shallow)" if review_facts.is_shallow(repo) else "no")
         print(f"  {label}: {r['review']} {r['kind']} {r['date']} to={to_sha or (m.group(2) if m else '?')} "
               f"days_since={days if days is not None else '?'} found={found} "
               f"reachable_from_default={reach}")

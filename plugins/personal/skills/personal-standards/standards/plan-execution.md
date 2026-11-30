@@ -879,7 +879,7 @@ Print every prompt as well, for when a card is dismissed or a session fails to s
 - `source_url`: the repo, `https://github.com/<owner>/<repo>`.
 - `source_revision`: the branch to start from, pushed first (an unpushed branch fails at start with `ref_not_found`, and the session can't recover). Leave it out to start from the default branch.
 - `outcome_branch`: the branch the session is assigned, and opens its PR from. For `On branch X`, X (with `source_revision` X too), so the work stays on one branch. For new work and for `Base branch X`, leave it out and the harness assigns a `claude/…` branch.
-- `model`: from the table below. `permission_mode`: this session's (`get_session` with no id); left unset, the probe's child got `default`.
+- `model`: from the table below. `effort`: from the table, when the tool offers it. `permission_mode`: this session's (`get_session` with no id); left unset, the probe's child got `default`.
 - `title`: the card title it would have had. `prompt`: the header, then the prompt.
 
 The session starts checked out on `source_revision` (or the default branch), not on its assigned branch, so when the two differ the prompt says to `git switch -c <assigned branch> --no-track` before the first commit; the harness says so too, but don't rely on it. After starting them, `get_session` each and report their ids. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
@@ -891,7 +891,7 @@ The session starts checked out on `source_revision` (or the default branch), not
 | `[exec]` | `claude-sonnet-5-5` | high |
 | `[fast]` | `claude-haiku-5-5` | medium |
 
-These follow the [Model picker](#model-picker)'s Claude Code row; change both together. Neither a card nor `create_session` can set effort, so the header names it and the session asks for it.
+These follow the [Model picker](#model-picker)'s Claude Code row; change both together. Pass the table's effort to `create_session` as its `effort` field when the tool offers one. A card can't set effort, so the header names it and the session asks for it.
 
 **The header and preflight.** Every handed-over prompt opens with these lines, the brackets filled in or dropped:
 

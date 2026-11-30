@@ -8,11 +8,11 @@ Status: implemented, 2026-11-06. Part 1 of the same work (a runner's assigned br
 
 Cards (`mcp__ccd_session__spawn_task`) take three fields: `title`, `tldr`, `prompt`. The card starts a session in the spawning session's repo, locally or in the cloud, on whatever model the app picks. So a card for work in another repo lands in the wrong primary repo, a card for an `[exec]` wave starts on Opus or a card for a `[deep]` wave on Sonnet, and order and branch have to live in titles and prompts ("Number ordered task cards").
 
-`create_session` takes `source_url`, `source_revision`, `outcome_branch`, `model`, `permission_mode` (no wider than the parent's), `title`, `tags`, `environment_id` and `prompt`, and starts at once. It exists only in Claude Code cloud sessions. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
+`create_session` takes `source_url`, `source_revision`, `outcome_branch`, `model`, `effort`, `permission_mode` (no wider than the parent's), `title`, `tags`, `environment_id` and `prompt`, and starts at once. It exists only in Claude Code cloud sessions. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
 
 ## The probe
 
-One throwaway session, 2026-11-06, from this session (a Claude Code cloud runner on Opus): `create_session` with `source_url` GaryRudolph/public, `source_revision` and PR base `claude/peaceful-volta-be4jqf` (this session's branch), `outcome_branch` `claude/outcome-probe-wren`, `model` `claude-haiku-5-5`. It committed one file, pushed, opened a draft PR, then started a grandchild on `claude-sonnet-5-5` and archived it. Cost: $0.024.
+One throwaway session, 2026-11-06 (historical: its no-effort result is superseded, see Model choice), from this session (a Claude Code cloud runner on Opus): `create_session` with `source_url` GaryRudolph/public, `source_revision` and PR base `claude/peaceful-volta-be4jqf` (this session's branch), `outcome_branch` `claude/outcome-probe-wren`, `model` `claude-haiku-5-5`. It committed one file, pushed, opened a draft PR, then started a grandchild on `claude-sonnet-5-5` and archived it. Cost: $0.024.
 
 | Question | Result |
 |---|---|
@@ -22,7 +22,7 @@ One throwaway session, 2026-11-06, from this session (a Claude Code cloud runner
 | Where is the child checked out at start? | On `source_revision`, **not** on `outcome_branch`. The child had to create `claude/outcome-probe-wren` itself. A careless child would have committed onto the parent's branch. |
 | Does `model` stick? | Yes, `claude-haiku-5-5` in the record and as the served model. |
 | Can a child start a session on a pricier model than its own? | Yes: the Haiku child started a Sonnet grandchild (`configured_model` and `session_context.model` both `claude-sonnet-5-5`). |
-| What effort does the child get? | Unknown. `create_session` takes no effort, and the child's record has no `effort_level` (the parent's shows `high`). |
+| What effort does the child get? | Unknown at the probe: `create_session` took no effort then, and the child's record had no `effort_level` (the parent's showed `high`). Since then the tool has gained an `effort` field; see Model choice. |
 | Permission mode | The child got `default` while the parent's record still read `plan` (the record lagged; the parent had left plan mode). Unclear what it inherits; pass it explicitly. |
 | `source_revision` that isn't on the remote yet | The session fails at start (`ref_not_found`, not recoverable). Push before you start a child from your branch. |
 | Can the runner delete the branch afterwards? | Not tried; part 1's evidence says no. The Owner deleted it. |
@@ -59,14 +59,14 @@ A dependent card still has to know when it may start, and it can't know its prer
 
 `create_session` takes a model id. From the [Model picker](../plugins/personal/skills/personal-standards/standards/plan-execution.md#model-picker), Claude Code row:
 
-| Tier | `model` | Effort the picker wants | Gap |
+| Tier | `model` | Effort the picker wants | Gap on a card |
 |---|---|---|---|
 | `[xdeep]` | `claude-opus-5-5` | xhigh, plus `ultracode` as the prompt's first word when audit-shaped | Effort can't be set |
 | `[deep]` | `claude-opus-5-5` | high | Opus defaults to medium |
 | `[exec]` | `claude-sonnet-5-5` | high | Sonnet defaults to medium |
 | `[fast]` | `claude-haiku-5-5` | medium | none (Haiku defaults to medium) |
 
-Effort is the gap in both paths: a card can't set it either. The prompt's header names the effort, and the child's first report repeats it so the Owner can run `/effort` if it's wrong. Whether a child inherits the parent's saved effort is open.
+Effort is the gap on the card path: a card can't set it. There the prompt's header names the effort, and the child's first report repeats it so the Owner can run `/effort` if it's wrong. `create_session` now takes an `effort` field (the tool gained it after the 2026-11-06 probe), so the spawner passes the tier's effort there. Whether a child inherits the parent's saved effort when none is passed is still open.
 
 Without `create_session` (a workstation, Cursor, Codex, Gemini): cards where `spawn_task` exists, else printed prompts, both with the header below.
 
