@@ -569,10 +569,10 @@ The rules are in [architecture.md](../architecture.md#health). One `internal/hea
 | Rule | Go |
 |---|---|
 | Cached, refreshed in the background | `Monitor.Run(ctx)`: a round at once, then a `time.Ticker` every interval, started with `go monitor.Run(ctx)` from `main` |
-| Early round when stale | `Monitor.Fresh(ctx)`, called by the handler before it reads the cache: runs a round only when the last one finished more than an interval ago |
+| Early round when stale | `Monitor.Fresh(ctx)`, called by the handler before it reads the cache: runs a round only when the last one finished more than an interval ago, and waits for it under `context.WithTimeout(r.Context(), 500*time.Millisecond)`, so a hung dependency can't outlast a probe's timeout |
 | Concurrent | `sync.WaitGroup.Go` per probe, results written to a slice by index |
-| Coalesced | `golang.org/x/sync/singleflight`: `DoChan("round", ...)`, so the ticker and every stale request share one round. The round runs on `context.WithoutCancel(ctx)`, so a request that gives up doesn't cancel it for the others |
-| Per-check timeout the round enforces | `context.WithTimeout`, plus a `select` on the probe's result channel and `ctx.Done()`, so a probe that ignores its context costs only its own goroutine |
+| Coalesced | `golang.org/x/sync/singleflight`: `DoChan("round", ...)`, so the ticker and every stale request share one round. The function re-checks the last round's time under the mutex first and returns if one just finished, since `singleflight` forgets the key the moment a round ends. The round runs on `context.WithoutCancel(ctx)`, so a request that gives up doesn't cancel it for the others |
+| Per-check timeout the round enforces | `context.WithTimeout`, plus a `select` on the probe's result channel (buffered, `make(chan error, 1)`, so a late probe's send never blocks) and `ctx.Done()`, so a probe that ignores its context costs only its own goroutine |
 | Panic isolated | A deferred `recover()` in the goroutine that calls the probe, mapped to `output: "panic"` |
 | Breaker | A `failures` count and an `openUntil` time per probe, under the monitor's mutex |
 | Errors private | `output` from a `switch` on `errors.Is(err, context.DeadlineExceeded)` and the panic sentinel; the error itself goes to `slog` |
@@ -611,7 +611,7 @@ func (m *Monitor) runProbes(ctx context.Context) {
 }
 ```
 
-The handler registers the paths on the service's mux; a `GET` pattern also answers `HEAD`, and `ServeMux` answers any other method with a `405` and `Allow`:
+The handler registers the paths on the service's mux; a `GET` pattern also answers `HEAD`, and `ServeMux` answers any other method with a `405` and `Allow`, unless a catch-all pattern (`/`, `/{path...}`) also matches, which then gets the request. Put the [router errors](#router-errors) wrapper in front, so that `405` is a problem response:
 
 ```go
 func (h *Handler) Register(mux *http.ServeMux) {

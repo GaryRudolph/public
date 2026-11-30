@@ -287,7 +287,7 @@ Every surface that runs or is served answers one health document in one shape: a
 |---|---|---|---|
 | `status` | yes | always `pass` | `pass`, or `warn` when any check isn't `pass`. Never `fail` at the top while the process answers ([HTTP status](#http-status-up-not-operating)) |
 | `service` | yes | yes | The surface's name, `<product>-<surface>` (`example-api`, `example-site`) |
-| `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so one commit always builds the same file |
+| `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so the file depends only on the build's inputs, never the clock |
 | `build` | yes | yes | The surface's own build, baked in at build time |
 | `checks` | when it has dependencies | no | The last result of each dependency check, keyed by a lowerCamel name |
 
@@ -325,7 +325,7 @@ Platform probes (Cloud Run startup and liveness, Kubernetes, a load balancer's h
 
 A service checks each dependency it can't work without. Every language follows the same rules:
 
-1. **In the process, cached, never on demand** — a background loop runs every check on an interval (default 30 seconds) and keeps the last result; a request reads the cache. When the cache is older than the interval (the first request to a cold instance, or one after the platform throttled the CPU between requests), the request runs the loop's round early and waits for it. Nothing a caller sends forces a check, so a health path makes at most one round of dependency calls per interval per instance, whatever the traffic
+1. **In the process, cached, never on demand** — a background loop runs every check on an interval (default 30 seconds) and keeps the last result; a request reads the cache. When the cache is older than the interval (the first request to a cold instance, or one after the platform throttled the CPU between requests), the request runs the loop's round early and waits for it, but never longer than a short budget (default 500 ms, under any probe's timeout): past it, the request answers from the cache (`not checked yet` on a cold instance) and the round finishes for the next one. A dependency that hangs then never makes a probe time out. Nothing a caller sends forces a check, so a health path makes at most one round of dependency calls per interval per instance, whatever the traffic
 2. **Concurrent** — a round starts every check at once and waits for all of them, so it takes as long as the slowest check, not the sum
 3. **Each check isolated** — a per-check timeout (default 2 seconds) that the round enforces itself, so a check that ignores cancellation costs only itself; an exception or panic in one check is caught and recorded as that check's `fail`. The other checks complete and the document still renders
 4. **Behind a circuit breaker** — after consecutive failures (default 3) the check is skipped and reported as `circuit open` for a cooldown (default 60 seconds), so a dependency that's down isn't hammered. After the cooldown one call is tried; success closes the breaker, failure reopens it
@@ -365,14 +365,14 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
 - **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers
-- **Static site** — the live `/health.json` and `/health.html` equal the files just built
+- **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
 
 ### Monitoring
 
 - **Down** — an uptime check on `/health` alerts on the status code
-- **Not operating** — a dependency alert reads the body by JSONPath: `$.status` equals `pass`, or `$.checks.firestore.status` equals `pass` for one dependency. The same rule works against every service and static site
+- **Not operating** — a dependency alert reads `/health.json` by JSONPath: `$.status` equals `pass`, or `$.checks.firestore.status` equals `pass` for one dependency. The same rule works against every service and static site; point it at `/health.json`, not `/health`, which is HTML on a static site
 - **A person** opens `/health` in a browser
 
 ## Resource State

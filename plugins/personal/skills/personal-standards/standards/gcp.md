@@ -89,11 +89,11 @@ The generic rules are in [security.md](security.md#encryption-and-erasure).
 
 The generic rules are in [architecture.md](architecture.md#health).
 
-- **Probes on `/health`** — a Cloud Run startup or liveness probe can use `/health`, because it's `200` whenever the process answers and a dependency outage never fails it ([up, not operating](architecture.md#http-status-up-not-operating)). Never `/healthz`: Cloud Run reserves paths ending in `z` ([reserved paths][run-reserved])
+- **Probes on `/health`** — a Cloud Run startup or liveness probe can use `/health`, because it's `200` whenever the process answers, a dependency outage never fails it, and a request waits on a stale round for at most the [early-round budget](architecture.md#checks) (500 ms, under Cloud Run's 1-second default probe timeout) ([up, not operating](architecture.md#http-status-up-not-operating)). Never `/healthz`: Cloud Run reserves paths ending in `z` ([reserved paths][run-reserved])
 - **CPU only during requests** — with request-based billing (`cpu_idle`), the background loop barely runs between requests and a cold instance has no results, which is why a stale request runs the round early ([Checks](architecture.md#checks), rule 1)
 - **Build values from Cloud Build** — pass the version, build code, commit, ref, environment and run id as substitutions into the image's build args, and from there into the binary; an unset `_RUN_ID` is empty, not an error
 - **Firebase Hosting** — `cleanUrls: true` serves `health.html` at `/health` and answers `/health.html` with a `301` to it; no rewrite is needed. Give `/health`, `/health.json` and `/health.html` each a `Cache-Control: no-store` header rule, after any broader rule that also matches them (a `**/*.@(html|json)` cache rule), and check the live headers with `curl -sI` after the first deploy. A single-page app's `**` rewrite doesn't catch them, because Hosting serves a file that exists before it applies rewrites
-- **Uptime checks** — a Cloud Monitoring uptime check on `/health` alerts on the status code; one with a JSONPath content matcher (`$.status` equals `pass`) alerts on the body (`json_path_matcher` on [`google_monitoring_uptime_check_config`][uptime-jsonpath])
+- **Uptime checks** — a Cloud Monitoring uptime check on `/health` alerts on the status code; one on `/health.json` with a JSONPath content matcher (`$.status` equals `pass`) alerts on the body (`/health` is HTML on a static site) (`json_path_matcher` on [`google_monitoring_uptime_check_config`][uptime-jsonpath])
 
 ## Resource History Stores
 
