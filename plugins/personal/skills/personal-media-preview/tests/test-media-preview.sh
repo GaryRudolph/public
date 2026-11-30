@@ -152,6 +152,38 @@ expect_eq "big still keeps aspect" "$(field "$big" height)" "1536"
 expect_eq "small still not upscaled" "$(field "$small" width)" "640"
 expect_eq "still is JPEG" "$(field "$big" codec)" "mjpeg"
 
+echo "outputs never overwrite a source"
+# A 3000x2000 JPEG run in its own folder, the case that overwrote the original.
+mkdir -p inplace
+ffmpeg -v error -f lavfi -i testsrc2=size=3000x2000 -frames:v 1 -q:v 2 inplace/shot.jpg
+cp inplace/shot.jpg "$work/shot.before"
+out=$(cd inplace && python3 "$preview" stills shot.jpg)
+expect_eq "in-place still exits 0" "$?" "0"
+expect_eq "in-place source is unchanged" "$(cmp -s inplace/shot.jpg "$work/shot.before" && echo same || echo changed)" "same"
+expect_eq "in-place still gets a -preview name" "$(field "$out" path)" "shot-preview.jpg"
+expect_eq "in-place preview is 2048 wide" "$(field "$out" width)" "2048"
+# Two sources, same stem, different folders, one output folder: refused before
+# any file is written, naming both.
+mkdir -p a b
+ffmpeg -v error -f lavfi -i testsrc2=size=640x480 -frames:v 1 a/0001.png
+ffmpeg -v error -f lavfi -i testsrc2=size=320x240 -frames:v 1 b/0001.png
+if python3 "$preview" stills a/0001.png b/0001.png -d collide >"$work/collide.out" 2>"$work/collide.err"; then
+    fail "same-stem stills should be refused"
+else
+    pass "same-stem stills refused"
+fi
+expect_eq "refusal names both sources" "$(grep -c 'a/0001.png' "$work/collide.err"):$(grep -c 'b/0001.png' "$work/collide.err")" "1:1"
+expect_eq "refusal writes nothing" "$(ls collide 2>/dev/null | wc -l)" "0"
+# Same stems in one run to distinct folders is fine: no refusal, two outputs.
+python3 "$preview" stills a/0001.png -d separate >/dev/null
+python3 "$preview" stills b/0001.png -d separate >/dev/null
+expect_eq "same stem, separate runs, both kept" "$(ls separate | wc -l)" "1"
+# An explicit -o onto the source gets the same -preview treatment.
+cp landscape.mp4 "$work/landscape.before"
+out=$(python3 "$preview" clip landscape.mp4 -o landscape.mp4)
+expect_eq "clip onto its source leaves it unchanged" "$(cmp -s landscape.mp4 "$work/landscape.before" && echo same || echo changed)" "same"
+expect_eq "clip onto its source writes -preview" "$(field "$out" path)" "landscape-preview.mp4"
+
 echo "sheet"
 out=$(python3 "$preview" sheet landscape.mp4 -o sheet.jpg --frames 12)
 expect_eq "sheet is 4 tiles wide" "$(field "$out" width)" "1920"

@@ -18,6 +18,7 @@ Needs ffmpeg and ffprobe on PATH; glb also needs gltfpack.
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -58,22 +59,27 @@ def main() -> int:
         limits = CLIP if args.mode == "clip" else FLYOVER
         if args.max_mb is not None:
             limits = replace(limits, max_bytes=min(limits.max_bytes, int(args.max_mb * MB)))
-        return _emit(make_video(Path(args.src), _video_out(args, limits), limits, args.encoder))
+        src = Path(args.src)
+        out = _output_for(_video_out(args, limits), [src])
+        return _emit(make_video(src, out, limits, args.encoder))
     if args.mode == "stills":
-        out_dir = Path(args.dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
+        sources = [Path(src) for src in args.src]
+        outs = _still_outputs(sources, Path(args.dir))
+        Path(args.dir).mkdir(parents=True, exist_ok=True)
         status = 0
-        for src in args.src:
-            status |= _emit(make_still(Path(src), out_dir / f"{Path(src).stem}.jpg"))
+        for src, out in zip(sources, outs):
+            status |= _emit(make_still(src, out))
         return status
     if args.mode == "sheet":
-        out = Path(args.out or f"{Path(args.src).stem}-sheet.jpg")
-        return _emit(make_sheet(Path(args.src), out, args.frames))
+        src = Path(args.src)
+        out = _output_for(Path(args.out or f"{src.stem}-sheet.jpg"), [src])
+        return _emit(make_sheet(src, out, args.frames))
     if args.mode == "glb":
         _require("gltfpack")
-        out = Path(args.out or f"{Path(args.src).stem}-preview.glb")
+        src = Path(args.src)
+        out = _output_for(Path(args.out or f"{src.stem}-preview.glb"), [src])
         cap = GLB_MAX_BYTES if args.max_mb is None else min(GLB_MAX_BYTES, int(args.max_mb * MB))
-        return _emit(make_glb(Path(args.src), out, cap))
+        return _emit(make_glb(src, out, cap))
     status = 0
     for path in args.src:
         status |= _emit(probe(Path(path)))
@@ -228,6 +234,44 @@ def _video_out(args: argparse.Namespace, limits: VideoLimits) -> Path:
     if limits.kind == "flyover" and not out.stem.endswith("-flyover"):
         out = out.with_name(f"{out.stem}-flyover{out.suffix or '.mp4'}")
     return out
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    if a.exists() and b.exists():
+        return os.path.samefile(a, b)
+    return a.resolve() == b.resolve()
+
+
+def _output_for(out: Path, sources: list[Path]) -> Path:
+    """out, or its -preview variant when out would overwrite an input.
+
+    Refuses when the -preview name is an input too, rather than overwrite one.
+    """
+    if not any(_same_file(out, src) for src in sources):
+        return out
+    alt = out.with_name(f"{out.stem}-preview{out.suffix}")
+    if any(_same_file(alt, src) for src in sources):
+        raise SystemExit(f"refusing to overwrite a source: {out} and {alt} are both inputs")
+    return alt
+
+
+def _still_outputs(sources: list[Path], out_dir: Path) -> list[Path]:
+    """One JPEG per source in out_dir, planned before anything is written.
+
+    Refuses when two sources would write the same file (same stem, same dir).
+    """
+    outs: list[Path] = []
+    owner: dict[Path, Path] = {}
+    for src in sources:
+        out = _output_for(out_dir / f"{src.stem}.jpg", sources)
+        key = out.resolve()
+        if key in owner:
+            raise SystemExit(
+                f"{owner[key]} and {src} would both write {out}; "
+                "give one a different name or use a different --dir")
+        owner[key] = src
+        outs.append(out)
+    return outs
 
 
 def _scale_filter(long_edge: int) -> str:
