@@ -45,7 +45,9 @@ has_key() { case "$nl$1" in *"$nl$2="*) return 0 ;; esac; return 1; }
 # sops's dotenv store writes each newline in a value as the two characters \n,
 # so a dotenv value is one line. Secret Manager must hold the real newlines, as
 # an @estate value (read with --extract) does. awk, not printf %b, which would
-# also expand \t, \x41 and the rest.
+# also expand \t, \x41 and the rest. sops loads a literal \n the same way, so
+# a plain value can't hold the two characters backslash-n: a one-line JSON
+# credential with \n escapes is stored with real newlines.
 unescape_newlines() { printf '%s' "$1" | awk '{ gsub(/\\n/, "\n"); printf "%s", $0 }'; }
 
 [ -d "$dir" ] || die "$SECRETS_DIR/ not found under $root"

@@ -381,6 +381,7 @@ rm "$work/estate/prod/pemkey.env"
 printf '%s\n' 'PEM_KEY=@estate' 'WIN_PATH=C:\tmp\x41' | reseal prod/pem.env
 as envprod env GOOGLE_CLOUD_PROJECT=demo-prod ESTATE_DIST="$work/estate" make -s secrets-sync ENVIRONMENT=prod SERVICE=pem CONFIRM_SYNC=1 >"$work/out" 2>&1
 expect_eq   "a plain and an @estate multi-line value store the same bytes" "$(grep -o 'PEM_KEY=pem--PEM_KEY:[0-9]*' "$work/out")" "PEM_KEY=pem--PEM_KEY:1"
+rm -f secrets/prod/pem.env.sops
 
 # r2.f5: a deploy environment that isn't the last scope. The guard used to pipe
 # deploy_scopes into grep -q; with many scopes after dev, grep exited on the
@@ -395,8 +396,9 @@ misfires=0
 for i in $(seq 1 20); do
     as envdev bash scripts/secrets.sh sync dev api > "$work/out" 2>&1 || true
     grep -q "isn't a deploy environment" "$work/out" && misfires=$((misfires + 1))
+    grep -q "GOOGLE_CLOUD_PROJECT isn't set" "$work/out" || misfires=$((misfires + 1))
 done
-expect_eq   "sync accepts a non-last deploy environment, 20 of 20" "$misfires" "0"
+expect_eq   "sync gets past the guard for a non-last deploy environment, 20 of 20" "$misfires" "0"
 for k in api--RESEND_API_KEY api--DATABASE_PASSWORD; do mkdir -p "$GCLOUD_STORE/demo-dev/$k"; done
 expect_ok   "  ...and syncs it"                                  as envdev env GOOGLE_CLOUD_PROJECT=demo-dev make -s secrets-sync ENVIRONMENT=dev SERVICE=api CONFIRM_SYNC=1
 cp "$work/sops.scopes.bak" secrets/.sops.yaml
