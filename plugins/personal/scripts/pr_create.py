@@ -113,6 +113,9 @@ def read_word(text, i):
         elif c == '"':
             i += 1
             while i < n and text[i] != '"':
+                if text[i] == "\\" and (text.startswith("\n", i + 1) or text.startswith("\r\n", i + 1)):
+                    i += 3 if text.startswith("\r\n", i + 1) else 2  # a continuation joins the lines
+                    continue
                 if text[i] == "\\" and text[i + 1:i + 2] in ('"', "\\", "$", "`"):
                     i += 1
                 word.append(text[i])
@@ -141,13 +144,10 @@ def closes_arithmetic(text, i):
 
 
 def heredoc_at(text, i):
-    """`(delimiter, dash, end)` when a heredoc operator and its delimiter word start at text[i], else None.
-    A word followed by `)` isn't one: no heredoc body can follow it (`((1<<2))`)."""
+    """`(delimiter, dash, end)` when a heredoc operator and its delimiter word start at text[i], else None."""
     m = HEREDOC_OP.match(text, i)
     word = read_word(text, m.end()) if m else None
-    if word is None or text[word[1]:word[1] + 1] == ")":
-        return None
-    return word[0], bool(m.group(1)), word[1]
+    return (word[0], bool(m.group(1)), word[1]) if word else None
 
 
 def scan(text):

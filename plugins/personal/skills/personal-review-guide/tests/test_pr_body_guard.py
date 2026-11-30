@@ -169,6 +169,14 @@ check("'EOF'-1 is one delimiter, EOF-1: the real call after its terminator is se
       run(bash("cat <<'EOF'-1\nnotes\nEOF-1\ngh pr create --fill")), True)
 check("'EOF'-1: a line EOF doesn't end it, so the call before EOF-1 is body",
       run(bash("cat <<'EOF'-1\nEOF\ngh pr create --fill\nEOF-1")), False)
+check("heredoc delimiter followed by a subshell close: the body isn't a run",
+      run(bash("( cat <<EOF)\ngh pr create --fill\nEOF")), False)
+check("...and a real call after its terminator is seen",
+      run(bash("( cat <<EOF)\nnotes\nEOF\ngh pr create --fill")), True)
+check("((1<<2)) with no blanks is arithmetic: the call after it is seen",
+      run(bash("((x=1<<2))\ngh pr create --fill")), True)
+check("backslash-newline inside a double-quoted delimiter is joined",
+      run(bash('cat <<"E\\\nF"\ngh pr create --fill\nEF')), False)
 check("(( 1<<2 )) is arithmetic, not a heredoc: the real call after it is seen",
       run(bash("(( x = 1<<2 ))\ngh pr create --fill")), True)
 check("$((1<<2)) is arithmetic: the real call after it is seen",
