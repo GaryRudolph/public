@@ -249,7 +249,8 @@ def _gemini_allow_regex(segment: str) -> str:
     closed with a bare `"`. Every `"` inside the value is escaped as `\\"`, so
     the bare one can only be the closing quote. A commandPrefix would also
     approve `make test --eval=...` (r2.f12)."""
-    body = json.dumps(segment.strip(), ensure_ascii=False)[1:-1]
+    # jq's tojson writes DEL as \u007f and json.dumps leaves it raw; follow jq.
+    body = json.dumps(segment.strip(), ensure_ascii=False)[1:-1].replace("\x7f", "\\u007f")
     return _RE2_META.sub(lambda m: "\\" + m.group(0), body) + '"'
 
 

@@ -140,9 +140,10 @@ argv_is_safe_tool() {
 # prints nothing and returns 1, and the caller leaves the command alone.
 rewrite_for_allowlist() {
   local s="$1" new
-  # A shell operator makes it several commands; a cd or env prefix scopes it.
+  # A shell operator (a redirection or comment included) changes what the
+  # command does; a cd or env prefix scopes it.
   case "$s" in
-    *[\;\|\&\(\)\{\}\`\$]* | *$'\n'*) return 1 ;;
+    *[\;\|\&\(\)\{\}\`\$\<\>\#]* | *$'\n'*) return 1 ;;
     cd\ * ) return 1 ;;
   esac
   [[ "$s" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] && return 1
@@ -196,6 +197,8 @@ if [ "${1:-}" = "--self-test" ]; then
   expect_rewrite "FOO=1 /opt/homebrew/bin/ruff check ." ""
   expect_rewrite "cd web && /opt/homebrew/bin/ruff check ." ""
   expect_rewrite "/opt/homebrew/bin/ruff check . ; rm -rf *" ""
+  expect_rewrite "/opt/homebrew/bin/ruff check . > ~/.zshrc" ""
+  expect_rewrite "/a/.venv/bin/ruff check . # x" ""
   [ "$fail" -eq 0 ] || exit 1
   printf 'ok\n'
   exit 0

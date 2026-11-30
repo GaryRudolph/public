@@ -421,6 +421,8 @@ JSON
     expect_unchanged 'cd /w && /opt/homebrew/bin/ruff check .'
     expect_unchanged 'FOO=1 /opt/homebrew/bin/ruff check .'
     expect_unchanged '/opt/homebrew/bin/ruff check . ; rm -rf *'
+    expect_unchanged '/opt/homebrew/bin/ruff check . > ~/.zshrc'
+    expect_unchanged '/a/.venv/bin/ruff check . # x'
     expect_unchanged 'ruff check .'
     expect_rewritten '/Users/me/proj/.venv/bin/python -m pytest tests/' '.venv/bin/python -m pytest tests/'
     expect_rewritten '/opt/homebrew/bin/ruff check .' 'ruff check .'

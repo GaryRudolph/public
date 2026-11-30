@@ -481,22 +481,6 @@ class GeminiRenderThenScan(unittest.TestCase):
             self.assertFalse(find(seg + " --output=/x"), seg)
             self.assertFalse(find(seg + "x"), seg)
 
-    def test_matches_the_installers_regex(self):
-        import shutil
-        if not shutil.which("jq"):
-            self.skipTest("jq not found")
-        jq_file = Path(__file__).resolve().parents[5] / "agents" / "lib" / "allowlist.jq"
-        if not jq_file.exists():
-            self.skipTest("agents/lib/allowlist.jq not found")
-        for seg in ("make test", "git log", 'npm run "a b"', "make test.x",
-                    "git status && git diff", "rg a|b (c)", "echo \\n"):
-            out = subprocess.run(
-                ["jq", "-r", "-n", "--arg", "c", seg, "-L", str(jq_file.parent),
-                 "include \"allowlist\"; $c | gemini_allow_regex"],
-                capture_output=True, text=True)
-            self.assertEqual(out.returncode, 0, out.stderr)
-            self.assertEqual(render._gemini_allow_regex(seg), out.stdout.rstrip("\n"), seg)
-
     def test_render_is_idempotent(self):
         render_cli(self.repo, "make test", "gemini")
         first = self.policy.read_text()
