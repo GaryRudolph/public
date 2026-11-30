@@ -693,11 +693,12 @@ def _add(cands, segment, cls, reason, source, evidence=None):
 
 class MakeTarget:
     """One Makefile target: the targets it depends on and its recipe text."""
-    __slots__ = ("prereqs", "body")
+    __slots__ = ("prereqs", "body", "unresolved")
 
     def __init__(self, prereqs, body):
         self.prereqs = prereqs
         self.body = body
+        self.unresolved = []  # why the Makefile around it can't be read for sure
 
 
 def parse_makefile(text: str):
@@ -709,12 +710,18 @@ def parse_makefile(text: str):
     i = 0
     n = len(lines)
     target_re = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*::?\s*(?:[^=].*)?$")
-    prefix = "\t"  # .RECIPEPREFIX changes it from here on
+    prefix, prefix_set, unmodeled = "\t", False, False  # .RECIPEPREFIX changes it from here on
     while i < n:
         line = lines[i]
-        pm = re.match(r"^\.RECIPEPREFIX\s*[:?+]?=\s*(.*)$", line)
+        pm = re.match(r"^\.RECIPEPREFIX\s*(::?=|\?=|\+=|!=|=)\s*(.*)$", line)
         if pm:
-            prefix = pm.group(1)[:1] or "\t"
+            op, value = pm.groups()
+            if op == "!=" or value.startswith(("$", "#")):
+                unmodeled = True  # a shell or variable value: the prefix can't be known
+            elif op in ("?=", "+=") and prefix_set:
+                pass  # ?= keeps a set value; += appends, and the first character is the prefix
+            else:
+                prefix, prefix_set = value[:1] or "\t", bool(value)
             i += 1
             continue
         m = target_re.match(line)
@@ -746,6 +753,9 @@ def parse_makefile(text: str):
             i = j
             continue
         i += 1
+    if unmodeled:
+        for t in targets.values():
+            t.unresolved.append(".RECIPEPREFIX is set to a value the scout can't read")
     # Drop Make's special/internal pseudo-targets.
     for special in ("PHONY", "DEFAULT_GOAL", "SUFFIXES", "PRECIOUS", "SILENT"):
         targets.pop(special, None)
@@ -817,6 +827,45 @@ def _shell_commands(line: str):
     return cmds
 
 
+def _flatten_expansions(text: str):
+    """Make expands $(...) and ${...} before the shell runs; a shell substitution is
+    written $$(...). Replace each expansion with the word __VAR__, so one glued to a
+    target word (`test$(T)`, `test$(call t)`) keeps the word whole, and turn
+    $(shell cmd) into a backtick substitution so cmd is still read. Returns
+    (text, reasons): reasons names an expansion that holds a make call, which can't
+    be followed."""
+    out, reasons, i = [], [], 0
+    while i < len(text):
+        if text.startswith("$$", i):
+            out.append("$$")
+            i += 2
+        elif text[i] == "$" and text[i + 1:i + 2] in ("(", "{"):
+            opener = text[i + 1]
+            closer = ")" if opener == "(" else "}"
+            depth, j = 1, i + 2
+            while j < len(text) and depth:
+                depth += (text[j] == opener) - (text[j] == closer)
+                j += 1
+            inner = text[i + 2:j - 1] if depth == 0 else text[i + 2:]
+            if inner.startswith("shell "):
+                flat, why = _flatten_expansions(inner[6:])
+                out.append("`" + flat + "`")
+                reasons += why
+            else:
+                if _MAKE_TOKEN.search(inner):
+                    reasons.append("make runs inside a make expansion")
+                out.append("__VAR__")
+            i = j
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out), reasons
+
+
+# Words that can stand before the command in a shell command: if cd sub; then make x.
+_CONTROL = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time"}
+
+
 def _base(word: str) -> str:
     """The command name of a word: /usr/bin/make is make."""
     return word.rsplit("/", 1)[-1]
@@ -829,11 +878,16 @@ def _make_calls(body: str):
     targets, unresolved = [], []
     moved = False
     text = body.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
-    # A make variable inside a word (`test$(T)`) keeps the word whole, so it can't pass for a target.
-    text = re.sub(r"\$[({][A-Za-z_][\w.-]*[)}]", "__VAR__", text)
+    text, reasons = _flatten_expansions(text)
+    unresolved += reasons
     for line in text.splitlines():
         for words in _shell_commands(line.lstrip("@-+ \t")):
-            head = words[0]
+            lead = words
+            while lead and lead[0] in _CONTROL:
+                lead = lead[1:]
+            if not lead:
+                continue
+            head = lead[0]
             if head in ("cd", "pushd", "popd"):
                 moved = True  # also covers .ONESHELL, where the cd outlasts its line
                 continue
@@ -895,7 +949,7 @@ def classify_make_target(name: str, targets):
         consider(cls, why if len(path) == 1
                  else "reached via %s: %s" % (" -> ".join(path), why), path)
         calls, unresolved = _make_calls(target.body)
-        for why in unresolved:
+        for why in unresolved + target.unresolved:
             consider(UNCLASSIFIED, "%s (%s)" % (why, " -> ".join(path)), path)
         for ref in target.prereqs + calls:
             if ref not in targets:

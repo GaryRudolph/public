@@ -285,6 +285,41 @@ class MakePrerequisites(unittest.TestCase):
         got = self.scan_makefile(".RECIPEPREFIX = >\n.RECIPEPREFIX =\ncheck:\n\t$(MAKE) publish\n" + self.PUBLISH)
         self.assertEqual(got["make check"], scan.REMOTE)
 
+    def test_recipe_prefix_operators(self):
+        publish = self.PUBLISH.replace("\t", ">")
+        # += and ?= on a set prefix keep its first character.
+        for op in ("+= x", "?= x"):
+            got = self.scan_makefile(".RECIPEPREFIX := >\n.RECIPEPREFIX %s\ncheck:\n> $(MAKE) publish\n%s"
+                                     % (op, publish))
+            self.assertEqual(got["make check"], scan.REMOTE, op)
+        # ?= on an unset prefix sets it.
+        got = self.scan_makefile(".RECIPEPREFIX ?= >\ncheck:\n> $(MAKE) publish\n" + publish)
+        self.assertEqual(got["make check"], scan.REMOTE)
+        # A value the scout can't read fails closed for every target.
+        for line in (".RECIPEPREFIX != echo '>'", ".RECIPEPREFIX = $(P)"):
+            got = self.scan_makefile("%s\ntest:\n\tpytest\n" % line)
+            self.assertEqual(got["make test"], scan.UNCLASSIFIED, line)
+
+    def test_cd_behind_a_shell_control_word(self):
+        for call in ("if cd sub; then $(MAKE) test; fi", "while cd sub; do make test; done",
+                     "{ cd sub && make test; }", "! cd sub || make test"):
+            # `test` exists here, so only the cd keeps the call from resolving to it.
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_make_function_expansion_in_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(call target)", "$(MAKE) $(if $(X),a,b)",
+                     "$(MAKE) test$(subst a,b,$(X))", "$(MAKE) $(shell echo test)",
+                     "$(MAKE) test${call target}", "$(MAKE) test$(call f,$(X))"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_shell_function_still_reads_its_command(self):
+        got = self.scan_makefile("ci:\n\tx=$(shell $(MAKE) publish)\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci:\n\tx=$(if $(Y),$(shell make publish))\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.UNCLASSIFIED)
+
     def test_blank_and_comment_lines_inside_a_recipe(self):
         for gap in ("\n\n", "\n\n\n", "\n# note\n\n", "\n# note\n"):
             got = self.scan_makefile("ci:\n\tpytest\n%s\t$(MAKE) publish\n%s" % (gap, self.PUBLISH))

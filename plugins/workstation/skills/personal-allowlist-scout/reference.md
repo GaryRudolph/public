@@ -89,9 +89,12 @@ in the recipe, and a call inside `sh -c` or `eval`. The Unclassified evidence
 shows the recipe, the prerequisites, and the recipe of the target the class came
 from. The first `make` word in a command is the call, whatever wraps it
 (`timeout 60 make x`, `nice -n 5 make x`, `env -u V make x`, `/usr/bin/make x`); a
-shell wrapper (`sh -c`, `eval`) ahead of it makes the call Unclassified, and so does a
-make variable inside a target word (`test$(T)`). The recipe prefix is a tab unless
-the Makefile sets `.RECIPEPREFIX`, and blank or comment lines don't end a recipe.
+shell wrapper (`sh -c`, `eval`) ahead of it makes the call Unclassified, and so does
+any make expansion inside a target word (`test$(T)`, `test$(call t)`) or holding a
+make call. A `cd` counts wherever it stands in the command, even behind `if` or
+`while`. The recipe prefix is a tab unless the Makefile sets `.RECIPEPREFIX`, which
+the scout reads for `=`, `:=`, `?=` and `+=`; a value from `!=` or a variable fails
+the whole Makefile closed. Blank or comment lines don't end a recipe.
 A target defined by several rules keeps every recipe, though make runs only the
 last, so it can only be classified more dangerously than what runs. `echo`, `which`,
 `git`, `grep` and package installers only name make. A make call hidden in a
