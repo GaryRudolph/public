@@ -574,7 +574,8 @@ The rules are in [architecture.md](../architecture.md#health). One `internal/hea
 | Coalesced | `golang.org/x/sync/singleflight`: `DoChan("round", ...)`, so the ticker and every stale request share one round. The function re-checks the last round's time under the mutex first and returns if one just finished, since `singleflight` forgets the key the moment a round ends. The round runs on `context.WithoutCancel(ctx)`, so a request that gives up doesn't cancel it for the others |
 | Per-check timeout the round enforces | `context.WithTimeout`, plus a `select` on the probe's result channel (buffered, `make(chan error, 1)`, so a late probe's send never blocks) and `ctx.Done()`, so a probe that ignores its context costs only its own goroutine |
 | Panic isolated | A deferred `recover()` in the goroutine that calls the probe, mapped to `output: "panic"` |
-| Breaker | A `failures` count and an `openUntil` time per probe, under the monitor's mutex |
+| Breaker | A `failures` count and an `openUntil` time per probe, under the monitor's mutex; none for a `Self` probe |
+| Self checks | `Probe.Self`: the handler sets `status: fail` and writes `503` when any `Self` probe's last result is `fail`, and `200` otherwise |
 | Errors private | `output` from a `switch` on `errors.Is(err, context.DeadlineExceeded)` and the panic sentinel; the error itself goes to `slog` |
 
 ```go
@@ -582,6 +583,7 @@ type Probe struct {
 	Check func(ctx context.Context) error // nil when the dependency answers
 	Name  string                          // the key under checks: firestore, billing
 	Type  ComponentType                   // Datastore, Component or System
+	Self  bool                            // tests this instance only: a fail makes the document fail and the paths 503
 }
 
 func (m *Monitor) round(ctx context.Context) {

@@ -285,7 +285,7 @@ Every surface that runs or is served answers one health document in one shape: a
 
 | Member | Service | Static | Meaning |
 |---|---|---|---|
-| `status` | yes | always `pass` | `pass`, or `warn` when any check isn't `pass`. Never `fail` at the top while the process answers ([HTTP status](#http-status-up-not-operating)) |
+| `status` | yes | always `pass` | `pass`; `warn` when any dependency check isn't `pass`; `fail` only when a self check fails, meaning this instance is broken ([HTTP status](#http-status-up-not-operating)) |
 | `service` | yes | yes | The surface's name, `<product>-<surface>` (`example-api`, `example-site`) |
 | `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so the file depends only on the build's inputs, never the clock |
 | `build` | yes | yes | The surface's own build, baked in at build time |
@@ -307,7 +307,7 @@ Each check:
 
 | Member | Meaning |
 |---|---|
-| `status` | `pass` or `fail`; `warn` with `output: "not checked yet"` before the first round |
+| `status` | One of three: `pass`; `fail`; or `warn`, only before the check's first round, with `output: "not checked yet"` |
 | `componentType` | `datastore` (a database), `component` (another service of ours) or `system` (anything else) |
 | `observedValue`, `observedUnit` | The check's latency, in `ms` |
 | `time` | When the check ran |
@@ -317,13 +317,15 @@ Two deliberate departures from the draft: the build is a nested `build` object r
 
 ### HTTP status: up, not operating
 
-The status code means **up**: `200` whenever the process answers. The body's `status` means **operating**: `pass`, or `warn` naming the failed checks.
+The status code means **up**: `200` whenever the instance works, whatever its dependencies are doing. The body's `status` means **operating**: `pass`, or `warn` naming the failed dependency checks.
 
-Platform probes (Cloud Run startup and liveness, Kubernetes, a load balancer's health check) and simple uptime checks see only the code. If a dependency outage turned `/health` into a `503`, every instance's probe would fail at once and the platform would restart or drain the whole fleet over something a restart can't fix. So a failed dependency is never a failed probe, and a monitor that cares about dependencies reads the body. Never return a non-`200` from a health path because a check failed.
+Platform probes (Cloud Run startup and liveness, Kubernetes, a load balancer's health check) and simple uptime checks see only the code. If a dependency outage turned `/health` into a `503`, every instance's probe would fail at once and the platform would restart or drain the whole fleet over something a restart can't fix. So a failed dependency is never a failed probe, and a monitor that cares about dependencies reads the body. Never return a non-`200` from a health path because a dependency check failed.
+
+`fail` means **this instance is broken**, in a way that replacing it fixes. Only a **self check** can say so: one that tests the instance itself, never anything over the network (a worker pool that stopped taking work, a wedged event loop, config or a secret it failed to load). When a self check fails, the top-level `status` is `fail` and every health path answers `503` with the same body, so the probe replaces that one instance and its neighbours carry on. Self checks run in the same rounds, but local and cheap, with no breaker. Add one only for a failure you've seen and know a restart cures: a self check that's wrong restarts healthy instances in a loop. A service with none (most of them) answers `200` whenever the process answers.
 
 ### Checks
 
-A service checks each dependency it can't work without. Every language follows the same rules:
+A service checks each dependency it can't work without, plus any [self checks](#http-status-up-not-operating). Every language follows the same rules:
 
 1. **In the process, cached, never on demand** — a background loop runs every check on an interval (default 30 seconds) and keeps the last result; a request reads the cache. When the cache is older than the interval (the first request to a cold instance, or one after the platform throttled the CPU between requests), the request runs the loop's round early and waits for it, but never longer than a short budget (default 500 ms, under any probe's timeout): past it, the request answers from the cache (`not checked yet` on a cold instance) and the round finishes for the next one. A dependency that hangs then never makes a probe time out. Nothing a caller sends forces a check, so a health path makes at most one round of dependency calls per interval per instance, whatever the traffic
 2. **Concurrent** — a round starts every check at once and waits for all of them, so it takes as long as the slowest check, not the sum
