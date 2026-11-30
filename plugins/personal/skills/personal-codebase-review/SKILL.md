@@ -171,8 +171,10 @@ or `REVIEW.md`; anything else is a decision.
 
 Publish the summary as an Artifact page where the harness has one, and
 print the terminal summary (reference.md). Commit the record on the task
-branch (on a runner, push). Then ask, in one choice dialog, whether to open
-the review PR and the tracking issue. The PR body is the summary, with its
+branch (on a runner, push). Then open the review PR as a draft and the
+tracking issue, without asking, like any other PR (codebase-review.md
+"Outputs"), and run [`personal-ship-pr`](../personal-ship-pr/SKILL.md) on
+the PR. The PR body is the summary, with its
 `Review tier: [skim]` line; the issue follows reference.md "Issue" and its
 number goes back into the log row in a follow-up commit. The PR body guard
 needs both the `## Review guide` heading and the `Review tier:` line; the

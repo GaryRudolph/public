@@ -149,8 +149,8 @@ A claim is the fixer's word, not a status. The next review's fix review reads it
 
 A review produces three things, in this order:
 
-1. **The review PR**, on a task branch off the default branch: the register, the summary, the log row, the fix review's status updates to earlier registers, and the deletion of the fix claims it read. Its description is the summary, which carries the `## Review guide` heading and the `Review tier: [skim]` line the PR body guard needs (nothing in it changes behavior). Opening it waits for the Owner, as any PR does. Nothing else rides in it: no fixes.
-2. **A tracking issue**, titled `r{N} {kind} review: <verdict>`, listing each decision and each fix as a checklist item with its ID and a link to the register. Its number goes in the log row. Opened with the PR, when the Owner asks for the PR.
+1. **The review PR**, on a task branch off the default branch: the register, the summary, the log row, the fix review's status updates to earlier registers, and the deletion of the fix claims it read. Its description is the summary, which carries the `## Review guide` heading and the `Review tier: [skim]` line the PR body guard needs (nothing in it changes behavior). It opens as a draft without asking, like any other PR ([git.md](git.md) "Creating"), once the record is written and the repo's checks pass locally, and the `personal-ship-pr` loop takes it from there; CI runs on the draft before it's marked ready. Nothing else rides in it: no fixes.
+2. **A tracking issue**, titled `r{N} {kind} review: <verdict>`, listing each decision and each fix as a checklist item with its ID and a link to the register. Its number goes in the log row. Opened with the PR.
 3. **Remediation PRs**, ordinary changes with ordinary review guides, each citing the finding IDs it addresses (`Fixes r7.f2`) and the tracking issue (`Part of #123`, never a closing keyword, which would close the whole issue). Each adds a [fix claim](#fix-claims) per finding it addresses, and when the PR opens, its author ticks those findings' boxes in the tracking issue and appends the PR link to the item. Beyond its claims, a remediation PR doesn't edit `specs/reviews/`: a finding's status is the next review's call against the code, not the fixer's, and remediation PRs run in parallel, so register or log edits would conflict. The next review's fix review records the outcome.
 
 Low and info findings stay in the register and don't get checklist items.
@@ -193,4 +193,4 @@ A log that only accumulates findings changes nothing. Two habits keep it working
 
 ## Ownership
 
-The reviewers' findings are a sensor, not a verdict, and never count as a person's review. Decisions are the Owner's: the summary recommends, and the decision is recorded (an issue comment, or an ADR when it's architectural) before its finding moves to `decided`. Whoever runs the review reads the summary before asking to open the PR: a confident, wrong review is worse than none.
+The reviewers' findings are a sensor, not a verdict, and never count as a person's review. Decisions are the Owner's: the summary recommends, and the decision is recorded (an issue comment, or an ADR when it's architectural) before its finding moves to `decided`. Whoever runs the review reads the summary before opening the PR: a confident, wrong review is worse than none.

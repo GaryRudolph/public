@@ -53,7 +53,9 @@ if command -v triage >/dev/null 2>&1; then
     (cd "$repo" && triage "$work/high.yaml" --no-update-check --no-color >"$work/out" 2>&1); rc=$?
     [ "$rc" != 0 ] && grep -q 'need >=99' "$work/out" && pass "python3 below its floor: an error" || fail "python3 below the floor didn't fail (exit $rc)"
 else
-    printf '  skip  triage not installed (brew install lolay/tap/triage)\n'
+    # Column 0 and "SKIP:", so CI's skip guard fails the job: a skip here
+    # means the doctor half of this test proved nothing.
+    printf 'SKIP: triage not installed (brew install lolay/tap/triage)\n'
 fi
 
 printf 'session doctor\n'
