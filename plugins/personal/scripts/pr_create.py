@@ -26,8 +26,8 @@ ASSIGN = (r"""[A-Za-z_]\w*=(?:"(?:[^"\\]|\\.)*"|'[^']*'|\$\((?:[^()]|\([^()]*\))
 GH = re.compile(r"\s*(?:(?:sudo|env|command|exec|nohup|time)\s+|" + ASSIGN + r")*"
                 r"gh\s+(?:(?P<pr>pr\s+create)|(?P<api>api))\b")
 PULLS_PATH = re.compile(r"(?:^|/)repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?$")
-# A heredoc operator, not a here-string (<<<): a quoted delimiter is any word, a bare one an identifier-like word.
-HEREDOC = re.compile(r"""(?<!<)<<(?!<)(?P<dash>-?)\s*(?:'(?P<sq>[^'\n]+)'|"(?P<dq>[^"\n]+)"|(?P<bare>[A-Za-z_][\w.-]*))""")
+# A heredoc operator, not a here-string (<<<); its delimiter is the shell word after it (`heredoc_at`).
+HEREDOC_OP = re.compile(r"(?<!<)<<(?!<)(-?)[ \t]*")
 CONTINUATION = re.compile(r"\\\r?\n")
 FIELD_FLAGS = ("-f", "-F", "--field", "--raw-field", "--input")
 
@@ -82,6 +82,56 @@ def command_words(text, start, closer=None):
         return segment.split()
 
 
+def read_word(text, i):
+    """`(word, end)` for the shell word starting at text[i], with quotes and escapes removed, or None when there
+    is no word or a quote in it is never closed. A word ends at whitespace or one of `;&|<>()`."""
+    n, start, word = len(text), i, []
+    while i < n and text[i] not in " \t\r\n;&|<>()":
+        c = text[i]
+        if c == "\\":
+            if text.startswith("\r\n", i + 1) or text.startswith("\n", i + 1):  # a continuation joins the lines
+                i += 3 if text.startswith("\r\n", i + 1) else 2
+            elif i + 1 < n:
+                word.append(text[i + 1])
+                i += 2
+            else:
+                return None
+        elif c == "'" or text.startswith("$'", i):
+            ansi = c == "$"  # $'...': a backslash escapes a quote, kept as written
+            j = i + (2 if ansi else 1)
+            k = j
+            while k < n and text[k] != "'":
+                k += 2 if ansi and text[k] == "\\" else 1
+            if k >= n:
+                return None
+            word.append(text[j:k])
+            i = k + 1
+        elif c == '"':
+            i += 1
+            while i < n and text[i] != '"':
+                if text[i] == "\\" and text[i + 1:i + 2] in ('"', "\\", "$", "`"):
+                    i += 1
+                word.append(text[i])
+                i += 1
+            if i >= n:
+                return None
+            i += 1
+        else:
+            word.append(c)
+            i += 1
+    return ("".join(word), i) if i > start else None
+
+
+def heredoc_at(text, i):
+    """`(delimiter, dash, end)` when a heredoc operator and its delimiter word start at text[i], else None.
+    A word followed by `)` isn't one: no heredoc body can follow it (`((1<<2))`)."""
+    m = HEREDOC_OP.match(text, i)
+    word = read_word(text, m.end()) if m else None
+    if word is None or text[word[1]:word[1] + 1] == ")":
+        return None
+    return word[0], bool(m.group(1)), word[1]
+
+
 def scan(text):
     """`(visible, starts)`: the text without heredoc bodies, and `(offset, closer)` for each place in it where a
     command may start outside quotes, in the order met.
@@ -92,8 +142,8 @@ def scan(text):
     shell runs, so those open a command context there too. closer is the `)` or backtick ending the
     substitution a start is in, else None.
 
-    A `<<TAG` counts as a heredoc only in a command context (not in a quote, an arithmetic expansion or a
-    comment), and drops the lines after the next newline there through the one that is TAG, so a heredoc that
+    A `<<WORD` counts as a heredoc only in a command context (not in a quote, an arithmetic expansion or a
+    comment), its delimiter the shell word read by `read_word`, and drops the lines after the next newline there through the one that is TAG, so a heredoc that
     writes about `gh pr create` isn't a run of it, and a quoted `<<EOF` doesn't swallow the commands after it.
     """
     out, size = [], 0
@@ -145,6 +195,9 @@ def scan(text):
             pass
         elif c in "'\"":
             stack.append(c)
+        elif text.startswith("((", i):  # an arithmetic command: a `<<` in it is a shift
+            stack += ["A", "A"]
+            j = i + 2
         elif c == "(":
             stack.append(")")
             opens = True
@@ -154,10 +207,9 @@ def scan(text):
         elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
             j = text.find("\n", i)  # a comment's quotes, separators and `<<` are text
             j = n if j < 0 else j
-        elif c == "<" and HEREDOC.match(text, i):
-            m = HEREDOC.match(text, i)
-            pending.append((m.group("sq") or m.group("dq") or m.group("bare"), bool(m.group("dash"))))
-            j = m.end()
+        elif c == "<" and heredoc_at(text, i):
+            tag, dash, j = heredoc_at(text, i)
+            pending.append((tag, dash))
         elif c == "\n":
             opens = True
             if pending:  # skip the bodies: each runs through the line that is its tag
