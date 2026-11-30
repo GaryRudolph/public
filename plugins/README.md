@@ -87,7 +87,7 @@ to every session's context, so enable it only on this Mac.
 ## Rules a plugin has to follow
 
 These come from the Claude plugin loader and claude.ai. Breaking one fails
-quietly on some surfaces, so `make validate` runs before every push.
+quietly on some surfaces, so CI runs `make -C agents validate test` on every PR.
 
 - **Nothing outside the plugin folder.** Installed plugins are copied into a
   cache without anything above their root, and symlinks that point outside
