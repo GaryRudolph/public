@@ -611,7 +611,7 @@ func (m *Monitor) runProbes(ctx context.Context) {
 }
 ```
 
-The handler registers the paths on the service's mux; a `GET` pattern also answers `HEAD`, and `ServeMux` answers any other method with a `405` and `Allow`, unless a catch-all pattern (`/`, `/{path...}`) also matches, which then gets the request. Put the [router errors](#router-errors) wrapper in front, so that `405` is a problem response:
+The handler registers the paths on the service's mux. A `GET` pattern also answers `HEAD`. Each path also gets a method-less pattern that answers `405` with `Allow: GET, HEAD`: `ServeMux` would send its own `405` only when no other pattern matches, so a catch-all (`/`, `/{path...}`) would otherwise take `POST /health`. The exact path is more specific than the catch-all, and the `GET` pattern more specific than the exact path, so each request lands on the right one. Write the `405` as a problem response ([Router Errors](#router-errors)):
 
 ```go
 func (h *Handler) Register(mux *http.ServeMux) {
@@ -620,6 +620,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET /health.json", func(w http.ResponseWriter, r *http.Request) { h.serve(w, r, false) })
 	mux.HandleFunc("GET /health.html", func(w http.ResponseWriter, r *http.Request) { h.serve(w, r, true) })
+	for _, path := range []string{"/health", "/health.json", "/health.html"} {
+		mux.HandleFunc(path, methodNotAllowed("GET, HEAD")) // sets Allow, writes a 405 problem
+	}
 }
 ```
 

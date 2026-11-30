@@ -298,7 +298,7 @@ Notes:
 
 ### Backend service
 
-An HTTP service, and a static site, reports its own build in the `build` object of its health document ([architecture.md](architecture.md#health)), so a deploy can be verified by polling it.
+An HTTP service and a static site report their own build in the `build` object of its health document ([architecture.md](architecture.md#health)), so a deploy can be verified by polling it.
 
 #### Grammar
 
