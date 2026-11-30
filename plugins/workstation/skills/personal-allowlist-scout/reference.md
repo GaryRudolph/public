@@ -54,9 +54,9 @@ push a release — those are Remote Write.
 flags is never proposed, as Build & test or Inspect or anything else, whatever
 its name or tool says. The flag is caught in the command text and in the
 target's own recipe or script body: a `package.json` script named `lint` that
-runs `rg --pre x` is caught. What that body calls is not followed: a make
-prerequisite, a `$(MAKE)` call, npm's `pre<name>` hook, or a script the recipe
-runs (r1.f14), and `scan.py` reads only a script's first 60 lines.
+runs `rg --pre x` is caught. What that body calls is followed for make only
+(§ Make targets reach their prerequisites); npm's `pre<name>` hook and a script
+the recipe runs are not, and `scan.py` reads only a script's first 60 lines.
 
 | Flag | Why |
 |---|---|
@@ -71,6 +71,40 @@ can't tell a format from a path (`git log --output=json` writes a file named
 `json`), or a read from a write (`aws dynamodb put-item --output json`), so it
 fails closed. Short forms such
 as `git format-patch -o` or `sort -o` are not caught.
+
+**Make targets reach their prerequisites (r1.f14).** A make target is
+classified from its own recipe and from everything it reaches in the same
+Makefile: each prerequisite, and each target named in a recipe line that runs
+`$(MAKE)`, `${MAKE}`, `make` or `gmake`, followed through further prerequisites
+and calls. It takes the most dangerous class found, in this order, least first:
+Inspect, Build & test, Unclassified, Long-running, Destructive, Sensitive,
+Remote Write. So `check: lint publish`, or `ci:` running `$(MAKE) publish`,
+is Remote Write when `publish` is, and is never offered as Build & test. A
+cycle adds nothing: each target is visited once. A reference the scout can't
+resolve counts as Unclassified, the fail-closed class above: a prerequisite
+that is not a target of the Makefile (a file, `$(VARIABLE)`, a pattern or
+include-defined target), a call with no target or one that is a variable,
+`-C`/`--directory`, `-f`/`--file`, `-I` or `--eval` on the call, a `cd` earlier
+in the recipe, and a call inside `sh -c` or `eval`. The Unclassified evidence
+shows the recipe, the prerequisites, and the recipe of the target the class came
+from. The first `make` word in a command is the call, whatever wraps it
+(`timeout 60 make x`, `nice -n 5 make x`, `env -u V make x`, `/usr/bin/make x`); a
+shell wrapper (`sh -c`, `eval`) ahead of it makes the call Unclassified, and so does
+any make expansion inside a target word (`test$(T)`, `test$(call t)`) or holding a
+make call (`$(shell ...)` standing alone is read as a command). A `cd` counts
+behind `if`, `while`, a `VAR=1` or a redirection, and `MAKEFLAGS=-C x`,
+`MAKEFILES=x` or `MAKE=x` before the call, or an earlier `export` of them, make it
+Unclassified. The recipe prefix is a tab unless the Makefile sets `.RECIPEPREFIX`
+(with or without `override` or `export`), which the scout reads for `=`, `:=`, `?=`
+and `+=`. A Makefile that fails closed, every target Unclassified, is one that sets
+`.RECIPEPREFIX` from `!=` or a variable, assigns `MAKE`, holds a make command in a
+variable (`RUN := $(MAKE) publish`), or sets `MAKEFLAGS` or `MAKEFILES` to point make
+elsewhere. Blank or comment lines don't end a recipe, and a `#` begins a comment only
+when unquoted at the start of a word. A target defined by several rules keeps every
+recipe, though make runs only the last, so it can only be classified more
+dangerously than what runs. `echo`, `which`, `git`, `grep` and package installers
+only name make. A make call hidden in a script, a command-line or environment
+variable, or an included Makefile is not seen.
 
 **Security-scanning tools are Inspect, not Sensitive.** `bandit`, `pip-audit`,
 `trivy`, `semgrep` and similar static analysis / dependency audit tools are

@@ -231,6 +231,243 @@ class UnsafeFlags(unittest.TestCase):
             self.assertEqual(scan._classify_text(text, "cargo test --pre-release")[0], want)
 
 
+class MakePrerequisites(unittest.TestCase):
+    """A make target takes the most dangerous class it reaches through its
+    prerequisites and its `$(MAKE) <target>` calls (r1.f14)."""
+
+    PUBLISH = "publish:\n\ttwine upload dist/*\n"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / ".git").mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def scan_makefile(self, text):
+        (self.repo / "Makefile").write_text(text)
+        res = scan.analyze_repo(self.repo, {h: [[]] for h in scan.HARNESSES}, self.repo)
+        out = {e["segment"]: e["class"] for e in res["group1"] + res["group2"]}
+        out.update({e["segment"]: e["class"] for e in res["excluded"]})
+        out.update({e["segment"]: scan.UNCLASSIFIED for e in res["unclassified"]})
+        return out
+
+    def test_prerequisite_that_deploys(self):
+        got = self.scan_makefile("check: lint publish\nlint:\n\ttrue\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+        self.assertEqual(got["make lint"], scan.BUILD)
+
+    def test_recursive_make_call_that_deploys(self):
+        for call in ("$(MAKE) publish", "@$(MAKE) --no-print-directory publish",
+                     "${MAKE} -j 4 publish", "make publish"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, call)
+
+    def test_call_behind_a_wrapper_is_still_followed(self):
+        for call in ("timeout 60 make publish", "nice -n 5 make publish",
+                     "env -u FOO make publish", "ionice -c3 make publish",
+                     "stdbuf -oL make publish", "setsid $(MAKE) publish",
+                     ">build.log make publish", "time -p make publish",
+                     "echo go | xargs -n1 make publish"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, call)
+
+    def test_qualified_make_path_is_a_call(self):
+        for call in ("/usr/bin/make publish", "./make publish", "command /usr/local/bin/gmake publish"):
+            got = self.scan_makefile("build:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make build"], scan.REMOTE, call)
+
+    def test_recipe_prefix_set_by_the_makefile(self):
+        got = self.scan_makefile(".RECIPEPREFIX := >\ncheck:\n> $(MAKE) publish\n" + self.PUBLISH.replace("\t", ">"))
+        self.assertEqual(got["make check"], scan.REMOTE)
+        # Reset to a tab, the recipe is read as before.
+        got = self.scan_makefile(".RECIPEPREFIX = >\n.RECIPEPREFIX =\ncheck:\n\t$(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+
+    def test_recipe_prefix_operators(self):
+        publish = self.PUBLISH.replace("\t", ">")
+        # += and ?= on a set prefix keep its first character.
+        for op in ("+= x", "?= x"):
+            got = self.scan_makefile(".RECIPEPREFIX := >\n.RECIPEPREFIX %s\ncheck:\n> $(MAKE) publish\n%s"
+                                     % (op, publish))
+            self.assertEqual(got["make check"], scan.REMOTE, op)
+        # ?= on an unset prefix sets it.
+        got = self.scan_makefile(".RECIPEPREFIX ?= >\ncheck:\n> $(MAKE) publish\n" + publish)
+        self.assertEqual(got["make check"], scan.REMOTE)
+        # A value the scout can't read fails closed for every target.
+        for line in (".RECIPEPREFIX != echo '>'", ".RECIPEPREFIX = $(P)"):
+            got = self.scan_makefile("%s\ntest:\n\tpytest\n" % line)
+            self.assertEqual(got["make test"], scan.UNCLASSIFIED, line)
+
+    def test_cd_behind_a_shell_control_word(self):
+        for call in ("if cd sub; then $(MAKE) test; fi", "while cd sub; do make test; done",
+                     "{ cd sub && make test; }", "! cd sub || make test"):
+            # `test` exists here, so only the cd keeps the call from resolving to it.
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_make_function_expansion_in_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(call target)", "$(MAKE) $(if $(X),a,b)",
+                     "$(MAKE) test$(subst a,b,$(X))", "$(MAKE) $(shell echo test)",
+                     "$(MAKE) test${call target}", "$(MAKE) test$(call f,$(X))"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_shell_function_still_reads_its_command(self):
+        got = self.scan_makefile("ci:\n\tx=$(shell $(MAKE) publish)\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci:\n\tx=$(if $(Y),$(shell make publish))\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.UNCLASSIFIED)
+
+    def test_shell_function_glued_to_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(shell echo -remote)", "$(MAKE) $(shell echo remote-)test",
+                     "$(MAKE) test-$(shell echo remote)"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_recipe_prefix_modifiers(self):
+        publish = self.PUBLISH.replace("\t", ">")
+        for line in ("override .RECIPEPREFIX := >", "export .RECIPEPREFIX = >",
+                     "override export .RECIPEPREFIX := >"):
+            got = self.scan_makefile("%s\nci:\n> $(MAKE) publish\n%s" % (line, publish))
+            self.assertEqual(got["make ci"], scan.REMOTE, line)
+
+    def test_variable_that_holds_make_fails_the_makefile_closed(self):
+        for line in ("RUN := $(MAKE) publish", "RUN = ${MAKE} -C sub", "MAKE := make -C sub",
+                     "override MAKE = make -f other.mk", "export RUN ?= make publish",
+                     "MAKEFLAGS += -C sub", "MAKEFLAGS := --directory=sub", "MAKEFILES = other.mk"):
+            got = self.scan_makefile("%s\nci:\n\t$(MAKE) test\ntest:\n\tpytest\n" % line)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, line)
+            self.assertEqual(got["make test"], scan.UNCLASSIFIED, line)
+        # A plain MAKEFLAGS setting and unrelated variables change nothing.
+        got = self.scan_makefile("MAKEFLAGS += -j4 --no-print-directory\nPY := python3\n"
+                                 "ci:\n\t$(MAKE) test\ntest:\n\tpytest\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_cd_behind_assignments_and_redirections(self):
+        for call in ("VAR=1 cd sub && make test", ">cd.log cd sub && make test",
+                     "2>err.log cd sub; make test", "FOO=bar >log cd sub && $(MAKE) test"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_make_options_set_in_the_environment(self):
+        for call in ('MAKEFLAGS="-C sub" make test', "MAKEFLAGS=--file=other.mk make test",
+                     "MAKEFILES=x make test", "MAKE='make -C sub' $(MAKE) test",
+                     'export MAKEFLAGS="-C sub"; make test'):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+        got = self.scan_makefile("ci:\n\tMAKEFLAGS=-j4 make test\ntest:\n\tpytest\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_a_quoted_hash_is_an_argument_not_a_comment(self):
+        got = self.scan_makefile('ci:\n\t$(MAKE) test "# not a comment" publish\ntest:\n\tpytest\n' + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        # An escaped # is an argument too: make is given `#` and `publish`.
+        got = self.scan_makefile("ci:\n\t$(MAKE) test \\# publish\ntest:\n\tpytest\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci:\n\t$(MAKE) test # publish\ntest:\n\tpytest\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_blank_and_comment_lines_inside_a_recipe(self):
+        for gap in ("\n\n", "\n\n\n", "\n# note\n\n", "\n# note\n"):
+            got = self.scan_makefile("ci:\n\tpytest\n%s\t$(MAKE) publish\n%s" % (gap, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, repr(gap))
+
+    def test_variable_inside_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(TARGET)", "$(MAKE) $(PREFIX)test", "$(MAKE) test${SUFFIX}"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_unquoted_shell_wrappers_are_unclassified(self):
+        for call in ("eval $(MAKE) publish", "sh -c $(MAKE) test", "bash -c make", "/bin/sh -c make test",
+                     "env sh -c 'make test'"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_repeated_rules_keep_every_recipe(self):
+        # make runs only the last recipe of a repeated rule; the scout reads all of them,
+        # which can only classify a target more dangerously than what runs.
+        got = self.scan_makefile("check:\n\tnpm publish\ncheck:\n\ttrue\n")
+        self.assertEqual(got["make check"], scan.REMOTE)
+
+    def test_commands_that_only_name_make_are_not_calls(self):
+        for cmd in ("echo run make publish", "which make", "apt-get install -y make"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (cmd, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.BUILD, cmd)
+
+    def test_comment_after_a_call_is_not_a_target(self):
+        got = self.scan_makefile("ci:\n\t$(MAKE) lint # fast, not publish\nlint:\n\ttrue\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_continued_prerequisites(self):
+        for sep in ("    ", "\t"):
+            got = self.scan_makefile("check: lint \\\n%spublish\nlint:\n\ttrue\n%s"
+                                     % (sep, self.PUBLISH))
+            self.assertEqual(got["make check"], scan.REMOTE)
+
+    def test_continued_and_inline_calls(self):
+        got = self.scan_makefile("ci:\n\t$(MAKE) \\\n\t  publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci: ; $(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+
+    def test_reaches_through_a_chain_and_takes_the_worst(self):
+        got = self.scan_makefile(
+            "ci: check\ncheck: lint\n\t$(MAKE) deliver\nlint:\n\ttrue\n"
+            "deliver:\n\t$(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        # Destructive beats Build & test too.
+        got = self.scan_makefile("test: clean lint\nlint:\n\ttrue\nclean:\n\trm -rf out\n")
+        self.assertEqual(got["make test"], scan.DESTRUCTIVE)
+
+    def test_cycle_terminates_and_keeps_the_class(self):
+        got = self.scan_makefile("test: lint\nlint: test\n\ttrue\n")
+        self.assertEqual((got["make test"], got["make lint"]), (scan.BUILD, scan.BUILD))
+        got = self.scan_makefile(
+            "test: lint\nlint:\n\t$(MAKE) check\ncheck: test publish\n" + self.PUBLISH)
+        self.assertEqual({got["make test"], got["make lint"], got["make check"]}, {scan.REMOTE})
+        got = self.scan_makefile("test:\n\t$(MAKE) test\n")
+        self.assertEqual(got["make test"], scan.BUILD)
+
+    def test_call_into_another_directory_is_unclassified(self):
+        for call in ("$(MAKE) -C sub test", "$(MAKE) --directory=sub test", "make -Csub test",
+                     "$(MAKE) -f other.mk test", "cd sub && $(MAKE) test",
+                     "(cd sub; make test)", "sh -c 'make test'"):
+            got = self.scan_makefile("ci:\n\t%s\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_unclassified_carries_the_evidence(self):
+        (self.repo / "Makefile").write_text("ci: lint\n\t$(MAKE) -C sub test\nlint:\n\ttrue\n")
+        res = scan.analyze_repo(self.repo, {h: [[]] for h in scan.HARNESSES}, self.repo)
+        [item] = res["unclassified"]
+        self.assertEqual(item["segment"], "make ci")
+        self.assertIn("-C", item["evidence"])
+        self.assertIn("prerequisites: lint", item["evidence"])
+
+    def test_unresolvable_reference_is_unclassified(self):
+        for mk in ("build: main.o\n\ttrue\n", "build: $(OBJS)\n\ttrue\n",
+                   "build:\n\t$(MAKE) $(TARGET)\n", "build:\n\t$(MAKE) nowhere\n",
+                   "build:\n\t$(MAKE)\n"):
+            self.assertEqual(self.scan_makefile(mk)["make build"], scan.UNCLASSIFIED, mk)
+
+    def test_plain_safe_targets_stay_build_and_test(self):
+        got = self.scan_makefile(
+            "test:\n\tpytest\n"
+            "lint:\n\truff check .\n"
+            "check: test lint\n"
+            "ci: check\n\t$(MAKE) --no-print-directory build > build.log\n"
+            "build:\n\tpython -m build\n"
+            "help:\n\t@echo \"run make publish; see docs\"\n")
+        for seg in ("make test", "make lint", "make check", "make ci", "make build"):
+            self.assertEqual(got[seg], scan.BUILD, seg)
+        self.assertEqual(got["make help"], scan.INSPECT)
+
+    def test_later_rule_for_a_target_adds_its_prerequisites_and_recipe(self):
+        got = self.scan_makefile("check:\n\ttrue\ncheck: publish\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+
+
 class Unwrap(unittest.TestCase):
     def test_forms(self):
         u = scan._unwrap_token
