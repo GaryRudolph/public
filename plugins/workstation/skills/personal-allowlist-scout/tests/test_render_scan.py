@@ -320,6 +320,55 @@ class MakePrerequisites(unittest.TestCase):
         got = self.scan_makefile("ci:\n\tx=$(if $(Y),$(shell make publish))\n" + self.PUBLISH)
         self.assertEqual(got["make ci"], scan.UNCLASSIFIED)
 
+    def test_shell_function_glued_to_a_target_word_is_unresolved(self):
+        for call in ("$(MAKE) test$(shell echo -remote)", "$(MAKE) $(shell echo remote-)test",
+                     "$(MAKE) test-$(shell echo remote)"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\ntest-remote:\n\tnpm publish\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_recipe_prefix_modifiers(self):
+        publish = self.PUBLISH.replace("\t", ">")
+        for line in ("override .RECIPEPREFIX := >", "export .RECIPEPREFIX = >",
+                     "override export .RECIPEPREFIX := >"):
+            got = self.scan_makefile("%s\nci:\n> $(MAKE) publish\n%s" % (line, publish))
+            self.assertEqual(got["make ci"], scan.REMOTE, line)
+
+    def test_variable_that_holds_make_fails_the_makefile_closed(self):
+        for line in ("RUN := $(MAKE) publish", "RUN = ${MAKE} -C sub", "MAKE := make -C sub",
+                     "override MAKE = make -f other.mk", "export RUN ?= make publish",
+                     "MAKEFLAGS += -C sub", "MAKEFLAGS := --directory=sub", "MAKEFILES = other.mk"):
+            got = self.scan_makefile("%s\nci:\n\t$(MAKE) test\ntest:\n\tpytest\n" % line)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, line)
+            self.assertEqual(got["make test"], scan.UNCLASSIFIED, line)
+        # A plain MAKEFLAGS setting and unrelated variables change nothing.
+        got = self.scan_makefile("MAKEFLAGS += -j4 --no-print-directory\nPY := python3\n"
+                                 "ci:\n\t$(MAKE) test\ntest:\n\tpytest\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_cd_behind_assignments_and_redirections(self):
+        for call in ("VAR=1 cd sub && make test", ">cd.log cd sub && make test",
+                     "2>err.log cd sub; make test", "FOO=bar >log cd sub && $(MAKE) test"):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_make_options_set_in_the_environment(self):
+        for call in ('MAKEFLAGS="-C sub" make test', "MAKEFLAGS=--file=other.mk make test",
+                     "MAKEFILES=x make test", "MAKE='make -C sub' $(MAKE) test",
+                     'export MAKEFLAGS="-C sub"; make test'):
+            got = self.scan_makefile("ci:\n\t%s\ntest:\n\tpytest\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+        got = self.scan_makefile("ci:\n\tMAKEFLAGS=-j4 make test\ntest:\n\tpytest\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_a_quoted_hash_is_an_argument_not_a_comment(self):
+        got = self.scan_makefile('ci:\n\t$(MAKE) test "# not a comment" publish\ntest:\n\tpytest\n' + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        # An escaped # is an argument too: make is given `#` and `publish`.
+        got = self.scan_makefile("ci:\n\t$(MAKE) test \\# publish\ntest:\n\tpytest\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci:\n\t$(MAKE) test # publish\ntest:\n\tpytest\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.BUILD)
+
     def test_blank_and_comment_lines_inside_a_recipe(self):
         for gap in ("\n\n", "\n\n\n", "\n# note\n\n", "\n# note\n"):
             got = self.scan_makefile("ci:\n\tpytest\n%s\t$(MAKE) publish\n%s" % (gap, self.PUBLISH))

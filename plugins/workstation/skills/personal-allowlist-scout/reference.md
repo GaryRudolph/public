@@ -91,14 +91,20 @@ from. The first `make` word in a command is the call, whatever wraps it
 (`timeout 60 make x`, `nice -n 5 make x`, `env -u V make x`, `/usr/bin/make x`); a
 shell wrapper (`sh -c`, `eval`) ahead of it makes the call Unclassified, and so does
 any make expansion inside a target word (`test$(T)`, `test$(call t)`) or holding a
-make call. A `cd` counts wherever it stands in the command, even behind `if` or
-`while`. The recipe prefix is a tab unless the Makefile sets `.RECIPEPREFIX`, which
-the scout reads for `=`, `:=`, `?=` and `+=`; a value from `!=` or a variable fails
-the whole Makefile closed. Blank or comment lines don't end a recipe.
-A target defined by several rules keeps every recipe, though make runs only the
-last, so it can only be classified more dangerously than what runs. `echo`, `which`,
-`git`, `grep` and package installers only name make. A make call hidden in a
-script, a variable or an included Makefile is not seen.
+make call (`$(shell ...)` standing alone is read as a command). A `cd` counts
+behind `if`, `while`, a `VAR=1` or a redirection, and `MAKEFLAGS=-C x`,
+`MAKEFILES=x` or `MAKE=x` before the call, or an earlier `export` of them, make it
+Unclassified. The recipe prefix is a tab unless the Makefile sets `.RECIPEPREFIX`
+(with or without `override` or `export`), which the scout reads for `=`, `:=`, `?=`
+and `+=`. A Makefile that fails closed, every target Unclassified, is one that sets
+`.RECIPEPREFIX` from `!=` or a variable, assigns `MAKE`, holds a make command in a
+variable (`RUN := $(MAKE) publish`), or sets `MAKEFLAGS` or `MAKEFILES` to point make
+elsewhere. Blank or comment lines don't end a recipe, and a `#` begins a comment only
+when unquoted at the start of a word. A target defined by several rules keeps every
+recipe, though make runs only the last, so it can only be classified more
+dangerously than what runs. `echo`, `which`, `git`, `grep` and package installers
+only name make. A make call hidden in a script, a command-line or environment
+variable, or an included Makefile is not seen.
 
 **Security-scanning tools are Inspect, not Sensitive.** `bandit`, `pip-audit`,
 `trivy`, `semgrep` and similar static analysis / dependency audit tools are

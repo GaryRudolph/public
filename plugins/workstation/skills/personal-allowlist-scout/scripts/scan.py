@@ -710,14 +710,25 @@ def parse_makefile(text: str):
     i = 0
     n = len(lines)
     target_re = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*::?\s*(?:[^=].*)?$")
-    prefix, prefix_set, unmodeled = "\t", False, False  # .RECIPEPREFIX changes it from here on
+    prefix, prefix_set = "\t", False  # .RECIPEPREFIX changes it from here on
+    unmodeled = []  # why no target of this Makefile can be read for sure
     while i < n:
         line = lines[i]
-        pm = re.match(r"^\.RECIPEPREFIX\s*(::?=|\?=|\+=|!=|=)\s*(.*)$", line)
+        pm = re.match(r"^(?:(?:override|export|private)\s+)*\.RECIPEPREFIX\s*(::?=|\?=|\+=|!=|=)\s*(.*)$",
+                      line)
+        vm = re.match(r"^(?:(?:override|export|private)\s+)*([A-Za-z_][\w.-]*)\s*(?:::?|\?|\+|!)?=\s*(.*)$",
+                      line)
+        if vm and not pm:
+            name, value = vm.groups()
+            if name == "MAKE" or _MAKE_TOKEN.search(value) or re.search(r"\$[({]MAKE[)}]", value):
+                unmodeled.append("a variable holds a make command (%s)" % name)
+            elif name == "MAKEFILES" or (name in ("MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS")
+                                         and any(map(_MAKE_ELSEWHERE.match, value.split()))):
+                unmodeled.append("%s points make at another directory or Makefile" % name)
         if pm:
             op, value = pm.groups()
             if op == "!=" or value.startswith(("$", "#")):
-                unmodeled = True  # a shell or variable value: the prefix can't be known
+                unmodeled.append(".RECIPEPREFIX is set to a value the scout can't read")
             elif op in ("?=", "+=") and prefix_set:
                 pass  # ?= keeps a set value; += appends, and the first character is the prefix
             else:
@@ -755,7 +766,7 @@ def parse_makefile(text: str):
         i += 1
     if unmodeled:
         for t in targets.values():
-            t.unresolved.append(".RECIPEPREFIX is set to a value the scout can't read")
+            t.unresolved.append(unmodeled[0])
     # Drop Make's special/internal pseudo-targets.
     for special in ("PHONY", "DEFAULT_GOAL", "SUFFIXES", "PRECIOUS", "SILENT"):
         targets.pop(special, None)
@@ -804,6 +815,8 @@ def _shell_commands(line: str):
             i += c == "$"
         elif quote == '"':
             buf.append(c)
+        elif c == "#" and not in_word:
+            break  # an unquoted # at the start of a word begins a comment
         elif c in "'\"":
             quote, in_word = c, True
         elif c.isspace():
@@ -847,7 +860,8 @@ def _flatten_expansions(text: str):
                 depth += (text[j] == opener) - (text[j] == closer)
                 j += 1
             inner = text[i + 2:j - 1] if depth == 0 else text[i + 2:]
-            if inner.startswith("shell "):
+            glued = any(c and (c.isalnum() or c in "-_./") for c in (text[i - 1:i], text[j:j + 1]))
+            if inner.startswith("shell ") and not glued:
                 flat, why = _flatten_expansions(inner[6:])
                 out.append("`" + flat + "`")
                 reasons += why
@@ -866,6 +880,32 @@ def _flatten_expansions(text: str):
 _CONTROL = {"if", "then", "else", "elif", "do", "while", "until", "!", "{", "time"}
 
 
+def _command_words(words):
+    """The command and its arguments, after control words, VAR=value words and
+    redirections: `if VAR=1 >log cd sub` is `cd sub`."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if w in _CONTROL or re.match(r"^[A-Za-z_]\w*=", w):
+            i += 1
+        elif re.match(r"^\d*[<>]", w):
+            i += 2 if re.fullmatch(r"\d*[<>]+", w) else 1  # `>` takes the next word; `>log` doesn't
+        else:
+            break
+    return words[i:]
+
+
+def _make_option_env(words) -> bool:
+    """True if a word sets what make reads from the environment to point it elsewhere:
+    MAKEFLAGS=-C sub, MAKEFILES=x, MAKE=x."""
+    for w in words:
+        m = re.match(r"^(MAKEFLAGS|MFLAGS|GNUMAKEFLAGS|MAKEFILES|MAKE)=(.*)$", w, re.S)
+        if m and (m.group(1) in ("MAKEFILES", "MAKE")
+                  or any(map(_MAKE_ELSEWHERE.match, m.group(2).split()))):
+            return True
+    return False
+
+
 def _base(word: str) -> str:
     """The command name of a word: /usr/bin/make is make."""
     return word.rsplit("/", 1)[-1]
@@ -876,15 +916,14 @@ def _make_calls(body: str):
     (targets, unresolved reasons). A call is followed only when it names targets
     of this Makefile: -C, -f, -I and --eval, or a cd before it, point elsewhere."""
     targets, unresolved = [], []
-    moved = False
+    moved = env_opts = False
     text = body.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
     text, reasons = _flatten_expansions(text)
     unresolved += reasons
     for line in text.splitlines():
         for words in _shell_commands(line.lstrip("@-+ \t")):
-            lead = words
-            while lead and lead[0] in _CONTROL:
-                lead = lead[1:]
+            lead = _command_words(words)
+            env_opts = env_opts or _make_option_env(words)
             if not lead:
                 continue
             head = lead[0]
@@ -906,8 +945,8 @@ def _make_calls(body: str):
             found, i = [], 0
             while i < len(args):
                 a, i = args[i], i + 1
-                if a.startswith("#") or re.match(r"^\d*[<>]", a):
-                    break  # a comment or a redirection: the rest isn't make's
+                if re.match(r"^\d*[<>]", a):
+                    break  # a redirection: the rest isn't make's
                 if _MAKE_ELSEWHERE.match(a):
                     found = None
                     unresolved.append("recursive make with %s runs in another "
@@ -918,7 +957,9 @@ def _make_calls(body: str):
                     i += 1
                 elif not a.startswith("-") and "=" not in a:
                     found.append(a)
-            if moved and found is not None:
+            if env_opts and found is not None:
+                unresolved.append("make options are set in the environment (MAKEFLAGS and the like)")
+            elif moved and found is not None:
                 unresolved.append("make runs after a cd, in another directory")
             elif found:
                 targets += found
