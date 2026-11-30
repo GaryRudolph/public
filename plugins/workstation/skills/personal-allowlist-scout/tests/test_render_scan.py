@@ -554,6 +554,18 @@ class GeminiRenderThenScan(unittest.TestCase):
         render_cli(self.repo, "make test", "gemini")
         self.assertEqual(self.policy.read_text().count("[[rule]]"), 2)
 
+    def test_toolname_literal_and_array_forms_count(self):
+        for head in ("toolName = 'run_shell_command'\n",
+                     'toolName = ["run_shell_command"]\n'):
+            text = ('[[rule]]\n' + head +
+                    'commandPrefix = "make lint"\ndecision = "allow"\n')
+            self.assertEqual(scan.gemini_allow_prefixes_from_text(text),
+                             ["make lint"], head)
+            self.policy.parent.mkdir(parents=True, exist_ok=True)
+            self.policy.write_text(text)
+            render_cli(self.repo, "make lint", "gemini")
+            self.assertEqual(self.policy.read_text(), text, head)
+
     def test_scan_ignores_other_tool_and_toolless_rules(self):
         for head in ('toolName = "write_file"\n', ''):
             text = ('[[rule]]\n' + head +

@@ -430,8 +430,12 @@ def gemini_allow_prefixes_from_text(text: str):
         if not dm or dm.group(1) != "allow":
             continue
         # Only a run_shell_command rule allows a shell command.
-        tm = re.search(r'(?m)^\s*toolName\s*=\s*"([^"]+)"', b)
-        if not tm or tm.group(1) != "run_shell_command":
+        tm = re.search(r"(?m)^\s*toolName\s*=\s*(.+?)\s*$", b)
+        if not tm:
+            continue
+        lit = re.match(r"'([^']*)'", tm.group(1))
+        tools = [lit.group(1)] if lit else _toml_strings(tm.group(1))
+        if "run_shell_command" not in tools:
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", b)
         if cpm:

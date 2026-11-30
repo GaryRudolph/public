@@ -273,7 +273,8 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
                 dry_run: bool) -> bool:
     """Append an allow [[rule]] block with the exact commandRegex to
     <policies_dir>/<policy_name>.toml unless one already covers the segment:
-    the same exact commandRegex, or a commandPrefix equal to it."""
+    the same exact commandRegex, or a commandPrefix equal to it, on an allow
+    rule whose toolName is run_shell_command."""
     toml_path = policies_dir / ("%s.toml" % policy_name)
     existing  = _read_text(toml_path)
     regex     = _gemini_allow_regex(segment)
@@ -285,8 +286,8 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
         # commandRegex / commandPrefix only mean a shell command on a
         # run_shell_command rule; the same text on another tool's rule allows
         # nothing here.
-        tm = re.search(r'(?m)^\s*toolName\s*=\s*"([^"]+)"', block)
-        if not tm or tm.group(1) != "run_shell_command":
+        tm = re.search(r"(?m)^\s*toolName\s*=\s*(.+?)\s*$", block)
+        if not tm or "run_shell_command" not in _toml_values(tm.group(1)):
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", block)
         if cpm and segment.strip() in _toml_values(cpm.group(1)):
