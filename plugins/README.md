@@ -47,6 +47,7 @@ plugins/
     scripts/session-start.sh        <- prints core.md in parts
     scripts/session-doctor.py       <- on a runner, runs each repo's doctor at session start; elsewhere tells the agent to
     scripts/origin.py               <- parses origin (host class, owner, repo, masked URL); the facts scripts load it
+    scripts/pr_create.py            <- finds `gh pr create` and `gh api …/pulls` runs in a Bash command, outside quotes; the two PR hooks load it
     tests/                          <- session-doctor and origin tests
     skills/
       personal-standards/

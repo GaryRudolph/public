@@ -354,6 +354,47 @@ fires("a continued gh pr create still counts", hook(bash("gh pr create --draft \
 ctx = hook({"tool_name": "mcp__github__create_pull_request"}) or ""
 check("context asks to confirm a new PR exists first", "First confirm it did" in ctx, ctx)
 fires("heredoc mentioning gh pr create", hook(bash("cat > n.md <<'EOF'\ngh pr create --fill\nEOF")), False)
+# Quote-aware: the same cases as the PR body guard's tests (#109 and r2.f2), for the fire/quiet side.
+fires("title with a ; before --web: no PR yet", hook(bash('gh pr create --title "a; b" --web')), False)
+fires("title with a ; before --dry-run: no PR yet", hook(bash("gh pr create --title 'a; b' --dry-run")), False)
+fires("title with | and & before --draft: still a PR", hook(bash("gh pr create --title 'a | b & c' --draft")), True)
+fires("gh api, quoted ; in a field, pulls path after: a PR",
+      hook(bash('gh api -f title="x; y" -f body=z repos/o/r/pulls')), True)
+fires("gh api, quoted ; before -X GET: not a PR",
+      hook(bash("gh api -f title='x; y' -X GET repos/o/r/pulls")), False)
+fires("gh api, quoted ; before -h: help only",
+      hook(bash("gh api -X POST -f title='x; y' repos/o/r/pulls -h")), False)
+fires("multi-line quoted title before --web", hook(bash("gh pr create --title 'a\nb' --web")), False)
+fires("redirect before --web", hook(bash("gh pr create -t x 2>&1 --web")), False)
+fires("--web in a later command isn't this one's", hook(bash("gh pr create -t x; echo --web")), True)
+fires("--web after a comment isn't this one's", hook(bash("gh pr create -t x  # don't\necho --web")), True)
+fires("url=$( ) with a ; before --web", hook(bash("url=$(gh pr create -t `printf a; printf b` --web)")), False)
+fires("url=$( ) with a ; before --draft", hook(bash("url=$(cd repo; gh pr create --draft)")), True)
+fires("CRLF continuation before --web", hook(bash("gh pr create -t x \\\r\n  --web")), False)
+for name, cmd in [
+    ("grep with \\| alternation", 'grep -rn "gh api\\|gh pr create" plugins/'),
+    ("rg with a group", 'rg -n "(gh pr create|gh api)" .'),
+    ("commit message with a ;", 'git commit -m "Guard PR bodies; gh pr create needs a review guide"'),
+    ("commit message line starting with it", 'git commit -m "Guard\n\ngh pr create --fill needs a guide"'),
+    ("commit message heredoc", "git commit -m \"$(cat <<'EOF'\nGuard\n\ngh pr create --fill\nEOF\n)\""),
+    ("echo with a &", 'echo "a & gh api repos/o/r/pulls -f title=x"'),
+]:
+    fires(name + " is not a run", hook(bash(cmd)), False)
+fires("a real gh pr create after a quoted mention", hook(bash('echo "gh pr create --fill"; gh pr create --fill')), True)
+fires("a real gh pr create inside double quotes' $( )", hook(bash('echo "opened $(gh pr create --draft)"')), True)
+fires("--web with a quoted body that mentions the commands: no PR yet",
+      hook(bash("gh pr create --web -t x -b 'Run\ngh pr create --fill\ngh api repos/o/r/pulls -f title=x'")), False)
+fires("a real gh pr create whose body mentions the commands: one PR",
+      hook(bash("gh pr create -t x -b 'Run\ngh pr create --dry-run\ngh api -X GET repos/o/r/pulls -f a=b'")), True)
+with tempfile.TemporaryDirectory() as d:
+    deep = os.path.join(d, "a", "b", "c")
+    os.makedirs(deep)
+    lone = os.path.join(deep, "ship_pr_hook.py")
+    shutil.copy(HOOK, lone)
+    r = subprocess.run([sys.executable, "-I", lone], input=json.dumps(bash("gh pr create --fill")),
+                       capture_output=True, text=True)
+    check("a copy with no pr_create.py above it fails open", r.returncode == 0 and not r.stdout.strip(),
+          (r.returncode, r.stdout, r.stderr))
 fires("other MCP tool", hook({"tool_name": "mcp__github__update_pull_request", "tool_input": {}}), False)
 fires("PERSONAL_SHIP_PR=0 turns it off", hook({"tool_name": "mcp__github__create_pull_request"},
                                                {"PERSONAL_SHIP_PR": "0"}), False)
