@@ -174,10 +174,19 @@ else
 fi
 expect_eq "refusal names both sources" "$(grep -c 'a/0001.png' "$work/collide.err"):$(grep -c 'b/0001.png' "$work/collide.err")" "1:1"
 expect_eq "refusal writes nothing" "$(ls collide 2>/dev/null | wc -l)" "0"
-# Same stems in one run to distinct folders is fine: no refusal, two outputs.
+# Separate runs don't check each other: the second replaces the first's output
+# in the shared folder, as any rerun replaces its own earlier output.
 python3 "$preview" stills a/0001.png -d separate >/dev/null
 python3 "$preview" stills b/0001.png -d separate >/dev/null
-expect_eq "same stem, separate runs, both kept" "$(ls separate | wc -l)" "1"
+expect_eq "separate runs: second replaces the first's output" "$(ls separate | wc -l)" "1"
+# The same source named twice is one output, not a collision.
+expect_eq "repeated source is not refused" "$(python3 "$preview" stills a/0001.png a/0001.png -d twice >/dev/null 2>&1; echo $?)" "0"
+# Stems that differ only in case are one file on macOS and Windows, so they're
+# refused everywhere (conservative on Linux, where they'd be two files).
+mkdir -p c
+cp a/0001.png c/Shot.png
+cp b/0001.png c/shot.png
+expect_eq "case-only stem clash is refused" "$(python3 "$preview" stills c/Shot.png c/shot.png -d casey >/dev/null 2>&1; echo $?)" "1"
 # An explicit -o onto the source gets the same -preview treatment.
 cp landscape.mp4 "$work/landscape.before"
 out=$(python3 "$preview" clip landscape.mp4 -o landscape.mp4)

@@ -63,7 +63,10 @@ def main() -> int:
         out = _output_for(_video_out(args, limits), [src])
         return _emit(make_video(src, out, limits, args.encoder))
     if args.mode == "stills":
-        sources = [Path(src) for src in args.src]
+        first_seen: dict[Path, Path] = {}  # a source named twice is one output
+        for src in args.src:
+            first_seen.setdefault(Path(src).resolve(), Path(src))
+        sources = list(first_seen.values())
         outs = _still_outputs(sources, Path(args.dir))
         Path(args.dir).mkdir(parents=True, exist_ok=True)
         status = 0
@@ -261,10 +264,12 @@ def _still_outputs(sources: list[Path], out_dir: Path) -> list[Path]:
     Refuses when two sources would write the same file (same stem, same dir).
     """
     outs: list[Path] = []
-    owner: dict[Path, Path] = {}
+    owner: dict[str, Path] = {}
     for src in sources:
         out = _output_for(out_dir / f"{src.stem}.jpg", sources)
-        key = out.resolve()
+        # Casefolded: macOS and Windows default to case-insensitive, where
+        # Shot.jpg and shot.jpg are one file.
+        key = str(out.resolve()).casefold()
         if key in owner:
             raise SystemExit(
                 f"{owner[key]} and {src} would both write {out}; "
