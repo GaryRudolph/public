@@ -173,12 +173,12 @@ else
     pass "same-stem stills refused"
 fi
 expect_eq "refusal names both sources" "$(grep -c 'a/0001.png' "$work/collide.err"):$(grep -c 'b/0001.png' "$work/collide.err")" "1:1"
-expect_eq "refusal writes nothing" "$(ls collide 2>/dev/null | wc -l)" "0"
+expect_eq "refusal writes nothing" "$(ls collide 2>/dev/null | wc -l | tr -d ' ')" "0"
 # Separate runs don't check each other: the second replaces the first's output
 # in the shared folder, as any rerun replaces its own earlier output.
 python3 "$preview" stills a/0001.png -d separate >/dev/null
 python3 "$preview" stills b/0001.png -d separate >/dev/null
-expect_eq "separate runs: second replaces the first's output" "$(ls separate | wc -l)" "1"
+expect_eq "separate runs: second replaces the first's output" "$(ls separate | wc -l | tr -d ' ')" "1"
 # The same source named twice is one output, not a collision.
 expect_eq "repeated source is not refused" "$(python3 "$preview" stills a/0001.png a/0001.png -d twice >/dev/null 2>&1; echo $?)" "0"
 # Stems that differ only in case are one file on macOS and Windows, so they're
