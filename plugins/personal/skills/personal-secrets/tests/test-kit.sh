@@ -190,6 +190,19 @@ git add -A
 expect_ok   "commit with dist/ passes the hook"    git commit -qm fresh
 expect_ok   "ci --range passes for that commit"    make ci RANGE=HEAD~1..HEAD
 
+# r2.f19: with git's default quoting a non-ASCII name comes out C-quoted
+# ("src/caf\303\251.env.sops"), which matches no src/*.sops pattern and doesn't
+# end in .sops, so the listings must run with core.quotePath=false.
+accent=$(printf 'caf\303\251.env.sops')
+cp src/oss.env.sops "src/$accent"
+git add "src/$accent"
+expect_fail "hook: a non-ASCII src/ file needs its dist/"  bash scripts/check.sh --staged
+expect_grep "  ...pairs it under its own name"      "src/$accent changed without dist/$accent"
+if grep -q 'plaintext' "$work/out"; then fail "  ...not as plaintext"; sed 's/^/        /' "$work/out" >&2; else pass "  ...not as plaintext"; fi
+make lint >"$work/out" 2>&1 || true
+if grep -q 'plaintext is tracked' "$work/out"; then fail "lint: a tracked non-ASCII .sops isn't plaintext"; sed 's/^/        /' "$work/out" >&2; else pass "lint: a tracked non-ASCII .sops isn't plaintext"; fi
+git rm -q -f --cached "src/$accent" && rm "src/$accent"
+
 printf '\ncheck fails closed\n'
 mkdir -p "$work/nogit" "$work/nofind"
 printf '#!/bin/sh\nexit 2\n' > "$work/nogit/git"

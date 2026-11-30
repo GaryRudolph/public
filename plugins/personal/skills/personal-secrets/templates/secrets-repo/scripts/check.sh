@@ -75,7 +75,7 @@ while IFS= read -r f; do
 done <<< "$src_files$nl$dist_files"
 
 # --- tracked plaintext --------------------------------------------------------
-tracked=$(git ls-files -- src dist keys) || fail "cannot list tracked files: git ls-files failed"
+tracked=$(git -c core.quotePath=false ls-files -- src dist keys) || fail "cannot list tracked files: git ls-files failed"
 plain=$(printf '%s\n' "$tracked" | grep -v '\.sops$' | grep -v '/\.gitkeep$' || true)
 [ -z "$plain" ] || fail "plaintext is tracked: $(printf '%s' "$plain" | tr '\n' ' ')"
 
@@ -121,7 +121,7 @@ check_pairing() {
 case "$mode" in
     "") ;;
     --staged)
-        changed=$(git diff --cached --name-only --diff-filter=ACMRD) \
+        changed=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRD) \
             || fail "cannot list staged changes: git diff --cached failed"
         check_pairing "$changed"
         ;;
@@ -129,7 +129,7 @@ case "$mode" in
         [ -n "${2:-}" ] || die "usage: check.sh --range <base>..<head>"
         # A range CI can't resolve (a shallow clone, a force-pushed base) fails
         # here rather than pairing-checking nothing.
-        changed=$(git diff --name-only --diff-filter=ACMRD "$2") \
+        changed=$(git -c core.quotePath=false diff --name-only --diff-filter=ACMRD "$2") \
             || fail "cannot list changes in $2: git diff failed"
         check_pairing "$changed"
         ;;
