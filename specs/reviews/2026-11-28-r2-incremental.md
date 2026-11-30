@@ -8,7 +8,7 @@ Review time: ~6 min
 
 ## Decisions for you
 
-Owner's calls on 2026-11-29 (#110): r2.f10 accepted, the strip is intended, since those accounts sync their own managed settings through their own plugins; r2.f11 decided, drop the byte-for-byte claim; r2.f1, r2.f2 and r2.f3 go to remediation; r2.f12 is open on whether Gemini allows stay exact.
+Owner's calls on 2026-11-29 (#110): r2.f10 accepted, the strip is intended, since those accounts sync their own managed settings through their own plugins; r2.f11 decided, drop the byte-for-byte claim; r2.f1, r2.f2 and r2.f3 go to remediation; r2.f12 decided on 2026-11-30: Gemini allows stay exact, and the scout is fixed to match.
 
 1. **r2.f10 Claude rules outside Lolay.** Now: `make install` strips this repo's Claude Code rules from `~/.claude-agerpoint` and `~/.claude-ussander`, whose accounts get no managed settings, so those sessions have no `rm -rf /` or `sudo` deny. Proposed: managed settings reach every routed account. Options: paste into those orgs (recommended where you admin them), keep a local render for unmanaged dirs, or accept and document.
 2. **r2.f11 `agents/lib/` and the bok.** Now: AGENTS.md says byte for byte, port both ways; #98 says not ported, and #102 made the two behave differently. Options: declare the fork and name what's still ported (recommended), or list the pending ports.

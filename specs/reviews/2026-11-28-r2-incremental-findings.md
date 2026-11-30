@@ -149,7 +149,8 @@ One class recurs four times here: a fix lands in one copy of shared logic and no
 - Evidence: #103 (e8c8d32) moved the installer's Gemini allows to an exact `commandRegex`, so `git log` doesn't also approve `git log --output=<path>` (`agents/allowlists/README.md:49`), and taught `scan.py` to read that form (`gemini_exact_from_regex`). `render.py`'s Gemini writer wasn't changed: `_add_gemini` still appends `commandPrefix = "<segment>"`, its "already present" check reads only `commandPrefix`, and reference.md documents the prefix. An approved `make test` becomes a Gemini rule that approves `make test --eval=…`, the r1.f6 problem narrowed.
 - Verified: `render.py --harness gemini --harness claude "git log"` wrote `Bash(git log)` (exact) and `commandPrefix = "git log"`.
 - Recommendation: emit `commandRegex` from the same escaping as `gemini_allow_regex` (JSON-escape, RE2-escape, closing `"`), accept either form as present, update reference.md section 3, and add a render-then-scan test that `make test --eval=x` isn't covered.
-- Status: open
+- Status: decided
+- Resolution: Owner's call on #110, 2026-11-30: Gemini allows stay exact `commandRegex` as #103 made them; fix the scout's `render.py` and `reference.md` to match. Fix pending
 
 ### r2.f13 - The Cursor denylist hook's header still says denies are rendered into `~/.claude/settings.json`
 
