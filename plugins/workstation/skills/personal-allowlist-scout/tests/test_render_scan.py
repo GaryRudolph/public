@@ -523,6 +523,74 @@ class GeminiRenderThenScan(unittest.TestCase):
         render_cli(self.repo, "make test", "gemini")
         self.assertEqual(self.policy.read_text().count("[[rule]]"), 2)
 
+    def test_other_tool_rule_does_not_count_as_present(self):
+        # Same exact commandRegex, allow, but for a different tool: it allows
+        # no shell command, so the real run_shell_command rule must still be
+        # written.
+        self.policy.parent.mkdir(parents=True)
+        other = (
+            '[[rule]]\n'
+            'toolName = "write_file"\n'
+            'commandRegex = "make test\\""\n'
+            'decision = "allow"\n'
+            'priority = 100\n')
+        self.policy.write_text(other)
+        r = render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = self.policy.read_text()
+        self.assertTrue(text.startswith(other))
+        self.assertEqual(text.count("[[rule]]"), 2)
+        self.assertIn('toolName = "run_shell_command"', text)
+        self.assertTrue(self.covers("make test"))
+
+    def test_other_tool_prefix_rule_does_not_count_as_present(self):
+        self.policy.parent.mkdir(parents=True)
+        self.policy.write_text(
+            '[[rule]]\n'
+            'toolName = "write_file"\n'
+            'commandPrefix = "make test"\n'
+            'decision = "allow"\n'
+            'priority = 100\n')
+        render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(self.policy.read_text().count("[[rule]]"), 2)
+
+    def test_toolname_literal_and_array_forms_count(self):
+        for head in ("toolName = 'run_shell_command'\n",
+                     'toolName = ["run_shell_command"]\n'):
+            text = ('[[rule]]\n' + head +
+                    'commandPrefix = "make lint"\ndecision = "allow"\n')
+            self.assertEqual(scan.gemini_allow_prefixes_from_text(text),
+                             ["make lint"], head)
+            self.policy.parent.mkdir(parents=True, exist_ok=True)
+            self.policy.write_text(text)
+            render_cli(self.repo, "make lint", "gemini")
+            self.assertEqual(self.policy.read_text(), text, head)
+
+    def test_quoted_text_in_a_toolname_comment_is_not_a_tool(self):
+        for head in ('toolName = "write_file" # "run_shell_command"\n',
+                     'toolName = ["write_file"] # ["run_shell_command"]\n',
+                     "toolName = 'write_file' # 'run_shell_command'\n"):
+            text = ('[[rule]]\n' + head +
+                    'commandPrefix = "make lint"\ndecision = "allow"\n')
+            self.assertEqual(scan.gemini_allow_prefixes_from_text(text), [], head)
+            self.policy.parent.mkdir(parents=True, exist_ok=True)
+            self.policy.write_text(text)
+            render_cli(self.repo, "make lint", "gemini")
+            self.assertEqual(self.policy.read_text().count("[[rule]]"), 2, head)
+
+    def test_toolname_with_a_trailing_comment_still_counts(self):
+        text = ('[[rule]]\ntoolName = "run_shell_command" # shell\n'
+                'commandPrefix = "make lint"\ndecision = "allow"\n')
+        self.assertEqual(scan.gemini_allow_prefixes_from_text(text), ["make lint"])
+
+    def test_scan_ignores_other_tool_and_toolless_rules(self):
+        for head in ('toolName = "write_file"\n', ''):
+            text = ('[[rule]]\n' + head +
+                    'commandRegex = "make test\\""\ndecision = "allow"\n'
+                    '[[rule]]\n' + head +
+                    'commandPrefix = "make lint"\ndecision = "allow"\n')
+            self.assertEqual(scan.gemini_allow_prefixes_from_text(text), [], head)
+
 
 class GeminiPolicy(unittest.TestCase):
     # The shape the agent allowlist installer writes: allows as an exact
@@ -580,8 +648,10 @@ priority = 900
 
     def test_comment_and_literal_string_still_read(self):
         text = (
-            '[[rule]]\ncommandRegex = "git log\\"" # mine\ndecision = "allow"\n'
-            "[[rule]]\ncommandRegex = 'git diff\"'\ndecision = \"allow\"\n"
+            '[[rule]]\ntoolName = "run_shell_command"\n'
+            'commandRegex = "git log\\"" # mine\ndecision = "allow"\n'
+            '[[rule]]\ntoolName = "run_shell_command"\n'
+            "commandRegex = 'git diff\"'\ndecision = \"allow\"\n"
         )
         got = scan.gemini_allow_prefixes_from_text(text)
         self.assertEqual(got, ["git log", "git diff"])

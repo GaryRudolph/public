@@ -415,18 +415,48 @@ def gemini_exact_from_regex(rx: str):
         return None
     return _Exact(cmd) if cmd else None
 
+_TOML_STR = r"""(?:"(?:[^"\\]|\\.)*"|'[^']*')"""
+_TOOL_VALUE = re.compile(r"\s*(%s|\[(?:\s*%s\s*,?)*\s*\])" % (_TOML_STR, _TOML_STR))
+
+
+def _tool_names(raw: str):
+    """The toolName strings in the value at the start of *raw*: a basic or
+    literal string, or a single-line array of them. Anything after the value
+    (a `# comment`) is ignored, so quoted text in a comment is not a tool."""
+    m = _TOOL_VALUE.match(raw)
+    if not m:
+        return []
+    out = []
+    for s in re.finditer(_TOML_STR, m.group(1)):
+        tok = s.group(0)
+        if tok[0] == "'":
+            out.append(tok[1:-1])
+        else:
+            try:
+                out.append(json.loads(tok))
+            except ValueError:
+                continue
+    return out
+
 
 def gemini_allow_prefixes_from_text(text: str):
     """Parse `decision = "allow"` rules out of a policy .toml. Tolerant of the
     simple [[rule]] shape this project renders and that users typically
     hand-write. A commandPrefix is a prefix; a commandRegex in the installer's
     exact form covers only its command, and any other regex or argsPattern
-    covers nothing; deny / ask_user never count."""
+    covers nothing; deny / ask_user never count, and neither does a rule whose
+    toolName isn't run_shell_command."""
     out = []
     blocks = re.split(r"(?m)^\s*\[\[\s*rule\s*\]\]\s*$", text)
     for b in blocks:
         dm = re.search(r'(?m)^\s*decision\s*=\s*"([^"]+)"', b)
         if not dm or dm.group(1) != "allow":
+            continue
+        # Only a run_shell_command rule allows a shell command.
+        tm = re.search(r"(?m)^\s*toolName\s*=\s*(.+?)\s*$", b)
+        if not tm:
+            continue
+        if "run_shell_command" not in _tool_names(tm.group(1)):
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", b)
         if cpm:

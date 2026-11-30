@@ -165,7 +165,10 @@ the agent allowlist installer does (`gemini_allow_regex` in
 RE2-escaped, then a closing `"`, so `make test` becomes
 `commandRegex = "make test\""`. A `commandPrefix` would also allow `make test
 --eval=...`. A segment already covered by an exact `commandRegex` of that form
-or by a `commandPrefix` equal to it isn't written again. Denies stay
+or by a `commandPrefix` equal to it isn't written again, but only when that
+rule's `toolName` is `run_shell_command`: the same regex on another tool's rule
+(or on a rule with no `toolName`) allows no shell command and counts for
+nothing, in `render.py` and in `scan.py`. Denies stay
 `commandPrefix`, and the scout never writes one.
 
 **A bare entry covers nothing.** Neither Cursor CLI nor Claude Code reads an
