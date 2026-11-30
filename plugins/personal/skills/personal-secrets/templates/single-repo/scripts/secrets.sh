@@ -32,6 +32,24 @@ umask 077
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 note() { printf '%s\n' "$*" >&2; }
 
+# Membership tests on a captured, newline-separated list, without a pipe. Under
+# pipefail, `list | grep -q` fails when grep exits on an early match and the
+# writer is still writing (SIGPIPE), so a present item reads as absent.
+# has_line LIST ITEM: some line is exactly ITEM. has_key LIST KEY: some line
+# starts with KEY=.
+nl='
+'
+has_line() { case "$nl$1$nl" in *"$nl$2$nl"*) return 0 ;; esac; return 1; }
+has_key() { case "$nl$1" in *"$nl$2="*) return 0 ;; esac; return 1; }
+
+# sops's dotenv store writes each newline in a value as the two characters \n,
+# so a dotenv value is one line. Secret Manager must hold the real newlines, as
+# an @estate value (read with --extract) does. awk, not printf %b, which would
+# also expand \t, \x41 and the rest. sops loads a literal \n the same way, so
+# a plain value can't hold the two characters backslash-n: a one-line JSON
+# credential with \n escapes is stored with real newlines.
+unescape_newlines() { printf '%s' "$1" | awk '{ gsub(/\\n/, "\n"); printf "%s", $0 }'; }
+
 [ -d "$dir" ] || die "$SECRETS_DIR/ not found under $root"
 [ -f "$dir/.sops.yaml" ] || die "$SECRETS_DIR/.sops.yaml not found"
 cd "$dir"
@@ -272,7 +290,7 @@ cmd_env() {
         return
     fi
     printf '%s' "$k" | grep -Eq '^[A-Z][A-Z0-9_]*$' || die "KEY '$k' isn't an UPPER_SNAKE name"
-    printf '%s\n' "$merged" | grep -q "^$k=" || die "$k isn't in $f or its shared.env"
+    has_key "$merged" "$k" || die "$k isn't in $f or its shared.env"
     v=$(printf '%s\n' "$merged" | sed -n "s/^$k=//p" | tail -1)
     mask_values raw "$v"
     if [ "${FORMAT:-}" = dotenv ]; then printf '%s=%s\n' "$k" "$v"; else printf '%s\n' "$v"; fi
@@ -409,9 +427,10 @@ cmd_mint() {
 }
 
 cmd_sync() {
-    local env="${1:-}" svc="${2:-}" project prefix line k v other ov hits vals secret name ver out=""
+    local env="${1:-}" svc="${2:-}" project prefix line k v other ov hits vals secret name ver envs out=""
     [ -n "$env" ] && [ -n "$svc" ] || die "usage: sync ENVIRONMENT SERVICE"
-    deploy_scopes | grep -qx "$env" || die "$env/ isn't a deploy environment (needs a creation rule and $DEPLOY_DIR/$env.env)"
+    envs=$(deploy_scopes) || die "cannot read the deploy environments from .sops.yaml"
+    has_line "$envs" "$env" || die "$env/ isn't a deploy environment (needs a creation rule and $DEPLOY_DIR/$env.env)"
     [ "$svc" != shared ] || die "shared.env isn't a service; it's layered under each one"
     project=${GOOGLE_CLOUD_PROJECT:-}
     [ -n "$project" ] || die "GOOGLE_CLOUD_PROJECT isn't set (load deploy/$env.env)"
@@ -439,6 +458,8 @@ cmd_sync() {
             done
             [ "$hits" -gt 0 ] || die "$k is @estate, but no estate file this key opens has it"
             v=$vals
+        else
+            v=$(unescape_newlines "$v")
         fi
         printf '%s' "$v" > "$tmp/v/$k"
     done < "$tmp/mine"

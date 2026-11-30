@@ -138,6 +138,13 @@ expect_eq   "  ...shared keys first in the full dotenv"          "$(as envprod m
 expect_fail "a key in neither file fails"                        as envprod make -s secrets-env FILE=prod/api.env KEY=NOPE_TOKEN
 expect_fail "a missing service file fails"                       as envprod make -s secrets-env FILE=prod/nope.env
 expect_eq   "FORMAT=dotenv prints KEY=value"                     "$(as envprod make -s secrets-env FILE=prod/api.env KEY=RESEND_API_KEY FORMAT=dotenv)" "RESEND_API_KEY=re_prod"
+# r2.f5: a pipe into `grep -q` dies of SIGPIPE under pipefail when the match is
+# early and the writer has more to write. 300 KB is past the pipe's capacity, so
+# printf is still writing when grep exits on the first line (shared.env's key).
+head -c 300000 /dev/zero | tr '\0' 'a' | sed 's/^/BIG_VALUE=/' > secrets/prod/big.env
+make -s secrets-encrypt FILE=prod/big.env >/dev/null 2>&1
+expect_eq   "a key early in a large layered dotenv is found"     "$(as envprod make -s secrets-env FILE=prod/big.env KEY=RESEND_API_KEY 2>&1)" "re_prod"
+rm -f secrets/prod/big.env secrets/prod/big.env.sops
 expect_fail "actions key can't read prod/"                       as actions make -s secrets-env FILE=prod/api.env
 expect_fail "env prod key can't read ci/"                        as envprod make -s secrets-env FILE=ci/deskhound.env
 expect_fail "env prod key can't read terraform-prod/"            as envprod make -s secrets-env FILE=terraform-prod/terraform.env
@@ -345,6 +352,17 @@ expect_eq   "  ...api's copy is untouched"                       "$(ls "$GCLOUD_
 expect_eq   "  ...secrets-env layers the same way"               "$(as envprod make -s secrets-env FILE=prod/mcp.env KEY=RESEND_API_KEY)" "re_mcp"
 expect_fail "sync refuses SERVICE=shared"                        sync_svc shared
 expect_eq   "STORE_PREFIX= keeps bare store names"              "$(as envprod env STORE_PREFIX= GOOGLE_CLOUD_PROJECT=demo-prod make -s secrets-sync ENVIRONMENT=prod SERVICE=mcp CONFIRM_SYNC=1 2>/dev/null)" "MCP_SIGNING_SECRET=MCP_SIGNING_SECRET:1,RESEND_API_KEY=RESEND_API_KEY:1"
+# r2.f6: a multi-line value is a dotenv line with each newline written as \n.
+# Secret Manager must hold the real newlines, as an @estate value does. Another
+# backslash sequence (\t, \x41) stays as written: only \n is unescaped.
+for k in pem--PEM_KEY pem--WIN_PATH pem--RESEND_API_KEY; do mkdir -p "$GCLOUD_STORE/demo-prod/$k"; done
+printf '%s\n' 'PEM_KEY=-----BEGIN KEY-----\nMIIB\n-----END KEY-----' 'WIN_PATH=C:\tmp\x41' > secrets/prod/pem.env
+make -s secrets-encrypt FILE=prod/pem.env >/dev/null 2>&1
+expect_ok   "sync stores a multi-line plain value"               sync_svc pem
+printf -- '-----BEGIN KEY-----\nMIIB\n-----END KEY-----' > "$work/pem.want"
+expect_ok   "  ...with real newlines, not a literal \\n"          cmp "$work/pem.want" "$GCLOUD_STORE/demo-prod/pem--PEM_KEY/1"
+printf '%s' 'C:\tmp\x41' > "$work/win.want"
+expect_ok   "  ...and leaves other backslash sequences alone"     cmp "$work/win.want" "$GCLOUD_STORE/demo-prod/pem--WIN_PATH/1"
 printf 'RESEND_API_KEY=@estate\n' | reseal prod/shared.env
 mkdir -p "$work/estate/prod"
 printf 'RESEND_API_KEY=re_estate\n' > "$work/estate/prod/backend.env"
@@ -355,6 +373,36 @@ expect_eq   "  ...writes the estate value"                       "$(cat "$GCLOUD
 expect_fail "@estate with no estate checkout fails"              sync_svc api
 expect_fail "sync refuses a missing store secret"                as envdev env GOOGLE_CLOUD_PROJECT=demo-dev make -s secrets-sync ENVIRONMENT=dev SERVICE=api CONFIRM_SYNC=1
 expect_fail "sync refuses a scope that isn't a deploy environment" as tfprod env GOOGLE_CLOUD_PROJECT=demo-prod make -s secrets-sync ENVIRONMENT=terraform-prod SERVICE=terraform CONFIRM_SYNC=1
+# The same key moved to @estate must store the same bytes: sync finds PEM_KEY
+# unchanged at version 1 instead of adding a differing version 2.
+printf '%s\n' 'PEM_KEY=-----BEGIN KEY-----\nMIIB\n-----END KEY-----' > "$work/estate/prod/pemkey.env"
+sops -e --config /dev/null --age "$(pub envprod)" --input-type dotenv --output-type dotenv "$work/estate/prod/pemkey.env" > "$work/estate/prod/pemkey.env.sops"
+rm "$work/estate/prod/pemkey.env"
+printf '%s\n' 'PEM_KEY=@estate' 'WIN_PATH=C:\tmp\x41' | reseal prod/pem.env
+as envprod env GOOGLE_CLOUD_PROJECT=demo-prod ESTATE_DIST="$work/estate" make -s secrets-sync ENVIRONMENT=prod SERVICE=pem CONFIRM_SYNC=1 >"$work/out" 2>&1
+expect_eq   "a plain and an @estate multi-line value store the same bytes" "$(grep -o 'PEM_KEY=pem--PEM_KEY:[0-9]*' "$work/out")" "PEM_KEY=pem--PEM_KEY:1"
+rm -f secrets/prod/pem.env.sops
+
+# r2.f5: a deploy environment that isn't the last scope. The guard used to pipe
+# deploy_scopes into grep -q; with many scopes after dev, grep exited on the
+# first line and the writer died of SIGPIPE (193 of 200 runs). Unset project:
+# the run must get past the guard and stop at the missing project.
+cp secrets/.sops.yaml "$work/sops.scopes.bak"
+for i in $(seq -w 1 200); do
+    printf '  - path_regex: ^zz%s/.+\.sops$\n    key_groups:\n      - age:\n          - *maintainer\n          - *breakglass\n' "$i" >> secrets/.sops.yaml
+    : > "deploy/zz$i.env"
+done
+misfires=0
+for i in $(seq 1 20); do
+    as envdev bash scripts/secrets.sh sync dev api > "$work/out" 2>&1 || true
+    grep -q "isn't a deploy environment" "$work/out" && misfires=$((misfires + 1))
+    grep -q "GOOGLE_CLOUD_PROJECT isn't set" "$work/out" || misfires=$((misfires + 1))
+done
+expect_eq   "sync gets past the guard for a non-last deploy environment, 20 of 20" "$misfires" "0"
+for k in api--RESEND_API_KEY api--DATABASE_PASSWORD; do mkdir -p "$GCLOUD_STORE/demo-dev/$k"; done
+expect_ok   "  ...and syncs it"                                  as envdev env GOOGLE_CLOUD_PROJECT=demo-dev make -s secrets-sync ENVIRONMENT=dev SERVICE=api CONFIRM_SYNC=1
+cp "$work/sops.scopes.bak" secrets/.sops.yaml
+rm -f deploy/zz*.env
 
 printf '\nfacts\n'
 expect_ok   "secrets-facts runs in a single repo"                bash "$here/../scripts/secrets-facts.sh"
