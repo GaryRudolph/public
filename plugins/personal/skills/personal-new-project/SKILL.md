@@ -94,7 +94,10 @@ or `Change` followed by a text question for what to change).
 Load only what the stack needs from `../personal-standards/standards/`:
 
 - `architecture.md` plus `<language>/architecture.md`: layering, constructor
-  injection with a single composition root, error handling
+  injection with a single composition root, error handling; for an HTTP
+  service or a deployed static site, the health document and its paths,
+  with dependency checks for a service, and a `verify-deploy` step in the
+  deploy workflow (architecture.md "Health")
 - `code-style.md` plus `<language>/code-style.md`: linter and formatter
   config at the pinned versions
 - `testing.md` plus `<language>/testing.md`: test layout and the first test

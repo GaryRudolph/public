@@ -5,6 +5,7 @@ Contents:
 - [Core Principles](#core-principles), [Starting New Projects](#starting-new-projects), [Toolchain Floor and Pin](#toolchain-floor-and-pin), [CI Configuration](#ci-configuration)
 - [Layered Architecture](#layered-architecture), [Dependency Management](#dependency-management), [Error Handling Layers](#error-handling-layers)
 - [API Design](#api-design): the standards table, then house conventions (lowerCamel JSON, strict decoding, custom methods, `/health`, success envelope)
+- [Health](#health): one document from every service and static site, up versus operating, cached dependency checks, deploy verification
 - [Error Responses (RFC 9457)](#error-responses-rfc-9457), [Hidden Resources](#hidden-resources), [Custom Headers](#custom-headers), [Timestamps](#timestamps)
 - [Resource State](#resource-state) (wire enums, soft delete), [Protobuf](#protobuf), [Resource History](#resource-history), [Activity Log](#activity-log)
 - [Environment Domains](#environment-domains), [Tenant Admin and Ops](#tenant-admin-and-ops), [State Management](#state-management)
@@ -137,9 +138,9 @@ Two IETF drafts cover common gaps. Follow them when you need the feature, and mo
 - **Strict decoding** — an unknown request member, or one that's output-only, is a `422` validation problem with a `pointer` to it, never silently dropped. [AIP-203] differs: it clears output-only input without an error. ProtoJSON parsers reject unknown fields by default
 - **Custom methods** — an operation that isn't create, get, list, update or delete is a colon method: `POST /books/{id}:archive`, with a lowerCamel verb, and `GET` for one that only reads ([AIP-136] matches). Go's `ServeMux` wildcards must be whole segments, so `/books/{id}:archive` doesn't parse: route `POST /books/{id}` and split the segment on its last `:`
 - **`/me` is a lookup** — `GET /api/v1/me` is read-only and returns the caller's ids for that user context (`{ "data": { "accountId": "…" } }`). Every other read and write goes through `/accounts/{id}`, and nothing nests under `/me`
-- **Health** — `GET /health`, outside `/api/vN` and outside auth. It answers from the process alone, never calling a dependency, and reports only the service's own build ([versioning.md](versioning.md#backend-service))
+- **Health** — `/health`, `/health.json` and `/health.html`, outside `/api/vN`, auth and the envelope: always `200` while the process answers, with dependency checks read from a cache ([Health](#health))
 - **No fixed path segment ends in `z`** — no `/healthz` or `/readyz`: Cloud Run reserves some paths ending in `z` and recommends avoiding them all ([Cloud Run reserved paths])
-- **Success envelope** — every success response except `/health`, with pagination state in `meta`:
+- **Success envelope** — every success response except the health paths, with pagination state in `meta`:
 
 ```json
 { "data": { }, "meta": { } }
@@ -241,6 +242,138 @@ The format is [RFC 3339]. No standard names the fields; the names are a house co
 - **Sort key** — ids are random, so lists sort on `(createdAt, id)`, which keeps pagination stable when two resources share a `createdAt`
 - **No `deletedAt`** — a deleted resource's `updatedAt` is the delete time ([Resource State](#resource-state)). A purge time, if shown, is `expiresAt`
 - **Library defaults are wrong** — Pydantic writes naive datetimes without an offset and keeps local offsets: use `AwareDatetime` with a UTC serializer, and `timestamptz` columns. Go's `encoding/json` keeps local offsets, and `omitempty` doesn't drop a zero `time.Time`: call `.UTC().Truncate(time.Microsecond)` and use `omitzero`
+
+## Health
+
+Every surface that runs or is served answers one health document in one shape: an HTTP service from the process, a static site from files written at build time. A person, a platform probe, an external monitor and a deploy job all read the same thing. The vocabulary is the IETF health check draft's ([draft-inadarei-api-health-check]): expired and informational, but the most-cited shape. Where this departs from it, it says so.
+
+### URLs
+
+| Path | Service | Static site |
+|---|---|---|
+| `/health` | Content negotiation on `Accept`: JSON by default; HTML when `Accept` ranks `text/html` above `application/json` and `application/health+json` | `health.html`, through the host's clean URLs, so a person who types `/health` gets the page |
+| `/health.json` | JSON, whatever `Accept` says | The file |
+| `/health.html` | HTML, whatever `Accept` says | The file; a host with clean URLs on answers it with a `301` to `/health` |
+
+- **The extension forces the format** — the most common way to force a format in a URL (Rails, Reddit, Discourse), and the only one a static host serves with no routing. A service uses this one scheme, never a path segment (`/health/json`) as well. A static host with clean URLs off serves `/health.html` itself and redirects `/health` to it (a Firebase `redirects` entry, a Netlify `_redirects` line, an S3 routing rule, an nginx `return 301`); either way both URLs end at the same page
+- **`GET` and `HEAD` only** — any other method is a `405` with `Allow: GET, HEAD`
+- **Outside everything else** — outside `/api/vN`, auth and the [success envelope](#api-design)
+- **`/health`, never `/healthz`** — see [No fixed path segment ends in `z`](#api-design)
+- **Nothing in a request forces a check** — no `?refresh` or equivalent ([Checks](#checks)): a public URL that triggers dependency calls is a lever for load. The document is at most one interval old; live debugging is the service's logs and metrics
+
+### The document
+
+```json
+{
+  "status": "warn",
+  "service": "example-api",
+  "checkedAt": "2026-11-29T19:52:07Z",
+  "build": {
+    "version": "2.4.1+def5678",
+    "buildCode": 1470,
+    "commit": "def5678c9d2f41a7b0e3c58d1f6a2b9e7c4d0a13",
+    "ref": "v2.4.1",
+    "environment": "prod",
+    "runId": "46204891541"
+  },
+  "checks": {
+    "billing": { "status": "fail", "componentType": "component", "observedValue": 2000, "observedUnit": "ms", "time": "2026-11-29T19:51:52Z", "output": "timeout" },
+    "firestore": { "status": "pass", "componentType": "datastore", "observedValue": 11, "observedUnit": "ms", "time": "2026-11-29T19:51:52Z" }
+  }
+}
+```
+
+| Member | Service | Static | Meaning |
+|---|---|---|---|
+| `status` | yes | always `pass` | `pass`, or `warn` when any check isn't `pass`. Never `fail` at the top while the process answers ([HTTP status](#http-status-up-not-operating)) |
+| `service` | yes | yes | The surface's name, `<product>-<surface>` (`example-api`, `example-site`) |
+| `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so one commit always builds the same file |
+| `build` | yes | yes | The surface's own build, baked in at build time |
+| `checks` | when it has dependencies | no | The last result of each dependency check, keyed by a lowerCamel name |
+
+`build` ([versioning.md](versioning.md#backend-service)):
+
+| Member | Meaning |
+|---|---|
+| `version` | `<release>+<short sha>` |
+| `buildCode` | `git rev-list --count HEAD` at build time |
+| `commit` | The full commit SHA |
+| `ref` | The tag or branch built: `v2.4.1`, `main` |
+| `environment` | `dev`, `qa`, `staging` or `prod` ([Environment Domains](#environment-domains)); `local` for a developer build |
+| `runId` | The CI run that built it; empty outside CI |
+| `<app>Version` | Optional. The release of the product's own open-source engine that the surface bundles, without a leading `v`, named for it (`exampleVersion`): the CLI a service shells out to, the library release an app bundles, the tag a docs site was built from; `dev` when unknown. Left out where there is none |
+
+Each check:
+
+| Member | Meaning |
+|---|---|
+| `status` | `pass` or `fail`; `warn` with `output: "not checked yet"` before the first round |
+| `componentType` | `datastore` (a database), `component` (another service of ours) or `system` (anything else) |
+| `observedValue`, `observedUnit` | The check's latency, in `ms` |
+| `time` | When the check ran |
+| `output` | Why it isn't `pass`, in fixed words only: `timeout`, `error`, `panic`, `circuit open`, `not checked yet` |
+
+Two deliberate departures from the draft: the build is a nested `build` object rather than the draft's `version` and `releaseId`, and each check is one object rather than an array with one entry per node, since each instance answers for itself. Members that carry the same information use the same key on every surface, so one JSONPath works everywhere: `$.status`, `$.build.commit`, `$.checks.firestore.status`.
+
+### HTTP status: up, not operating
+
+The status code means **up**: `200` whenever the process answers. The body's `status` means **operating**: `pass`, or `warn` naming the failed checks.
+
+Platform probes (Cloud Run startup and liveness, Kubernetes, a load balancer's health check) and simple uptime checks see only the code. If a dependency outage turned `/health` into a `503`, every instance's probe would fail at once and the platform would restart or drain the whole fleet over something a restart can't fix. So a failed dependency is never a failed probe, and a monitor that cares about dependencies reads the body. Never return a non-`200` from a health path because a check failed.
+
+### Checks
+
+A service checks each dependency it can't work without. Every language follows the same rules:
+
+1. **In the process, cached, never on demand** — a background loop runs every check on an interval (default 30 seconds) and keeps the last result; a request reads the cache. When the cache is older than the interval (the first request to a cold instance, or one after the platform throttled the CPU between requests), the request runs the loop's round early and waits for it. Nothing a caller sends forces a check, so a health path makes at most one round of dependency calls per interval per instance, whatever the traffic
+2. **Concurrent** — a round starts every check at once and waits for all of them, so it takes as long as the slowest check, not the sum
+3. **Each check isolated** — a per-check timeout (default 2 seconds) that the round enforces itself, so a check that ignores cancellation costs only itself; an exception or panic in one check is caught and recorded as that check's `fail`. The other checks complete and the document still renders
+4. **Behind a circuit breaker** — after consecutive failures (default 3) the check is skipped and reported as `circuit open` for a cooldown (default 60 seconds), so a dependency that's down isn't hammered. After the cooldown one call is tried; success closes the breaker, failure reopens it
+5. **Coalesced** — one round at a time: the loop and any stale request share one set of calls
+6. **Errors stay private** — `output` is one of the fixed words, never an error message: the document is public, and messages name hosts, addresses and internals. The full error goes to the log
+
+A check is the cheapest real round trip: one read of a known document or row, a read of a key that doesn't exist (not-found is healthy), or the other service's `/health.json` (cached on its side). Never a write, and never a check whose cost grows with traffic. A service with nothing to check leaves `checks` out, and its `status` is `pass`. Each language's architecture file has the implementation ([Go](go/architecture.md#health)).
+
+### HTML
+
+The HTML is the JSON for a person, generated from it, so it can't drift:
+
+- **Plain** — no CSS and no script, so it works under any CSP (including an API's `default-src 'none'`), with `<meta name="robots" content="noindex">`
+- **One table** — a `Health: <service>` title and heading, then one `<table border="1">` with a `Key`/`Value` header row. Each JSON member is a row in the JSON's order: the key as `<th scope="row">`, the value as escaped text. A nested object is a nested table in the value cell, an array a nested table keyed by index
+- **A link to the JSON** — `/health.json`, under the table
+- **One output** — when two languages render it (a service, and the build script of a static site), a test on each side pins the same expected page byte for byte
+
+### Static sites
+
+The build writes `health.json` and `health.html` into the output, then fails if the page isn't what the JSON renders to. `status` is always `pass`: a file that's being served is up, and a monitor's rule then reads the same against the CDN as against a service. The host serves `/health`, `/health.json` and `/health.html` with `Cache-Control: no-store`, and a lint step checks those rules are there; on Firebase Hosting, see [gcp.md](gcp.md#health-on-cloud-run-and-firebase-hosting).
+
+### Headers
+
+- **`Cache-Control: no-store`** on every health response, so a deploy check through a CDN or proxy sees the build that's live
+- **`Vary: Accept`** on a service's responses
+- **`application/json`**, not `application/health+json`, so a browser shows it instead of downloading it; HTML is `text/html; charset=utf-8`
+
+### Security
+
+- **Only its own build** — the document is unauthenticated, so `build` never names a runtime, framework, toolchain or third-party version ([ASVS 5.0] 13.4.6). The surface's own build is the deliberate exception, because deploy verification needs it, and `<app>Version` the only other one, for an engine that's open source and already public in what the surface ships. A private engine's version stays out
+- **No links to a private repository** — the commit and run are plain text on the page. A link would publish the repository's owner and name and invite probing, while giving outsiders a 404. The links go in the deploy job's summary, which only people with access can open. A public repository may link them
+- **Fixed-word `output`**, never an error message ([Checks](#checks), rule 6)
+- **No check that costs per request** ([Checks](#checks), rule 1)
+
+### Deploy verification
+
+Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
+
+- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers
+- **Static site** — the live `/health.json` and `/health.html` equal the files just built
+- **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
+- **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
+
+### Monitoring
+
+- **Down** — an uptime check on `/health` alerts on the status code
+- **Not operating** — a dependency alert reads the body by JSONPath: `$.status` equals `pass`, or `$.checks.firestore.status` equals `pass` for one dependency. The same rule works against every service and static site
+- **A person** opens `/health` in a browser
 
 ## Resource State
 
@@ -409,6 +542,8 @@ Identity, bootstrap, revocation and break-glass: [security.md](security.md#autho
 [AIP-162]: https://google.aip.dev/162
 [AIP-203]: https://google.aip.dev/203
 [AIP-216]: https://google.aip.dev/216
+[draft-inadarei-api-health-check]: https://datatracker.ietf.org/doc/html/draft-inadarei-api-health-check
+[ASVS 5.0]: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x22-V13-Configuration.md
 [Cloud Run reserved paths]: https://docs.cloud.google.com/run/docs/known-issues#reserved-url-paths
 [GDPR]: https://eur-lex.europa.eu/eli/reg/2016/679/oj
 [draft-ietf-httpapi-idempotency-key-header]: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
