@@ -42,6 +42,12 @@ python3 scripts/preview.py probe anything.mp4           # facts only
 
 `scripts/` is relative to this skill's folder (`${CLAUDE_PLUGIN_ROOT}/skills/personal-media-preview/scripts/` in an installed plugin).
 
+An output never overwrites an input. If it would land on a source (a still
+run in its own folder, or `-o` naming the source), it gets a `-preview`
+suffix instead: `shot.jpg` becomes `shot-preview.jpg`. `stills` refuses a run
+where two sources would write the same file, such as `a/0001.png` and
+`b/0001.png` into one `-d` folder, and names both.
+
 A source longer than the cap is sped up to fit, never cut, so a 30-second
 turntable becomes a 10-second clip at 3×; a shorter one keeps its length. If
 the encode is one pass: constant quality with a bitrate ceiling worked out from
