@@ -435,6 +435,95 @@ class CoveredByAll(unittest.TestCase):
         self.assertFalse(scan.covered_by_all("make lint", [])[0])
 
 
+class GeminiRenderThenScan(unittest.TestCase):
+    """render.py writes Gemini allows as the installer does, an exact
+    commandRegex, so an approved command is covered and its flag-extended
+    forms are not (r2.f12)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / ".git").mkdir()
+        self.policy = self.repo / ".gemini" / "policies" / "project.toml"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def covers(self, command):
+        entries = scan.gemini_prefixes_from_dir(self.policy.parent)
+        return scan.covered_by(command, entries)[0]
+
+    def test_make_test_is_covered_and_make_test_eval_is_not(self):
+        r = render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.covers("make test"))
+        for other in ("make test --eval=x", "make test x", "make testflight",
+                      "make release", "make"):
+            self.assertFalse(self.covers(other), other)
+
+    def test_writes_a_command_regex_not_a_prefix(self):
+        render_cli(self.repo, "make test", "gemini")
+        text = self.policy.read_text()
+        self.assertIn('commandRegex = "make test\\""', text)
+        self.assertNotIn("commandPrefix", text)
+
+    def test_regex_matches_only_the_command_in_geminis_search_form(self):
+        # Gemini searches `\x00"command":"(?:<regex>)` in the args JSON, where
+        # each key is preceded by a NUL.
+        import re
+        for seg in ("git log", "make test.x", 'npm run "a b"', "rg a|b (c)"):
+            rx = render._gemini_allow_regex(seg)
+            find = lambda cmd: re.search(
+                '\x00"command":"(?:%s)' % rx,
+                json.dumps({"command": cmd}, separators=(",", ":")).replace(
+                    '{"command"', '{\x00"command"'))
+            self.assertTrue(find(seg), seg)
+            self.assertFalse(find(seg + " --output=/x"), seg)
+            self.assertFalse(find(seg + "x"), seg)
+
+    def test_render_is_idempotent(self):
+        render_cli(self.repo, "make test", "gemini")
+        first = self.policy.read_text()
+        render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(self.policy.read_text(), first)
+
+    def test_existing_exact_regex_counts_as_present(self):
+        # The installer's rule for `make test`, in a file the installer owns.
+        self.policy.parent.mkdir(parents=True)
+        installer_toml = (
+            '[[rule]]\n'
+            'toolName = "run_shell_command"\n'
+            'commandRegex = "make test\\""\n'
+            'decision = "allow"\n'
+            'priority = 100\n')
+        self.policy.write_text(installer_toml)
+        render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(self.policy.read_text(), installer_toml)
+
+    def test_existing_prefix_counts_as_present(self):
+        self.policy.parent.mkdir(parents=True)
+        prefix_toml = (
+            '[[rule]]\n'
+            'toolName = "run_shell_command"\n'
+            'commandPrefix = "make test"\n'
+            'decision = "allow"\n'
+            'priority = 100\n')
+        self.policy.write_text(prefix_toml)
+        render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(self.policy.read_text(), prefix_toml)
+
+    def test_a_deny_rule_does_not_count_as_present(self):
+        self.policy.parent.mkdir(parents=True)
+        self.policy.write_text(
+            '[[rule]]\n'
+            'toolName = "run_shell_command"\n'
+            'commandRegex = "make test\\""\n'
+            'decision = "deny"\n'
+            'priority = 900\n')
+        render_cli(self.repo, "make test", "gemini")
+        self.assertEqual(self.policy.read_text().count("[[rule]]"), 2)
+
+
 class GeminiPolicy(unittest.TestCase):
     # The shape the agent allowlist installer writes: allows as an exact
     # commandRegex (JSON-escaped, RE2-escaped, closed with `"`), denies as a

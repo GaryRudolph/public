@@ -1625,6 +1625,32 @@ printf '{"permissions":\n' > "$H51D/.claude/settings.json"
 case "$(run_al "$H51D" "$META" diff 2>/dev/null)" in *"settings.json ! cannot compute"*) ;; *) fail "T51: diff is silent on a settings.json it can't read" ;; esac
 
 # ---------------------------------------------------------------------------
+# T52: the allowlist scout's render.py writes the same Gemini commandRegex as
+# allowlist.jq's gemini_allow_regex (r2.f12). Checked here because a plugin's
+# tests can't reach agents/lib.
+# ---------------------------------------------------------------------------
+printf 'T52: scout Gemini regex matches the installer\n'
+SCOUT_SCRIPTS="$AGENTS_DIR/../plugins/workstation/skills/personal-allowlist-scout/scripts"
+if ! command -v python3 >/dev/null 2>&1; then
+    printf 'skip: python3 not found\n' >&2
+else
+    while IFS= read -r seg; do
+        want=$(jq -r -n --arg c "$seg" "$(cat "$AGENTS_DIR/lib/allowlist.jq")"'$c | gemini_allow_regex')
+        got=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import render; print(render._gemini_allow_regex(sys.argv[2]))' "$SCOUT_SCRIPTS" "$seg")
+        [ "$got" = "$want" ] || fail "T52: [$seg] scout wrote [$got], installer writes [$want]"
+    done <<EOF_SEGS
+make test
+git log
+npm run "a b"
+make test.x
+git status && git diff
+rg a|b (c)
+echo \\n
+$(printf 'a\177b')
+EOF_SEGS
+fi
+
+# ---------------------------------------------------------------------------
 # Final report
 # ---------------------------------------------------------------------------
 if [ "$FAILED" -eq 0 ]; then

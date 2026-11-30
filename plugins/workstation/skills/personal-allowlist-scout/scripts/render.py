@@ -16,7 +16,7 @@ Supported targets
   claude      <repo>/.claude/settings.json     ->  permissions.allow  (exact Bash(<cmd>) tokens)
   gemini      <repo>/.gemini/policies/<name>.toml  additive [[rule]] blocks
                   toolName = "run_shell_command"
-                  commandPrefix = "<segment>"
+                  commandRegex = "<exact regex for the segment>"
                   decision = "allow"
                   priority = 100
 
@@ -233,35 +233,64 @@ def _toml_string(s: str) -> str:
 _GEMINI_ALLOW_BLOCK = """\
 [[rule]]
 toolName = "run_shell_command"
-commandPrefix = {prefix}
+commandRegex = {regex}
 decision = "allow"
 priority = 100
 """
 
+_RE2_META = re.compile(r"[\\.+*?()|\[\]{}^$]")
+
+
+def _gemini_allow_regex(segment: str) -> str:
+    """Return the commandRegex that matches only *segment*: the form
+    gemini_allow_regex writes in agents/lib/allowlist.jq. Gemini searches
+    `\\x00"command":"(?:<regex>)` in the JSON of the tool's arguments, so the
+    command is JSON-escaped (as it appears there), then RE2-escaped, then
+    closed with a bare `"`. Every `"` inside the value is escaped as `\\"`, so
+    the bare one can only be the closing quote. A commandPrefix would also
+    approve `make test --eval=...` (r2.f12)."""
+    # jq's tojson writes DEL as \u007f and json.dumps leaves it raw; follow jq.
+    body = json.dumps(segment.strip(), ensure_ascii=False)[1:-1].replace("\x7f", "\\u007f")
+    return _RE2_META.sub(lambda m: "\\" + m.group(0), body) + '"'
+
+
+def _toml_values(raw: str):
+    """The string literal(s) in a TOML value: a basic string, a literal
+    string, or a single-line array of basic strings."""
+    lit = re.match(r"'([^']*)'", raw)
+    if lit:
+        return [lit.group(1)]
+    out = []
+    for m in re.finditer(r'"(?:[^"\\]|\\.)*"', raw):
+        try:
+            out.append(json.loads(m.group(0)))
+        except ValueError:
+            continue
+    return out
+
 
 def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
                 dry_run: bool) -> bool:
-    """Append an allow [[rule]] block to <policies_dir>/<policy_name>.toml if
-    the exact commandPrefix is not already present."""
+    """Append an allow [[rule]] block with the exact commandRegex to
+    <policies_dir>/<policy_name>.toml unless one already covers the segment:
+    the same exact commandRegex, or a commandPrefix equal to it."""
     toml_path = policies_dir / ("%s.toml" % policy_name)
     existing  = _read_text(toml_path)
+    regex     = _gemini_allow_regex(segment)
 
-    # Check: is this exact prefix already present in an allow block?
     for block in re.split(r"(?m)^\s*\[\[\s*rule\s*\]\]\s*$", existing):
         dm = re.search(r'(?m)^\s*decision\s*=\s*"([^"]+)"', block)
         if not dm or dm.group(1) != "allow":
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", block)
-        if not cpm:
-            continue
-        vals = []
-        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', cpm.group(1)):
-            vals.append(m.group(1).replace('\\"', '"').replace("\\\\", "\\"))
-        if segment in vals:
+        if cpm and segment.strip() in _toml_values(cpm.group(1)):
+            return True
+        crm = re.search(r"(?m)^\s*commandRegex\s*=\s*(.+?)\s*$", block)
+        if crm and regex in _toml_values(crm.group(1)):
             return True
 
     # Append the new block.
-    block_text = _GEMINI_ALLOW_BLOCK.format(prefix=_toml_string(segment))
+    block_text = _GEMINI_ALLOW_BLOCK.format(regex=_toml_string(regex))
     new_text   = (existing.rstrip() + "\n\n" + block_text) if existing.strip() else block_text
 
     if dry_run:

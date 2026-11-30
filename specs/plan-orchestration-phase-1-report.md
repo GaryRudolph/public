@@ -225,7 +225,7 @@ Gary's decisions from the design, as the kit implements them ([plan-orchestratio
 - Done 2026-10-12: ghx's `Workflow(orch-spike:plan-segment)` allow rule and run C's leftover `specs/handoffs/` files removed from `main` (`2f34fde`); the frozen kit worktree removed.
 
 **Follow-ups:**
-- The Agerpoint bok port (decision 8), now unblocked. It picks up the two Bash guards, `reviewer_guard.py` and `worker_guard.py` (§6), and `agents/lib/` stays byte-for-byte shared.
+- The Agerpoint bok port (decision 8), now unblocked. It picks up the two Bash guards, `reviewer_guard.py` and `worker_guard.py` (§6).
 - Phase 2 (Codex), phase 3 (Cursor's gates in code), phase 4 (Grok, optional), each its own PR.
 - The ghx follow-ups run B found are ghx's own, not the kit's.
 

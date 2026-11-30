@@ -8,9 +8,6 @@
    pull_request also runs on merge_group, so turning a merge queue on later
    can't stall on a required check that never reports (standards/git.md
    "Hot files").
-
-This file is this repo's alone; the rest of agents/lib/ is shared with the
-Agerpoint bok.
 """
 
 import os
