@@ -396,7 +396,7 @@ Every deploy job proves its build is live before it succeeds, with a `make verif
 ### Monitoring
 
 - **Down** — an uptime check on `/health` alerts on the status code
-- **Not operating** — a dependency alert reads `/health.json` by JSONPath: `$.status` equals `pass`, or `$.checks.firestore.status` equals `pass` for one dependency. The same rule works against every service and static site; point it at `/health.json`, not `/health`, which is HTML on a static site
+- **Not operating** — a dependency alert reads `/health.json` by JSONPath: `$.status` equals `pass`, or `$.checks.firestore.status` equals `pass` for one dependency. The same rule works against every service and static site; point it at `/health.json`, not `/health`, which is HTML on a static site. Alert only after two or more failures in a row: a cold instance whose first round outlasts the wait budget answers `warn` with `not checked yet` once
 - **A person** opens `/health` in a browser
 
 ## Resource State
