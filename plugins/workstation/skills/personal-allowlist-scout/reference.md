@@ -87,8 +87,10 @@ include-defined target), a call with no target or one that is a variable,
 `-C`/`--directory`, `-f`/`--file`, `-I` or `--eval` on the call, a `cd` earlier
 in the recipe, and a call inside `sh -c` or `eval`. The Unclassified evidence
 shows the recipe, the prerequisites, and the recipe of the target the class came
-from. A make call hidden in a script, a variable or an included Makefile is
-not seen.
+from. The first `make` word in a command is the call, whatever wraps it
+(`timeout 60 make x`, `nice -n 5 make x`, `env -u V make x`); `echo`, `which`,
+`git`, `grep` and package installers only name make. A make call hidden in a
+script, a variable or an included Makefile is not seen.
 
 **Security-scanning tools are Inspect, not Sensitive.** `bandit`, `pip-audit`,
 `trivy`, `semgrep` and similar static analysis / dependency audit tools are

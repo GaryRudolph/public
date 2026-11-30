@@ -264,6 +264,30 @@ class MakePrerequisites(unittest.TestCase):
             got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
             self.assertEqual(got["make ci"], scan.REMOTE, call)
 
+    def test_call_behind_a_wrapper_is_still_followed(self):
+        for call in ("timeout 60 make publish", "nice -n 5 make publish",
+                     "env -u FOO make publish", "ionice -c3 make publish",
+                     "stdbuf -oL make publish", "setsid $(MAKE) publish",
+                     ">build.log make publish", "time -p make publish",
+                     "echo go | xargs -n1 make publish"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, call)
+
+    def test_commands_that_only_name_make_are_not_calls(self):
+        for cmd in ("echo run make publish", "which make", "apt-get install -y make"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (cmd, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.BUILD, cmd)
+
+    def test_comment_after_a_call_is_not_a_target(self):
+        got = self.scan_makefile("ci:\n\t$(MAKE) lint # fast, not publish\nlint:\n\ttrue\n")
+        self.assertEqual(got["make ci"], scan.BUILD)
+
+    def test_continued_prerequisites(self):
+        for sep in ("    ", "\t"):
+            got = self.scan_makefile("check: lint \\\n%spublish\nlint:\n\ttrue\n%s"
+                                     % (sep, self.PUBLISH))
+            self.assertEqual(got["make check"], scan.REMOTE)
+
     def test_continued_and_inline_calls(self):
         got = self.scan_makefile("ci:\n\t$(MAKE) \\\n\t  publish\n" + self.PUBLISH)
         self.assertEqual(got["make ci"], scan.REMOTE)

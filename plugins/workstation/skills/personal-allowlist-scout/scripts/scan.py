@@ -705,7 +705,7 @@ def parse_makefile(text: str):
     named by several rules gets all their prerequisites and recipes, as make
     merges them."""
     targets = {}
-    lines = text.splitlines()
+    lines = re.sub(r"\\\n[ \t]*", " ", text).splitlines()  # backslash-newline joins
     i = 0
     n = len(lines)
     target_re = re.compile(r"^([A-Za-z][A-Za-z0-9_-]*)\s*::?\s*(?:[^=].*)?$")
@@ -755,8 +755,9 @@ _MAKE_RANK = {c: i for i, c in enumerate(MAKE_CLASS_ORDER)}
 
 _MAKE_WORDS = {"make", "gmake", "__MAKE__"}
 _SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "eval"}
-_WRAPPERS = {"env", "exec", "time", "command", "nice", "nohup", "xargs", "shell",
-             "then", "do", "else", "if", "while", "until", "!", "{"}
+# Commands that name make without running it.
+_NOT_RUN = {"echo", "printf", "which", "type", "git", "grep", "rg", "test", "[",
+            "apt", "apt-get", "brew", "yum", "dnf", "apk", "pacman"}
 _MAKE_TOKEN = re.compile(r"(?<![\w.-])(?:g?make|__MAKE__)(?![\w.-])")
 # make options that point it at another directory or Makefile, or add rules.
 _MAKE_ELSEWHERE = re.compile(
@@ -810,58 +811,50 @@ def _shell_commands(line: str):
     return cmds
 
 
-def _strip_wrappers(words):
-    """Drop leading VAR=value words and wrappers such as env, time and then."""
-    i = 0
-    while i < len(words):
-        w = words[i]
-        if (w in _WRAPPERS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)
-                or (i and words[i - 1] in _WRAPPERS and w.startswith("-"))):
-            i += 1
-        else:
-            break
-    return words[i:]
-
-
 def _make_calls(body: str):
     """The targets a recipe passes to make, and why any call can't be followed:
     (targets, unresolved reasons). A call is followed only when it names targets
     of this Makefile: -C, -f, -I and --eval, or a cd before it, point elsewhere."""
     targets, unresolved = [], []
     moved = False
-    text = re.sub(r"\\\n\s*", " ", body)
-    text = text.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
+    text = body.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
     for line in text.splitlines():
-        for words in map(_strip_wrappers, _shell_commands(line.lstrip("@-+ \t"))):
-            if not words:
-                continue
-            head, args = words[0], words[1:]
+        for words in _shell_commands(line.lstrip("@-+ \t")):
+            head = words[0]
             if head in ("cd", "pushd", "popd"):
                 moved = True  # also covers .ONESHELL, where the cd outlasts its line
-            elif head in _SHELLS and any(_MAKE_TOKEN.search(w) for w in args):
-                unresolved.append("make runs inside a shell string")
-            elif head in _MAKE_WORDS:
-                found, i = [], 0
-                while i < len(args):
-                    a, i = args[i], i + 1
-                    if re.match(r"^\d*[<>]", a):
-                        break  # a redirection: the rest isn't make's
-                    if _MAKE_ELSEWHERE.match(a):
-                        found = None
-                        unresolved.append("recursive make with %s runs in another "
-                                          "directory or Makefile" % a.split("=")[0])
-                        break
-                    if a in ("-j", "--jobs", "-l", "--load-average") \
-                            and i < len(args) and args[i].isdigit():
-                        i += 1
-                    elif not a.startswith("-") and "=" not in a:
-                        found.append(a)
-                if moved and found is not None:
-                    unresolved.append("make runs after a cd, in another directory")
-                elif found:
-                    targets += found
-                elif found is not None:
-                    unresolved.append("make with no target runs the default goal")
+                continue
+            if head in _NOT_RUN:
+                continue
+            # The first make word is the call, whatever wraps it: timeout, nice -n 5,
+            # env -u X, a leading redirection.
+            at = next((k for k, w in enumerate(words) if w in _MAKE_WORDS), None)
+            if at is None:
+                if any(w in _SHELLS for w in words) and any(map(_MAKE_TOKEN.search, words)):
+                    unresolved.append("make runs inside a shell string")
+                continue
+            args = words[at + 1:]
+            found, i = [], 0
+            while i < len(args):
+                a, i = args[i], i + 1
+                if a.startswith("#") or re.match(r"^\d*[<>]", a):
+                    break  # a comment or a redirection: the rest isn't make's
+                if _MAKE_ELSEWHERE.match(a):
+                    found = None
+                    unresolved.append("recursive make with %s runs in another "
+                                      "directory or Makefile" % a.split("=")[0])
+                    break
+                if a in ("-j", "--jobs", "-l", "--load-average") \
+                        and i < len(args) and args[i].isdigit():
+                    i += 1
+                elif not a.startswith("-") and "=" not in a:
+                    found.append(a)
+            if moved and found is not None:
+                unresolved.append("make runs after a cd, in another directory")
+            elif found:
+                targets += found
+            elif found is not None:
+                unresolved.append("make with no target runs the default goal")
     return targets, unresolved
 
 
