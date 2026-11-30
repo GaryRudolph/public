@@ -691,8 +691,19 @@ def _add(cands, segment, cls, reason, source, evidence=None):
     cands[segment] = Candidate(segment, cls, reason, source, evidence)
 
 
-def parse_makefile_targets(text: str):
-    """Return {target: recipe_body} for plain-word, non-pattern targets."""
+class MakeTarget:
+    """One Makefile target: the targets it depends on and its recipe text."""
+    __slots__ = ("prereqs", "body")
+
+    def __init__(self, prereqs, body):
+        self.prereqs = prereqs
+        self.body = body
+
+
+def parse_makefile(text: str):
+    """Return {target: MakeTarget} for plain-word, non-pattern targets. A target
+    named by several rules gets all their prerequisites and recipes, as make
+    merges them."""
     targets = {}
     lines = text.splitlines()
     i = 0
@@ -704,7 +715,9 @@ def parse_makefile_targets(text: str):
         # A target line has a colon that is not part of := / ::= assignment.
         if m and ":" in line and not re.search(r":=", line):
             name = m.group(1)
-            body = []
+            head, _, inline = line.split(":", 1)[1].lstrip(":").partition(";")
+            prereqs = head.split("#", 1)[0].replace("|", " ").split()
+            body = [inline.strip()] if inline.strip() else []
             j = i + 1
             while j < n:
                 nxt = lines[j]
@@ -719,7 +732,11 @@ def parse_makefile_targets(text: str):
                     break
                 else:
                     break
-            targets.setdefault(name, "\n".join(body))
+            if name in targets:
+                targets[name].prereqs += prereqs
+                targets[name].body = "\n".join(filter(None, [targets[name].body, *body]))
+            else:
+                targets[name] = MakeTarget(prereqs, "\n".join(body))
             i = j
             continue
         i += 1
@@ -729,6 +746,161 @@ def parse_makefile_targets(text: str):
     return {k: v for k, v in targets.items() if not k.startswith(".")}
 
 
+# Most dangerous last. A make target takes the highest class it reaches through
+# its prerequisites and recursive make calls (reference.md section 1). Unclassified
+# sits between Build & test and the never-propose classes: it is withheld, but a
+# definite never-propose class tells the reader more.
+MAKE_CLASS_ORDER = [INSPECT, BUILD, UNCLASSIFIED, LONG, DESTRUCTIVE, SENSITIVE, REMOTE]
+_MAKE_RANK = {c: i for i, c in enumerate(MAKE_CLASS_ORDER)}
+
+_MAKE_WORDS = {"make", "gmake", "__MAKE__"}
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "eval"}
+_WRAPPERS = {"env", "exec", "time", "command", "nice", "nohup", "xargs", "shell",
+             "then", "do", "else", "if", "while", "until", "!", "{"}
+_MAKE_TOKEN = re.compile(r"(?<![\w.-])(?:g?make|__MAKE__)(?![\w.-])")
+# make options that point it at another directory or Makefile, or add rules.
+_MAKE_ELSEWHERE = re.compile(
+    r"^(?:-[^-=\s]*[CfIE]|--(?:directory|file|makefile|include-dir|eval)(?:=.*)?)")
+
+
+def _shell_commands(line: str):
+    """Split a recipe line into commands, each a list of words with the quotes
+    removed. Commands end at ; & | ( ) ` and $( outside single quotes."""
+    cmds, words, buf, in_word, quote = [], [], [], False, None
+    i = 0
+    while i < len(line):
+        c = line[i]
+        end_word = end_cmd = False
+        if quote == "'":
+            if c == "'":
+                quote = None
+            else:
+                buf.append(c)
+        elif c == "\\" and i + 1 < len(line):
+            buf.append(line[i + 1])
+            in_word = True
+            i += 1
+        elif quote == '"' and c == '"':
+            quote = None
+        elif c == "`" or line.startswith("$(", i):
+            end_cmd = True
+            i += c == "$"
+        elif quote == '"':
+            buf.append(c)
+        elif c in "'\"":
+            quote, in_word = c, True
+        elif c.isspace():
+            end_word = True
+        elif c in ";&|()":
+            end_cmd = True
+        else:
+            buf.append(c)
+            in_word = True
+        if (end_word or end_cmd) and in_word:
+            words.append("".join(buf))
+            buf, in_word = [], False
+        if end_cmd and words:
+            cmds.append(words)
+            words = []
+        i += 1
+    if in_word:
+        words.append("".join(buf))
+    if words:
+        cmds.append(words)
+    return cmds
+
+
+def _strip_wrappers(words):
+    """Drop leading VAR=value words and wrappers such as env, time and then."""
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if (w in _WRAPPERS or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", w)
+                or (i and words[i - 1] in _WRAPPERS and w.startswith("-"))):
+            i += 1
+        else:
+            break
+    return words[i:]
+
+
+def _make_calls(body: str):
+    """The targets a recipe passes to make, and why any call can't be followed:
+    (targets, unresolved reasons). A call is followed only when it names targets
+    of this Makefile: -C, -f, -I and --eval, or a cd before it, point elsewhere."""
+    targets, unresolved = [], []
+    moved = False
+    text = re.sub(r"\\\n\s*", " ", body)
+    text = text.replace("$(MAKE)", "__MAKE__").replace("${MAKE}", "__MAKE__")
+    for line in text.splitlines():
+        for words in map(_strip_wrappers, _shell_commands(line.lstrip("@-+ \t"))):
+            if not words:
+                continue
+            head, args = words[0], words[1:]
+            if head in ("cd", "pushd", "popd"):
+                moved = True  # also covers .ONESHELL, where the cd outlasts its line
+            elif head in _SHELLS and any(_MAKE_TOKEN.search(w) for w in args):
+                unresolved.append("make runs inside a shell string")
+            elif head in _MAKE_WORDS:
+                found, i = [], 0
+                while i < len(args):
+                    a, i = args[i], i + 1
+                    if re.match(r"^\d*[<>]", a):
+                        break  # a redirection: the rest isn't make's
+                    if _MAKE_ELSEWHERE.match(a):
+                        found = None
+                        unresolved.append("recursive make with %s runs in another "
+                                          "directory or Makefile" % a.split("=")[0])
+                        break
+                    if a in ("-j", "--jobs", "-l", "--load-average") \
+                            and i < len(args) and args[i].isdigit():
+                        i += 1
+                    elif not a.startswith("-") and "=" not in a:
+                        found.append(a)
+                if moved and found is not None:
+                    unresolved.append("make runs after a cd, in another directory")
+                elif found:
+                    targets += found
+                elif found is not None:
+                    unresolved.append("make with no target runs the default goal")
+    return targets, unresolved
+
+
+def classify_make_target(name: str, targets):
+    """Return (class, reason, path) for make target *name*: the most dangerous
+    class among the target and everything it reaches through prerequisites and
+    `make`/`$(MAKE)` calls to targets of this Makefile. A reference that can't be
+    resolved (a file or variable prerequisite, a target not defined here, a call
+    into another directory) counts as Unclassified. *path* is the chain of targets
+    from *name* to where the class came from."""
+    best = [None]  # (rank, class, reason, path)
+
+    def consider(cls, reason, path):
+        if best[0] is None or _MAKE_RANK[cls] > best[0][0]:
+            best[0] = (_MAKE_RANK[cls], cls, reason, path)
+
+    seen = {name}
+    queue = [(name, (name,))]
+    while queue:
+        node, path = queue.pop(0)
+        target = targets[node]
+        cls, why = _classify_text(node, target.body)
+        consider(cls, why if len(path) == 1
+                 else "reached via %s: %s" % (" -> ".join(path), why), path)
+        calls, unresolved = _make_calls(target.body)
+        for why in unresolved:
+            consider(UNCLASSIFIED, "%s (%s)" % (why, " -> ".join(path)), path)
+        for ref in target.prereqs + calls:
+            if ref not in targets:
+                consider(UNCLASSIFIED,
+                         "`%s` is not a target of this Makefile (%s)" % (ref, " -> ".join(path)),
+                         path)
+            elif ref not in seen:  # also what stops a cycle
+                seen.add(ref)
+                queue.append((ref, path + (ref,)))
+    _, cls, reason, path = best[0]
+    return cls, reason, path
+
+
 def collect_makefile(repo: Path, cands, stacks):
     mk = repo / "Makefile"
     if not mk.is_file():
@@ -736,13 +908,19 @@ def collect_makefile(repo: Path, cands, stacks):
     if not mk.is_file():
         return
     stacks.add("make")
-    targets = parse_makefile_targets(read_text(mk))
-    for name, body in sorted(targets.items()):
-        cls, reason = _classify_text(name, body)
+    targets = parse_makefile(read_text(mk))
+    for name in sorted(targets):
+        cls, reason, path = classify_make_target(name, targets)
         seg = "make %s" % name
         ev = None
         if cls == UNCLASSIFIED:
-            ev = "Makefile target `%s` recipe:\n%s" % (name, body or "(empty recipe)")
+            ev = "Makefile target `%s`: %s\nrecipe:\n%s" % (
+                name, reason, targets[name].body or "(empty recipe)")
+            if targets[name].prereqs:
+                ev += "\nprerequisites: %s" % " ".join(targets[name].prereqs)
+            if path[-1] != name:
+                ev += "\nreached target `%s` recipe:\n%s" % (
+                    path[-1], targets[path[-1]].body or "(empty recipe)")
         _add(cands, seg, cls, reason, "Makefile:%s" % name, ev)
 
 

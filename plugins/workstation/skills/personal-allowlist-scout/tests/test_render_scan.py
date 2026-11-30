@@ -231,6 +231,101 @@ class UnsafeFlags(unittest.TestCase):
             self.assertEqual(scan._classify_text(text, "cargo test --pre-release")[0], want)
 
 
+class MakePrerequisites(unittest.TestCase):
+    """A make target takes the most dangerous class it reaches through its
+    prerequisites and its `$(MAKE) <target>` calls (r1.f14)."""
+
+    PUBLISH = "publish:\n\ttwine upload dist/*\n"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / ".git").mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def scan_makefile(self, text):
+        (self.repo / "Makefile").write_text(text)
+        res = scan.analyze_repo(self.repo, {h: [[]] for h in scan.HARNESSES}, self.repo)
+        out = {e["segment"]: e["class"] for e in res["group1"] + res["group2"]}
+        out.update({e["segment"]: e["class"] for e in res["excluded"]})
+        out.update({e["segment"]: scan.UNCLASSIFIED for e in res["unclassified"]})
+        return out
+
+    def test_prerequisite_that_deploys(self):
+        got = self.scan_makefile("check: lint publish\nlint:\n\ttrue\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+        self.assertEqual(got["make lint"], scan.BUILD)
+
+    def test_recursive_make_call_that_deploys(self):
+        for call in ("$(MAKE) publish", "@$(MAKE) --no-print-directory publish",
+                     "${MAKE} -j 4 publish", "make publish"):
+            got = self.scan_makefile("ci:\n\t%s\n%s" % (call, self.PUBLISH))
+            self.assertEqual(got["make ci"], scan.REMOTE, call)
+
+    def test_continued_and_inline_calls(self):
+        got = self.scan_makefile("ci:\n\t$(MAKE) \\\n\t  publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        got = self.scan_makefile("ci: ; $(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+
+    def test_reaches_through_a_chain_and_takes_the_worst(self):
+        got = self.scan_makefile(
+            "ci: check\ncheck: lint\n\t$(MAKE) deliver\nlint:\n\ttrue\n"
+            "deliver:\n\t$(MAKE) publish\n" + self.PUBLISH)
+        self.assertEqual(got["make ci"], scan.REMOTE)
+        # Destructive beats Build & test too.
+        got = self.scan_makefile("test: clean lint\nlint:\n\ttrue\nclean:\n\trm -rf out\n")
+        self.assertEqual(got["make test"], scan.DESTRUCTIVE)
+
+    def test_cycle_terminates_and_keeps_the_class(self):
+        got = self.scan_makefile("test: lint\nlint: test\n\ttrue\n")
+        self.assertEqual((got["make test"], got["make lint"]), (scan.BUILD, scan.BUILD))
+        got = self.scan_makefile(
+            "test: lint\nlint:\n\t$(MAKE) check\ncheck: test publish\n" + self.PUBLISH)
+        self.assertEqual({got["make test"], got["make lint"], got["make check"]}, {scan.REMOTE})
+        got = self.scan_makefile("test:\n\t$(MAKE) test\n")
+        self.assertEqual(got["make test"], scan.BUILD)
+
+    def test_call_into_another_directory_is_unclassified(self):
+        for call in ("$(MAKE) -C sub test", "$(MAKE) --directory=sub test", "make -Csub test",
+                     "$(MAKE) -f other.mk test", "cd sub && $(MAKE) test",
+                     "(cd sub; make test)", "sh -c 'make test'"):
+            got = self.scan_makefile("ci:\n\t%s\n" % call)
+            self.assertEqual(got["make ci"], scan.UNCLASSIFIED, call)
+
+    def test_unclassified_carries_the_evidence(self):
+        (self.repo / "Makefile").write_text("ci: lint\n\t$(MAKE) -C sub test\nlint:\n\ttrue\n")
+        res = scan.analyze_repo(self.repo, {h: [[]] for h in scan.HARNESSES}, self.repo)
+        [item] = res["unclassified"]
+        self.assertEqual(item["segment"], "make ci")
+        self.assertIn("-C", item["evidence"])
+        self.assertIn("prerequisites: lint", item["evidence"])
+
+    def test_unresolvable_reference_is_unclassified(self):
+        for mk in ("build: main.o\n\ttrue\n", "build: $(OBJS)\n\ttrue\n",
+                   "build:\n\t$(MAKE) $(TARGET)\n", "build:\n\t$(MAKE) nowhere\n",
+                   "build:\n\t$(MAKE)\n"):
+            self.assertEqual(self.scan_makefile(mk)["make build"], scan.UNCLASSIFIED, mk)
+
+    def test_plain_safe_targets_stay_build_and_test(self):
+        got = self.scan_makefile(
+            "test:\n\tpytest\n"
+            "lint:\n\truff check .\n"
+            "check: test lint\n"
+            "ci: check\n\t$(MAKE) --no-print-directory build > build.log\n"
+            "build:\n\tpython -m build\n"
+            "help:\n\t@echo \"run make publish; see docs\"\n")
+        for seg in ("make test", "make lint", "make check", "make ci", "make build"):
+            self.assertEqual(got[seg], scan.BUILD, seg)
+        self.assertEqual(got["make help"], scan.INSPECT)
+
+    def test_later_rule_for_a_target_adds_its_prerequisites_and_recipe(self):
+        got = self.scan_makefile("check:\n\ttrue\ncheck: publish\n" + self.PUBLISH)
+        self.assertEqual(got["make check"], scan.REMOTE)
+
+
 class Unwrap(unittest.TestCase):
     def test_forms(self):
         u = scan._unwrap_token
