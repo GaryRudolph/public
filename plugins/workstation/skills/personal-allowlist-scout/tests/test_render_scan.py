@@ -566,6 +566,23 @@ class GeminiRenderThenScan(unittest.TestCase):
             render_cli(self.repo, "make lint", "gemini")
             self.assertEqual(self.policy.read_text(), text, head)
 
+    def test_quoted_text_in_a_toolname_comment_is_not_a_tool(self):
+        for head in ('toolName = "write_file" # "run_shell_command"\n',
+                     'toolName = ["write_file"] # ["run_shell_command"]\n',
+                     "toolName = 'write_file' # 'run_shell_command'\n"):
+            text = ('[[rule]]\n' + head +
+                    'commandPrefix = "make lint"\ndecision = "allow"\n')
+            self.assertEqual(scan.gemini_allow_prefixes_from_text(text), [], head)
+            self.policy.parent.mkdir(parents=True, exist_ok=True)
+            self.policy.write_text(text)
+            render_cli(self.repo, "make lint", "gemini")
+            self.assertEqual(self.policy.read_text().count("[[rule]]"), 2, head)
+
+    def test_toolname_with_a_trailing_comment_still_counts(self):
+        text = ('[[rule]]\ntoolName = "run_shell_command" # shell\n'
+                'commandPrefix = "make lint"\ndecision = "allow"\n')
+        self.assertEqual(scan.gemini_allow_prefixes_from_text(text), ["make lint"])
+
     def test_scan_ignores_other_tool_and_toolless_rules(self):
         for head in ('toolName = "write_file"\n', ''):
             text = ('[[rule]]\n' + head +

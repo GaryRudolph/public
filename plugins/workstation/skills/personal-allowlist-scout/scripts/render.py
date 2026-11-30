@@ -268,6 +268,29 @@ def _toml_values(raw: str):
             continue
     return out
 
+_TOML_STR = r"""(?:"(?:[^"\\]|\\.)*"|'[^']*')"""
+_TOOL_VALUE = re.compile(r"\s*(%s|\[(?:\s*%s\s*,?)*\s*\])" % (_TOML_STR, _TOML_STR))
+
+
+def _tool_names(raw: str):
+    """The toolName strings in the value at the start of *raw*: a basic or
+    literal string, or a single-line array of them. Anything after the value
+    (a `# comment`) is ignored, so quoted text in a comment is not a tool."""
+    m = _TOOL_VALUE.match(raw)
+    if not m:
+        return []
+    out = []
+    for s in re.finditer(_TOML_STR, m.group(1)):
+        tok = s.group(0)
+        if tok[0] == "'":
+            out.append(tok[1:-1])
+        else:
+            try:
+                out.append(json.loads(tok))
+            except ValueError:
+                continue
+    return out
+
 
 def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
                 dry_run: bool) -> bool:
@@ -287,7 +310,7 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
         # run_shell_command rule; the same text on another tool's rule allows
         # nothing here.
         tm = re.search(r"(?m)^\s*toolName\s*=\s*(.+?)\s*$", block)
-        if not tm or "run_shell_command" not in _toml_values(tm.group(1)):
+        if not tm or "run_shell_command" not in _tool_names(tm.group(1)):
             continue
         cpm = re.search(r"(?m)^\s*commandPrefix\s*=\s*(.+?)\s*$", block)
         if cpm and segment.strip() in _toml_values(cpm.group(1)):
