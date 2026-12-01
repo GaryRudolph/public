@@ -97,7 +97,7 @@ Recommended: this session with subagents, Opus high (m1.s1 and m3.s2 [deep] are 
 - m3.s5 -> Sonnet high subagent: landing READMEs from the folders' own files.
 - m3.s8 -> Sonnet high subagent: `docs-check.py` modeled on `agents/lib/manifests-check.py`.
 Runner-up: this session, Opus high, if the subagents' drafts miss the Owner's voice and need rewriting here anyway.
-Chosen: this session with subagents, Opus high (2026-12-01)
+Chosen: this session with subagents, Opus high (2026-12-01). Run unattended from m2 on, then ship (Owner, 2026-12-01).
 
 ### m1 - Standards carry the convention (done)
 
