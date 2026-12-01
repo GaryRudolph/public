@@ -1,4 +1,4 @@
-function fish_prompt --description 'Three-line prompt: spacer, [time user@host:pwd], (ctx?) [hist]'
+function fish_prompt --description 'Three-line prompt: spacer, [time user@host:pwd⎇branch?], (ctx?) [hist]'
     # --- Line 1: full-width underlined spacer (separates output from prompt) ---
     set -l w $COLUMNS
     test -z "$w"; and set w (command tput cols 2>/dev/null)
@@ -18,6 +18,9 @@ function fish_prompt --description 'Three-line prompt: spacer, [time user@host:p
     printf '%s' (prompt_hostname)
     set_color normal
     printf ':%s' (prompt_pwd)
+    # Inside a git repo, append ⎇branch (nothing outside one).
+    set -l branch (_fish_prompt_git_branch)
+    test -n "$branch"; and printf '⎇%s' $branch
     printf ']\n'
 
     # --- Line 3: input line --------------------------------------------------

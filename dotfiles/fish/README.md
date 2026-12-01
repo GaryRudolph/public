@@ -19,9 +19,10 @@ dotfiles/fish/
     60-aliases.fish    # ls/dir/l (uname-aware), ssh wrapper, git, macOS shortcuts
     70-history.fish    # placeholder for HISTORY_IGNORE-style scrub
   functions/
-    fish_prompt.fish           # 3 lines: spacer → [time user@host:pwd] → (ctx?) [hist] >
+    fish_prompt.fish           # 3 lines: spacer → [time user@host:pwd⎇branch?] → (ctx?) [hist] >
     fish_title.fish            # window title: argv when running, user@host:pwd (ctx?) [hist] when idle
     _fish_prompt_context.fish  # user@host:pwd, shared by prompt and title
+    _fish_prompt_git_branch.fish # branch (short sha when detached); empty outside a repo
     _fish_histnum.fish         # best-effort approximation of zsh %!
     xman.fish                  # `xman ls` → opens man page in macOS viewer
   host/
@@ -279,8 +280,9 @@ clears `CLAUDE_CONFIG_DIR` so Claude Code uses the standard `~/.claude`.
 
 This config is the fish translation of `dotfiles/zshrc`. Notable choices:
 
-- **Prompt** is three lines (underlined spacer / `[HH:MM:SS user@host:pwd]` /
-  `(ctx?) [n] >`) — same spirit as the zsh `PS1` but built around
+- **Prompt** is three lines (underlined spacer / `[HH:MM:SS user@host:pwd⎇branch]` /
+  `(ctx?) [n] >`; the `⎇branch` suffix appears only inside a git repo and shows
+  the short sha when HEAD is detached) — same spirit as the zsh `PS1` but built around
   `string repeat`, `set_color`, `prompt_pwd`, and a best-effort
   `_fish_histnum` (fish has no exact `%!`). The active project context (when
   non-personal) renders as a venv-style `(ctx)` left prefix on the input line.
