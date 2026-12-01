@@ -3,6 +3,7 @@
 Contents:
 
 - [What to Document](#what-to-document), [Code Comments](#code-comments) (TODO format), [Filename Case Conventions](#filename-case-conventions)
+- [Doc Audience](#doc-audience): each doc is for a person or an agent; [README Ladder](#readme-ladder): gist first, one rung at a time; [Docs Map in AGENTS.md](#docs-map-in-agentsmd): which change updates which doc
 - [Product and Technical Specs](#product-and-technical-specs): the `specs/` layout; [Runbooks](#runbooks); [Shell Snippets](#shell-snippets): fish
 - [Implementation Milestones](#implementation-milestones): `m{N}` / `s{N}` naming, ⬜/✅ markers and a trailing (done), milestone handoffs
 - [Diagrams](#diagrams): Mermaid; durable ones in docs and specs, a PR's in its description
@@ -15,6 +16,50 @@ Contents:
 **Always**: public APIs, complex business logic, architecture decisions, setup/configuration, non-obvious behavior, workarounds
 
 **Don't**: self-explanatory code, implementation details that may change, what the code does (code should be self-documenting)
+
+## Doc Audience
+
+Every doc has one reader: a person or an agent. A doc written for both gives the person agent instructions to wade through and gives the agent a pitch to read around, so pick one and link to the other.
+
+| Reader | Files | Written as |
+| --- | --- | --- |
+| Person | `README.md`, `docs/`, `runbooks/`, `specs/`, `CONTRIBUTING.md` | Gist first, why before how, concrete examples |
+| Agent | `AGENTS.md` (and `CLAUDE.md`, `GEMINI.md`), `SKILL.md` and the files a skill reads, `.github/copilot-instructions.md`, `.cursor/rules/` | Rules and triggers, imperative, no pitch |
+
+- **A human doc carries no agent instructions.** "When you change X, also update Y" belongs in `AGENTS.md`'s [docs map](#docs-map-in-agentsmd). A procedure an agent runs belongs in a skill, or in an agent file the README links to.
+- **An agent doc links the human docs and never restates them.** `AGENTS.md` names the README that explains the layout; it doesn't copy the layout. Two copies drift, and the agent trusts its own.
+- **Two exceptions.** Standards are shared reference, rules a person and an agent both read, so each stays one file, written as rules. A how-to a person hands to an agent by URL (the agent fetches one page) may end with one section headed `Instructions for Claude` (or the agent's name), with nothing agent-facing above it.
+
+## README Ladder
+
+A reader decides within a screen whether to keep going. So a repo's docs are a ladder: each rung gives the gist and links one rung down, and the reader stops wherever they've learned enough.
+
+- **The root README is one screen.** What the repo is, in a sentence or two. Why a reader would care, shown with two or three concrete examples (what you type, what you get) rather than adjectives. Then where to go next. Setup, layout and reference sit below that screen or one rung down.
+- **Every directory a reader would open gets a landing README**: what's in it, the gist of each part, and links. A folder with one file, or one only tools read (`.github/`, generated output), doesn't need one.
+- **Each rung summarizes and links; it never copies the rung below.** A one-line gist and a link is the most a rung says about each child, so the full description lives in one file and a change updates one file.
+- **Agent-facing files are the bottom rung.** A person reaches a `SKILL.md` or a spec only after a human-facing rung has said what it is and why they'd open it.
+- **Maintainer docs are a side rung.** How the repo is built, loader rules and release mechanics go in their own file (`maintaining.md`, `CONTRIBUTING.md`) that the README links, not in its first screen.
+
+## Docs Map in AGENTS.md
+
+The ladder drifts unless whoever changes the code knows which doc describes it. A repo's `AGENTS.md` carries a `## Docs` section: the ladder's map, then the changes that trigger a doc update, each naming the files. It sits beside [review.md](review.md) "Review surfaces", the other structured `AGENTS.md` section.
+
+```markdown
+## Docs
+
+Ladder: `README.md` -> `docs/README.md` -> `docs/<area>.md` -> `specs/`. Maintainers: `CONTRIBUTING.md`.
+
+| When you | Update |
+| --- | --- |
+| Add or change an endpoint | `docs/api.md`, and any README example that calls it |
+| Add, rename or remove a CLI flag or environment variable | `README.md` "Setup" and `docs/configuration.md` |
+| Add a top-level directory | the root `README.md` contents, and a landing README if a reader would open it |
+| Change a deploy or recovery step | its runbook in `runbooks/` |
+```
+
+- **A trigger names a change and a file**, never "keep the docs current", so the agent can check it against its own diff.
+- **The update lands in the same PR as the change.** A doc fixed in a later PR was wrong on `main` in between.
+- **CI holds what a script can tell**: relative links resolve (`lychee --offline`, which `personal-repo-baseline` sets up), plus any coverage fact the repo needs (every skill has a README section). Whether an example is still true is judgment: the trigger table and the drift pass in [codebase-review.md](codebase-review.md) cover it.
 
 ## Code Comments
 
@@ -207,7 +252,7 @@ The `personal-release` skill ships the tooling (`changelog.py`, the CI check, th
 - [ ] Links working?
 - [ ] Formatting consistent?
 
-Include documentation changes in code reviews. Update docs in the same PR as code changes.
+Include documentation changes in code reviews. Docs change in the same PR as the code, and the repo's [docs map](#docs-map-in-agentsmd) says which ones.
 
 ## Language-Specific Guidelines
 

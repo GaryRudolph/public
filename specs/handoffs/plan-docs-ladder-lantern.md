@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1.s1 in progress. Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1.s1 done; m1.s2 next. Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -101,7 +101,7 @@ Chosen: this session with subagents, Opus high (2026-12-01)
 
 ### m1 - Standards carry the convention
 
-#### s1 - [deep] Write the docs convention in documentation.md
+#### s1 - [deep] Write the docs convention in documentation.md (done)
 
 New sections in `standards/documentation.md`:
 - **Audience**: every doc is human or agent. Human: `README.md`, `docs/`,
