@@ -10,7 +10,7 @@ A title carries a tier when it holds a bracketed tier token, `[xdeep]`, `[deep]`
 anywhere: core.md "Queue sessions" puts it first (`[fast] ...`, `2 after 1 [exec]: ...`), and a driver's wave
 title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-execution.md). A header line starts `Model:` or `Preflight:`, leading whitespace allowed.
 `create_session`'s prompt is optional: a session with no prompt has no header to check, but its title still
-needs a tier.
+needs a tier. A card's prompt is its whole hand-over, so an empty or missing one fails the header check.
 
 A new session starts on the current session's model, whatever the work wants. The tier and the Model line
 are what let the new session notice a wrong model and recover before it spends anything.
@@ -51,9 +51,11 @@ def decide(event):
     if not TITLE.search(title):
         missing.append("a tier tag in the title (`[fast] ...`, `1 [deep]: ...`, `2 after 1 [exec]: ...`; "
                        "tiers xdeep, deep, exec, fast)")
-    if prompt and not KICKOFF.search(str(prompt)):
+    # A session started with no prompt has nothing to check; a card's prompt is its whole hand-over.
+    has_prompt = tool == "mcp__ccd_session__spawn_task" or bool(prompt)
+    if has_prompt and not KICKOFF.search(str(prompt or "")):
         for line, rx in (("a `Model:` line", MODEL), ("a `Preflight:` line", PREFLIGHT)):
-            if not rx.search(str(prompt)):
+            if not rx.search(str(prompt or "")):
                 missing.append(f"{line} in the prompt's header")
     return " and ".join(missing) or None
 

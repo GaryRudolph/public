@@ -66,6 +66,8 @@ check("numbered, several deps", run(card("3 after 1, 2 [deep]: x", HEADER + BODY
 check("numbered, no deps", run(card("1 [deep]: Add status column", HEADER + BODY)), False)
 check("emoji-prefixed title", run(card("\U0001F504 [deep] " + TITLE, HEADER + BODY)), False)
 check("emoji-prefixed numbered title", run(card("✅ 2 after 1 [exec]: x", HEADER + BODY)), False)
+check("card with an empty prompt", run(card("[exec] " + TITLE, "")), True, ("`Model:`", "`Preflight:`"))
+check("card with no prompt", run(card("[exec] " + TITLE, None)), True, ("`Model:`", "`Preflight:`"))
 check("create_session with no prompt, tiered title", run(card("[exec] " + TITLE, None, CREATE)), False)
 check("wave title, tier mid-title", run(card("Wave 1 of 3 [exec] m1 s1-s3", HEADER + BODY)), False)
 check("orchestrate kickoff title", run(card("[deep] Orchestrate plan-x", HEADER + BODY, CREATE)), False)
