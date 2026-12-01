@@ -303,8 +303,10 @@ don't ping: those tools list them, and a parent that starts them (such as
   closed when a `done` ping came after its last `started` or `resumed`,
   or it's archived, its title starts with 🏁, or its current parent (as
   above) is no longer this session, which is how a detach in the sidebar
-  shows up. Any still open: 📌 naming them. None: 🏁, if nothing else
-  remains.
+  shows up. The result changes the state only when this session's own
+  work is otherwise done: any still open, 📌 naming them; none, 🏁. While
+  it's still working or waiting, a ping leaves its state alone and only
+  updates the line's `children open` tail.
 
 Never poll for this: no check-in or watch exists only to re-check
 children. A detach wakes no one, so when the Owner detaches the last open
