@@ -229,14 +229,15 @@ answers the Owner. A wake that changes nothing (an event for an older
 commit, your own reply echoing back) gets one short sentence and no
 status line, so the line keeps standing out.
 
-The title and the line change together: every status line comes with a
-retitle to the same emoji in the same turn, never the line alone (a
-session that writes ⏳ while its title still says ❓ tells the Owner it
-needs them when it doesn't).
+Where the session can be renamed, the title and the line change
+together: every status line comes with a retitle to the same emoji in the
+same turn, never the line alone (a session that writes ⏳ while its title
+still says ❓ tells the Owner it needs them when it doesn't).
 
 A turn that starts work (the Owner's answer to a ❓ or 🛑, a follow-up
 ask, a PR event that needs a fix, a resumed step) in a session titled
-anything but 🔄 retitles it 🔄 first, before any other tool call, and
+anything but 🔄 retitles it 🔄 first, before any other work (the
+`get_session` that finds its own id may come first), and
 replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
 ends.
@@ -266,28 +267,36 @@ on the web a check-in already scheduled still fires after an archive.
 A session started from a card this session queued is its child, but no
 list tool returns it: `list_sessions` with `children: true` and the
 desktop's `list_sessions` cover only `create_session` and `start_session`
-children. So children announce themselves, and the parent keeps the
-list.
+children. So card-started children announce themselves, and the parent
+keeps the list. Children made with `create_session` or `start_session`
+don't ping: those tools list them, and a parent that starts them (such as
+`personal-plan-orchestrate`) already checks on them its own way.
 
 - **Child: find the parent.** `get_session` with no id returns
   `client_metadata`. The current parent is `displayParentSessionId` when
   that key is present (empty means detached: no parent), else
-  `suggestedFromSessionId`. Read it fresh before each ping; a detached
-  child pings no one.
+  `suggestedFromSessionId`; with neither key, the session isn't a card's
+  child and doesn't ping. Read it fresh before each ping; a detached
+  child pings no one, and neither does a child whose parent
+  `get_session` shows archived (it would wake a session the Owner
+  already put away).
 - **Child: ping.** `send_message` to the parent, one line, at three
   moments: on starting (`child <id> started`), on reaching 🏁
-  (`child <id> done`), and on leaving 🏁 for new work
+  (`child <id> done`, after the retitle), and on leaving 🏁 for new work
   (`child <id> resumed`).
-- **Parent: keep the list.** Record each child id a ping names, in the
-  plan or handoff where the session has one, else in the conversation.
-  Children it made with `create_session` or `start_session` are listed
-  by those tools too.
+- **Parent: keep the list.** A `started` or `resumed` ping marks the
+  child open; a `done` ping marks it closed, whatever its title says yet
+  (a local child has no title prefix to read). Keep the list in the plan
+  or handoff where the session has one; otherwise the 📌 line names each
+  open child by id and title, so the list survives a compaction.
 - **Parent: re-check.** On a child's ping, on any other wake, and when
-  the Owner says `recheck`, call `get_session` on each known child. It's
-  closed when it's archived, its title starts with 🏁, or its current
-  parent (as above) is no longer this session, which is how a detach in
-  the sidebar shows up. Any still open: 📌 naming them. None: 🏁, if
-  nothing else remains.
+  the Owner says `recheck`, call `get_session` on each child still open,
+  and on those listed by `create_session` or `start_session`. One is
+  closed when a `done` ping came after its last `started` or `resumed`,
+  or it's archived, its title starts with 🏁, or its current parent (as
+  above) is no longer this session, which is how a detach in the sidebar
+  shows up. Any still open: 📌 naming them. None: 🏁, if nothing else
+  remains.
 
 Never poll for this: no check-in or watch exists only to re-check
 children. A detach wakes no one, so when the Owner detaches the last open
