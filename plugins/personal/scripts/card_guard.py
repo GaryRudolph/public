@@ -12,8 +12,9 @@ title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-execution.md). A hea
 `create_session`'s prompt is optional: a session with no prompt has no header to check, but its title still
 needs a tier. A card's prompt is its whole hand-over, so an empty or missing one fails the header check.
 
-A new session starts on the current session's model, whatever the work wants. The tier and the Model line
-are what let the new session notice a wrong model and recover before it spends anything.
+A card's session starts on the current session's model, whatever the work wants; `create_session` takes the
+model in its `model` field, which the tier sets. Either way, the tier and the Model line are what let the new
+session notice a wrong model and recover before it spends anything.
 
 The header check is skipped for personal-plan-orchestrate's Kickoff prompt, which goes over verbatim with
 no header by design (its hook matches a paste against the plan, and its adapter sets the model). It is
@@ -67,9 +68,10 @@ def main():
         return
     if missing:
         print(f"personal card guard: this card or session is missing {missing}. Add them per "
-              "standards/plan-execution.md \"Handing work to another session\". A new session starts on this "
-              "session's current model, whatever the work wants, so the tier and the Model line are what let it "
-              "catch a wrong model before it spends anything. A repo or machine that doesn't use them sets "
+              "standards/plan-execution.md \"Handing work to another session\". A card starts on this session's "
+              "current model, whatever the work wants (create_session takes the tier's model in its `model` "
+              "field), so the tier and the Model line are what let the new session catch a wrong model before "
+              "it spends anything. A repo or machine that doesn't use them sets "
               "PERSONAL_CARD_GUARD=0 in the harness environment; ask the Owner rather than setting it yourself.",
               file=sys.stderr)
         sys.exit(2)
