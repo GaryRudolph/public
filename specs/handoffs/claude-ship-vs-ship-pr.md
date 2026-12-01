@@ -14,7 +14,7 @@ The hosted agents run against your GitHub org, bill the org by tokens outside th
 - PR Steward (beta) pushes fixes for failing checks, merge conflicts and review comments, from people and from other review bots. It is designed not to approve or merge.
 - Claude Approvals (beta) is a check driven by `.claude/approvals.yml`. The file says how many people a path needs and where Claude may post an approving review.
 
-The local commands run in your own terminal, as you, on your own usage. `/ship` opens the PR, runs `/code-review`, then starts a "watch" that fixes failing checks, merges the base branch in on a conflict, and answers reviewers. `/steward` is the watch without the review. Neither exists in a cloud session, and both start only from a line you type yourself.
+The local commands run in your own terminal, as you, on your own usage. `/ship` opens the PR, runs `/code-review`, then starts a "watch" that fixes failing checks, merges the base branch in on a conflict, and answers reviewers. `/steward` is the watch without the review. Neither exists in a cloud session, which rules out the phone, and both start only from a line you type yourself. The announcement says `/ship` is also rolling out in the desktop app, while the command's own page still says a terminal, so I'm counting the Mac app as unconfirmed until I've typed it there.
 
 ## What I had
 
@@ -40,7 +40,7 @@ It triggers on "ship it", "make it so" and "punch it, Chewie". Anthropic went wi
 | Asks me | Contract, design and security calls | Picks an approach itself | Picks an approach itself |
 | Approves | Never | Blocked by the harness | Claude Approvals, where the policy says so |
 | Merges | Never | Blocked while Claude acts unprompted | Left to branch rules |
-| Runs where | Terminal and cloud sessions | Terminal only | Anthropic's cloud |
+| Runs where | Terminal and cloud sessions | Terminal; desktop app per the announcement | Anthropic's cloud |
 | The record | A tally, a status line, one notification | Session output | Progress comments on the PR |
 
 ## Where it agrees with me
