@@ -129,7 +129,10 @@ every-wave` (see step 5).
 **Fit check.** If the plan has no Kickoff block yet, read its
 `## Execution` section; a tagged plan without one gets it first from the
 tagging skill's step 5 (standard §"Execution recommendation"). A `Chosen:` line naming
-this skill, or a recommendation of it, skips this. Otherwise ask before
+this skill skips this. A recommendation of it skips the question too: the
+Owner invoking this driver is the pick, so append `Chosen:
+personal-plan-model-tiers, the waves' own models (<date>)` and go on.
+Otherwise ask before
 writing anything else, as a choice dialog where the harness has one, else
 in text: name the waves, step count and tiers and the rule that matched,
 with the recommended mode first, marked `(Recommended)`, then

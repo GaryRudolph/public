@@ -72,8 +72,11 @@ records `runner=none` and proposes gated.
 
    **Fit check.** Read the plan's `## Execution` section; a tagged plan
    without one gets it first from `personal-plan-tag-tiers` step 5 (the
-   standard's §"Execution recommendation"). A `Chosen:` line naming orchestrate, or a
-   recommendation of it, skips this. Otherwise ask whether to orchestrate
+   standard's §"Execution recommendation"). A `Chosen:` line naming
+   orchestrate skips this. A recommendation of it skips the question too:
+   the Owner invoking orchestrate is the pick, so append `Chosen:
+   personal-plan-orchestrate, Opus high parent (<date>)` and go on.
+   Otherwise ask whether to orchestrate
    it at all before going on, as a choice dialog where the harness has
    one, else in text: name the waves, step count and tiers and the rule
    that matched, with the recommended mode first, marked `(Recommended)`,
