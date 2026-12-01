@@ -67,6 +67,9 @@ check("numbered, no deps", run(card("1 [deep]: Add status column", HEADER + BODY
 check("emoji-prefixed title", run(card("\U0001F504 [deep] " + TITLE, HEADER + BODY)), False)
 check("emoji-prefixed numbered title", run(card("✅ 2 after 1 [exec]: x", HEADER + BODY)), False)
 check("create_session with no prompt, tiered title", run(card("[exec] " + TITLE, None, CREATE)), False)
+check("wave title, tier mid-title", run(card("Wave 1 of 3 [exec] m1 s1-s3", HEADER + BODY)), False)
+check("orchestrate kickoff title", run(card("[deep] Orchestrate plan-x", HEADER + BODY, CREATE)), False)
+check("another server's create_session is ignored", run(card(TITLE, None, "mcp__browserbase__create_session")), False)
 check("create_session with a header", run(card("[xdeep] " + TITLE, HEADER + BODY, CREATE)), False)
 kick = "In lolay/nowline, read specs/handoffs/plan-x.md.\nOn branch x (task branch): commit each step.\nRun in gated mode.\nBegin.\n"
 check("Kickoff prompt, no header", run(card("1 [deep]: Orchestrate plan x", kick)), False)

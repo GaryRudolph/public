@@ -26,7 +26,7 @@
         ]
       },
       {
-        "matcher": "mcp__ccd_session__spawn_task|mcp__.+__create_session",
+        "matcher": "mcp__ccd_session__spawn_task|mcp__claude-code-remote__create_session",
         "hooks": [
           { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/card_guard.py", "timeout": 10 }
         ]

@@ -74,7 +74,7 @@ default for marketplaces added this way.
   `Review tier:` line, or no `## Before and after` heading when the tier is
   `[study]` or `[check]` (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0`
   in the environment turns it off.
-  A fifth, `card_guard.py` on `spawn_task` and a remote `create_session`,
+  A fifth, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
   `Model:` or `Preflight:` line (a Kickoff prompt is exempt from the header);
   `PERSONAL_CARD_GUARD=0` turns it off.
@@ -421,9 +421,9 @@ reports `plugins/personal` as a valid Claude-compatible plugin with its skills
 and hooks. It warns that the manifest's `agents` declare unsupported behavior
 and that `workflows` are ignored, which is expected: those are the orchestrate
 kit's Claude Code pieces, and Muse runs the passive skill. Muse also loads
-`hooks/claude-hooks.json`; its four `PreToolUse` hooks do nothing for a
+`hooks/claude-hooks.json`; its five `PreToolUse` hooks do nothing for a
 tool call that isn't a plan-segment launch, a plan reviewer's or worker's
-Bash call, or the creation of a PR. The
+Bash call, the creation of a PR, or a session card or `create_session`. The
 install steps below aren't confirmed; check them on first use:
 
 ```bash
