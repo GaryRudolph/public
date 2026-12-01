@@ -70,24 +70,41 @@ records `runner=none` and proposes gated.
    plan is one milestone of several, and final completion lists the
    post-merge review under Follow-ups and queues its card where it can.
 
-   **Fit check.** If the grouped plan is direct-sized (standard §"Driver
-   fit"), ask whether to orchestrate it at all before going on, as a
-   choice dialog where the harness has one, else in text: name the waves,
-   step count and tiers and the conditions it met, with the options
-   `Run directly (Recommended)` and `Orchestrate anyway`. Don't start the
+   **Fit check.** Read the plan's `## Execution` section; a tagged plan
+   without one gets it first from `personal-plan-tag-tiers` step 5 (the
+   standard's §"Execution recommendation"). A `Chosen:` line naming
+   orchestrate skips this. A recommendation of it skips the question too:
+   the Owner invoking orchestrate is the pick, so append `Chosen:
+   personal-plan-orchestrate, Opus high parent (<date>)` and go on.
+   Otherwise ask whether to orchestrate
+   it at all before going on, as a choice dialog where the harness has
+   one, else in text: name the waves, step count and tiers and the rule
+   that matched, with the recommended mode first, marked `(Recommended)`,
+   then `Orchestrate anyway`, then each other mode that applies, never
+   repeating the recommended one (`This session`, `This session with
+   subagents`, `personal-plan-model-tiers`),
+   each option's description naming its model and effort. For a
+   one-session-sized plan (§"Driver fit", "When orchestrate pays off": a
+   single-repo feature with a written spec one engineer could do in a
+   day), say why: orchestrate would split it into workers that each see
+   one step and write more code than one session would. Don't start the
    question with `Proposed mode:`; this isn't the kickoff question, and
-   nothing launches before it. On run directly, keep the tags and markers,
-   write nothing else (no Kickoff block, Cost table or handoff), and work
-   the plan in this session under core.md's rules; this skill ends there.
-   On orchestrate anyway, go on to step 3. Any other answer, or none,
-   re-asks. Under `runner=ci` nobody can answer, so the invoking words
-   stand and the run goes on. A plan that isn't direct-sized skips this,
-   but one that is one-session-sized (§"Driver fit", "When orchestrate
-   pays off": a single-repo feature with a written spec one engineer could
-   do in a day) gets the same question with `Run directly` or the passive
-   driver recommended and the reason named: orchestrate would split it
-   into workers that each see one step and write more code than one
-   session would.
+   nothing launches before it. Append `Chosen: <mode>, <model> (<date>)`
+   to `## Execution` on the answer, with that mode's own model and, for
+   subagents picked against the recommendation, its per-step lines.
+   - **`This session`** or **`This session with subagents`:** keep the
+     tags and markers, write nothing else (no Kickoff block, Cost table or
+     handoff), and work the plan in this session under core.md's rules,
+     delegating as the `Chosen:` line lists. If this session isn't on the
+     model `Chosen:` names, first say which `/model` and `/effort` to
+     switch to, in either direction (§"Driver fit"), and wait for the
+     Owner's go. This skill ends there.
+   - **`personal-plan-model-tiers`:** run that skill on this plan; this
+     one ends.
+   - **`Orchestrate anyway`:** go on to step 3.
+
+   Any other answer, or none, re-asks. Under `runner=ci` nobody can
+   answer, so the invoking words stand and the run goes on.
 3. **Preflight:** the branch, email and `origin/HEAD` checks in "Task branches", the
    runner signals, and `python3 $K/check_wave.py snapshot <each working
    directory>`, which must pass (it flags a `.scratch/` that isn't

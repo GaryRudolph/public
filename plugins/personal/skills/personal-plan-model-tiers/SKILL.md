@@ -1,13 +1,14 @@
 ---
 name: personal-plan-model-tiers
 description: >-
-  Evaluate each step in a plan and tag it as [xdeep], [deep], [exec], or [fast] so the
-  user can swap to the right model (or delegate to a subagent) at every tier
-  boundary. Each STOP marker emits the next model for both Cursor and Claude
-  Code plus a copy-pasteable handoff prompt. Use when the user asks to
-  "evaluate each step", "tag xdeep / deep / exec / fast", "split a plan by model
-  tier", "stop when the model should change", or wants to know which steps
-  need a stronger vs. cheaper model.
+  Passive STOP-and-swap driver for a tiered plan: group the tagged steps into
+  waves (no-thrash), insert a STOP marker at every tier boundary with the next
+  model for Cursor and Claude Code and a copy-pasteable handoff prompt, and
+  leave each model swap to the Owner. Tags via personal-plan-tag-tiers when the
+  plan isn't tagged. Use when the user asks to "split a plan by model tier",
+  "stop when the model should change", "STOP-and-swap", "run this with
+  personal-plan-model-tiers", when a plan's ## Execution section recommends
+  it, or when the harness can't set a model per subagent.
 ---
 
 # personal-plan-model-tiers
@@ -125,17 +126,35 @@ pair for each wave — `<group-id>` is the same identifier used in the
 Wave title format (e.g. `m1-s1-s5`). Default cadence is `review:
 every-wave` (see step 5).
 
-**Fit check.** If the plan has no Kickoff block yet and the grouped plan
-is direct-sized (standard §"Driver fit"), ask whether to drive it at all
-before writing anything else, as a choice dialog where the harness has
-one, else in text: name the waves, step count and tiers and the
-conditions it met, with the options `Run directly (Recommended)` and
-`STOP-and-swap anyway`. On run directly, keep the tags and wave markers,
-write no REVIEW or STOP markers and no Kickoff block, and work the plan in
-this session under core.md's rules, switching model first if the session
-is below the plan's highest execution tier; this skill ends there. On
-STOP-and-swap anyway, go on to step 4. Any other answer, or none, re-asks.
-A plan that isn't direct-sized skips this.
+**Fit check.** If the plan has no Kickoff block yet, read its
+`## Execution` section; a tagged plan without one gets it first from the
+tagging skill's step 5 (standard §"Execution recommendation"). A `Chosen:` line naming
+this skill skips this. A recommendation of it skips the question too: the
+Owner invoking this driver is the pick, so append `Chosen:
+personal-plan-model-tiers, the waves' own models (<date>)` and go on.
+Otherwise ask before
+writing anything else, as a choice dialog where the harness has one, else
+in text: name the waves, step count and tiers and the rule that matched,
+with the recommended mode first, marked `(Recommended)`, then
+`STOP-and-swap anyway`, then each other mode that applies, never
+repeating the recommended one (`This session`, `This session with
+subagents`, and `personal-plan-orchestrate` on a harness it drives), each
+option's description naming its model and effort. Append `Chosen: <mode>, <model>
+(<date>)` to `## Execution` on the answer, with that mode's own model and,
+for subagents picked against the recommendation, its per-step lines
+(standard §"Execution recommendation").
+- **`This session`** or **`This session with subagents`:** keep the tags
+  and wave markers, write no REVIEW or STOP markers and no Kickoff block,
+  and work the plan in this session under core.md's rules, delegating as
+  the `Chosen:` line lists. If this session isn't on the model `Chosen:`
+  names, first say which `/model` and `/effort` to switch to, in either
+  direction (standard §"Driver fit"), and wait for the Owner's go. This
+  skill ends there.
+- **`STOP-and-swap anyway`:** go on to step 4.
+- **`personal-plan-orchestrate`:** run that skill on this plan; this one
+  ends.
+
+Any other answer, or none, re-asks.
 
 ### 4. Insert STOP and REVIEW markers with handoff blocks
 
@@ -468,9 +487,11 @@ detail.
 
 ## Delegating to subagents
 
-When a `[deep]` parent reaches an `[exec]` or `[fast]` group, prefer
-delegating to a subagent on the cheaper model from the picker rather than
-burning the deep context on mechanical work. Pass: the spec section, the
+This is the in-chat form of the standard's `this session with subagents`
+mode, applied inside a wave's chat. When a `[deep]` parent reaches an
+`[exec]` or `[fast]` group, prefer delegating to a subagent on the cheaper
+model from the picker rather than burning the deep context on mechanical
+work, when the brief costs less than the work. Pass: the spec section, the
 exact files to touch, acceptance criteria, and a hard scope limit naming
 the exact steps to implement and instructing the subagent to stop and report
 back after completing them. Spell out the git instruction too: on a task

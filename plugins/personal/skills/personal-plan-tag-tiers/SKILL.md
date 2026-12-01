@@ -1,44 +1,49 @@
 ---
 name: personal-plan-tag-tiers
 description: >-
-  Tag every executable step in a plan as [xdeep], [deep], [exec], or [fast] so you can
-  see how complex the work actually is before deciding how to run it. This is
-  the shared tagging layer: it only tags — it does not group steps into waves,
-  apply the no-thrash rule, insert STOP markers, write Kickoff blocks, or
-  execute anything. Tags reflect honest complexity and are never rewritten for
-  thrash reasons. Use when the user asks to "tag the tiers", "tag xdeep / deep /
-  exec / fast", "show how complex this plan is", or wants the complexity readout before
-  choosing personal-plan-model-tiers (STOP-and-swap) or personal-plan-orchestrate
-  (auto-dispatch). The two driver skills call this one automatically when a plan
-  is not tagged yet, so you never have to invoke it by hand first.
+  Tag every executable step in a plan as [xdeep], [deep], [exec], or [fast],
+  then recommend how to run it and write that into the plan's ## Execution
+  section: this session, this session with subagents, personal-plan-model-tiers
+  (STOP-and-swap) or personal-plan-orchestrate (auto-dispatch), always with the
+  model and effort. This is the shared tagging layer: it writes no wave
+  markers, STOP markers or Kickoff blocks and runs no step. Tags reflect honest
+  complexity and are never rewritten for thrash reasons. Use when the user asks
+  to "tag the tiers", "tag xdeep / deep / exec / fast", "show how complex this
+  plan is", "how should I run this plan", "which driver", or wants the
+  readout before choosing how to run it. The two driver skills call this one
+  automatically when a plan is not tagged yet.
 ---
 
 # personal-plan-tag-tiers
 
 Shared tagging layer for tiered plans. The canonical reference for tier
 definitions, the `[fast]` downgrade checklist, the `[xdeep]` upgrade
-checklist, tag placement and the Shape section lives in:
+checklist, tag placement, the Shape section and the execution modes lives in:
 
 > `../personal-standards/standards/plan-execution.md` §"Model-tier stop
 > points"
 
 Read that section's "Tiers", "`[fast]` downgrade checklist", "`[xdeep]`
-upgrade checklist", "Tag placement" and "Shape" subsections first when in doubt. This file does not duplicate them.
+upgrade checklist", "Tag placement", "Shape" and "Execution recommendation"
+subsections first when in doubt. This file does not duplicate them.
 
 ## What this skill does — and does not do
 
 **Does:** identify the plan, tag every executable step `[xdeep]`,
 `[deep]`, `[exec]`, or `[fast]` to reveal the true shape of the work, propose
 splitting a build step whose only deep part is one design choice, write the
-plan's Shape section (the files it will create and modify), and print a short
-complexity readout.
+plan's Shape section (the files it will create and modify), recommend one of
+the four execution modes with its model and write it as the plan's
+`## Execution` section, print a short readout, and, when the Owner invoked it
+directly, ask which mode to run.
 
-**Does not:** group steps into execution waves, apply the no-thrash rule,
-insert STOP markers, write a Kickoff block, seed todos, ask where to execute,
-or run any step. All of that belongs to the execution drivers:
+**Does not:** write wave markers, insert STOP markers, write a Kickoff block,
+or seed todos; those belong to the execution drivers,
 [`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md) (passive,
 STOP-and-swap) and [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md)
-(active, auto-dispatch).
+(active, auto-dispatch). It counts prospective waves with the no-thrash rule
+only to pick a mode, and writes none of them down. It runs no step except on
+the Owner's answer in step 7.
 
 Keeping tagging separate is the whole point: the **tags stay honest**. The
 no-thrash logic in the drivers may run a short `[fast]` run on the `[exec]`
@@ -115,45 +120,69 @@ existing; a step that names no files gets your best guess, marked
 block and Cost table when those exist). If the plan already has one, keep
 it and add a line per step added since; never remove a line the Owner trimmed.
 
-### 5. Report the complexity readout
+### 5. Recommend how to run it
 
-After tagging, print a short summary so the user can size the work before
-picking a driver:
+Pick one mode by the ladder in the standard's §"Execution recommendation"
+(first match wins): `this session`, `this session with subagents`,
+[`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md) or
+[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md). Count
+prospective waves with the no-thrash rule in memory for the direct-sized
+test; write no markers. Name the harness you're on for rule 2.
 
-- Tag counts: `X xdeep / N deep / M exec / K fast`.
+"Session" is a count, not a model. Every recommendation names the model
+and effort from the current harness's model picker row for the highest
+execution tier it runs here: an `[exec]`-topped plan is `this session` on
+the `[exec]` row (Sonnet high in Claude Code), never on the `[deep]` row.
+For `this session with subagents`, judge each step below that tier on its
+own: it travels when its brief costs less than its work and it needs
+nothing only this session holds; list where each goes. Delegated steps run
+one at a time.
+
+Write the `## Execution` section in the standard's format, right after
+`## Shape`: `Recommended:`, the per-step lines for subagents, and
+`Runner-up:` with what would flip it. On a re-run, refresh `Recommended:`
+and `Runner-up:` and leave any `Chosen:` line alone.
+
+### 6. Report the readout
+
+After tagging, print a short summary so the Owner can size the work:
+
+- Tag counts: `X xdeep / N deep / M exec / K fast`, and the prospective
+  wave count.
 - The top-down tier sequence (e.g. `xdeep, deep, exec, exec, fast, fast, deep`).
 - For each `[deep]` step, its one-line reason.
 - For each `[xdeep]` step, the checklist condition it met and whether it is
   audit-shaped (a whole-codebase or cross-repo audit, or a broad sweep over
-  many files: the one case that takes ultracode in Claude Code, and only under
-  the passive driver), so the
-  `[xdeep]` spend is easy to second-guess.
+  many files: the one case that takes ultracode in Claude Code, and only
+  under the passive driver), so the `[xdeep]` spend is easy to second-guess.
 - The proposed splits (step 3), if any, and any step ID that isn't one
   token.
 - The Shape summary: `N new files, M modified`, naming the new ones, so the
   plan's decomposition is visible before a line is written.
-- A one-line recommendation:
-  - Direct-sized (plan-execution.md §"Driver fit": one working directory,
-    one wave or three steps or fewer, no `[xdeep]`, fits one context) →
-    neither driver: run it in this session. Say which conditions it met,
-    and name the step, if any, that might still earn a driver's reviews.
-  - One-session-sized (§"Driver fit", "When orchestrate pays off"): a
-    single-repo feature with a written spec one engineer could do in a
-    day → one Opus session, direct or under
-    [`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md);
-    say why orchestrate would split it too far.
-  - Mostly `[exec]` / `[fast]` with little `[deep]`, spanning repos,
-    needing unattended hours, or with independent chains → good fit for
-    [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md)
-    (auto-dispatch, hands-off, Opus parent).
-  - Heavy `[deep]` / `[xdeep]`, or you want to drive each model swap yourself → use
-    [`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md)
-    (STOP-and-swap).
+- The `## Execution` section as written, so the recommendation, its model
+  and the rule that matched are on screen.
 
-Then **stop**. Do not group waves, insert STOP markers, write a Kickoff block,
-or execute anything. The user decides which driver to invoke next — or invokes
-one directly, in which case that driver re-runs this skill only if the plan is
-not already tagged.
+### 7. Ask, or hand back
+
+- **A driver invoked this skill:** stop here and return to it. Its fit
+  check reads `## Execution` and asks.
+- **The Owner invoked it directly:** ask which mode to run, as a choice
+  dialog where the harness has one, else in text: the recommended mode
+  first, marked `(Recommended)`, each option's description naming its
+  model and effort, then each other mode that applies, never repeating
+  the recommended one (leave out a driver
+  the harness can't run). Append `Chosen: <mode>, <model> (<date>)` to
+  `## Execution` on the answer, with that mode's own model and, for
+  subagents picked against the recommendation, its per-step lines
+  (standard §"Execution recommendation"), then:
+  - `this session` or `this session with subagents`: if this session
+    isn't on the named model, say which `/model` and `/effort` to switch
+    to and wait for the Owner's go; then work the plan under core.md's
+    rules, delegating as the section lists.
+  - a driver: run that skill on this plan.
+
+  A dismissed dialog or any other non-answer runs nothing (fail closed,
+  core.md "Wait for approval"); the tags and the section stand.
 
 ## See also
 
@@ -167,4 +196,5 @@ not already tagged.
   pauses only where its recorded mode stops.
 - `../personal-standards/standards/plan-execution.md` §"Model-tier stop
   points" — canonical reference for tiers, the downgrade checklist, tag
-  placement and the Shape section.
+  placement, the Shape section, and the execution modes and their ladder
+  (§"Execution recommendation").
