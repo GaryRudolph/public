@@ -136,7 +136,9 @@ Check:
 - Copilot's latest review covers the head commit, or the head's only
   change since it is a base merge or a `[skip]` or `[check]` resolution,
   or the report says why not (it never posted, or the round cap was hit),
-  and no other requested review is pending.
+  and no other requested review is pending (one requested only by a base
+  merge or a `[skip]` or `[check]` resolution push doesn't count: triage
+  it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
 - Nothing waits on the Owner, or the report names what does.
 - No `specs/handoffs/` plan, session handoff, walk file or review draft
