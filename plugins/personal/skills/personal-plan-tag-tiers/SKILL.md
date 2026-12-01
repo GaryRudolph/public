@@ -130,12 +130,13 @@ prospective waves with the no-thrash rule in memory for the direct-sized
 test; write no markers. Name the harness you're on for rule 2.
 
 "Session" is a count, not a model. Every recommendation names the model
-and effort from the model picker row of the highest execution tier it runs
-here: an `[exec]`-topped plan is `this session, Sonnet high`, never Opus.
+and effort from the current harness's model picker row for the highest
+execution tier it runs here: an `[exec]`-topped plan is `this session` on
+the `[exec]` row (Sonnet high in Claude Code), never on the `[deep]` row.
 For `this session with subagents`, judge each step below that tier on its
 own: it travels when its brief costs less than its work and it needs
-nothing only this session holds; list where each goes and what can run in
-parallel (disjoint files).
+nothing only this session holds; list where each goes. Delegated steps run
+one at a time.
 
 Write the `## Execution` section in the standard's format, right after
 `## Shape`: `Recommended:`, the per-step lines for subagents, and
@@ -170,7 +171,9 @@ After tagging, print a short summary so the Owner can size the work:
   first, marked `(Recommended)`, each option's description naming its
   model and effort, then the other modes that apply (leave out a driver
   the harness can't run). Append `Chosen: <mode>, <model> (<date>)` to
-  `## Execution` on the answer, then:
+  `## Execution` on the answer, with that mode's own model and, for
+  subagents picked against the recommendation, its per-step lines
+  (standard §"Execution recommendation"), then:
   - `this session` or `this session with subagents`: if this session
     isn't on the named model, say which `/model` and `/effort` to switch
     to and wait for the Owner's go; then work the plan under core.md's

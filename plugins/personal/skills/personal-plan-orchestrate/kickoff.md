@@ -70,9 +70,9 @@ records `runner=none` and proposes gated.
    plan is one milestone of several, and final completion lists the
    post-merge review under Follow-ups and queues its card where it can.
 
-   **Fit check.** Read the plan's `## Execution` section (the tagger's
-   step 5 writes one when it's missing; the standard's §"Execution
-   recommendation"). A `Chosen:` line naming orchestrate, or a
+   **Fit check.** Read the plan's `## Execution` section; a tagged plan
+   without one gets it first from `personal-plan-tag-tiers` step 5 (the
+   standard's §"Execution recommendation"). A `Chosen:` line naming orchestrate, or a
    recommendation of it, skips this. Otherwise ask whether to orchestrate
    it at all before going on, as a choice dialog where the harness has
    one, else in text: name the waves, step count and tiers and the rule
@@ -86,13 +86,15 @@ records `runner=none` and proposes gated.
    one step and write more code than one session would. Don't start the
    question with `Proposed mode:`; this isn't the kickoff question, and
    nothing launches before it. Append `Chosen: <mode>, <model> (<date>)`
-   to `## Execution` on the answer.
+   to `## Execution` on the answer, with that mode's own model and, for
+   subagents picked against the recommendation, its per-step lines.
    - **`This session`** or **`This session with subagents`:** keep the
      tags and markers, write nothing else (no Kickoff block, Cost table or
      handoff), and work the plan in this session under core.md's rules,
-     delegating as `## Execution` lists. First switch to the model it
-     names, in either direction (§"Driver fit"): say which `/model` and
-     `/effort` and wait for the Owner's go. This skill ends there.
+     delegating as the `Chosen:` line lists. If this session isn't on the
+     model `Chosen:` names, first say which `/model` and `/effort` to
+     switch to, in either direction (§"Driver fit"), and wait for the
+     Owner's go. This skill ends there.
    - **`personal-plan-model-tiers`:** run that skill on this plan; this
      one ends.
    - **`Orchestrate anyway`:** go on to step 3.

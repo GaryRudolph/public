@@ -271,7 +271,8 @@ branches"), and the git email in each (core.md "Verify git email").
 ## Kickoff and re-entry
 
 [`kickoff.md`](kickoff.md) has the runner signals, the kickoff steps (with
-the fit check that offers to run a small plan directly), the kickoff
+the fit check that offers the plan's recommended mode when it isn't
+orchestrate), the kickoff
 question and how to read and record its answer, the Kickoff prompt, and
 what a session does on a plan that already has a Kickoff block with a
 `mode:` line. Read it before a kickoff, and in any session

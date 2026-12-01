@@ -127,8 +127,8 @@ Wave title format (e.g. `m1-s1-s5`). Default cadence is `review:
 every-wave` (see step 5).
 
 **Fit check.** If the plan has no Kickoff block yet, read its
-`## Execution` section (the tagging skill's step 5 writes one when it's
-missing; standard §"Execution recommendation"). A `Chosen:` line naming
+`## Execution` section; a tagged plan without one gets it first from the
+tagging skill's step 5 (standard §"Execution recommendation"). A `Chosen:` line naming
 this skill, or a recommendation of it, skips this. Otherwise ask before
 writing anything else, as a choice dialog where the harness has one, else
 in text: name the waves, step count and tiers and the rule that matched,
@@ -136,13 +136,16 @@ with the recommended mode first, marked `(Recommended)`, then
 `STOP-and-swap anyway`, then the other session mode where it applies
 (`This session` or `This session with subagents`), each option's
 description naming its model and effort. Append `Chosen: <mode>, <model>
-(<date>)` to `## Execution` on the answer.
+(<date>)` to `## Execution` on the answer, with that mode's own model and,
+for subagents picked against the recommendation, its per-step lines
+(standard §"Execution recommendation").
 - **`This session`** or **`This session with subagents`:** keep the tags
   and wave markers, write no REVIEW or STOP markers and no Kickoff block,
   and work the plan in this session under core.md's rules, delegating as
-  `## Execution` lists. First switch to the model it names, in either
-  direction (standard §"Driver fit"): say which `/model` and `/effort` and
-  wait for the Owner's go. This skill ends there.
+  the `Chosen:` line lists. If this session isn't on the model `Chosen:`
+  names, first say which `/model` and `/effort` to switch to, in either
+  direction (standard §"Driver fit"), and wait for the Owner's go. This
+  skill ends there.
 - **`STOP-and-swap anyway`:** go on to step 4.
 - **`personal-plan-orchestrate`** (when recommended): run that skill on
   this plan; this one ends.

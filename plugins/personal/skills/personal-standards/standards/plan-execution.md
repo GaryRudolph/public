@@ -1,6 +1,6 @@
 # Plan Execution
 
-How multi-step plans are executed across models of different cost and capability: tagging steps by tier, grouping them into execution waves, stopping (or delegating to a subagent) at tier boundaries, tracking progress across chat handoffs, budgeting and tallying token cost, and the STOP-gate semantics that keep human oversight intact. This file is the canonical reference. The operational skills implement it in two layers: a shared **tagging** skill (`personal-plan-tag-tiers`) that only tags executable steps with honest complexity tiers, and two **execution drivers** (`personal-plan-model-tiers`, `personal-plan-orchestrate`) that group the tagged steps into waves, apply the no-thrash rule, and either emit STOP markers or dispatch subagents.
+How multi-step plans are executed across models of different cost and capability: tagging steps by tier, grouping them into execution waves, stopping (or delegating to a subagent) at tier boundaries, tracking progress across chat handoffs, budgeting and tallying token cost, and the STOP-gate semantics that keep human oversight intact. This file is the canonical reference. The operational skills implement it in two layers: a shared **tagging** skill (`personal-plan-tag-tiers`) that tags executable steps with honest complexity tiers and records how to run the plan ([Execution recommendation](#execution-recommendation)), and two **execution drivers** (`personal-plan-model-tiers`, `personal-plan-orchestrate`) that group the tagged steps into waves, apply the no-thrash rule, and either emit STOP markers or dispatch subagents.
 
 Contents:
 
@@ -208,23 +208,23 @@ A plan is **direct-sized** when all of these hold: one working directory; one wa
 
 This is the agent's call from the tagged plan, not a script verdict. A short plan with a step that would hurt to get wrong (an irreversible migration, an auth change) can still earn orchestrate's review subagents, and the Owner can ask for a driver anyway. `personal-plan-tag-tiers` records its pick in the plan ([Execution recommendation](#execution-recommendation)), and both drivers offer the recommended mode right after grouping, before they write a Kickoff block.
 
-**When orchestrate pays off, and when it doesn't.** Beyond the direct-sized rule, judge the plan's shape. Orchestrate earns its overhead when the work spans repos, needs unattended hours, or has independent chains that can run at once in separate working directories. A single-repo feature with a written spec that one engineer could do in a day is one session's work, on the model of its highest execution tier: run it directly, with subagents for the steps worth handing off, or under the passive driver when the model swaps are worth driving. Splitting such a feature into a dozen workers, each seeing one step's excerpt, produces more code than one session would and code that is harder to read (the 2026-10 review of the Agerpoint runs measured 16,000 lines in a day against 5,000 in an hour for the same spec). The tagger's readout and both drivers' fit checks name this case when they see it; it is a judgement, not a rule, and the Owner decides.
+**When orchestrate pays off, and when it doesn't.** Beyond the direct-sized rule, judge the plan's shape. Orchestrate earns its overhead when the work spans repos, needs unattended hours, or has independent chains that can run at once in separate working directories. A single-repo feature with a written spec that one engineer could do in a day is one session's work, on the model of its highest execution tier: run it directly, with subagents for the steps worth handing off, or under the passive driver when the model swaps are worth driving. Splitting such a feature into a dozen workers, each seeing one step's excerpt, produces more code than one session would and code that is harder to read (the 2026-10 review of the Agerpoint runs measured 16,000 lines in a day against 5,000 in an hour for the same spec). The tagger's rule 5 or 6 ([Execution recommendation](#execution-recommendation)) and both drivers' fit checks name this case when they see it; it is a judgement, not a rule, and the Owner decides.
 
 ### Execution recommendation
 
 Every tagged plan says how to run it. There are four modes; "session" in their names is a count, never a model, and every recommendation names the model and effort from the [model picker](#model-picker):
 
 - **`this session`**: the plan runs here, directly, under core.md's pause-after-each-step and commit rules, with no Kickoff block, Cost table or handoff, on the row of the plan's highest execution tier, switched to in either direction before the first step ([Driver fit](#driver-fit)).
-- **`this session with subagents`**: this session runs the steps it keeps, on the row of the highest tier among them, and hands each delegated step or wave to one subagent on its own tier's row ([Delegating execution to subagents](#delegating-execution-to-subagents)), reviewing each diff before the next. Steps on disjoint files may run while this session works on others. No Kickoff block, Cost table, handoff or review subagent. A subagent is not a new session: handing work to a session is [Handing work to another session](#handing-work-to-another-session).
+- **`this session with subagents`**: this session runs the steps it keeps, on the row of the highest tier among them, and hands each delegated step or wave to one subagent on its own tier's row ([Delegating execution to subagents](#delegating-execution-to-subagents)), one at a time, reviewing each diff before the next starts: two agents committing in one checkout collide, so work that should run in parallel belongs in separate working directories under `personal-plan-orchestrate`. No Kickoff block, Cost table, handoff or review subagent. A subagent is not a new session: handing work to a session is [Handing work to another session](#handing-work-to-another-session).
 - **`personal-plan-model-tiers`**: STOP-and-swap, a human swapping models at each tier boundary.
 - **`personal-plan-orchestrate`**: auto-dispatch, an Opus parent sending each wave to subagents.
 
 The tagger picks one by the first rule that matches, counting prospective waves with the [no-thrash rule](#no-thrash-rule) in memory (it writes no markers):
 
-1. An audit-shaped `[xdeep]` step → `personal-plan-model-tiers`, the only driver that runs ultracode.
-2. More than one execution tier, and a harness that can't set a model per subagent (Codex, Gemini CLI, Grok Build, Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
-3. The work spans working directories, needs unattended hours, or has independent chains → `personal-plan-orchestrate`.
-4. Direct-sized ([Driver fit](#driver-fit)) → `this session`.
+1. Direct-sized ([Driver fit](#driver-fit)) → `this session`. It needs no subagent, so the harness doesn't matter.
+2. An audit-shaped `[xdeep]` step → `personal-plan-model-tiers`, the only driver that runs ultracode.
+3. More than one execution tier, and a harness that can't set a model per subagent (Codex, Gemini CLI, Grok Build, Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
+4. The work spans working directories, needs unattended hours, or has independent chains → `personal-plan-orchestrate` on Claude Code or Cursor; on any other harness, `personal-plan-model-tiers`, since orchestrate doesn't drive it.
 5. At least one step below the highest tier is worth delegating → `this session with subagents`. A step is worth it when its brief costs less than its work and it needs nothing only this session holds: a self-contained new file modeled on an existing one goes; three wording edits that apply evidence this session gathered stay.
 6. Otherwise → `this session`.
 
@@ -234,13 +234,14 @@ The Owner wanting to drive each swap overrides to `personal-plan-model-tiers`. T
 
     Recommended: this session with subagents, Opus high (s1 [deep] is the highest tier kept here). One repo, 5 steps in 3 prospective waves, no [xdeep] (rule 5).
     - s1, s4 stay here: s4 applies s1's design note across three files.
-    - s2 -> Sonnet high subagent: a new client modeled on src/api/orders.py. Runs while s1 is in progress (disjoint files).
+    - s2 -> Sonnet high subagent: a new client modeled on src/api/orders.py.
     - s3 -> Haiku medium subagent: fixture renames.
     Runner-up: this session, Opus high, if the s2 brief ends up longer than the client.
 
-- `Recommended:` names the mode, the model and effort, why that model, the counts, and the rule that matched. For `this session with subagents`, one line per delegated step with its model and why it travels, the steps that stay, and what runs in parallel.
+- `Recommended:` names the mode, the model and effort (the current harness's row: Sonnet high is `[exec]` in Claude Code, not in Cursor or Codex), why that model, the counts, and the rule that matched. For `this session with subagents`, one line per delegated step with its model and why it travels, and the steps that stay.
 - `Runner-up:` names the next mode and what would flip it.
-- Whoever runs the plan appends `Chosen: <mode>, <model> (<date>)` once the Owner picks: the tagger when invoked directly, a driver at its fit check. A re-tag refreshes `Recommended:` and `Runner-up:` and never touches a `Chosen:` line.
+- Whoever runs the plan appends `Chosen: <mode>, <model> (<date>)` once the Owner picks: the tagger when invoked directly, a driver at its fit check. When the pick isn't the recommended mode, work out that mode's own model by the rules above (`this session` runs on the plan's highest tier, whatever the recommendation named), and for `this session with subagents` write its per-step lines under `Chosen:` when the recommendation had none. A re-tag refreshes `Recommended:` and `Runner-up:` and never touches a `Chosen:` line or the lines under it.
+- A driver that finds a tagged plan with no `## Execution` section (tagged before the section existed, or by hand) gets one first from `personal-plan-tag-tiers` step 5, as it does for a missing `## Shape`.
 
 ### Wave annotation format
 
