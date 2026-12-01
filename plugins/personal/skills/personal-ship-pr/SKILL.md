@@ -304,9 +304,14 @@ don't ping: those tools list them, and a parent that starts them (such as
   or it's archived, its title starts with 🏁, or its current parent (as
   above) is no longer this session, which is how a detach in the sidebar
   shows up. The result changes the state only when this session's own
-  work is otherwise done: any still open, 📌 naming them; none, 🏁. While
+  work is otherwise done: any still open, a 📌 line naming them; none, 🏁. While
   it's still working or waiting, a ping leaves its state alone and only
   updates the line's `children open` tail.
+
+The child names and the `children open` tail belong to the status line in
+chat, never the title: the title takes only the state's emoji in front of
+the session's own subject (`📌 Ship #122: ...`), so the sidebar still says
+what the session is about.
 
 Never poll for this: no check-in or watch exists only to re-check
 children. A detach wakes no one, so when the Owner detaches the last open
