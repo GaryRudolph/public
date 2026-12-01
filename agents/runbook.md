@@ -61,7 +61,7 @@ default for marketplaces added this way.
   Besides skills it now carries pieces only Claude Code uses, named in the
   Claude manifest: two agents (`plan-worker`, `plan-reviewer`), the
   `plan-segment` workflow (so `personal:plan-segment`), and
-  `hooks/claude-hooks.json` with four `PreToolUse` hooks: a gate on
+  `hooks/claude-hooks.json` with five `PreToolUse` hooks: a gate on
   `Workflow` (`orchestrate_gate.py`, which denies an orchestrate launch
   unless the plan, the approval and the branch check out) and two guards on
   `Bash`, each its own entry: `reviewer_guard.py` keeps the plan reviewers
@@ -74,6 +74,10 @@ default for marketplaces added this way.
   `Review tier:` line, or no `## Before and after` heading when the tier is
   `[study]` or `[check]` (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0`
   in the environment turns it off.
+  A fifth, `card_guard.py` on `spawn_task` and a remote `create_session`,
+  denies a card or session whose title has no tier tag or whose prompt has no
+  `Model:` or `Preflight:` line (a Kickoff prompt is exempt from the header);
+  `PERSONAL_CARD_GUARD=0` turns it off.
 - **Permissions for orchestrate.** An interactive session offers "don't ask
   again" for the plugin workflow. A headless run (`claude -p`, the SDK) has
   no one to ask, so allow `Workflow(personal:plan-segment)` in its settings,
