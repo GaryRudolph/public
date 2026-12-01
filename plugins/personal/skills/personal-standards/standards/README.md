@@ -8,7 +8,7 @@ This directory contains coding standards for consistent, maintainable, quality c
 - **[Architecture](architecture.md)** — Layering, DI, RFC-based API design, RFC 9457 error responses, hidden resources, custom headers, timestamps, health, resource state, protobuf, resource history, activity log, environment domains, tenant admin vs ops
 - **[Platform Parity](platform-parity.md)** — Cross-platform Swift/Kotlin naming and layer conventions
 - **[Testing](testing.md)** — Coverage targets, test structure, mocking rules
-- **[Documentation](documentation.md)** — What to document, ADR format, TODO conventions
+- **[Documentation](documentation.md)** — What to document, who each doc is for, README ladder, the `AGENTS.md` docs map, ADR format, TODO conventions
 - **[Plan Execution](plan-execution.md)** — Model-tier tagging, STOP gates, kickoff/progress tracking, subagent delegation
 - **[Git Workflow](git.md)** — Branching, commit format, PR workflow
 - **[Review Guides](review.md)** — Review tiers, PR descriptions as review guides, before/after diagrams, review surfaces

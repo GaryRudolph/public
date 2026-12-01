@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1.s1 done; m1.s2 next. Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1 done; m2.s1 next (Sonnet high subagent). Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -99,7 +99,7 @@ Recommended: this session with subagents, Opus high (m1.s1 and m3.s2 [deep] are 
 Runner-up: this session, Opus high, if the subagents' drafts miss the Owner's voice and need rewriting here anyway.
 Chosen: this session with subagents, Opus high (2026-12-01)
 
-### m1 - Standards carry the convention
+### m1 - Standards carry the convention (done)
 
 #### s1 - [deep] Write the docs convention in documentation.md (done)
 
@@ -119,7 +119,7 @@ New sections in `standards/documentation.md`:
   shaped like `review.md`'s `## Review surfaces`. Fold the existing "update
   docs in the same PR" line into it.
 
-#### s2 - [exec] Point the rest of the standards at it
+#### s2 - [exec] Point the rest of the standards at it (done)
 
 - `core.md`: one bullet pointing at the s1 sections; run
   `make -C agents cursor-core-rule`.
