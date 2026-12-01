@@ -32,7 +32,7 @@ import re
 import sys
 
 TIER = r"\[(?:xdeep|deep|exec|fast)\]"
-TITLE = re.compile(TIER, re.I)
+TITLE = re.compile(TIER)  # lowercase, as plan_state.py parses tiers
 MODEL = re.compile(r"^[ \t]*Model:", re.M)
 PREFLIGHT = re.compile(r"^[ \t]*Preflight:", re.M)
 KICKOFF = re.compile(r"^[ \t]*Run in (?:unattended|gated) mode\.[ \t]*$", re.M)  # orchestrate_gate.py MODE_LINES
@@ -52,8 +52,8 @@ def decide(event):
     if not TITLE.search(title):
         missing.append("a tier tag in the title (`[fast] ...`, `1 [deep]: ...`, `2 after 1 [exec]: ...`; "
                        "tiers xdeep, deep, exec, fast)")
-    # A session started with no prompt has nothing to check; a card's prompt is its whole hand-over.
-    has_prompt = tool == "mcp__ccd_session__spawn_task" or bool(prompt)
+    # A session started with no prompt (omitted, not empty) has nothing to check; a card's prompt is its whole hand-over.
+    has_prompt = tool == "mcp__ccd_session__spawn_task" or prompt is not None
     if has_prompt and not KICKOFF.search(str(prompt or "")):
         for line, rx in (("a `Model:` line", MODEL), ("a `Preflight:` line", PREFLIGHT)):
             if not rx.search(str(prompt or "")):
