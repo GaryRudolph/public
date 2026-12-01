@@ -109,6 +109,11 @@ Per repo (default: the current directory) it prints:
 - for `.github/copilot-instructions.md`: whether it exists, whether it has
   a "Code review" heading and the `blocking:` label, and its contents
   verbatim
+- for the docs map: whether `AGENTS.md` and `CLAUDE.md` exist at the root,
+  whether `AGENTS.md` has a `## Docs` heading, each top-level directory
+  (hidden ones, `node_modules`, `vendor`, `dist`, `build`, `target`, `venv`,
+  `__pycache__`, `coverage` and `out` left out) with whether it has a
+  `README.md`, and which workflows run lychee (a comment doesn't count)
 - for each workflow in `.github/workflows/`: whether it mentions
   `pull_request`, and the lines naming `pull_request`, `types`, `draft` or
   `ready_for_review`, with line numbers (comments left out)

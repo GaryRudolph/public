@@ -383,6 +383,45 @@ else:
     print("  present: no")
 PY
 
+    # The docs map: AGENTS.md and its "## Docs" heading, the top-level
+    # directories that could take a landing README, and whether a workflow
+    # runs lychee. Inventory only: which directories a reader would open,
+    # and what the section says, are the agent's call (standards/
+    # documentation.md "Docs Map in AGENTS.md"). A top-level directory is
+    # listed unless its name starts with "." or is one of the tool and
+    # build directories named in skip below.
+    section "Docs"
+    python3 - "$root" <<'PY'
+import os, re, sys
+root = sys.argv[1]
+def has_file(name):
+    return "yes" if os.path.isfile(os.path.join(root, name)) else "no"
+print(f"  AGENTS.md at the root: {has_file('AGENTS.md')}")
+print(f"  CLAUDE.md at the root: {has_file('CLAUDE.md')}")
+agents = os.path.join(root, "AGENTS.md")
+if os.path.isfile(agents):
+    text = open(agents, encoding="utf-8", errors="replace").read()
+    has_docs = "yes" if re.search(r"^##[ \t]+Docs[ \t]*$", text, re.M) else "no"
+    print(f"  AGENTS.md has ## Docs heading: {has_docs}")
+skip = {"node_modules", "vendor", "dist", "build", "target", "venv", "__pycache__", "coverage", "out"}
+names = sorted(n for n in os.listdir(root)
+               if not n.startswith(".") and n not in skip
+               and os.path.isdir(os.path.join(root, n)))
+if not names:
+    print("  top-level directories: none")
+for name in names:
+    readme = os.path.isfile(os.path.join(root, name, "README.md"))
+    print(f"  top-level directory: {name}/ README.md: {'yes' if readme else 'no'}")
+folder = os.path.join(root, ".github", "workflows")
+files = sorted(n for n in os.listdir(folder)
+               if n.endswith((".yml", ".yaml"))
+               and os.path.isfile(os.path.join(folder, n))) if os.path.isdir(folder) else []
+runs = [n for n in files
+        if any("lychee" in l and not l.lstrip().startswith("#")
+               for l in open(os.path.join(folder, n), encoding="utf-8", errors="replace"))]
+print(f"  workflows that run lychee: {', '.join('.github/workflows/' + n for n in runs) or 'none'}")
+PY
+
     # Workflows and the lines that decide whether they run on a draft PR:
     # the trigger, its types, and any draft test. The agent reads them
     # (and the file, when it's unclear) and decides.
