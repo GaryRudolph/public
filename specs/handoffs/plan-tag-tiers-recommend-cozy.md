@@ -70,10 +70,11 @@ s1's exact definitions across cross-referenced files, so a brief would cost
 about what the edit does; s5-s6 are too small to brief. Runner-up: this
 session with subagents, s2-s4 on Sonnet high, if s1's definitions end up
 short enough to hand over verbatim.
+Chosen: this session, Opus high (2026-12-01)
 
 ### m1 - Execution recommendation
 
-#### s1 - [deep] Define the four modes and the ladder in the standard
+#### s1 - [deep] Define the four modes and the ladder in the standard (done)
 
 In plan-execution.md, add `### Execution recommendation` under §"Driver
 fit" (and its TOC entry). Modes, by name used everywhere:
@@ -122,7 +123,7 @@ that stay here, and whether any run in parallel (disjoint files). After the
 Owner picks, the driver or session appends `Chosen: <mode> (<date>)`. Tighten the "Driver fit" closing
 sentence and "When orchestrate pays off" to point here rather than restate.
 
-#### s2 - [exec] tag-tiers: write and offer the recommendation
+#### s2 - [exec] tag-tiers: write and offer the recommendation (done)
 
 `personal-plan-tag-tiers/SKILL.md`:
 - New step 5 "Recommend how to run": count prospective waves with the
@@ -140,7 +141,7 @@ sentence and "When orchestrate pays off" to point here rather than restate.
   writes it into the plan; add triggers "how should I run this plan",
   "which driver".
 
-#### s3 - [exec] model-tiers: read the recommendation, fix the description
+#### s3 - [exec] model-tiers: read the recommendation, fix the description (done)
 
 `personal-plan-model-tiers/SKILL.md`:
 - Description: the passive STOP-and-swap driver; drop the "tag xdeep /
@@ -156,7 +157,7 @@ sentence and "When orchestrate pays off" to point here rather than restate.
 - Fold the existing "Delegating to subagents" section into a pointer to
   that mode.
 
-#### s4 - [exec] orchestrate kickoff: same fit check
+#### s4 - [exec] orchestrate kickoff: same fit check (done)
 
 `personal-plan-orchestrate/kickoff.md` step 2 "Fit check": read
 `## Execution`; when it isn't orchestrate, offer the recommended mode first
@@ -165,7 +166,7 @@ and `Orchestrate anyway`, including `This session with subagents`; record
 which it lacks today. Keep the `runner=ci` exception and the "not the
 kickoff question" rule.
 
-#### s5 - [fast] core.md, Cursor rule, README
+#### s5 - [fast] core.md, Cursor rule, README (done)
 
 - core.md "Plan around model-tier stop points": `personal-plan-tag-tiers`
   "to tag and recommend how to run".
