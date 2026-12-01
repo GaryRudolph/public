@@ -6,7 +6,7 @@ Status: implemented, 2026-11-06. Part 1 of the same work (a runner's assigned br
 
 ## The problem
 
-Cards (`mcp__ccd_session__spawn_task`) take three fields: `title`, `tldr`, `prompt`. The card starts a session in the spawning session's repo, locally or in the cloud, on whatever model the app picks. So a card for work in another repo lands in the wrong primary repo, a card for an `[exec]` wave starts on Opus or a card for a `[deep]` wave on Sonnet, and order and branch have to live in titles and prompts ("Number ordered task cards").
+Cards (`mcp__ccd_session__spawn_task`) take three fields: `title`, `tldr`, `prompt`. The card starts a session in the spawning session's repo, locally or in the cloud, on the spawning session's current model (observed 2026-12-01; see Card model below). So a card for work in another repo lands in the wrong primary repo, a card for an `[exec]` wave starts on Opus or a card for a `[deep]` wave on Sonnet, and order and branch have to live in titles and prompts ("Number ordered task cards").
 
 `create_session` takes `source_url`, `source_revision`, `outcome_branch`, `model`, `effort`, `permission_mode` (no wider than the parent's), `title`, `tags`, `environment_id` and `prompt`, and starts at once. It exists only in Claude Code cloud sessions. The parent hears back only when a child's turn fails; otherwise it checks with `get_session` and `list_events`.
 
@@ -27,7 +27,11 @@ One throwaway session, 2026-11-06 (historical: its no-effort result is supersede
 | `source_revision` that isn't on the remote yet | The session fails at start (`ref_not_found`, not recoverable). Push before you start a child from your branch. |
 | Can the runner delete the branch afterwards? | Not tried; part 1's evidence says no. The Owner deleted it. |
 
-Still unverified: which model a card's session gets (the spawner's or the app default); whether a child with no `source_revision` starts on its `outcome_branch`; branch and PR behavior for a repo added with `add_repo` rather than `source_url`.
+Still unverified: whether a child with no `source_revision` starts on its `outcome_branch`; branch and PR behavior for a repo added with `add_repo` rather than `source_url`.
+
+## Card model
+
+A card's session starts on the spawner's current model, not the app default. On 2026-12-01 a Fable 5.2 session in lolay/nowline queued two ad-hoc cards, neither tiered nor carrying the header. Both child records show `configured_model` `claude-fable-5-2` and `user_switched_model` `claude-sonnet-5-5`: they started on Fable, and the Owner switched them by hand. So a card lands right only when its tier's model is the one the spawner runs, and a card queued from a Fable session (Fable is no tier's primary) never does: until someone switches it, it bills usage credits. The tier tag and the header's `Model:` line are what let the Owner or the child's preflight catch that, so the plugin's `card_guard.py` hook refuses a card or `create_session` without them.
 
 ## Branching
 

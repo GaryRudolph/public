@@ -91,7 +91,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `mcp__claude-code-remote__create_session`: start it on the task branch.
   `source_url` is the plan's repo (`https://github.com/<owner>/<repo>`),
   `source_revision` and `outcome_branch` are both the task branch, `title`
-  is `Orchestrate <plan name>`, and `prompt` is the Kickoff prompt
+  is `[deep] Orchestrate <plan name>`, and `prompt` is the Kickoff prompt
   verbatim. `outcome_branch` makes the harness assign the task branch
   instead of a fresh `claude/…` one, so the run stays on one branch and
   path (b) has nothing to move. Push the task branch first: a
@@ -107,7 +107,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `SKILL.md`, and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
-  `Orchestrate <plan name>`, `tldr` one line naming the waves and the
+  `[deep] Orchestrate <plan name>`, `tldr` one line naming the waves and the
   mode, and `prompt` the Kickoff prompt verbatim, so the new session's
   first message is a paste the hook accepts. The tool's own description
   says not to use it for parts of your own task; the Owner asked for this one.

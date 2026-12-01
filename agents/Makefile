@@ -278,7 +278,7 @@ TEST_ENV = \
     LEGACY_JETBRAINS_GLOB="$(LEGACY_JETBRAINS_GLOB)"
 
 .PHONY: help install uninstall dry-run status doctor test test-blocks test-extensions test-hooks test-allowlists \
-        test-secrets test-release test-repo-baseline test-ship-pr test-codebase-review test-media-preview test-orchestrate test-origin test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
+        test-secrets test-release test-repo-baseline test-ship-pr test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
         install-blocks uninstall-blocks dry-run-blocks status-blocks \
         install-extensions uninstall-extensions dry-run-extensions status-extensions \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
@@ -480,7 +480,7 @@ doctor:
 # test
 # ---------------------------------------------------------------------------
 
-test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-ship-pr test-codebase-review test-media-preview test-origin test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
+test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-ship-pr test-codebase-review test-media-preview test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
 test-org:
@@ -537,6 +537,10 @@ test-codebase-review:
 # origin.py: host classes, masking, and read() against fixture URLs and repos.
 test-origin:
 	@bash "$(PLUGINS_DIR)/personal/tests/test-origin.sh"
+
+# card_guard.py: a queued card or started session carries a tier tag and a model header.
+test-card-guard:
+	@bash "$(PLUGINS_DIR)/personal/tests/test-card-guard.sh"
 
 # This repo's own doctor: triage.yaml's floors, the doctor target, and the session doctor picking it.
 test-doctor:
