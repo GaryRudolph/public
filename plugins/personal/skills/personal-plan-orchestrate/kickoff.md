@@ -77,8 +77,9 @@ records `runner=none` and proposes gated.
    it at all before going on, as a choice dialog where the harness has
    one, else in text: name the waves, step count and tiers and the rule
    that matched, with the recommended mode first, marked `(Recommended)`,
-   then `Orchestrate anyway`, then the other modes that apply (`This
-   session`, `This session with subagents`, `personal-plan-model-tiers`),
+   then `Orchestrate anyway`, then each other mode that applies, never
+   repeating the recommended one (`This session`, `This session with
+   subagents`, `personal-plan-model-tiers`),
    each option's description naming its model and effort. For a
    one-session-sized plan (§"Driver fit", "When orchestrate pays off": a
    single-repo feature with a written spec one engineer could do in a

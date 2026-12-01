@@ -169,7 +169,8 @@ After tagging, print a short summary so the Owner can size the work:
 - **The Owner invoked it directly:** ask which mode to run, as a choice
   dialog where the harness has one, else in text: the recommended mode
   first, marked `(Recommended)`, each option's description naming its
-  model and effort, then the other modes that apply (leave out a driver
+  model and effort, then each other mode that applies, never repeating
+  the recommended one (leave out a driver
   the harness can't run). Append `Chosen: <mode>, <model> (<date>)` to
   `## Execution` on the answer, with that mode's own model and, for
   subagents picked against the recommendation, its per-step lines

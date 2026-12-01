@@ -133,9 +133,10 @@ this skill, or a recommendation of it, skips this. Otherwise ask before
 writing anything else, as a choice dialog where the harness has one, else
 in text: name the waves, step count and tiers and the rule that matched,
 with the recommended mode first, marked `(Recommended)`, then
-`STOP-and-swap anyway`, then the other session mode where it applies
-(`This session` or `This session with subagents`), each option's
-description naming its model and effort. Append `Chosen: <mode>, <model>
+`STOP-and-swap anyway`, then each other mode that applies, never
+repeating the recommended one (`This session`, `This session with
+subagents`, and `personal-plan-orchestrate` on a harness it drives), each
+option's description naming its model and effort. Append `Chosen: <mode>, <model>
 (<date>)` to `## Execution` on the answer, with that mode's own model and,
 for subagents picked against the recommendation, its per-step lines
 (standard §"Execution recommendation").
@@ -147,8 +148,8 @@ for subagents picked against the recommendation, its per-step lines
   direction (standard §"Driver fit"), and wait for the Owner's go. This
   skill ends there.
 - **`STOP-and-swap anyway`:** go on to step 4.
-- **`personal-plan-orchestrate`** (when recommended): run that skill on
-  this plan; this one ends.
+- **`personal-plan-orchestrate`:** run that skill on this plan; this one
+  ends.
 
 Any other answer, or none, re-asks.
 
