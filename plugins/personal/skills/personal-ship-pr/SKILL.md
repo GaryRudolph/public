@@ -293,8 +293,10 @@ don't ping: those tools list them, and a parent that starts them (such as
   (`; children open: <id> <title>`) while any are open, so the list
   survives a compaction. If the list is lost anyway, rebuild it: call
   `get_session` on each of the Owner's unarchived sessions created after
-  this one (`list_sessions`) and keep those whose current parent (as
-  above) is this session.
+  this one and keep those whose current parent (as above) is this
+  session. List them with plain `list_sessions` (`mine: true`), which
+  returns every session, card-started ones included; `children: true`
+  is the filter that leaves them out.
 - **Parent: re-check.** On a child's ping, on any other wake, and when
   the Owner says `recheck`, call `get_session` on each child still open,
   and on those listed by `create_session` or `start_session`. One is
