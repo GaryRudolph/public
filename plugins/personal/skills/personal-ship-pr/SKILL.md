@@ -12,6 +12,8 @@ description: >-
   message, not "make it so that ..."), "get this ready to merge", the work
   on a task branch is done, a PR was just opened (the
   plugin's hook says so), and a personal-plan-orchestrate run completes.
+  "Fix the conflict" or "resolve conflicts" on an open PR enters at
+  "Keeping up with the base", not step 1.
 ---
 
 # personal-ship-pr
@@ -32,6 +34,12 @@ core.md's "Pause after each step" and "Wait for approval": don't stop
 between its steps to ask or to show progress. It stops only at an exit
 below, or when the Owner said "draft only" or "hold" for this PR. None of
 it is a "merge it": the Owner merges.
+
+When the Owner asks to fix a conflict on an open PR ("fix the conflict",
+"resolve conflicts"), whether this session drove it or not, go straight to
+"Keeping up with the base": merge, tier the resolution, push, report. Don't
+restart at step 1 or rerun steps 2 to 4 for it. If the loop was mid-round,
+pick it up where it was.
 
 ## 1. Open the draft
 
@@ -125,9 +133,12 @@ open.
 Check:
 
 - The required checks are green on the head commit.
-- Copilot's latest review covers the head commit, or the report says
-  why not (it never posted, or the round cap was hit), and no other
-  requested review is pending.
+- Copilot's latest review covers the head commit, or the head's only
+  change since it is a base merge or a `[skip]` or `[check]` resolution,
+  or the report says why not (it never posted, or the round cap was hit),
+  and no other requested review is pending (one requested only by a base
+  merge or a `[skip]` or `[check]` resolution push doesn't count: triage
+  it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
 - Nothing waits on the Owner, or the report names what does.
 - No `specs/handoffs/` plan, session handoff, walk file or review draft
@@ -138,10 +149,11 @@ If the branch is behind and the repo requires it to be up to date, update
 it (`update_pull_request_branch`) as the last push, then `git pull
 --ff-only` so the checkout has GitHub's merge commit before any later
 commit. Wait for CI, and don't request another Copilot review for it. A
-conflict goes through "Keeping up with the base". If a ruleset requests a
-review on that push, wait for it and triage it as one more round;
-otherwise a head whose only change since Copilot's last review is that
-base merge counts as reviewed.
+conflict goes through "Keeping up with the base". A head whose only change
+since Copilot's last review is that base merge, or a `[skip]` or `[check]`
+resolution, counts as reviewed: if a ruleset requests a review on that
+push, don't hold the report for it, and triage it as one more round only
+if it posts findings before the Owner merges.
 
 Then report: the PR link, the tier, CI status, the tally (`/code-review: 2
 fixed. Copilot: 3 fixed, 1 declined (why), 1 deferred (card)`, or
@@ -162,10 +174,9 @@ or a review, and before every push.
 
 - `dirty` (it conflicts): `git fetch origin <base>`, then `git merge
   origin/<base>`, not a rebase, now that the PR is open: a rebase would
-  orphan the review threads and the commit Copilot reviewed. Resolve,
-  rerun the repo's checks, and push it with this round's fixes, or alone.
-  A merge that needed resolving is a fix push: Copilot reviews it next
-  round.
+  orphan the review threads and the commit Copilot reviewed. Resolve, tier
+  the resolution (below), rerun the repo's checks, and push it with this
+  round's fixes, or alone.
 - `behind` (GitHub reports it only where the repo requires an
   up-to-date branch): during the loop, leave it for step 5, which updates
   it once. While parked, update it (`update_pull_request_branch`), then
@@ -174,10 +185,45 @@ or a review, and before every push.
 - Anything else (`clean`, `unstable`, `blocked`): GitHub can merge it, so
   leave it alone.
 
-Resolve a conflict yourself when both sides' intent is clear (two
-additions to a list, an import, a rename the other PR did). When the
-resolution has to pick one behavior over another, or lands in a `[study]`
-area, that's an exit: say which files and what each side wanted.
+**Tier the resolution.** Most conflicts are a hot file both sides touched
+(a pointer, a registry, a list), and the resolution is the only new thing
+to review. Read just that, before committing anything on top of the
+merge: `git show --remerge-diff <merge commit>` (git 2.36 or later) shows
+what the resolution changed against git's own conflicted merge, without
+the base's changes. Tag it with review.md's tiers, taking `[study]` areas
+from the PR's guide; a PR with no guide treats every source file as at
+least `[check]`:
+
+- `[skip]`: every conflicted hunk keeps both sides' intent without new
+  lines: both sides' lines kept (entries both added to a list, a
+  translation file, a registry), one side's lines where they already
+  contain the other's change (an import both added, a value both set
+  alike), or a generated file regenerated with the repo's tooling (git.md:
+  never merged by hand) where the result holds only both sides' entries.
+  A regeneration that moves anything else (a lockfile resolving a newer
+  transitive version) is `[check]`.
+- `[check]`: the resolution writes lines of its own to combine both sides
+  (two edits to the same call, a rename the other PR did applied to this
+  PR's new code), outside any `[study]` area in the PR's guide.
+- `[study]`: it drops a change one side made, picks one behavior over the
+  other, or lands in a `[study]` area. That's an exit: say which files and
+  what each side wanted.
+
+A `[skip]` or `[check]` resolution buys no Copilot round and no new
+`/code-review`, and doesn't count against the round cap: don't request a
+review for it, and if one arrives anyway, don't hold the report for it.
+Pushed with a round's fixes, the round happens for the fixes, as usual.
+Required checks still gate the merge, so wait for CI and fix what the
+merge broke (a clean textual merge can still break the build).
+
+Then report, unless the loop is mid-round and carries on: the files, how
+each was resolved, the tier, and a recommendation. `[skip]`: merge once
+the required checks are green, with no review round; offer GitHub's
+auto-merge so it lands on green without the Owner coming back (turning it
+on is the Owner's "merge it"). `[check]`: the same, with the remerge-diff
+hunks pasted in a fenced block so the Owner can read them on a phone. For
+example: `Fixed the conflict in i18n/en.json: kept both sides' new keys.
+Resolution [skip]. Merge once CI is green; no Copilot round needed.`
 
 **Parked.** After step 5, watch until the PR merges or closes, so a
 conflict from a later merge gets fixed before the Owner finds it:
