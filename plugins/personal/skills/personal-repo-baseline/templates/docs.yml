@@ -1,0 +1,34 @@
+# Docs: checks that every relative link and heading anchor in the repo's
+# Markdown resolves, so a moved or renamed file breaks the PR that moved it.
+#
+# Offline on purpose: lychee looks only at links that point inside the repo
+# (files and #anchors) and never fetches a URL, so the check can't flake on
+# someone else's server. External links are out of scope.
+name: Docs
+
+# merge_group: a required check that never reports stalls a merge queue the
+# day one is turned on (standards/git.md "Hot files"). No draft skip: CI runs
+# on draft PRs (standards/git.md "CI on draft PRs").
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # --include-fragments also checks #anchors in local Markdown (verified
+      # offline with lychee 0.24.2). Hidden directories and anything
+      # .gitignore'd are skipped by lychee's defaults.
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --no-progress --include-fragments './**/*.md'
+          fail: true
