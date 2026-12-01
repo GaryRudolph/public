@@ -229,6 +229,19 @@ answers the Owner. A wake that changes nothing (an event for an older
 commit, your own reply echoing back) gets one short sentence and no
 status line, so the line keeps standing out.
 
+Where the session can be renamed, the title and the line change
+together: every status line comes with a retitle to the same emoji in the
+same turn, never the line alone (a session that writes ⏳ while its title
+still says ❓ tells the Owner it needs them when it doesn't).
+
+A turn that starts work (the Owner's answer to a ❓ or 🛑, a follow-up
+ask, a PR event that needs a fix, a resumed step) in a session titled
+anything but 🔄 retitles it 🔄 first, before any other work (the
+`get_session` that finds its own id may come first), and
+replaces the old subject with the new work's: a title that says "merged"
+while the session drives the next PR misleads the Owner until the turn
+ends.
+
 | Emoji | Line | When |
 | --- | --- | --- |
 | 🔄 | 🔄 **Working:** \<what\> | Mid-loop: reviewing, fixing, pushing |
@@ -237,14 +250,72 @@ status line, so the line keeps standing out.
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
-| 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed, something else is still open here |
+| 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed, something else is still open here, such as child sessions (`2 child sessions open: <titles>`) |
 
 Done and archivable means all of these: the PR merged or closed; no
 watch or check-in is left running for it; the tree is clean and nothing
-is unpushed; no question to the Owner is pending; and every follow-up is
-queued as a card or written into the PR, not held only in this session.
+is unpushed; no question to the Owner is pending; every follow-up is
+queued as a card or written into the PR, not held only in this session;
+and no child session is still open. Archiving a parent orphans its
+children, so the Owner archives bottom-up. A card nobody has started is
+not a child yet.
 To stop a merge-ready session's parking, say stop before archiving it:
 on the web a check-in already scheduled still fires after an archive.
+
+### Child sessions
+
+A session started from a card this session queued is its child, but no
+list tool returns it: `list_sessions` with `children: true` and the
+desktop's `list_sessions` cover only `create_session` and `start_session`
+children. So card-started children announce themselves, and the parent
+keeps the list. Children made with `create_session` or `start_session`
+don't ping: those tools list them, and a parent that starts them (such as
+`personal-plan-orchestrate`) already checks on them its own way.
+
+- **Child: find the parent.** `get_session` with no id returns
+  `client_metadata`. The current parent is `displayParentSessionId` when
+  that key is present (empty means detached: no parent), else
+  `suggestedFromSessionId`; with neither key, the session isn't a card's
+  child and doesn't ping. Read it fresh before each ping; a detached
+  child pings no one, and neither does a child whose parent
+  `get_session` shows archived: archiving the parent already left the
+  child on its own, so there's nothing left to orphan, and the ping would
+  only wake a session the Owner put away.
+- **Child: ping.** `send_message` to the parent, one line, at three
+  moments: on starting (`child <id> started`), on reaching 🏁
+  (`child <id> done`, after the retitle), and on leaving 🏁 for new work
+  (`child <id> resumed`).
+- **Parent: keep the list.** A `started` or `resumed` ping marks the
+  child open; a `done` ping marks it closed, whatever its title says yet
+  (a local child has no title prefix to read). Keep the list in the plan
+  or handoff where the session has one; otherwise every status line,
+  whatever its state, ends with the open children by id and title
+  (`; children open: <id> <title>`) while any are open, so the list
+  survives a compaction. If the list is lost anyway, rebuild it: call
+  `get_session` on each of the Owner's unarchived sessions created after
+  this one and keep those whose current parent (as above) is this
+  session. List them with plain `list_sessions` (`mine: true`), which
+  returns every session, card-started ones included; `children: true`
+  is the filter that leaves them out.
+- **Parent: re-check.** On a child's ping, on any other wake, and when
+  the Owner says `recheck`, call `get_session` on each child still open,
+  and on those listed by `create_session` or `start_session`. One is
+  closed when a `done` ping came after its last `started` or `resumed`,
+  or it's archived, its title starts with 🏁, or its current parent (as
+  above) is no longer this session, which is how a detach in the sidebar
+  shows up. The result changes the state only when this session's own
+  work is otherwise done: any still open, a 📌 line naming them; none, 🏁. While
+  it's still working or waiting, a ping leaves its state alone and only
+  updates the line's `children open` tail.
+
+The child names and the `children open` tail belong to the status line in
+chat, never the title: the title takes only the state's emoji in front of
+the session's own subject (`📌 Ship #122: ...`), so the sidebar still says
+what the session is about.
+
+Never poll for this: no check-in or watch exists only to re-check
+children. A detach wakes no one, so when the Owner detaches the last open
+child, the parent stays 📌 until it's nudged with `recheck`.
 
 ## Exits
 
