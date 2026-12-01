@@ -133,9 +133,10 @@ open.
 Check:
 
 - The required checks are green on the head commit.
-- Copilot's latest review covers the head commit, or the report says
-  why not (it never posted, or the round cap was hit), and no other
-  requested review is pending.
+- Copilot's latest review covers the head commit, or the head's only
+  change since it is a base merge or a `[skip]` or `[check]` resolution,
+  or the report says why not (it never posted, or the round cap was hit),
+  and no other requested review is pending.
 - Every thread has a reply, and every body-only finding a tally line.
 - Nothing waits on the Owner, or the report names what does.
 - No `specs/handoffs/` plan, session handoff, walk file or review draft
@@ -184,17 +185,21 @@ or a review, and before every push.
 
 **Tier the resolution.** Most conflicts are a hot file both sides touched
 (a pointer, a registry, a list), and the resolution is the only new thing
-to review. Read just that: `git show --remerge-diff HEAD` on the merge
-commit (git 2.36 or later; `git show --cc HEAD` before that) shows what
-the resolution changed against git's own conflicted merge, without the
-base's changes. Tag it with review.md's tiers:
+to review. Read just that, before committing anything on top of the
+merge: `git show --remerge-diff <merge commit>` (git 2.36 or later) shows
+what the resolution changed against git's own conflicted merge, without
+the base's changes. Tag it with review.md's tiers, taking `[study]` areas
+from the PR's guide; a PR with no guide treats every source file as at
+least `[check]`:
 
 - `[skip]`: every conflicted hunk keeps both sides' intent without new
   lines: both sides' lines kept (entries both added to a list, a
   translation file, a registry), one side's lines where they already
   contain the other's change (an import both added, a value both set
   alike), or a generated file regenerated with the repo's tooling (git.md:
-  never merged by hand).
+  never merged by hand) where the result holds only both sides' entries.
+  A regeneration that moves anything else (a lockfile resolving a newer
+  transitive version) is `[check]`.
 - `[check]`: the resolution writes lines of its own to combine both sides
   (two edits to the same call, a rename the other PR did applied to this
   PR's new code), outside any `[study]` area in the PR's guide.
