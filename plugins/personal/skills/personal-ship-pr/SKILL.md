@@ -278,8 +278,9 @@ don't ping: those tools list them, and a parent that starts them (such as
   `suggestedFromSessionId`; with neither key, the session isn't a card's
   child and doesn't ping. Read it fresh before each ping; a detached
   child pings no one, and neither does a child whose parent
-  `get_session` shows archived (it would wake a session the Owner
-  already put away).
+  `get_session` shows archived: archiving the parent already left the
+  child on its own, so there's nothing left to orphan, and the ping would
+  only wake a session the Owner put away.
 - **Child: ping.** `send_message` to the parent, one line, at three
   moments: on starting (`child <id> started`), on reaching 🏁
   (`child <id> done`, after the retitle), and on leaving 🏁 for new work
@@ -287,8 +288,13 @@ don't ping: those tools list them, and a parent that starts them (such as
 - **Parent: keep the list.** A `started` or `resumed` ping marks the
   child open; a `done` ping marks it closed, whatever its title says yet
   (a local child has no title prefix to read). Keep the list in the plan
-  or handoff where the session has one; otherwise the 📌 line names each
-  open child by id and title, so the list survives a compaction.
+  or handoff where the session has one; otherwise every status line,
+  whatever its state, ends with the open children by id and title
+  (`; children open: <id> <title>`) while any are open, so the list
+  survives a compaction. If the list is lost anyway, rebuild it: call
+  `get_session` on each of the Owner's unarchived sessions created after
+  this one (`list_sessions`) and keep those whose current parent (as
+  above) is this session.
 - **Parent: re-check.** On a child's ping, on any other wake, and when
   the Owner says `recheck`, call `get_session` on each child still open,
   and on those listed by `create_session` or `start_session`. One is
