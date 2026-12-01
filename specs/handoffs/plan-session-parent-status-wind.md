@@ -89,5 +89,14 @@ re-check calls `get_session` on each: archived, or title starting 🏁,
 counts as clear. Children from `create_session` / `start_session` are also
 listed directly.
 
-Open: does a UI detach clear `suggestedFromSessionId` on the child? If so,
-a `recheck` nudge can spot detached children without being told which.
+Detach (UI, tested 2026-12-01): the child's `client_metadata` gains
+`detachedFromParentAt` (timestamp) and `displayParentSessionId: ""`;
+`suggestedFromSessionId` is unchanged. So a plain `recheck` spots detached
+children on its own.
+
+A child's current parent: `displayParentSessionId` when the key is
+present (empty means none), else `suggestedFromSessionId`. The child reads
+this before each ping; the parent drops any known child whose current
+parent isn't itself.
+
+s1 done. Next: s2.
