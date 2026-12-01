@@ -174,7 +174,7 @@ kickoff question" rule.
   carries the vibrant-sagan "Queue sessions" change too).
 - `plugins/README.md` skills table row for tag-tiers.
 
-#### s6 - [fast] Validate
+#### s6 - [fast] Validate (done)
 
 `make -C agents validate test`; fix anything it flags.
 
