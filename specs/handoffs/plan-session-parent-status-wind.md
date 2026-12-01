@@ -99,4 +99,4 @@ present (empty means none), else `suggestedFromSessionId`. The child reads
 this before each ping; the parent drops any known child whose current
 parent isn't itself.
 
-s1 done. Next: s2.
+s1 done. s2 and s3 done: core.md, personal-ship-pr Status, Cursor rule regenerated, validate and test green.
