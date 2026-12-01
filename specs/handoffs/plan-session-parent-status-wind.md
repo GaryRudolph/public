@@ -67,14 +67,27 @@ drops to 📌), detach-only case documented.
 
 ## Status
 
-s1 in progress. Findings so far (2026-12-01):
+s1 done except the detach check (2026-12-01). Probe: a card started from
+this session.
 
-- CCR `list_sessions` rows carry no `parent_session_id`, even for the
-  card-started Nowline children nested in the sidebar.
-- CCR `get_session` (self) returns `lineage: {depth, limit}`; a child
-  should show depth 1. Unconfirmed whether it names the parent.
-- Desktop `ccd_session_mgmt` tools: `list_sessions` lists sessions this
-  session started with `start_session`; `detach_session` moves one to top
-  level; `get_session` self shows no parent field.
-- Open: do `spawn_task` cards count as started children, and can a child
-  find its parent id to ping it. Probe: a throwaway card from this session.
+- A card-started child is not a child to any list tool: CCR
+  `list_sessions children: true` and desktop `ccd_session_mgmt
+  list_sessions` both cover only `create_session` / `start_session`
+  children, and neither returned the probe. Its CCR `lineage.depth` is 0.
+- The child does know its parent: CCR `get_session` (no id) returns
+  `client_metadata.suggestedFromSessionId` = the session that queued the
+  card. The parent can read the same field with `get_session <child>`.
+- Child-to-parent `send_message` works and wakes the parent (arrived in
+  about a second).
+- Rows from `list_sessions` carry no `client_metadata`, so a parent can't
+  find its children by scanning; it only learns them from pings.
+
+Design change from s1: the child pings at start too (`child <id>
+started`), and the parent keeps the list of child ids it has heard from
+(in its plan or handoff where it has one, else the conversation). Its
+re-check calls `get_session` on each: archived, or title starting 🏁,
+counts as clear. Children from `create_session` / `start_session` are also
+listed directly.
+
+Open: does a UI detach clear `suggestedFromSessionId` on the child? If so,
+a `recheck` nudge can spot detached children without being told which.
