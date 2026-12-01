@@ -8,7 +8,7 @@ function fish_prompt --description 'Three-line prompt: spacer, [time user@host:p
     string repeat -n $w ' '
     set_color normal
 
-    # --- Line 2: [HH:MM:SS user@host:pwd]  (mirrors zsh PS1) -----------------
+    # --- Line 2: [HH:MM:SS user@host:pwd⎇branch?]  (zsh PS1 has no branch) ---
     printf '[%s ' (date +%H:%M:%S)
     set_color blue
     printf '%s' $USER
