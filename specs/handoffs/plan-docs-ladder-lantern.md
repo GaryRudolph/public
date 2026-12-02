@@ -184,7 +184,7 @@ Move the agent handoff block out of `dotfiles/opencode/README.md` and fix its
 `setup/mac.md` link; fix `macos-launchers/README.md`'s placeholder profiles
 and missing handoff reference; delete `.cursor/skills/optimize-docs/`.
 
-#### s7 - [exec] Add the Docs section to the root AGENTS.md
+#### s7 - [exec] Add the Docs section to the root AGENTS.md (done)
 
 This repo's ladder map and triggers per m1.s1: add, rename or remove a skill
 -> its L2 section and L1 row; change a skill's description or behavior ->
