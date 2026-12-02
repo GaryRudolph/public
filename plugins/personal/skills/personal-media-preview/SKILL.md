@@ -52,7 +52,7 @@ A source longer than the cap is sped up or cut, never squeezed to a lower
 resolution. The script speeds it up to fit, so a 30-second turntable becomes
 a 10-second clip at 3×; a shorter one keeps its length. When one span matters
 more than the whole (the two seconds where a mesh tears), cut that span out
-first (`ffmpeg -ss <start> -t <seconds> -i src.mp4 -c copy span.mp4`) and
+first (`ffmpeg -ss <start> -t <seconds> -i src.mp4 span.mp4`, re-encoded so the cut lands on the frame rather than the nearest keyframe) and
 preview the cut. If
 the encode is one pass: constant quality with a bitrate ceiling worked out from
 the size cap, so even a hard source fits the first time (a rare overshoot gets
