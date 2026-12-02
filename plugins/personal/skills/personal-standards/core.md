@@ -104,7 +104,8 @@ Load these only when the current task is relevant to the standard's topic:
 - `~/Projects/personal/public/standards/makefile.md` — Makefile target vocabulary, self-documenting help, workspace/polyrepo delegation, danger guards
 - `~/Projects/personal/public/standards/media.md` — phone-sized previews of renders, video, stills and 3D; caps, formats, where each goes
 - `~/Projects/personal/public/standards/security.md` — auth, authorization, cookies, encryption, explicit CLI identity, input validation, checklists
-- `~/Projects/personal/public/standards/gcp.md` — GCP/Firebase: IAP, Terraform access groups, Identity Platform, emulator guard
+- `~/Projects/personal/public/standards/gcp.md` — GCP/Firebase: IAP, Terraform access groups, Identity Platform, emulator guard, organization foundation
+- `~/Projects/personal/public/standards/infrastructure.md` — an organization's infrastructure repo: layout, state, CI identities and triggers, the one grant by hand, GitHub organization defaults, adding a product, stack or provider, starting a new organization
 
 ### Language-Specific Standards
 

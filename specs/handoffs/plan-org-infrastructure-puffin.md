@@ -1,6 +1,6 @@
 # Plan: an organization infrastructure standard
 
-Status: s1, s1b and s2 done 2026-12-02; STOP for the Owner's read, then s3. The lolay/infrastructure card waits on this PR (queue `org-infra-puffin`).
+Status: m1 done 2026-12-02 (s1 to s4); draft PR next. The lolay/infrastructure card waits on this PR (queue `org-infra-puffin`).
 
 ## Context
 
@@ -149,7 +149,7 @@ trust level; the member-domain override; Project Mover as an expiring grant. Con
 
 STOP: the Owner reads s1 and s2 before the ladder changes.
 
-#### s3 - The ladder `[exec]`
+#### s3 - The ladder `[exec]` (done)
 
 - `standards/README.md`: an "Infrastructure" entry under Core standards, with one or two rules a
   reader wouldn't guess (one grant by hand; products are folders, not organizations).
@@ -160,7 +160,7 @@ STOP: the Owner reads s1 and s2 before the ladder changes.
 - `plugins/README.md` "What the standards get right": one bullet if it earns its place, else none.
 - `AGENTS.md` docs map: no new row needed; "add a standards file" already covers it.
 
-#### s4 - Verify `[exec]`
+#### s4 - Verify `[exec]` (done)
 
 `make -C agents validate test`; `lychee --offline` on the changed files if the baseline has it.
 

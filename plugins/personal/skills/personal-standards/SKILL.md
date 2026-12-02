@@ -55,7 +55,8 @@ this skill's directory instead; the files are identical.
 | Branches, commits, PRs, AI attribution | `standards/git.md`, and the `personal-repo-baseline` skill for a repo's `.claude/settings.json` attribution and GitHub merge settings |
 | Versions, releases | `standards/versioning.md`, and the `personal-release` skill for cutting releases and hotfixes |
 | Auth, authorization, cookies, crypto, erasure, input validation, CLI account flags | `standards/security.md` |
-| GCP, Firebase, IAP, Terraform access groups, Identity Platform, Cloud KMS, Cloud Logging sinks | `standards/gcp.md` |
+| GCP, Firebase, IAP, Terraform access groups, Identity Platform, Cloud KMS, Cloud Logging sinks, organization foundation | `standards/gcp.md` |
+| An organization's infrastructure repo: stacks, state, CI identities, bootstrap, GitHub organization settings, adding a product or provider, a new organization | `standards/infrastructure.md`, then the repo's own `AGENTS.md` and how-to |
 | Secrets (single repo and estate) and their Makefiles | `standards/secrets/README.md`, and the `personal-secrets` skill for procedures |
 | Makefiles | `standards/makefile.md` |
 | Showing renders, video, stills or 3D in chat or an artifact | `standards/media.md`, and the `personal-media-preview` skill to make the previews |
