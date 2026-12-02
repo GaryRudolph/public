@@ -547,6 +547,7 @@ Example-Request-Id: 5b0e64a4-6b39-4f5e-9a51-31c5f3a4d0f7
 - **Same key, different request** — `422`, problem `type` `…/problems/idempotency-key-reused`
 - **Order** — authorization on the collection or the resource runs first, then the key lookup, so a caller who has lost access gets `404` or `403`, never a replay ([Hidden Resources](#hidden-resources))
 - **Failures aren't recorded** — a request that fails rolls back with its record, so a retry runs it again
+- **External effects** — the record only protects what commits in its transaction. A method whose effect leaves the store (`:charge` calling a payment provider, `:send` calling a mail API) passes a key derived from the caller and its `Idempotency-Key` to that provider as the provider's own idempotency key, as [event handlers](#event-and-job-handlers) do, so a retry after a crash between the call and the commit doesn't repeat the effect
 - **Kept 24 hours** — then purged (a TTL policy, or a purge job). Lookups don't check the age, so a key still present during the purge lag replays
 - **A duplicate in flight** — there's no pending marker and no `409`. The record is written in the request's transaction, so the store holds a concurrent duplicate until the first commits: PostgreSQL's unique index makes the second insert wait, and Firestore's transaction makes it wait or retries it. It then reads the record and gets the `303`. The draft's `409` is for servers that mark a key pending before the work; work too long for one transaction is [async](#async-work) instead
 - **CORS** — a browser client needs `Idempotency-Key` in `Access-Control-Allow-Headers`, and `Location` in `Access-Control-Expose-Headers` to read it after a `201` ([Custom Headers](#custom-headers))
@@ -569,15 +570,15 @@ Work that outlasts a request (an import, an export, a call to a slow upstream) a
 |---|---|
 | `POST /api/v1/books:import` | `202`, `Location: /api/v1/operations/{id}`, `Retry-After`, the operation in the body |
 | `GET /api/v1/operations/{id}`, `RUNNING` | `200`, the operation, `Retry-After` |
-| `GET …`, `SUCCEEDED` with a result resource | `303 See Other`, `Location` of the result |
+| `GET …`, `SUCCEEDED` with a result resource | `303 See Other`, `Location` from `result` |
 | `GET …`, `SUCCEEDED` with no result resource | `200`, the operation |
 | `GET …`, `FAILED` | `200`, the operation with `error` |
 
-- **Fields** — `id`, `state`, `createdAt`, `updatedAt`, and `error` when `FAILED`
+- **Fields** — `id`, `state`, `createdAt`, `updatedAt`; `result`, the path of the result resource, when `SUCCEEDED` produced one; and `error` when `FAILED`. All are `readOnly`
 - **`state` is an enum** — `RUNNING`, `SUCCEEDED` or `FAILED`, by the [Resource State](#resource-state) rules, so a later `CANCELLED` is a new value. AIP-151 uses a `done` boolean
 - **`error` is a problem** — an RFC 9457 object ([Error Responses](#error-responses-rfc-9457)), where AIP-151 uses `google.rpc.Status`. An error that stops the work before it starts is an ordinary problem response, not a `202`
 - **One flat collection** — `/api/v1/operations/{id}` for every kind of work, visible only to the caller that started it; anyone else gets `404` ([Hidden Resources](#hidden-resources))
-- **No copy of the result** — a finished operation points at its result; it never holds one
+- **No copy of the result** — a finished operation points at its result through `result`; it never holds one
 - **A deadline** — set server-side when the operation starts, from the kind of work. A `RUNNING` operation past it is set `FAILED` with problem `type` `…/problems/operation-deadline-exceeded`, by the same sweep that purges. A worker ends an operation only with a conditional write from `RUNNING`, so one that finishes after its deadline doesn't overwrite the `FAILED`
 - **Kept 30 days after it ends** — AIP-151's suggestion, then purged, so a later `GET` is `404`. A `RUNNING` operation is never purged; the deadline ends it first
 - **With a key** — an `Idempotency-Key` on an async request records the operation's path, so a replay is `303` to the operation, running or not, and the client polls it as usual
