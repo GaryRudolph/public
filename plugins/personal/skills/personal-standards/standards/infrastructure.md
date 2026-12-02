@@ -139,6 +139,15 @@ The repo's `AGENTS.md` must:
 
 The repo's how-to has the steps. Each kind must end with:
 
+- **A new product**: the other kinds below, in this order, each released (or, for a by-hand root, applied) before the next starts:
+  1. The owner: its folder with `dev`, `prod` and `infra` inside.
+  2. `stacks/<product>/<cloud>/bootstrap`, applied by hand: the folders' policies, the `infra` project, and the product's own state and CI identities if it has a repo of its own.
+  3. A `tag` stack for its `dev` and `prod` projects.
+  4. A `tag` DNS stack for its zones.
+  5. Its workload repo's deploy identities, with that repo's committed CI values.
+  6. Its GitHub repos, in the organization's repos stack.
+
+  The how-to lists these steps in order, marks which are the Owner's by hand, and links each kind's section rather than repeating it.
 - **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in the organization's by-hand root; the guard's scope for it; its rows in `OWNERS.yml`; the state fences cover its prefixes for the triggers it uses.
 - **A new stack**: at `stacks/<owner>/<provider>/<name>`, backend prefix equal to the path; a `stacks.tsv` row with its trigger; an `OWNERS.yml` row; the fence lets that trigger's identity write the prefix; a guard arm with its types and scope; the repo's provider constraints; a landing README.
 - **A new project**: in its owner's environment folder, created by a `tag` stack (or the owner's by-hand root, for its `infra` project); production or dev billing; its APIs enabled in the quota project too; the plan identity's read roles; deletion protection; and, for a workload, its deploy identities pinned to the workload repo, with the workload repo's committed CI values.
@@ -156,6 +165,6 @@ In order, each step pointing at the section above that shapes it:
 6. **The organization's by-hand root**: the `bootstrap` and owner folders, CI's organization and billing roles.
 7. **GitHub**: the plan and apply Apps with their keys in SOPS, then stacks for the organization's settings, people, rulesets and repos, importing what exists.
 8. **Drift**: the schedule and the `OWNERS.yml` routing.
-9. **The first product**: its folders, its projects in a `tag` stack, its DNS stack, and its workload repo's deploy identities.
+9. **The first product**, as [a new product](#adding-an-owner-stack-project-or-provider) says.
 
 Folding an existing organization in: move its projects rather than recreate them (an id never changes, and a new one means new data stores and domains), move its billing accounts under this organization, then delete the old organization.
