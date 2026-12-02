@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1, m2, m3.s1 done; m3.s2 next. Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1, m2, m3.s1-s2 done; m3.s3 next (Sonnet high subagent). Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -154,7 +154,7 @@ they load", "Adding a skill", "Removing a skill" and the manifests table and
 tree verbatim. Repoint `AGENTS.md:11` and `agents/README.md:150`. Leave the
 historical `specs/reviews/` citations alone.
 
-#### s2 - [deep] Write the L0 and L1 pitch
+#### s2 - [deep] Write the L0 and L1 pitch (done)
 
 - `README.md`: what it is, the plugin hook with 3 examples (one skill, one
   standard, one cross-harness), the dotfiles/setup hook with 1-2, then the
