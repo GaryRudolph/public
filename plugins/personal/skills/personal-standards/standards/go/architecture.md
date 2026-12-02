@@ -234,7 +234,7 @@ How Go meets [Immutable Values](../architecture.md#immutable-values). `time.Time
 - **A change is a value-receiver `WithY` method** — the receiver is already a copy, so set the field on it and return it; a `WithY` that can break an invariant returns `(X, error)`
 - **A copied struct shares its slices and maps** — clone them on the way in (`slices.Clone`, `maps.Clone` in the constructor), on the way out (an accessor returns a clone), and before changing one in a `WithY`. Never `append` to the receiver's slice: two `WithY` calls on the same value can write into the same spare capacity
 - **Equality** — a struct of comparable fields compares with `==`, unexported fields included. One holding a slice or map isn't comparable, so give it an `Equal` method (`slices.Equal`, `maps.Equal`)
-- **Pass values, not pointers** — a pointer is for something with identity, such as a `*Service` or a store; data is passed and returned by value, so a callee can't change the caller's copy
+- **Never hand out a pointer to a value something keeps** — a value held in a field, cache or map is returned by value (cloning its slices and maps), so a caller can't change it under its owner. A store returning `*User` from a fresh load is fine: that copy belongs to the caller
 - **Wire and storage structs stay exported** — `encoding/json` and Firestore only see exported fields, so a request body or a document is a plain tagged struct ([JSON](code-style.md#json)). The handler or repository converts it with `NewX`, and a constructor error on input is a `422`. Many fields go in a params struct (`NewOrder(OrderParams{…})`) rather than a builder
 
 ```go

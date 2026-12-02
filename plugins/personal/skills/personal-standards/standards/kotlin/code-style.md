@@ -69,7 +69,7 @@ sealed interface UiState {
 How Kotlin meets [Immutable Values](../architecture.md#immutable-values):
 
 - **`data class` with `val` only** — no `var`, no `lateinit`, and no mutable property behind a getter. Validate in `init` with `require()`: `copy()` calls the primary constructor, so a change is validated too, and kotlinx.serialization and Moshi's codegen run `init` when they decode
-- **A change is `copy()`** — `order.copy(state = OrderState.SHIPPED)` leaves `order` untouched. A ViewModel changes its state with `_state.update { it.copy(isLoading = false) }`, which retries on contention and never publishes a half-built state
+- **A change is `copy()`** — `order.copy(state = OrderState.SHIPPED)` leaves `order` untouched. A ViewModel replaces its state with `_state.update { … }`, which retries on contention and never publishes a half-built state: `it.copy(isLoading = false)` for a data-class state, a new subtype for a sealed one
 - **Read-only collection types** — properties are `List`, `Map` and `Set`, never `MutableList`. A read-only type is a view, not a copy, so a caller holding a mutable collection passes `toList()`; `listOf`, `buildList` and `map` already return a list nobody else holds
 - **Named arguments instead of builders** — a constructor with defaults and named arguments reads like a builder. Generated protobuf messages are the exception and keep their `toBuilder()`
 
