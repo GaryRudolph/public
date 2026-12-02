@@ -3,7 +3,7 @@
 Source: /code-review xhigh on GaryRudolph/public#132 at 05b9fdc; small findings fixed in 4a5c4c2
 Branch: claude/blissful-euler-10s8av
 Order: f1, f2, f8
-Status: 2 of 3 recorded; next f8
+Status: 3 of 3 recorded; applying
 Resume: after the walk, apply the answers, push, then personal-ship-pr step 3 (remove specs/handoffs/, mark ready)
 
 ## f1 303 on stale If-Match departs from RFC 9110 §13.1.1
@@ -26,4 +26,4 @@ Kind: decision
 Evidence: architecture.md "Async work": a RUNNING operation is never purged, and nothing moves it out of RUNNING when its worker dies.
 Recommendation: each operation has a deadline set at start; past it, the system sets FAILED with a problem, and the 30-day clock starts.
 Alternatives: leave it until a stuck operation is seen.
-Outcome: pending
+Outcome: decided: deadline set at start; past it the system sets FAILED (operation-deadline-exceeded) and the 30-day clock starts
