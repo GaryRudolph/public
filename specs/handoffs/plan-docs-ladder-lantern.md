@@ -163,7 +163,7 @@ historical `specs/reviews/` citations alone.
   standards with 4-5 one-shot rules; skills grouped by job with one-line
   gists; install in 3 lines; link to `plugins/maintaining.md`.
 
-#### s3 - [exec] Write the per-plugin READMEs
+#### s3 - [exec] Write the per-plugin READMEs (done)
 
 `plugins/personal/README.md` and `plugins/workstation/README.md`: one section
 per skill: what you say, what you get, one example, links to its SKILL.md and
