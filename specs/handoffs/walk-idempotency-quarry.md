@@ -3,7 +3,7 @@
 Source: queue card "3 after 1 [deep]: Add idempotency standard" (Queue: standards-lantern 3), items 3 to 5 of its "Still open" list
 Branch: claude/blissful-euler-10s8av
 Order: q3, q4, q5; no section of architecture.md "Idempotency" is written until all three are recorded
-Status: 2 of 3 recorded; next q5
+Status: 3 of 3 recorded; writing the standard
 
 Decided before the walk (from the card): retried create uses `Idempotency-Key`, key -> request hash + resource name, caller-scoped, 24h, same transaction, replay `303` to the resource, different body `422`; a stale `If-Match` whose request is a no-op against the current revision answers `303`, otherwise `412`, compare after authorization and before the precondition.
 
@@ -26,4 +26,4 @@ Note: asked about cache vs own-store performance and whether Firestore or Dynamo
 Kind: decision
 Recommendation: let the store serialize and keep no pending marker. The key is written in the create's own transaction, so the duplicate waits on it (PostgreSQL's unique index blocks the second insert until the first commits; Firestore aborts and retries the younger transaction) and then gets the replay `303`. Work too long for one transaction is async (q3), so its key maps to an operation and a duplicate gets `303` to it while it runs. `409` never arises.
 Alternatives: the draft's `409` + `Retry-After` with a pending marker written before the work (two writes, a lease for crashes); block in the app polling for a few seconds, then `409`.
-Outcome: pending
+Outcome: decided: the store serializes, no pending marker, no 409
