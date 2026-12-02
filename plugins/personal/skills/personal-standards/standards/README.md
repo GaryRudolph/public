@@ -12,7 +12,7 @@ Layering, constructor injection, immutable values, and the REST contract: errors
 
 - Values are built whole and validated in the constructor, with no setters, and a change returns a new copy. A shared value then needs no lock, and the no-op write check is a plain `==` ([Immutable Values](architecture.md#immutable-values)).
 - Optimistic concurrency is `ETag` on reads and `If-Match` on writes, with `412` on a stale write. A write that changes nothing creates no revision and keeps the ETag ([Resource History](architecture.md#resource-history)).
-- A retried write never does the work twice and never replays a stored response: a `POST` with a repeated `Idempotency-Key` gets `303 See Other` to the resource, and an update with a stale `If-Match` whose change is already there gets `200` instead of `412` ([Idempotency](architecture.md#idempotency)).
+- A retried write never replays a stored response, and with a key never does the work twice: a `POST` with a repeated `Idempotency-Key` gets `303 See Other` to the resource, and an update with a stale `If-Match` whose change is already there gets `200` instead of `412` ([Idempotency](architecture.md#idempotency)).
 - IDs are random UUIDv4, never time-ordered, so lists sort on `(createdAt, id)`. Timestamps are UTC with `Z`, truncated to microseconds on write so a value reads back as written ([Timestamps](architecture.md#timestamps)).
 - Delete is `state: DELETED` and a `404`, with no `isDeleted` or `deletedAt`; `updatedAt` is the delete time ([Resource State](architecture.md#resource-state)).
 - Authorization runs before `412`, `409` and validation, so an error never confirms a resource exists ([Hidden Resources](architecture.md#hidden-resources)).

@@ -135,7 +135,7 @@ Build on the published HTTP and JSON standards; house conventions only fill the 
 | Creates | `201 Created`, a `Location` header naming the new resource, and the resource in the body | [RFC 9110] §9.3.3, §15.3.2 |
 | Hidden resources | `404` when the caller may not read the resource; `403` only when it can read it but may not do this — see [Hidden Resources](#hidden-resources) | [RFC 9110] §15.5.4 |
 | Optimistic concurrency | `ETag` on reads, `If-Match` on writes, `412` on mismatch; a resource with history uses its `revision` ([Resource History](#resource-history)) | [RFC 9110] §13 |
-| Retries | Every write is safe to repeat: `Idempotency-Key` on every `POST`, whose replay is `303 See Other` to the resource; a retried update whose change is already there is `200`; async work is `202` and an operation — see [Idempotency](#idempotency) | [draft-ietf-httpapi-idempotency-key-header], [RFC 9110] §13.1.1, §15.3.3, §15.4.4 |
+| Retries | A write is safe to repeat by construction, or with the `Idempotency-Key` clients send on every `POST`, whose replay is `303 See Other` to the resource; a retried update whose change is already there is `200`; async work is `202` and an operation — see [Idempotency](#idempotency) | [draft-ietf-httpapi-idempotency-key-header], [RFC 9110] §13.1.1, §15.3.3, §15.4.4 |
 | Errors | `application/problem+json` for every error the app generates, the router's `404` and `405` included — see [Error Responses](#error-responses-rfc-9457) | [RFC 9457] |
 | JSON | UTF-8, no duplicate keys; integer fields that can exceed ±2^53 (any int64) and exact decimals (money) are strings, whatever the value | [RFC 8259], [RFC 7493] (I-JSON) |
 | Timestamps | UTC with `Z` (`2026-09-30T17:04:00Z`) in JSON bodies and query parameters — see [Timestamps](#timestamps) | [RFC 3339], [RFC 9557] |
@@ -510,7 +510,7 @@ Store specifics: [Go and Firestore](go/architecture.md#resource-history--firesto
 
 ## Idempotency
 
-A client that loses a response retries, and a queue redelivers, so every write is safe to repeat: the repeat changes nothing and tells the client where the result is. A replayed `POST` answers with a redirect to the resource or to an [operation](#async-work), and a retried update with the resource as it is now; never a stored copy of the first response, so there's no response cache to keep, encrypt or expire. The `Idempotency-Key` header and its `422` follow [draft-ietf-httpapi-idempotency-key-header] (`-09`); the `400` for a malformed key, the `303` answers, the operation resource and the event rules are house conventions. The `200` for an update already applied is [RFC 9110] §13.1.1's own.
+A client that loses a response retries, and a queue redelivers, so a write is built to be safe to repeat: by construction, or with an `Idempotency-Key` that clients send on every `POST`. A `POST` sent without one has no protection. A safe repeat changes nothing and tells the client where the result is. A replayed `POST` answers with a redirect to the resource or to an [operation](#async-work), and a retried update with the resource as it is now; never a stored copy of the first response, so there's no response cache to keep, encrypt or expire. The `Idempotency-Key` header and its `422` follow [draft-ietf-httpapi-idempotency-key-header] (`-09`); the `400` for a malformed key, the `303` answers, the operation resource and the event rules are house conventions. The `200` for an update already applied is [RFC 9110] §13.1.1's own.
 
 ### By construction
 

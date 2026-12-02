@@ -368,9 +368,9 @@ async def idempotency_key(
 
 
 def request_hash(method: str, path: str, query: QueryParams, body: BaseModel) -> str:
-    """Query sorted by name and the decoded body re-encoded, so the client's
-    ordering doesn't matter."""
-    target = f"{path}?{urlencode(sorted(query.multi_items()))}"
+    """Query sorted by name, stable so repeated values keep their order (as Go's
+    Values.Encode), and the decoded body re-encoded."""
+    target = f"{path}?{urlencode(sorted(query.multi_items(), key=lambda kv: kv[0]))}"
     return sha256(f"{method} {target}\0{body.model_dump_json()}".encode()).hexdigest()
 
 
