@@ -173,7 +173,7 @@ the standard it applies.
 
 Per file: the gist plus its one or two standout rules, linking to the file.
 
-#### s5 - [exec] Add the landing READMEs
+#### s5 - [exec] Add the landing READMEs (done)
 
 `dotfiles/README.md`, `setup/README.md`, `bin/README.md`, each gist first and
 linking to what's below.
