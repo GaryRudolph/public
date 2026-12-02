@@ -226,6 +226,52 @@ func main() {
 
 **When to graduate to `google/wire`:** manual wiring exceeds ~30 lines and the dependency graph is static. Avoid runtime DI frameworks (`uber/fx`) unless you need plugin-style lifecycle management.
 
+## Immutable Values
+
+How Go meets [Immutable Values](../architecture.md#immutable-values). `time.Time` is the model: unexported fields, a constructor, and methods like `Add` that return a new value.
+
+- **A value with an invariant has unexported fields** — a `NewX(...) (X, error)` constructor validates every field, and accessors read them. No setters, and no exported fields that let a caller skip the constructor
+- **A change is a value-receiver `WithY` method** — the receiver is already a copy, so set the field on it and return it; a `WithY` that can break an invariant returns `(X, error)`
+- **A copied struct shares its slices and maps** — clone them on the way in (`slices.Clone`, `maps.Clone` in the constructor), on the way out (an accessor returns a clone), and before changing one in a `WithY`. Never `append` to the receiver's slice: two `WithY` calls on the same value can write into the same spare capacity
+- **Equality** — a struct of comparable fields compares with `==`, unexported fields included. One holding a slice or map isn't comparable, so give it an `Equal` method (`slices.Equal`, `maps.Equal`)
+- **Never hand out a pointer to a value something keeps** — a value held in a field, cache or map is returned by value (cloning its slices and maps), so a caller can't change it under its owner. A store returning `*User` from a fresh load is fine: that copy belongs to the caller
+- **Wire and storage structs stay exported** — `encoding/json` and Firestore only see exported fields, so a request body or a document is a plain tagged struct ([JSON](code-style.md#json)). The handler or repository converts it with `NewX`, and a constructor error on input is a `422`. Many fields go in a params struct (`NewOrder(OrderParams{…})`) rather than a builder
+
+```go
+// internal/order/order.go
+
+// Order is a value: build it with NewOrder, change it with its With methods.
+type Order struct {
+    id    string
+    state State
+    tags  []string
+}
+
+func NewOrder(id string, state State, tags []string) (Order, error) {
+    if id == "" {
+        return Order{}, errors.New("order id is empty")
+    }
+    if !state.Valid() {
+        return Order{}, fmt.Errorf("order state %q is unknown", state)
+    }
+    return Order{id: id, state: state, tags: slices.Clone(tags)}, nil
+}
+
+func (o Order) ID() string     { return o.id }
+func (o Order) State() State   { return o.state }
+func (o Order) Tags() []string { return slices.Clone(o.tags) }
+
+// WithTag returns a copy with tag added; o is unchanged.
+func (o Order) WithTag(tag string) Order {
+    o.tags = append(slices.Clone(o.tags), tag)
+    return o
+}
+
+func (o Order) Equal(other Order) bool {
+    return o.id == other.id && o.state == other.state && slices.Equal(o.tags, other.tags)
+}
+```
+
 ## Repository Pattern
 
 Define the **interface near the consumer** (service), not the implementation. Each datastore gets its own implementation file.
@@ -381,7 +427,7 @@ books/{id}                 head: fields, revision, state, createdAt, updatedAt
 books/{id}/revisions/{n}   revision, createdAt, actor{type, sub}, requestId, schemaVersion, snapshot{…}
 ```
 
-- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404). Apply the change to it and compare with a copy taken before: `Book` is comparable, so `==` works; a struct with slices or maps needs a field-by-field compare. Nothing changed means no writes and the current revision, whatever `If-Match` says ([Idempotency](../architecture.md#retried-conditional-update)). Otherwise a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten
+- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404). The change function returns a new `Book`, and `Book` is comparable, so `after == h.Book` is the no-op check; a struct with slices or maps uses its `Equal` method ([Immutable Values](#immutable-values)). Nothing changed means no writes and the current revision, whatever `If-Match` says ([Idempotency](../architecture.md#retried-conditional-update)). Otherwise a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten
 - **Commit time** — a zero `serverTimestamp` field resolves to the commit time, the same in both documents, so the head's `updatedAt` equals the revision's `createdAt`
 - **Order by the `revision` field**, never the document id, since string ids sort `"10"` before `"9"`: `OrderBy("revision", firestore.Desc)`
 - **Exempt `snapshot` from indexing** — a `fieldOverrides` entry in `firestore.indexes.json` with `"collectionGroup": "revisions"`, `"fieldPath": "snapshot"`, `"indexes": []`; a map's subfields inherit the exemption. Cross-resource history runs in BigQuery
@@ -428,10 +474,10 @@ type revision struct {
     Snapshot      Book      `firestore:"snapshot"`
 }
 
-// Update applies fn to the book. fn only changes the struct: it runs before
-// the If-Match check, so a stale no-op can be told from a stale change.
+// Update applies change to the book. change only returns the new book: it
+// runs before the If-Match check, so a stale no-op can be told from a stale change.
 func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
-    actor Actor, requestID string, fn func(*Book)) (int32, error) {
+    actor Actor, requestID string, change func(Book) Book) (int32, error) {
     ref := s.client.Collection("books").Doc(id)
     var rev int32
     err := s.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
@@ -448,15 +494,15 @@ func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
         if h.State == BookDeleted {
             return ErrNotFound
         }
-        before := h.Book
-        fn(&h.Book)
-        if h.Book == before { // no-op: no revision, same ETag, even if ifMatch is stale
+        after := change(h.Book)
+        if after == h.Book { // no-op: no revision, same ETag, even if ifMatch is stale
             rev = h.Revision
             return nil
         }
         if h.Revision != ifMatch {
             return ErrPreconditionFailed
         }
+        h.Book = after
         h.Revision++
         h.UpdatedAt = time.Time{}
         rev = h.Revision

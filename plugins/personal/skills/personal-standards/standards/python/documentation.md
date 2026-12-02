@@ -24,12 +24,12 @@ and sample UUID generators for use across test modules.
 Use Google-style docstrings:
 
 ```python
-def calculate_total(items: list[Item], tax_rate: float, discount_code: str | None = None) -> float:
+def calculate_total(items: list[Item], tax_rate: Decimal, discount_code: str | None = None) -> Decimal:
     """Calculate the total price including tax and discount.
 
     Args:
         items: List of items with price and quantity
-        tax_rate: Tax rate as decimal (e.g., 0.08 for 8%)
+        tax_rate: Tax rate as a fraction (e.g., Decimal("0.08") for 8%)
         discount_code: Optional discount code to apply
 
     Returns:

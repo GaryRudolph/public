@@ -32,6 +32,9 @@ save a review round:
 - **A retried create makes one resource.** `POST` takes an `Idempotency-Key`,
   and a retry gets `303 See Other` to what the first call made, not a
   second copy or a cached response.
+- **No setters.** Values are built whole and validated in the constructor;
+  a change returns a new copy, so a shared value needs no lock and a retry
+  can't half-apply.
 - **IDs don't hotspot.** Random UUIDv4, never ULID or UUIDv7; lists sort on
   `(createdAt, id)` so ties can't skip or repeat a row.
 - **Timestamps read back as written.** UTC with `Z`, truncated to

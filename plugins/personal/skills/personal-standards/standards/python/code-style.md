@@ -42,8 +42,8 @@ Use `__all__` in `__init__.py` to define the public API explicitly. Use relative
 - All **public functions** must have full type annotations
 
 ```python
-def calculate_total_price(items: list[Item]) -> float:
-    return sum(item.price for item in items)
+def calculate_total_price(items: list[Item]) -> Decimal:
+    return sum((item.price for item in items), Decimal(0))
 
 class UserStore:
     def find_by_id(self, user_id: int) -> User | None:

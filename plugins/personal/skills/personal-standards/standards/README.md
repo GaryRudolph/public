@@ -8,8 +8,9 @@ Each entry gives the file's gist and a rule or two that you might not have guess
 
 ### [Architecture](architecture.md)
 
-Layering, constructor injection, and the REST contract: errors, timestamps, health, resource state and history, idempotency.
+Layering, constructor injection, immutable values, and the REST contract: errors, timestamps, health, resource state and history, idempotency.
 
+- Values are built whole and validated in the constructor, with no setters, and a change returns a new copy. A shared value then needs no lock, and the no-op write check is a plain `==` ([Immutable Values](architecture.md#immutable-values)).
 - Optimistic concurrency is `ETag` on reads and `If-Match` on writes, with `412` on a stale write. A write that changes nothing creates no revision and keeps the ETag ([Resource History](architecture.md#resource-history)).
 - A retried write never does the work twice and never replays a stored response: a `POST` with a repeated `Idempotency-Key` gets `303 See Other` to the resource, and an update with a stale `If-Match` whose change is already there gets `200` instead of `412` ([Idempotency](architecture.md#idempotency)).
 - IDs are random UUIDv4, never time-ordered, so lists sort on `(createdAt, id)`. Timestamps are UTC with `Z`, truncated to microseconds on write so a value reads back as written ([Timestamps](architecture.md#timestamps)).
@@ -124,16 +125,16 @@ Each language folder follows the core file of the same name, plus the language's
 
 ### Python
 
-[Code style](python/code-style.md), [architecture](python/architecture.md), [testing](python/testing.md), [documentation](python/documentation.md), [security](python/security.md). FastAPI and Pydantic v2, Ruff, pytest with Hypothesis, argon2id for passwords. Wire enums spell out their values, so `auto()` is for internal enums only ([Enumerations](python/code-style.md#enumerations)).
+[Code style](python/code-style.md), [architecture](python/architecture.md), [testing](python/testing.md), [documentation](python/documentation.md), [security](python/security.md). FastAPI and Pydantic v2, Ruff, pytest with Hypothesis, argon2id for passwords. Wire enums spell out their values, so `auto()` is for internal enums only ([Enumerations](python/code-style.md#enumerations)). Pydantic models are frozen and change through a `replace` that revalidates, never `model_copy(update=…)`, which skips validation ([Immutable Values](python/architecture.md#immutable-values)).
 
 ### Swift
 
-[Code style](swift/code-style.md), [architecture](swift/architecture.md), [state and observation](swift/state-observation.md), [testing](swift/testing.md), [documentation](swift/documentation.md), [security](swift/security.md). App state lives in `@Observable` stores, and `NotificationCenter` is not used for internal state, only as a transport across a framework boundary ([state and observation](swift/state-observation.md#tldr)).
+[Code style](swift/code-style.md), [architecture](swift/architecture.md), [state and observation](swift/state-observation.md), [testing](swift/testing.md), [documentation](swift/documentation.md), [security](swift/security.md). App state lives in `@Observable` stores, and `NotificationCenter` is not used for internal state, only as a transport across a framework boundary ([state and observation](swift/state-observation.md#tldr)). Values are `struct`s with `let` only, changed through `with…` methods that go back through `init` ([Immutable Values](swift/code-style.md#immutable-values)).
 
 ### Kotlin
 
-[Code style](kotlin/code-style.md), [architecture](kotlin/architecture.md), [testing](kotlin/testing.md), [documentation](kotlin/documentation.md), [security](kotlin/security.md). MVI with one `StateFlow<UiState>` per ViewModel. Every wire enum has an `UNKNOWN` entry, never sent, so a value the server adds later doesn't break decoding ([JSON](kotlin/code-style.md#json)).
+[Code style](kotlin/code-style.md), [architecture](kotlin/architecture.md), [testing](kotlin/testing.md), [documentation](kotlin/documentation.md), [security](kotlin/security.md). MVI with one `StateFlow<UiState>` per ViewModel. Every wire enum has an `UNKNOWN` entry, never sent, so a value the server adds later doesn't break decoding ([JSON](kotlin/code-style.md#json)). Values are `data class`es with `val` only, validated in `init`, so `copy()` can't skip the check ([Immutable Values](kotlin/code-style.md#immutable-values)).
 
 ### Go
 
-[Code style](go/code-style.md), [architecture](go/architecture.md), [testing](go/testing.md), [documentation](go/documentation.md), [security](go/security.md). Standard-library `net/http`, manual constructor injection, table-driven tests. Firestore has no unique constraint, so a unique value is claimed with a ledger document created in the same transaction as the resource, and a taken claim is a `409` ([Firestore Modeling](go/architecture.md#firestore-modeling)).
+[Code style](go/code-style.md), [architecture](go/architecture.md), [testing](go/testing.md), [documentation](go/documentation.md), [security](go/security.md). Standard-library `net/http`, manual constructor injection, table-driven tests. Firestore has no unique constraint, so a unique value is claimed with a ledger document created in the same transaction as the resource, and a taken claim is a `409` ([Firestore Modeling](go/architecture.md#firestore-modeling)). A value with an invariant has unexported fields and value-receiver `WithY` methods, which clone a slice before changing it, since a copied struct shares its backing array ([Immutable Values](go/architecture.md#immutable-values)).
