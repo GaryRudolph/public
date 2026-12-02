@@ -11,7 +11,8 @@ description: >
   findings register and a PR-shaped summary to specs/reviews/, logs the
   review with its commit range so the next incremental knows where to
   start, and drafts the review PR and a tracking issue; remediation is
-  separate. Modes: status, incremental, full, estate. Triggers:
+  separate, or personal-merge-train when the Owner asks for the fixes
+  unattended too. Modes: status, incremental, full, estate. Triggers:
   "review main", "codebase review", "full review", "incremental review",
   "review since the last review", "estate review", "review across repos",
   "is a review due", and a milestone's review gate. A "Review due"
@@ -192,8 +193,12 @@ for a new session), or after the review PR merges. Its `fix` groups become
 the cards below, or, when they're plan-sized, a planning session that
 queues them (codebase-review.md "Planning the remediation").
 
-Remediation isn't part of this run, and no fix is written in this session.
-Offer to start it, as separate PRs that cite finding IDs. When the fixes are
+Remediation isn't part of this run, and no fix is written in this session,
+unless the Owner asked for the fixes too ("fix them unattended", "make
+everything merge ready"): then run
+[`personal-merge-train`](../personal-merge-train/SKILL.md) once the record
+is pushed, with the register and the tracking issue as its source.
+Otherwise offer to start it, as separate PRs that cite finding IDs. When the fixes are
 plan-sized, offer one `[deep]` planning session first, as codebase-review.md
 "Planning the remediation" says: its prompt names the register, the
 tracking issue and the finding IDs, and asks for that planning session,

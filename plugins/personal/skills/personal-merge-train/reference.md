@@ -1,0 +1,161 @@
+# personal-merge-train reference
+
+Templates for [`SKILL.md`](SKILL.md). Fill the angle-bracketed parts.
+
+## Train file
+
+`specs/handoffs/train-{topic}-{word}.md` on the session's task branch. It's
+the run's state; the digest mirrors it.
+
+```markdown
+# Train <topic>
+
+Source: <register path, issue, plan or list>
+Tracking: <owner/repo#N>
+Digest: <artifact URL>
+Approved: <date>, "<the Owner's words that asked for the run>"
+Status: <running | waiting on the Owner to merge #N | done | held: <why>>
+
+## Repo facts
+
+- Merge: squash; delete merged branches: <yes|no>; up to date required: <yes|no>; merge queue: <yes|no>
+- CI on stacked PRs: <yes | no: `pull_request` filters `branches: [main]`>
+- Local gate: `<command>`; Owner gates: <none | what>
+
+## Cars
+
+| # | Title | Items | Tier, model | Branch | Base | PR | State |
+| - | ----- | ----- | ----------- | ------ | ---- | -- | ----- |
+| 1 | <title> | <r3.f1, r3.f15> | [exec] Sonnet high | fix/<slug> | main | #<n> | ready |
+| 2 | <title> | <...> | [deep] Opus high | fix/<slug> | fix/<car 1 slug> | - | pending |
+
+Sidings: <none | car, why>
+
+## Decisions (ledger)
+
+- d-<slug>: <the call>. Why: <one or two sentences>. Undo: <how>.
+
+## Owner calls
+
+- q-<slug> (holds car <n>): <question>. Answer: <open | the answer, date>.
+
+## Deferred
+
+- <item>: <why>. Card: <title or link>.
+
+## Log
+
+- <time> car <n> <state change or event>
+```
+
+## Worker brief
+
+The dispatch prompt for a car's worker, which may not see the standards
+(Claude Code subagents don't get SessionStart output):
+
+```text
+You are building car <n> of a merge train in <owner/repo>, in the clone at <path>.
+Branch <car branch>, cut from <base branch> at <sha>. Don't switch or cut branches. Don't push.
+
+Items: <IDs, each with its location, the evidence and the decided fix; quote the decision for any auto-decided item>.
+Files you may touch: <paths>. Anything else: stop and say why (needs_info).
+
+Repo rules: <the AGENTS.md lines that apply: gate command, changelog fragment, generated files, translated docs, indentation>.
+Tests: add one that fails without each fix. Don't raise a timeout, update a golden or skip a test to get green;
+a timeout under load is environmental, so rerun it.
+Gate: run `<local gate>` and fix what your change broke. If it fails for a reason your change didn't cause, report it.
+
+When done: commit with an imperative subject (<= 72 chars), a body saying why, and these trailers:
+<the session's attribution trailers>
+Then reply with: the commit SHAs, a three-line summary, the files changed, the gate result, and anything you
+were unsure of. If an item can't be done as decided, don't improvise: say what blocks it.
+```
+
+A fix round (from `/code-review` or Copilot) uses the same brief with the
+findings to fix and their thread links in place of the items.
+
+## PR body
+
+Every car's description is a review guide (`personal-review-guide`), with
+this line under its summary:
+
+```markdown
+Train: <topic> car <n> of <N>. Merge after <owner/repo#prev> (stacked on it; this diff is only this car). Digest: <URL>
+```
+
+Car 1 says `Merge first.` The restack doesn't change the line.
+
+## Digest rows
+
+Write them with `ArtifactData` `batch` after the first publish. Row IDs are
+unique across collections (`c-`, `d-`, `q-`, `n-` prefixes), since one
+`checks/<id>` collection holds every tick.
+
+```json
+{
+  "meta/run": {
+    "title": "<repo> <topic> merge train",
+    "subtitle": "<what the train fixes, in a sentence>",
+    "links": [{"label": "Issue", "text": "<owner/repo#N>", "url": "https://github.com/<owner>/<repo>/issues/<N>"}],
+    "counts": "<7 cars, 12 decisions, 2 deferred>",
+    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>"
+  },
+  "cars/c-1": {
+    "order": 1, "step": "1", "title": "<title>", "tier": "[exec]", "model": "Sonnet high",
+    "branch": "fix/<slug>", "base": "main", "state": "ready",
+    "prUrl": "https://github.com/<owner>/<repo>/pull/<n>", "prLabel": "<owner/repo#n>",
+    "what": "<items and what changes, one or two sentences>",
+    "waiting": "<when not ready: CI, Copilot, restack, your answer>",
+    "note": "<optional: CI after restack, held for q-<slug>>"
+  },
+  "decisions/d-<slug>": {"order": 1, "title": "<the call>", "why": "<why>", "reverse": "<how to undo>"},
+  "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>)", "why": "<the answer, or open>"},
+  "notes/n-<slug>": {"order": 1, "kind": "deferred", "text": "<item: why>", "url": "<card or issue URL>", "urlText": "card"}
+}
+```
+
+`state` is one of `pending`, `draft`, `ready`, `merged`, `held`. Write
+`merged` when the PR merges, whatever the Owner's tick says.
+
+## Cards
+
+Deferred and held items, queued as core.md "Queue sessions" says. Each
+prompt opens with the header from plan-execution.md "Handing work to
+another session":
+
+```text
+Repos: <owner/repo> (primary)
+Model: <model ID> (/model <family>), effort <level> (/effort <level>)
+Branch: work on your assigned branch (on a workstation, cut fix/<slug> off the default branch)
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it.
+
+<the item, its evidence and recommendation, the tracking issue, the fix-claim and tick instructions>
+```
+
+Titles start with the tier: `[exec] Gate agent plans on write permission`.
+
+## Why it works this way
+
+From the first run (lolay/nowline r3, December 2026: 11 PRs, 22 ledger
+rows, every PR merged the same day):
+
+- **A full line, not a partial stack.** That run stacked three PRs and
+  branched the rest off main. Four of the eleven still conflicted at merge
+  time: the stacked ones because the squash commit re-applied lines they
+  had edited again, the others on shared spec files. A line in merge order
+  removes the second kind; `restack.py` removes the first.
+- **Questions up front.** Decisions surfaced one by one mid-run held the
+  cars behind them for the Owner's next reply. Asking every Owner call in
+  one round before the first worker starts lets everything else run.
+- **The train file.** The run's state lived in the session's context and
+  the digest's source. The context filled and compacted; a file on the
+  branch survives that.
+- **Rows, not republishes.** The first digest was regenerated by hand at
+  every change, and its order drifted from the merge order as cars were
+  added. Rows in the page's database, sorted by `order`, keep one source.
+- **Clones need the base branch.** A clone of main can't cut a car from
+  the car before until that branch is fetched by name.
+- **Review the PR, not a branch.** A branch-targeted review read the
+  session's own checkout, not the worker's clone.
+- **Two gates at a time.** Parallel `make pre-commit` runs on a 5-CPU
+  runner timed out tests that pass alone.

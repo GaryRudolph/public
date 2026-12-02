@@ -22,6 +22,18 @@ Takes a finished change from draft PR to merge-ready, and never merges.
 
 **More:** [`SKILL.md`](skills/personal-ship-pr/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
 
+## personal-merge-train
+
+Fixes a set of findings or issues unattended and hands back PRs to merge in order.
+
+**You say:** "fix them unattended", "make everything merge ready and chain the branches", "decide for me and keep a digest".
+
+**You get:** one round of questions up front for the calls that are mine, then PRs stacked in merge order (each built on the one before, so its diff is only its own change), each built by a worker on its tier's model and driven to merge-ready. A digest page shows the PR to merge next, the whole order, and every decision it made for me with how to undo it, each with a checkbox. When I merge one, the next is moved onto `main` with a merge commit so it merges cleanly.
+
+**Example:** after I merge car 3, `restack.py` prints `result=restacked` and `files_vs_main=specs/dsl.md,packages/core/src/validator.ts`, and the digest moves "Next to merge" to car 4 once its CI is green.
+
+**More:** [`SKILL.md`](skills/personal-merge-train/SKILL.md), [`reference.md`](skills/personal-merge-train/reference.md).
+
 ## personal-review-guide
 
 Writes the PR description so a reviewer understands the change in about two minutes on a phone.
@@ -100,7 +112,7 @@ Reviews `main` rather than a diff.
 
 **You say:** "review main", "full review", "review since the last review", "estate review", "is a review due".
 
-**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, and drafts the review PR and a tracking issue. Fixing is a separate job.
+**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, and drafts the review PR and a tracking issue. Fixing is a separate job, unless I ask for the fixes too: then `personal-merge-train` runs them once the record is pushed.
 
 **Example:** a first full review lands as branch `review/r1-full` with a register such as `specs/reviews/2026-11-04-r1-full-findings.md`.
 

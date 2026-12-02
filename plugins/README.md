@@ -60,6 +60,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, Copilot rounds. Never merges |
+| [personal-merge-train](personal/README.md#personal-merge-train) | Fix a set of findings unattended as PRs stacked in merge order, with a digest to merge from |
 | [personal-review-guide](personal/README.md#personal-review-guide) | A PR description a reviewer can read on a phone in two minutes |
 | [personal-release](personal/README.md#personal-release) | Cut a SemVer release or hotfix and tag it |
 
