@@ -488,6 +488,7 @@ Every API model inherits one shared base in `app/api/schemas.py`, so attributes 
 
 ```python
 # app/api/schemas.py
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Annotated, Any, Self
 
@@ -520,7 +521,7 @@ UtcDatetime = Annotated[
 
 class Data[T](ApiModel):
     data: T
-    meta: dict[str, Any] = Field(default_factory=dict)
+    meta: Mapping[str, Any] = Field(default_factory=dict)
 ```
 
 Domain models live in `app/api/{domain}/schemas.py` alongside the router and service that use them:
@@ -573,7 +574,7 @@ How Python meets [Immutable Values](../architecture.md#immutable-values):
 
 - **Plain values are frozen dataclasses** — `@dataclass(frozen=True, slots=True)`, validated in `__post_init__`. `dataclasses.replace` (or `copy.replace`, 3.13+) calls `__init__` again, so a change is validated too
 - **Pydantic models are frozen** — `ApiModel` and `Settings` set `frozen=True`, so assigning a field raises a `ValidationError`. A change goes through `ApiModel.replace`, which revalidates. Never `model_copy(update=…)` or `copy.replace` on a Pydantic model: both skip validation, so they can build a value the constructor would reject
-- **Collections are `tuple` and `frozenset`** — `frozen` stops assigning a field, not appending to the list it holds. Pydantic decodes a JSON array into `tuple[Item, ...]`, and the schema still says `array`
+- **Collections are `tuple`, `frozenset` and `Mapping`** — `frozen` stops assigning a field, not appending to the list it holds. Pydantic decodes a JSON array into `tuple[Item, ...]`, and the schema still says `array`. Python has no frozen dict, so a dict field is typed `Mapping`, which mypy and pyright refuse to write to
 - **ORM rows are the exception** — a SQLAlchemy model is mutable by design, since the session tracks attribute changes to write them. The service changes the row inside its transaction, and the API returns a frozen response model built with `model_validate(row)`
 
 ```python

@@ -108,14 +108,14 @@ Rules:
 
 - **Whole at construction** — the constructor or factory takes every field, validates them, and returns a valid value or fails. No setters, no empty constructor followed by `setX` calls, and no partly built object handed to anyone. An optional field gets its default in the constructor, not from a later set
 - **A change returns a new value** — through a copy-with (`copy()`, `dataclasses.replace`, a `withX` method) that runs the same validation as the constructor, leaving the old value untouched for anyone still holding it
-- **Collections inside are read-only too** — a frozen object holding a mutable list isn't frozen. Use the language's read-only or immutable collection type, and copy a caller's collection on the way in rather than keep their reference
+- **Collections inside are read-only too** — a frozen object holding a mutable list isn't frozen. Use the language's read-only or immutable collection type, and copy a caller's collection on the way in (or take a type that can't be mutable) rather than keep their reference
 - **Builders only where a constructor would be unreadable** — many fields, several optional. Languages with named arguments and defaults (Kotlin, Swift, Python) rarely get there, and Go passes a params struct to its constructor instead. A builder is seeded from the previous value (`toBuilder()`), validates in `build()`, and is never passed around half-built. Generated protobuf messages in Kotlin and Java already work this way
 - **Mutation lives behind an owner** — things with identity and a lifecycle aren't values: an ORM entity, a store or view model holding the current state, a cache, a connection pool, a builder, a local accumulator inside one function. Each keeps its mutation private and hands out values: a view model publishes an immutable state and replaces it whole, and an API response is built as a value from the entity
 
 | Language | Value | Change | Collections |
 |---|---|---|---|
-| [Python](python/architecture.md#immutable-values) | `@dataclass(frozen=True, slots=True)`, or a Pydantic model with `frozen=True` | `dataclasses.replace`, or the model's `replace` (never `model_copy(update=…)`, which skips validation) | `tuple`, `frozenset` |
-| [Kotlin](kotlin/code-style.md#immutable-values) | `data class` with `val` only, validated in `init` | `copy()` | `List`, `Map`, `Set` (read-only); a caller holding a mutable one passes `toList()` |
+| [Python](python/architecture.md#immutable-values) | `@dataclass(frozen=True, slots=True)`, or a Pydantic model with `frozen=True` | `dataclasses.replace`, or the model's `replace` (never `model_copy(update=…)`, which skips validation) | `tuple`, `frozenset`, `Mapping` |
+| [Kotlin](kotlin/code-style.md#immutable-values) | `data class` with `val` only, validated in `init` | `copy()` | `ImmutableList`, `ImmutableMap`, `ImmutableSet` (kotlinx.collections.immutable) |
 | [Swift](swift/code-style.md#immutable-values) | `struct` with `let` | a `with…` method returning a copy | `Array`, `Dictionary`, `Set` (value types) |
 | [Go](go/architecture.md#immutable-values) | a value type with unexported fields and a `NewX` constructor | a value-receiver `WithY` method returning a copy | `slices.Clone`, `maps.Clone` on the way in and out |
 

@@ -121,26 +121,41 @@ func load() async throws {
 
 How Swift meets [Immutable Values](../architecture.md#immutable-values):
 
-- **`struct` with `let`** — every stored property is `let`. Value semantics already keep a change to a `var` from reaching other copies; `let` is what keeps a change from skipping validation, since the only way to a new value is through `init`
-- **A change is a `with…` method** — it returns a copy built through `init`, so it's validated and the original is untouched. Write one per field that actually changes, not one per field
+- **`struct` with `let`** — every stored property is `let`. Value semantics already keep a change to a `var` from reaching other copies; `let` is what keeps a change from skipping validation, since the only way to a new value is through an `init`
+- **An invariant needs its own `init`** — the memberwise `init` validates nothing. A type with an invariant writes a throwing (or failable) `init` that checks it, and every other path, `with…` and `init(from:)` included, calls that one
+- **A change is a `with…` method** — it returns a copy built through that `init`, so it's validated and the original is untouched. Write one per field that actually changes, not one per field
 - **Stored properties are values too** — a `struct` holding a class instance shares that instance with every copy. Keep stored properties value types (or immutable `final class`es); `Sendable` checking flags most slips
 - **Collections are already values** — `Array`, `Dictionary` and `Set` copy on write, so a `let` collection can't change under you, and copying a value that holds one is cheap
 - **Decoding skips a custom `init`** — synthesized `Decodable` assigns properties directly, so a type that validates in `init` validates in its own `init(from:)` too
 - **Observable stores are the exception** — an `@Observable` store or view model owns the current state and replaces it ([state and observation](state-observation.md)); the values it publishes follow these rules
 
 ```swift
-struct Order: Codable, Equatable, Sendable {
-    let id: String
-    let state: OrderState
-    let total: Decimal
-    let tags: [String]
+enum DateRangeError: Error { case endBeforeStart }
 
-    func with(state: OrderState) -> Order {
-        Order(id: id, state: state, total: total, tags: tags)
+struct DateRange: Codable, Equatable, Sendable {
+    let start: Date
+    let end: Date
+
+    init(start: Date, end: Date) throws {
+        guard start <= end else { throw DateRangeError.endBeforeStart }
+        self.start = start
+        self.end = end
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            start: container.decode(Date.self, forKey: .start),
+            end: container.decode(Date.self, forKey: .end)
+        )
+    }
+
+    func with(end: Date) throws -> DateRange {
+        try DateRange(start: start, end: end)
     }
 }
 
-let shipped = order.with(state: .shipped)  // order is unchanged
+let extended = try range.with(end: newEnd)  // range is unchanged
 ```
 
 ## Error Handling
