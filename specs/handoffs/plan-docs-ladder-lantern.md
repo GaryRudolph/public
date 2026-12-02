@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1, m2 done; m3.s1 next. Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1, m2, m3.s1 done; m3.s2 next. Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -147,7 +147,7 @@ shape.
 
 ### m3 - Dogfood this repo
 
-#### s1 - [exec] Move the maintainer half to plugins/maintaining.md
+#### s1 - [exec] Move the maintainer half to plugins/maintaining.md (done)
 
 Move "Why two plugins", "Rules a plugin has to follow", "Surfaces and what
 they load", "Adding a skill", "Removing a skill" and the manifests table and

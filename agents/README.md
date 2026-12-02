@@ -147,7 +147,7 @@ cycle leaves a sandboxed `$HOME` unchanged.
   The push reaches the Claude surfaces; the install reaches local tools.
 - **Remove**: delete the folder, run `make install`, and push. Orphaned
   links and copies are cleaned up automatically.
-- **Full details**: see [`../plugins/README.md`](../plugins/README.md).
+- **Full details**: see [`../plugins/maintaining.md`](../plugins/maintaining.md).
 
 ## Setup
 
