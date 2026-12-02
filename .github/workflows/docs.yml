@@ -1,0 +1,49 @@
+# Docs: checks that every relative link and heading anchor in the repo's
+# Markdown resolves, so a moved or renamed file breaks the PR that moved it.
+#
+# Offline on purpose: lychee looks only at links that point inside the repo
+# (files and #anchors) and never fetches a URL, so the check can't flake on
+# someone else's server. External links are out of scope.
+name: Docs
+
+# merge_group: a required check that never reports stalls a merge queue the
+# day one is turned on (standards/git.md "Hot files"). No draft skip: CI runs
+# on draft PRs (standards/git.md "CI on draft PRs").
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # The input is the repo directory, limited to Markdown, so lychee's
+      # walker skips hidden directories and anything .gitignore'd (a glob
+      # such as './**/*.md' would not). --include-fragments also checks
+      # #anchors. lycheeVersion pins the version these args were tested on.
+      #
+      # Exclusions (--exclude-path takes regexes):
+      # - ^standards: root symlink to plugins/personal/skills/personal-standards/
+      #   standards. Scanned through the symlink, "../" links resolve from the
+      #   wrong directory; the real path is checked instead.
+      # - ^agents/AGENTS.md$: symlink to the plugin's core.md; same reason.
+      # - /templates/: files under any plugins/**/templates/ are copied into
+      #   other repos, so their relative links point at that repo's layout.
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline --no-progress --include-fragments
+            --exclude-path '^standards(/|$)'
+            --exclude-path '^agents/AGENTS\.md$'
+            --exclude-path '/templates/'
+            --extensions md .
+          lycheeVersion: v0.24.2
+          fail: true

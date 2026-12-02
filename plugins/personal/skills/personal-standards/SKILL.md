@@ -45,7 +45,7 @@ this skill's directory instead; the files are identical.
 | Starting a new project | the `personal-new-project` skill |
 | Swift/Kotlin parity | `standards/platform-parity.md` |
 | Tests | `standards/testing.md` |
-| Docs, ADRs, specs, milestones | `standards/documentation.md` |
+| Docs, READMEs, `AGENTS.md`, ADRs, specs, milestones | `standards/documentation.md` |
 | Tiered plans, STOP gates | `standards/plan-execution.md` |
 | Handoffs, saved plans | the `personal-handoff` skill |
 | PR descriptions, review guides and tiers, before/after diagrams, review surfaces | `standards/review.md`, and the `personal-review-guide` skill to write one |

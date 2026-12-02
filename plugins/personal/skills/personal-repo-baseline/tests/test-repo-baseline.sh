@@ -293,6 +293,39 @@ expect_grep "  ...push-only workflow"            out 'mentions pull_request: no'
 expect_nogrep "  ...a folder named *.yml skipped" out 'workflows/old.yml'
 rm -r "$repo/.github"
 
+# Docs facts: absent first (the fixture has only .claude and .gitignore), then present.
+expect_ok "docs facts, nothing present"          env PATH="$stub:$PATH" "$bash_bin" "$facts" "$repo"
+expect_grep "  ...no AGENTS.md"                  out 'AGENTS.md at the root: no'
+expect_grep "  ...no CLAUDE.md"                  out 'CLAUDE.md at the root: no'
+expect_nogrep "  ...no ## Docs line without AGENTS.md" out 'AGENTS.md has ## Docs heading'
+expect_grep "  ...no top-level directories"      out 'top-level directories: none'
+expect_grep "  ...no workflow runs lychee"       out 'workflows that run lychee: none'
+printf '# Agents\n\n## Review surfaces\n' > "$repo/AGENTS.md"
+printf '@AGENTS.md\n' > "$repo/CLAUDE.md"
+mkdir -p "$repo/docs" "$repo/src" "$repo/.hidden" "$repo/node_modules/pkg" "$repo/build" "$repo/.github/workflows"
+printf '# Docs\n' > "$repo/docs/README.md"
+printf 'x\n' > "$repo/src/a.txt"
+printf '# Pkg\n' > "$repo/node_modules/pkg/README.md"
+printf 'on: push\n' > "$repo/.github/workflows/ci.yml"
+expect_ok "docs facts, AGENTS.md without ## Docs" env PATH="$stub:$PATH" "$bash_bin" "$facts" "$repo"
+expect_grep "  ...AGENTS.md present"             out 'AGENTS.md at the root: yes'
+expect_grep "  ...CLAUDE.md present"             out 'CLAUDE.md at the root: yes'
+expect_grep "  ...no ## Docs heading"            out 'AGENTS.md has ## Docs heading: no'
+expect_grep "  ...directory with a README"       out 'top-level directory: docs/ README.md: yes'
+expect_grep "  ...directory without one"         out 'top-level directory: src/ README.md: no'
+expect_nogrep "  ...hidden directory skipped"    out 'top-level directory: .hidden'
+expect_nogrep "  ...node_modules skipped"        out 'top-level directory: node_modules'
+expect_nogrep "  ...build skipped"               out 'top-level directory: build'
+expect_grep "  ...workflow without lychee"       out 'workflows that run lychee: none'
+printf '# Agents\n\n## Docs\n\nLadder: x\n' > "$repo/AGENTS.md"
+printf '# lychee --offline in a comment only\non: push\n' > "$repo/.github/workflows/ci.yml"
+printf 'on: pull_request\njobs:\n  links:\n    steps:\n      - uses: lycheeverse/lychee-action@v2\n' > "$repo/.github/workflows/docs.yml"
+expect_ok "docs facts, ## Docs and lychee"       env PATH="$stub:$PATH" "$bash_bin" "$facts" "$repo"
+expect_grep "  ...## Docs heading"               out 'AGENTS.md has ## Docs heading: yes'
+expect_grep "  ...lychee workflow named"         out 'workflows that run lychee: .github/workflows/docs.yml'
+expect_nogrep "  ...comment mention ignored"     out 'ci.yml, '
+rm -r "$repo/AGENTS.md" "$repo/CLAUDE.md" "$repo/docs" "$repo/src" "$repo/.hidden" "$repo/node_modules" "$repo/build" "$repo/.github"
+
 expect_ok "gh refused"                           env PATH="$stub:$PATH" GH_STUB_FAIL=1 "$bash_bin" "$facts" "$repo"
 expect_grep "  ...error reported"                out 'failed (exit 1): gh: Must have admin rights to Repository. (HTTP 403)'
 

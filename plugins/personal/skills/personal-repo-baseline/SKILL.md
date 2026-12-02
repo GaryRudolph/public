@@ -7,14 +7,14 @@ description: >
   GitHub's merge settings (squash only, PR title and description as the
   commit message, head branches deleted on merge), a PR template laid
   out as a review guide, Copilot review instructions that label feedback
-  and skip findings that don't happen in real use, and CI that runs on
-  draft PRs. Dry-run first;
+  and skip findings that don't happen in real use, CI that runs on
+  draft PRs, and the docs map in AGENTS.md with a CI link check. Dry-run first;
   apply repo by repo with confirmation; re-run any time to bring a repo up to the
   current baseline. personal-new-project runs it last. Triggers: "repo
   baseline", "set up this repo for agents", "add .claude/settings.json",
   "fix commit attribution", "Claude shows up as co-author", "squash merge
-  settings", "CI doesn't run on drafts", "update this repo to the
-  baseline", "personal-repo-baseline".
+  settings", "CI doesn't run on drafts", "add a docs map", "check doc links in CI",
+  "update this repo to the baseline", "personal-repo-baseline".
 ---
 
 # Repo Baseline Skill
@@ -36,7 +36,7 @@ Behavior, and Merging) for the rules these settings serve.
 | **PR template** | `.github/pull_request_template.md` (or another name GitHub reads) | [`templates/pull_request_template.md`](templates/pull_request_template.md): a review guide (`standards/review.md`), with the today and change paragraphs, `## Before and after`, `## Review guide` and a `Review tier:` line | Agents get the layout from the plugin and the `personal-review-guide` skill; people opening a PR on GitHub, and tools the plugin doesn't reach, get it only from the repo |
 | **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, security always blocking (review.md "Giving feedback") | Copilot's code review reads the repo's instructions, never the plugin; without them it rates every finding by its own scale and flags scenarios nobody runs |
 | **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") | `personal-ship-pr` fixes CI while the PR is a draft; a workflow that skips drafts reports nothing then, and without `ready_for_review` it doesn't run on that commit when the PR goes ready either, so a required check waits for the next push |
-
+| **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown | The docs map is the repo's own ladder: only the agent that reads the repo's docs can draft it, and the plugin carries the rule, not the repo's file names. The plugin can't run CI in a repo, so the link check has to live in one |
 - **Leave `attribution.sessionUrl` unset** (default `true`) so branch
   commits keep `Claude-Session:`, as git.md wants; `false` drops the link. In
   a PR description the link goes above the trailer paragraph (git.md, PR
@@ -70,6 +70,11 @@ Behavior, and Merging) for the rules these settings serve.
   steers Copilot's chat and coding agent.
 - **`.claude/settings.local.json` wins on its machine** — report a local
   `attribution` that differs; don't edit it (it's personal and untracked).
+
+- **An `AGENTS.md` that exists stays the repo's** — when it has no `## Docs`
+  heading, propose the section as a hand edit, placed after its other
+  sections; never replace the file. A repo with no `AGENTS.md` gets a new one
+  holding just that section.
 
 ### Adding an item
 
@@ -109,6 +114,11 @@ Per repo (default: the current directory) it prints:
 - for `.github/copilot-instructions.md`: whether it exists, whether it has
   a "Code review" heading and the `blocking:` label, and its contents
   verbatim
+- for the docs map: whether `AGENTS.md` and `CLAUDE.md` exist at the root,
+  whether `AGENTS.md` has a `## Docs` heading, each top-level directory
+  (hidden ones, `node_modules`, `vendor`, `dist`, `build`, `target`, `venv`,
+  `__pycache__`, `coverage` and `out` left out) with whether it has a
+  `README.md`, and which workflows run lychee (a comment doesn't count)
 - for each workflow in `.github/workflows/`: whether it mentions
   `pull_request`, and the lines naming `pull_request`, `types`, `draft` or
   `ready_for_review`, with line numbers (comments left out)
@@ -149,6 +159,9 @@ the Owner confirms the repo. Call out:
 - a PR template that's missing, or lacks `## Review guide`, `Review tier:` or
   `## Before and after`
 - Copilot instructions that are missing, or have no "Code review" section
+- an `AGENTS.md` that's missing or has no `## Docs` heading, top-level
+  directories without a `README.md` (candidates only), and no workflow
+  running lychee
 - a workflow that skips draft PRs. Read the file where the lines alone
   don't settle it, such as a `types:` line when the workflow has more than
   one trigger. Only the workflows behind the default branch's required
@@ -183,6 +196,9 @@ repos in one call):
 - **Reviewer instructions** — show the new file or the diff, then `Apply`
   or `Skip`.
 - **CI on draft PRs** — show the diff per workflow, then `Apply` or `Skip`.
+- **Docs map and link check** — show the drafted `## Docs` section (or the
+  diff), each proposed landing README, and `docs.yml`, then `Apply` or
+  `Skip` for each.
 - **GitHub** — a remote, outward-facing change. Ask in this session, naming
   the repo and each value in the question (`Apply` or `Skip`). A yes to the file isn't a yes to GitHub, and a yes
   for one repo isn't a yes for the next. A runner sends nothing, so it
@@ -226,6 +242,30 @@ skip, or, where the Owner keeps it, add `ready_for_review` to that
 workflow's `pull_request` `types` (writing out the defaults, `opened`,
 `synchronize` and `reopened`, when the trigger had no `types`). An
 ordinary change: commit it per `core.md`.
+
+**Docs map and link check.** Judgment is the agent's; the script only
+listed what exists. Read the repo's actual docs (the root `README.md`, any
+`docs/`, `runbooks/` and `specs/`, `CONTRIBUTING.md`) and draft the `## Docs`
+section from them, per `standards/documentation.md` "Docs Map in AGENTS.md":
+one ladder line naming the rungs that exist, then a "When you | Update" table
+whose rows each name a change and the files it touches, taken from what this
+repo documents (not copied from the standard's example). Then:
+
+- An existing `AGENTS.md`: propose the section as a hand edit, shown as a
+  diff first. No `AGENTS.md`: propose creating one holding just that section.
+- Landing READMEs: the facts list candidates (top-level directories with
+  `README.md: no`). Propose one only for a directory a reader would open;
+  skip a folder with one file, or one only tools read. Draft each per the
+  README Ladder: what's in it, a one-line gist of each part, links.
+- No workflow runs lychee: copy `<skill-dir>/templates/docs.yml` to
+  `<repo>/.github/workflows/docs.yml`. A workflow already runs lychee: leave
+  it, and say whether it runs offline. Pin the action as the repo's other
+  workflows pin theirs; the template uses the major tag, as this repo's own
+  workflows do.
+- The first run of the link check may fail on links that were already
+  broken. Report them; fixing them is a separate, confirmed change.
+
+Each is an ordinary change: commit it per `core.md`.
 
 **GitHub.** On a workstation, with the Owner's yes for this repo (a runner can't
 send it; see below):
@@ -300,6 +340,7 @@ the first push. On a runner, hand the Owner the command instead (Step 4).
 | `templates/github-merge-settings.json` | Target GitHub merge settings; also the PATCH body |
 | `templates/pull_request_template.md` | The review-guide PR template for a repo without one |
 | `templates/copilot-instructions.md` | Copilot code review instructions: feedback labels and the real-use bar |
+| `templates/docs.yml` | The link-check workflow: `lychee --offline` over the repo's Markdown |
 | `scripts/repo-facts.sh` | Read-only facts per repo (facts only, no verdicts) |
 | `scripts/merge_settings.py` | Mechanical, key-preserving merge of a template into a JSON file |
 | `tests/test-repo-baseline.sh` | Fixture tests for both scripts, with a stub `gh`; `make -C agents test` runs it |

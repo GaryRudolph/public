@@ -8,7 +8,7 @@ installs. This file only covers the layout of this repo.
   `standards` and `agents/AGENTS.md` paths are symlinks into
   `plugins/personal/skills/personal-standards/`. Edit the real files.
 - Keep every plugin self-contained: no paths above the plugin root, no
-  top-level `bin/`. See `plugins/README.md` for the rules.
+  top-level `bin/`. See `plugins/maintaining.md` for the rules.
 - `plugins/personal/cursor/rules/personal-core.mdc` is generated from
   `core.md`; after editing `core.md`, run `make -C agents cursor-core-rule`.
 - The `agents/lib/` scripts take their identity from `ORG`.
@@ -16,3 +16,24 @@ installs. This file only covers the layout of this repo.
   `make -C agents validate test`.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
+
+## Docs
+
+Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
+-> `SKILL.md`; and `plugins/README.md` -> `standards/README.md` ->
+`standards/<file>.md`. Maintainers: `plugins/maintaining.md`,
+`agents/README.md`. Each folder a reader opens has a landing `README.md`.
+
+| When you | Update |
+| --- | --- |
+| Add, rename or remove a skill | its `## <skill>` section in `plugins/<plugin>/README.md` and its row in `plugins/README.md` "Skills" (`make -C agents test` fails until both exist) |
+| Change what a skill does or its `description` | its section in `plugins/<plugin>/README.md`, and any example in `README.md` or `plugins/README.md` "A day with it" that names it |
+| Add, rename or remove a standards file, or change a rule a README quotes | its entry in `standards/README.md`, and `plugins/README.md` "What the standards get right" or the root `README.md` example that quotes it |
+| Change a `core.md` behavior a README shows (status line, commits, branches) | the `README.md` or `plugins/README.md` example that shows it |
+| Change a manifest, hook, marketplace or loader rule | `plugins/maintaining.md` |
+| Add or remove a top-level directory | the root `README.md` "Everything else" table, and a landing `README.md` in it |
+| Add, remove or repurpose a file in `dotfiles/`, `setup/` or `bin/` | that folder's `README.md` |
+| Change what the `agents/` installer writes | `agents/README.md` and `agents/runbook.md` |
+
+Links inside `standards/` stay inside it: the folder is also reached through
+the repo-root `standards` symlink, where `../` resolves somewhere else.

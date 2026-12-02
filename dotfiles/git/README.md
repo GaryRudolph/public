@@ -19,7 +19,7 @@ Three pieces:
    only `user.email`. Symlinked into `~/.config/git/` by the dotfiles
    `Makefile`.
 
-3. **SSH `Host` aliases** — [`~/.ssh/config`](file://$HOME/.ssh/config) has
+3. **SSH `Host` aliases** — `~/.ssh/config` has
    `github.com-lolay` and `github.com-agerpoint` aliases pointing at the
    shared key. They're harmless until a fragment opts in via `insteadOf`
    (see "Future split" below).

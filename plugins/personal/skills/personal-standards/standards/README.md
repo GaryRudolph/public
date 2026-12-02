@@ -1,62 +1,138 @@
-# Coding Standards
+# Standards
 
-This directory contains coding standards for consistent, maintainable, quality code. They also serve as context for AI coding agents.
+These are the engineering rules my coding agents follow, written down so a person can read them too. A short always-on core loads in every agent session; the files here load when a task needs them (an API change reads `architecture.md`, a commit reads `git.md`). Start with [architecture.md](architecture.md): it holds the most opinionated rules, and the platform and language files build on it.
 
-## Core Standards
+Each entry gives the file's gist and a rule or two that you might not have guessed.
 
-- **[Code Style](code-style.md)** — Naming conventions, formatting, imports, anti-patterns
-- **[Architecture](architecture.md)** — Layering, DI, RFC-based API design, RFC 9457 error responses, hidden resources, custom headers, timestamps, health, resource state, protobuf, resource history, activity log, environment domains, tenant admin vs ops
-- **[Platform Parity](platform-parity.md)** — Cross-platform Swift/Kotlin naming and layer conventions
-- **[Testing](testing.md)** — Coverage targets, test structure, mocking rules
-- **[Documentation](documentation.md)** — What to document, ADR format, TODO conventions
-- **[Plan Execution](plan-execution.md)** — Model-tier tagging, STOP gates, kickoff/progress tracking, subagent delegation
-- **[Git Workflow](git.md)** — Branching, commit format, PR workflow
-- **[Review Guides](review.md)** — Review tiers, PR descriptions as review guides, before/after diagrams, review surfaces
-- **[Codebase Review](codebase-review.md)** — Reviews of `main`: full, incremental and estate reviews, the `specs/reviews/` log, findings, review gates
-- **[Versioning](versioning.md)** — SemVer for artifacts, integer-major for contracts, commit-count `versionCode`, per-platform surface map, release & hotfix flows
-- **[Security](security.md)** — Auth (OAuth, JWT, native-app BCPs), authorization and bootstrap, shared-domain cookies, encryption and erasure, explicit CLI identity, input validation, checklists
-- **[Makefile](makefile.md)** — Target vocabulary, self-documenting help, workspace/polyrepo delegation, danger guards
-- **[Session Media](media.md)** — Phone-sized previews of renders, flyovers, stills and 3D; caps, formats, where each goes
+## Core standards
 
-## Platform-Specific Standards
+### [Architecture](architecture.md)
 
-- **[GCP and Firebase](gcp.md)** — IAP on Cloud Run, access groups in Terraform, revocation, break-glass, Identity Platform, the emulator guard, KMS keysets and erasure copies, activity-log sinks
+Layering, constructor injection, and the REST contract: errors, timestamps, health, resource state and history.
 
-## Language-Specific Standards
+- Optimistic concurrency is `ETag` on reads and `If-Match` on writes, with `412` on a stale write. A write that changes nothing creates no revision and keeps the ETag ([Resource History](architecture.md#resource-history)).
+- IDs are random UUIDv4, never time-ordered, so lists sort on `(createdAt, id)`. Timestamps are UTC with `Z`, truncated to microseconds on write so a value reads back as written ([Timestamps](architecture.md#timestamps)).
+- Delete is `state: DELETED` and a `404`, with no `isDeleted` or `deletedAt`; `updatedAt` is the delete time ([Resource State](architecture.md#resource-state)).
+- Authorization runs before `412`, `409` and validation, so an error never confirms a resource exists ([Hidden Resources](architecture.md#hidden-resources)).
+- Unknown request members are a `422`, not silently dropped. In RFC 9457 errors, `type` is the only field clients branch on ([Error Responses](architecture.md#error-responses-rfc-9457)).
+- `/health` returns `200` whenever the instance works, even with a dependency down, so one database outage can't make a platform restart the whole fleet ([Health](architecture.md#health)).
+- The request id is minted by the server and never read from the request ([Custom Headers](architecture.md#custom-headers)). Money is an exact decimal, never a float, and a string on the wire ([API Design](architecture.md#api-design)).
+
+### [Security](security.md)
+
+Authentication, authorization, cookies, input validation, encryption and erasure, and what an agent may do with a CLI.
+
+- Identity is the issuer plus the subject (`iss` + `sub`), never the email, which can be reassigned or shared ([Authorization](security.md#authorization)).
+- Every command an agent or script runs names its account, project or context on the command line, and none changes the shared default (no `gcloud config set`, `kubectl config use-context`): several sessions share one home directory ([Explicit CLI Identity](security.md#explicit-cli-identity)).
+
+### [Secrets](secrets/README.md)
+
+Secrets committed as SOPS + age ciphertext, in one of two strategies: a private repo's own `secrets/` folder ([single-repo.md](secrets/single-repo.md)), or a private estate repo shared by several repos ([estate.md](secrets/estate.md)). [makefile.md](secrets/makefile.md) lists the `secrets-*` targets for both.
+
+- A public repo has no `secrets/` folder, even encrypted: its history is permanent and public, and the file names alone reveal what you hold. It uses OIDC, an estate grant, or a plain GitHub secret ([Public repos](secrets/README.md#public-repos)).
+- Every value in a secret file is encrypted, with no `encrypted_regex`. A name-based rule commits the first secret whose name doesn't match ([What goes in](secrets/single-repo.md#what-goes-in)).
+
+### [Testing](testing.md)
+
+Coverage targets, test structure, and mocking rules.
+
+- Prefer fakes over mocks, and keep a fake honest with one conformance suite that runs on the fake in every run and on the real adapter in CI ([Conformance Suites](testing.md#conformance-suites)).
+- Coverage is read per package, because the total hides an untested one. It is a review signal, not a CI gate ([Coverage Requirements](testing.md#coverage-requirements)).
+
+### [Git Workflow](git.md)
+
+Branching, worktrees, commit and PR format, and how an agent behaves with git.
+
+- An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
+- A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
+
+### [Review Guides](review.md)
+
+How an agent hands a change to a human reviewer, so a person understands it in about two minutes on a phone.
+
+- Each area of a change is tagged `[study]`, `[check]`, `[skim]` or `[skip]`, and the PR's tier is the highest tag. When an area could take either of two tags, it takes the deeper one ([Review tiers](review.md#review-tiers)).
+- Every review comment starts with a label. `blocking:` must name a trigger that happens in real use today and say what breaks ([Giving feedback](review.md#giving-feedback)).
+
+### [Codebase Review](codebase-review.md)
+
+Reviewing `main` after integration: what drifts across many merged changes and across repos.
+
+- Incremental reviews read every line since the last logged review, with the range recorded as commit SHAs on the default branch, so squash merges can't erase the anchor ([Anchors](codebase-review.md#anchors)).
+- A review is due on commits and changed lines, not on the calendar: 20 commits or about 8,000 lines since the last one ([When](codebase-review.md#when)).
+
+### [Versioning](versioning.md)
+
+Which scheme applies to what you're versioning, and the release and hotfix flows.
+
+- Contracts (URL paths, wire and file formats) use an integer major (`v1`, `v2`); artifacts use SemVer. They bump independently ([Design principles](versioning.md#design-principles)).
+- `version.txt` holds the last released version, and dev builds show `2.4.0+abc1234`, so nobody guesses the next bump weeks early ([Source of truth](versioning.md#source-of-truth-last-released-lazy-bump)). Store build numbers are the commit count.
+- No `-rc` or `-beta` tags: every tag is a stable release ([Regime 2](versioning.md#regime-2-semver-20)).
+
+### [Makefile](makefile.md)
+
+A shared target vocabulary and self-documenting `make help`, for single repos and multi-repo workspaces.
+
+- Targets that change something remote refuse to run without `CONFIRM_<ACTION>=1`, so a stray `make deploy` from a human or an agent stops ([Danger guards](makefile.md#danger-guards)).
+- Bare `make` prints help, and the verb is `format`, never `fmt` ([Universal conventions](makefile.md#universal-conventions)).
+
+### [Documentation](documentation.md)
+
+What to document, and who each doc is for.
+
+- Every doc has one reader, a person or an agent, never both. Human docs carry no agent instructions, and agent docs link the human ones instead of restating them ([Doc Audience](documentation.md#doc-audience)).
+- Docs form a ladder: each README gives the gist of its children and links down, and never copies them ([README Ladder](documentation.md#readme-ladder)).
+
+### [Plan Execution](plan-execution.md)
+
+How multi-step plans run across models of different cost: tier tags, waves, STOP gates, progress tracking.
+
+- When a step could be `[exec]` or `[deep]`, it is tagged `[exec]`: review catches a miss, and an unneeded `[deep]` tag costs 2.6 times as much on every such step ([Tiers](plan-execution.md#tiers)).
+- A STOP gate needs an explicit yes. A timeout, an empty reply or a background-task notification is never approval ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
+
+### [Code Style](code-style.md)
+
+Naming, formatting and imports, kept short; the language files carry the detail.
+
+- A function over about 50 lines is a smell test, not a gate. Extraction that threads state through new parameters is worse than the long function ([Anti-Patterns](code-style.md#anti-patterns)).
+
+### [Session Media](media.md)
+
+Phone-sized previews of renders, flyovers, stills and 3D.
+
+- Never send an original to chat. Send a 720p H.264 clip of 10 seconds or less (8 MB cap) and link the original in object storage ([Previews and originals](media.md#previews-and-originals), [Video](media.md#video)).
+- A source longer than the cap gets sped up or cut, not squeezed to a lower resolution.
+
+### [Platform Parity](platform-parity.md)
+
+For products with native iOS and Android apps: the two codebases mirror each other.
+
+- Feature modules, view models, repositories and domain models carry the same names on both platforms, so `LoginViewModel` in Swift is findable as `LoginViewModel` in Kotlin ([Naming Parity](platform-parity.md#naming-parity)). Mechanics stay idiomatic to each platform.
+
+## Platform-specific standards
+
+### [GCP and Firebase](gcp.md)
+
+How to meet the security and architecture rules on Google Cloud and Firebase.
+
+- Urgent access revocation is an app-side deny list keyed by `sub`. IAP group changes take minutes to hours to propagate, and only the app-side check is immediate ([Revocation](gcp.md#revocation)).
+- With the Firebase Auth emulator variable set, the Admin SDK accepts unsigned tokens with any claims, so the single token-verify function rejects everything unless the project id starts with `demo-` ([Firebase Emulator Guard](gcp.md#firebase-emulator-guard)).
+
+## Language-specific standards
+
+Each language folder follows the core file of the same name, plus the language's own tools.
 
 ### Python
-- **[Code Style](python/code-style.md)** — PEP 8, Ruff/Black, type annotations, mypy
-- **[Architecture](python/architecture.md)** — Patterns, DI, RFC 9457 error catalog
-- **[Testing](python/testing.md)** — pytest, Hypothesis, coverage, moto/AWS
-- **[Documentation](python/documentation.md)** — Google-style docstrings, Sphinx
-- **[Security](python/security.md)** — argon2id, JWT, Flask security, Pydantic, Bandit
+
+[Code style](python/code-style.md), [architecture](python/architecture.md), [testing](python/testing.md), [documentation](python/documentation.md), [security](python/security.md). FastAPI and Pydantic v2, Ruff, pytest with Hypothesis, argon2id for passwords. Wire enums spell out their values, so `auto()` is for internal enums only ([Enumerations](python/code-style.md#enumerations)).
 
 ### Swift
-- **[Code Style](swift/code-style.md)** — Apple API Guidelines, SwiftLint, access control
-- **[Architecture](swift/architecture.md)** — Manager pattern, MVVM, Router, ManagerFactory
-- **[State & Observation](swift/state-observation.md)** — `@Observable` stores, `Observations` outside SwiftUI, change-only setters, the one `NotificationCenter` boundary
-- **[Testing](swift/testing.md)** — Swift Testing, XCTest, snapshot testing
-- **[Documentation](swift/documentation.md)** — `///` doc comments, DocC
-- **[Security](swift/security.md)** — Keychain, ATS, CryptoKit, OWASP MASVS
+
+[Code style](swift/code-style.md), [architecture](swift/architecture.md), [state and observation](swift/state-observation.md), [testing](swift/testing.md), [documentation](swift/documentation.md), [security](swift/security.md). App state lives in `@Observable` stores, and `NotificationCenter` is not used for internal state, only as a transport across a framework boundary ([state and observation](swift/state-observation.md#tldr)).
 
 ### Kotlin
-- **[Code Style](kotlin/code-style.md)** — JetBrains conventions, detekt/ktlint
-- **[Architecture](kotlin/architecture.md)** — MVI, Compose state, coroutines
-- **[Testing](kotlin/testing.md)** — JUnit 5, MockK, Turbine, Compose UI
-- **[Documentation](kotlin/documentation.md)** — KDoc, Dokka
-- **[Security](kotlin/security.md)** — EncryptedSharedPreferences, Keystore, ProGuard/R8
+
+[Code style](kotlin/code-style.md), [architecture](kotlin/architecture.md), [testing](kotlin/testing.md), [documentation](kotlin/documentation.md), [security](kotlin/security.md). MVI with one `StateFlow<UiState>` per ViewModel. Every wire enum has an `UNKNOWN` entry, never sent, so a value the server adds later doesn't break decoding ([JSON](kotlin/code-style.md#json)).
 
 ### Go
-- **[Code Style](go/code-style.md)** — gofmt/gofumpt, naming, modern Go idioms, golangci-lint
-- **[Architecture](go/architecture.md)** — stdlib net/http, GORM, GCP clients, manual DI, repository pattern
-- **[Testing](go/testing.md)** — testify, table-driven, httptest, testcontainers, fuzzing
-- **[Documentation](go/documentation.md)** — doc comments, doc.go, testable examples, pkg.go.dev
-- **[Security](go/security.md)** — argon2id, JWT v5, validator, gosec, govulncheck
 
-## Principles
-
-- **Simplicity** — prefer simple solutions over complex ones
-- **Consistency** — follow established patterns
-- **Readability** — code is read more than written
-- **Maintainability** — think about future developers
-- **Security** — build security in from the start
+[Code style](go/code-style.md), [architecture](go/architecture.md), [testing](go/testing.md), [documentation](go/documentation.md), [security](go/security.md). Standard-library `net/http`, manual constructor injection, table-driven tests. Firestore has no unique constraint, so a unique value is claimed with a ledger document created in the same transaction as the resource, and a taken claim is a `409` ([Firestore Modeling](go/architecture.md#firestore-modeling)).
