@@ -196,7 +196,7 @@ Makes phone-sized previews of renders, video and 3D before I see them.
 
 **You say:** "make a preview", "make a clip", "contact sheet", "flyover", "show me the result".
 
-**You get:** a 720p H.264 clip of 10 seconds or less (a labelled flyover up to 60), stills at 2048 px or less, a contact sheet of a video's frames, or a decimated GLB for an interactive 3D artifact. Each stays within the size caps and prints a JSON fact line. A source that is too long is sped up, not cut, and the agent checks the contact sheet before reporting.
+**You get:** a 720p H.264 clip of 10 seconds or less (a labelled flyover up to 60), stills at 2048 px or less, a contact sheet of a video's frames, or a decimated GLB for an interactive 3D artifact. Each stays within the size caps and prints a JSON fact line. A source that is too long is sped up to fit, or cut to the span that matters, and the agent checks the contact sheet before reporting.
 
 **Example:** `python3 scripts/preview.py clip render.mp4 -o render-clip.mp4` writes a clip of 8 MB or less.
 
