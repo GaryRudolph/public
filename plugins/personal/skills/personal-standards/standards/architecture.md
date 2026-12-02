@@ -514,7 +514,7 @@ A client that loses a response retries, and a queue redelivers, so every write i
 
 ### By construction
 
-Most writes need no key:
+Most writes need no key. A change builds a new value ([Immutable Values](#immutable-values)), so the no-op check these rules lean on is a plain comparison:
 
 - **Set state, never toggle** — a transition method names its target (`:archive`, `:unarchive`), never `:toggleArchived`, and a `PATCH` sends values, never increments (`"quantity": 3`, not "add one")
 - **A transition already made is a no-op `200`** — `:archive` on an archived book, `:undelete` on a live one: the resource as it is, no revision, the same ETag ([Resource History](#resource-history)), whatever `If-Match` says ([below](#retried-conditional-update))
