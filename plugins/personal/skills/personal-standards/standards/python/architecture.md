@@ -145,7 +145,7 @@ How a PostgreSQL table that opts in implements [Resource History](../architectur
   - `REVOKE ALL ON FUNCTION … FROM PUBLIC`: new functions are executable by `PUBLIC`. The triggers still fire for the app role, but it can't attach the `SECURITY DEFINER` function to a table of its own
 - **Grants** — the app role gets `SELECT, INSERT, UPDATE` on the head (no `DELETE`; a delete sets `state`) and only `SELECT` on revisions. A separate purger role holds `DELETE` for purge (the foreign key cascades) and retention
 - **Actor** — a `Session` `after_begin` hook sets `app.actor_type`, `app.actor_sub` and `app.request_id` for each transaction with `set_config(…, true)`; the revisions response nests the two columns as `actor{type, sub}`. An async auth dependency sets the `ContextVar`: a sync dependency runs in a threadpool, so what it sets never reaches the handler. Sessions without an actor (health checks, jobs) set empty values, and the trigger rejects their writes
-- **Optimistic concurrency** — compare `If-Match` with the loaded `revision` (412 on mismatch), then let `version_id_col` guard the race between load and flush: SQLAlchemy writes `UPDATE … WHERE revision = :old` and raises `StaleDataError` when no row matches, also a 412. It emits no `UPDATE` when nothing changed, so a no-op write creates no revision
+- **Optimistic concurrency** — after the no-op compare (a no-op is a `200` whatever `If-Match` says, [Idempotency](../architecture.md#retried-conditional-update)), compare `If-Match` with the loaded `revision` (412 on mismatch), then let `version_id_col` guard the race between load and flush: SQLAlchemy writes `UPDATE … WHERE revision = :old` and raises `StaleDataError` when no row matches, also a 412. It emits no `UPDATE` when nothing changed, so a no-op write creates no revision
 - **Trigger-set columns** — `FetchedValue()` plus `eager_defaults` so the ORM reads back what the trigger wrote
 - **Snapshot keys** are snake_case column names, so the lowerCamel response model reads them with `validate_by_name=True`
 - **No native option** — PostgreSQL has no system-versioned tables; [the PostgreSQL 19 docs](https://www.postgresql.org/docs/19/ddl-temporal-tables.html) (a release candidate as of 2026-10-15) say to emulate them with triggers
@@ -244,6 +244,8 @@ async def rename_book(session: AsyncSession, book_id: UUID, if_match: int, title
         book = await session.get(Book, book_id)
         if book is None or book.state == "DELETED":
             raise ProblemError(HTTPStatus.NOT_FOUND, "Book not found")
+        if book.title == title:  # no-op: no revision, same ETag, even if if_match is stale
+            return book
         if book.revision != if_match:
             raise ProblemError(HTTPStatus.PRECONDITION_FAILED, "Book has changed")
         book.title = title
@@ -253,6 +255,180 @@ async def rename_book(session: AsyncSession, book_id: UUID, if_match: int, title
             raise ProblemError(HTTPStatus.PRECONDITION_FAILED, "Book has changed") from None
     return book
 ```
+
+## Idempotency — PostgreSQL
+
+How a PostgreSQL service implements [Idempotency](../architecture.md#idempotency):
+
+- **The key row goes in the request's transaction** — `INSERT … ON CONFLICT DO NOTHING RETURNING`, before the effect; a custom method passes the path of the resource it acts on. No row back means the key exists: the same `request_hash` is a replay (`SeeOther`, a `303`), another is a `422`. Raising rolls the transaction back, so a replay writes nothing
+- **The primary key is the unique constraint** — `(actor_type, actor_sub, key)`. A concurrent insert of the same key waits on the first transaction's uncommitted index entry, then conflicts once it commits, or inserts if it rolled back. So a duplicate in flight replays instead of racing
+- **`READ COMMITTED`**, PostgreSQL's default — the lookup after the conflict is a new statement, so it sees the row the other transaction committed. Under `REPEATABLE READ` the insert raises a serialization failure instead
+- **Purge job, hourly** — the purger role deletes rows older than 24 hours; the app role gets `SELECT, INSERT` only. Lookups don't check `created_at`
+- **`SeeOther` is not a problem** — a redirect, rendered by its own exception handler with an empty body; register it beside the problem handlers. `RequestIdMiddleware` still adds the request id
+- **Event handlers** — the same `ON CONFLICT DO NOTHING` on `processed_events` in the handler's transaction; no row back means a duplicate, so return and ack. A PostgreSQL B-tree doesn't hotspot on increasing ids, so the event id isn't hashed. A worker's session sets `actor` to `("SERVICE", <consumer>)` like any other writer
+
+```sql
+CREATE TABLE idempotency_keys (
+  actor_type   text NOT NULL,
+  actor_sub    text NOT NULL,
+  key          text NOT NULL,
+  request_hash text NOT NULL,
+  resource     text NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (actor_type, actor_sub, key)
+);
+CREATE INDEX ON idempotency_keys (created_at);  -- the purge
+
+CREATE TABLE processed_events (
+  consumer   text NOT NULL,
+  event_id   text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (consumer, event_id)
+);
+CREATE INDEX ON processed_events (created_at);
+
+GRANT SELECT, INSERT ON idempotency_keys, processed_events TO app;
+GRANT SELECT, DELETE ON idempotency_keys, processed_events TO purger;
+-- purge: DELETE FROM idempotency_keys WHERE created_at < now() - interval '24 hours';
+--        DELETE FROM processed_events WHERE created_at < now() - interval '8 days';
+```
+
+```python
+# app/models/idempotency.py
+class IdempotencyKey(Base):
+    __tablename__ = "idempotency_keys"
+    # primary key in table order: session.get_one takes (actor_type, actor_sub, key)
+    actor_type: Mapped[str] = mapped_column(primary_key=True)
+    actor_sub: Mapped[str] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(primary_key=True)
+    request_hash: Mapped[str]
+    resource: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=FetchedValue()
+    )
+
+class ProcessedEvent(Base):
+    __tablename__ = "processed_events"
+    consumer: Mapped[str] = mapped_column(primary_key=True)
+    event_id: Mapped[str] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=FetchedValue()
+    )
+
+# app/core/idempotency.py
+import json
+import re
+from hashlib import sha256
+from http import HTTPStatus
+from typing import Annotated
+from urllib.parse import urlencode
+
+from fastapi import FastAPI, Header, Request, Response
+from starlette.datastructures import QueryParams
+from pydantic import BaseModel
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.problems import PROBLEM_BASE, ProblemError
+from app.models.database import actor
+from app.models.idempotency import IdempotencyKey
+
+# 1 to 255 visible ASCII characters, no quote or backslash; quoted (a
+# structured-field string) or the bare form many clients send
+KEY = re.compile(r'"([!#-\[\]-~]{1,255})"|([!#-\[\]-~]{1,255})')
+
+
+class SeeOther(Exception):
+    """The result is already at location: a 303, not an error."""
+
+    def __init__(self, location: str) -> None:
+        self.location = location
+
+
+def register_see_other(app: FastAPI) -> None:
+    @app.exception_handler(SeeOther)
+    async def see_other(request: Request, exc: SeeOther) -> Response:
+        return Response(status_code=HTTPStatus.SEE_OTHER, headers={"Location": exc.location})
+
+
+async def idempotency_key(
+    value: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> str | None:
+    if value is None:
+        return None
+    match = KEY.fullmatch(value)
+    if match is None:
+        raise ProblemError(
+            HTTPStatus.BAD_REQUEST,
+            "Idempotency-Key must be 1 to 255 visible ASCII characters",
+            type_=PROBLEM_BASE + "idempotency-key-malformed",
+            title="Malformed idempotency key",
+            errors=[{"detail": "is malformed", "header": "Idempotency-Key"}],
+        )
+    return match.group(1) or match.group(2)
+
+
+def request_hash(method: str, path: str, query: QueryParams, body: BaseModel) -> str:
+    """Query sorted by name, stable so repeated values keep their order (as Go's
+    Values.Encode), and the decoded body re-encoded with sorted keys, so a dict
+    field's member order doesn't matter (Go's json.Marshal sorts map keys too)."""
+    target = f"{path}?{urlencode(sorted(query.multi_items(), key=lambda kv: kv[0]))}"
+    canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return sha256(f"{method} {target}\0{canonical}".encode()).hexdigest()
+
+
+async def claim_key(session: AsyncSession, key: str, req_hash: str, resource: str) -> None:
+    """Records the key in the caller's open transaction, or raises the replay."""
+    actor_type, actor_sub = actor.get()
+    claimed = await session.scalar(
+        insert(IdempotencyKey)
+        .values(actor_type=actor_type, actor_sub=actor_sub, key=key,
+                request_hash=req_hash, resource=resource)
+        .on_conflict_do_nothing()
+        .returning(IdempotencyKey.key)
+    )
+    if claimed is not None:
+        return
+    existing = await session.get_one(IdempotencyKey, (actor_type, actor_sub, key))
+    if existing.request_hash != req_hash:
+        raise ProblemError(
+            HTTPStatus.UNPROCESSABLE_ENTITY,
+            "Idempotency-Key was already used for a different request",
+            type_=PROBLEM_BASE + "idempotency-key-reused",
+            title="Idempotency key reused",
+        )
+    raise SeeOther(existing.resource)
+
+# app/api/books/services.py
+async def create_book(
+    session: AsyncSession, key: str | None, query: QueryParams, body: CreateBookRequest
+) -> Book:
+    book_id = uuid4()
+    async with session.begin():
+        if key is not None:
+            await claim_key(
+                session, key, request_hash("POST", "/api/v1/books", query, body),
+                f"/api/v1/books/{book_id}",
+            )
+        book = Book(id=book_id, state="ACTIVE", title=body.title)
+        session.add(book)
+    return book
+
+# app/workers/shipments.py
+async def handle_order_paid(session: AsyncSession, event_id: str, event: OrderPaid) -> None:
+    async with session.begin():
+        first = await session.scalar(
+            insert(ProcessedEvent)
+            .values(consumer="shipments", event_id=event_id)
+            .on_conflict_do_nothing()
+            .returning(ProcessedEvent.event_id)
+        )
+        if first is None:
+            return  # a duplicate: ack without acting
+        session.add(Shipment(order_id=event.order_id))
+```
+
+The router takes the key with `key: Annotated[str | None, Depends(idempotency_key)]` and passes it, with `request.query_params`, to the service; a create that returns is the usual `201` with `Location` ([Centralized Route Registration](#centralized-route-registration)).
 
 ## Request Id
 

@@ -7,7 +7,7 @@ Contents:
 - [API Design](#api-design): the standards table, then house conventions (lowerCamel JSON, strict decoding, custom methods, `/health`, success envelope)
 - [Health](#health): one document from every service and static site, up versus operating, cached dependency checks, deploy verification
 - [Error Responses (RFC 9457)](#error-responses-rfc-9457), [Hidden Resources](#hidden-resources), [Custom Headers](#custom-headers), [Timestamps](#timestamps)
-- [Resource State](#resource-state) (wire enums, soft delete), [Protobuf](#protobuf), [Resource History](#resource-history), [Activity Log](#activity-log)
+- [Resource State](#resource-state) (wire enums, soft delete), [Protobuf](#protobuf), [Resource History](#resource-history), [Idempotency](#idempotency) (retried creates and updates, async operations, event handlers), [Activity Log](#activity-log)
 - [Environment Domains](#environment-domains), [Tenant Admin and Ops](#tenant-admin-and-ops), [State Management](#state-management)
 
 ## Core Principles
@@ -135,6 +135,7 @@ Build on the published HTTP and JSON standards; house conventions only fill the 
 | Creates | `201 Created`, a `Location` header naming the new resource, and the resource in the body | [RFC 9110] §9.3.3, §15.3.2 |
 | Hidden resources | `404` when the caller may not read the resource; `403` only when it can read it but may not do this — see [Hidden Resources](#hidden-resources) | [RFC 9110] §15.5.4 |
 | Optimistic concurrency | `ETag` on reads, `If-Match` on writes, `412` on mismatch; a resource with history uses its `revision` ([Resource History](#resource-history)) | [RFC 9110] §13 |
+| Retries | A write is safe to repeat by construction, or with the `Idempotency-Key` clients send on every `POST`, whose replay is `303 See Other` to the resource; a retried update whose change is already there is `200`; async work is `202` and an operation — see [Idempotency](#idempotency) | [draft-ietf-httpapi-idempotency-key-header], [RFC 9110] §13.1.1, §15.3.3, §15.4.4 |
 | Errors | `application/problem+json` for every error the app generates, the router's `404` and `405` included — see [Error Responses](#error-responses-rfc-9457) | [RFC 9457] |
 | JSON | UTF-8, no duplicate keys; integer fields that can exceed ±2^53 (any int64) and exact decimals (money) are strings, whatever the value | [RFC 8259], [RFC 7493] (I-JSON) |
 | Timestamps | UTC with `Z` (`2026-09-30T17:04:00Z`) in JSON bodies and query parameters — see [Timestamps](#timestamps) | [RFC 3339], [RFC 9557] |
@@ -146,7 +147,7 @@ Build on the published HTTP and JSON standards; house conventions only fill the 
 | Contract description | OpenAPI document for every public API; output-only fields (`id`, `state`, `createdAt`) are `readOnly` | [OpenAPI] 3.1 or later |
 | Second payload format | Protobuf, interoperating with JSON through ProtoJSON — see [Protobuf](#protobuf) | [ProtoJSON] |
 
-Two IETF drafts cover common gaps. Follow them when you need the feature, and move to the RFC once it publishes: `Idempotency-Key` for safely retried `POST`s ([draft-ietf-httpapi-idempotency-key-header]) and the `RateLimit` / `RateLimit-Policy` response headers ([draft-ietf-httpapi-ratelimit-headers]).
+Two IETF drafts cover common gaps; move to the RFC once each publishes. `Idempotency-Key` for safely retried `POST`s ([draft-ietf-httpapi-idempotency-key-header]) is part of every `POST` ([Idempotency](#idempotency)). Follow the `RateLimit` / `RateLimit-Policy` response headers ([draft-ietf-httpapi-ratelimit-headers]) when you need them.
 
 **House conventions** — no standard covers these; keep them consistent:
 
@@ -238,7 +239,7 @@ A caller who may not read a resource gets `404`, the same answer as for one that
 
 - **`401` first** — a request without valid credentials is `401` with `WWW-Authenticate` ([RFC 9110] §15.5.2), whatever it targets
 - **`403` only for visible resources** — the caller can read the resource but may not do this to it
-- **Authorization before other checks** — it runs first, in the service layer ([security.md](security.md#authorization)), before preconditions (`412`), conflicts (`409`) and validation that depends on the stored resource (`422`), whose answers would otherwise confirm the resource exists
+- **Authorization before other checks** — it runs first, in the service layer ([security.md](security.md#authorization)), before preconditions (`412`), conflicts (`409`), replays (`303` or `200`, [Idempotency](#idempotency)) and validation that depends on the stored resource (`422`), whose answers would otherwise confirm the resource exists
 - **Not shared-cacheable** — `404` is heuristically cacheable ([RFC 9110] §15.1), so a `404` that depends on the credential keeps the API's `no-store` default, or sends `Vary` on that credential ([security.md](security.md#api-security))
 
 ## Custom Headers
@@ -484,7 +485,7 @@ A resource with history is a **head** record plus append-only, full-snapshot **r
 - **Head** — the current state, plus `revision`, `state`, `createdAt` and `updatedAt`. `createdAt` stays on the head: with random ids it's the default sort key, and retention may purge revision 1
 - **Revision** — keyed `(id, revision)` and insert-only. It holds the full snapshot plus `revision`, `createdAt` (that commit's time), `actor`, `requestId` and `schemaVersion`; never per-field `{from, to}` pairs. `actor` is `{type, sub}`, the same shape as in the [activity log](#activity-log), never an email. Each `type` has one issuer per deployment, so `type` plus `sub` stands for `iss` plus `sub` ([security.md](security.md#authorization)), and a revision ops wrote can't be mistaken for one a tenant user wrote. The current state is a revision too, so `GET …/revisions/{n}` works the same for every `n`
 - **Counter** — an integer per resource: 1 on create, plus one per committed change, never reused. It lives on the head, so it survives purges, and it's allocated inside the head's transaction, so it doesn't conflict with random ids. It's 32-bit (`int32` in protobuf and Go, `int` in PostgreSQL), so `revision` is a JSON number, never int64's string form
-- **No-op writes** — a write that changes nothing creates no revision and keeps the ETag
+- **No-op writes** — a write that changes nothing creates no revision and keeps the ETag, and is a `200` even with a stale `If-Match` ([Idempotency](#retried-conditional-update))
 - **ETag** — the revision is the ETag (`ETag: "7"`, strong), and `revision` is also a `readOnly` body field. `If-Match` uses strong comparison, so a weak tag (`W/"7"`) never matches, and a mismatch is `412` ([RFC 9110] §8.8.1, §13.1.1). Each representation gets its own tag (`"7"` for JSON, `"7-pb"` for protobuf, likewise for in-app gzip; §8.8.3.3). House leniency over §13.1.1: servers match `If-Match` on the leading integer, so a tag from one representation is accepted for a write through another. Keep anything that weakens ETags, such as CDN dynamic compression, off write paths
 - **Delete** — the [soft delete](#resource-state) writes a revision with `state` `DELETED`. Its `createdAt` is the delete time and equals the head's `updatedAt`, so there's no `deletedAt`
 - **Undelete and restore** — undelete (`:undelete`) is a new `ACTIVE` revision; restore is a new revision that copies snapshot `n`. History is never rewound or edited
@@ -506,6 +507,96 @@ The API sits under the resource's own path:
 - **No diff endpoint** until a client needs one; clients compare snapshots. If one is added, choose deliberately between [RFC 7396] (the house `PATCH` format, so a diff can be replayed) and [RFC 6902] (precise for arrays and explicit nulls)
 
 Store specifics: [Go and Firestore](go/architecture.md#resource-history--firestore), [Python and PostgreSQL](python/architecture.md#resource-history--postgresql).
+
+## Idempotency
+
+A client that loses a response retries, and a queue redelivers, so a write is built to be safe to repeat: by construction, or with an `Idempotency-Key` that clients send on every `POST`. A `POST` sent without one has no protection. A safe repeat changes nothing and tells the client where the result is. A replayed `POST` answers with a redirect to the resource or to an [operation](#async-work), and a retried update with the resource as it is now; never a stored copy of the first response, so there's no response cache to keep, encrypt or expire. The `Idempotency-Key` header and its `422` follow [draft-ietf-httpapi-idempotency-key-header] (`-09`); the `400` for a malformed key, the `303` answers, the operation resource and the event rules are house conventions. The `200` for an update already applied is [RFC 9110] §13.1.1's own.
+
+### By construction
+
+Most writes need no key. A change builds a new value ([Immutable Values](#immutable-values)), so the no-op check these rules lean on is a plain comparison:
+
+- **Set state, never toggle** — a transition method names its target (`:archive`, `:unarchive`), never `:toggleArchived`, and a `PATCH` sends values, never increments (`"quantity": 3`, not "add one")
+- **A transition already made is a no-op `200`** — `:archive` on an archived book, `:undelete` on a live one: the resource as it is, no revision, the same ETag ([Resource History](#resource-history)), whatever `If-Match` says ([below](#retried-conditional-update))
+- **A retried `DELETE` is `404`** — the first one set `DELETED`, which hides the resource ([Resource State](#resource-state)), so a client treats `404` on a `DELETE` it retried as done
+
+### Retried POST
+
+Every `POST` takes `Idempotency-Key`: a create, and a custom method whose effect isn't a target state (`POST /invoices/{id}:send`, `:charge`). IDs stay server-minted ([API Design](#api-design)): the key names one logical request across its retries, never the resource.
+
+```http
+POST /api/v1/books
+Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"
+Content-Type: application/json
+
+{ "title": "Dune" }
+```
+
+The first call is unchanged: for a create, `201`, `Location` and the resource. A retry of it gets:
+
+```http
+HTTP/1.1 303 See Other
+Location: /api/v1/books/d221cf76-2e34-4dc2-b6b0-99a61522eaef
+Example-Request-Id: 5b0e64a4-6b39-4f5e-9a51-31c5f3a4d0f7
+```
+
+- **The key** — a UUIDv4 the client mints per logical request and resends on every retry of it, as a structured-field string (quoted). Clients send it on every `POST`; it's optional on the wire, so a request without one works as before. Servers also accept the bare form many clients send. A key that isn't 1 to 255 visible ASCII characters (no quote or backslash), quoted or bare, is a `400`, problem `type` `…/problems/idempotency-key-malformed`, with a `header` locator. An empty header is malformed, not absent
+- **The record** — keyed by the caller (`actor` `{type, sub}`, as in [Resource History](#resource-history)) and the key, holding a request hash and the path a replay redirects to: the created resource, the resource a custom method acted on, or its operation when the work is async. It's written in the request's own transaction, so the record and the effect commit together or not at all. Another caller's identical key is another record: keys never collide across callers and never point at another caller's resource
+- **Request hash** — SHA-256 over the method, the path, the query parameters sorted by name, and the decoded body re-encoded, so a client that re-serializes the same request in another order still matches
+- **Replay** — same caller, key and hash: `303 See Other` with `Location` of the resource and no body ([RFC 9110] §15.4.4). The client's follow-up `GET` returns the resource as it is now, which may have changed, or be `404` if it was deleted since. Most HTTP clients follow a `303` on their own, so a retry ends in a `200` with the resource; httpx needs `follow_redirects=True`. A client whose HTTP stack doesn't re-send `Authorization` on a redirect turns auto-follow off for creates and sends the `GET` itself. Clients treat a `201` and a followed `303` alike
+- **Same key, different request** — `422`, problem `type` `…/problems/idempotency-key-reused`
+- **Order** — authorization on the collection or the resource runs first, then the key lookup, so a caller who has lost access gets `404` or `403`, never a replay ([Hidden Resources](#hidden-resources))
+- **Failures aren't recorded** — a request that fails rolls back with its record, so a retry runs it again
+- **External effects** — the record only protects what commits in its transaction. A method whose effect leaves the store (`:charge` calling a payment provider, `:send` calling a mail API) passes a key derived from the caller and its `Idempotency-Key` to that provider as the provider's own idempotency key, as [event handlers](#event-and-job-handlers) do, so a retry after a crash between the call and the commit doesn't repeat the effect
+- **Kept 24 hours** — then purged (a TTL policy, or a purge job). Lookups don't check the age, so a key still present during the purge lag replays
+- **A duplicate in flight** — there's no pending marker and no `409`. The record is written in the request's transaction, so the store holds a concurrent duplicate until the first commits: PostgreSQL's unique index makes the second insert wait, and Firestore's transaction makes it wait or retries it. It then reads the record and gets the `303`. The draft's `409` is for servers that mark a key pending before the work; work too long for one transaction is [async](#async-work) instead
+- **CORS** — a browser client needs `Idempotency-Key` in `Access-Control-Allow-Headers`, and `Location` in `Access-Control-Expose-Headers` to read it after a `201` ([Custom Headers](#custom-headers))
+
+### Retried conditional update
+
+A `PATCH`, `PUT` or transition method with `If-Match` whose response was lost leaves the client holding a stale ETag: its own write bumped the revision. A retry would get `412` for a write that landed. [RFC 9110] §13.1.1 lets the server answer `2xx` instead when the change is already applied.
+
+- **Stale `If-Match`, nothing to change** — if the request applied to the current revision would change nothing, the answer is `200` with the resource as it is now and its ETag, no revision: what the client asked for is already there. Never a `303`, which §13.1.1 doesn't offer
+- **Stale `If-Match`, something to change** — `412`, as before. Nothing is ever applied over a stale ETag, so there's still no lost update
+- **Current `If-Match`, nothing to change** — `200`, no revision, the same ETag, as before
+- **Order** — authorization ([Hidden Resources](#hidden-resources)), then the load (missing or `DELETED` is `404`), then the no-op compare, then the `If-Match` check, then validation that depends on the stored resource
+- **It can't tell whose write it was** — the client's own retry, or someone else who made the same change; either way the resource holds what the client asked for
+
+### Async work
+
+Work that outlasts a request (an import, an export, a call to a slow upstream) answers `202 Accepted` with `Location` of an operation. [AIP-151] has the same idea; the shape here departs from it, as marked.
+
+| Request | Result |
+|---|---|
+| `POST /api/v1/books:import` | `202`, `Location: /api/v1/operations/{id}`, `Retry-After`, the operation in the body |
+| `GET /api/v1/operations/{id}`, `RUNNING` | `200`, the operation, `Retry-After` |
+| `GET …`, `SUCCEEDED` with a result resource | `303 See Other`, `Location` from `result` |
+| `GET …`, `SUCCEEDED` with no result resource | `200`, the operation |
+| `GET …`, `FAILED` | `200`, the operation with `error` |
+
+- **Fields** — `id`, `state`, `createdAt`, `updatedAt`; `result`, the path of the result resource, when `SUCCEEDED` produced one; and `error` when `FAILED`. All are `readOnly`
+- **`state` is an enum** — `RUNNING`, `SUCCEEDED` or `FAILED`, by the [Resource State](#resource-state) rules, so a later `CANCELLED` is a new value. AIP-151 uses a `done` boolean
+- **`error` is a problem** — an RFC 9457 object ([Error Responses](#error-responses-rfc-9457)), where AIP-151 uses `google.rpc.Status`. An error that stops the work before it starts is an ordinary problem response, not a `202`
+- **One flat collection** — `/api/v1/operations/{id}` for every kind of work, visible only to the caller that started it; anyone else gets `404` ([Hidden Resources](#hidden-resources))
+- **No copy of the result** — a finished operation points at its result through `result`; it never holds one
+- **A deadline** — set server-side when the operation starts, from the kind of work. A `RUNNING` operation past it is set `FAILED` with problem `type` `…/problems/operation-deadline-exceeded`, by the same sweep that purges. A worker ends an operation only with a conditional write from `RUNNING`, so one that finishes after its deadline doesn't overwrite the `FAILED`
+- **Kept 30 days after it ends** — AIP-151's suggestion, then purged, so a later `GET` is `404`. A `RUNNING` operation is never purged; the deadline ends it first
+- **With a key** — an `Idempotency-Key` on an async request records the operation's path, so a replay is `303` to the operation, running or not, and the client polls it as usual
+- **Not yet** — no list, cancel or wait method until a client needs one; then follow `google.longrunning`'s (`GET /operations`, `POST /operations/{id}:cancel`)
+
+### Event and job handlers
+
+Pub/Sub, Eventarc, Cloud Tasks and Cloud Scheduler deliver at least once, so a handler sees some events twice.
+
+- **By construction first** — a handler that sets state needs nothing more
+- **Otherwise, a seen record** — keyed by the consumer (the handler's name) and the event id, and created in the same transaction and the same store as the handler's effect: Firestore, DynamoDB or PostgreSQL. A duplicate finds the record and acks without acting. The consumer is in the key so two handlers of one event don't dedupe each other
+- **Which event id** — a redelivery keeps the source's id (Pub/Sub's `messageId`, a Cloud Tasks task name), but a publisher's own retry gets a new `messageId`. A publisher that retries puts its event's id in an attribute (the CloudEvents `id`), and handlers key on that
+- **Hashed in a document store** — in Firestore and DynamoDB the record's id is a hash of the consumer and the event id, like a [ledger document](go/architecture.md#firestore-modeling): Pub/Sub message ids roughly increase, and sequential ids hotspot
+- **Kept for the redelivery window plus a day** — for Pub/Sub, the subscription's message retention (7 days by default, so 8). A TTL policy purges it (Firestore, DynamoDB), or a purge job (PostgreSQL)
+- **External effects** — a payment or an email can't share the transaction, so pass a key derived from the event id to that API as its idempotency key, then write the record. A redelivery calls the API again with the same key, and the API dedupes it
+- **Not a cache, not exactly-once** — a Redis seen-set isn't atomic with the write, so a crash between the two repeats the effect; Pub/Sub's exactly-once delivery doesn't catch a publisher's retries
+
+Store specifics: [Go and Firestore](go/architecture.md#idempotency--firestore), [Python and PostgreSQL](python/architecture.md#idempotency--postgresql).
 
 ## Activity Log
 
@@ -586,6 +677,7 @@ Identity, bootstrap, revocation and break-glass: [security.md](security.md#autho
 [JSON:API]: https://jsonapi.org/format/
 [AIP-126]: https://google.aip.dev/126
 [AIP-136]: https://google.aip.dev/136
+[AIP-151]: https://google.aip.dev/151
 [AIP-162]: https://google.aip.dev/162
 [AIP-203]: https://google.aip.dev/203
 [AIP-216]: https://google.aip.dev/216
