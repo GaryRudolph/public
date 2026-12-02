@@ -70,7 +70,7 @@ infrastructure/
 - **GitHub stacks sit under the organization's owner**, since each changes an organization resource.
 - **DNS splits by owner.** A zone has one owner, and a workload gets a delegated subdomain, not records in someone else's zone.
 - **Root `bootstrap/` is the repo's own footing**: the state backend, the CI identities and the operator's grants. An owner's organization-level setup (its folders, policies, CI's organization roles) is a by-hand root, `stacks/<owner>/<provider>/bootstrap`: the owner's own when it has one (a product), otherwise the organization's.
-- **Lints hold the shape.** Every root module is in `stacks.tsv` exactly once, at a path the shape allows, with a backend prefix equal to its path without `stacks/` (`<owner>/<provider>/<name>`).
+- **Lints hold the shape.** Every root module is in `stacks.tsv` exactly once (root `bootstrap/` as `bootstrap`, `manual`; every other at `stacks/<owner>/<provider>/<name>`), at a path the shape allows, with a backend prefix equal to its path without `stacks/` (`<owner>/<provider>/<name>`).
 - **Values in variables.** Ids, regions and sizes are variables with defaults, not literals. No shared module until something repeats.
 - **Pinned versions.** Terraform and every provider from the registry's latest stable, one constraint per provider source across all stacks, lock files committed ([architecture.md](architecture.md#toolchain-floor-and-pin)).
 - **One Makefile, at the root.** Every root module is a `STACK`, `bootstrap` included, so the guards and gates live in one place. It follows [makefile.md](makefile.md): `make doctor`, `make ci` without cloud access, `make plan STACK=…`, and `make apply` behind `CONFIRM_APPLY=1`, plus a second confirmation for a `manual` stack ([Danger guards](makefile.md#danger-guards)).
@@ -94,7 +94,7 @@ infrastructure/
 
 - **Each level is its own trust.** Federation binds each identity to its event: the plan identity to the repo, apply to `main` in its environment, release to a tag in its environment. Where a provider scopes a trust to a pool, each level gets its own pool, so a pull request's token can't reach apply.
 - **Pin federation to numeric ids**, never names, and bind deploy access to the GitHub environment ([gcp.md](gcp.md#ci-identity) has Google's version). Changing the OIDC subject template changes every trust at once: treat it as a change to all of them.
-- **No identity holds Owner or Editor.** The plan identity reads; apply and release get the admin roles for the resource families their stacks manage, project by project.
+- **No CI identity holds Owner or Editor.** (The operator is Owner of the bootstrap projects it creates, by how project creation works, and nothing else.) The plan identity reads; apply and release get the admin roles for the resource families their stacks manage, project by project.
 - **A provider with no OIDC** (GitHub's API) gets a read-only App for plan and one for the level that applies its stacks, each private key SOPS-encrypted in a scope only that job's key opens ([secrets/single-repo.md](secrets/single-repo.md#scopes)).
 - **Non-secret CI values are committed** (project number, federation provider path), copied from Terraform's outputs ([architecture.md](architecture.md#ci-configuration)).
 - **Workload repos get their own deploy identities from here**, one per environment, pinned to the workload repo's id and environment. They can change what's inside their project, never the project.
@@ -175,8 +175,8 @@ The repo's how-to has the steps. Each kind must end with:
   1. `stacks/<product>/<cloud>/bootstrap`, applied by hand: the owner's folder with `dev`, `prod` and `infra` inside, their policies, the `infra` project, and the product's own state and CI identities if it has a repo of its own.
   2. A `tag` stack for its `dev` and `prod` projects.
   3. A `tag` DNS stack for its zones.
-  4. Its workload repo's deploy identities, with that repo's committed CI values.
-  5. Its GitHub repos, in the organization's repos stack.
+  4. Its GitHub repos, in the organization's repos stack.
+  5. Its workload repo's deploy identities, pinned to that repo's id, with its committed CI values.
 
   The how-to lists these steps in order, marks which are the Owner's by hand, and links each kind's section rather than repeating it.
 - **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; the state fences cover its prefixes for the triggers it uses.
