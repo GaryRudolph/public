@@ -122,11 +122,10 @@ func load() async throws {
 How Swift meets [Immutable Values](../architecture.md#immutable-values):
 
 - **`struct` with `let`** — every stored property is `let`. Value semantics already keep a change to a `var` from reaching other copies; `let` is what keeps a change from skipping validation, since the only way to a new value is through an `init`
-- **An invariant needs its own `init`** — the memberwise `init` validates nothing. A type with an invariant writes a throwing (or failable) `init` that checks it, and every other path, `with…` and `init(from:)` included, calls that one
+- **An invariant needs its own `init`** — the memberwise `init` validates nothing. A type with an invariant writes a throwing `init` that checks it, and every other path calls that one: its `with…` methods, and its own `init(from:)`, since synthesized `Decodable` assigns properties directly
 - **A change is a `with…` method** — it returns a copy built through that `init`, so it's validated and the original is untouched. Write one per field that actually changes, not one per field
 - **Stored properties are values too** — a `struct` holding a class instance shares that instance with every copy. Keep stored properties value types (or immutable `final class`es); `Sendable` checking flags most slips
 - **Collections are already values** — `Array`, `Dictionary` and `Set` copy on write, so a `let` collection can't change under you, and copying a value that holds one is cheap
-- **Decoding skips a custom `init`** — synthesized `Decodable` assigns properties directly, so a type that validates in `init` validates in its own `init(from:)` too
 - **Observable stores are the exception** — an `@Observable` store or view model owns the current state and replaces it ([state and observation](state-observation.md)); the values it publishes follow these rules
 
 ```swift
