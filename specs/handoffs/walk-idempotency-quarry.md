@@ -3,7 +3,7 @@
 Source: queue card "3 after 1 [deep]: Add idempotency standard" (Queue: standards-lantern 3), items 3 to 5 of its "Still open" list
 Branch: claude/blissful-euler-10s8av
 Order: q3, q4, q5; no section of architecture.md "Idempotency" is written until all three are recorded
-Status: 1 of 3 recorded; next q4
+Status: 2 of 3 recorded; next q5
 
 Decided before the walk (from the card): retried create uses `Idempotency-Key`, key -> request hash + resource name, caller-scoped, 24h, same transaction, replay `303` to the resource, different body `422`; a stale `If-Match` whose request is a no-op against the current revision answers `303`, otherwise `412`, compare after authorization and before the precondition.
 
@@ -19,7 +19,8 @@ Outcome: decided: state enum RUNNING/SUCCEEDED/FAILED, 303 to the result, caller
 Kind: decision
 Recommendation: idempotent by construction first; where the effect isn't, a seen record keyed `(consumer, eventId)` in the handler's own store, created in the same transaction as the effect (Firestore document / PostgreSQL primary key), a duplicate acks without acting; kept for the source's redelivery window (subscription message retention, 7 days by default on Pub/Sub) plus a day; an external side effect that can't share the transaction passes the event id downstream as its idempotency key.
 Alternatives: a cache (Redis or Memorystore) with TTL, not atomic with the write; broker exactly-once (Pub/Sub exactly-once delivery), which doesn't cover publisher duplicates or cross-region.
-Outcome: pending
+Outcome: decided: own store, same transaction, hashed (consumer, eventId) id, source redelivery window plus a day
+Note: asked about cache vs own-store performance and whether Firestore or DynamoDB suffice; answered: a few ms and one write plus one TTL delete per event, both suffice, hash the id because Pub/Sub message ids roughly increase
 
 ## q5 A duplicate while the first is in flight
 Kind: decision
