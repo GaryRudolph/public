@@ -97,7 +97,10 @@ handoff step in "Save before you wait".
 
 When CI is green on that commit, mark the PR ready (`update_pull_request`
 with `draft: false`). If a ruleset reserves that for the Owner, that's an
-exit.
+exit. A stacked PR whose repo runs no CI on PRs that don't target the
+default branch has no checks to wait for: its local gate stands in, and
+CI runs once it's moved onto the default branch
+([`personal-merge-train`](../personal-merge-train/SKILL.md) step 4).
 
 ## 4. Copilot rounds
 
@@ -172,7 +175,14 @@ Check the PR's `mergeable_state` (from `pr_state.py`, or the GitHub MCP
 `pull_request_read`) at times the loop is already awake: every wake for CI
 or a review, and before every push.
 
-- `dirty` (it conflicts): `git fetch origin <base>`, then `git merge
+- `dirty` right after the PR's base PR squash-merged and GitHub moved
+  this PR onto the default branch (a stacked PR, such as a
+  [`personal-merge-train`](../personal-merge-train/SKILL.md) car): don't
+  merge the default branch in by hand, which conflicts wherever this PR
+  edited the base PR's lines again. Run that skill's `restack.py`, which
+  writes the merge a rebase would have produced, then tier only what it
+  leaves conflicted.
+- `dirty` (it conflicts) otherwise: `git fetch origin <base>`, then `git merge
   origin/<base>`, not a rebase, now that the PR is open: a rebase would
   orphan the review threads and the commit Copilot reviewed. Resolve, tier
   the resolution (below), rerun the repo's checks, and push it with this
@@ -184,12 +194,6 @@ or a review, and before every push.
   for CI, rerun step 5's checks, and park again.
 - Anything else (`clean`, `unstable`, `blocked`): GitHub can merge it, so
   leave it alone.
-- A stacked PR whose base PR just squash-merged (a
-  [`personal-merge-train`](../personal-merge-train/SKILL.md) car): don't
-  merge the base in by hand, which conflicts wherever this PR edited the
-  base PR's lines again. Run that skill's `restack.py`, which writes the
-  merge a rebase would have produced, then tier only what it leaves
-  conflicted.
 
 **Tier the resolution.** Most conflicts are a hot file both sides touched
 (a pointer, a registry, a list), and the resolution is the only new thing

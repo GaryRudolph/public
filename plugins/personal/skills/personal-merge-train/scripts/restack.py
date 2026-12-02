@@ -24,8 +24,9 @@ Where this car's changes overlap with something else that reached main (not
 the car before: its changes are already in base), the merge conflicts. Then
 the checkout is left detached at S with this car's changes applied by
 `git apply --3way` and the conflict markers in place; resolve them, then run
-`--finish`, which commits the resolved tree with the same two parents and
-moves the branch to it.
+`--finish`, which stages the tracked changes (`git add -u`; add a new file
+yourself), commits the resolved tree with the same two parents and moves
+the branch to it.
 
 Prints key=value facts and makes no judgment about the result: whether a
 resolution keeps both sides' intent is the agent's call (personal-ship-pr,
@@ -33,7 +34,8 @@ resolution keeps both sides' intent is the agent's call (personal-ship-pr,
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a
-restack already in progress). Exit 3: conflicts left in the checkout for
+restack already in progress), or `git apply` couldn't apply this car's
+changes at all (the branch is left as it was). Exit 3: conflicts left in the checkout for
 `--finish`.
 """
 
@@ -99,6 +101,15 @@ def changed_files(repo, a, b):
     return ",".join(names.splitlines()) if names else "-"
 
 
+def has_markers(path):
+    """The start or end marker `git apply --3way` writes; a lone ======= line can be real content."""
+    try:
+        with open(path, errors="replace") as fh:
+            return any(line.startswith(("<<<<<<< ", ">>>>>>> ")) for line in fh)
+    except (FileNotFoundError, IsADirectoryError):
+        return False
+
+
 def commit_merge(repo, tree, head, squash, message):
     return out(repo, "commit-tree", tree, "-p", head, "-p", squash, "-m", message)
 
@@ -142,14 +153,20 @@ def restack(args):
     if tree.returncode != 1:
         raise GitError(f"git merge-tree: {tree.stderr.strip()}")
 
-    conflicts = [line for line in tree.stdout.splitlines()[1:] if line.strip()]
-    patch = out(repo, "diff", "--binary", "--full-index", base, head) + "\n"
+    conflicts = sorted({line for line in tree.stdout.splitlines()[1:] if line.strip()})
+    # Unstripped: a patch whose last line is blank context (" ") must keep it.
+    patch = git(repo, "diff", "--binary", "--full-index", base, head).stdout
     git(repo, "switch", "--detach", squash)
     applied = git(repo, "apply", "--3way", "--index", check=False, input_text=patch)
+    if applied.returncode != 0 and not out(repo, "diff", "--name-only", "--diff-filter=U"):
+        # Nothing left to resolve means nothing was applied: never let --finish commit the squash's tree alone.
+        git(repo, "reset", "--hard", "--quiet")
+        git(repo, "switch", branch)
+        print(f"error: git apply --3way: {applied.stderr.strip()}", file=sys.stderr)
+        stop(2, "apply-failed")
     with open(state_path(repo), "w") as fh:
-        fh.write(f"{branch}\n{head}\n{squash}\n{message}\n")
+        fh.write("\n".join([branch, head, squash, ",".join(conflicts), message]) + "\n")
     fact("conflicts", ",".join(conflicts) or "-")
-    fact("apply_status", applied.returncode)
     stop(3, "conflicts")
 
 
@@ -158,16 +175,16 @@ def finish(args):
     path = state_path(repo)
     if not os.path.exists(path):
         stop(2, "no-restack-in-progress")
-    branch, head, squash, message = open(path).read().split("\n", 3)
+    branch, head, squash, conflicted, message = open(path).read().split("\n", 4)
     message = message.rstrip("\n")
+    git(repo, "add", "-u")
     unmerged = out(repo, "diff", "--name-only", "--diff-filter=U")
     if unmerged:
         fact("unmerged", ",".join(unmerged.splitlines()))
         stop(2, "unresolved")
-    git(repo, "add", "-A")
-    marked = git(repo, "diff", "--cached", "--check", squash, check=False).stdout
-    if "conflict marker" in marked:
-        fact("markers", ",".join(sorted({line.split(":")[0] for line in marked.splitlines() if "conflict marker" in line})))
+    marked = [p for p in conflicted.split(",") if p and has_markers(os.path.join(out(repo, "rev-parse", "--show-toplevel"), p))]
+    if marked:
+        fact("markers", ",".join(marked))
         stop(2, "conflict-markers")
     tree = out(repo, "write-tree")
     new = commit_merge(repo, tree, head, squash, message)

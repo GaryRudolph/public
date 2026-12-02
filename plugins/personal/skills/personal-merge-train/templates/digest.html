@@ -125,6 +125,7 @@ function makeRow(id, build, extraClass) {
   const li = el("li", "row" + (extraClass ? " " + extraClass : ""));
   const box = document.createElement("input");
   box.type = "checkbox";
+  box.id = "cb-" + id;
   box.checked = !!checks[id];
   if (box.checked) li.classList.add("checked");
   box.addEventListener("change", () => toggle(id, box.checked, li));
@@ -228,6 +229,8 @@ function toggle(id, on, li) {
   checks[id] = on;
   li.classList.toggle("checked", on);
   render();
+  // render() rebuilds the rows; put focus back on the box that was used.
+  document.getElementById("cb-" + id)?.focus();
   if (!db) return;
   writing = writing.then(() => db.doc("checks/" + id).set({ done: on })).catch(() => {
     showNote("That tick wasn't saved: you may not have edit access to this page. It shows here until you reload.");

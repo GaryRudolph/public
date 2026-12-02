@@ -71,9 +71,9 @@ Before deciding anything, read:
   `AGENTS.md` names), changelog rules, generated files, goldens, and any
   step the repo reserves to the Owner before implementing (a visual
   sign-off, a contract review).
-- **The machine.** CPU count and the session's end time. Say whether the
-  run fits and, where the session shows its cost, what it has cost so far
-  (CLAUDE.md "Time limit").
+- **The machine.** CPU count and, where the harness gives one, the
+  session's end time. Say whether the run fits and, where the session
+  shows its cost, what it has cost so far.
 
 Write the train file, `specs/handoffs/train-{topic}-{word}.md` on this
 session's task branch (reference.md "Train file"), and commit and push it.
@@ -171,7 +171,7 @@ side by side.
 5. **No CI on a stacked PR.** Where the repo's CI skips PRs that don't
    target the default branch, the car's local gate stands in until its
    restack. Its digest row says `CI after restack`, and `personal-ship-pr`
-   marks it ready on the local gate alone. Changing the workflow is the
+   marks it ready on the local gate alone (its step 3 says so). Changing the workflow is the
    Owner's call: suggest it in the ledger, don't do it.
 6. **A fix push to an earlier car** doesn't cascade down the train. The
    restack at merge time takes the car before's final head and absorbs it.

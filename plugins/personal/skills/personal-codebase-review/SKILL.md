@@ -11,7 +11,8 @@ description: >
   findings register and a PR-shaped summary to specs/reviews/, logs the
   review with its commit range so the next incremental knows where to
   start, and drafts the review PR and a tracking issue; remediation is
-  separate. Modes: status, incremental, full, estate. Triggers:
+  separate, or personal-merge-train when the Owner asks for the fixes
+  unattended too. Modes: status, incremental, full, estate. Triggers:
   "review main", "codebase review", "full review", "incremental review",
   "review since the last review", "estate review", "review across repos",
   "is a review due", and a milestone's review gate. A "Review due"

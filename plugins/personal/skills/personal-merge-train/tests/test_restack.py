@@ -151,6 +151,27 @@ def case_conflict(tmp):
     check("tree clean", git(repo, "status", "--porcelain") == "")
 
 
+def case_blank_context_and_setext(tmp):
+    print("a conflict whose patch ends on blank context, resolved to a setext heading")
+    repo = os.path.join(tmp, "repo")
+    os.makedirs(repo)
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "F", **{"d.md": lines("Title", "", "body", "", "", "", "end"), "e.md": lines("x")})
+    git(repo, "switch", "-q", "-c", "car1")
+    car1 = commit(repo, "car1", **{"e.md": lines("x", "car1")})
+    git(repo, "switch", "-q", "-c", "car2")
+    commit(repo, "car2", **{"d.md": lines("Title", "", "BODY", "", "", "", "end")})
+    squash = squash_merge(repo, "car1", extra={"d.md": lines("Title", "", "Body", "", "", "", "end")})
+    git(repo, "switch", "-q", "car2")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    check("exits 3 with the conflict applied, not a corrupt patch", code == 3 and facts.get("conflicts") == "d.md", (code, facts, err))
+    check("markers written", "<<<<<<< " in read(repo, "d.md"), read(repo, "d.md"))
+    write(repo, "d.md", lines("Heading", "=======", "", "BODY", "", "", "", "end"))
+    code, facts, err = run(repo, "--finish")
+    check("a ======= line is not taken for a marker", code == 0, (facts, err))
+    check("car1's change still there", read(repo, "e.md") == lines("x", "car1"))
+
+
 def case_preconditions(tmp):
     print("preconditions")
     repo, car1 = train(tmp)
@@ -170,7 +191,8 @@ def main():
     if shutil.which("git") is None:
         print("SKIP: git not found")
         return 0
-    for case in (case_clean, case_revert, case_later_fix, case_conflict, case_preconditions):
+    for case in (case_clean, case_revert, case_later_fix, case_conflict, case_blank_context_and_setext,
+                 case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)
     print("restack: " + ("all passed" if failures == 0 else f"{failures} failed"))
