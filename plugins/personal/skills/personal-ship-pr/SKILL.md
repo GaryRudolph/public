@@ -184,6 +184,12 @@ or a review, and before every push.
   for CI, rerun step 5's checks, and park again.
 - Anything else (`clean`, `unstable`, `blocked`): GitHub can merge it, so
   leave it alone.
+- A stacked PR whose base PR just squash-merged (a
+  [`personal-merge-train`](../personal-merge-train/SKILL.md) car): don't
+  merge the base in by hand, which conflicts wherever this PR edited the
+  base PR's lines again. Run that skill's `restack.py`, which writes the
+  merge a rebase would have produced, then tier only what it leaves
+  conflicted.
 
 **Tier the resolution.** Most conflicts are a hot file both sides touched
 (a pointer, a registry, a list), and the resolution is the only new thing

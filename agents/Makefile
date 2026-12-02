@@ -278,7 +278,7 @@ TEST_ENV = \
     LEGACY_JETBRAINS_GLOB="$(LEGACY_JETBRAINS_GLOB)"
 
 .PHONY: help install uninstall dry-run status doctor test test-blocks test-extensions test-hooks test-allowlists \
-        test-secrets test-release test-repo-baseline test-ship-pr test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
+        test-secrets test-release test-repo-baseline test-ship-pr test-merge-train test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
         install-blocks uninstall-blocks dry-run-blocks status-blocks \
         install-extensions uninstall-extensions dry-run-extensions status-extensions \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
@@ -480,7 +480,7 @@ doctor:
 # test
 # ---------------------------------------------------------------------------
 
-test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-ship-pr test-codebase-review test-media-preview test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
+test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-ship-pr test-merge-train test-codebase-review test-media-preview test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
 test-org:
@@ -526,6 +526,10 @@ test-review-guide:
 
 test-ship-pr:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-pr/tests/test-ship-pr.sh"
+
+# restack.py against throwaway git repos.
+test-merge-train:
+	@bash "$(PLUGINS_DIR)/personal/skills/personal-merge-train/tests/test-merge-train.sh"
 
 # Needs ffmpeg and ffprobe; prints SKIP and passes when they're missing.
 test-media-preview:

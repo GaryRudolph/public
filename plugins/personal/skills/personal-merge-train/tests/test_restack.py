@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Offline tests for scripts/restack.py against throwaway git repos."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RESTACK = os.path.join(HERE, "..", "scripts", "restack.py")
+failures = 0
+
+
+def check(name, ok, detail=""):
+    global failures
+    print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+    if not ok:
+        failures += 1
+
+
+def git(repo, *args):
+    env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
+    proc = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {proc.stderr}")
+    return proc.stdout.strip()
+
+
+def write(repo, name, text):
+    with open(os.path.join(repo, name), "w") as fh:
+        fh.write(text)
+
+
+def read(repo, name):
+    with open(os.path.join(repo, name)) as fh:
+        return fh.read()
+
+
+def commit(repo, msg, **files):
+    for name, text in files.items():
+        write(repo, name, text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", msg)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def run(repo, *args):
+    proc = subprocess.run([sys.executable, "-I", RESTACK, "--repo", repo, *args], capture_output=True, text=True)
+    facts = dict(line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line)
+    return proc.returncode, facts, proc.stderr
+
+
+def lines(*xs):
+    return "".join(x + "\n" for x in xs)
+
+
+def train(tmp):
+    """main F; car 1 edits a.txt line 2; car 2 (stacked on car 1) edits the same line again and adds c.txt."""
+    repo = os.path.join(tmp, "repo")
+    os.makedirs(repo)
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "F", **{"a.txt": lines("one", "two", "three"), "b.txt": lines("bee")})
+    git(repo, "switch", "-q", "-c", "car1")
+    car1 = commit(repo, "car1", **{"a.txt": lines("one", "TWO", "three")})
+    git(repo, "switch", "-q", "-c", "car2")
+    commit(repo, "car2", **{"a.txt": lines("one", "TWO!", "three"), "c.txt": lines("sea")})
+    return repo, car1
+
+
+def squash_merge(repo, branch, extra=None):
+    """Squash `branch` onto main the way GitHub does, after an optional unrelated main commit."""
+    git(repo, "switch", "-q", "main")
+    if extra:
+        commit(repo, "other PR", **extra)
+    git(repo, "merge", "-q", "--squash", branch)
+    git(repo, "commit", "-q", "-m", f"{branch} (#1)")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def case_clean(tmp):
+    print("restack after the car before squash-merges, same lines edited twice")
+    repo, car1 = train(tmp)
+    squash = squash_merge(repo, "car1", extra={"b.txt": lines("bee", "more")})
+    git(repo, "switch", "-q", "car2")
+    plain = subprocess.run(["git", "-C", repo, "merge-tree", "--write-tree", "car2", "main"], capture_output=True)
+    check("a plain merge of main would conflict", plain.returncode == 1)
+    pre = git(repo, "rev-parse", "HEAD")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", car1, "--message", "Merge main into car2")
+    check("exits 0", code == 0, err or facts)
+    check("reports restacked", facts.get("result") == "restacked", facts)
+    parents = git(repo, "rev-list", "--parents", "-n1", "HEAD").split()[1:]
+    check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
+    check("keeps this car's edit", read(repo, "a.txt") == lines("one", "TWO!", "three"))
+    check("brings main's other change", read(repo, "b.txt") == lines("bee", "more"))
+    check("diff against main is only this car's files", facts.get("files_vs_main") == "a.txt,c.txt", facts)
+    check("own files reported", facts.get("own_files") == "a.txt,c.txt", facts)
+    check("message used", git(repo, "log", "-1", "--format=%s") == "Merge main into car2")
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    check("a second run is a no-op", code == 0 and facts.get("result") == "already-restacked", facts)
+
+
+def case_revert(tmp):
+    print("a car that reverts part of the car before keeps its revert")
+    repo, car1 = train(tmp)
+    git(repo, "switch", "-q", "car2")
+    commit(repo, "car2 reverts", **{"a.txt": lines("one", "two", "three")})
+    squash = squash_merge(repo, "car1")
+    git(repo, "switch", "-q", "car2")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    check("exits 0", code == 0, err or facts)
+    check("revert kept", read(repo, "a.txt") == lines("one", "two", "three"))
+
+
+def case_later_fix(tmp):
+    print("the car before got a fix push after this car was cut")
+    repo, _ = train(tmp)
+    git(repo, "switch", "-q", "car1")
+    car1_final = commit(repo, "car1 fix", **{"b.txt": lines("bee", "fixed")})
+    squash = squash_merge(repo, "car1")
+    git(repo, "switch", "-q", "car2")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", car1_final)
+    check("exits 0", code == 0, err or facts)
+    check("the later fix arrives", read(repo, "b.txt") == lines("bee", "fixed"))
+    check("this car's edit kept", read(repo, "a.txt") == lines("one", "TWO!", "three"))
+
+
+def case_conflict(tmp):
+    print("a real conflict with another PR on main, resolved with --finish")
+    repo, car1 = train(tmp)
+    squash = squash_merge(repo, "car1", extra={"c.txt": lines("other")})
+    git(repo, "switch", "-q", "car2")
+    pre = git(repo, "rev-parse", "HEAD")
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    check("exits 3", code == 3, facts)
+    check("names the conflicted file", facts.get("conflicts") == "c.txt", facts)
+    check("a.txt (the car before's lines) did not conflict", "TWO!" in read(repo, "a.txt"))
+    code, facts, _ = run(repo, "--finish")
+    check("--finish refuses unresolved markers", code == 2, facts)
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    check("a second restack refuses while one is in progress", code == 2 and facts.get("result") == "restack-in-progress", facts)
+    write(repo, "c.txt", lines("other", "sea"))
+    git(repo, "add", "c.txt")
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
+    check("back on the branch", git(repo, "symbolic-ref", "--short", "HEAD") == "car2")
+    parents = git(repo, "rev-list", "--parents", "-n1", "HEAD").split()[1:]
+    check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
+    check("resolution kept", read(repo, "c.txt") == lines("other", "sea"))
+    check("tree clean", git(repo, "status", "--porcelain") == "")
+
+
+def case_preconditions(tmp):
+    print("preconditions")
+    repo, car1 = train(tmp)
+    squash = squash_merge(repo, "car1")
+    git(repo, "switch", "-q", "car2")
+    code, facts, _ = run(repo, "--squash", "deadbeef", "--base-head", car1)
+    check("unknown squash exits 2", code == 2 and facts.get("result") == "unknown-squash", facts)
+    write(repo, "a.txt", "dirty\n")
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    check("dirty tree exits 2", code == 2 and facts.get("result") == "dirty-tree", facts)
+    git(repo, "checkout", "--", "a.txt")
+    code, facts, _ = run(repo, "--finish")
+    check("--finish with nothing in progress exits 2", code == 2, facts)
+
+
+def main():
+    if shutil.which("git") is None:
+        print("SKIP: git not found")
+        return 0
+    for case in (case_clean, case_revert, case_later_fix, case_conflict, case_preconditions):
+        with tempfile.TemporaryDirectory() as tmp:
+            case(tmp)
+    print("restack: " + ("all passed" if failures == 0 else f"{failures} failed"))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

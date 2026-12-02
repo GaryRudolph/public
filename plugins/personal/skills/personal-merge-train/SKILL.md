@@ -1,0 +1,283 @@
+---
+name: personal-merge-train
+description: >-
+  Run a set of fixes unattended as a merge train: decide each item by the
+  standards (fix, decide and record, ask the Owner, defer, decline), group
+  them into PRs, stack each PR on the one before in merge order, build each
+  in a fresh worker on its tier's model, drive every PR to merge-ready with
+  personal-ship-pr, and keep a digest page with the merge order and a
+  ledger of the decisions made for the Owner, each with a checkbox. When
+  the Owner merges a PR, the next one is moved onto main with a merge
+  commit (scripts/restack.py) so it merges cleanly. Asks the Owner only
+  once, up front, for the calls that are theirs. Sources: a
+  personal-codebase-review register and tracking issue, a walk's outcomes,
+  a plan's PR list, a list of issues. Triggers: "fix them unattended",
+  "make everything merge ready", "chain the branches", "keep a digest",
+  "merge train", "decide for me and keep a digest", "run the remediation
+  unattended".
+---
+
+# personal-merge-train
+
+Many PRs, one ask. The Owner hands over a set of findings or issues and
+comes back to a page that says which PR to merge next and what was decided
+for them. Every PR is stacked on the one before it, in the order to merge,
+so each is tested with everything ahead of it and its diff shows only its
+own change.
+
+This skill adds the order, the decisions ledger, the digest and the restack.
+Everything else is other skills, run as they are:
+[`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md) tags each
+car, [`personal-ship-pr`](../personal-ship-pr/SKILL.md) drives each PR,
+[`personal-codebase-review`](../personal-codebase-review/SKILL.md) records
+fix claims and statuses. [`reference.md`](reference.md) has the templates:
+the train file, the worker brief, the PR body line, the digest rows, the
+cards.
+
+## What the ask approves
+
+Asking for this run (any trigger above, or "decide based on my standards
+and fix them") is the Owner's approval, recorded in the train file, for:
+
+- **Fixes in this session.** `personal-codebase-review` keeps remediation
+  out of the reviewing session; this run is the exception the Owner asked
+  for. The code is still written by fresh workers, never in the reviewer's
+  context.
+- **Deciding what the rubric below allows.** `personal-codebase-review`
+  says don't decide a `decision` finding; here the Owner delegated the ones
+  the rubric marks auto, and each lands in the ledger with how to undo it.
+- **Pushing one branch per car.** On a runner whose harness assigns one
+  branch, the ask is the permission to push the car branches beside it
+  (`fix/<slug>`, one per car). The assigned branch holds the train file.
+- **Not stopping between cars.** core.md's "Pause after each step" doesn't
+  apply inside the train. It stops only at "Exits".
+
+It doesn't approve merging, enabling auto-merge, a step a ruleset reserves,
+or anything the rubric marks the Owner's.
+
+## 1. Facts and the train file
+
+Before deciding anything, read:
+
+- **The items.** Each finding, issue or step, and the code at its location
+  on the latest default branch. Drop what the code no longer bears out
+  (decline, with the reason).
+- **The repo's merge facts.** Squash merging, `delete_branch_on_merge`, a
+  merge queue, whether PRs must be up to date, and the CI triggers: a
+  workflow whose `pull_request` trigger filters `branches: [main]` won't
+  run on a stacked PR (its base is the car before), so that car gets CI
+  only after its restack.
+- **The repo's gates.** The local gate (`make pre-commit`, or what
+  `AGENTS.md` names), changelog rules, generated files, goldens, and any
+  step the repo reserves to the Owner before implementing (a visual
+  sign-off, a contract review).
+- **The machine.** CPU count and the session's end time. Say whether the
+  run fits and, where the session shows its cost, what it has cost so far
+  (CLAUDE.md "Time limit").
+
+Write the train file, `specs/handoffs/train-{topic}-{word}.md` on this
+session's task branch (reference.md "Train file"), and commit and push it.
+It's the run's state: after a compaction or a respawn, read it first.
+Update it at every car transition, before the digest.
+
+## 2. Decide each item
+
+| Outcome | When |
+| --- | --- |
+| **fix** | Kind `fix`, or a `decision` decided below, and S or M sized |
+| **decide (auto)** | A `decision` whose recommended option passes every rubric line below. Take the recommended option |
+| **ask** | A `decision` that fails any rubric line, or a fix whose only good form does |
+| **defer** | L sized, needs design before code, or would hold the train for little gain. A card at its tier |
+| **decline** | The code doesn't bear it out, or it repeats an accepted finding |
+
+The rubric. An auto decision must be all of:
+
+1. **Reversible in one PR**: undoing it later is a revert or a small edit,
+   with no migration, data change or published release in between.
+2. **Inside the repo's own rules**: its specs, `AGENTS.md` and the
+   standards already point this way; the decision only picks among options
+   they allow.
+3. **No contract break**: a published contract (CLI flags, exit codes, file
+   formats, API shapes, tool schemas) keeps its existing behavior, unless
+   the change makes the code match a spec that already says otherwise.
+4. **No security, cost or budget call**: nothing that weakens a check,
+   widens access, moves a size or spend budget, or adds a credential.
+5. **No Owner gate**: nothing the repo reserves to the Owner before
+   implementing.
+
+Each auto decision is a ledger row: the call, why, and how to undo it.
+Also ledger rows: every judgment the run made that the Owner might not
+expect (scope folded into a car, a recommendation not taken, a limit kept
+or bent, the run being unattended at all).
+
+**Ask once, up front.** Collect every `ask` and put them in choice
+dialogs (four questions each, the recommended option first) before any
+worker starts; several dialogs back to back is fine. Each question names
+the car it holds. While a question is open, its car is held at the back of
+the train and the rest run; an answer that adds a rule (a severity
+guideline, a naming rule) becomes its own car, ahead of the cars that
+apply it. Questions found mid-run (a worker's `needs_info`) are asked the
+same way, without stopping the other cars.
+
+## 3. Build the train
+
+- **Cars.** One logical change per PR (git.md). Items that touch the same
+  files ride together; a car that would be L sized splits.
+- **Order.** Records first (a review's own PR), then what later cars need:
+  rules and specs before the code that cites them, shared helpers before
+  their users. Then low risk before high: `[study]` cars and held cars go
+  last, so a slow or rejected one holds nothing behind it. The order is
+  the merge order; number the cars 1 to N.
+- **Stacking.** Car 1 is cut from the default branch; every later car is
+  cut from the tip of the car before, and its PR's base is that car's
+  branch. Why a line, not a fan: each car is tested with everything ahead
+  of it, hot files (specs, man pages, changelog fragments, lockfiles) can't
+  conflict between cars, and the Owner has one order to follow.
+- **Sidings.** A car with no ties to the others that might be held or
+  slow (an open question, a deep rework) is cut from the default branch
+  instead and listed after the train: it merges any time and holds
+  nothing.
+- **Tiers.** Tag each car's steps (`personal-plan-tag-tiers`); the highest
+  tag picks its worker's model and effort.
+
+Report the train before the first worker starts: a table of car, title,
+items, tier and model, base; the count of auto decisions; and the held
+cars with their questions. Unattended, that report is not a stop.
+
+## 4. Run each car
+
+A car's worker starts once the car before has its commits (not once it's
+merged or shipped), so workers run one behind another while ship loops run
+side by side.
+
+1. **Worker.** A fresh subagent on the car's model, in its own clone under
+   the scratch directory (`<scratch>/train/<car>`), not a worktree. A clone
+   of the default branch lacks the car before's branch: fetch it by name
+   and cut the car's branch from it. The brief is reference.md "Worker
+   brief": items, files, the repo's gates, the tests to add, no pushes,
+   commit when done.
+2. **Load.** At most two local gates at once, fewer on a small machine. A
+   test that times out under load is environmental: rerun it, never raise a
+   timeout or update a golden to get green.
+3. **Review the car.** Read the worker's summary and the diff stat, not the
+   whole diff; check its gate passed in its own clone. Push the car's branch
+   from the clone.
+4. **Ship it.** Open the draft with the base set to the car before's branch
+   and the body's train line (reference.md "PR body"), then run
+   `personal-ship-pr`. Pass `/code-review` the PR number, never a branch:
+   a branch review reads this session's checkout. Fixes from `/code-review`
+   and Copilot go back to a worker at the car's tier in the car's clone;
+   this session triages, and doesn't edit car code itself.
+5. **No CI on a stacked PR.** Where the repo's CI skips PRs that don't
+   target the default branch, the car's local gate stands in until its
+   restack. Its digest row says `CI after restack`, and `personal-ship-pr`
+   marks it ready on the local gate alone. Changing the workflow is the
+   Owner's call: suggest it in the ledger, don't do it.
+6. **A fix push to an earlier car** doesn't cascade down the train. The
+   restack at merge time takes the car before's final head and absorbs it.
+   Only when a later car needs that fix to build or pass does it merge the
+   car before's branch in (a merge, never a rebase).
+
+Update the train file and the digest at each change of a car's state:
+`pending`, `draft`, `ready`, `merged`, `held`.
+
+## 5. The digest
+
+Publish [`templates/digest.html`](templates/digest.html) as an Artifact
+with the `db` capability (load `artifact-capabilities` first), then write
+its rows with `ArtifactData` in one batch: `meta/run`, `cars/*`,
+`decisions/*`, `notes/*` (reference.md "Digest rows"). Later changes are
+row writes, not republishes. Ticks (`checks/*`) are the Owner's; never
+write them.
+
+It shows, top to bottom: the next PR to merge and why it isn't ready yet;
+the ladder in merge order with each car's state, tier, model, branch and
+base; the decisions ledger, each with a checkbox and how to undo it; the
+Owner's calls and answers; the deferred items with their cards.
+
+Link it from the tracking issue (or the source issue) and from every car's
+PR body. Where the harness has no Artifact tool, the digest is the
+tracking issue's body: the same sections as task lists, edited in place.
+
+## 6. Merging and restacking
+
+The Owner merges in order: the car the digest marks next, one at a time.
+GitHub's merge button on a later car would merge it into the branch of the
+car before, not the default branch; the digest says so.
+
+Park as `personal-ship-pr` does, with one watch for the whole train. When
+car k merges:
+
+1. **Base.** If the repo deletes merged branches, GitHub moves car k+1's
+   base to the default branch. Otherwise set it (`update_pull_request`).
+2. **Restack.** In car k+1's clone, fetch the default branch and
+   `pull/<k's number>/head`, then run
+
+   ```bash
+   python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/personal-merge-train/scripts/restack.py" \
+     --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject + trailers>"
+   ```
+
+   It writes the merge a rebase onto the squash commit would have produced,
+   as a merge commit, so review threads and the reviewed commit survive.
+   Exit 0: push. Exit 3: what's left are real conflicts with other PRs on
+   the default branch, not with car k; resolve them, tier the resolution
+   as `personal-ship-pr` "Tier the resolution" says, run `restack.py
+   --finish`, push. Exit 2: read `result=` and fix the precondition.
+3. **Gate.** Run the local gate, wait for CI. The restack counts as a base
+   merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
+4. **Report.** Set car k `merged` and car k+1 `ready` (or why not) in the
+   train file and the digest, tick the tracking issue, and notify:
+   `<repo>#<k+1> next: restacked, CI green`.
+
+If the Owner merges out of order and a car lands in the branch of the car
+before, its changes ride in that car's PR: mark it `merged`, note where it
+went, and carry on.
+
+## 7. Wrap up
+
+When every car has merged or been held:
+
+- The tracking issue: every item ticked with its PR, or left open with
+  why.
+- Deferred and held items: cards at their tiers (reference.md "Cards").
+  The card guard needs the tier in the title and the `Model:` and
+  `Preflight:` header lines.
+- The digest's `meta/run.updated`: the final state.
+- The train file: `git rm` it, commit and push, so the session's branch
+  ends with no net change.
+- The final report: the merged PRs in order, the ledger count, the held
+  and deferred items with their cards, the spend, and `personal-ship-pr`'s
+  "Review due" line where it applies.
+
+## Exits
+
+The train stops only for the car in trouble and the cars behind it; cars
+ahead keep shipping, and the Owner can merge them.
+
+- An `ask` with no answer: hold its car (it's at the back already).
+- A worker's `needs_info`, or a third failure on a car.
+- A `personal-ship-pr` exit on a car: CI red on the default branch too, a
+  call that's the Owner's, a `[study]` conflict, the round cap.
+- A restack with a `[study]` resolution.
+
+At an exit, save first (core.md "Save before you wait"): the train file,
+the digest rows, a push. Then one question or one report, with the status
+line.
+
+## Status
+
+The status line and title follow `personal-ship-pr` "Status", with the
+train's subject: `🔄 Train <topic>: car 3 of 7`, `⏳ Train <topic>: 4 of 7
+merge-ready, waiting on you to merge #321` (waiting on the Owner to merge
+is ⏳, not ❓: nothing is asked), `🏁 Train <topic>: 7 of 7 merged`.
+
+## Don't
+
+- Don't rebase or force-push a car that has a PR: restack merges.
+- Don't hold every car's diff in this session's context: workers write
+  and fix, this session decides, orders and reports.
+- Don't decide what the rubric marks the Owner's, and don't skip a repo's
+  own Owner gate: hold that car and ask.
+- Don't raise a timeout, a budget or a golden to get a car green.
+- Don't merge, queue or enable auto-merge, or tick the Owner's boxes.

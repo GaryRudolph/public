@@ -192,8 +192,12 @@ for a new session), or after the review PR merges. Its `fix` groups become
 the cards below, or, when they're plan-sized, a planning session that
 queues them (codebase-review.md "Planning the remediation").
 
-Remediation isn't part of this run, and no fix is written in this session.
-Offer to start it, as separate PRs that cite finding IDs. When the fixes are
+Remediation isn't part of this run, and no fix is written in this session,
+unless the Owner asked for the fixes too ("fix them unattended", "make
+everything merge ready"): then run
+[`personal-merge-train`](../personal-merge-train/SKILL.md) once the record
+is pushed, with the register and the tracking issue as its source.
+Otherwise offer to start it, as separate PRs that cite finding IDs. When the fixes are
 plan-sized, offer one `[deep]` planning session first, as codebase-review.md
 "Planning the remediation" says: its prompt names the register, the
 tracking issue and the finding IDs, and asks for that planning session,

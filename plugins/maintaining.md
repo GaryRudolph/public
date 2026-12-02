@@ -66,6 +66,7 @@ plugins/
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
       personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, Copilot rounds; pr_state.py, hook + tests
+      personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template, restack.py + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-review-walk/         <- a review's outcomes, one item per turn; walk file committed per answer
       personal-plan-tag-tiers/ personal-plan-model-tiers/
