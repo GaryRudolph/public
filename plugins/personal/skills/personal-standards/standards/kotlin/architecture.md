@@ -9,7 +9,7 @@ Unidirectional data flow: ViewModel exposes single `StateFlow<UiState>`, UI send
 ```kotlin
 sealed interface UiState {
     data object Loading : UiState
-    data class Success(val items: List<Item>) : UiState
+    data class Success(val items: ImmutableList<Item>) : UiState
     data class Error(val message: String) : UiState
 }
 
