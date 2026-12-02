@@ -64,9 +64,9 @@ make install DEST=/Applications
 Click the branded `.app` from Spotlight, Launchpad, or the Dock — or use the matching shell alias from the dotfiles:
 
 ```sh
-claude-company1           # Claude Code CLI in the Company1 config dir
-code-company1             # opens VS Code in the Company1 profile
-code-company1 .           # opens the current dir in Company1 VS Code
+claude-agerpoint           # Claude Code CLI in the Agerpoint config dir
+code-agerpoint             # opens VS Code in the Agerpoint profile
+code-agerpoint .           # opens the current dir in Agerpoint VS Code
 ```
 
 ### First Claude Desktop sign-in (`claude://` OAuth deep-link gotcha)
@@ -82,14 +82,14 @@ Critical and easy to miss:
 > 3. Launch the new `Claude <LABEL>.app` and sign in.
 > 4. Switch your default browser back.
 >
-> After first sign-in this is no longer an issue and both Claude instances run side-by-side. (Source: the `claude-cursor-multi-account-handoff.md` doc this work is based on.)
+> After first sign-in this is no longer an issue and both Claude instances run side-by-side.
 
 ### First VS Code launch
 
 Extensions live in the wrapper's `--extensions-dir` (`~/.vscode-<slug>/extensions`), so a new profile starts with none. To start from the personal set, copy the list over with the editor CLI:
 
 ```sh
-code --list-extensions | xargs -n1 code --extensions-dir ~/.vscode-company1/extensions --install-extension
+code --list-extensions | xargs -n1 code --extensions-dir ~/.vscode-agerpoint/extensions --install-extension
 ```
 
 Each extension's sign-in and secrets live under `--user-data-dir`, so they're per profile either way.
@@ -105,15 +105,15 @@ For the Claude Code CLI (`claude`), set `CLAUDE_CONFIG_DIR` to a per-profile dir
 Add to `~/.zshrc`:
 
 ```sh
-alias claude-company1='CLAUDE_CONFIG_DIR="$HOME/.claude-company1" claude'
+alias claude-agerpoint='CLAUDE_CONFIG_DIR="$HOME/.claude-agerpoint" claude'
 ```
 
-Then `exec zsh` (or open a new tab) and `claude-company1` runs Claude Code against `~/.claude-company1/`. First time you'll be prompted to sign in to that profile's account; after that it's automatic.
+Then `exec zsh` (or open a new tab) and `claude-agerpoint` runs Claude Code against `~/.claude-agerpoint/`. First time you'll be prompted to sign in to that profile's account; after that it's automatic.
 
 For a second profile, copy the line and swap both occurrences of the slug:
 
 ```sh
-alias claude-company2='CLAUDE_CONFIG_DIR="$HOME/.claude-company2" claude'
+alias claude-nowline='CLAUDE_CONFIG_DIR="$HOME/.claude-nowline" claude'
 ```
 
 #### fish
@@ -136,9 +136,9 @@ The same trick works for any CLI that respects a config-dir env var: `OP_ACCOUNT
 | `make help` | Same. |
 | `make dry-run` | Read-only rehearsal of `make install`. Runs `check`, `validate-profiles`, and `validate-templates` first; if it succeeds, `make install` will succeed too. Marks each predicted wrapper as `(new)` or `(replaces existing)`. |
 | `make install` | (Re)build all profiles. Pre-flight runs `check`, `validate-profiles`, `validate-templates` so install never produces a partial result. |
-| `make install PROFILE=company1` | (Re)build one profile. |
+| `make install PROFILE=agerpoint` | (Re)build one profile. |
 | `make uninstall` | Remove all built wrappers from `$DEST`. |
-| `make uninstall PROFILE=company1` | Remove one profile's wrappers. |
+| `make uninstall PROFILE=agerpoint` | Remove one profile's wrappers. |
 | `make check` | Verify prereqs (`osacompile`, `iconutil`, `sips`, `magick`, source apps). |
 | `make validate-profiles` | Verify every `profiles/<slug>.env` has `APPS=` set and references known apps. |
 | `make validate-templates` | Render each (profile, app) AppleScript through `sed` and `osacompile` it to a tmp dir; catches template syntax errors before install. |
@@ -150,32 +150,32 @@ After Claude Desktop or VS Code updates that change their app icons (rare). The 
 
 ### Adding a new profile
 
-Example: `company2` (a second work account alongside the primary `company1`).
+Example: `nowline`, if it ever gets its own paid account.
 
-1. Drop a transparent ~1024px badge at `macos-launchers/profiles/company2.png`.
-2. Create `macos-launchers/profiles/company2.env`:
+1. Drop a transparent ~1024px badge at `macos-launchers/profiles/nowline.png`.
+2. Create `macos-launchers/profiles/nowline.env`:
 
    ```sh
    LABEL=C2
-   NAME=Company2
+   NAME=Nowline
    APPS=claude          # only build Claude C2.app; skip VS Code
    ```
 
-   The slug `company2` is taken from the filename — no `SLUG=` line needed. List one or more app slugs in `APPS=` (matching `apps/<slug>.env` files); for both wrappers, use `APPS=claude,vscode`.
+   The slug `nowline` is taken from the filename — no `SLUG=` line needed. List one or more app slugs in `APPS=` (matching `apps/<slug>.env` files); for both wrappers, use `APPS=claude,vscode`.
 
 3. Build it:
 
    ```sh
-   make install PROFILE=company2   # or just `make install` to rebuild all
+   make install PROFILE=nowline   # or just `make install` to rebuild all
    ```
 
-4. Add the matching shell aliases to `dotfiles/fish/conf.d/65-aliases.apps.fish` and `dotfiles/zshrc`, following the company1 pattern (one `claude-<slug>`, one `code-<slug>`).
+4. Add the matching shell aliases to `dotfiles/fish/conf.d/65-aliases.apps.fish` and `dotfiles/zshrc`, following the agerpoint pattern (one `claude-<slug>`, one `code-<slug>`).
 
 ### Removing a profile
 
 ```sh
-make uninstall PROFILE=company2
-rm macos-launchers/profiles/company2.{env,png}
+make uninstall PROFILE=nowline
+rm macos-launchers/profiles/nowline.{env,png}
 ```
 
 Then remove the matching aliases from the dotfiles.
@@ -299,7 +299,7 @@ Example: a hypothetical Electron editor `someeditor`.
    SRC=/Applications/Some Editor.app
    ```
 
-3. Edit each profile's `APPS=` to include `someeditor` (or leave it out for profiles that shouldn't get a wrapper). For example, `profiles/company1.env` becomes `APPS=claude,vscode,someeditor`.
+3. Edit each profile's `APPS=` to include `someeditor` (or leave it out for profiles that shouldn't get a wrapper). For example, `profiles/agerpoint.env` becomes `APPS=claude,vscode,someeditor`.
 4. `make install` builds wrappers only for the (profile, app) pairs explicitly opted in (`Some Editor C1.app` appears in `~/Applications/`).
 5. Confirm the app actually honors profile isolation. Not every Electron app does.
 6. Optionally add matching shell aliases in `dotfiles/fish/conf.d/65-aliases.apps.fish` and `dotfiles/zshrc` (one per app per profile, following the `claude-<slug>` / `code-<slug>` pattern).

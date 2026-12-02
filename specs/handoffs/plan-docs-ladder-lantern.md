@@ -67,7 +67,7 @@ Creates:
 - `agents/lib/docs-check.py`: skill-coverage fact for this repo (could fold into `manifests-check.py` if trimmed)
 - `plugins/personal/skills/personal-repo-baseline/templates/docs.yml`: the link-check workflow the baseline copies into repos
 - `.github/workflows/docs.yml`: that template applied to this repo
-- `dotfiles/opencode/agent-handoff.md` (guess): the agent block moved out of the human README
+- `dotfiles/opencode/rollback-inventory.md`: the agent-facing rollback inventory and prompt, moved out of the human README
 Modifies:
 - `plugins/personal/skills/personal-standards/standards/documentation.md`
 - `plugins/personal/skills/personal-standards/standards/codebase-review.md`
@@ -178,7 +178,7 @@ Per file: the gist plus its one or two standout rules, linking to the file.
 `dotfiles/README.md`, `setup/README.md`, `bin/README.md`, each gist first and
 linking to what's below.
 
-#### s6 - [exec] Fix audience and stale docs
+#### s6 - [exec] Fix audience and stale docs (done)
 
 Move the agent handoff block out of `dotfiles/opencode/README.md` and fix its
 `setup/mac.md` link; fix `macos-launchers/README.md`'s placeholder profiles
