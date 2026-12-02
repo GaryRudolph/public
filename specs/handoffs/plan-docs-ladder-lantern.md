@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1 done; m2.s1 next (Sonnet high subagent). Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1, m2 done; m3.s1 next. Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -127,16 +127,16 @@ New sections in `standards/documentation.md`:
   vs what changed".
 - `standards/README.md`: update the documentation.md one-liner.
 
-### m2 - Baseline item for other repos
+### m2 - Baseline item for other repos (done)
 
-#### s1 - [exec] Add the docs facts to repo-facts.sh
+#### s1 - [exec] Add the docs facts to repo-facts.sh (done)
 
 Per `personal-repo-baseline` "Adding an item": report AGENTS.md present,
 `## Docs` heading present, top-level dirs with and without a README,
 link-check workflow present. Facts only, no verdicts. Test cases in
 `tests/test-repo-baseline.sh`.
 
-#### s2 - [exec] Add the apply step and the link-check template
+#### s2 - [exec] Add the apply step and the link-check template (done)
 
 `SKILL.md` table row and apply step: the agent drafts the `## Docs` section
 from the repo's actual docs, proposes a hand edit for an existing AGENTS.md,
