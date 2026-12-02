@@ -1,6 +1,6 @@
 # Plan: an organization infrastructure standard
 
-Status: proposed 2026-12-02, nothing built. Waiting on the Owner's go-ahead.
+Status: s1 done 2026-12-02; s2 next. The lolay/infrastructure card waits on this PR (queue `org-infra-puffin`).
 
 ## Context
 
@@ -66,7 +66,7 @@ and says what it must cover.
 
 ## m1 - The standard
 
-#### s1 - `standards/infrastructure.md` `[deep]`
+#### s1 - `standards/infrastructure.md` `[deep]` (done)
 
 Provider-neutral, written as rules, one screen of gist first. Sections:
 
