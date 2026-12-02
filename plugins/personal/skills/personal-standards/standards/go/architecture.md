@@ -381,7 +381,7 @@ books/{id}                 head: fields, revision, state, createdAt, updatedAt
 books/{id}/revisions/{n}   revision, createdAt, actor{type, sub}, requestId, schemaVersion, snapshot{…}
 ```
 
-- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404). Apply the change to it and compare with a copy taken before: `Book` is comparable, so `==` works; a struct with slices or maps needs a field-by-field compare. Nothing changed means no writes, and `ErrAlreadyApplied` (303) when the `If-Match` is stale ([Idempotency](../architecture.md#retried-conditional-update)). Otherwise a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten
+- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404). Apply the change to it and compare with a copy taken before: `Book` is comparable, so `==` works; a struct with slices or maps needs a field-by-field compare. Nothing changed means no writes and the current revision, whatever `If-Match` says ([Idempotency](../architecture.md#retried-conditional-update)). Otherwise a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten
 - **Commit time** — a zero `serverTimestamp` field resolves to the commit time, the same in both documents, so the head's `updatedAt` equals the revision's `createdAt`
 - **Order by the `revision` field**, never the document id, since string ids sort `"10"` before `"9"`: `OrderBy("revision", firestore.Desc)`
 - **Exempt `snapshot` from indexing** — a `fieldOverrides` entry in `firestore.indexes.json` with `"collectionGroup": "revisions"`, `"fieldPath": "snapshot"`, `"indexes": []`; a map's subfields inherit the exemption. Cross-resource history runs in BigQuery
@@ -393,10 +393,7 @@ Audit logs: [gcp.md](../gcp.md#resource-history-stores). The BigQuery export and
 
 ```go
 // internal/book/firestore.go
-var (
-    ErrPreconditionFailed = errors.New("precondition failed") // 412
-    ErrAlreadyApplied     = errors.New("already applied")     // 303 to the book
-)
+var ErrPreconditionFailed = errors.New("precondition failed") // 412
 
 // BookState is a wire enum: ACTIVE, ARCHIVED or DELETED.
 type BookState string
@@ -453,10 +450,7 @@ func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
         }
         before := h.Book
         fn(&h.Book)
-        if h.Book == before { // no-op: no revision, same ETag
-            if h.Revision != ifMatch {
-                return ErrAlreadyApplied // a lost response's retry: it's already there
-            }
+        if h.Book == before { // no-op: no revision, same ETag, even if ifMatch is stale
             rev = h.Revision
             return nil
         }
@@ -517,11 +511,11 @@ idempotencyKeys/{sha256(type, sub, key)}   requestHash, resource, expiresAt
 processedEvents/{sha256(consumer, eventId)}   expiresAt
 ```
 
-- **The key document goes in the create's `RunTransaction`** — `tx.Get` it first: present with the same `requestHash` is a replay and writes nothing, present with another is `ErrKeyReused` (422). Missing means `tx.Create` it beside the resource. The transaction locks the key document it read, so a concurrent duplicate waits or is retried by `RunTransaction`, then reads the record; if its commit fails with `AlreadyExists` instead, `Create` runs once more and replays
+- **The key document goes in the request's `RunTransaction`** — `tx.Get` it first: present with the same `requestHash` is a replay and writes nothing, present with another is `ErrKeyReused` (422). Missing means `tx.Create` it beside the effect. A custom method does the same in its own transaction, recording the path of the resource it acted on. The transaction locks the key document it read, so a concurrent duplicate waits or is retried by `RunTransaction`, then reads the record; if its commit fails with `AlreadyExists` instead, `Create` runs once more and replays
 - **Hashed ids** — the caller and the key, or the consumer and the event id, hashed like a [ledger document](#firestore-modeling), so any key meets the [id rules][fs-quotas] and increasing event ids don't hotspot
 - **`RunTransaction` may run the function more than once** — reset anything it sets outside itself (`replayOf`) at the top
 - **TTL policy on `expiresAt`** for both collections, set in Terraform with `google_firestore_field` (`ttl_config {}`), and the field exempted from indexing (`index_config {}`), since an index on an increasing timestamp caps the write rate ([best practices][fs-best]). TTL deletes a document some time after it expires, and lookups don't check `expiresAt`
-- **The handler answers a replay with `http.Redirect(w, r, replayOf, http.StatusSeeOther)`**, which writes no body for a `POST`. The stale-`If-Match` no-op is `ErrAlreadyApplied` from `Update` ([Resource History](#resource-history--firestore)), and a `303` to the book
+- **The handler answers a replay with `http.Redirect(w, r, replayOf, http.StatusSeeOther)`**, which writes no body for a `POST`. A stale-`If-Match` no-op needs nothing here: `Update` returns the current revision ([Resource History](#resource-history--firestore)), and the handler answers `200`
 - **An event handler** creates its `processedEvents` document in the transaction that makes its effect. A concurrent duplicate's commit fails with `AlreadyExists` or retries; return the error, the delivery is nacked, and the redelivery finds the record and acks
 
 ```go

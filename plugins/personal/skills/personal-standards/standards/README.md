@@ -11,7 +11,7 @@ Each entry gives the file's gist and a rule or two that you might not have guess
 Layering, constructor injection, and the REST contract: errors, timestamps, health, resource state and history, idempotency.
 
 - Optimistic concurrency is `ETag` on reads and `If-Match` on writes, with `412` on a stale write. A write that changes nothing creates no revision and keeps the ETag ([Resource History](architecture.md#resource-history)).
-- A retried write never does the work twice and never replays a stored response: a create with a repeated `Idempotency-Key`, or a stale `If-Match` whose change is already there, gets `303 See Other` to the resource ([Idempotency](architecture.md#idempotency)).
+- A retried write never does the work twice and never replays a stored response: a `POST` with a repeated `Idempotency-Key` gets `303 See Other` to the resource, and an update with a stale `If-Match` whose change is already there gets `200` instead of `412` ([Idempotency](architecture.md#idempotency)).
 - IDs are random UUIDv4, never time-ordered, so lists sort on `(createdAt, id)`. Timestamps are UTC with `Z`, truncated to microseconds on write so a value reads back as written ([Timestamps](architecture.md#timestamps)).
 - Delete is `state: DELETED` and a `404`, with no `isDeleted` or `deletedAt`; `updatedAt` is the delete time ([Resource State](architecture.md#resource-state)).
 - Authorization runs before `412`, `409` and validation, so an error never confirms a resource exists ([Hidden Resources](architecture.md#hidden-resources)).
