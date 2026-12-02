@@ -41,6 +41,9 @@ save a review round:
   microseconds on write, set by the server.
 - **Errors don't leak.** Authorization runs before the `412` and `409`
   checks, so a caller who can't see a resource gets `404` either way.
+- **A bad apply can't lock you out.** You grant yourself one cloud role by
+  hand and Terraform grants the rest, and every plan is checked so none can
+  remove your access.
 - **A database outage doesn't restart the fleet.** Health returns `200` with
   the failing dependency in the body, never a `5xx`.
 

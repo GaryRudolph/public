@@ -70,7 +70,7 @@ infrastructure/
 - **GitHub stacks sit under the organization's owner**, since each changes an organization resource.
 - **DNS splits by owner.** A zone has one owner, and a workload gets a delegated subdomain, not records in someone else's zone.
 - **Root `bootstrap/` is the repo's own footing**: the state backend, the CI identities and the operator's grants. An owner's organization-level setup (its folders, policies, CI's organization roles) is a by-hand root, `stacks/<owner>/<provider>/bootstrap`: the owner's own when it has one (a product), otherwise the organization's.
-- **Lints hold the shape.** Every root module is in `stacks.tsv` exactly once, at a path the shape allows, with a backend prefix equal to its path.
+- **Lints hold the shape.** Every root module is in `stacks.tsv` exactly once, at a path the shape allows, with a backend prefix equal to its path without `stacks/` (`<owner>/<provider>/<name>`).
 - **Values in variables.** Ids, regions and sizes are variables with defaults, not literals. No shared module until something repeats.
 - **Pinned versions.** Terraform and every provider from the registry's latest stable, one constraint per provider source across all stacks, lock files committed ([architecture.md](architecture.md#toolchain-floor-and-pin)).
 - **One Makefile, at the root.** Every root module is a `STACK`, `bootstrap` included, so the guards and gates live in one place. It follows [makefile.md](makefile.md): `make doctor`, `make ci` without cloud access, `make plan STACK=…`, and `make apply` behind `CONFIRM_APPLY=1`, plus a second confirmation for a `manual` stack ([Danger guards](makefile.md#danger-guards)).
@@ -86,7 +86,7 @@ infrastructure/
 
 | Trigger | Applied by | When | Typical stacks |
 | --- | --- | --- | --- |
-| (none) | plan identity | Any pull request, read-only, plan posted on the PR | every stack CI applies |
+| (none) | plan identity | Any pull request, read-only except for locks and a new stack's empty state ([State](#state)), plan posted on the PR | every stack CI applies |
 | `main` | apply identity | A merge to `main`, in a protected environment | canaries, non-prod, shared runners |
 | `tag` | release identity | A release tag the Owner cuts, in its own environment | production projects, DNS, the GitHub organization |
 | `manual` | the Owner | `make apply`, by hand | `bootstrap/`, `stacks/<owner>/<provider>/bootstrap` |
@@ -176,7 +176,7 @@ The repo's how-to has the steps. Each kind must end with:
 
   The how-to lists these steps in order, marks which are the Owner's by hand, and links each kind's section rather than repeating it.
 - **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; the state fences cover its prefixes for the triggers it uses.
-- **A new stack**: at `stacks/<owner>/<provider>/<name>`, backend prefix equal to the path; a `stacks.tsv` row with its trigger; an `OWNERS.yml` row; the fence lets that trigger's identity write the prefix; a guard arm with its types and scope; the repo's provider constraints; a landing README.
+- **A new stack**: at `stacks/<owner>/<provider>/<name>`, backend prefix `<owner>/<provider>/<name>`; a `stacks.tsv` row with its trigger; an `OWNERS.yml` row; the fence lets that trigger's identity write the prefix; a guard arm with its types and scope; the repo's provider constraints; a landing README.
 - **A new project**: in its owner's environment folder, created by a `tag` stack (or the owner's by-hand root, for its `infra` project); production or dev billing; its APIs enabled in the quota project too; the plan identity's read roles; deletion protection; and, for a workload, its deploy identities pinned to the workload repo, with the workload repo's committed CI values.
 - **A new provider**: OIDC federation at each trust level, or one App or key per level in SOPS; state in the same backend under the same prefix rule; a guard allowlist of its resource types; the provider pinned and locked; drift covering its stacks; a row for its CLI in [security.md](security.md#explicit-cli-identity) if the table lacks one.
 
