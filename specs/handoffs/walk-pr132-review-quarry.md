@@ -3,7 +3,7 @@
 Source: /code-review xhigh on GaryRudolph/public#132 at 05b9fdc; small findings fixed in 4a5c4c2
 Branch: claude/blissful-euler-10s8av
 Order: f1, f2, f8
-Status: 0 of 3 recorded; next f1
+Status: 1 of 3 recorded; next f2
 Resume: after the walk, apply the answers, push, then personal-ship-pr step 3 (remove specs/handoffs/, mark ready)
 
 ## f1 303 on stale If-Match departs from RFC 9110 §13.1.1
@@ -11,7 +11,8 @@ Kind: decision
 Evidence: RFC 9110 §13.1.1: when If-Match is false the server MUST NOT perform the method, and MAY answer 412, or a 2xx "if the request is a state-changing operation that appears to have already been applied". architecture.md "Retried conditional update" answers 303 instead.
 Recommendation: answer 200 with the current resource (RFC-sanctioned, same as the current-If-Match no-op); Go ErrAlreadyApplied and Python SeeOther in rename_book become a 200.
 Alternatives: keep 303 and label it a house departure from §13.1.1.
-Outcome: pending
+Outcome: decided: 200 with the current resource; creates keep 303
+Note: asked whether generic clients rely on the RFC's 2xx; answered: none special-case it, and most auto-follow a 303 on PATCH into a GET
 
 ## f2 Non-idempotent custom methods have no retry protection
 Kind: decision
