@@ -198,9 +198,19 @@ fi
 # My bin
 export PATH="${HOME}/bin:${PATH}"
 
-if [[ -f ~/.zshrc-local ]] ; then
+# Per-machine settings, like fish's host/<hostname>.fish: zshrc-<host> beside
+# this file (found through the ~/.zshrc symlink), then ~/.zshrc-local for
+# anything that stays out of git. An older setup that symlinked
+# ~/.zshrc-local to zshrc-<host> doesn't source it twice.
+_zshrc_dir=${${(%):-%x}:A:h}
+_zshrc_host="${_zshrc_dir}/zshrc-${HOST%%.*}"
+if [[ -f "${_zshrc_host}" ]] ; then
+	. "${_zshrc_host}"
+fi
+if [[ -f ~/.zshrc-local && ! ~/.zshrc-local -ef "${_zshrc_host}" ]] ; then
 	. ~/.zshrc-local
 fi
+unset _zshrc_dir _zshrc_host
 
 
 # pnpm

@@ -264,7 +264,7 @@ The format is [RFC 3339]. No standard names the fields; the names are a house co
 - **Server-set** — `createdAt` and `updatedAt` are set by the server and `readOnly`. If offline creation needs the client's time, that's a separate field (`clientCreatedAt`)
 - **Sort key** — ids are random, so lists sort on `(createdAt, id)`, which keeps pagination stable when two resources share a `createdAt`
 - **No `deletedAt`** — a deleted resource's `updatedAt` is the delete time ([Resource State](#resource-state)). A purge time, if shown, is `expiresAt`
-- **Library defaults are wrong** — Pydantic writes naive datetimes without an offset and keeps local offsets: use `AwareDatetime` with a UTC serializer, and `timestamptz` columns. Go's `encoding/json` keeps local offsets, and `omitempty` doesn't drop a zero `time.Time`: call `.UTC().Truncate(time.Microsecond)` and use `omitzero`
+- **Library defaults are wrong** — Pydantic and Go's `encoding/json` keep local offsets, and a naive or zero value slips through. Each language file holds the fix: [Python](python/architecture.md#request--response-schemas--pydantic), [Go](go/code-style.md#json)
 
 ## Health
 
@@ -433,7 +433,7 @@ A resource with a lifecycle exposes it as one `state` field. [AIP-216] has the s
 These rules cover every enum on the wire, not only `state`:
 
 - **Unprefixed `UPPER_SNAKE` strings** — `"ACTIVE"`, never `"active"`, `"BOOK_STATE_ACTIVE"` or `1`; [AIP-126] sets the case and [AIP-216] drops the prefix. Values are case-sensitive and never integers. No `_<digit>` segment (`TIER1`, not `TIER_1`): protobuf's 2024 naming style rejects it
-- **Clients tolerate unknown values** — a value the client doesn't know decodes to a fallback (an `unknown` case), so adding a value doesn't break it. Swift needs an `unknown` case with its own `init(from:)`, or a `RawRepresentable` struct, since `Codable` throws on an unknown raw value; kotlinx needs `coerceInputValues` and a default, Moshi `EnumJsonAdapter.withUnknownFallback`, Python `_missing_`, TypeScript `| (string & {})`
+- **Clients tolerate unknown values** — a value the client doesn't know decodes to a fallback (an `unknown` case), so adding a value doesn't break it. The mechanism is per language: [Swift](swift/code-style.md#json-codable), [Kotlin](kotlin/code-style.md#json), [Python](python/code-style.md#enumerations), [Go](go/code-style.md#json); in TypeScript, `| (string & {})`
 - **Servers reject `*_UNSPECIFIED`** — it's never sent, and it's a `422` on input
 - **Never renamed** — the value string is the contract
 - **In code** — Go and TypeScript use the strings as they are. Swift needs a raw value per case (`case active = "ACTIVE"`), Kotlin names the entries `ACTIVE` or adds `@SerialName`, and Python spells the values out (`ACTIVE = "ACTIVE"`), since `StrEnum` with `auto()` yields lowercase

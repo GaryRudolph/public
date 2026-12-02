@@ -1,4 +1,4 @@
-# Per-machine fish settings for gMacBook (matches `hostname -s`).
+# Per-machine fish settings for gMacBookM5 (matches `hostname -s`).
 #
 # Loaded by ../config.fish after conf.d/ runs. Use this file for anything that
 # is specific to *this* machine: PATH adjustments, machine-only env vars,

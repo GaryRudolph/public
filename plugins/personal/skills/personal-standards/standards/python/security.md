@@ -130,7 +130,7 @@ def validate_upload(file_data: bytes, declared_mimetype: str) -> str:
 
 Use `slowapi` with FastAPI:
 
-- **Key on the real client IP**: `get_remote_address` reads `request.client`, which behind a proxy is the proxy. Run Uvicorn with `--forwarded-allow-ips` set to the proxies' addresses so it resolves the client from `X-Forwarded-For`; never `*`, which takes the leftmost entry, and any client can write that
+- **Key on the real client IP** ([security.md](../security.md#api-security)): `get_remote_address` reads `request.client`, which behind a proxy is the proxy. Run Uvicorn with `--forwarded-allow-ips` set to the proxies' addresses so it resolves the client from `X-Forwarded-For`; never `*`, which takes the leftmost entry, and any client can write that
 - **No `X-RateLimit-*`**: leave `headers_enabled` off
 - **429 is a problem with `Retry-After`**: `RateLimitExceeded` is an `HTTPException`, so the problem handler for those ([architecture.md](architecture.md#error-catalog-pattern)) renders it, but with no `Retry-After`. Add the header, then render it with the same `http_problem`
 

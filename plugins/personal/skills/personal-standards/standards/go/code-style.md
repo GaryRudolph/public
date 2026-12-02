@@ -88,9 +88,9 @@ The wire rules are in [architecture.md](../architecture.md#api-design), and Go's
 
 - **A lowerCamel tag on every field** — initialisms stay in the Go name and become words in the tag: `UserID` is `"userId"`, `PhotoURL` is `"photoUrl"`. Neither package has a naming strategy, and an untagged field goes out as `UserID`
 - **Wire enums are typed string constants** — a named `string` type whose constants hold the `UPPER_SNAKE` value; the Go names stay MixedCaps. Any string decodes into the type, so a server checks input against the constants (an unknown value or `*_UNSPECIFIED` is a `422`), and a client treats a value it doesn't know as unknown, not as an error
-- **Instants** — `.UTC()` before encoding, since the encoder writes the value's own offset; truncate to microseconds when the value is set. An optional instant is `omitzero` (Go 1.24+) or a `*time.Time`: `omitempty` never drops a zero `time.Time`
+- **Instants** ([rules](../architecture.md#timestamps)) — `.UTC()` before encoding, since the encoder writes the value's own offset; truncate to microseconds when the value is set. An optional instant is `omitzero` (Go 1.24+) or a `*time.Time`: `omitempty` never drops a zero `time.Time`
 - **64-bit integers** — the `string` option (`json:"sizeBytes,string"`), so an `int64` is a JSON string
-- **Money** — never `float64`: a decimal string, or an `int64` of minor units next to the currency code
+- **Money** — never `float64` ([exact decimals are strings on the wire](../architecture.md#api-design)): a decimal string, or an `int64` of minor units next to the currency code, which is a string on the wire either way
 
 ```go
 // OrderState is a wire enum: each constant holds the string the API sends.

@@ -147,7 +147,6 @@ func TestFirestoreStore(t *testing.T) {
 
 - **Behavior, not calls** — the suite asserts what every implementation must do: the sentinel errors, ordering, no-op writes, preconditions. What only the real store can show (indexes, transactions under contention) goes in an adapter-only test
 - **An empty store per subtest** — a new fake, or the adapter on its own emulator project (`demo-<random>`), so subtests don't share data
-- **"Conformance suite"**, never "contract test", which means Pact-style consumer contracts to most people
 
 ## HTTP Handler Tests
 

@@ -52,12 +52,13 @@
   git clone git@github.com:GaryRudolph/public.git
   ```
 
-  - Create this machine's per-host files if they don't exist yet (commit them
-  afterwards)
+  - Create this machine's fish host file if it doesn't exist yet (commit it
+  afterwards). zsh needs nothing here: `zshrc` sources `zshrc-<hostname>`
+  beside it when one exists, and `~/.zshrc-local` for settings that stay out
+  of git.
 
   ```bash
   cd ~/Projects/personal/public/dotfiles
-  [ -e "zshrc-$(hostname -s)" ] || printf '#!/bin/zsh\n\n' > "zshrc-$(hostname -s)"
   [ -e "fish/host/$(hostname -s).fish" ] || \
     sed "s/gMacBook/$(hostname -s)/" fish/host/gMacBook.fish \
     > "fish/host/$(hostname -s).fish"
@@ -67,7 +68,6 @@
   cd ~
   ln -s Projects/personal/public/bin bin
   ln -s Projects/personal/public/dotfiles/zshrc .zshrc
-  ln -s "Projects/personal/public/dotfiles/zshrc-$(hostname -s)" .zshrc-local
   [ -e .exrc ] && [ ! -L .exrc ] && mv .exrc .exrc.bak
   ln -snf Projects/personal/public/dotfiles/exrc .exrc
   mkdir -p ~/.config

@@ -28,7 +28,7 @@ Every doc has one reader: a person or an agent. A doc written for both gives the
 
 - **A human doc carries no agent instructions.** "When you change X, also update Y" belongs in `AGENTS.md`'s [docs map](#docs-map-in-agentsmd). A procedure an agent runs belongs in a skill, or in an agent file the README links to.
 - **An agent doc links the human docs and never restates them.** `AGENTS.md` names the README that explains the layout; it doesn't copy the layout. Two copies drift, and the agent trusts its own.
-- **Two exceptions.** Standards are shared reference, rules a person and an agent both read, so each stays one file, written as rules. A how-to a person hands to an agent by URL (the agent fetches one page) may end with one section headed `Instructions for Claude` (or the agent's name), with nothing agent-facing above it.
+- **Two exceptions.** Standards are shared reference, rules a person and an agent both read, so each stays one file, written as rules, and each rule lives in one file: any other file that needs it links that file and adds only what's its own (a language file gives its language's mechanism). A how-to a person hands to an agent by URL (the agent fetches one page) may end with one section headed `Instructions for Claude` (or the agent's name), with nothing agent-facing above it.
 
 ## README Ladder
 

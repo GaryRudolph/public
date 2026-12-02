@@ -49,8 +49,7 @@ the Review log and progress tracking:
 
 Read it when in doubt. Where this file and the standard disagree on how an
 orchestrate run works (the kickoff question, unattended mode, the per-wave
-handoff, fix-up numbering), this file is newer and wins until the standard
-catches up.
+handoff, fix-up numbering), this file wins.
 
 **Read the plugin's own copy.** Every standards file this skill cites
 (`plan-execution.md`, `core.md`, `git.md`, and those you pass to workers) is
