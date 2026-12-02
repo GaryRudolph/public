@@ -15,7 +15,7 @@ files.
 | --- | --- |
 | "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, works Copilot's comments in rounds, and stops at merge-ready with a tally. I merge. |
 | "start a new project" | Looks up the latest stable version of every dependency from its registry (its training data is months stale), records them, and lays the repo out to the standards. |
-| "tag the tiers" on a plan | Marks each step `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
+| "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
 | "review main" | Reviews every line merged since the last logged review, logs the range, and opens a tracking issue for what it found. |
 | "set up secrets for this repo" | Sets up SOPS and age from a tested kit, with its own key for CI and for any privileged job such as `terraform apply`. |
 | nothing at all | Ends every turn with a status line and prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |

@@ -12,7 +12,7 @@ steps are in [README.md](README.md#rollback).
 
 Parent before OpenCode (if you need pre-change baselines): public `3c97e60`, private `24c727b`.
 
-If later commits only touch this README, revert those first (newest first), then `c2e78ff`.
+If later commits only touch `dotfiles/opencode/README.md` or this file, revert those first (newest first), then `c2e78ff`.
 
 ## Public repo — `~/Projects/personal/public` (`c2e78ff`)
 

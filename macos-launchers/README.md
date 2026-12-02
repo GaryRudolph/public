@@ -156,9 +156,9 @@ Example: `nowline`, if it ever gets its own paid account.
 2. Create `macos-launchers/profiles/nowline.env`:
 
    ```sh
-   LABEL=C2
+   LABEL=NL
    NAME=Nowline
-   APPS=claude          # only build Claude C2.app; skip VS Code
+   APPS=claude          # only build Claude NL.app; skip VS Code
    ```
 
    The slug `nowline` is taken from the filename — no `SLUG=` line needed. List one or more app slugs in `APPS=` (matching `apps/<slug>.env` files); for both wrappers, use `APPS=claude,vscode`.
@@ -184,8 +184,8 @@ Then remove the matching aliases from the dotfiles.
 
 ### Known limitations (accepted, not bugs)
 
-- **Cmd-Tab / Mission Control / Activity Monitor / menu bar all show "Claude" or "Code"**, never "Claude C1" / "Visual Studio Code C1". They show the *running* process; the wrapper exits immediately after launching it. The Dock icon (clicked launcher) is correctly branded; the running-window icon is the standard one.
-- **Quitting `Claude C1` / `Visual Studio Code C1` from the Dock** kills only the AppleScript stub. The real app stays open until Cmd-Q on its window.
+- **Cmd-Tab / Mission Control / Activity Monitor / menu bar all show "Claude" or "Code"**, never "Claude AP" / "Visual Studio Code AP". They show the *running* process; the wrapper exits immediately after launching it. The Dock icon (clicked launcher) is correctly branded; the running-window icon is the standard one.
+- **Quitting `Claude AP` / `Visual Studio Code AP` from the Dock** kills only the AppleScript stub. The real app stays open until Cmd-Q on its window.
 
 ---
 
@@ -198,13 +198,13 @@ For anyone who wants to understand the pieces, fork it for a different setup, or
 Each `.app` is an AppleScript application built with `osacompile`. The script has two handlers:
 
 - `on run` — launches the target app with the per-profile flags and environment ([What each wrapper sets](#what-each-wrapper-sets)).
-- `on open` — same, but appends any file paths macOS hands the wrapper. So `open -a "Visual Studio Code C1" .` opens the current directory.
+- `on open` — same, but appends any file paths macOS hands the wrapper. So `open -a "Visual Studio Code AP" .` opens the current directory.
 
 The wrapper *is* the launcher; it isn't trying to be a long-running app. Once it runs `do shell script` to launch the real app, the wrapper exits.
 
 ### Why this over duplicating `Claude.app` / `Visual Studio Code.app`
 
-A duplicated bundle would let Cmd-Tab show "Claude C1" — but at the cost of:
+A duplicated bundle would let Cmd-Tab show "Claude AP" — but at the cost of:
 
 - Auto-update breakage on every release.
 - Ad-hoc code signature triggering Gatekeeper warnings.
@@ -300,7 +300,7 @@ Example: a hypothetical Electron editor `someeditor`.
    ```
 
 3. Edit each profile's `APPS=` to include `someeditor` (or leave it out for profiles that shouldn't get a wrapper). For example, `profiles/agerpoint.env` becomes `APPS=claude,vscode,someeditor`.
-4. `make install` builds wrappers only for the (profile, app) pairs explicitly opted in (`Some Editor C1.app` appears in `~/Applications/`).
+4. `make install` builds wrappers only for the (profile, app) pairs explicitly opted in (`Some Editor AP.app` appears in `~/Applications/`).
 5. Confirm the app actually honors profile isolation. Not every Electron app does.
 6. Optionally add matching shell aliases in `dotfiles/fish/conf.d/65-aliases.apps.fish` and `dotfiles/zshrc` (one per app per profile, following the `claude-<slug>` / `code-<slug>` pattern).
 

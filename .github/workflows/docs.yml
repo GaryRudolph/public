@@ -25,9 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # --include-fragments also checks #anchors in local Markdown (verified
-      # offline with lychee 0.24.2). Hidden directories and anything
-      # .gitignore'd are skipped by lychee's defaults.
+      # The input is the repo directory, limited to Markdown, so lychee's
+      # walker skips hidden directories and anything .gitignore'd (a glob
+      # such as './**/*.md' would not). --include-fragments also checks
+      # #anchors. lycheeVersion pins the version these args were tested on.
       #
       # Exclusions (--exclude-path takes regexes):
       # - ^standards: root symlink to plugins/personal/skills/personal-standards/
@@ -43,5 +44,6 @@ jobs:
             --exclude-path '^standards(/|$)'
             --exclude-path '^agents/AGENTS\.md$'
             --exclude-path '/templates/'
-            './**/*.md'
+            --extensions md .
+          lycheeVersion: v0.24.2
           fail: true
