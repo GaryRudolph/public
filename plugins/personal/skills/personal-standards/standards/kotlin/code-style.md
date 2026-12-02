@@ -64,6 +64,34 @@ sealed interface UiState {
 }
 ```
 
+## Immutable Values
+
+How Kotlin meets [Immutable Values](../architecture.md#immutable-values):
+
+- **`data class` with `val` only** — no `var`, no `lateinit`, and no mutable property behind a getter. Validate in `init` with `require()`: `copy()` calls the primary constructor, so a change is validated too, and kotlinx.serialization and Moshi's codegen run `init` when they decode
+- **A change is `copy()`** — `order.copy(state = OrderState.SHIPPED)` leaves `order` untouched. A ViewModel changes its state with `_state.update { it.copy(isLoading = false) }`, which retries on contention and never publishes a half-built state
+- **Read-only collection types** — properties are `List`, `Map` and `Set`, never `MutableList`. A read-only type is a view, not a copy, so a caller holding a mutable collection passes `toList()`; `listOf`, `buildList` and `map` already return a list nobody else holds
+- **Named arguments instead of builders** — a constructor with defaults and named arguments reads like a builder. Generated protobuf messages are the exception and keep their `toBuilder()`
+
+```kotlin
+data class Money(val amount: BigDecimal, val currency: String) {
+    init {
+        require(currency.length == 3 && currency.all { it.isUpperCase() }) {
+            "currency $currency is not ISO 4217"
+        }
+    }
+}
+
+data class Order(
+    val id: String,
+    val state: OrderState,
+    val total: Money,
+    val items: List<OrderItem> = emptyList(),
+)
+
+val shipped = order.copy(state = OrderState.SHIPPED) // order is unchanged
+```
+
 ## JSON
 
 - **No naming strategy** — properties are already lowerCamel, the wire casing ([API Design](../architecture.md#api-design)), so kotlinx, Moshi, Jackson and Gson need none. Write acronyms as words in the property too: `photoUrl`, not `photoURL`

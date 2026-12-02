@@ -13,7 +13,7 @@ The skills and standards files call me **the Owner**: the person the agent works
 - **Constructor injection** — all dependencies via constructor; a single factory/composition root wires them
 - **Test behavior, not implementation** — prefer fakes over mocks, DI over patching
 - **Comments explain why, not what** — no narration of obvious code
-- **Immutable by default** — prefer value types and immutable data
+- **Immutable by default** — values are built whole by a constructor and never set afterwards; a change returns a new copy
 
 ## Standards Precedence
 
@@ -93,7 +93,7 @@ If a `~/Projects/personal/public/...` path below doesn't exist (cloud, runner, o
 Load these only when the current task is relevant to the standard's topic:
 
 - `~/Projects/personal/public/standards/code-style.md` — naming, formatting, imports, anti-patterns
-- `~/Projects/personal/public/standards/architecture.md` — layering, DI, toolchain floor and pin, CI configuration, API design, error handling, hidden resources, custom headers, timestamps, health, resource state, protobuf, resource history, environment domains, ops plane
+- `~/Projects/personal/public/standards/architecture.md` — layering, DI, immutable values, toolchain floor and pin, CI configuration, API design, error handling, hidden resources, custom headers, timestamps, health, resource state, protobuf, resource history, environment domains, ops plane
 - `~/Projects/personal/public/standards/platform-parity.md` — cross-platform Swift/Kotlin naming and layer conventions
 - `~/Projects/personal/public/standards/testing.md` — coverage targets, test structure, mocking rules
 - `~/Projects/personal/public/standards/documentation.md` — what to document, doc audience, README ladder, `AGENTS.md` docs map, ADR format, TODO conventions

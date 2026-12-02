@@ -35,6 +35,7 @@ Use the platform-native idiom, not a literal translation:
 | Sealed state types | `enum` with associated values | `sealed interface` / `sealed class` |
 | Dependency injection | Constructor injection + `ManagerFactory` | Constructor injection + Hilt modules |
 | Error modeling | `enum: Error` + `LocalizedError` | `sealed interface Result` / custom exceptions |
+| Immutable values ([rules](architecture.md#immutable-values)) | `struct` with `let`, `with…` copies | `data class` with `val`, `copy()` |
 | Immutable collections | `let` + value types | `val` + `List` / `Map` (read-only interfaces) |
 
 ## Where Divergence Is Expected
