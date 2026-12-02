@@ -9,6 +9,7 @@ matching layout.
 ```text
 dotfiles/fish/
   config.fish          # entry; sources host/<hn>.fish then ~/.config/fish-private/config.fish
+  fish_variables       # fish's universal variables (fish writes it)
   conf.d/              # auto-loaded by fish, lexical order
     00-umask.fish
     10-session.fish    # SESSION_TYPE, SSH_TUNNEL (used by ssh function in 60-aliases)
@@ -17,16 +18,23 @@ dotfiles/fish/
     40-integrations.fish   # brew shellenv, java, gradle, maven, android, gcloud, vscode, rust, pnpm, nvm, orbstack
     50-aliases.docker.fish
     60-aliases.fish    # ls/dir/l (uname-aware), ssh wrapper, git, macOS shortcuts
+    65-aliases.apps.fish   # per-account launchers: claude-<slug>, code-<slug> (see macos-launchers/)
     70-history.fish    # placeholder for HISTORY_IGNORE-style scrub
+    80-context.fish    # per-context switching on cd: env markers and loadenv per project tree
   functions/
     fish_prompt.fish           # 3 lines: spacer → [time user@host:pwd⎇branch?] → (ctx?) [hist] >
     fish_title.fish            # window title: argv when running, user@host:pwd (ctx?) [hist] when idle
+    fish_greeting.fish         # no-op, so new shells start silent
     _fish_prompt_context.fish  # user@host:pwd, shared by prompt and title
     _fish_prompt_git_branch.fish # branch (short sha when detached); empty outside a repo
     _fish_histnum.fish         # best-effort approximation of zsh %!
+    context.fish               # `context` shows or reloads the active project context
+    _context_from_argv.fish    # context for the first path-like argument (or pwd)
     xman.fish                  # `xman ls` → opens man page in macOS viewer
-  host/
-    gMacBook.fish      # example; loaded when `hostname -s` matches the basename
+  host/                # loaded when `hostname -s` matches the basename
+    gMacBook.fish
+    gMacBookM5.fish
+    hangar.fish
   README.md            # this file
 ```
 

@@ -24,4 +24,4 @@ and [git/README.md](git/README.md).
 - `gitconfig`: base git config with my identity and the per-directory `includeIf` routing to the `git/` fragments.
 - `exrc`: three `vi` settings (`showmode`, `tabstop=4`, `ruler`).
 - `zshrc`: my legacy zsh config, from before fish. Fish is a translation of it.
-- `zshrc-<host>`: per-machine environment exports (Java, Android, Maven and tool paths), named by the machine's short hostname (`dollie`, `gMacBook`, `gMacBookM5`, `hangar`). `zshrc` itself sources only `~/.zshrc-local`, so I link the matching file there. Fish does the same by name with `fish/host/<hostname>.fish`.
+- `zshrc-<host>`: per-machine environment exports (Java, Android, Maven and tool paths), named by the machine's short hostname; only `dollie` has one today. `zshrc` sources the one matching `hostname -s` automatically, then `~/.zshrc-local` for anything that stays out of git, as fish does with `fish/host/<hostname>.fish`.

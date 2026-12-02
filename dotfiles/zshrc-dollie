@@ -1,4 +1,4 @@
-#!/bin/bash
+# Sourced by zshrc on the host named dollie (`hostname -s`).
 export TOOLS=~/Applications
 export GRAPHVIZ_DOT=/opt/local/bin/dot
 export JAVA_HOME="/Library/Java/JavaVirtualMachines/jdk-19.0.2.jdk.openjdk/Contents/Home"
