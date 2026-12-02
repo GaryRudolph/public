@@ -316,6 +316,7 @@ class ProcessedEvent(Base):
     )
 
 # app/core/idempotency.py
+import json
 import re
 from hashlib import sha256
 from http import HTTPStatus
@@ -369,9 +370,11 @@ async def idempotency_key(
 
 def request_hash(method: str, path: str, query: QueryParams, body: BaseModel) -> str:
     """Query sorted by name, stable so repeated values keep their order (as Go's
-    Values.Encode), and the decoded body re-encoded."""
+    Values.Encode), and the decoded body re-encoded with sorted keys, so a dict
+    field's member order doesn't matter (Go's json.Marshal sorts map keys too)."""
     target = f"{path}?{urlencode(sorted(query.multi_items(), key=lambda kv: kv[0]))}"
-    return sha256(f"{method} {target}\0{body.model_dump_json()}".encode()).hexdigest()
+    canonical = json.dumps(body.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    return sha256(f"{method} {target}\0{canonical}".encode()).hexdigest()
 
 
 async def claim_key(session: AsyncSession, key: str, req_hash: str, resource: str) -> None:
