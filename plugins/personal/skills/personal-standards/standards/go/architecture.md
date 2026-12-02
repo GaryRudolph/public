@@ -271,7 +271,7 @@ type FirestoreStore struct {
 type Order struct {
     ID       string     `firestore:"id"`
     State    OrderState `firestore:"state"`    // wire enum (code-style.md)
-    Total    int64      `firestore:"total"`    // minor units of Currency, never a float
+    Total    int64      `firestore:"total"`    // minor units of Currency
     Currency string     `firestore:"currency"` // ISO 4217
     Items    []Item     `firestore:"items"`
 }
@@ -314,7 +314,6 @@ func (s *BigQueryStore) QueryEvents(ctx context.Context, since time.Time) ([]Eve
 
 - `context.Context` as the **first parameter** on every store/service method
 - Domain structs stay storage-agnostic — map Firestore/BigQuery types in the repository
-- Money is an exact decimal: an `int64` of minor units next to its currency code, or a decimal string, never `float64`. It's a string on the wire either way ([JSON](../architecture.md#api-design))
 - GORM handles migrations via `AutoMigrate` in dev; use `golang-migrate` or goose for production
 
 ## Firestore Modeling

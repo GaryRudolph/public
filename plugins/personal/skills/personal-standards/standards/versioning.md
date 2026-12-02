@@ -341,8 +341,8 @@ Example-Request-Id: 7c1e3a0b-5f2d-4c8e-9a6b-2d4f8e1c3b5a
 Notes:
 
 - **Baked in at build time** — the same constants as a CLI binary ([per-language mechanisms](#homebrew-tap--github-releases)), passed in by the build (a Cloud Build substitution, a Docker build arg, a bundler define), never read from git or the deploy environment at runtime, so the answer is the artifact's own. A static site writes them into `health.json` at build time
-- **Only its own build** — the document is unauthenticated, so it never names the runtime, framework, third-party or bundled-tool versions; those go in logs or behind auth ([ASVS 5.0](https://github.com/OWASP/ASVS/blob/master/5.0/en/0x22-V13-Configuration.md) 13.4.6). The surface's own build is the one deliberate exception, because deploy verification needs it, and the optional `<app>Version` for the product's own open-source engine the only other ([architecture.md](architecture.md#security))
-- **`no-store`** — health responses send `Cache-Control: no-store`, so post-deploy polling through a CDN or proxy sees the build that's live
+- **Only its own build** — the document is unauthenticated, so it names only the surface's own build ([Health, Security](architecture.md#security))
+- **`no-store`** — on every health response ([Health, Headers](architecture.md#headers))
 - **Deploy check** — the pipeline polls `/health.json` until `build.commit` names the commit it shipped, or for a static site until the live files equal the ones it built ([Deploy verification](architecture.md#deploy-verification))
 
 ### npm (published library)
