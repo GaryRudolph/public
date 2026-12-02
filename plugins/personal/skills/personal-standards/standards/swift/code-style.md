@@ -103,7 +103,7 @@ class InventoryManagerImpl: InventoryManager {
 - `async`/`await` over completion handlers for all new code
 - `@MainActor` for all UI-bound types (ViewModels, UI services)
 - Custom `actor` types for shared mutable state
-- Prefer value types (`struct`, `enum`) — value semantics prevent shared mutable state
+- Prefer value types (`struct`, `enum`) — value semantics prevent shared mutable state ([Immutable Values](#immutable-values))
 - `Sendable` conformance for compile-time thread safety (Swift 6)
 
 ### Parallel async let
@@ -115,6 +115,32 @@ func load() async throws {
     let inventoryResult = try await inventory
     let connectionsResult = try await connections
 }
+```
+
+## Immutable Values
+
+How Swift meets [Immutable Values](../architecture.md#immutable-values):
+
+- **`struct` with `let`** — every stored property is `let`. Value semantics already keep a change to a `var` from reaching other copies; `let` is what keeps a change from skipping validation, since the only way to a new value is through `init`
+- **A change is a `with…` method** — it returns a copy built through `init`, so it's validated and the original is untouched. Write one per field that actually changes, not one per field
+- **Stored properties are values too** — a `struct` holding a class instance shares that instance with every copy. Keep stored properties value types (or immutable `final class`es); `Sendable` checking flags most slips
+- **Collections are already values** — `Array`, `Dictionary` and `Set` copy on write, so a `let` collection can't change under you, and copying a value that holds one is cheap
+- **Decoding skips a custom `init`** — synthesized `Decodable` assigns properties directly, so a type that validates in `init` validates in its own `init(from:)` too
+- **Observable stores are the exception** — an `@Observable` store or view model owns the current state and replaces it ([state and observation](state-observation.md)); the values it publishes follow these rules
+
+```swift
+struct Order: Codable, Equatable, Sendable {
+    let id: String
+    let state: OrderState
+    let total: Decimal
+    let tags: [String]
+
+    func with(state: OrderState) -> Order {
+        Order(id: id, state: state, total: total, tags: tags)
+    }
+}
+
+let shipped = order.with(state: .shipped)  // order is unchanged
 ```
 
 ## Error Handling

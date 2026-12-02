@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     environment: str = "development"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", frozen=True)
 
 settings = Settings()
 ```
@@ -489,7 +489,7 @@ Every API model inherits one shared base in `app/api/schemas.py`, so attributes 
 ```python
 # app/api/schemas.py
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PlainSerializer
 from pydantic.alias_generators import to_camel
@@ -500,7 +500,12 @@ class ApiModel(BaseModel):
         alias_generator=to_camel,  # photo_url <-> "photoUrl"
         serialize_by_alias=True,  # model_dump() writes camel too, not only FastAPI
         validate_by_name=True,  # Model(photo_url=...) type-checks and runs
+        frozen=True,  # assigning a field raises; change with replace()
     )
+
+    def replace(self, **changes: Any) -> Self:
+        """A copy with changes, validated like the constructor."""
+        return self.model_validate(dict(self) | changes)
 
 
 class ApiRequest(ApiModel):
@@ -535,7 +540,7 @@ class OrderItemRequest(ApiRequest):
 
 class CreateOrderRequest(ApiRequest):
     total: Decimal
-    items: list[OrderItemRequest]
+    items: tuple[OrderItemRequest, ...]  # still a JSON array
 
 
 class OrderResponse(ApiModel):
@@ -560,6 +565,37 @@ class ListOrdersParams(ApiRequest):
 - **Money** — Pydantic writes `Decimal` as a JSON string, as the [JSON rule](../architecture.md#api-design) requires
 - **Query parameters** — a query model on `ApiRequest` (`params: Annotated[ListOrdersParams, Query()]`) reads `showDeleted` and rejects unknown parameters; a lone parameter needs `Query(alias="showDeleted")`
 - **Envelope** — success bodies are `Data[T]`, which renders `{"data": …, "meta": {}}`
+- **Frozen** — every API model is an [immutable value](#immutable-values)
+
+## Immutable Values
+
+How Python meets [Immutable Values](../architecture.md#immutable-values):
+
+- **Plain values are frozen dataclasses** — `@dataclass(frozen=True, slots=True)`, validated in `__post_init__`. `dataclasses.replace` (or `copy.replace`, 3.13+) calls `__init__` again, so a change is validated too
+- **Pydantic models are frozen** — `ApiModel` and `Settings` set `frozen=True`, so assigning a field raises a `ValidationError`. A change goes through `ApiModel.replace`, which revalidates. Never `model_copy(update=…)` or `copy.replace` on a Pydantic model: both skip validation, so they can build a value the constructor would reject
+- **Collections are `tuple` and `frozenset`** — `frozen` stops assigning a field, not appending to the list it holds. Pydantic decodes a JSON array into `tuple[Item, ...]`, and the schema still says `array`
+- **ORM rows are the exception** — a SQLAlchemy model is mutable by design, since the session tracks attribute changes to write them. The service changes the row inside its transaction, and the API returns a frozen response model built with `model_validate(row)`
+
+```python
+# app/api/orders/money.py
+from dataclasses import dataclass, replace
+from decimal import Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Money:
+    amount: Decimal
+    currency: str  # ISO 4217
+
+    def __post_init__(self) -> None:
+        if len(self.currency) != 3 or not self.currency.isupper():
+            raise ValueError(f"currency {self.currency!r} is not ISO 4217")
+
+
+price = Money(Decimal("12.34"), "USD")
+sale = replace(price, amount=price.amount - Decimal("2.00"))  # price is unchanged
+shipped = order.replace(state=OrderState.SHIPPED)  # an OrderResponse, revalidated
+```
 
 ## Base API / Handler Pattern
 

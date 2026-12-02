@@ -29,6 +29,9 @@ save a review round:
   a stale write gets `412` instead of silently overwriting someone else's.
 - **Retries leave no trace.** A write that changes nothing creates no
   revision and keeps the ETag.
+- **No setters.** Values are built whole and validated in the constructor;
+  a change returns a new copy, so a shared value needs no lock and a retry
+  can't half-apply.
 - **IDs don't hotspot.** Random UUIDv4, never ULID or UUIDv7; lists sort on
   `(createdAt, id)` so ties can't skip or repeat a row.
 - **Timestamps read back as written.** UTC with `Z`, truncated to
