@@ -431,6 +431,8 @@ type revision struct {
     Snapshot      Book      `firestore:"snapshot"`
 }
 
+// Update applies fn to the book. fn only changes the struct: it runs before
+// the If-Match check, so a stale no-op can be told from a stale change.
 func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
     actor Actor, requestID string, fn func(*Book)) (int32, error) {
     ref := s.client.Collection("books").Doc(id)
@@ -535,12 +537,14 @@ type idemKey struct {
 }
 
 // IdempotencyKey reads the header: a structured-field string, or the bare
-// form many clients send. Absent is "", true; anything malformed is a 400.
+// form many clients send. Absent is "", true; anything malformed, an empty
+// value included, is a 400.
 func IdempotencyKey(r *http.Request) (key string, ok bool) {
-    v := r.Header.Get("Idempotency-Key")
-    if v == "" {
+    vs := r.Header.Values("Idempotency-Key")
+    if len(vs) == 0 {
         return "", true
     }
+    v := vs[0]
     if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
         v = v[1 : len(v)-1]
     }
@@ -555,14 +559,16 @@ func IdempotencyKey(r *http.Request) (key string, ok bool) {
     return v, true
 }
 
-// RequestHash covers the method, the path and the decoded body re-encoded:
-// struct fields marshal in a fixed order, so the client's key order doesn't matter.
-func RequestHash(method, path string, body any) (string, error) {
+// RequestHash covers the method, the path, the query and the decoded body
+// re-encoded. Query().Encode() sorts by name and struct fields marshal in a
+// fixed order, so the client's ordering doesn't matter.
+func RequestHash(r *http.Request, body any) (string, error) {
     b, err := json.Marshal(body)
     if err != nil {
         return "", err
     }
-    sum := sha256.Sum256(append([]byte(method+" "+path+"\x00"), b...))
+    target := r.URL.Path + "?" + r.URL.Query().Encode()
+    sum := sha256.Sum256(append([]byte(r.Method+" "+target+"\x00"), b...))
     return hex.EncodeToString(sum[:]), nil
 }
 

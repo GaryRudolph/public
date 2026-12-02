@@ -487,7 +487,7 @@ Store specifics: [Go and Firestore](go/architecture.md#resource-history--firesto
 
 ## Idempotency
 
-A client that loses a response retries, and a queue redelivers, so every write is safe to repeat: the repeat changes nothing and tells the client where the result is. A replay answers with a redirect to the resource or to an [operation](#async-work), never a stored copy of the first response, so there's no response cache to keep, encrypt or expire. The `Idempotency-Key` header and its `400` and `422` follow [draft-ietf-httpapi-idempotency-key-header] (`-09`); the `303` answers, the operation resource and the event rules are house conventions.
+A client that loses a response retries, and a queue redelivers, so every write is safe to repeat: the repeat changes nothing and tells the client where the result is. A replay answers with a redirect to the resource or to an [operation](#async-work), never a stored copy of the first response, so there's no response cache to keep, encrypt or expire. The `Idempotency-Key` header and its `422` follow [draft-ietf-httpapi-idempotency-key-header] (`-09`); the `400` for a malformed key, the `303` answers, the operation resource and the event rules are house conventions.
 
 ### By construction
 
@@ -517,10 +517,10 @@ Location: /api/v1/books/d221cf76-2e34-4dc2-b6b0-99a61522eaef
 Example-Request-Id: 5b0e64a4-6b39-4f5e-9a51-31c5f3a4d0f7
 ```
 
-- **The key** — a UUIDv4 the client mints per logical create and resends on every retry of it, as a structured-field string (quoted). Clients send it on every create; it's optional on the wire, so a create without one works as before. Servers also accept the bare form many clients send. A key that isn't 1 to 255 visible ASCII characters (no quote or backslash), quoted or bare, is a `400` problem with a `header` locator
+- **The key** — a UUIDv4 the client mints per logical create and resends on every retry of it, as a structured-field string (quoted). Clients send it on every create; it's optional on the wire, so a create without one works as before. Servers also accept the bare form many clients send. A key that isn't 1 to 255 visible ASCII characters (no quote or backslash), quoted or bare, is a `400`, problem `type` `…/problems/idempotency-key-malformed`, with a `header` locator. An empty header is malformed, not absent
 - **The record** — keyed by the caller (`actor` `{type, sub}`, as in [Resource History](#resource-history)) and the key, holding a request hash and the resource's path, and written in the create's own transaction, so the record and the resource commit together or not at all. Another caller's identical key is another record: keys never collide across callers and never point at another caller's resource
-- **Request hash** — SHA-256 over the method, the path and the decoded body re-encoded, so a client that re-serializes the same body in another key order still matches
-- **Replay** — same caller, key and hash: `303 See Other` with `Location` of the resource and no body ([RFC 9110] §15.4.4). The client's follow-up `GET` returns the resource as it is now, which may have changed, or be `404` if it was deleted since. `URLSession`, OkHttp, `fetch` and Go's `http.Client` follow a `303` on their own, so a retry ends in a `200` with the resource; httpx needs `follow_redirects=True`. Clients treat a `201` and a followed `303` alike
+- **Request hash** — SHA-256 over the method, the path, the query parameters sorted by name, and the decoded body re-encoded, so a client that re-serializes the same request in another order still matches
+- **Replay** — same caller, key and hash: `303 See Other` with `Location` of the resource and no body ([RFC 9110] §15.4.4). The client's follow-up `GET` returns the resource as it is now, which may have changed, or be `404` if it was deleted since. Most HTTP clients follow a `303` on their own, so a retry ends in a `200` with the resource; httpx needs `follow_redirects=True`. A client whose HTTP stack doesn't re-send `Authorization` on a redirect turns auto-follow off for creates and sends the `GET` itself. Clients treat a `201` and a followed `303` alike
 - **Same key, different request** — `422`, problem `type` `…/problems/idempotency-key-reused`
 - **Order** — authorization on the collection runs first, then the key lookup, so a caller who has lost access gets `404` or `403`, never a replay ([Hidden Resources](#hidden-resources))
 - **Failures aren't recorded** — a create that fails rolls back with its record, so a retry runs it again

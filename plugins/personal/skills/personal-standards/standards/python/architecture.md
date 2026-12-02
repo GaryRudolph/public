@@ -239,6 +239,9 @@ def _set_actor(session: Session, tx: SessionTransaction, conn: Connection) -> No
     )
 
 # app/api/books/services.py
+from app.core.idempotency import SeeOther
+
+
 async def rename_book(session: AsyncSession, book_id: UUID, if_match: int, title: str) -> Book:
     async with session.begin():
         book = await session.get(Book, book_id)
@@ -296,13 +299,36 @@ GRANT SELECT, DELETE ON idempotency_keys, processed_events TO purger;
 ```
 
 ```python
+# app/models/idempotency.py
+class IdempotencyKey(Base):
+    __tablename__ = "idempotency_keys"
+    # primary key in table order: session.get_one takes (actor_type, actor_sub, key)
+    actor_type: Mapped[str] = mapped_column(primary_key=True)
+    actor_sub: Mapped[str] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(primary_key=True)
+    request_hash: Mapped[str]
+    resource: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=FetchedValue()
+    )
+
+class ProcessedEvent(Base):
+    __tablename__ = "processed_events"
+    consumer: Mapped[str] = mapped_column(primary_key=True)
+    event_id: Mapped[str] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=FetchedValue()
+    )
+
 # app/core/idempotency.py
 import re
 from hashlib import sha256
 from http import HTTPStatus
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, Header, Request, Response
+from starlette.datastructures import QueryParams
 from pydantic import BaseModel
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -339,14 +365,18 @@ async def idempotency_key(
         raise ProblemError(
             HTTPStatus.BAD_REQUEST,
             "Idempotency-Key must be 1 to 255 visible ASCII characters",
+            type_=PROBLEM_BASE + "idempotency-key-malformed",
+            title="Malformed idempotency key",
             errors=[{"detail": "is malformed", "header": "Idempotency-Key"}],
         )
     return match.group(1) or match.group(2)
 
 
-def request_hash(method: str, path: str, body: BaseModel) -> str:
-    """The decoded body re-encoded, so the client's key order doesn't matter."""
-    return sha256(f"{method} {path}\0{body.model_dump_json()}".encode()).hexdigest()
+def request_hash(method: str, path: str, query: QueryParams, body: BaseModel) -> str:
+    """Query sorted by name and the decoded body re-encoded, so the client's
+    ordering doesn't matter."""
+    target = f"{path}?{urlencode(sorted(query.multi_items()))}"
+    return sha256(f"{method} {target}\0{body.model_dump_json()}".encode()).hexdigest()
 
 
 async def claim_key(session: AsyncSession, key: str, req_hash: str, resource: str) -> None:
@@ -373,13 +403,13 @@ async def claim_key(session: AsyncSession, key: str, req_hash: str, resource: st
 
 # app/api/books/services.py
 async def create_book(
-    session: AsyncSession, key: str | None, body: CreateBookRequest
+    session: AsyncSession, key: str | None, query: QueryParams, body: CreateBookRequest
 ) -> Book:
     book_id = uuid4()
     async with session.begin():
         if key is not None:
             await claim_key(
-                session, key, request_hash("POST", "/api/v1/books", body),
+                session, key, request_hash("POST", "/api/v1/books", query, body),
                 f"/api/v1/books/{book_id}",
             )
         book = Book(id=book_id, state="ACTIVE", title=body.title)
@@ -400,7 +430,7 @@ async def handle_order_paid(session: AsyncSession, event_id: str, event: OrderPa
         session.add(Shipment(order_id=event.order_id))
 ```
 
-The router takes the key with `key: Annotated[str | None, Depends(idempotency_key)]` and passes it to the service; a create that returns is the usual `201` with `Location` ([Centralized Route Registration](#centralized-route-registration)).
+The router takes the key with `key: Annotated[str | None, Depends(idempotency_key)]` and passes it, with `request.query_params`, to the service; a create that returns is the usual `201` with `Location` ([Centralized Route Registration](#centralized-route-registration)).
 
 ## Request Id
 
