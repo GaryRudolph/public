@@ -44,4 +44,4 @@ config. See [dotfiles/](dotfiles/README.md) and [setup/](setup/README.md).
 | [howtos](howtos/README.md) | Guides for non-engineers, written so Claude Code can follow them |
 | [user-manual](user-manual/README.md) | Working with me |
 | [specs](specs/README.md) | Why this repo is laid out the way it is, and its codebase reviews |
-| [resume](resume/) | My resume |
+| [resume](resume/Gary-Rudolph-Resume-v7.pdf) | My resume (PDF; a DOCX copy sits beside it) |
