@@ -1,6 +1,6 @@
 # Docs ladder: gist first, human vs agent, kept current
 
-Status: m1, m2, m3.s1-s2 done; m3.s3 next (Sonnet high subagent). Task branch `claude/peaceful-ritchie-eca1ra`.
+Status: m1-m3 done; shipping. Task branch `claude/peaceful-ritchie-eca1ra`.
 
 ## Context
 
@@ -145,7 +145,7 @@ included (look up the action's latest stable release). Check that
 `personal-new-project`'s README scaffold matches the ladder's root-README
 shape.
 
-### m3 - Dogfood this repo
+### m3 - Dogfood this repo (done)
 
 #### s1 - [exec] Move the maintainer half to plugins/maintaining.md (done)
 
@@ -191,7 +191,7 @@ This repo's ladder map and triggers per m1.s1: add, rename or remove a skill
 re-read its L2 section and any L0/L1 example naming it; new top-level dir ->
 L0; loader or manifest change -> `plugins/maintaining.md`.
 
-#### s8 - [exec] Wire the checks
+#### s8 - [exec] Wire the checks (done)
 
 `agents/lib/docs-check.py` (pattern of `manifests-check.py`) into
 `test-manifests`; `.github/workflows/docs.yml` from the m2 template. Run
