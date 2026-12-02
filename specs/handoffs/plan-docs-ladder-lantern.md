@@ -169,7 +169,7 @@ historical `specs/reviews/` citations alone.
 per skill: what you say, what you get, one example, links to its SKILL.md and
 the standard it applies.
 
-#### s4 - [exec] Rewrite standards/README.md as the standards' L2
+#### s4 - [exec] Rewrite standards/README.md as the standards' L2 (done)
 
 Per file: the gist plus its one or two standout rules, linking to the file.
 
