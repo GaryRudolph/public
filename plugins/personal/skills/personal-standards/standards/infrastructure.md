@@ -73,7 +73,7 @@ infrastructure/
 - **Lints hold the shape.** Every root module is in `stacks.tsv` exactly once, at a path the shape allows, with a backend prefix equal to its path.
 - **Values in variables.** Ids, regions and sizes are variables with defaults, not literals. No shared module until something repeats.
 - **Pinned versions.** Terraform and every provider from the registry's latest stable, one constraint per provider source across all stacks, lock files committed ([architecture.md](architecture.md#toolchain-floor-and-pin)).
-- **The Makefile and doctor** follow [makefile.md](makefile.md): `make doctor`, `make ci` without cloud access, `make plan STACK=…`, and `make apply` behind `CONFIRM_APPLY=1` ([Danger guards](makefile.md#danger-guards)).
+- **One Makefile, at the root.** Every root module is a `STACK`, `bootstrap` included, so the guards and gates live in one place. It follows [makefile.md](makefile.md): `make doctor`, `make ci` without cloud access, `make plan STACK=…`, and `make apply` behind `CONFIRM_APPLY=1`, plus a second confirmation for a `manual` stack ([Danger guards](makefile.md#danger-guards)).
 
 ## State
 
@@ -103,8 +103,8 @@ infrastructure/
 - **The one grant**: the smallest role from which Terraform can grant the rest, given by hand and never put in Terraform, so no apply can remove it. It is the way back from any bad apply. On Google Cloud that's Organization Administrator ([gcp.md](gcp.md#organization-foundation)).
 - **The operator's other roles are Terraform**, in root `bootstrap/`, as additive members: project and folder creation, organization policy, billing use. Applying root needs them, so they live there.
 - **A temporary grant expires by condition**, at most 30 days out, never as a grant PR followed by a removal PR, which fails open when the second PR never comes.
-- **No plan or apply through the repo removes the operator.** A check that runs on every plan, CI's and `make`'s, refuses: a delete or replace of a guarded principal's membership (except one already expiring); any authoritative IAM resource (a binding or policy that replaces every member) or deny policy; and the one grant entering state. The guarded list lives in a protected file. A bare `terraform apply` outside `make` skips it, so the docs say to use `make`.
-- **First build on local state, in passes**: the operator's grants, then the projects and their APIs, then the rest; then migrate the state into the bucket it just made.
+- **No plan or apply through the repo removes the operator.** A check that runs on every plan, CI's and `make`'s, refuses: a delete or replace of a guarded principal's membership (except one already expiring); any authoritative IAM resource (a binding or policy that replaces every member) or deny policy; and the one grant entering state. The guarded list lives in a protected file. A bare `terraform apply` skips it, which is why every change goes through `make` ([Changing Things](#changing-things)).
+- **First build on local state, in passes**: the operator's grants, then the projects and their APIs, then the rest; then migrate the state into the bucket it just made. Each pass, the local backend and the migration are Makefile targets, so the check above covers the first build too.
 - **Bootstrap roots stay by hand for good.** They decide what CI may do.
 - **What stays by hand**: the one grant; sign-in credentials; state copies and deletes; secret values; a billing role when the billing account isn't the organization's. Nothing else.
 
@@ -113,6 +113,7 @@ The app-side counterpart is [security.md](security.md#authorization) "Bootstrap 
 ## Changing Things
 
 - **Every change is a PR with its plan on it,** read before merge. Only the workflows apply CI's stacks, by trigger.
+- **Every change goes through `make`, the first build included.** Init, plan, apply, the first build's passes and state migration are Makefile targets, so the guards and `CONFIRM_*` gates run on every one by hand. The workflows run the same guard scripts on every plan they apply. A runbook hands the Owner raw `terraform` only to read (`output`, `state list`), never to change.
 - **A plan guard per stack**: the resource types it may change and the scope it may touch (projects, folders, repos). A stack's cloud scope comes from its owner's folder, so a new project needs no list edit. A stack nobody listed is refused.
 - **Guards and lints fail closed.** A check that can't run fails; it never reads as nothing found. Each refusal lands with a test case that fails on that one thing.
 - **IAM is additive members only**, never a binding or policy resource that replaces every member.
