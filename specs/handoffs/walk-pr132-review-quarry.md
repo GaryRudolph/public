@@ -3,7 +3,7 @@
 Source: /code-review xhigh on GaryRudolph/public#132 at 05b9fdc; small findings fixed in 4a5c4c2
 Branch: claude/blissful-euler-10s8av
 Order: f1, f2, f8
-Status: 1 of 3 recorded; next f2
+Status: 2 of 3 recorded; next f8
 Resume: after the walk, apply the answers, push, then personal-ship-pr step 3 (remove specs/handoffs/, mark ready)
 
 ## f1 303 on stale If-Match departs from RFC 9110 §13.1.1
@@ -19,7 +19,7 @@ Kind: decision
 Evidence: architecture.md "Idempotency" intro and the API Design "Retries" row say every write is safe to repeat; Idempotency-Key covers only POST to a collection; `POST /invoices/{id}:send` repeats on retry.
 Recommendation: any POST takes Idempotency-Key; the record holds the path a replay redirects to (the resource acted on, or the operation).
 Alternatives: narrow the claim to creates and transitions and leave custom effects to their own design.
-Outcome: pending
+Outcome: decided: any POST takes Idempotency-Key; replay 303 to the resource acted on or its operation
 
 ## f8 Stuck RUNNING operations live forever
 Kind: decision
