@@ -29,6 +29,9 @@ save a review round:
   a stale write gets `412` instead of silently overwriting someone else's.
 - **Retries leave no trace.** A write that changes nothing creates no
   revision and keeps the ETag.
+- **A retried create makes one resource.** `POST` takes an `Idempotency-Key`,
+  and a retry gets `303 See Other` to what the first call made, not a
+  second copy or a cached response.
 - **No setters.** Values are built whole and validated in the constructor;
   a change returns a new copy, so a shared value needs no lock and a retry
   can't half-apply.

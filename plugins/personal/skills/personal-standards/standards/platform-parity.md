@@ -36,7 +36,7 @@ Use the platform-native idiom, not a literal translation:
 | Dependency injection | Constructor injection + `ManagerFactory` | Constructor injection + Hilt modules |
 | Error modeling | `enum: Error` + `LocalizedError` | `sealed interface Result` / custom exceptions |
 | Immutable values ([rules](architecture.md#immutable-values)) | `struct` with `let`, `with…` copies | `data class` with `val`, `copy()` |
-| Immutable collections | `let` + value types | `val` + `List` / `Map` (read-only interfaces) |
+| Immutable collections | `let` + value types | `ImmutableList` / `ImmutableMap` / `ImmutableSet` in values; `List` / `Map` / `Set` in wire DTOs |
 
 ## Where Divergence Is Expected
 

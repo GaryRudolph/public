@@ -426,7 +426,7 @@ books/{id}                 head: fields, revision, state, createdAt, updatedAt
 books/{id}/revisions/{n}   revision, createdAt, actor{type, sub}, requestId, schemaVersion, snapshot{…}
 ```
 
-- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404), and a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten. Skip both writes when nothing changed: the change function returns a new `Book`, and `Book` is comparable, so `after == h.Book` is the check; a struct with slices or maps uses its `Equal` method ([Immutable Values](#immutable-values))
+- **One `RunTransaction` per write** — `tx.Get` the head: missing or `DELETED` is `ErrNotFound` (404). The change function returns a new `Book`, and `Book` is comparable, so `after == h.Book` is the no-op check; a struct with slices or maps uses its `Equal` method ([Immutable Values](#immutable-values)). Nothing changed means no writes and the current revision, whatever `If-Match` says ([Idempotency](../architecture.md#retried-conditional-update)). Otherwise a `revision` that doesn't match `If-Match` is `ErrPreconditionFailed` (412). Then `tx.Set` the head and `tx.Create` the revision. `Create` fails if the document exists, so a revision is never overwritten
 - **Commit time** — a zero `serverTimestamp` field resolves to the commit time, the same in both documents, so the head's `updatedAt` equals the revision's `createdAt`
 - **Order by the `revision` field**, never the document id, since string ids sort `"10"` before `"9"`: `OrderBy("revision", firestore.Desc)`
 - **Exempt `snapshot` from indexing** — a `fieldOverrides` entry in `firestore.indexes.json` with `"collectionGroup": "revisions"`, `"fieldPath": "snapshot"`, `"indexes": []`; a map's subfields inherit the exemption. Cross-resource history runs in BigQuery
@@ -473,6 +473,8 @@ type revision struct {
     Snapshot      Book      `firestore:"snapshot"`
 }
 
+// Update applies change to the book. change only returns the new book: it
+// runs before the If-Match check, so a stale no-op can be told from a stale change.
 func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
     actor Actor, requestID string, change func(Book) Book) (int32, error) {
     ref := s.client.Collection("books").Doc(id)
@@ -491,13 +493,13 @@ func (s *FirestoreStore) Update(ctx context.Context, id string, ifMatch int32,
         if h.State == BookDeleted {
             return ErrNotFound
         }
-        if h.Revision != ifMatch {
-            return ErrPreconditionFailed
-        }
         after := change(h.Book)
-        if after == h.Book { // no-op: no revision, same ETag
+        if after == h.Book { // no-op: no revision, same ETag, even if ifMatch is stale
             rev = h.Revision
             return nil
+        }
+        if h.Revision != ifMatch {
+            return ErrPreconditionFailed
         }
         h.Book = after
         h.Revision++
@@ -542,6 +544,129 @@ func (s *FirestoreStore) Purge(ctx context.Context, id string) error {
     }
     _, err := ref.Delete(ctx)
     return err
+}
+```
+
+## Idempotency — Firestore
+
+How a Firestore service implements [Idempotency](../architecture.md#idempotency):
+
+```
+idempotencyKeys/{sha256(type, sub, key)}   requestHash, resource, expiresAt
+processedEvents/{sha256(consumer, eventId)}   expiresAt
+```
+
+- **The key document goes in the request's `RunTransaction`** — `tx.Get` it first: present with the same `requestHash` is a replay and writes nothing, present with another is `ErrKeyReused` (422). Missing means `tx.Create` it beside the effect. A custom method does the same in its own transaction, recording the path of the resource it acted on. The transaction locks the key document it read, so a concurrent duplicate waits or is retried by `RunTransaction`, then reads the record; if its commit fails with `AlreadyExists` instead, `Create` runs once more and replays
+- **Hashed ids** — the caller and the key, or the consumer and the event id, hashed like a [ledger document](#firestore-modeling), so any key meets the [id rules][fs-quotas] and increasing event ids don't hotspot
+- **`RunTransaction` may run the function more than once** — reset anything it sets outside itself (`replayOf`) at the top
+- **TTL policy on `expiresAt`** for both collections, set in Terraform with `google_firestore_field` (`ttl_config {}`), and the field exempted from indexing (`index_config {}`), since an index on an increasing timestamp caps the write rate ([best practices][fs-best]). TTL deletes a document some time after it expires, and lookups don't check `expiresAt`
+- **The handler answers a replay with `http.Redirect(w, r, replayOf, http.StatusSeeOther)`**, which writes no body for a `POST`. A stale-`If-Match` no-op needs nothing here: `Update` returns the current revision ([Resource History](#resource-history--firestore)), and the handler answers `200`
+- **An event handler** creates its `processedEvents` document in the transaction that makes its effect. A concurrent duplicate's commit fails with `AlreadyExists` or retries; return the error, the delivery is nacked, and the redelivery finds the record and acks
+
+```go
+// internal/book/idempotency.go
+var ErrKeyReused = errors.New("idempotency key reused") // 422
+
+const keyTTL = 24 * time.Hour
+
+type idemKey struct {
+    RequestHash string    `firestore:"requestHash"`
+    Resource    string    `firestore:"resource"`  // the path a replay redirects to
+    ExpiresAt   time.Time `firestore:"expiresAt"` // TTL policy field
+}
+
+// IdempotencyKey reads the header: a structured-field string, or the bare
+// form many clients send. Absent is "", true; anything malformed, an empty
+// value included, is a 400.
+func IdempotencyKey(r *http.Request) (key string, ok bool) {
+    vs := r.Header.Values("Idempotency-Key")
+    if len(vs) == 0 {
+        return "", true
+    }
+    v := vs[0]
+    if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+        v = v[1 : len(v)-1]
+    }
+    if len(v) == 0 || len(v) > 255 {
+        return "", false
+    }
+    for i := 0; i < len(v); i++ {
+        if v[i] < 0x21 || v[i] > 0x7e || v[i] == '"' || v[i] == '\\' {
+            return "", false
+        }
+    }
+    return v, true
+}
+
+// RequestHash covers the method, the path, the query and the decoded body
+// re-encoded. Query().Encode() sorts by name and struct fields marshal in a
+// fixed order, so the client's ordering doesn't matter.
+func RequestHash(r *http.Request, body any) (string, error) {
+    b, err := json.Marshal(body)
+    if err != nil {
+        return "", err
+    }
+    target := r.URL.Path + "?" + r.URL.Query().Encode()
+    sum := sha256.Sum256(append([]byte(r.Method+" "+target+"\x00"), b...))
+    return hex.EncodeToString(sum[:]), nil
+}
+
+// keyDocID scopes a key to its caller: one key from two callers is two documents.
+func keyDocID(actor Actor, key string) string {
+    sum := sha256.Sum256([]byte(actor.Type + "\x00" + actor.Sub + "\x00" + key))
+    return hex.EncodeToString(sum[:])
+}
+
+// Create stores a new book. When this caller already sent this key with this
+// request, it writes nothing and returns the first book's path as replayOf.
+func (s *FirestoreStore) Create(ctx context.Context, actor Actor, requestID, key, reqHash string,
+    b Book) (id, replayOf string, err error) {
+    for attempt := 0; attempt < 2; attempt++ {
+        id, replayOf, err = s.create(ctx, actor, requestID, key, reqHash, b)
+        if status.Code(err) != codes.AlreadyExists { // a duplicate committed first
+            break
+        }
+    }
+    return id, replayOf, err
+}
+
+func (s *FirestoreStore) create(ctx context.Context, actor Actor, requestID, key, reqHash string,
+    b Book) (id, replayOf string, err error) {
+    id = uuid.NewV4().String()
+    ref := s.client.Collection("books").Doc(id)
+    err = s.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+        replayOf = ""
+        if key != "" {
+            keyRef := s.client.Collection("idempotencyKeys").Doc(keyDocID(actor, key))
+            snap, err := tx.Get(keyRef)
+            if err == nil {
+                var k idemKey
+                if err := snap.DataTo(&k); err != nil {
+                    return err
+                }
+                if k.RequestHash != reqHash {
+                    return ErrKeyReused
+                }
+                replayOf = k.Resource
+                return nil
+            } else if status.Code(err) != codes.NotFound {
+                return err
+            }
+            if err := tx.Create(keyRef, idemKey{
+                RequestHash: reqHash,
+                Resource:    "/api/v1/books/" + id,
+                ExpiresAt:   time.Now().UTC().Add(keyTTL),
+            }); err != nil {
+                return err
+            }
+        }
+        // The head and revision 1, as Update writes them (Resource History)
+        return createHead(tx, ref, b, actor, requestID)
+    })
+    if replayOf != "" {
+        id = ""
+    }
+    return id, replayOf, err
 }
 ```
 
