@@ -34,6 +34,14 @@ Secrets committed as SOPS + age ciphertext, in one of two strategies: a private 
 - A public repo has no `secrets/` folder, even encrypted: its history is permanent and public, and the file names alone reveal what you hold. It uses OIDC, an estate grant, or a plain GitHub secret ([Public repos](secrets/README.md#public-repos)).
 - Every value in a secret file is encrypted, with no `encrypted_regex`. A name-based rule commits the first secret whose name doesn't match ([What goes in](secrets/single-repo.md#what-goes-in)).
 
+### [Infrastructure](infrastructure.md)
+
+How an organization's foundation is laid out and changed: one private infrastructure repo, `stacks/<owner>/<provider>/<name>`, short-lived CI identities, and one grant made by hand.
+
+- A product is a folder in the company's one cloud organization, with `dev`, `prod` and `infra` inside, never an organization of its own ([Organization and Hierarchy](infrastructure.md#organization-and-hierarchy)).
+- The Owner grants themself one role by hand and Terraform grants the rest; no plan or apply through the repo can remove the Owner's access ([Bootstrap](infrastructure.md#bootstrap-one-grant-by-hand)).
+- The standard holds what any organization's repo has; the repo holds its own steps, and a missing how-to is written in the repo in the same PR ([The Standard and the Repo](infrastructure.md#the-standard-and-the-repo)).
+
 ### [Testing](testing.md)
 
 Coverage targets, test structure, and mocking rules.
@@ -114,7 +122,7 @@ For products with native iOS and Android apps: the two codebases mirror each oth
 
 ### [GCP and Firebase](gcp.md)
 
-How to meet the security and architecture rules on Google Cloud and Firebase.
+How to meet the security, architecture and infrastructure rules on Google Cloud and Firebase.
 
 - Urgent access revocation is an app-side deny list keyed by `sub`. IAP group changes take minutes to hours to propagate, and only the app-side check is immediate ([Revocation](gcp.md#revocation)).
 - With the Firebase Auth emulator variable set, the Admin SDK accepts unsigned tokens with any claims, so the single token-verify function rejects everything unless the project id starts with `demo-` ([Firebase Emulator Guard](gcp.md#firebase-emulator-guard)).
