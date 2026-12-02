@@ -59,7 +59,7 @@ No wildcard imports.
 ```kotlin
 sealed interface UiState {
     data object Loading : UiState
-    data class Success(val data: List<Item>) : UiState
+    data class Success(val data: ImmutableList<Item>) : UiState
     data class Error(val message: String) : UiState
 }
 ```
@@ -70,7 +70,7 @@ How Kotlin meets [Immutable Values](../architecture.md#immutable-values):
 
 - **`data class` with `val` only** — no `var`, no `lateinit`, and no mutable property behind a getter. Validate in `init` with `require()`: `copy()` calls the primary constructor, so a change is validated too, and kotlinx.serialization and Moshi's codegen run `init` when they decode
 - **A change is `copy()`** — `order.copy(state = OrderState.SHIPPED)` leaves `order` untouched. A ViewModel replaces its state with `_state.update { … }`, which retries on contention and never publishes a half-built state: `it.copy(isLoading = false)` for a data-class state, a new subtype for a sealed one
-- **Immutable collection types** — `List` is a read-only view, not a copy: a `MutableList` passed as `List` still changes under the value. A value's collection properties are `ImmutableList`, `ImmutableMap` and `ImmutableSet` from kotlinx.collections.immutable, so the type itself forces the snapshot: callers pass `toImmutableList()`, which returns a list that's already immutable as is. A `@Serializable` DTO keeps `List`: nobody else holds the decoder's list, and kotlinx.serialization has no built-in serializer for the immutable types
+- **Immutable collection types** — `List` is a read-only view, not a copy: a `MutableList` passed as `List` still changes under the value. A value's collection properties are `ImmutableList`, `ImmutableMap` and `ImmutableSet` from kotlinx.collections.immutable, so the type itself forces the snapshot: callers pass `toImmutableList()`, `toImmutableMap()` or `toImmutableSet()`, which return one that's already immutable as is. UI state is a value too. A `@Serializable` DTO stays at the wire boundary and keeps `List`, since kotlinx.serialization has no built-in serializer for the immutable types; it's converted to a value before anything else holds it
 - **Named arguments instead of builders** — a constructor with defaults and named arguments reads like a builder. Generated protobuf messages are the exception and keep their `toBuilder()`
 
 ```kotlin

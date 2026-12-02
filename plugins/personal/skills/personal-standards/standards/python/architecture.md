@@ -574,7 +574,7 @@ How Python meets [Immutable Values](../architecture.md#immutable-values):
 
 - **Plain values are frozen dataclasses** — `@dataclass(frozen=True, slots=True)`, validated in `__post_init__`. `dataclasses.replace` (or `copy.replace`, 3.13+) calls `__init__` again, so a change is validated too
 - **Pydantic models are frozen** — `ApiModel` and `Settings` set `frozen=True`, so assigning a field raises a `ValidationError`. A change goes through `ApiModel.replace`, which revalidates. Never `model_copy(update=…)` or `copy.replace` on a Pydantic model: both skip validation, so they can build a value the constructor would reject
-- **Collections are `tuple`, `frozenset` and `Mapping`** — `frozen` stops assigning a field, not appending to the list it holds. Pydantic decodes a JSON array into `tuple[Item, ...]`, and the schema still says `array`. Python has no frozen dict, so a dict field is typed `Mapping`, which mypy and pyright refuse to write to
+- **Collections are `tuple`, `frozenset` and `Mapping`** — `frozen` stops assigning a field, not appending to the list it holds. Pydantic decodes a JSON array into `tuple[Item, ...]`, and the schema still says `array`. Python has no frozen dict, so a dict field is typed `Mapping`: mypy and pyright refuse writes to it, but at runtime Pydantic still holds a `dict`, so that protection is the type checker's alone
 - **ORM rows are the exception** — a SQLAlchemy model is mutable by design, since the session tracks attribute changes to write them. The service changes the row inside its transaction, and the API returns a frozen response model built with `model_validate(row)`
 
 ```python

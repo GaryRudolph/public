@@ -135,6 +135,8 @@ struct DateRange: Codable, Equatable, Sendable {
     let start: Date
     let end: Date
 
+    enum CodingKeys: String, CodingKey { case start, end }
+
     init(start: Date, end: Date) throws {
         guard start <= end else { throw DateRangeError.endBeforeStart }
         self.start = start

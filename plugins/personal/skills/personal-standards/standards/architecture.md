@@ -115,7 +115,7 @@ Rules:
 | Language | Value | Change | Collections |
 |---|---|---|---|
 | [Python](python/architecture.md#immutable-values) | `@dataclass(frozen=True, slots=True)`, or a Pydantic model with `frozen=True` | `dataclasses.replace`, or the model's `replace` (never `model_copy(update=…)`, which skips validation) | `tuple`, `frozenset`, `Mapping` |
-| [Kotlin](kotlin/code-style.md#immutable-values) | `data class` with `val` only, validated in `init` | `copy()` | `ImmutableList`, `ImmutableMap`, `ImmutableSet` (kotlinx.collections.immutable); `List` in decoded DTOs |
+| [Kotlin](kotlin/code-style.md#immutable-values) | `data class` with `val` only, validated in `init` | `copy()` | `ImmutableList`, `ImmutableMap`, `ImmutableSet` (kotlinx.collections.immutable); `List` in wire DTOs |
 | [Swift](swift/code-style.md#immutable-values) | `struct` with `let` | a `with…` method returning a copy | `Array`, `Dictionary`, `Set` (value types) |
 | [Go](go/architecture.md#immutable-values) | a value type with unexported fields and a `NewX` constructor | a value-receiver `WithY` method returning a copy | `slices.Clone`, `maps.Clone` on the way in and out |
 
