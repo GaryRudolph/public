@@ -32,7 +32,7 @@ Behavior, and Merging) for the rules these settings serve.
 | Item | Lives in | Target | Why it's per repo |
 |------|----------|--------|-------------------|
 | **Agent attribution** | `.claude/settings.json` | [`templates/claude-settings.json`](templates/claude-settings.json): `$schema`, and `attribution.commit` and `attribution.pr` set to `Assisted-by: Claude Code` | Unset, Claude Code adds `Co-authored-by: Claude`. A plugin's settings carry only `agent` and `subagentStatusLine`, and cloud sessions read the repo's `.claude/settings.json`, never `~/.claude/settings.json` |
-| **Merge settings** | GitHub repo settings | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted | Squash makes the PR opener the author on `main` and the description, with its `Assisted-by` trailer, the commit message. GitHub still appends a `Co-authored-by` for a runner's branch commits, which git.md accepts. GitHub's defaults (`COMMIT_OR_PR_TITLE` and `COMMIT_MESSAGES`, merge commits and rebase on) copy every branch trailer onto `main`, and a rebase merge puts the agent there as author |
+| **Merge settings** | GitHub repo settings, or the organization's infrastructure repo when it manages them | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted | Squash makes the PR opener the author on `main` and the description, with its `Assisted-by` trailer, the commit message. GitHub still appends a `Co-authored-by` for a runner's branch commits, which git.md accepts. GitHub's defaults (`COMMIT_OR_PR_TITLE` and `COMMIT_MESSAGES`, merge commits and rebase on) copy every branch trailer onto `main`, and a rebase merge puts the agent there as author |
 | **PR template** | `.github/pull_request_template.md` (or another name GitHub reads) | [`templates/pull_request_template.md`](templates/pull_request_template.md): a review guide (`standards/review.md`), with the today and change paragraphs, `## Before and after`, `## Review guide` and a `Review tier:` line | Agents get the layout from the plugin and the `personal-review-guide` skill; people opening a PR on GitHub, and tools the plugin doesn't reach, get it only from the repo |
 | **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, security always blocking (review.md "Giving feedback") | Copilot's code review reads the repo's instructions, never the plugin; without them it rates every finding by its own scale and flags scenarios nobody runs |
 | **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") | `personal-ship-pr` fixes CI while the PR is a draft; a workflow that skips drafts reports nothing then, and without `ready_for_review` it doesn't run on that commit when the PR goes ready either, so a required check waits for the next push |
@@ -155,6 +155,9 @@ the Owner confirms the repo. Call out:
   it's on the branch they start from, usually after merge
 - a local `attribution` override
 - GitHub values that differ, and whether `permissions.admin` allows the change
+- whether an organization infrastructure repo manages this repo's settings
+  (below, "Managed by an infrastructure repo"); then the merge settings item
+  is check-only
 - a repo that isn't on GitHub yet: its GitHub item waits
 - a PR template that's missing, or lacks `## Review guide`, `Review tier:` or
   `## Before and after`
@@ -267,8 +270,20 @@ repo documents (not copied from the standard's example). Then:
 
 Each is an ordinary change: commit it per `core.md`.
 
-**GitHub.** On a workstation, with the Owner's yes for this repo (a runner can't
-send it; see below):
+**Managed by an infrastructure repo.** When the organization keeps its repos'
+settings in Terraform (`../personal-standards/standards/infrastructure.md`
+"GitHub Organization"), the repo's entry in that repos map is the merge
+settings' home, and a PATCH here is drift the next release reverts, and an
+ungated write in that repo's terms. Signs: the Owner says so, the organization
+has an infrastructure repo whose repos map lists this repo, or this repo's or
+the organization's docs say its settings are managed. When you can't tell, ask
+before offering the PATCH. For a managed repo, never send it: report the
+difference, and propose the change to the repo's map entry, as a PR in the
+infrastructure repo under that repo's own rules (its `AGENTS.md`), or as a card
+for a session there.
+
+**GitHub.** For a repo no infrastructure repo manages, on a workstation, with
+the Owner's yes for this repo (a runner can't send it; see below):
 
 ```
 gh api -X PATCH repos/<owner>/<name> --input <skill-dir>/templates/github-merge-settings.json --silent
@@ -330,6 +345,8 @@ the first push. On a runner, hand the Owner the command instead (Step 4).
    the plugin; don't copy them into repos.
 6. **Standards precedence** — a project or org rule (another merge policy, an
    org-managed `attribution`) wins; note it in the report and skip that item.
+7. **Managed settings change at their home** — when an infrastructure repo
+   manages a repo's GitHub settings, they change there, never by PATCH here.
 
 ## Files in this skill
 

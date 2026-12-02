@@ -1,6 +1,6 @@
 # Plan: an organization infrastructure standard
 
-Status: s1 done 2026-12-02; s2 next. The lolay/infrastructure card waits on this PR (queue `org-infra-puffin`).
+Status: s1 and s1b done 2026-12-02; s2 next. The lolay/infrastructure card waits on this PR (queue `org-infra-puffin`).
 
 ## Context
 
@@ -127,6 +127,15 @@ Provider-neutral, written as rules, one screen of gist first. Sections:
 
 No ids, billing accounts, domains or people from the private repos: this repo is public, and the
 standard is generic. `lolay/infrastructure` is named once, as the worked example.
+
+#### s1b - Folded in after s1, at the Owner's asks (done)
+
+- Every change goes through `make`, the first build included; one root Makefile, `bootstrap` a `STACK`.
+- A new-product checklist, ordered, in "Adding".
+- "GitHub Organization": the org stack, the repos map and in-repo files, with the org's targets.
+  lolay's Actions and security settings are behind them until its m10.
+- `personal-repo-baseline`: merge settings are check-only on a repo an infrastructure repo manages;
+  the fix goes to that repo's map.
 
 #### s2 - `gcp.md` "Organization Foundation" `[exec]`
 

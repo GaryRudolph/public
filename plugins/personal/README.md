@@ -136,11 +136,11 @@ Audits and applies the per-repo settings the plugin can't carry.
 
 **You say:** "repo baseline", "fix commit attribution", "squash merge settings", "CI doesn't run on drafts", "add a docs map".
 
-**You get:** a dry-run report first, then fixes repo by repo with my confirmation. The baseline covers `.claude/settings.json` attribution, GitHub's squash-only merge settings, a PR template laid out as a review guide, Copilot review instructions, CI that runs on draft PRs, and the docs map in `AGENTS.md` with a CI link check. Re-running brings a repo up to the current baseline.
+**You get:** a dry-run report first, then fixes repo by repo with my confirmation. The baseline covers `.claude/settings.json` attribution, GitHub's squash-only merge settings, a PR template laid out as a review guide, Copilot review instructions, CI that runs on draft PRs, and the docs map in `AGENTS.md` with a CI link check. Where an organization's infrastructure repo manages its repos' GitHub settings, the merge settings are checked, not changed: the fix is proposed as a change to that repo's repos map. Re-running brings a repo up to the current baseline.
 
 **Example:** after it runs, commits end with `Assisted-by: Claude Code` instead of a `Co-authored-by: Claude` line.
 
-**More:** [`SKILL.md`](skills/personal-repo-baseline/SKILL.md), [`git.md`](skills/personal-standards/standards/git.md), [`documentation.md`](skills/personal-standards/standards/documentation.md).
+**More:** [`SKILL.md`](skills/personal-repo-baseline/SKILL.md), [`git.md`](skills/personal-standards/standards/git.md), [`documentation.md`](skills/personal-standards/standards/documentation.md), [`infrastructure.md`](skills/personal-standards/standards/infrastructure.md).
 
 ## personal-makefile
 

@@ -2,7 +2,7 @@
 
 How an organization's foundation is laid out and changed: one private infrastructure repo, Terraform, short-lived CI identities, and one grant made by hand. The provider mechanics live in their own files: Google Cloud in [gcp.md](gcp.md#organization-foundation). The worked example is `lolay/infrastructure` (private).
 
-Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
+Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [GitHub Organization](#github-organization) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
 
 Words: a **folder** is a Google Cloud folder, an AWS organizational unit or an Azure management group; a **project** is a Google Cloud project, an AWS account or an Azure subscription. A stack's **owner** is the first segment of its path (below), not the Owner, the person who applies.
 
@@ -123,6 +123,34 @@ The app-side counterpart is [security.md](security.md#authorization) "Bootstrap 
 - **Workload fields stay the workload's**: `ignore_changes` on any field a workload's deploy sets.
 - **Every command names its account and project** ([security.md](security.md#explicit-cli-identity)).
 
+## GitHub Organization
+
+The GitHub organization is a provider like any other: its settings, people and repos are Terraform in the organization's owner (`stacks/<org>/github/…`), applied by release, with nothing changed through the API or the web UI by an agent. Each setting has one home:
+
+| Home | What it holds |
+| --- | --- |
+| The organization stack (`stacks/<org>/github/org`) | Organization settings, people and teams, organization rulesets, the Actions policy, security defaults for new repos |
+| The repos stack (`stacks/<org>/github/repos`) | One map entry per repo: merge settings, access, environments, repo rulesets, labels, archive state |
+| The repo itself | What its own code carries: `.claude/settings.json`, the PR template, Copilot instructions, CI, each workflow's `permissions:`, the docs map (the `personal-repo-baseline` skill) |
+
+The organization's targets:
+
+- **Base permission none, and members can't create repos.** A repo is born as an entry in the repos map; a scheduled check opens an issue for any repo created outside it.
+- **Access through teams, not direct grants.** Two organization owners, the Owner and a second person for break-glass, and nobody else who doesn't need to be. An outside collaborator is a listed exception.
+- **Two-factor required** for every member.
+- **Organization rulesets on every repo**: the default branch can't be deleted or force-pushed; release tags (`v*.*.*`, and `*/v*.*.*` for a monorepo's components) can't move or be deleted, so a release stays what it was ([versioning.md](versioning.md)); Copilot reviews a PR when it's marked ready. Organization admins bypass, so nothing locks the Owner out.
+- **Actions, tight**: the default `GITHUB_TOKEN` is read-only and each workflow asks for what it needs in `permissions:`; Actions can't approve pull requests; allowed actions are narrowed to GitHub's, verified creators and a list; actions are pinned to a full commit SHA.
+- **Security on for new repos**: dependency graph, Dependabot alerts and security updates, secret scanning with push protection, where the plan includes them.
+
+Each repo's entry:
+
+- **Merge settings, the same everywhere**: squash only, with the PR title and description as the commit message; head branches deleted on merge; auto-merge and "update branch" on ([git.md](git.md) "Merging"). No per-repo override.
+- **Requiring PRs is per repo,** opted into with a repo ruleset that names its required checks. The organization baseline doesn't require them, so a solo repo can still take a direct push.
+- **Environments** take selected branches or tags only, and deploy identities bind to them ([CI Identities and Triggers](#ci-identities-and-triggers)). A release App that creates tags gets a tag-creation ruleset of its own, never a bypass on the immutability ruleset.
+- **Archiving takes two releases**: first drop the repo's access to read for an archive team, then set it archived. An archived repo's settings don't change until it's unarchived.
+
+An organization adopting this imports what exists as it is, so the first release changes nothing, then tightens one setting per PR.
+
 ## Agents in the Infrastructure Repo
 
 The repo's `AGENTS.md` must:
@@ -163,7 +191,7 @@ In order, each step pointing at the section above that shapes it:
 4. **The GitHub organization and the infrastructure repo**: private, in the layout above, with `AGENTS.md`, Makefile, doctor and the repo baseline (the `personal-repo-baseline` skill).
 5. **Root `bootstrap/`**: the passes on local state, the migration, then the committed CI values.
 6. **The organization's by-hand root**: the `bootstrap` and owner folders, CI's organization and billing roles.
-7. **GitHub**: the plan and apply Apps with their keys in SOPS, then stacks for the organization's settings, people, rulesets and repos, importing what exists.
+7. **GitHub**: the plan and apply Apps with their keys in SOPS, then the organization and repos stacks ([GitHub Organization](#github-organization)), importing what exists.
 8. **Drift**: the schedule and the `OWNERS.yml` routing.
 9. **The first product**, as [a new product](#adding-an-owner-stack-project-or-provider) says.
 
