@@ -185,7 +185,7 @@ One class recurs four times here: a fix lands in one copy of shared logic and no
 - Evidence: before r1.f1's fix, the Cursor CLI allows were bare strings that matched nothing; they're now `Shell(git:log)` and so on, which do grant. The README lists "whether `Shell(git:log)` … match `git log` alone" as untested and needing a Mac test. If Cursor reads the args part as a prefix, `git log --output=…` and `git fetch --upload-pack=…` auto-run in Cursor CLI, the exposure r1.f4 closed elsewhere.
 - Verified: a security question the repo can't settle; confirmed at its severity for the Owner.
 - Recommendation: options: run the README's Mac test and record the result; or render no Cursor CLI allows for entries whose longer forms are dangerous until it's run. Recommended: run the test, about 5 minutes.
-- Status: open
+- Status: fixed (2026-12-03: the Cursor CLI target was removed when Cursor became Grok Build; `make install` now takes the `Shell()` rules back out of `~/.cursor/cli-config.json`, so the question no longer applies)
 
 ### r2.f16 - test-doctor's triage checks skip silently in CI, past CI's `SKIP:` guard
 

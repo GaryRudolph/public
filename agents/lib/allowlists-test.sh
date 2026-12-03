@@ -4,12 +4,13 @@
 # first-install (with and without prior file), idempotence, rotation across
 # gaps, unbounded growth, user-edit auto-promotion, two-installer coexistence,
 # uninstall semantics, diff/restore round-trip, clean, foreign-file detection,
-# flock serialization, CLI passthrough, Claude format translation, Windows
+# flock serialization, passthrough keys, Claude format translation, Windows
 # dual-pass (via a sandboxed WIN_HOME — no real WSL required), and the Gemini
 # Policy Engine TOML render path (create, deny mapping, idempotence, rotation,
 # uninstall + peer coexistence, dual-pass, restore, WIN_HOME gating, clean),
 # and the upgrade that clears what earlier versions rendered into Claude
-# Code's settings.json (Claude Code's rules are org managed settings now).
+# Code's settings.json (Claude Code's rules are org managed settings now) and
+# into the legacy Cursor CLI's cli-config.json (that target was removed).
 #
 # All assertions are local to the sandbox. Every runner pins GEMINI_DATA_HOME
 # (and WIN_GEMINI_DATA_HOME) into the sandbox too, so the real ~/.gemini is
@@ -150,23 +151,20 @@ H=$(mk_home t01)
 run_al "$H" "$META" install >/dev/null
 
 [ -f "$H/.cursor/permissions.json" ] || fail "T01: permissions.json not created"
-[ -f "$H/.cursor/cli-config.json"  ] || fail "T01: cli-config.json not created"
+[ ! -e "$H/.cursor/cli-config.json" ] || fail "T01: cli-config.json written (the legacy Cursor CLI target is gone)"
 [ ! -d "$H/.cursor/.history"       ] || fail "T01: .cursor/.history/ must not be created on first install"
 # Claude Code's rules come from managed settings: nothing lands in its config dir.
 [ -z "$(ls -A "$H/.claude")"       ] || fail "T01: install wrote into .claude/: $(ls -A "$H/.claude")"
 # Rendered files must be valid JSON.
 jq . "$H/.cursor/permissions.json" >/dev/null 2>&1 || fail "T01: permissions.json invalid JSON"
-jq . "$H/.cursor/cli-config.json"  >/dev/null 2>&1 || fail "T01: cli-config.json invalid JSON"
 
 # ---------------------------------------------------------------------------
 # T02: Idempotence — second install is a no-op (no new .history entries)
 # ---------------------------------------------------------------------------
 printf '[T02] idempotence\n'
 snap_p=$(cat "$H/.cursor/permissions.json")
-snap_c=$(cat "$H/.cursor/cli-config.json")
 run_al "$H" "$META" install >/dev/null
 [ "$(cat "$H/.cursor/permissions.json")" = "$snap_p" ] || fail "T02: permissions.json changed"
-[ "$(cat "$H/.cursor/cli-config.json")"  = "$snap_c" ] || fail "T02: cli-config.json changed"
 [ ! -d "$H/.cursor/.history"             ] || fail "T02: .history/ created by idempotent install"
 
 # ---------------------------------------------------------------------------
@@ -434,35 +432,24 @@ case "$status_out" in
 esac
 
 # ---------------------------------------------------------------------------
-# T14: CLI passthrough — non-permission keys (version, editor) survive
-#      a render of cli-config.json via the passthrough sidecar.
+# T14: passthrough — keys we don't manage (autoRun) survive a render of
+#      permissions.json via the passthrough sidecar.
 # ---------------------------------------------------------------------------
-printf '[T14] CLI passthrough\n'
+printf '[T14] passthrough keys survive\n'
 H14=$(mk_home t14)
-# Pre-seed cli-config.json with extra non-permission keys.
-printf '{"version":"1.2","editor":"cursor","permissions":{"allow":[],"deny":[]}}\n' \
-    > "$H14/.cursor/cli-config.json"
+printf '{"autoRun":{"allow_instructions":["read-only git"]},"terminalAllowlist":[]}\n' \
+    > "$H14/.cursor/permissions.json"
 
 run_al "$H14" "$META" install >/dev/null
 
-# The passthrough sidecar should have been created.
-pt="$H14/.cursor/.cli-config.passthrough.json"
-[ -f "$pt" ] || fail "T14: .cli-config.passthrough.json not created"
-v=$(jq -r '.version // empty' "$pt")
-[ "$v" = "1.2" ] || fail "T14: version not captured in passthrough sidecar (got: $v)"
-
-# The rendered cli-config.json must still carry version and editor.
-v2=$(jq -r '.version // empty' "$H14/.cursor/cli-config.json")
-e2=$(jq -r '.editor  // empty' "$H14/.cursor/cli-config.json")
-[ "$v2" = "1.2"    ] || fail "T14: version lost from rendered cli-config.json (got: $v2)"
-[ "$e2" = "cursor" ] || fail "T14: editor lost from rendered cli-config.json (got: $e2)"
-
-# Deny entries must also appear in cli-config.json, in the prefix form Cursor
-# CLI reads (a bare "rm -rf /" is matched by nothing there).
-has_deny=$(jq '.permissions.deny | index("Shell(rm:-rf /*)") != null' "$H14/.cursor/cli-config.json")
-[ "$has_deny" = "true" ] || fail "T14: Shell(rm:-rf /*) deny missing from cli-config.json"
-bare=$(jq '[.permissions.allow[], .permissions.deny[] | select(test("^(Shell|Mcp)\\(") | not)] | length' "$H14/.cursor/cli-config.json")
-[ "$bare" = "0" ] || fail "T14: bare (unwrapped) entry in cli-config.json permissions"
+pt="$H14/.cursor/.permissions.passthrough.json"
+[ -f "$pt" ] || fail "T14: .permissions.passthrough.json not created"
+[ "$(jq -c '.autoRun.allow_instructions' "$pt")" = '["read-only git"]' ] \
+    || fail "T14: autoRun not captured in the passthrough sidecar: $(cat "$pt")"
+[ "$(jq -c '.autoRun.allow_instructions' "$H14/.cursor/permissions.json")" = '["read-only git"]' ] \
+    || fail "T14: autoRun lost from the rendered permissions.json"
+[ "$(jq '.terminalDenylist | index("rm -rf /") != null' "$H14/.cursor/permissions.json")" = "true" ] \
+    || fail "T14: rm -rf / deny missing from permissions.json"
 
 # ---------------------------------------------------------------------------
 # T15: Claude format translation (allowlist.jq's claude_permissions, which the
@@ -491,16 +478,12 @@ has_allow=$(jq  '.permissions.allow | index("Bash(git status)") != null' "$CC15"
 bare=$(jq '[.permissions.allow[], .permissions.deny[] | select(test("^(Bash|mcp__|WebFetch)") | not)] | length' "$CC15")
 [ "$bare" = "0" ] || fail "T15: bare (unwrapped) entry in the Claude render permissions"
 
-# A named tool renders per tool in Claude Code and Cursor CLI, and keeps its
-# server:tool form in Cursor IDE; it must not widen to the whole server (r1.f9).
+# A named tool renders per tool in Claude Code and keeps its server:tool form
+# in the desktop's permissions.json; it must not widen to the whole server (r1.f9).
 has_shot=$(jq '.permissions.allow | contains(["mcp__figma__get_screenshot"])' "$CC15")
 has_figma_all=$(jq '.permissions.allow | contains(["mcp__figma__*"])' "$CC15")
 [ "$has_shot" = "true" ]       || fail "T15: mcp__figma__get_screenshot missing from the Claude render"
 [ "$has_figma_all" = "false" ] || fail "T15: figma:get_screenshot widened to mcp__figma__* in the Claude render"
-[ "$(jq '.permissions.allow | contains(["Mcp(figma:get_screenshot)"])' "$H15/.cursor/cli-config.json")" = "true" ] \
-    || fail "T15: Mcp(figma:get_screenshot) missing from cli-config.json"
-[ "$(jq '.permissions.allow | contains(["Mcp(figma:*)"])' "$H15/.cursor/cli-config.json")" = "false" ] \
-    || fail "T15: figma:get_screenshot widened to Mcp(figma:*) in cli-config.json"
 [ "$(jq '.mcpAllowlist | contains(["figma:get_screenshot"])' "$H15/.cursor/permissions.json")" = "true" ] \
     || fail "T15: figma:get_screenshot missing from permissions.json mcpAllowlist"
 [ "$(jq '.mcpAllowlist | contains(["figma:*"])' "$H15/.cursor/permissions.json")" = "false" ] \
@@ -534,7 +517,6 @@ wait "$PID2" || rc2=$?
 [ "$rc2" -eq 0 ] || fail "T16: second concurrent install failed (rc=$rc2)"
 
 jq . "$H16/.cursor/permissions.json" >/dev/null 2>&1 || fail "T16: permissions.json corrupted"
-jq . "$H16/.cursor/cli-config.json"  >/dev/null 2>&1 || fail "T16: cli-config.json corrupted"
 
 # ---------------------------------------------------------------------------
 # T17: Uninstall removal path — REMOVE_HISTORY=yes purges .history/ on a
@@ -574,10 +556,8 @@ run_al_win "$H18" "$W18" "$META" install >/dev/null
 cmp -s "$H18/.cursor/permissions.json" "$W18/.cursor/permissions.json" \
     || fail "T18: unix and Windows permissions.json differ"
 
-[ -f "$H18/.cursor/cli-config.json" ] || fail "T18: unix cli-config.json not created"
-[ -f "$W18/.cursor/cli-config.json" ] || fail "T18: win cli-config.json not created"
-cmp -s "$H18/.cursor/cli-config.json" "$W18/.cursor/cli-config.json" \
-    || fail "T18: unix and Windows cli-config.json differ"
+[ ! -e "$H18/.cursor/cli-config.json" ] || fail "T18: unix cli-config.json written"
+[ ! -e "$W18/.cursor/cli-config.json" ] || fail "T18: win cli-config.json written"
 
 [ ! -e "$H18/.claude/settings.json" ] || fail "T18: unix settings.json written"
 [ ! -e "$W18/.claude/settings.json" ] || fail "T18: win settings.json written"
@@ -844,11 +824,11 @@ case "$out31" in *"settings.json"*) ;; *) fail "T31: output does not name settin
 printf '[T31b] 0-byte sidecar: nothing written, exit non-zero\n'
 H31B=$(mk_home t31b)
 run_al "$H31B" "$META" install >/dev/null
-: > "$H31B/.cursor/.cli-config.passthrough.json"
+: > "$H31B/.cursor/.permissions.passthrough.json"
 rc=0
 run_al "$H31B" "$META" install >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "T31b: install exited 0 with a 0-byte sidecar"
-[ -s "$H31B/.cursor/cli-config.json" ] || fail "T31b: cli-config.json was emptied"
+[ -s "$H31B/.cursor/permissions.json" ] || fail "T31b: permissions.json was emptied"
 
 # ---------------------------------------------------------------------------
 # T32 (r1.f11): an entry removed from the meta leaves the live file.
@@ -862,16 +842,13 @@ run_al "$H32" "$META32A" install >/dev/null
 [ "$(jq '.terminalAllowlist | index("rm") | . != null' "$H32/.cursor/permissions.json")" = "true" ] \
     || fail "T32: setup, rm not in permissions.json"
 run_al "$H32" "$META32B" install >/dev/null
-for f in "$H32/.cursor/permissions.json" "$H32/.cursor/cli-config.json"; do
-    grep -q '"rm"\|rm:\*\|Shell(rm' "$f" && fail "T32: rm still live in $(basename "$f")"
-done
-for f in "$H32/.cursor/.permissions.user-managed.json" "$H32/.cursor/.cli-config.user-managed.json"; do
-    if [ -f "$f" ] && grep -q 'rm' "$f"; then
-        fail "T32: rm was saved as a user edit in $(basename "$f")"
-    fi
-done
-[ "$(run_al "$H32" "$META32B" status 2>&1 | grep -c 'json OK current')" = "2" ] \
-    || fail "T32: status is not OK current on both JSON targets after the removal"
+grep -q '"rm"' "$H32/.cursor/permissions.json" && fail "T32: rm still live in permissions.json"
+f="$H32/.cursor/.permissions.user-managed.json"
+if [ -f "$f" ] && grep -q 'rm' "$f"; then
+    fail "T32: rm was saved as a user edit in $(basename "$f")"
+fi
+[ "$(run_al "$H32" "$META32B" status 2>&1 | grep -c 'json OK current')" = "1" ] \
+    || fail "T32: status is not OK current on permissions.json after the removal"
 
 # ---------------------------------------------------------------------------
 # T33 (r1.f13): reinstall after uninstall with history kept, and a second org.
@@ -898,41 +875,33 @@ run_al_org "testpeer" "$H33B" "$META2" install >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 0 ] || fail "T33b: second org's first install failed (exit $rc)"
 
 # ---------------------------------------------------------------------------
-# T34 (r1.f2): permission keys we don't manage survive install.
+# T34 (r1.f2): keys we don't manage survive install.
 # ---------------------------------------------------------------------------
-printf '[T34] ask, defaultMode, disableBypassPermissionsMode, additionalDirectories survive\n'
+printf '[T34] autoRun and unknown keys survive\n'
 H34=$(mk_home t34)
-cat > "$H34/.cursor/cli-config.json" <<'ENDJSON'
-{"model":"opus","permissions":{"allow":[],"ask":["Bash(git push:*)"],"defaultMode":"acceptEdits","disableBypassPermissionsMode":"disable","additionalDirectories":["/tmp/extra"]}}
+cat > "$H34/.cursor/permissions.json" <<'ENDJSON'
+{"autoRun":{"allow_instructions":["read-only git"],"block_instructions":["deploys"]},"futureKey":[1,2],"terminalAllowlist":[]}
 ENDJSON
 run_al "$H34" "$META" install >/dev/null
 run_al "$H34" "$META" install >/dev/null
-S34="$H34/.cursor/cli-config.json"
-[ "$(jq -c '.permissions.ask' "$S34")" = '["Bash(git push:*)"]' ] || fail "T34: ask lost"
-[ "$(jq -r '.permissions.defaultMode' "$S34")" = "acceptEdits" ] || fail "T34: defaultMode lost"
-[ "$(jq -r '.permissions.disableBypassPermissionsMode' "$S34")" = "disable" ] || fail "T34: disableBypassPermissionsMode lost"
-[ "$(jq -c '.permissions.additionalDirectories' "$S34")" = '["/tmp/extra"]' ] || fail "T34: additionalDirectories lost"
-[ "$(jq '.permissions.allow | length > 0' "$S34")" = "true" ] || fail "T34: allow was not rendered"
-
-printf '[T34b] a non-object permissions value is dropped, not merged back\n'
-H34B=$(mk_home t34b)
-printf '{"model":"opus","permissions":null}\n' > "$H34B/.cursor/cli-config.json"
-run_al "$H34B" "$META" install >/dev/null 2>&1 || fail "T34b: install failed on permissions:null"
-[ "$(jq '.permissions.allow | length > 0' "$H34B/.cursor/cli-config.json")" = "true" ] \
-    || fail "T34b: allow not rendered over permissions:null"
+S34="$H34/.cursor/permissions.json"
+[ "$(jq -c '.autoRun.allow_instructions' "$S34")" = '["read-only git"]' ] || fail "T34: autoRun.allow_instructions lost"
+[ "$(jq -c '.autoRun.block_instructions' "$S34")" = '["deploys"]' ] || fail "T34: autoRun.block_instructions lost"
+[ "$(jq -c '.futureKey' "$S34")" = '[1,2]' ] || fail "T34: an unknown key was lost"
+[ "$(jq '.terminalAllowlist | length > 0' "$S34")" = "true" ] || fail "T34: terminalAllowlist was not rendered"
 
 # ---------------------------------------------------------------------------
 # T35 (review): a setting the engineer removes does not come back from a stale passthrough.
 # ---------------------------------------------------------------------------
 printf '[T35] removing the last unmanaged setting clears the passthrough\n'
 H35=$(mk_home t35)
-printf '{"permissions":{"defaultMode":"bypassPermissions"}}\n' > "$H35/.cursor/cli-config.json"
+printf '{"autoRun":{"allow_instructions":["x"]}}\n' > "$H35/.cursor/permissions.json"
 run_al "$H35" "$META" install >/dev/null
-[ "$(jq -r '.permissions.defaultMode' "$H35/.cursor/cli-config.json")" = "bypassPermissions" ] || fail "T35: setup, defaultMode not kept"
-jq 'del(.permissions.defaultMode)' "$H35/.cursor/cli-config.json" > "$H35/s.tmp" && mv "$H35/s.tmp" "$H35/.cursor/cli-config.json"
+[ "$(jq -c '.autoRun' "$H35/.cursor/permissions.json")" = '{"allow_instructions":["x"]}' ] || fail "T35: setup, autoRun not kept"
+jq 'del(.autoRun)' "$H35/.cursor/permissions.json" > "$H35/s.tmp" && mv "$H35/s.tmp" "$H35/.cursor/permissions.json"
 run_al "$H35" "$META" install >/dev/null
-[ "$(jq -r '.permissions.defaultMode // "gone"' "$H35/.cursor/cli-config.json")" = "gone" ] \
-    || fail "T35: defaultMode came back after the engineer removed it"
+[ "$(jq -r '.autoRun // "gone"' "$H35/.cursor/permissions.json")" = "gone" ] \
+    || fail "T35: autoRun came back after the engineer removed it"
 
 # ---------------------------------------------------------------------------
 # T36 (review): a backup that looks like a sidecar does not satisfy the guard.
@@ -953,16 +922,16 @@ run_al "$H36" "$META" install >/dev/null 2>&1 || rc=$?
 # ---------------------------------------------------------------------------
 printf '[T37] whitespace, two values, a top-level array, string lists: refused, untouched\n'
 n=0
-for content in '   ' '{"a":1}{"b":2}' '[1,2]' '{"permissions":{"allow":"Bash(x)"}}'; do
+for content in '   ' '{"a":1}{"b":2}' '[1,2]' '{"mcpAllowlist":"notion:*"}'; do
     n=$((n + 1))
     H37=$(mk_home "t37-$n")
-    printf '%s\n' "$content" > "$H37/.cursor/cli-config.json"
-    cp "$H37/.cursor/cli-config.json" "$TEST_DIR/t37.before"
+    printf '%s\n' "$content" > "$H37/.cursor/permissions.json"
+    cp "$H37/.cursor/permissions.json" "$TEST_DIR/t37.before"
     rc=0
     run_al "$H37" "$META" install >/dev/null 2>&1 || rc=$?
     [ "$rc" -ne 0 ] || fail "T37.$n: install exited 0"
-    cmp -s "$TEST_DIR/t37.before" "$H37/.cursor/cli-config.json" || fail "T37.$n: cli-config.json changed"
-    [ -z "$(find "$H37/.cursor" -name '.cli-config.*' -print -quit)" ] || fail "T37.$n: a sidecar was written"
+    cmp -s "$TEST_DIR/t37.before" "$H37/.cursor/permissions.json" || fail "T37.$n: permissions.json changed"
+    [ -z "$(find "$H37/.cursor" -name '.permissions.*' -print -quit)" ] || fail "T37.$n: a sidecar was written"
 done
 H37C=$(mk_home t37-cursor)
 printf '{"terminalAllowlist":"git"}\n' > "$H37C/.cursor/permissions.json"
@@ -976,13 +945,13 @@ run_al "$H37C" "$META" install >/dev/null 2>&1 || rc=$?
 printf '[T38] meta with trailing garbage: nothing written\n'
 H38=$(mk_home t38)
 { cat "$META"; printf 'garbage\n'; } > "$TEST_DIR/meta/t38.json"
-printf '{"model":"opus"}\n' > "$H38/.cursor/cli-config.json"
-cp "$H38/.cursor/cli-config.json" "$TEST_DIR/t38.before"
+printf '{"autoRun":{"allow_instructions":["x"]}}\n' > "$H38/.cursor/permissions.json"
+cp "$H38/.cursor/permissions.json" "$TEST_DIR/t38.before"
 rc=0
 run_al "$H38" "$TEST_DIR/meta/t38.json" install >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "T38: install exited 0 on a bad meta"
-cmp -s "$TEST_DIR/t38.before" "$H38/.cursor/cli-config.json" || fail "T38: cli-config.json changed"
-[ -z "$(find "$H38/.cursor" -name '.cli-config.*' -print -quit)" ] || fail "T38: a sidecar was written"
+cmp -s "$TEST_DIR/t38.before" "$H38/.cursor/permissions.json" || fail "T38: permissions.json changed"
+[ -z "$(find "$H38/.cursor" -name '.permissions.*' -print -quit)" ] || fail "T38: a sidecar was written"
 
 # ---------------------------------------------------------------------------
 # T39 (review round 2): uninstall validates first, and a stray backup does not block reinstall.
@@ -990,13 +959,13 @@ cmp -s "$TEST_DIR/t38.before" "$H38/.cursor/cli-config.json" || fail "T38: cli-c
 printf '[T39] uninstall refuses a live file with two JSON values, untouched\n'
 H39=$(mk_home t39)
 run_al "$H39" "$META" install >/dev/null
-printf '{"a":1}{"b":2}\n' > "$H39/.cursor/cli-config.json"
-cp "$H39/.cursor/cli-config.json" "$TEST_DIR/t39.before"
+printf '{"a":1}{"b":2}\n' > "$H39/.cursor/permissions.json"
+cp "$H39/.cursor/permissions.json" "$TEST_DIR/t39.before"
 rc=0
 run_al "$H39" "$META" uninstall >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "T39: uninstall exited 0 on a malformed live file"
-cmp -s "$TEST_DIR/t39.before" "$H39/.cursor/cli-config.json" || fail "T39: cli-config.json changed"
-[ -f "$H39/.cursor/.cli-config.${ORG}-managed.json" ] || fail "T39: org sidecar removed despite the abort"
+cmp -s "$TEST_DIR/t39.before" "$H39/.cursor/permissions.json" || fail "T39: permissions.json changed"
+[ -f "$H39/.cursor/.permissions.${ORG}-managed.json" ] || fail "T39: org sidecar removed despite the abort"
 
 printf '[T39b] stray backup file: install, uninstall, reinstall succeeds\n'
 H39B=$(mk_home t39b)
@@ -1012,7 +981,7 @@ printf '[T39c] empty symlinked sidecar is caught before any write\n'
 H39C=$(mk_home t39c)
 run_al "$H39C" "$META" install >/dev/null
 : > "$TEST_DIR/t39c.empty"
-ln -sf "$TEST_DIR/t39c.empty" "$H39C/.cursor/.cli-config.user-managed.json"
+ln -sf "$TEST_DIR/t39c.empty" "$H39C/.cursor/.permissions.user-managed.json"
 snap39() { (cd "$H39C" && find . -type f -print | LC_ALL=C sort | while IFS= read -r p; do printf '%s %s\n' "$p" "$(cksum < "$p")"; done); }
 snap39 > "$TEST_DIR/t39c.before"
 rc=0
@@ -1023,10 +992,10 @@ cmp -s "$TEST_DIR/t39c.before" "$TEST_DIR/t39c.after" || fail "T39c: a file chan
 
 printf '[T39d] dry-run previews the stale passthrough as gone\n'
 H39D=$(mk_home t39d)
-printf '{"permissions":{"defaultMode":"bypassPermissions"}}\n' > "$H39D/.cursor/cli-config.json"
+printf '{"autoRun":{"allow_instructions":["x"]}}\n' > "$H39D/.cursor/permissions.json"
 run_al "$H39D" "$META" install >/dev/null
-jq 'del(.permissions.defaultMode)' "$H39D/.cursor/cli-config.json" > "$H39D/s.tmp" && mv "$H39D/s.tmp" "$H39D/.cursor/cli-config.json"
-run_al "$H39D" "$META" dry-run 2>&1 | grep -F 'cli-config.json' | grep -q 'no change' \
+jq 'del(.autoRun)' "$H39D/.cursor/permissions.json" > "$H39D/s.tmp" && mv "$H39D/s.tmp" "$H39D/.cursor/permissions.json"
+run_al "$H39D" "$META" dry-run 2>&1 | grep -F 'permissions.json' | grep -q 'no change' \
     || fail "T39d: dry-run previews a rewrite that install would not make"
 
 # ---------------------------------------------------------------------------
@@ -1034,25 +1003,25 @@ run_al "$H39D" "$META" dry-run 2>&1 | grep -F 'cli-config.json' | grep -q 'no ch
 # ---------------------------------------------------------------------------
 printf '[T40] dry-run previews a changed, non-empty passthrough, not the stale one\n'
 H40=$(mk_home t40)
-printf '{"model":"opus","permissions":{"defaultMode":"bypassPermissions"}}\n' > "$H40/.cursor/cli-config.json"
+printf '{"futureKey":"kept","autoRun":{"allow_instructions":["x"]}}\n' > "$H40/.cursor/permissions.json"
 run_al "$H40" "$META" install >/dev/null
-jq 'del(.permissions.defaultMode)' "$H40/.cursor/cli-config.json" > "$H40/s.tmp" && mv "$H40/s.tmp" "$H40/.cursor/cli-config.json"
-run_al "$H40" "$META" dry-run 2>&1 | grep -F 'cli-config.json' | grep -q 'no change' \
+jq 'del(.autoRun)' "$H40/.cursor/permissions.json" > "$H40/s.tmp" && mv "$H40/s.tmp" "$H40/.cursor/permissions.json"
+run_al "$H40" "$META" dry-run 2>&1 | grep -F 'permissions.json' | grep -q 'no change' \
     || fail "T40: dry-run previews a rewrite install would not make"
-[ "$(jq -r '.permissions.defaultMode // "gone"' "$H40/.cursor/.cli-config.passthrough.json")" = "bypassPermissions" ] \
+[ "$(jq -c '.autoRun // "gone"' "$H40/.cursor/.permissions.passthrough.json")" = '{"allow_instructions":["x"]}' ] \
     || fail "T40: dry-run changed the passthrough on disk"
 
 printf '[T40b] a symlinked peer sidecar is part of the baseline and the union\n'
 H40B=$(mk_home t40b)
 run_al     "$H40B" "$META"  install >/dev/null
 run_al_org "testpeer" "$H40B" "$META2" install >/dev/null
-mv "$H40B/.cursor/.cli-config.testpeer-managed.json" "$TEST_DIR/t40b.peer.json"
-ln -s "$TEST_DIR/t40b.peer.json" "$H40B/.cursor/.cli-config.testpeer-managed.json"
+mv "$H40B/.cursor/.permissions.testpeer-managed.json" "$TEST_DIR/t40b.peer.json"
+ln -s "$TEST_DIR/t40b.peer.json" "$H40B/.cursor/.permissions.testpeer-managed.json"
 run_al "$H40B" "$META" install >/dev/null
-if [ -f "$H40B/.cursor/.cli-config.user-managed.json" ] && grep -q 'npm' "$H40B/.cursor/.cli-config.user-managed.json"; then
+if [ -f "$H40B/.cursor/.permissions.user-managed.json" ] && grep -q 'npm' "$H40B/.cursor/.permissions.user-managed.json"; then
     fail "T40b: the peer's rules were saved as user edits"
 fi
-[ "$(jq '.permissions.allow | index("Shell(npm:test)") != null' "$H40B/.cursor/cli-config.json")" = "true" ] \
+[ "$(jq '.terminalAllowlist | index("npm test") != null' "$H40B/.cursor/permissions.json")" = "true" ] \
     || fail "T40b: the peer's rules dropped out of the live file"
 
 printf '[T40c] a meta that renders two JSON objects: nothing written\n'
@@ -1076,7 +1045,6 @@ run_al "$H41" "$REAL_META" install >/dev/null
 rendered41() {
     jq -r '.terminalAllowlist[]' "$H41/.cursor/permissions.json"
     jq -r '.mcpAllowlist[]' "$H41/.cursor/permissions.json"
-    jq -r '.permissions.allow[]' "$H41/.cursor/cli-config.json"
     jq -r '.permissions.allow[]' "$TEST_DIR/t41.claude.json"
 }
 claude_render "$REAL_META" > "$TEST_DIR/t41.claude.json"
@@ -1085,7 +1053,7 @@ cat "$H41/.gemini/policies/${ORG}-managed.toml" >> "$TEST_DIR/t41.rendered"
 
 mcp_keys="notion slack miro-mcp firebase figma googledocs googleworkspace"
 for k in $mcp_keys; do
-    for form in "$k:*" "Mcp($k:*)" "mcp__${k}__*"; do
+    for form in "$k:*" "mcp__${k}__*"; do
         if grep -qxF -- "$form" "$TEST_DIR/t41.rendered"; then
             fail "T41: server wildcard $form is auto-approved"
         fi
@@ -1110,7 +1078,7 @@ for entry in \
     figma:update_shader figma:weave_run_tool
 do
     server=${entry%%:*}; tool=${entry#*:}
-    for form in "$entry" "Mcp($entry)" "mcp__${server}__${tool}"; do
+    for form in "$entry" "mcp__${server}__${tool}"; do
         if grep -qxF -- "$form" "$TEST_DIR/t41.rendered"; then
             fail "T41: $form is auto-approved"
         fi
@@ -1122,40 +1090,33 @@ done
 
 # r1.f4: no shell allow reads a secret or sends data (op read, op run, curl GET forms),
 # in the meta and in each target, in the form that target writes:
-#   Cursor IDE  terminalAllowlist  the bare entry
-#   Cursor CLI  permissions.allow  Shell(<base>:<args>), split as the renderer splits it
+#   Grok Build desktop  terminalAllowlist  the bare entry
 #   Claude Code permissions.allow  Bash(<entry>), and the old prefix Bash(<entry>:*)
 #               (the managed settings render)
 #   Gemini      policy TOML        a `commandRegex` line, the entry as gemini_allow_regex writes it
 jq -r '.terminalAllowlist[]'  "$H41/.cursor/permissions.json" > "$TEST_DIR/t41.ide"
-jq -r '.permissions.allow[]'  "$H41/.cursor/cli-config.json"  > "$TEST_DIR/t41.cli"
 jq -r '.permissions.allow[]'  "$TEST_DIR/t41.claude.json"     > "$TEST_DIR/t41.claude"
 cp "$H41/.gemini/policies/${ORG}-managed.toml"                  "$TEST_DIR/t41.gemini"
 for removed in 'op read' 'op run' 'curl -X GET' 'curl --get' 'curl -G' 'wget --method=GET'; do
     if jq -e --arg e "$removed" '.shell.allow | index($e)' "$REAL_META" >/dev/null; then
         fail "T41: shell.allow still holds '$removed'"
     fi
-    cli_form=$(jq -rn --arg e "$removed" '$e | capture("^(?<base>\\S+)\\s+(?<args>.+)$") | "Shell(" + .base + ":" + .args + ")"')
     gemini_line="commandRegex = $(jq -rn --arg e "$removed" "$(cat "$AGENTS_DIR/lib/allowlist.jq")"'$e | gemini_allow_regex | tojson')"
-    grep -qxF -- "$removed"           "$TEST_DIR/t41.ide"    && fail "T41: '$removed' is in Cursor IDE terminalAllowlist"
-    grep -qxF -- "$cli_form"          "$TEST_DIR/t41.cli"    && fail "T41: '$cli_form' is in Cursor CLI permissions.allow"
+    grep -qxF -- "$removed"           "$TEST_DIR/t41.ide"    && fail "T41: '$removed' is in the desktop terminalAllowlist"
     grep -qxF -- "Bash($removed)"     "$TEST_DIR/t41.claude" && fail "T41: 'Bash($removed)' is in Claude Code permissions.allow"
     grep -qxF -- "Bash($removed:*)"   "$TEST_DIR/t41.claude" && fail "T41: 'Bash($removed:*)' is in Claude Code permissions.allow"
     grep -qxF -- "$gemini_line"       "$TEST_DIR/t41.gemini" && fail "T41: '$gemini_line' is in the Gemini policy"
 done
-# r1.f1: no shell allow from the real meta is a prefix in Claude Code or takes
-# any arguments in Cursor CLI, so `git log --output=`, `rg --pre` or `make test
-# x --eval=` still prompt there.
+# r1.f1: no shell allow from the real meta is a prefix in Claude Code, so
+# `git log --output=`, `rg --pre` or `make test x --eval=` still prompt there.
 grep -E '^Bash\(.*(:\*| \*)\)$' "$TEST_DIR/t41.claude" && fail "T41: a Claude Code shell allow is a prefix rule"
-grep -E '^Shell\([^:]*\)$'       "$TEST_DIR/t41.cli"    && fail "T41: a Cursor CLI shell allow takes any arguments"
 for exact in 'Bash(git log)' 'Bash(rg)' 'Bash(git fetch)' 'Bash(make test)'; do
     grep -qxF -- "$exact" "$TEST_DIR/t41.claude" || fail "T41: Claude Code allow lacks the exact $exact"
 done
 
 # A named tool renders per tool in each target.
 grep -qxF 'mcp__notion__notion-search'  "$TEST_DIR/t41.rendered" || fail "T41: mcp__notion__notion-search not rendered"
-grep -qxF 'Mcp(notion:notion-search)'   "$TEST_DIR/t41.rendered" || fail "T41: Mcp(notion:notion-search) not rendered"
-grep -qxF 'notion:notion-search'        "$TEST_DIR/t41.rendered" || fail "T41: notion:notion-search not rendered for Cursor IDE"
+grep -qxF 'notion:notion-search'        "$TEST_DIR/t41.rendered" || fail "T41: notion:notion-search not rendered for the desktop"
 # Claude Code renders one rule per allowed MCP entry, none of them a wildcard.
 n_meta=$(jq '.mcp.allow | length' "$REAL_META")
 n_claude=$(jq '[.permissions.allow[] | select(startswith("mcp__"))] | length' "$TEST_DIR/t41.claude.json")
@@ -1163,7 +1124,7 @@ n_claude=$(jq '[.permissions.allow[] | select(startswith("mcp__"))] | length' "$
 [ "$(jq '[.permissions.allow[] | select(startswith("mcp__") and endswith("__*"))] | length' "$TEST_DIR/t41.claude.json")" = "0" ] \
     || fail "T41: a mcp__<server>__* wildcard is in the Claude render"
 
-# The Cursor forms would pass these through as written; the managed settings
+# The desktop form would pass these through as written; the managed settings
 # render stops on them, so the install refuses the meta too.
 printf '[T41b] a malformed mcp entry stops the render and writes nothing\n'
 n=0
@@ -1180,10 +1141,10 @@ for bad in 'nocolon' ':tool' 'server:'; do
 done
 
 # ---------------------------------------------------------------------------
-# T42 (r1.f1): shell entries reach Cursor CLI and Claude Code wrapped, in the
-# form each tool reads; Cursor IDE keeps the raw strings.
+# T42 (r1.f1): shell entries reach Claude Code wrapped, in the form it reads;
+# the desktop keeps the raw strings.
 # ---------------------------------------------------------------------------
-printf '[T42] shell forms: exact allows and prefix denies in Cursor CLI and Claude Code\n'
+printf '[T42] shell forms: exact allows and prefix denies in Claude Code\n'
 META42="$TEST_DIR/meta/t42.json"
 cat > "$META42" <<'ENDJSON'
 {
@@ -1197,29 +1158,9 @@ cat > "$META42" <<'ENDJSON'
 ENDJSON
 H42=$(mk_home t42)
 run_al "$H42" "$META42" install >/dev/null
-CLI42="$H42/.cursor/cli-config.json"
 CC42="$TEST_DIR/t42.claude.json"
 claude_render "$META42" > "$CC42"
 in_list() { jq -e --arg e "$3" ".permissions.$2 | index(\$e) != null" "$1" >/dev/null; }
-
-# Cursor CLI allow: Shell(<base>:<args>) for a multi-word entry, nothing for a
-# one-word entry (Shell(<word>) takes any arguments), a glob or a colon in the
-# first word.
-in_list "$CLI42" allow 'Shell(git:status)' || fail "T42: Cursor CLI multi-word allow is not Shell(git:status)"
-in_list "$CLI42" allow 'Shell(pytest)' && fail "T42: Cursor CLI one-word allow Shell(pytest) takes any arguments"
-[ "$(jq '.permissions.allow | length' "$CLI42")" = "1" ] \
-    || fail "T42: Cursor CLI allow holds more than the one exact entry: $(jq -c '.permissions.allow' "$CLI42")"
-for skipped in 'make test*' 'ls ?' './run:all now' 'Shell(make:test*)' 'Shell(ls:?)' 'Shell(./run:all now)' 'Shell(./run:all:now)'; do
-    in_list "$CLI42" allow "$skipped" && fail "T42: Cursor CLI allow holds the unwritable entry $skipped"
-done
-# Cursor CLI deny: the prefix for a multi-word entry, Shell(<word>) for one
-# word, a glob in the args as written.
-in_list "$CLI42" deny 'Shell(git:push --force*)' || fail "T42: Cursor CLI multi-word deny is not the prefix Shell(git:push --force*)"
-in_list "$CLI42" deny 'Shell(sudo)'              || fail "T42: Cursor CLI one-word deny is not Shell(sudo)"
-in_list "$CLI42" deny 'Shell(rm:-rf /*)'         || fail "T42: Cursor CLI glob deny is not written as it is, Shell(rm:-rf /*)"
-in_list "$CLI42" deny 'Shell(rm:-rf /**)' && fail "T42: Cursor CLI glob deny got a second *"
-in_list "$CLI42" deny 'Shell(rm:-rf /?*)' || fail "T42: Cursor CLI deny with a ? is not a prefix, Shell(rm:-rf /?*)"
-in_list "$CLI42" deny 'Shell(git:push --force)' && fail "T42: Cursor CLI deny is the exact form, which lets longer commands through"
 
 # Claude Code: the exact Bash(<entry>) for an allow (none for a glob), the
 # prefix Bash(<entry>:*) for a deny, a deny holding a * as it is.
@@ -1237,24 +1178,14 @@ for bad in 'Bash(rm -rf /*:*)' 'Bash(make test*:*)'; do
     in_list "$CC42" allow "$bad" && fail "T42: Claude Code allow holds $bad"
     in_list "$CC42" deny  "$bad" && fail "T42: Claude Code deny holds $bad"
 done
-# Neither file holds a bare string.
-for f in "$CLI42" "$CC42"; do
-    [ "$(jq '[.permissions.allow[], .permissions.deny[] | select(test("^[A-Za-z]+\\(") | not)] | length' "$f")" = "0" ] \
-        || fail "T42: bare entry in $(basename "$f")"
-done
-# Cursor IDE keeps the raw strings.
+# The Claude render holds no bare string.
+[ "$(jq '[.permissions.allow[], .permissions.deny[] | select(test("^[A-Za-z]+\\(") | not)] | length' "$CC42")" = "0" ] \
+    || fail "T42: bare entry in the Claude render"
+# The desktop keeps the raw strings.
 [ "$(jq '.terminalAllowlist | index("git status") != null and index("pytest") != null' "$H42/.cursor/permissions.json")" = "true" ] \
-    || fail "T42: Cursor IDE terminalAllowlist is not the raw entries"
+    || fail "T42: the desktop terminalAllowlist is not the raw entries"
 [ "$(jq '.terminalDenylist | index("rm -rf /") != null and index("git push --force") != null' "$H42/.cursor/permissions.json")" = "true" ] \
-    || fail "T42: Cursor IDE terminalDenylist is not the raw entries"
-
-printf '[T42b] a Cursor CLI deny with a colon in its first word stops the render, nothing written\n'
-H42B=$(mk_home t42b)
-jq '.shell.deny += ["./run:all now"]' "$META42" > "$TEST_DIR/meta/t42b.json"
-rc=0
-run_al "$H42B" "$TEST_DIR/meta/t42b.json" install >/dev/null 2>&1 || rc=$?
-[ "$rc" -ne 0 ] || fail "T42b: install exited 0 on an unwritable Cursor CLI deny"
-[ -z "$(find "$H42B/.claude" "$H42B/.cursor" -name '.*-managed.json' -print -quit)" ] || fail "T42b: a sidecar was written"
+    || fail "T42: the desktop terminalDenylist is not the raw entries"
 
 printf '[T42c] stray whitespace in a shell entry neither drops nor breaks the rule, in any target\n'
 META42C="$TEST_DIR/meta/t42c.json"
@@ -1269,10 +1200,6 @@ cat > "$META42C" <<'ENDJSON'
 ENDJSON
 H42C=$(mk_home t42c)
 run_al "$H42C" "$META42C" install >/dev/null
-for want in 'Shell(sudo)' 'Shell(git:push*)' 'Shell(rm:-rf /*)'; do
-    in_list "$H42C/.cursor/cli-config.json" deny "$want" || fail "T42c: Cursor CLI deny lacks $want: $(jq -c '.permissions.deny' "$H42C/.cursor/cli-config.json")"
-done
-in_list "$H42C/.cursor/cli-config.json" allow 'Shell(git:status)' || fail "T42c: Cursor CLI allow lacks Shell(git:status)"
 CC42C="$TEST_DIR/t42c.claude.json"
 claude_render "$META42C" > "$CC42C"
 for want in 'Bash(sudo:*)' 'Bash(git push:*)' 'Bash(rm -rf /:*)'; do
@@ -1280,9 +1207,9 @@ for want in 'Bash(sudo:*)' 'Bash(git push:*)' 'Bash(rm -rf /:*)'; do
 done
 in_list "$CC42C" allow 'Bash(git status)' || fail "T42c: Claude Code allow lacks Bash(git status)"
 [ "$(jq -c '.terminalDenylist' "$H42C/.cursor/permissions.json")" = '["git push","rm -rf /","sudo"]' ] \
-    || fail "T42c: Cursor IDE terminalDenylist is not normalized: $(jq -c '.terminalDenylist' "$H42C/.cursor/permissions.json")"
+    || fail "T42c: the desktop terminalDenylist is not normalized: $(jq -c '.terminalDenylist' "$H42C/.cursor/permissions.json")"
 [ "$(jq -c '.terminalAllowlist' "$H42C/.cursor/permissions.json")" = '["git status"]' ] \
-    || fail "T42c: Cursor IDE terminalAllowlist is not normalized"
+    || fail "T42c: the desktop terminalAllowlist is not normalized"
 for want in 'commandPrefix = "sudo"' 'commandPrefix = "git push"' 'commandPrefix = "rm -rf /"' 'commandRegex = "git status\""'; do
     grep -qxF -- "$want" "$H42C/.gemini/policies/${ORG}-managed.toml" || fail "T42c: Gemini policy lacks $want"
 done
@@ -1294,10 +1221,10 @@ run_al "$H42D" "$TEST_DIR/meta/t42d.json" install >/dev/null 2>&1 || rc=$?
 
 # ---------------------------------------------------------------------------
 # T43 (r1.f1): upgrade from the previous render. The old installer wrote shell
-# entries bare and every MCP entry as mcp__<server>__*; install replaces them
-# with the wrapped forms in Cursor CLI, clears them from Claude Code's
-# settings.json (the managed settings carry the rules now), and none is
-# promoted to a user edit.
+# entries bare and every MCP entry as mcp__<server>__*; install clears them
+# from Claude Code's settings.json (the managed settings carry the rules now)
+# and from the legacy Cursor CLI's cli-config.json (that target is gone), and
+# none is promoted to a user edit.
 # ---------------------------------------------------------------------------
 printf '[T43] upgrade from bare shell strings and mcp__<server>__* wildcards\n'
 H43=$(mk_home t43)
@@ -1322,26 +1249,17 @@ printf '%s\n' "$OLD_CC"  | jq -S . > "$H43/.claude/.settings.${ORG}-managed.json
 printf '%s\n' "$OLD_IDE" | jq -S . > "$H43/.cursor/permissions.json"
 printf '%s\n' "$OLD_IDE" | jq -S . > "$H43/.cursor/.permissions.${ORG}-managed.json"
 run_al "$H43" "$META43" install >/dev/null || fail "T43: install failed on the previous render"
-CLI43="$H43/.cursor/cli-config.json"
-[ "$(jq -c '.permissions.allow' "$CLI43")" = '["Mcp(notion:notion-search)","Mcp(slack:slack_read_channel)","Shell(git:status)"]' ] \
-    || fail "T43: Cursor CLI allow after upgrade: $(jq -c '.permissions.allow' "$CLI43")"
-[ "$(jq -c '.permissions.deny' "$CLI43")" = '["Shell(rm:-rf /*)","Shell(sudo)"]' ] \
-    || fail "T43: Cursor CLI deny after upgrade: $(jq -c '.permissions.deny' "$CLI43")"
-[ "$(jq '[.permissions.allow[], .permissions.deny[] | select(test("^[A-Za-z_]+(\\(|__)") | not)] | length' "$CLI43")" = "0" ] \
-    || fail "T43: bare string left in cli-config.json permissions"
-for old in 'Mcp(notion:*)' 'Mcp(slack:*)'; do
-    jq -e --arg o "$old" '.permissions.allow | index($o) != null' "$CLI43" >/dev/null \
-        && fail "T43: $old still in cli-config.json"
-done
-# settings.json only held the old render, so it goes, with every settings sidecar.
+# Each file only held the old render, so it goes, with every sidecar for it.
+[ ! -e "$H43/.cursor/cli-config.json" ] || fail "T43: cli-config.json kept: $(cat "$H43/.cursor/cli-config.json")"
+[ -z "$(find "$H43/.cursor" -maxdepth 1 -name '.cli-config.*' -print -quit)" ] || fail "T43: a cli-config sidecar is left"
 [ ! -e "$H43/.claude/settings.json" ] || fail "T43: settings.json kept: $(cat "$H43/.claude/settings.json")"
 [ -z "$(find "$H43/.claude" -maxdepth 1 -name '.settings.*' -print -quit)" ] || fail "T43: a settings sidecar is left"
 # Nothing was taken for the user's own.
 [ ! -f "$H43/.cursor/.cli-config.user-managed.json" ] || fail "T43: the old render was promoted into .cli-config.user-managed.json"
 [ ! -f "$H43/.claude/.settings.user-managed.json" ] || fail "T43: the old render was promoted into .settings.user-managed.json"
 [ ! -f "$H43/.cursor/.permissions.user-managed.json" ] || fail "T43: the old render was promoted into .permissions.user-managed.json"
-# The second install is a no-op: no further backup of either file (settings.json
-# got one, on its way out).
+# The second install is a no-op: no further backup of either file (each got
+# one, on its way out).
 n43=$(count_hist cli-config "$H43/.cursor"); m43=$(count_hist settings "$H43/.claude")
 run_al "$H43" "$META43" install >/dev/null
 [ "$(count_hist cli-config "$H43/.cursor")" = "$n43" ] && [ "$(count_hist settings "$H43/.claude")" = "$m43" ] \
@@ -1623,6 +1541,90 @@ H51D=$(mk_home t51d)
 seed_old_claude "$H51D/.claude" "$META"
 printf '{"permissions":\n' > "$H51D/.claude/settings.json"
 case "$(run_al "$H51D" "$META" diff 2>/dev/null)" in *"settings.json ! cannot compute"*) ;; *) fail "T51: diff is silent on a settings.json it can't read" ;; esac
+
+# ---------------------------------------------------------------------------
+# T53: the legacy Cursor CLI target is retired. An earlier install left
+# ~/.cursor/cli-config.json with our Shell()/Mcp() entries, the user's own
+# (promoted, and added since), and keys we never managed. Install takes ours
+# out, keeps the rest in order, drops every cli-config sidecar, backs the file
+# up once, and is a no-op the second time; the Windows side is cleared too,
+# and restore no longer takes cli-config.json.
+# ---------------------------------------------------------------------------
+printf '[T53] legacy Cursor CLI: our cli-config.json entries and sidecars go, the user'"'"'s stay\n'
+seed_old_cli() {
+    local dir="$1"
+    mkdir -p "$dir"
+    printf '%s\n' '{"permissions":{"allow":["Mcp(notion:*)","Shell(git:status)"],"deny":["Shell(rm:-rf /*)","Shell(sudo)"]}}' \
+        | jq -S . > "$dir/.cli-config.${ORG}-managed.json"
+    printf '%s\n' '{"permissions":{"allow":["Shell(mine:x)"],"deny":[]}}' | jq -S . > "$dir/.cli-config.user-managed.json"
+    printf '%s\n' '{"editor":{"vimMode":true},"version":1}' | jq -S . > "$dir/.cli-config.passthrough.json"
+    # What the old installer rendered (passthrough over the sorted union), plus
+    # an allow the user added by hand afterwards and never promoted.
+    printf '%s\n' '{"editor":{"vimMode":true},"permissions":{"allow":["Mcp(notion:*)","Shell(git:status)","Shell(mine:x)","Shell(later:y)"],"deny":["Shell(rm:-rf /*)","Shell(sudo)"]},"version":1}' \
+        | jq -S . > "$dir/cli-config.json"
+}
+H53=$(mk_home t53)
+seed_old_cli "$H53/.cursor"
+cp "$H53/.cursor/cli-config.json" "$TEST_DIR/t53.before"
+snap_tree "$H53" > "$TEST_DIR/t53.tree.before"
+out53=$(run_al "$H53" "$META" dry-run 2>&1) || fail "T53: dry-run failed: $out53"
+snap_tree "$H53" > "$TEST_DIR/t53.tree.after"
+# dry-run writes nothing but permissions.json's preview; cli-config is untouched.
+grep -F 'cli-config' "$TEST_DIR/t53.tree.before" > "$TEST_DIR/t53.cli.before"
+grep -F 'cli-config' "$TEST_DIR/t53.tree.after"  > "$TEST_DIR/t53.cli.after"
+cmp -s "$TEST_DIR/t53.cli.before" "$TEST_DIR/t53.cli.after" || fail "T53: dry-run changed a cli-config file"
+case "$out53" in *"cli-config.json"*"would remove 4 $ORG entries (legacy Cursor CLI target removed)"*) ;; *) fail "T53: dry-run does not preview the removal: $out53" ;; esac
+case "$(run_al "$H53" "$META" status 2>&1)" in *"cli-config.json"*"still holds $ORG entries"*) ;; *) fail "T53: status does not report the pending cleanup" ;; esac
+case "$(run_al "$H53" "$META" diff 2>&1)" in *'-      "Shell(git:status)",'*) ;; *) fail "T53: diff does not show our entries leaving" ;; esac
+
+run_al "$H53" "$META" install > "$TEST_DIR/t53.out" 2>&1 || fail "T53: install failed: $(cat "$TEST_DIR/t53.out")"
+C53="$H53/.cursor/cli-config.json"
+[ "$(jq -c '.permissions.allow' "$C53")" = '["Shell(mine:x)","Shell(later:y)"]' ] \
+    || fail "T53: allow after cleanup: $(jq -c '.permissions.allow' "$C53")"
+[ "$(jq -c '.permissions.deny // "gone"' "$C53")" = '"gone"' ] \
+    || fail "T53: the emptied deny list is left: $(jq -c '.permissions' "$C53")"
+[ "$(jq -c '.editor' "$C53")" = '{"vimMode":true}' ] && [ "$(jq -c '.version' "$C53")" = "1" ] \
+    || fail "T53: a key we never managed was lost: $(jq -c . "$C53")"
+[ -z "$(find "$H53/.cursor" -maxdepth 1 -name '.cli-config.*' -print -quit)" ] \
+    || fail "T53: a cli-config sidecar is left: $(find "$H53/.cursor" -maxdepth 1 -name '.cli-config.*')"
+[ "$(count_hist cli-config "$H53/.cursor")" = "1" ] || fail "T53: expected one backup of cli-config.json"
+cmp -s "$TEST_DIR/t53.before" "$H53/.cursor/.history/cli-config.json.1" || fail "T53: the backup is not the pre-cleanup file"
+grep -q "cli-config.json.*removed 4 $ORG entries" "$TEST_DIR/t53.out" || fail "T53: install output does not report the removal"
+[ -f "$H53/.cursor/permissions.json" ] || fail "T53: permissions.json was not rendered alongside the cleanup"
+cp "$C53" "$TEST_DIR/t53.after1"
+out53b=$(run_al "$H53" "$META" install 2>&1) || fail "T53: second install failed"
+cmp -s "$TEST_DIR/t53.after1" "$C53" || fail "T53: second install changed cli-config.json"
+case "$out53b" in *cli-config*) fail "T53: second install mentions cli-config: $out53b" ;; esac
+# The status note for foreign history files leaves the cleanup's backup alone.
+case "$(run_al "$H53" "$META" status 2>&1)" in *foreign*cli-config*) fail "T53: status calls the cli-config backup foreign" ;; esac
+rc=0
+RESTORE_N=1 RESTORE_FILE=cli-config.json run_al "$H53" "$META" restore >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || fail "T53: restore of cli-config.json exited $rc, want 2"
+
+# Windows side, and a file that held only our entries goes entirely.
+H53W=$(mk_home t53w)
+W53=$(mk_win_home t53ww)
+mkdir -p "$W53/.cursor"
+printf '%s\n' '{"permissions":{"allow":["Shell(git:status)"],"deny":["Shell(sudo)"]}}' | jq -S . > "$W53/.cursor/.cli-config.${ORG}-managed.json"
+cp "$W53/.cursor/.cli-config.${ORG}-managed.json" "$W53/.cursor/cli-config.json"
+run_al_win "$H53W" "$W53" "$META" install >/dev/null || fail "T53: Windows install failed"
+[ ! -e "$W53/.cursor/cli-config.json" ] || fail "T53: Windows cli-config.json of only our entries kept"
+[ -z "$(find "$W53/.cursor" -maxdepth 1 -name '.cli-config.*' -print -quit)" ] || fail "T53: a Windows cli-config sidecar is left"
+[ -f "$W53/.cursor/.history/cli-config.json.1" ] || fail "T53: no backup of the removed Windows cli-config.json"
+
+# A peer org that still renders cli-config.json keeps its entries.
+H53P=$(mk_home t53p)
+seed_old_cli "$H53P/.cursor"
+printf '%s\n' '{"permissions":{"allow":["Shell(git:status)","Shell(npm:test)"],"deny":[]}}' | jq -S . > "$H53P/.cursor/.cli-config.testpeer-managed.json"
+jq '.permissions.allow += ["Shell(npm:test)"]' "$H53P/.cursor/cli-config.json" > "$H53P/c.tmp" && mv "$H53P/c.tmp" "$H53P/.cursor/cli-config.json"
+run_al "$H53P" "$META" install >/dev/null || fail "T53: install with a peer failed"
+for keep in 'Shell(git:status)' 'Shell(npm:test)' 'Shell(mine:x)' 'Shell(later:y)'; do
+    in_list "$H53P/.cursor/cli-config.json" allow "$keep" || fail "T53: peer cleanup dropped $keep"
+done
+in_list "$H53P/.cursor/cli-config.json" allow 'Mcp(notion:*)' && fail "T53: peer cleanup kept our Mcp(notion:*)"
+[ -f "$H53P/.cursor/.cli-config.testpeer-managed.json" ] && [ -f "$H53P/.cursor/.cli-config.user-managed.json" ] \
+    || fail "T53: the peer's or the user's sidecar went while the peer still renders"
+[ ! -f "$H53P/.cursor/.cli-config.${ORG}-managed.json" ] || fail "T53: our cli-config sidecar is left beside a peer"
 
 # ---------------------------------------------------------------------------
 # T52: the allowlist scout's render.py writes the same Gemini commandRegex as

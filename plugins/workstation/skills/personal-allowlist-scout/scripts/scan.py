@@ -43,8 +43,6 @@ this testable without touching the real home):
 
   cursor_ide  global $CURSOR_DATA_HOME/permissions.json  (terminalAllowlist)
               repo   <repo>/.cursor/permissions.json      (terminalAllowlist)
-  cursor_cli  global $CURSOR_DATA_HOME/cli-config.json    (permissions.allow)
-              repo   <repo>/.cursor/cli.json              (permissions.allow)
   claude      global <dir>/settings.json for each existing (permissions.allow)
                      dir in $CLAUDE_CONFIG_DIRS (colon-
                      separated absolute paths), plus the
@@ -95,7 +93,7 @@ UNCLASSIFIED = "Unclassified"
 PROPOSE_CLASSES = {INSPECT, BUILD}
 NEVER_CLASSES = {REMOTE, SENSITIVE, DESTRUCTIVE, LONG}
 
-HARNESSES = ["cursor_ide", "cursor_cli", "claude", "gemini"]
+HARNESSES = ["cursor_ide", "claude", "gemini"]
 
 # Words for the transient summary filename (no meaning; just a stable handle).
 SUMMARY_WORDS = [
@@ -295,53 +293,37 @@ def load_json_lenient(path):
 # ---------------------------------------------------------------------------
 
 class _Exact(str):
-    """An allow entry that covers only this exact command (a Cursor CLI
-    Shell(cmd:args) rule), never a longer one. covered_by honors it."""
+    """An allow entry that covers only this exact command (a Bash(cmd) rule
+    or a Gemini commandRegex), never a longer one. covered_by honors it."""
 
 
 def _unwrap_token(tok: str):
     """Normalize one permissions.allow token to a shell prefix.
-    Handles Cursor CLI Shell(...) and Claude Bash(...) wrappers.
+    Handles the Bash(...) wrapper Claude Code uses.
 
-    Bash(cmd:*), Bash(cmd *) and Shell(cmd:*) are prefixes; Bash(cmd) with no
-    wildcard covers only `cmd` (an _Exact entry), as Claude Code reads it, and
-    any other Bash glob covers nothing. Shell(cmd:args) with a literal
-    args part covers only `cmd args`, so it returns an _Exact entry; with a
-    glob in args it returns None (covers nothing here, so the scan keeps
-    proposing the narrower command). Returns None for non-shell tokens
-    (Mcp(...), mcp__..., WebFetch(...)) and for a bare, unwrapped string:
-    neither Cursor CLI nor Claude Code reads one (the installer wrote them
-    before r1.f1), so it covers nothing and the scout proposes the wrapped
-    rule."""
+    Bash(cmd:*) and Bash(cmd *) are prefixes; Bash(cmd) with no wildcard
+    covers only `cmd` (an _Exact entry), as Claude Code reads it, and any
+    other Bash glob covers nothing. Returns None for non-shell tokens
+    (mcp__..., WebFetch(...)) and for a bare, unwrapped string: Claude Code
+    doesn't read one (the installer wrote them before r1.f1), so it covers
+    nothing and the scout proposes the wrapped rule."""
     tok = tok.strip()
     if not tok:
         return None
-    m = re.match(r"^(?:(Shell)|Bash)\((.*)\)$", tok)
+    m = re.match(r"^Bash\((.*)\)$", tok)
     if not m:
         return None
-    inner = m.group(2).strip()
+    inner = m.group(1).strip()
     if inner.endswith(":*"):
         inner = inner[:-2].strip()
         return inner or None
-    if m.group(1) and ":" in inner:
-        base, args = inner.split(":", 1)
-        base, args = base.strip(), args.strip()
-        if not base:
-            return None
-        if not args:
-            return base
-        if any(c in args for c in "*?"):
-            return None
-        return _Exact("%s %s" % (base, args))
-    if not m.group(1):
-        # Claude Code: `Bash(cmd *)` is a prefix like `Bash(cmd:*)`; any other
-        # glob covers nothing here; `Bash(cmd)` with none matches only `cmd`.
-        if inner.endswith(" *") and "*" not in inner[:-2]:
-            return inner[:-2].strip() or None
-        if "*" in inner:
-            return None
-        return _Exact(inner) if inner else None
-    return inner or None
+    # `Bash(cmd *)` is a prefix like `Bash(cmd:*)`; any other glob covers
+    # nothing here; `Bash(cmd)` with none matches only `cmd`.
+    if inner.endswith(" *") and "*" not in inner[:-2]:
+        return inner[:-2].strip() or None
+    if "*" in inner:
+        return None
+    return _Exact(inner) if inner else None
 
 
 def cursor_ide_prefixes(path):
@@ -1213,7 +1195,6 @@ COLLECTORS = [
 def repo_per_harness_files(repo: Path):
     return {
         "cursor_ide": repo / ".cursor" / "permissions.json",
-        "cursor_cli": repo / ".cursor" / "cli.json",
         "claude": repo / ".claude" / "settings.json",
         "gemini": repo / ".gemini" / "policies",
     }
@@ -1223,7 +1204,6 @@ def repo_prefixes(repo: Path):
     f = repo_per_harness_files(repo)
     return {
         "cursor_ide": cursor_ide_prefixes(f["cursor_ide"]),
-        "cursor_cli": permissions_allow_prefixes(f["cursor_cli"]),
         "claude": permissions_allow_prefixes(f["claude"]),
         "gemini": gemini_prefixes_from_dir(f["gemini"]),
     }
@@ -1466,13 +1446,11 @@ def main(argv=None):
     # every file in its harness's list covers it.
     global_files = {
         "cursor_ide": [cursor_home / "permissions.json"],
-        "cursor_cli": [cursor_home / "cli-config.json"],
         "claude": [d / "settings.json" for d in claude_dirs],
         "gemini": [gemini_home / "policies"],
     }
     readers = {
         "cursor_ide": cursor_ide_prefixes,
-        "cursor_cli": permissions_allow_prefixes,
         "claude": permissions_allow_prefixes,
         "gemini": gemini_prefixes_from_dir,
     }

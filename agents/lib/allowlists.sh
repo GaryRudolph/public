@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Installer for agent allowlists: renders one tool-agnostic meta-source JSON
-# into tool-specific config files for three harnesses:
+# into tool-specific config files for these harnesses:
 #
-#   ~/.cursor/permissions.json             (Cursor IDE)
-#   ~/.cursor/cli-config.json              (Cursor CLI)
+#   ~/.cursor/permissions.json             (Grok Build desktop, formerly Cursor;
+#                                           it still reads ~/.cursor)
 #   ~/.gemini/policies/<org>-managed.toml  (Gemini CLI Policy Engine)
 #
 # Claude Code gets the same rules as org managed settings, rendered by
 # agents/org/render.sh from allowlist.jq's claude_permissions; this script
 # no longer writes them. Earlier versions also rendered them into each Claude
-# config dir's settings.json, so install and uninstall take those entries back
-# out (see "Claude Code: clear what earlier versions wrote" below).
+# config dir's settings.json, and into ~/.cursor/cli-config.json for the
+# legacy Cursor CLI (`agent`), so install and uninstall take those entries back
+# out (see "Retired targets: clear what earlier versions wrote" below).
 #
-# The two Cursor files are JSON and share the sidecar / union / passthrough
+# permissions.json is JSON and goes through the sidecar / union / passthrough
 # machinery below: multiple installers (agerpoint, personal, ...) co-manage one
 # shared file. Gemini is different. Its Policy Engine natively loads and
 # combines every *.toml in ~/.gemini/policies/, so each installer simply owns
@@ -25,27 +26,21 @@
 #
 # Shell entries reach each target in the form that target reads (the meta holds
 # plain command prefixes, `git status`, `rm -rf /`):
-#   Cursor IDE   terminalAllowlist / terminalDenylist: the entry as written.
-#   Cursor CLI   allow: the exact command line, `Shell(<base>:<args>)` for a
-#                multi-word entry, and no rule for a one-word entry (Cursor reads
-#                `Shell(<word>)` as any arguments, and `rg --pre` or `sort -o`
-#                would run without a prompt) or one with `*` or `?` or a colon in
-#                its first word. deny: the prefix, `Shell(<base>:<args>*)`
-#                for a multi-word entry, `Shell(<word>)` for a one-word entry,
-#                and an entry whose args already end in `*` as written
-#                (`rm -rf /*` is `Shell(rm:-rf /*)`). A prefix deny also blocks
-#                longer commands (`rm -rf /tmp/x`), the safe direction.
-#                Allows are exact and denies prefixes, as in Claude Code's
-#                managed settings, the Owner's call of 2026-11-23 (r1.f1).
+#   Grok Build desktop  terminalAllowlist / terminalDenylist: the entry as
+#                written. The desktop matches allows as prefixes and ignores
+#                terminalDenylist; agents/cursor/hooks/enforce-denylist.sh
+#                enforces the denies.
 #   Gemini       allow: the exact command, a `commandRegex` (see gemini_allow_regex
 #                in allowlist.jq), so `git log` does not also approve
 #                `git log --output=<path>`. deny: the prefix, `commandPrefix`.
-# A bare string in Cursor CLI's permissions list matches nothing. MCP entries
-# are `server:tool`: Cursor IDE as written, Cursor CLI `Mcp(server:tool)`;
-# Gemini gets none.
+# Allows are exact and denies prefixes wherever the harness can say so, as in
+# Claude Code's managed settings, the Owner's call of 2026-11-23 (r1.f1).
+# MCP entries are `server:tool`: the desktop takes them as written; Gemini
+# gets none.
 #
 # When running under WSL, the same files are also rendered into the Windows
-# host home (%USERPROFILE%) so that native (non-WSL) Cursor can read them.
+# host home (%USERPROFILE%) so that the native (non-WSL) desktop app can read
+# them.
 # Each Windows-side target gets its own sidecars, .history/ backups, user-edit
 # promotion, and guardrail — identical to the Unix-side targets and completely
 # independent.
@@ -56,8 +51,8 @@
 # (.<stem>.user-managed.json) and passthrough keys (.<stem>.passthrough.json).
 #
 # Backups live in a hidden .history/ subdirectory next to each live file
-# (~/.cursor/.history/permissions.json.1, .2, ...; the Claude cleanup backs
-# settings.json up the same way in <claude dir>/.history/). Numbering is
+# (~/.cursor/.history/permissions.json.1, .2, ...; the retired-target cleanup
+# backs settings.json and cli-config.json up the same way). Numbering is
 # unbounded and per-file; engineer prunes manually or via
 # `make clean-allowlists`.
 #
@@ -80,7 +75,7 @@
 #   MAKEFILE_LABEL        parent-of-ALLOWLISTS_SRC/Makefile
 #   RESTORE_N             (restore subcommand) which .history/<file>.<N> to restore
 #   RESTORE_FILE          (restore subcommand) restrict to one of:
-#                         permissions.json | cli-config.json | <org>-managed.toml
+#                         permissions.json | <org>-managed.toml
 #                         (default: restore every target that has a matching .N)
 #   REMOVE_HISTORY        (uninstall subcommand) skip the interactive prompt:
 #                         yes/1 -> remove .history/, no/0 -> keep it. Unset ->
@@ -90,14 +85,14 @@
 #
 # Subcommands:
 #   install      Render all targets atomically (Unix + Windows if WSL), and
-#                clear this $ORG's entries from each Claude config dir.
+#                clear this $ORG's entries from each retired target.
 #                Rotates .history/<file>.N only when bytes change.
 #                Idempotent: a second run is a no-op.
 #   uninstall    Remove this $ORG's sidecar from each JSON target and re-render
 #                (which removes our entries while preserving other orgs',
 #                user-managed entries, and passthrough keys), rotate +
 #                delete this $ORG's Gemini <org>-managed.toml, and clear
-#                each Claude config dir as install does. On success,
+#                each retired target as install does. On success,
 #                offers to remove .history/ (inline prompt on /dev/tty,
 #                default KEEP). Honors $REMOVE_HISTORY to skip the prompt;
 #                with no usable terminal the prompt is skipped and .history/
@@ -106,8 +101,8 @@
 #   status       Per-target report; flags foreign files inside .history/.
 #   diff         Show diff between expected (re-render) and live for each target.
 #   restore      Copy .history/<file>.<RESTORE_N> back over the live file for
-#                all targets (Unix + Windows) whose .N exists -- the two JSON
-#                files plus the Gemini <org>-managed.toml. RESTORE_FILE
+#                all targets (Unix + Windows) whose .N exists -- the JSON
+#                file plus the Gemini <org>-managed.toml. RESTORE_FILE
 #                restricts to one file, keeping both sides consistent.
 #   clean        Remove .history/ subdirectories entirely (explicit nuke knob),
 #                the Claude config dirs' included.
@@ -206,15 +201,11 @@ init_win_dests() {
 # Each line: <stem>|<dir>|<kind>
 #   stem = filename without .json (e.g. "permissions")
 #   dir  = parent directory containing the live file and sidecars
-#   kind = cursor_ide | cursor_cli  (drives schema translation)
+#   kind = cursor_ide  (drives schema translation)
 
 all_targets() {
-    printf '%s\n' \
-        "permissions|$CURSOR_DATA_HOME|cursor_ide" \
-        "cli-config|$CURSOR_DATA_HOME|cursor_cli"
-    [ -n "$WIN_HOME" ] && printf '%s\n' \
-        "permissions|$WIN_CURSOR_DATA_HOME|cursor_ide" \
-        "cli-config|$WIN_CURSOR_DATA_HOME|cursor_cli"
+    printf '%s\n' "permissions|$CURSOR_DATA_HOME|cursor_ide"
+    [ -n "$WIN_HOME" ] && printf '%s\n' "permissions|$WIN_CURSOR_DATA_HOME|cursor_ide"
     return 0
 }
 
@@ -227,31 +218,50 @@ claude_dirs() {
     return 0
 }
 
-# A target-table line for each Claude config dir that still holds this
-# $ORG's settings sidecar, so validate_inputs checks the files the cleanup
-# reads. Not a render target: nothing renders settings.json any more.
-claude_cleanup_targets() {
+# Files earlier versions rendered and this one only clears, one per line as
+# <stem>|<dir>|<why>, where <why> says where those rules went:
+#   settings.json in each Claude config dir: Claude Code's rules are org
+#     managed settings now;
+#   ~/.cursor/cli-config.json: the legacy Cursor CLI (`agent`) target was
+#     removed when Cursor became Grok Build (2026-12-03).
+# Both are {"permissions":{"allow":[...],"deny":[...]}} files.
+retired_targets() {
     local dir
     while IFS= read -r dir; do
-        [ -f "$(org_sidecar settings "$dir")" ] && printf '%s\n' "settings|$dir|claude_cleanup"
+        printf '%s\n' "settings|$dir|now in managed settings"
     done < <(claude_dirs)
+    printf '%s\n' "cli-config|$CURSOR_DATA_HOME|legacy Cursor CLI target removed"
+    [ -n "$WIN_HOME" ] && printf '%s\n' "cli-config|$WIN_CURSOR_DATA_HOME|legacy Cursor CLI target removed"
+    return 0
+}
+
+# The directories retired_targets names, once each.
+retired_dirs() {
+    retired_targets | cut -d'|' -f2 | awk '!seen[$0]++'
+}
+
+# A target-table line for each retired target that still holds this $ORG's
+# sidecar, so validate_inputs checks the files the cleanup reads. Not a
+# render target: nothing renders these any more.
+retired_cleanup_targets() {
+    local stem dir why
+    while IFS='|' read -r stem dir why; do
+        [ -f "$(org_sidecar "$stem" "$dir")" ] && printf '%s\n' "$stem|$dir|retired"
+    done < <(retired_targets)
     return 0
 }
 
 # Stems-per-directory map, used by foreign-history detection so each
 # .history/ dir only flags files that don't belong to any installed target
-# under its parent directory, and by the uninstall prompt. A Claude config
-# dir's stem is settings, whose backups the cleanup writes.
+# under its parent directory, and by the uninstall prompt. A retired target's
+# stem counts too: the cleanup writes its backups (settings, cli-config).
 stems_in_dir() {
     local target_dir="$1"
     local stem dir kind
     while IFS='|' read -r stem dir kind; do
         [ "$dir" = "$target_dir" ] || continue
         printf '%s\n' "$stem"
-    done < <(all_targets)
-    while IFS= read -r dir; do
-        [ "$dir" = "$target_dir" ] && printf '%s\n' settings
-    done < <(claude_dirs)
+    done < <(all_targets; retired_targets)
     return 0
 }
 
@@ -340,7 +350,7 @@ gemini_history_file() { printf '%s/.history/%s-managed.toml.%s' "$1" "$ORG" "$2"
 # ---------------------------------------------------------------------------
 # Schema translation: meta-source JSON -> tool-specific shape
 # ---------------------------------------------------------------------------
-# kind = cursor_ide | cursor_cli
+# kind = cursor_ide
 # Output is canonical (sorted keys, deduped + sorted arrays via `unique`) so
 # the diff between two renders of the same inputs is byte-identical.
 
@@ -361,36 +371,6 @@ render_target_schema() {
                 mcpDenylist:       ((.mcp.deny       // []) | unique)
             }' "$meta"
             ;;
-        cursor_cli)
-            # allow: the exact command line; deny: the prefix. See the header.
-            jq -S "$ALLOWLIST_JQ"'def cli_parts: capture("^(?<base>\\S+)\\s+(?<args>.+)$");
-                   def cli_first_word_colon: test("^[^\\s:]*:");
-                   def cli_allow:
-                       if test("[*?]") or cli_first_word_colon or (test("\\s") | not) then empty
-                       else cli_parts | "Shell(" + .base + ":" + .args + ")"
-                       end;
-                   def cli_deny:
-                       if cli_first_word_colon then error("no Cursor CLI deny form for: " + .)
-                       elif test("\\s")
-                       then cli_parts | "Shell(" + .base + ":" + .args
-                            + (if .args | endswith("*") then "" else "*" end) + ")"
-                       else "Shell(" + . + ")"
-                       end;
-                   {
-                permissions: {
-                    allow: (
-                        (((.shell.allow // []) | map(shell_norm | cli_allow)) +
-                         ((.mcp.allow   // []) | map("Mcp(" + . + ")"))
-                        ) | unique
-                    ),
-                    deny: (
-                        (((.shell.deny // []) | map(shell_norm | cli_deny)) +
-                         ((.mcp.deny   // []) | map("Mcp(" + . + ")"))
-                        ) | unique
-                    )
-                }
-            }' "$meta"
-            ;;
         *)
             printf 'render_target_schema: unknown kind %s\n' "$kind" >&2
             return 2
@@ -399,7 +379,9 @@ render_target_schema() {
 }
 
 # Union N JSON files that are already in the target schema. Permission
-# arrays are concatenated then `unique`d so order is deterministic.
+# arrays are concatenated then `unique`d so order is deterministic. Kind
+# `permissions` is the {"permissions":{"allow","deny"}} shape of the retired
+# targets, which the cleanup unions to see what other sidecars still claim.
 union_target_schema() {
     local kind="$1"; shift
     case "$kind" in
@@ -411,7 +393,7 @@ union_target_schema() {
                 .mcpDenylist       = (((.mcpDenylist       // []) + ($f.mcpDenylist       // [])) | unique)
             )' "$@"
             ;;
-        cursor_cli)
+        permissions)
             jq -s -S 'reduce .[] as $f ({permissions:{allow:[],deny:[]}};
                 .permissions.allow = (((.permissions.allow // []) + ($f.permissions.allow // [])) | unique) |
                 .permissions.deny  = (((.permissions.deny  // []) + ($f.permissions.deny  // [])) | unique)
@@ -422,20 +404,12 @@ union_target_schema() {
 
 # Strip the permission keys from a JSON file so what's left is the
 # "passthrough" — everything the engineer has at the top level that we
-# don't manage (cli version, editor, ...).
+# don't manage (autoRun, ...).
 extract_passthrough() {
     local kind="$1" live="$2"
     case "$kind" in
         cursor_ide)
             jq -S 'del(.terminalAllowlist, .terminalDenylist, .mcpAllowlist, .mcpDenylist)' "$live"
-            ;;
-        cursor_cli)
-            # Only allow and deny are ours; ask, defaultMode, additionalDirectories
-            # and the rest stay in the passthrough and deep-merge back at render.
-            jq -S 'if (.permissions? | type) == "object"
-                   then del(.permissions.allow, .permissions.deny)
-                        | if (.permissions | length) == 0 then del(.permissions) else . end
-                   else del(.permissions) end' "$live"
             ;;
     esac
 }
@@ -528,10 +502,7 @@ render_one_target() {
     merged=$(mktemp)
     if [ "${#args[@]}" -eq 0 ]; then
         # No sidecars and no user-managed -- render an empty target-schema doc.
-        case "$kind" in
-            cursor_ide) printf '{}\n'                                      > "$merged" ;;
-            *)          printf '{"permissions":{"allow":[],"deny":[]}}\n'  > "$merged" ;;
-        esac
+        printf '{}\n' > "$merged"
     else
         union_target_schema "$kind" "${args[@]}" > "$merged"
     fi
@@ -644,10 +615,7 @@ promote_user_edits() {
     if [ -f "$user_file" ]; then
         cp "$user_file" "$user_in"
     else
-        case "$kind" in
-            cursor_ide) printf '{}\n'                                       > "$user_in" ;;
-            *)          printf '{"permissions":{"allow":[],"deny":[]}}\n'   > "$user_in" ;;
-        esac
+        printf '{}\n' > "$user_in"
     fi
 
     case "$kind" in
@@ -663,17 +631,6 @@ promote_user_edits() {
                 | with_entries(select(.value | length > 0))
             ' "$live" "$expected_no_user" "$user_in" > "$user_out"
             ;;
-        cursor_cli)
-            jq -s -S '
-                .[0] as $live | .[1] as $exp | .[2] as $u |
-                {
-                    permissions: {
-                        allow: ((($u.permissions.allow // []) + (($live.permissions.allow // []) - ($exp.permissions.allow // []))) | unique),
-                        deny:  ((($u.permissions.deny  // []) + (($live.permissions.deny  // []) - ($exp.permissions.deny  // []))) | unique)
-                    }
-                }
-            ' "$live" "$expected_no_user" "$user_in" > "$user_out"
-            ;;
     esac
     rm -f "$expected_no_user" "$user_in"
     if [ ! -s "$user_out" ] || ! jq -e 'type == "object"' "$user_out" >/dev/null 2>&1; then
@@ -687,9 +644,6 @@ promote_user_edits() {
     case "$kind" in
         cursor_ide)
             total=$(jq '[(.terminalAllowlist // []), (.terminalDenylist // []), (.mcpAllowlist // []), (.mcpDenylist // [])] | map(length) | add // 0' "$user_out")
-            ;;
-        cursor_cli)
-            total=$(jq '[(.permissions.allow // []), (.permissions.deny // [])] | map(length) | add // 0' "$user_out")
             ;;
     esac
 
@@ -820,7 +774,7 @@ has_any_sidecar() {
 # The meta must render for every target before any target is written, so a
 # meta one target rejects leaves the other targets as they were. It must also
 # render as Claude Code's managed settings (agents/org/render.sh), which stop
-# on a malformed mcp entry the Cursor forms would pass through as written.
+# on a malformed mcp entry the desktop form would pass through as written.
 validate_meta() {
     local kind
     if ! jq "$ALLOWLIST_JQ"'meta_check' "$ALLOWLISTS_SRC" >/dev/null; then
@@ -829,7 +783,7 @@ validate_meta() {
         ABORTED=1
         return 1
     fi
-    for kind in cursor_ide cursor_cli; do
+    for kind in cursor_ide; do
         if ! render_target_schema "$kind" "$ALLOWLISTS_SRC" >/dev/null; then
             printf 'error: rendering %s for %s failed; nothing was written.\n' \
                 "$(pretty_path "$ALLOWLISTS_SRC")" "$kind" >&2
@@ -872,7 +826,7 @@ validate_inputs() {
                 bad=1
             fi
         done < <({ [ -f "$live" ] && printf '%s\0' "$live"; list_consumed_sidecars "$stem" "$dir"; } || true)
-    done < <(all_targets; claude_cleanup_targets)
+    done < <(all_targets; retired_cleanup_targets)
     if [ "$bad" = "1" ]; then
         ABORTED=1
         return 1
@@ -1102,9 +1056,6 @@ status_one_target() {
         cursor_ide)
             entries=$(jq '[(.terminalAllowlist // []), (.terminalDenylist // []), (.mcpAllowlist // []), (.mcpDenylist // [])] | map(length) | add' "$live")
             ;;
-        cursor_cli)
-            entries=$(jq '[(.permissions.allow // []), (.permissions.deny // [])] | map(length) | add' "$live")
-            ;;
     esac
     if cmp -s "$proposed" "$live"; then
         marker="OK current"
@@ -1225,7 +1176,7 @@ maybe_remove_history_on_uninstall() {
         seen="$seen|$gdir|"
         hist=$(history_dir_of "$gdir")
         [ -d "$hist" ] && dirs+=("$gdir")
-    done < <(gemini_dirs; claude_dirs)
+    done < <(gemini_dirs; retired_dirs)
 
     [ "${#dirs[@]}" -gt 0 ] || return 0
 
@@ -1272,39 +1223,39 @@ maybe_remove_history_on_uninstall() {
 }
 
 # ---------------------------------------------------------------------------
-# Claude Code: clear what earlier versions wrote
+# Retired targets: clear what earlier versions wrote
 # ---------------------------------------------------------------------------
-# Earlier versions rendered the allowlist into each Claude config dir's
-# settings.json, through the same sidecars as the Cursor files. Claude Code
-# now gets those rules as org managed settings, so install and uninstall take
-# this $ORG's entries back out of every dir in claude_dirs that still has our
-# .settings.<org>-managed.json:
-#   - the sidecar is the baseline: an entry in it leaves settings.json unless
+# Earlier versions rendered the allowlist into files this one no longer
+# writes (retired_targets): each Claude config dir's settings.json, now org
+# managed settings, and ~/.cursor/cli-config.json, the legacy Cursor CLI.
+# Install and uninstall take this $ORG's entries back out of every retired
+# target that still has our .<stem>.<org>-managed.json:
+#   - the sidecar is the baseline: an entry in it leaves the file unless
 #     another org's sidecar or the user-managed one also holds it;
-#   - everything else in settings.json stays, in its order: the user's own
+#   - everything else in the file stays, in its order: the user's own
 #     entries (promoted or not), other orgs' entries, every other key;
-#   - the sidecar goes. Once no other org's settings sidecar is left, so do
-#     the user-managed and passthrough ones, which only fed the render, and a
-#     permission list (or permissions object) the cleanup emptied.
-# settings.json is backed up to .history/ before it changes. With no sidecar
-# of ours a dir is left alone, so a second run is a no-op.
+#   - the sidecar goes. Once no other org's sidecar for that file is left, so
+#     do the user-managed and passthrough ones, which only fed the render, and
+#     a permission list (or permissions object) the cleanup emptied.
+# The file is backed up to .history/ before it changes. With no sidecar of
+# ours a target is left alone, so a second run is a no-op.
 
-# Writes settings.json without this $ORG's entries to $2 and prints how many
-# entries that removes. $3 is 1 when no other org's settings sidecar is left.
-claude_strip() {
-    local dir="$1" out="$2" alone="$3"
+# Writes <stem>.json without this $ORG's entries to $3 and prints how many
+# entries that removes. $4 is 1 when no other org's sidecar for it is left.
+retired_strip() {
+    local stem="$1" dir="$2" out="$3" alone="$4"
     local live ours keep f n
-    live=$(target_path settings "$dir")
-    ours=$(org_sidecar settings "$dir")
+    live=$(target_path "$stem" "$dir")
+    ours=$(org_sidecar "$stem" "$dir")
     keep=$(mktemp)
     local claimed=()
     while IFS= read -r f; do
         [ -n "$f" ] && claimed+=("$f")
-    done < <(list_other_org_sidecars settings "$dir")
-    f=$(user_sidecar settings "$dir")
+    done < <(list_other_org_sidecars "$stem" "$dir")
+    f=$(user_sidecar "$stem" "$dir")
     [ -f "$f" ] && claimed+=("$f")
     if [ "${#claimed[@]}" -gt 0 ]; then
-        union_target_schema cursor_cli "${claimed[@]}" > "$keep" || { rm -f "$keep"; return 1; }
+        union_target_schema permissions "${claimed[@]}" > "$keep" || { rm -f "$keep"; return 1; }
     else
         printf '{"permissions":{"allow":[],"deny":[]}}\n' > "$keep"
     fi
@@ -1338,28 +1289,28 @@ claude_strip() {
     printf '%s\n' "$n"
 }
 
-# True when some other org's settings sidecar is still in $1.
-claude_dir_shared() {
-    [ -n "$(list_other_org_sidecars settings "$1")" ]
+# True when some other org's sidecar for <stem> is still in <dir>.
+retired_shared() {
+    [ -n "$(list_other_org_sidecars "$1" "$2")" ]
 }
 
-clear_claude_dir() {
-    local dir="$1"
+clear_retired() {
+    local stem="$1" dir="$2" why="$3"
     local live ours pretty label alone=1 n=0 new="" drop_file=0 f
-    live=$(target_path settings "$dir")
-    ours=$(org_sidecar settings "$dir")
+    live=$(target_path "$stem" "$dir")
+    ours=$(org_sidecar "$stem" "$dir")
     pretty=$(pretty_path "$live")
     label=$(side_label "$dir")
     [ -f "$ours" ] || return 0
-    claude_dir_shared "$dir" && alone=0
-    # With no settings.json, the user-managed sidecar is the only copy of the
+    retired_shared "$stem" "$dir" && alone=0
+    # With no live file, the user-managed sidecar is the only copy of the
     # user's own entries: keep it, and the passthrough with it.
     local keep_feed=0
     [ "$alone" = "1" ] && [ ! -f "$live" ] && keep_feed=1
 
     if [ -f "$live" ]; then
         new=$(mktemp)
-        if ! n=$(claude_strip "$dir" "$new" "$alone"); then
+        if ! n=$(retired_strip "$stem" "$dir" "$new" "$alone"); then
             printf 'error: could not compute %s without %s entries; left untouched.\n' "$pretty" "$ORG" >&2
             rm -f "$new"
             return 1
@@ -1371,11 +1322,11 @@ clear_claude_dir() {
         if [ "$drop_file" = "1" ]; then
             printf '%-50s - would remove (only held %s entries)%s\n' "$pretty" "$ORG" "$label"
         elif [ "$n" -gt 0 ]; then
-            printf '%-50s - would remove %s %s entries (now in managed settings)%s\n' "$pretty" "$n" "$ORG" "$label"
+            printf '%-50s - would remove %s %s entries (%s)%s\n' "$pretty" "$n" "$ORG" "$why" "$label"
         fi
         printf '%-50s - would remove sidecar %s%s\n' "$pretty" "$(pretty_path "$ours")" "$label"
         if [ "$alone" = "1" ] && [ "$keep_feed" = "0" ]; then
-            claude_feed_sidecars "$dir" | while IFS= read -r f; do
+            retired_feed_sidecars "$stem" "$dir" | while IFS= read -r f; do
                 printf '%-50s - would remove sidecar %s%s\n' "$pretty" "$(pretty_path "$f")" "$label"
             done
         fi
@@ -1386,19 +1337,19 @@ clear_claude_dir() {
     # The live file changes before the sidecar goes, so a failed write
     # leaves the baseline for the next run.
     if [ "$drop_file" = "1" ]; then
-        if ! rotate_history settings "$dir" || ! rm -f -- "$live"; then
+        if ! rotate_history "$stem" "$dir" || ! rm -f -- "$live"; then
             printf 'error: could not remove %s; sidecar kept, rerun install.\n' "$pretty" >&2
             rm -f "$new"
             return 1
         fi
         printf '%-50s - removed (only held %s entries)%s\n' "$pretty" "$ORG" "$label"
     elif [ "$n" -gt 0 ]; then
-        if ! rotate_history settings "$dir" || ! atomic_write "$live" "$new"; then
+        if ! rotate_history "$stem" "$dir" || ! atomic_write "$live" "$new"; then
             printf 'error: could not write %s; sidecar kept, rerun install.\n' "$pretty" >&2
             rm -f "$new"
             return 1
         fi
-        printf '%-50s - removed %s %s entries (now in managed settings)%s\n' "$pretty" "$n" "$ORG" "$label"
+        printf '%-50s - removed %s %s entries (%s)%s\n' "$pretty" "$n" "$ORG" "$why" "$label"
     fi
     rm -f "$new"
 
@@ -1406,49 +1357,49 @@ clear_claude_dir() {
     printf '%-50s - removed sidecar %s%s\n' "$pretty" "$(pretty_path "$ours")" "$label"
     if [ "$keep_feed" = "1" ]; then
         while IFS= read -r f; do
-            printf '%-50s = kept %s (no settings.json: the only copy of your own entries)%s\n' \
-                "$pretty" "$(pretty_path "$f")" "$label"
-        done < <(claude_feed_sidecars "$dir")
+            printf '%-50s = kept %s (no %s.json: the only copy of your own entries)%s\n' \
+                "$pretty" "$(pretty_path "$f")" "$stem" "$label"
+        done < <(retired_feed_sidecars "$stem" "$dir")
     elif [ "$alone" = "1" ]; then
         while IFS= read -r f; do
             rm -f -- "$f" || return 1
             printf '%-50s - removed sidecar %s%s\n' "$pretty" "$(pretty_path "$f")" "$label"
-        done < <(claude_feed_sidecars "$dir")
+        done < <(retired_feed_sidecars "$stem" "$dir")
     fi
 }
 
-# The user-managed and passthrough sidecars present in $1: they only fed the
-# render, so they go with ours once no other org's sidecar is left.
-claude_feed_sidecars() {
+# The user-managed and passthrough sidecars for <stem> present in <dir>: they
+# only fed the render, so they go with ours once no other org's sidecar is left.
+retired_feed_sidecars() {
     local f
-    for f in "$(user_sidecar settings "$1")" "$(passthrough_path settings "$1")"; do
+    for f in "$(user_sidecar "$1" "$2")" "$(passthrough_path "$1" "$2")"; do
         if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\n' "$f"; fi
     done
     return 0
 }
 
-status_claude_dir() {
-    local dir="$1" ours
-    ours=$(org_sidecar settings "$dir")
+status_retired() {
+    local stem="$1" dir="$2" ours
+    ours=$(org_sidecar "$stem" "$dir")
     [ -f "$ours" ] || return 0
     printf '%-50s ~ still holds %s entries; make install removes them%s\n' \
-        "$(pretty_path "$(target_path settings "$dir")")" "$ORG" "$(side_label "$dir")"
+        "$(pretty_path "$(target_path "$stem" "$dir")")" "$ORG" "$(side_label "$dir")"
 }
 
-diff_claude_dir() {
-    local dir="$1" live ours pretty new n f alone=1
-    live=$(target_path settings "$dir")
-    ours=$(org_sidecar settings "$dir")
+diff_retired() {
+    local stem="$1" dir="$2" live ours pretty new n f alone=1
+    live=$(target_path "$stem" "$dir")
+    ours=$(org_sidecar "$stem" "$dir")
     pretty=$(pretty_path "$live")
     [ -f "$ours" ] || return 0
-    claude_dir_shared "$dir" && alone=0
+    retired_shared "$stem" "$dir" && alone=0
     if [ ! -f "$live" ]; then
         printf '%s ~ no file; %s sidecar to remove:%s\n' "$pretty" "$ORG" "$(side_label "$dir")"
         printf '  %s\n' "$(pretty_path "$ours")"
         return 0
     fi
     new=$(mktemp)
-    if ! n=$(claude_strip "$dir" "$new" "$alone"); then
+    if ! n=$(retired_strip "$stem" "$dir" "$new" "$alone"); then
         printf '%s ! cannot compute the %s cleanup (does it parse?); install will stop here%s\n' \
             "$pretty" "$ORG" "$(side_label "$dir")"
     elif [ "$n" -gt 0 ]; then
@@ -1458,7 +1409,7 @@ diff_claude_dir() {
         printf '%s ~ no %s entries left; sidecars to remove:%s\n' "$pretty" "$ORG" "$(side_label "$dir")"
         printf '  %s\n' "$(pretty_path "$ours")"
         if [ "$alone" = "1" ]; then
-            claude_feed_sidecars "$dir" | while IFS= read -r f; do printf '  %s\n' "$(pretty_path "$f")"; done
+            retired_feed_sidecars "$stem" "$dir" | while IFS= read -r f; do printf '  %s\n' "$(pretty_path "$f")"; done
         fi
     fi
     rm -f "$new"
@@ -1723,14 +1674,14 @@ collect_foreign_notes() {
         seen="$seen|$dir|"
         note_foreign_history_files "$dir"
     done < <(all_targets)
-    # The Claude config dirs hold the cleanup's settings.json backups.
+    # The retired targets' dirs hold the cleanup's backups.
     while IFS= read -r dir; do
         case "$seen" in
             *"|$dir|"*) continue ;;
         esac
         seen="$seen|$dir|"
         note_foreign_history_files "$dir"
-    done < <(claude_dirs)
+    done < <(retired_dirs)
 }
 
 # ---------------------------------------------------------------------------
@@ -1743,7 +1694,7 @@ cmd_install() {
     init_win_dests
     acquire_lock
     print_header "install-allowlists"
-    local stem dir kind gdir cdir
+    local stem dir kind gdir why
     validate_inputs || exit 1
     validate_meta || exit 1
     while IFS='|' read -r stem dir kind; do
@@ -1751,10 +1702,10 @@ cmd_install() {
         [ "$ABORTED" = "1" ] && break
     done < <(all_targets)
     if [ "$ABORTED" != "1" ]; then
-        while IFS= read -r cdir; do
-            clear_claude_dir "$cdir" || ABORTED=1
+        while IFS='|' read -r stem dir why; do
+            clear_retired "$stem" "$dir" "$why" || ABORTED=1
             [ "$ABORTED" = "1" ] && break
-        done < <(claude_dirs)
+        done < <(retired_targets)
     fi
     if [ "$ABORTED" != "1" ]; then
         while IFS= read -r gdir; do
@@ -1773,14 +1724,14 @@ cmd_uninstall() {
     init_win_dests
     acquire_lock
     print_header "uninstall-allowlists"
-    local stem dir kind gdir cdir
+    local stem dir kind gdir why
     validate_inputs || exit 1
     while IFS='|' read -r stem dir kind; do
         remove_one_target "$stem" "$dir" "$kind"
     done < <(all_targets)
-    while IFS= read -r cdir; do
-        clear_claude_dir "$cdir" || ABORTED=1
-    done < <(claude_dirs)
+    while IFS='|' read -r stem dir why; do
+        clear_retired "$stem" "$dir" "$why" || ABORTED=1
+    done < <(retired_targets)
     while IFS= read -r gdir; do
         remove_gemini_target "$gdir"
     done < <(gemini_dirs)
@@ -1796,7 +1747,7 @@ cmd_dry_run() {
     init_win_dests
     acquire_lock
     print_header "dry-run-allowlists"
-    local stem dir kind gdir cdir
+    local stem dir kind gdir why
     validate_inputs || exit 1
     validate_meta || exit 1
     while IFS='|' read -r stem dir kind; do
@@ -1804,10 +1755,10 @@ cmd_dry_run() {
         [ "$ABORTED" = "1" ] && break
     done < <(all_targets)
     if [ "$ABORTED" != "1" ]; then
-        while IFS= read -r cdir; do
-            clear_claude_dir "$cdir" || ABORTED=1
+        while IFS='|' read -r stem dir why; do
+            clear_retired "$stem" "$dir" "$why" || ABORTED=1
             [ "$ABORTED" = "1" ] && break
-        done < <(claude_dirs)
+        done < <(retired_targets)
     fi
     if [ "$ABORTED" != "1" ]; then
         while IFS= read -r gdir; do
@@ -1825,13 +1776,13 @@ cmd_status() {
     init_win_home
     init_win_dests
     print_header "status-allowlists"
-    local stem dir kind gdir cdir
+    local stem dir kind gdir why
     while IFS='|' read -r stem dir kind; do
         status_one_target "$stem" "$dir" "$kind"
     done < <(all_targets)
-    while IFS= read -r cdir; do
-        status_claude_dir "$cdir"
-    done < <(claude_dirs)
+    while IFS='|' read -r stem dir why; do
+        status_retired "$stem" "$dir"
+    done < <(retired_targets)
     while IFS= read -r gdir; do
         status_gemini_target "$gdir"
     done < <(gemini_dirs)
@@ -1845,13 +1796,13 @@ cmd_diff() {
     init_win_home
     init_win_dests
     print_header "diff-allowlists"
-    local stem dir kind gdir cdir
+    local stem dir kind gdir why
     while IFS='|' read -r stem dir kind; do
         diff_one_target "$stem" "$dir" "$kind"
     done < <(all_targets)
-    while IFS= read -r cdir; do
-        diff_claude_dir "$cdir"
-    done < <(claude_dirs)
+    while IFS='|' read -r stem dir why; do
+        diff_retired "$stem" "$dir"
+    done < <(retired_targets)
     while IFS= read -r gdir; do
         diff_gemini_target "$gdir"
     done < <(gemini_dirs)
@@ -1876,7 +1827,7 @@ cmd_restore() {
     local restrict_stem="" do_json=1 do_gemini=1
     if [ -n "$RESTORE_FILE" ]; then
         case "$RESTORE_FILE" in
-            permissions.json|cli-config.json)
+            permissions.json)
                 restrict_stem="${RESTORE_FILE%.json}"
                 do_gemini=0
                 ;;
@@ -1884,7 +1835,7 @@ cmd_restore() {
                 do_json=0
                 ;;
             *)
-                printf 'error: RESTORE_FILE must be one of permissions.json, cli-config.json, %s-managed.toml\n' "$ORG" >&2
+                printf 'error: RESTORE_FILE must be one of permissions.json, %s-managed.toml\n' "$ORG" >&2
                 exit 2
                 ;;
         esac
@@ -1926,7 +1877,7 @@ cmd_clean() {
         esac
         seen="$seen|$gdir|"
         clean_one_dir "$gdir"
-    done < <(gemini_dirs; claude_dirs)
+    done < <(gemini_dirs; retired_dirs)
 }
 
 # ---------------------------------------------------------------------------
@@ -1946,7 +1897,7 @@ Optional env: CURSOR_DATA_HOME, CLAUDE_CONFIG_DIRS, GEMINI_DATA_HOME, MAKEFILE_L
               WIN_CURSOR_DATA_HOME, WIN_CLAUDE_DATA_HOME, WIN_GEMINI_DATA_HOME
               (derived from WIN_HOME)
               RESTORE_N (for restore), RESTORE_FILE (for restore, optional:
-              permissions.json | cli-config.json | <org>-managed.toml)
+              permissions.json | <org>-managed.toml)
               REMOVE_HISTORY (for uninstall: yes/no to skip the prompt)
 EOF
 }
