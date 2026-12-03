@@ -1,19 +1,15 @@
 ---
 name: personal-review-guide
-description: >
+description: >-
   Write the review guide for an agent-made change so a human understands it
   in about 2 minutes on a phone: tag each area [study], [check], [skim] or
-  [skip], set the PR's tier (the highest tag), blast radius and review time,
-  read the code at the base commit and at head, show the before and after
-  (a table, a Mermaid pair where structure changed, or the repo's own review
-  surface), and write the PR description for a reader who hasn't seen the
-  session or the plan, collapsible by tier. Three modes: plan (the
-  shape of the change, previewed when cheap), walkthrough (the draft
-  description before opening the draft PR), pr (publish or refresh the
-  description). Triggers: "walk me through it", "explain the change",
-  "review guide", "write the PR description", "before and after", "what
-  should I review", before opening a PR, and when a plan changes a
-  contract, a flow, a schema or a review surface.
+  [skip], set the PR's tier, show the before and after, and write the PR
+  description for a reader who hasn't seen the session. Modes: plan,
+  walkthrough (before opening the draft PR), pr (publish or refresh).
+  Triggers: "walk me through it", "explain the change", "review guide",
+  "write the PR description", "before and after", "what should I review",
+  before opening a PR, and when a plan changes a contract, a flow, a schema
+  or a review surface.
 ---
 
 # personal-review-guide

@@ -1,21 +1,15 @@
 ---
 name: personal-ship-pr
 description: >-
-  Take a finished change from draft PR to merge-ready without babysitting:
-  open it as a draft with the review guide as soon as the work is done,
-  run the harness's /code-review at the level the PR's tier and risk tags
-  set (or say why it's skipped), fix CI, remove the runner's handoff files,
-  mark it ready, work Copilot's review in rounds until every comment has an
-  outcome, waiting on CI and reviews itself, then stop, notify, and report
-  the tally for the Owner to merge. A trivial prose change takes the fast
-  lane: no review wait, merge-ready at once ("ship it fast" asks for it).
-  Never merges. Triggers: "open a PR",
-  "PR this", "ship it", "punch it chewie", "make it so" (as the whole
-  message, not "make it so that ..."), "get this ready to merge", the work
-  on a task branch is done, a PR was just opened (the
-  plugin's hook says so), and a personal-plan-orchestrate run completes.
-  "Fix the conflict" or "resolve conflicts" on an open PR enters at
-  "Keeping up with the base", not step 1.
+  Take a finished change from draft PR to merge-ready with the review guide,
+  /code-review, CI and Copilot rounds, then stop for the Owner to merge
+  (never merges). A trivial prose change takes the fast lane ("ship it fast"
+  asks for it). Triggers: "open a PR", "PR this", "ship it", "punch it
+  chewie", "make it so" (as the whole message, not "make it so that ..."),
+  "get this ready to merge", the work on a task branch is done, a PR was
+  just opened (the plugin's hook says so), and a personal-plan-orchestrate
+  run completes. "Fix the conflict" or "resolve conflicts" on an open PR
+  enters at "Keeping up with the base", not step 1.
 ---
 
 # personal-ship-pr
