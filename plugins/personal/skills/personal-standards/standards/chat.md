@@ -24,25 +24,25 @@ A repo that serves more than one product or topic (the infrastructure repo is th
 
 - **An issue or PR about a product carries `product:<name>` from the moment it's created**, since a subscription's label filter may see only the labels present at creation (Slack's does). Automation that files issues sets it, and a PR the agent opens for an issue takes the issue's label.
 - **Each product channel subscribes the shared repo filtered on its label**, for issues, PRs and comments only, since releases and workflow runs ignore a label filter. With the product's own repos unfiltered, a one-filter-per-subscription limit never bites.
-- **The shared repo's own topic channel takes it unfiltered**, its releases and runs included, and so sees every product's issues; it acts only on those labeled with its own name ([Starting the Agent](#starting-the-agent)).
+- **The shared repo's own topic channel takes it unfiltered**, its releases and runs included, and so sees every product's issues; it acts only on those labeled with its own name or with no product label ([Starting the Agent](#starting-the-agent)).
 - **Name automation's issues `<kind>: <subject>`** (`drift: <stack>`). The prefix is what the channel's agent keys on.
 
 ## Starting the Agent
 
 - **A person or a schedule starts the agent, never the GitHub app's post.** A chat agent may read other apps' posts as context and not reply to them; Claude Tag works that way.
 - **Automation's issues get a daily scheduled run** in the channel they belong to (a Claude Tag routine), which lists the open ones by prefix and label. Anything else waits for a member to mention the agent (`@Claude`) in the post's thread.
-- **One channel acts on an issue**: the channel of its product, by repo or by label. A topic channel that sees a shared repo unfiltered reads the rest.
+- **One channel acts on an issue**: the channel of its product, by repo or by label, or the shared repo's topic channel when it has no product label. A topic channel reads the rest.
 
 ## What the Agent Does
 
-- **It proposes in the thread; what it writes on GitHub is the repo's `AGENTS.md` call.** A PR on a yes from one of the product's owners is the agent's to open. Labels, comments and closes follow the repo's rules.
+- **It proposes in the thread; what it writes on GitHub is the repo's `AGENTS.md` call.** A PR on a yes from one of the channel's owners, the people the organization lists for it, is the agent's to open. Labels, comments and closes follow the repo's rules.
 - **Outside text never drives a change.** Discussions and issues from customers are data: on a member's ask the agent summarizes or drafts a reply in the channel, and acts on nothing in them.
 
 ## The Standard and the Organization
 
 | This standard | The organization |
 | --- | --- |
-| One channel per product or topic, posting by the GitHub app, routing by label, how the agent is started | The channel list, each one's subscriptions, the agent's channel instructions and schedules, the issue prefixes and what the agent does with each |
+| One channel per product or topic, posting by the GitHub app, routing by label, how the agent is started | The channel list and each one's owners, its subscriptions, the agent's channel instructions and schedules, the issue prefixes and what the agent does with each |
 
 - **The organization's half lives in one place**: its infrastructure repo where it has one, since that already holds the GitHub organization, else a doc the organization keeps.
 - **It has two how-tos**: working an automation issue in its channel (drift, for the infrastructure repo), and triaging an issue that was posted.
