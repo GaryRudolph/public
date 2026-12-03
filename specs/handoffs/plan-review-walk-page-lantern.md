@@ -66,10 +66,29 @@ mid-session; it points at the card.
   mid-walk). The walk file there is resume state only; the record that
   lasts is the outcomes comment on the tracking issue (and the next review's
   fix review reads it from there).
-- Each item opens with a position header: `3 of 26 · r9.f17 · decision ·
-  medium`. Then the two paragraphs, then before/after when it helps the
-  call, in chat forms only (review.md "Before and after": a table or a
-  fenced before/after pair; an image pair as a link), then the dialog.
+- Each item is one concise chat message in a fixed layout that mirrors the
+  mock's card, then the dialog:
+
+  ```markdown
+  **1 of 5 · r2.f1 · fix · high** Cursor hook rewrite drops `cd X &&`
+  `agents/cursor/hooks/enforce-denylist.sh:136-185`
+
+  **Problem.** One short paragraph: what's wrong, who hits it, how bad.
+
+  **Options.** One short paragraph: the recommendation, each real
+  alternative and its cost, why the recommendation wins.
+
+  **Before / after** (only when it helps the call)
+  | Command | Before | After |
+  | --- | --- | --- |
+  | `cd build && rm -rf *` | `rm -rf *` | unchanged |
+  ```
+
+  Then the `AskUserQuestion` dialog with the same options, recommended
+  first. An "At head" line goes under the location when the code changed
+  since the review. Before/after uses chat forms only (review.md "Before and
+  after": a table or a fenced before/after pair; an image pair as a link).
+  The `Status:` line in the walk file carries the same `n of N`.
 - The dialog gains `Later` as the plain word for skip: recorded `skipped`,
   walked again in the second pass, as today.
 - Attachments: the Owner can drop screenshots or files on any item; record
