@@ -86,7 +86,8 @@ commit and push), a timer, or a pasted Kickoff prompt.
 The parent always runs at `[deep]`: `/model opus` at `/effort high` on
 Claude Code, `claude-opus-5-5[effort=high]` on Cursor. Its review of
 cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
-for `[xdeep]` waves, which go to xhigh subagents and get an xhigh reviewer.
+for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
+reviewer.
 Want a cheaper supervisor on a mechanical plan? Use
 `personal-plan-model-tiers` and drive the swaps yourself.
 
@@ -150,26 +151,27 @@ The scripts are harness-neutral Python 3:
 
 | Tier | Claude Code worker | Claude Code reviewer |
 |---|---|---|
-| `[xdeep]` | `<P>:plan-worker`, Opus xhigh | `<P>:plan-reviewer`, Opus xhigh |
+| `[xdeep]` | `<P>:plan-worker`, Fable xhigh | `<P>:plan-reviewer`, Opus xhigh |
 | `[deep]` | `<P>:plan-worker`, Opus high | `<P>:plan-reviewer`, Opus high |
 | `[exec]` | `<P>:plan-worker`, Sonnet high | `<P>:plan-reviewer`, Opus high |
 | `[fast]` | `<P>:plan-worker`, Haiku medium | `<P>:plan-reviewer`, Sonnet high |
 | Check-only fix-up, any wave tier | `<P>:plan-worker`, Haiku medium (the `[fast]` row) | `<P>:plan-reviewer`, Sonnet high |
-| Fable step-up (gates 6 and 7) | `<P>:plan-worker`, Fable xhigh | `<P>:plan-reviewer`, Opus xhigh |
 
 The reviewer column is the standard's review routing (plan-execution.md
 "Model picker", the review bullet): Opus over `[exec]` and `[deep]` work,
-Opus xhigh over `[xdeep]`, Sonnet over a `[fast]` wave or a check-only
+Opus xhigh over `[xdeep]` (a different model from its Fable author), Sonnet over a `[fast]` wave or a check-only
 fix-up (one whose only failure was `check_wave.py`: a reword, a missing
 commit, a stray path), whose worker also runs on the `[fast]` row and whose
 labels say `[fast]`. `plan-segment.js` holds both tables (`ROUTE`,
 `REVIEWER`) and `orchestrate_check.py` compares them with this one.
 
-The workflow sets these itself. `[exec]` never runs past high: a stalled
-`[exec]` group re-tags to `[deep]`. `max` runs an `[xdeep]` or Fable worker
-at max, only on a task type with a measured gain, and needs a gate-7
-approval in every mode; on any other tier it is gate 0. No ultracode in orchestrate: an audit-shaped
-`[xdeep]` wave that needs its fan-out runs on the passive driver. Cursor's
+The workflow sets these itself. A stalled group moves up a tier, to the
+next model, never to more effort on the same one. The unattended retry
+goes up into `[exec]` or `[deep]` only; `[xdeep]` is a step-up the Owner
+approves at gates 6 and 7, and a stalled `[xdeep]` group goes to the Owner. No tier
+runs at `max`; a launch that asks for it is gate 0. No ultracode in
+orchestrate: an audit-shaped `[xdeep]` wave that needs its fan-out runs on
+the passive driver. Cursor's
 slugs are in `adapters/cursor.md`. If the standard's model picker and this table
 disagree, the picker wins and the kit's consistency check fails.
 
@@ -298,8 +300,8 @@ only decides which ones stop. Gate names are `gate-<N>` in its output and
 | 2 / 3 | A `[deep]` or `[xdeep]` unit right after an `[exec]` / `[fast]` one | Stops | Checkpoint |
 | 4 | A unit in another milestone | Stops | Checkpoint; on a project with `specs/`, write the milestone handoff first (core.md) |
 | 5 | The canary: a launch runs only its first group, when its unit has more than one, until a group of the plan has a PASS in the Review log (per plan, on a workstation) and on a cloud or self-hosted session's first launch (per session on a runner, whose session is a new container) | Stops | Checkpoint once that group passes `check_wave.py` and its review, fix-ups included; the rest of the wave then launches |
-| 6 | A step-up to a stronger model or effort | Stops | Checkpoint for the in-run retry into `[exec]` or `[deep]`; stops for `[xdeep]` or Fable |
-| 7 | The first unit of an `[xdeep]` wave, and every fix-up of one | Stops | Checkpoint on a wave the Cost table planned (decision 2); stops for unplanned `[xdeep]` work (a fix-up, a re-plan row, a step-up), drafts and `max` |
+| 6 | A step-up to a higher tier | Stops | Checkpoint for the in-run retry into `[exec]` or `[deep]`; stops for `[xdeep]` |
+| 7 | The first unit of an `[xdeep]` wave, and every fix-up of one | Stops | Checkpoint on a wave the Cost table planned (decision 2); stops for unplanned `[xdeep]` work (a fix-up, a re-plan row, a step-up) and drafts |
 | guard | Projected spend passes the guard | Stops | Stops |
 | any | Status reads `BLOCKED at gate N` | Stops | Stops |
 
@@ -432,7 +434,7 @@ record the kickoff answer), and nothing accepts an approval for them. A
 `needs_info` group also carries `answer: {question, answer}`, the answer
 being the same words. A gate answer counts only in the turn the Owner's message
 starts or joins; never reuse it in a later turn. Gated, an answer at gate 1
-may also be a step-up (gate 6, plus gate 7 into `[xdeep]` or Fable), a
+may also be a step-up (gate 6, plus gate 7 into `[xdeep]`), a
 re-plan (new waves take the next unused numbers, with their markers after
 the last marker in the file, since gate 0 checks the numbering in file
 order, and get Cost table rows with expected `—`), or a waiver.

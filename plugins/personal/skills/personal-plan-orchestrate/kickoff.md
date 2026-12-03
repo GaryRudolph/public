@@ -129,7 +129,7 @@ records `runner=none` and proposes gated.
    gets no mode line yet (see "The Kickoff prompt").
 5. **Write the Cost table** below the Kickoff block (standard §"Cost
    table"), labeled for the harness. Each wave row includes its review
-   subagent: about 0.6× a medium step at Opus high, about 2× that at xhigh
+   subagent: about 0.6× a medium step at Opus high, about 2× that at Opus xhigh
    after an `[xdeep]` wave. The `orchestrator` row counts the parent: the
    kickoff, each wave's checks and bookkeeping (about $0.1 a wave for the
    handoff refresh, commit and push), and the gate waits the proposed mode
@@ -191,7 +191,7 @@ The short handoff summary follows the `Reply` line. On a runner:
         CONCERNS gets an automatic fix-up, up to 2 per group. I stop to ask for information,
         at a plan error, a scope breach, a worker's disclosed breach, a failure after one
         retry (at once on the [xdeep] wave), a group's third failed check or review,
-        unplanned [xdeep] or Fable work, or projected spend past 3x expected or $50,
+        unplanned [xdeep] work, or projected spend past 3x expected or $50,
         whichever is higher (~$78).
       gated: every gate stops, and so does every failed check or repeat CONCERNS.
     Either way, after every wave I commit and push the plan and its handoff

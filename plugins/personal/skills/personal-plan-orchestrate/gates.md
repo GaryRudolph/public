@@ -39,7 +39,7 @@ from plan** in the handoff and the Completion summary.
 result, or a review that died, reruns once on the same tier (a dead review
 reruns only the review). `failed` or `low_quality` reruns once a tier up,
 into `[exec]` or `[deep]` only, logged as a gate-6 checkpoint. Never on an
-`[xdeep]` or Fable unit, never on a step-up the Owner approved, never for
+`[xdeep]` unit, never on a step-up the Owner approved, never for
 `needs_info`. The retry keeps its wave's number and token row. A second
 failure is gate 1. On Claude Code the workflow does this; elsewhere the
 parent does.

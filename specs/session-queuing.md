@@ -65,7 +65,7 @@ A dependent card still has to know when it may start, and it can't know its prer
 
 | Tier | `model` | Effort the picker wants | Gap on a card |
 |---|---|---|---|
-| `[xdeep]` | `claude-opus-5-5` | xhigh, plus `ultracode` as the prompt's first word when audit-shaped | Effort can't be set |
+| `[xdeep]` | `claude-fable-5-2` (`claude-opus-5-5` when audit-shaped) | xhigh, plus `ultracode` as the prompt's first word when audit-shaped | Effort can't be set (Fable defaults to medium) |
 | `[deep]` | `claude-opus-5-5` | high | Opus defaults to medium |
 | `[exec]` | `claude-sonnet-5-5` | high | Sonnet defaults to medium |
 | `[fast]` | `claude-haiku-5-5` | medium | none (Haiku defaults to medium) |

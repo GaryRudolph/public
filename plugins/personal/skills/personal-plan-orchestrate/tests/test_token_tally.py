@@ -144,7 +144,7 @@ def one_model_forced_on_every_workflow_agent_is_misrouted_on_each_other_tier():
     run = [("Wave 1 of 3 [xdeep] repo-a m1 s1", "wave-1 repo-a-m1-s1"), ("Review Wave 1 of 3 [xdeep] repo-a m1 s1", "review-wave-1 repo-a-m1-s1"),
            ("Wave 2 of 3 [exec] repo-b m2 s1", "wave-2 repo-b-m2-s1"), ("Review Wave 2 of 3 [exec] repo-b m2 s1", "review-wave-2 repo-b-m2-s1"),
            ("Wave 3 of 3 [fast] repo-c m3 s1", "wave-3 repo-c-m3-s1"), ("Review Wave 3 of 3 [fast] repo-c m3 s1", "review-wave-3 repo-c-m3-s1")]
-    wrong = {S: {0, 1, 3, 4}, O: {2, 4, 5}, "claude-haiku-5-5": {0, 1, 2, 3, 5}}
+    wrong = {S: {0, 1, 3, 4}, O: {0, 2, 4, 5}, "claude-haiku-5-5": {0, 1, 2, 3, 5}}
     for forced, flagged in wrong.items():
         at = tmp / f"forced-{forced}"
         for i, (label, _) in enumerate(run):
