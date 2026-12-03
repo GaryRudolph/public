@@ -382,22 +382,25 @@ status line on its own line, after a blank line: the state's emoji, the
 state in bold, then the detail. Where the harness can rename the session
 (Claude Code's `set_session_title` on its own session, from
 `get_session`), the title starts with the same emoji, updated whenever the
-state changes, so the line and the session list match. Only a question
-or a block needs the Owner.
+state changes, so the line and the session list match. In plan mode,
+leave the title as it is: plan mode prompts before any tool that isn't
+read-only, whatever the allowlist says. Retitle on the first turn after
+plan mode ends (the plan-mode reminder is gone, or `ExitPlanMode` was
+approved). Only a question or a block needs the Owner.
 
 Write the line when the state changes, and at the end of a turn that
 answers the Owner. A wake that changes nothing (an event for an older
 commit, your own reply echoing back) gets one short sentence and no
 status line, so the line keeps standing out.
 
-Where the session can be renamed, the title and the line change
-together: every status line comes with a retitle to the same emoji in the
+Where the session can be renamed, outside plan mode, the title and the
+line change together: every status line comes with a retitle to the same emoji in the
 same turn, never the line alone (a session that writes ⏳ while its title
 still says ❓ tells the Owner it needs them when it doesn't).
 
 A turn that starts work (the Owner's answer to a ❓ or 🛑, a follow-up
 ask, a PR event that needs a fix, a resumed step) in a session titled
-anything but 🔄 retitles it 🔄 first, before any other work (the
+anything but 🔄 retitles it 🔄 first (outside plan mode), before any other work (the
 `get_session` that finds its own id may come first), and
 replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
