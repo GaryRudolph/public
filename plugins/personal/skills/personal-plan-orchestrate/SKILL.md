@@ -143,9 +143,14 @@ The scripts are harness-neutral Python 3:
 - `plan_state.py <plan>`: the next dispatch unit and every gate in front of
   it, split into `stops` and `checkpoints` by the recorded mode, plus the
   mode record, the cost guard and `errors` (gate 0). It reads only the plan.
+  `plan_state.py next <plan>` adds `action`: what comes next, the snapshot
+  command and the launch arguments built from facts, and the question's
+  options at a stop.
 - `check_wave.py snapshot <dir>...` before a launch and `check_wave.py check`
   after it: commit shape, trailers, step coverage, scope.
 - `token_tally.py` (Claude Code): token lines from the session's transcripts.
+- `wave_end.py`: after a unit returns, runs the check and the tally and does
+  the bookkeeping in one call ("When a unit completes").
 
 ## Tiers and models
 
@@ -316,16 +321,22 @@ unit is a fix-up, a check fails, or a worker discloses a breach.
 1. **Save first:** the plan and its handoff are committed together and
    pushed (in a plain folder, refreshed in `.scratch/`). On Claude Code the
    hook denies a launch otherwise.
-2. **Run `python3 $K/plan_state.py <plan>`.**
-   - `errors` is gate 0: save and ask.
-   - `next` is null: final completion.
-   - `stops` holds a gate the human message that started (or joined) this
-     turn doesn't answer: write `BLOCKED at gate <N>` in Status, save, ask
-     one question, end the turn. `checkpoints` ask nothing.
-3. **Snapshot:** `python3 $K/check_wave.py snapshot <each working directory>
-   > <the unit's snapshot path>` ("Files a run keeps"). Keep the snapshot
-   from before each wave until its groups' streaks end: a fix-up's check
-   uses it as `--baseline`.
+2. **Run `python3 $K/plan_state.py next <plan> [--workdir <dir>]...`**, with
+   `--canary-done` after this session's first launch and a `--trailer` per
+   trailer. Its `state` is `plan_state.py <plan>`'s output; `action.do` says
+   where this goes. After `wave_end.py` its `next` is this same result.
+   - `fix_plan`: `errors` is gate 0: save and ask.
+   - `complete`: `next` is null: final completion.
+   - `ask`: `stops` holds a gate the human message that started (or joined)
+     this turn doesn't answer: write `action.ask.status` in Status, save, ask
+     one question with `action.ask.options`, end the turn. `checkpoints` ask
+     nothing. When the message does answer the stops, go on as `launch`,
+     with `action.launch.approved_if_answered` ("After an answer").
+   - `launch`: go on.
+3. **Snapshot:** run `action.snapshot.command`, which writes the unit's
+   snapshot ("Files a run keeps"). Keep the snapshot from before each wave
+   until its groups' streaks end: a fix-up's check uses it as `--baseline`,
+   and `action.snapshot.baseline` names it.
    **Access:** before a group whose steps need the network, `gh` or another
    service, check that access once from the parent with a read-only call
    (`gh api repos/<owner>/<repo> --jq .full_name`, `git ls-remote <url>`).
@@ -340,7 +351,12 @@ unit is a fix-up, a check fails, or a worker discloses a breach.
    HEAD SHA now as `from`. Pass the unit's carry-forward too (`contract.md`
    item 9): the decisions so far and the environment notes, from the
    handoff. A group's id is `<workdir basename> <steps>`
-   (`repo-b m1 s4-s5`). On a fix-up (`next.kind: "fixup"`), the groups are
+   (`repo-b m1 s4-s5`). `action.launch` has these built from facts:
+   `workdirs` (branch and HEAD), `step_specs` (each step's heading and text
+   verbatim), the handoff's `decisions` and `environment`, and `args.groups`
+   already assembled when there is one working directory and one group. You
+   add `args.state` (the top-level `state`), each group's acceptance criteria
+   and standards, the split across directories, and the approval. On a fix-up (`next.kind: "fixup"`), the groups are
    the ones `next.groups` names, with their steps, and `from` is the
    `<from>` of each group's latest Review log line. While the canary is due
    (on a workstation, until a group of the plan has a PASS; on a runner,
@@ -355,70 +371,67 @@ unit is a fix-up, a check fails, or a worker discloses a breach.
 
 ### When a unit completes
 
-1. **Check:** `python3 $K/check_wave.py check --snapshot <this unit's
-   snapshot> ...` (the harness's steps give the rest); for a fix-up add
-   `--baseline <the snapshot from before the wave it fixes>`. It skips the
-   parent's own bookkeeping commits, given the plan path.
-2. **Tally** the unit's tokens and append the lines to `## Token log`
-   (below). Quote any MISROUTED line: it is gate 1.
-3. **For each group that ran:**
-   - Note the worker's `newFiles` against the plan's Shape section; a new
-     file the reviewer passed stays, and its line goes into the Shape
-     section's Creates list in the same bookkeeping commit, so later
-     workers and reviewers see it.
-   - Mark each step ` (done)` at the **end** of its heading, after all
-     other text, and switch its leading `⬜` to `✅` (a heading without
-     one gets only ` (done)`; never strikethrough). A group whose check failed or whose review said CONCERNS
-     is still marked done; its fix-up comes from the Review log. A group
-     that failed, crashed or asked keeps its steps open.
-   - Write its Review log line, `<from>..<to>` from `check_wave.py`, never
-     from a reviewer:
+One call records the unit: `python3 $K/wave_end.py` (the harness's steps give
+its arguments; `action.after.command` has them filled in). It runs
+`check_wave.py check` and `token_tally.py`, marks each reviewed step ` (done)`
+and flips its `⬜` to `✅`, writes the Review log lines from the checker's
+range, updates the Status line, refreshes the handoff's mechanical block
+(branches, mode, progress, ranges, spend, next unit), commits the plan and the
+handoff together under a subject with no step ID, pushes every working
+directory with a remote, and ends with `plan_state.py next`. It decides
+nothing: it writes what you pass and hands back the rest as facts.
 
-         review wave-<label> (<group-id>) <from>..<to>: PASS|CONCERNS - <note> - <YYYY-MM-DD>
-
-     `<label>` is `3`, `2-fix` or `2-fix2`. A failed check is that group's
-     line with verdict CONCERNS and a note that starts `check_wave.py:`,
-     quotes the failing output on one line, and ends `; review PASS` or
-     `; review CONCERNS: <its note>`. Checkpoints go at the end of the note.
-   - A scope breach gets no line (`gates.md`).
-   - **A worker's disclosed breach** (a rule of its prompt it broke or
-     tried to break: an outward command, an edit outside its directory, a
-     push; on Claude Code the result's `breaches`, elsewhere its summary)
-     makes the group's verdict CONCERNS whatever the review said, with a
-     note that starts `worker disclosed: <its words>` and ends with the
-     review's verdict and what it found. Blocked or ran, it is gate 1 in
-     both modes, with no automatic retry or fix-up: on Claude Code the run
-     stops there, and `plan_state.py` makes the group's `N-fix` gate 1,
-     never a checkpoint. Write `BLOCKED at gate 1`, save, and ask, saying
-     whether it ran and what, if anything, left the machine or the
-     directory. The Owner answers with the fix-up, a waiver, or a re-plan.
-   - **Carry forward:** add a decision the group made that changes a later
-     step's text (its review passed) to the handoff's "Decisions so far",
-     quoted from its Review log line or the worker's `decided`; and every
-     `env:` line in a worker's surprises to the handoff's "Environment
-     notes".
-4. **Update Status:** `<done>/<total> groups done | last review: wave-<label>
-   PASS|CONCERNS | current: <next group> | updated <today>`, plus
-   `| passed unattended: <gates>` when any, `BLOCKED at gate <N>` at a stop,
-   and `UNREVIEWED <sha>...` when worker commits weren't reviewed. Update
-   the todo list.
-5. **Refresh the handoff, commit and push:** the plan and the handoff in one
-   commit whose subject has no step ID; push every working directory with a
-   remote (with a lease after a reword fix-up). This happens in both modes,
-   before anything below.
-6. **Go on:**
+1. **Decide what to pass.** One `--review '{"id","verdict","note"}'` per group
+   that ran and was reviewed: its `id`, the reviewer's verdict (`PASS` or
+   `CONCERNS`) and a one-line note. A group that failed, crashed or asked gets
+   none, so its steps stay open and it has no line. A group whose check failed
+   or whose review said CONCERNS is still marked done: its line is CONCERNS,
+   and a failed check is quoted in it behind `check_wave.py:`. Its fix-up
+   comes from the Review log. Add, when they apply:
+   - `disclosed` in a group's review, for a worker's disclosed breach (a rule
+     of its prompt it broke or tried to break: an outward command, an edit
+     outside its directory, a push; on Claude Code the result's `breaches`,
+     elsewhere its summary). It makes the line CONCERNS whatever the review
+     said and starts the note `worker disclosed:`.
+   - `--passed "<gates>"`, the checkpoints this unit passed unattended.
+   - `--decision` for a decision a passed group made that changes a later
+     step's text (quoted from its Review log line or the worker's `decided`),
+     `--env` for each `env:` line in a worker's surprises, and `--creates` for
+     a file in the worker's `newFiles` that the reviewer passed and the Shape
+     section's Creates list lacks.
+   - `--lease`, after a fix-up that reworded pushed commits.
+2. **Run it and read the result.** `attention` lists what to look at: a
+   failed check, a CONCERNS, a MISROUTED line (gate 1), an unreviewed group, a
+   push failure. `next` is step 2 of "Each unit", already run on the saved plan.
+   - **A worker's disclosed breach**, blocked or ran, is gate 1 in both modes
+     with no automatic retry or fix-up: on Claude Code the run stops there,
+     and `plan_state.py` makes the group's `N-fix` gate 1, never a
+     checkpoint. Write `BLOCKED at gate 1`, save, and ask, saying whether it
+     ran and what, if anything, left the machine or the directory. The Owner
+     answers with the fix-up, a waiver, or a re-plan.
+   - **Exit 2** means it refused and wrote nothing, and `refused` says why. A
+     scope breach (`gates.md`) stops at gate 1 in both modes: no Review log
+     line, the group's steps left open, `BLOCKED at gate 1`, save, ask. A plan
+     error is gate 0. A bad argument is yours to fix before you run it again.
+   - **Exit 1** means the files are written and committed but a push failed:
+     run the retry command it gives.
+3. **At a stop**, the Status line the script wrote (`<done>/<total> groups
+   done | last review: wave-<label> PASS|CONCERNS | current: <next unit> |
+   updated <today>`) gets `BLOCKED at gate <N>` and, when worker commits
+   weren't reviewed, `UNREVIEWED <sha>...`; then save per "Questions, and
+   saving before them". Update the todo list.
+4. **Go on:**
    - The unit passed, or failed in a way that isn't a stop for this mode:
      back to step 1 of "Each unit" in this same turn, with no approvals.
      Unattended, a failed check that isn't a scope breach doesn't stop:
      `plan_state.py` makes the fix-up the next unit, a checkpoint until the
      cap is spent.
    - The unit stopped at a gate, or a check or scope breach stops here:
-     save with `BLOCKED at gate <N>` and any worker questions (step 5 above
-     already did), then ask one question that names each repo's commit
-     range and the next unit, with the short handoff summary, and wait: a
-     choice dialog where the harness has one (its options name the next
-     unit, `Stop here`, and any step-up or waiver the gate allows), else
-     text, ending the turn.
+     save with `BLOCKED at gate <N>` and any worker questions, then ask one
+     question that names each repo's commit range and the next unit, with the
+     short handoff summary, and wait: a choice dialog where the harness has
+     one (its options name the next unit, `Stop here`, and any step-up or
+     waiver the gate allows), else text, ending the turn.
    - `plan_state.py` has no `next`: final completion.
 
 ### After an answer
@@ -495,7 +508,11 @@ answers a gate.
 ## The handoff and its summary
 
 **The handoff** (`handoff-{topic}-{word}.md` beside the plan) is refreshed
-before every commit of the plan, in both modes. It holds: the branch (every
+before every commit of the plan, in both modes. `wave_end.py` rewrites its
+mechanical fields (branches, mode, progress, ranges and verdicts, spend, the
+next unit, the resume line) between `<!-- wave_end:begin -->` and
+`<!-- wave_end:end -->`, and appends the decisions and environment notes you
+pass it; the prose around the block is yours. It holds: the branch (every
 repo's, when they differ), the mode, what's done with each group's commit
 range, the Review log verdicts, the fix-ups, retries and checkpoints with
 their reasons, the Token log total against the Cost table's expected total,

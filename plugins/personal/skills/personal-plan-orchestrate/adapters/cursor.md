@@ -168,6 +168,10 @@ gate.
 group (`{"id","workdir","steps","from","trailers"}`), where `steps` are the
 IDs `plan_state.py` reports (`m2.s1` for an `s1` heading under `m2`, the
 prefix its commits carry) and `trailers` is what the worker was told. Cursor has no run record, so there is no `--run`.
+To record the unit, `wave_end.py` takes the same `--group` flags with `--plan`,
+`--snapshot` and a `--review '{"id","verdict","note"}'` per group, and one
+`--token-line '<line>'` for each token line the subagents and the parent
+wrote (Cursor has no tally to run, so leave out `--session-dir`).
 
 ## Cost table and counting header
 

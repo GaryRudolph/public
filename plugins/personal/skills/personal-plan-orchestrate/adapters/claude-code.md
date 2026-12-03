@@ -279,10 +279,15 @@ the runner tokens against an assigned branch.
 
 The completion notification starts the turn. Then, for "When a unit
 completes" in `SKILL.md`:
-- **check:** `python3 $K/check_wave.py check --snapshot <snapshot> --run
-  $C/projects/<slug>/<S>/workflows/<runId>.json` (add `--baseline` for a
-  fix-up). The record supplies the plan path and the trailers.
-- **tally:** see "Tokens" below.
+- **record:** `python3 $K/wave_end.py --plan <plan> --snapshot <snapshot>
+  --run $C/projects/<slug>/<S>/workflows/<runId>.json --review '<json>'...
+  --session-dir $C/projects/<slug>/<S> --parent-window <prevRunId>:<runId>
+  --parent-row "orchestrator-wave-<N> <group-id>" --trailer 'Assisted-by: Claude Code'`
+  (add `--baseline` for a fix-up). `plan_state.py next` prints it with the
+  paths filled in as `action.after.command`. It runs `check_wave.py check`
+  (the record supplies the group list and the trailers) and the tally
+  ("Tokens" below), then does the bookkeeping of "When a unit completes" in
+  `SKILL.md`; each `--review` is `{"id","verdict","note"}`.
 - **The record's `result`:** `stop` (`done`, `gate`, `end`), `gates`,
   `checkpoints` (log them), `retries` (log them), `questions` (a
   `needs_info` group's question, asked verbatim), `breaches` (`{id,
@@ -411,7 +416,9 @@ routed by its own tier. `<model>` drops a trailing `-YYYYMMDD`; pricing and
 the routing check use the raw id. Workflow workers get no token
 instruction: the parent writes every token line from this tally.
 
-After a launch completes:
+`wave_end.py` runs this itself from its `--session-dir`, `--parent-window` and
+`--parent-row`, and appends the lines. To tally by hand after a launch
+completes:
 
     python3 $K/token_tally.py --session-dir $C/projects/<slug>/<S> --run <runId> \
       --check-routing --parent-window <prevRunId>:<runId> \
