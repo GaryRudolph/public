@@ -36,11 +36,18 @@ What each list means:
 
 MCP allows name each tool: a server wildcard would approve a tool the server
 adds later, such as one that sends or shares. The PR that named them (#98)
-has the per-server classes. `claude-code-remote` allows only session titles and
-tags, which the status rule in `core.md` sets on the session's own id at every
-state change. A rule can't pin the id, so any of the Owner's sessions can be
-retitled or retagged without a prompt; starting, archiving or interrupting
-sessions and the trigger writers still prompt. Plan mode prompts for these
+has the per-server classes. `claude-code-remote` allows three tools: session
+titles and tags, which the status rule in `core.md` sets on the session's own id
+at every state change, and `send_message`, which a session started from a card
+uses to ping its parent (`personal-ship-pr` "Child sessions"). A rule can't pin
+the id or the arguments, so any of the Owner's sessions can be retitled,
+retagged or messaged without a prompt, a message sent with `priority: now`
+interrupts the target's turn, and a standing (Slack) session can post to its
+shared channel. A message arrives marked as from a peer session, not the Owner,
+and the receiver treats it as data; the cost is that a session steered by
+untrusted text can relay it to another session without the Owner seeing the
+hop. Starting, archiving or interrupting sessions and the trigger writers still
+prompt. Plan mode prompts for these
 too, since it asks before any tool that isn't read-only whatever the rules
 say, so the status rule skips retitling in plan mode.
 
