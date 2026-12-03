@@ -28,7 +28,7 @@ Fixes a set of findings or issues unattended and hands back PRs to merge in orde
 
 **You say:** "fix them unattended", "make everything merge ready and chain the branches", "decide for me and keep a digest".
 
-**You get:** one round of questions up front for the calls that are mine, then PRs stacked in merge order (each built on the one before, so its diff is only its own change), each built by a worker on its tier's model and driven to merge-ready. A digest page shows the PR to merge next, the whole order, and every decision it made for me with how to undo it, each with a checkbox. When I merge one, the next is moved onto `main` with a merge commit so it merges cleanly.
+**You get:** a digest page as soon as the train is planned, then one round of questions up front for the calls that are mine, including any place the repo's own agent rules rule out part of the train (each with options, a recommendation, and why when it goes against the skill), then PRs stacked in merge order (each built on the one before, so its diff is only its own change; or each off `main`, where I pick that), each built by a worker on its tier's model and driven to merge-ready. The digest shows the PR to merge next, the whole order, and every decision it made for me with how to undo it, each with a checkbox. When I merge one, the next is brought up to date with `main` by a merge commit so it merges cleanly: a restack for a stacked car, a plain merge for one cut from `main`.
 
 **Example:** after I merge car 3, `restack.py` prints `result=restacked` and `files_vs_main=specs/dsl.md,packages/core/src/validator.ts`, and the digest moves "Next to merge" to car 4 once its CI is green.
 

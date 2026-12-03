@@ -2,17 +2,19 @@
 
 Templates for [`SKILL.md`](SKILL.md). Fill the angle-bracketed parts.
 
-## Train file
+## Train file (fallback)
 
-`specs/handoffs/train-{topic}-{word}.md` on the session's task branch. It's
-the run's state; the digest mirrors it.
+Only where the harness has no Artifact tool and the repo gates the
+tracking issue's body too (SKILL.md section 5):
+`specs/handoffs/train-{topic}-{word}.md` on the session's task branch,
+holding what the digest rows would.
 
 ```markdown
 # Train <topic>
 
 Source: <register path, issue, plan or list>
 Tracking: <owner/repo#N>
-Digest: <artifact URL>
+Digest: this file, `specs/handoffs/train-{topic}-{word}.md` on <session branch>
 Approved: <date>, "<the Owner's words that asked for the run>"
 Status: <running | waiting on the Owner to merge #N | done | held: <why>>
 
@@ -21,6 +23,8 @@ Status: <running | waiting on the Owner to merge #N | done | held: <why>>
 - Merge: squash; delete merged branches: <yes|no>; up to date required: <yes|no>; merge queue: <yes|no>
 - CI on stacked PRs: <yes | no: `pull_request` filters `branches: [main]`>
 - Local gate: `<command>`; Owner gates: <none | what>
+- Agent rules: <none beyond the defaults | each gated or forbidden action, with its rule (`AGENTS.md 9`: PRs into main only; issue writes take two confirmations each)>
+- Shape: <stacked line | cars off the default branch | stacked, asking at each gated step>, because <the Owner's answer, or the recommendation while it's open>
 
 ## Cars
 
@@ -83,13 +87,20 @@ this line under its summary:
 Train: <topic> car <n> of <N>. Merge after <owner/repo#prev> (stacked on it; this diff is only this car). Digest: <URL>
 ```
 
-Car 1 says `Merge first.` The restack doesn't change the line.
+Car 1 says `Merge first.` The restack doesn't change the line. A car off
+the default branch says, in place of `(stacked on it; this diff is only
+this car)`, either `(cut from <default>; <default> is merged in after
+<owner/repo#prev> lands)` when it was cut alongside the others, or
+`(cut from <default> after <owner/repo#prev> merged)` when it waited on
+that car.
 
 ## Digest rows
 
-Write them with `ArtifactData` `batch` after the first publish. Row IDs are
-unique across collections (`c-`, `d-`, `q-`, `n-` prefixes), since one
-`checks/<id>` collection holds every tick.
+Write them with `ArtifactData` `batch` after the first publish. They're the
+run's state as well as the page: a respawned session reads them first.
+Row IDs are unique across collections (`c-`, `d-`, `q-`, `n-`, `l-`
+prefixes), since one `checks/<id>` collection holds every tick. The page
+doesn't render `meta/facts` or `log/*`.
 
 ```json
 {
@@ -98,7 +109,21 @@ unique across collections (`c-`, `d-`, `q-`, `n-` prefixes), since one
     "subtitle": "<what the train fixes, in a sentence>",
     "links": [{"label": "Issue", "text": "<owner/repo#N>", "url": "https://github.com/<owner>/<repo>/issues/<N>"}],
     "counts": "<7 cars, 12 decisions, 2 deferred>",
-    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>"
+    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>",
+    "shape": "<stacked | off-default>",
+    "defaultBranch": "<the repo's default branch>"
+  },
+  "meta/facts": {
+    "source": "<register path, issue, plan or list>",
+    "tracking": "<owner/repo#N>",
+    "approved": "<date>, \"<the Owner's words that asked for the run>\"",
+    "status": "<running | waiting on the Owner to merge #N | done | held: <why>>",
+    "merge": "squash; delete merged branches <yes|no>; up to date required <yes|no>; merge queue <yes|no>",
+    "ciOnStacked": "<yes | no: pull_request filters branches: [<default>]>",
+    "gates": "local gate `<command>`; Owner gates <none | what>",
+    "agentRules": "<none beyond the defaults | each gated or forbidden action, with its rule>",
+    "shape": "<stacked line | cars off the default branch | stacked, asking at each gated step>, because <the answer, or the recommendation while it's open>",
+    "sidings": "<none | car, why>"
   },
   "cars/c-1": {
     "order": 1, "step": "1", "title": "<title>", "tier": "[exec]", "model": "Sonnet high",
@@ -109,8 +134,9 @@ unique across collections (`c-`, `d-`, `q-`, `n-` prefixes), since one
     "note": "<optional: CI after restack, held for q-<slug>>"
   },
   "decisions/d-<slug>": {"order": 1, "title": "<the call>", "why": "<why>", "reverse": "<how to undo>"},
-  "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>)", "why": "<the answer, or open>"},
-  "notes/n-<slug>": {"order": 1, "kind": "deferred", "text": "<item: why>", "url": "<card or issue URL>", "urlText": "card"}
+  "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>, or the train)", "why": "<the answer, or open: the recommendation and, when it goes against the skill, the rule and the cost>"},
+  "notes/n-<slug>": {"order": 1, "kind": "deferred", "text": "<item: why>", "url": "<card or issue URL>", "urlText": "card"},
+  "log/l-<n>": {"order": 1, "at": "<YYYY-MM-DD HH:MM UTC>", "text": "car <n> <state change or event>"}
 }
 ```
 
@@ -147,9 +173,11 @@ rows, every PR merged the same day):
 - **Questions up front.** Decisions surfaced one by one mid-run held the
   cars behind them for the Owner's next reply. Asking every Owner call in
   one round before the first worker starts lets everything else run.
-- **The train file.** The run's state lived in the session's context and
-  the digest's source. The context filled and compacted; a file on the
-  branch survives that.
+- **State outside the context.** The run's state lived in the session's
+  context and the digest's source. The context filled and compacted. The
+  next version kept a train file on the branch; the r8 run showed that
+  was markdown in the repo for no reader, so the state is now the
+  digest's own rows, which a respawn reads back the same way.
 - **Rows, not republishes.** The first digest was regenerated by hand at
   every change, and its order drifted from the merge order as cars were
   added. Rows in the page's database, sorted by `order`, keep one source.
@@ -157,5 +185,16 @@ rows, every PR merged the same day):
   the car before until that branch is fetched by name.
 - **Review the PR, not a branch.** A branch-targeted review read the
   session's own checkout, not the worker's clone.
+- **Read the repo's agent rules first.** From lolay/infrastructure r8
+  (December 2026): its `AGENTS.md` 9 lets an agent open PRs into `main`
+  only, makes every other `gh` write (the tracking issue and its ticks
+  included) two confirmations each, and its plan workflow plans only PRs
+  into `main`. The skill assumed a stacked line was free; the session
+  found the conflict mid-plan, and the Owner chose a shape without the
+  cost in front of them. Section 1 now lists the options with their cost
+  in that repo and says why when it recommends against the skill.
+- **Digest before the questions.** The digest went up only once workers
+  ran, so the Owner had no page to check while the review and the
+  up-front round ran. It now goes up when the train is built.
 - **Two gates at a time.** Parallel `make pre-commit` runs on a 5-CPU
   runner timed out tests that pass alone.
