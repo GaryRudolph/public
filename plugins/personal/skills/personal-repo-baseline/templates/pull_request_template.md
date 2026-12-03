@@ -29,7 +29,7 @@ This <what changes>. Closes #
 <!--
 The one view that explains the change, read from the base commit and from head: a table for who can do what, a contract or config, or behavior per input; a Mermaid pair for a flow or lifecycle.
 
-If it fits in this description, show it here: Mermaid for a diagram, or for anything a person looks at (a screen, a rendered diagram, a generated image) the before and after images side by side. If that would make the PR excessively long, keep the one pair that shows the point and link the rest (a gallery, a CI artifact). Crop to what changed, render both sides the same way, commit the images to specs/handoffs/<topic>-<word>-review/ in a commit of their own, and link them by that commit's SHA (review.md "Visual changes"). On a public repo, never commit images that are proprietary or from outside the repo: link a private page instead. The table below says what to look for in them.
+If it fits in this description, show it here: Mermaid for a diagram, or for anything a person looks at (a screen, a rendered diagram, a generated image) the before and after images side by side. If that would make the PR excessively long, keep the one pair that shows the point and link the rest (a gallery, a CI artifact). Customer data, secrets and personal data never go in any repo, private included: re-render from fixtures. On a public repo, also never commit images that are proprietary or from outside the repo: link a private page instead. Otherwise crop to what changed, render both sides the same way, commit the images to specs/handoffs/<topic>-<word>-review/ in a commit of their own, and link them by that commit's SHA (review.md "Visual changes"). The table below says what to look for in them.
 
 | Before | After |
 | --- | --- |
