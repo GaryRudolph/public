@@ -1,6 +1,6 @@
 # Grok Build support (ex-Cursor): execution plan
 
-Status: m3 in progress (PR 1). Branch `claude/sharp-goldberg-0d0h0g`.
+Status: m3 done (0288c1e). Next: m2 (`grok` TUI target), PR 1. Branch `claude/sharp-goldberg-0d0h0g`.
 
 ## Context
 
@@ -36,7 +36,7 @@ The Owner's goal is to support Grok Build only, with nothing legacy:
 - Each PR runs through `personal-ship-pr`.
 - I pause after each milestone.
 
-## m3 - Remove the legacy `agent` CLI target `[exec]` (PR 1)
+## m3 - Remove the legacy `agent` CLI target `[exec]` (PR 1) (done)
 
 - `agents/lib/allowlists.sh`:
   - drop the `cursor_cli` kind (`Shell()` and `Mcp()` rendering,
@@ -50,6 +50,13 @@ The Owner's goal is to support Grok Build only, with nothing legacy:
   `cursor_cli` harness and the reads and writes of `.cursor/cli.json` and
   `cli-config.json`.
 - Close r2.f15 as "target removed".
+
+Decision for m2 (2026-12-03, pending the Owner's go): render into
+`~/.grok/managed_config.toml`, the per-user managed layer below
+`config.toml`, which the installer can own outright (Gemini-style: header,
+no parsing of the user's file). The docs don't say whether `config.toml`'s
+own `[permission]` lists replace or join it; m5 checks that. Allow
+`Bash(<entry>)`; deny `Bash(<entry>)` plus `Bash(<entry> *)`.
 
 ## m2 - `grok` TUI as an install target `[deep]` (PR 1)
 
