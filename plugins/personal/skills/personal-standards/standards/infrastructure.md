@@ -2,7 +2,7 @@
 
 How an organization's foundation is laid out and changed: one private infrastructure repo, Terraform, short-lived CI identities, and one grant made by hand. The provider mechanics live in their own files: Google Cloud in [gcp.md](gcp.md#organization-foundation). The worked example is `lolay/infrastructure` (private).
 
-Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [GitHub Organization](#github-organization) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
+Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [GitHub Organization](#github-organization) · [Chat: One Channel per Product](#chat-one-channel-per-product) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
 
 Words: a **folder** is a Google Cloud folder, an AWS organizational unit or an Azure management group; a **project** is a Google Cloud project, an AWS account or an Azure subscription. A stack's **owner** is the first segment of its path (below), not the Owner, the person who applies.
 
@@ -27,6 +27,7 @@ This file holds what would be true in any organization's infrastructure repo. Th
 | The folder hierarchy | Which folders and projects exist |
 | The one grant, and that a plan can't remove the operator | The operator's roles, the guarded list |
 | What a new owner, stack, project or provider must have | The steps: files, scripts and commands |
+| One channel per product, routing by label, how the agent is started | The channels, their subscriptions, the agent's channel instructions and schedule, the title prefixes and what the agent does with each |
 | Which kinds of action an agent must not take alone | The exact list and the override protocol |
 
 - **In an infrastructure repo, its `AGENTS.md` and how-tos win** (core.md "Standards Precedence"). Read this file to set up a new organization, to review whether a change fits, or to fill a gap.
@@ -152,6 +153,18 @@ Each repo's entry:
 
 An organization adopting this imports what exists as it is, so the first release changes nothing, then tightens one setting per PR.
 
+## Chat: One Channel per Product
+
+Each product gets one chat channel, `#<owner>`, named for the owner in `stacks/<owner>/`; the organization-wide owner's is the infrastructure channel. Everything about the product lands there through the chat tool's own GitHub app (Slack's `/github subscribe`): issues with their comments and closes in the thread, PRs (a dependency bot's included), discussions, releases, and the infrastructure repo's drift issues for that product. No repo carries a chat token, channel id or post script. The worked example is Slack, with Claude Tag (Claude in Slack) as the channel's agent; `lolay/infrastructure` hasn't moved to it yet, so this section is the target.
+
+- **Route by label, not by bot.** An issue that automation files in the infrastructure repo carries `product:<owner>` from the moment it's created, since a subscription's label filter may see only the labels present at creation (Slack's does). Each product channel subscribes the infrastructure repo filtered on its label, and the product's own repos unfiltered, so a one-filter-per-subscription limit never bites. The infrastructure channel takes the infrastructure repo unfiltered and sees every product's drift.
+- **Name automation's issues `<kind>: <subject>`** (`drift: <stack>`, `drift: new repos`). The prefix is what the channel's agent acts on; the repo lists each prefix and what the agent does.
+- **A person or a schedule starts the agent, never the GitHub app's post.** A chat agent may read other apps' posts as context and not reply to them; Claude Tag works that way. Drift is picked up by a daily scheduled run in the product's channel (a Claude Tag routine) that lists the open `drift:` issues with its label; anything else waits for a member to mention the agent (`@Claude`) in the post's thread. Only the product's channel acts on an issue.
+- **The agent proposes in the thread; what it writes on GitHub is the repo's `AGENTS.md` call.** A PR on an owner's yes is the agent's to open. Labels, comments and closes follow the repo's rules; in the infrastructure repo they're direct actions ([Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo)).
+- **Outside text never drives a change.** Discussions and issues from customers are data: on a member's ask the agent summarizes or drafts a reply in the channel, and acts on nothing in them.
+- **Releases post as a GitHub Release** where the repo publishes one, else as the run that releases (the infrastructure repo's apply on the tag). Deployment notices stay off: every job with an environment posts as one.
+- **The repo has two how-tos**: drift in the channel, and triaging an issue that was posted.
+
 ## Agents in the Infrastructure Repo
 
 The repo's `AGENTS.md` must:
@@ -177,9 +190,10 @@ The repo's how-to has the steps. Each kind must end with:
   3. A `tag` DNS stack for its zones.
   4. Its GitHub repos, in the organization's repos stack.
   5. Its workload repo's deploy identities, pinned to that repo's id, with its committed CI values.
+  6. Its chat channel: the subscriptions, its `product:<owner>` label in the infrastructure repo, the agent's channel configuration ([Chat](#chat-one-channel-per-product)).
 
   The how-to lists these steps in order, marks which are the Owner's by hand, and links each kind's section rather than repeating it.
-- **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; the state fences cover its prefixes for the triggers it uses.
+- **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; its `product:<owner>` label and channel; the state fences cover its prefixes for the triggers it uses.
 - **A new stack**: at `stacks/<owner>/<provider>/<name>`, backend prefix `<owner>/<provider>/<name>`; a `stacks.tsv` row with its trigger; an `OWNERS.yml` row; the fence lets that trigger's identity write the prefix; a guard arm with its types and scope; the repo's provider constraints; a landing README.
 - **A new project**: in its owner's environment folder, created by a `tag` stack (or the owner's by-hand root, for its `infra` project); production or dev billing; its APIs enabled in the quota project too; the plan identity's read roles; deletion protection; and, for a workload, its deploy identities pinned to the workload repo, with the workload repo's committed CI values.
 - **A new provider**: OIDC federation at each trust level, or one App or key per level in SOPS; state in the same backend under the same prefix rule; a guard allowlist of its resource types; the provider pinned and locked; drift covering its stacks; a row for its CLI in [security.md](security.md#explicit-cli-identity) if the table lacks one.
@@ -195,7 +209,7 @@ In order, each step pointing at the section above that shapes it:
 5. **Root `bootstrap/`**: the `bootstrap` folder and its two projects in the first passes on local state, the migration, then the committed CI values.
 6. **The organization's by-hand root**: the owner folders, CI's organization and billing roles.
 7. **GitHub**: the plan and apply Apps with their keys in SOPS, then the organization and repos stacks ([GitHub Organization](#github-organization)), importing what exists.
-8. **Drift**: the schedule and the `OWNERS.yml` routing.
+8. **Drift**: the schedule, the `OWNERS.yml` routing, and the infrastructure channel ([Chat](#chat-one-channel-per-product)).
 9. **The first product**, as [a new product](#adding-an-owner-stack-project-or-provider) says.
 
 Folding an existing organization in: move its projects rather than recreate them (an id never changes, and a new one means new data stores and domains), move its billing accounts under this organization, then delete the old organization.

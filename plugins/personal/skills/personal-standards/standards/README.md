@@ -41,6 +41,7 @@ How an organization's foundation is laid out and changed: one private infrastruc
 - A product is a folder in the company's one cloud organization, with `dev`, `prod` and `infra` inside, never an organization of its own ([Organization and Hierarchy](infrastructure.md#organization-and-hierarchy)).
 - The Owner grants themself one role by hand and Terraform grants the rest; no plan or apply through the repo can remove the Owner's access ([Bootstrap](infrastructure.md#bootstrap-one-grant-by-hand)).
 - The standard holds what any organization's repo has; the repo holds its own steps, and a missing how-to is written in the repo in the same PR ([The Standard and the Repo](infrastructure.md#the-standard-and-the-repo)).
+- Each product has one chat channel fed by the chat tool's GitHub app and routed by a `product:<owner>` label; a person or a schedule starts the agent there, never a bot's post ([Chat](infrastructure.md#chat-one-channel-per-product)).
 
 ### [Testing](testing.md)
 
