@@ -63,7 +63,10 @@ here.
    finding's full entry from the register it links (on the review branch if
    the review PR hasn't merged). From a PR, its unresolved review threads
    and the findings only in a review's body, where they need the Owner's
-   call. From `/code-review`, its findings. From a
+   call. From an estate's home issue, its own checklist items, then each
+   member issue the prompt lists (the home issue only names delegated
+   findings, so they'd be missed otherwise), each with its own register.
+   From `/code-review`, its findings. From a
    plan, its open questions. Skip items that already have an outcome at the
    source (a ticked box with a PR link, a resolved thread).
 3. **Order them.** The source's order when it gives one (a tracking issue
@@ -225,6 +228,7 @@ committed; the `.scratch/` file holds the state.
    comment, the cards), on an `End:` line under `Status:`, committed (on a
    runner, pushed) like an answer, so a respawn finishes only what's left:
    - Post the outcomes to the source: on a tracking issue, one comment
+     (in an estate, one per issue, each listing only its own items)
      listing every item's outcome and note (the next review's fix review
      can cite it as the `Resolution:` for `decided`, `accepted` and
      `deferred` findings), ending with the GitHub comment footer; on a PR,

@@ -174,8 +174,9 @@ Title: `r7 incremental review: 1 high, 4 medium, 2 decisions`. Body:
 Review record: <link to the summary on the review PR's branch, then on main>
 
 Next: walk these in the "[deep] Walk r7 findings" session (one item per
-turn), and merge #<pr> when its ship loop reports merge-ready; its Copilot
-threads are about the record, not these findings. The walk posts its
+turn), and merge the review PR (branch review/r7-incremental) when its
+ship loop reports merge-ready; its Copilot threads are about the record,
+not these findings. The walk posts its
 outcomes here and queues the fixes.
 
 Decisions
@@ -262,7 +263,8 @@ Run personal-review-walk over the r7 incremental review's tracking issue,
 #<issue> in <owner>/<repo>.
 
 - Register: specs/reviews/2026-11-03-r7-incremental-findings.md on branch
-  review/r7-incremental at <sha> (on main once PR #<pr> merges).
+  review/r7-incremental at <sha> (on main once the review PR from that
+  branch merges).
 - Order: decisions first, then fixes in the issue's order. <Any order
   between fixes, e.g. "r7.f4 before r7.f1".>
 - The review PR's branch is not yours: keep the walk file on your own
@@ -273,6 +275,13 @@ Run personal-review-walk over the r7 incremental review's tracking issue,
 - At the end, the skill's End: one outcomes comment on #<issue>, then the
   remediation hand-off, planning session first when plan-sized.
 ```
+
+The card is queued before the review PR opens, so the prompt names the
+review branch, never the PR's number. In an estate, the prompt also lists
+each member issue with delegated findings (`<member repo>#<n>`, its register
+on its own review branch): the walk takes the home issue's items, then each
+member's, and posts one outcomes comment per issue. One card covers the
+estate.
 
 ## Reviewers
 
