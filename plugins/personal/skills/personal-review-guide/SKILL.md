@@ -99,15 +99,15 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
 - A visual: if it fits in the description, put it there (review.md "Visual
   changes"). A diagram explains it: Mermaid, as above. A person looks at it
   (a screen, a render, a generated image or PDF, a surface's output):
-  before and after as one combined image, side by side by default. If the set would make the
+  before and after as one combined image. If the set would make the
   description excessively long, keep the one pair that shows the point
   inline and link the rest where the repo publishes them (a gallery, a CI
   artifact); never swap a pair that fits for a link. Render the same
   fixture both ways, crop to what changed, and compose one image with
   `Before` and `After` labels (`montage -label Before before.png -label After
   after.png -tile 2x1 -geometry +12+12 -background white combined.png`;
-  `-tile 1x2` to stack when a panel is wider than about 780 px; side by side
-  at most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
+  `-tile 1x2` to stack; pick by the aspect fit in review.md; side by side at
+  most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
   background. Unless the repo
   already serves the images, first decide whether they may be committed at
   all (review.md "Visual changes" has the table). Customer data, secrets or
