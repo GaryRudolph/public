@@ -162,7 +162,7 @@ Where a repo lets an agent's approval count toward a required approval, it satis
 
 A change that can't break anything doesn't buy a review round or a wait. The Owner would rather merge it now, bypassing whatever is still running, than watch CI and Copilot finish on a typo.
 
-A change is in the fast lane when all of these hold for it (the whole PR, or a push since CI last went green on the PR):
+A change is in the fast lane when all of these hold for it (the whole PR, or everything pushed since the last commit CI went green on: fast-lane pushes cancel their CI, so they add up):
 
 - It tiers `[skim]` or `[skip]` with no risk tag.
 - It changes what nothing does: a typo, a sentence's wording, a docs line, a comment. A line a tool or an agent reads as a rule, a default or config isn't fast lane (in a standards or skills repo, rewording what a rule asks is `[check]`).

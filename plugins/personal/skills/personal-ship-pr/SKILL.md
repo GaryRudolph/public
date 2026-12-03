@@ -8,8 +8,7 @@ description: >-
   mark it ready, work Copilot's review in rounds until every comment has an
   outcome, waiting on CI and reviews itself, then stop, notify, and report
   the tally for the Owner to merge. A trivial prose change takes the fast
-  lane: no review round, its CI and Copilot request cancelled, merge-ready
-  at once for the Owner to merge or bypass. Never merges. Triggers: "open a PR",
+  lane: no review wait, merge-ready at once. Never merges. Triggers: "open a PR",
   "PR this", "ship it", "punch it chewie", "make it so" (as the whole
   message, not "make it so that ..."), "get this ready to merge", the work
   on a task branch is done, a PR was just opened (the
@@ -38,7 +37,7 @@ below, or when the Owner said "draft only" or "hold" for this PR. None of
 it is a "merge it": the Owner merges.
 
 Before each wait, check the fast lane (below): a trivial change skips
-the wait and goes to step 5.
+the waits it lists and goes where it says.
 
 When the Owner asks to fix a conflict on an open PR ("fix the conflict",
 "resolve conflicts"), whether this session drove it or not, go straight to
@@ -182,8 +181,9 @@ Check:
 If the branch is behind and the repo requires it to be up to date, update
 it (`update_pull_request_branch`) as the last push, then `git pull
 --ff-only` so the checkout has GitHub's merge commit before any later
-commit. Wait for CI, and don't request another Copilot review for it. A
-conflict goes through "Keeping up with the base". A head whose only change
+commit. Wait for CI, and don't request another Copilot review for it. In
+the fast lane, skip this update and leave a behind branch to the Owner's
+bypass or GitHub's update button. A conflict goes through "Keeping up with the base". A head whose only change
 since Copilot's last review is that base merge, or a `[skip]` or `[check]`
 resolution, counts as reviewed: if a ruleset requests a review on that
 push, don't hold the report for it, and triage it as one more round only
@@ -205,15 +205,18 @@ with the base").
 
 review.md "Fast lane" says when a change qualifies: `[skim]` or `[skip]`,
 no risk tag, prose that changes what nothing does, about 10 changed
-lines, and CI already run on the PR. Check it for the whole PR at step 1
-and for each push after CI went green on the PR (a round's fixes, an ask
-from the Owner, a tagalong). The Owner can also call it ("fast lane",
+lines, and CI already green on the PR. Check it for the whole PR at step
+1, and at each later push (a round's fixes, an ask from the Owner, a
+tagalong) for the whole diff since the last commit CI went green on, not
+the push alone: fast-lane pushes cancel their CI, so they add up. The Owner can also call it ("fast lane",
 "just merge it", "skip Copilot") on any PR, or turn it off ("full loop").
 
 - **New PR in the fast lane.** Steps 1 and 2 as usual (no `/code-review`
-  at this tier), and wait for CI's first run. Mark it ready when it's
-  green, then remove Copilot's request at once, and go to step 5 without
-  waiting for a review.
+  at this tier); on a runner, step 3's handoff removal goes in a push
+  before the wait, so the run you wait on covers the head. Wait for CI's
+  first run. Green: mark it ready, remove Copilot's request at once, and
+  go to step 5 without waiting for a review. Red: it leaves the fast lane
+  until a fix goes green, as step 2 says.
 - **Push in the fast lane.** Don't wait for its CI or request a review.
   Go to step 5.
 
@@ -221,14 +224,16 @@ Either way, before the report:
 
 - **Remove the pending review request.** Read the login from the PR's
   `requested_reviewers` (Copilot's bot login, as GitHub lists it), then
-  `gh api -X DELETE "repos/{owner}/{repo}/pulls/{n}/requested_reviewers"
+  `gh api -X DELETE "repos/{owner}/{repo}/pulls/<number>/requested_reviewers"
   -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
   to stop: just don't wait for it.
 - **Cancel the push's CI runs** (not a new PR's first run): list them with
-  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>"`, and
-  for each one `queued` or `in_progress`, the GitHub MCP
-  `actions_run_trigger` with `cancel_workflow_run`, or `gh api -X POST
-  "repos/{owner}/{repo}/actions/runs/{id}/cancel"`.
+  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&event=pull_request"`,
+  and for each one `queued` or `in_progress` on the PR's branch with
+  `run_attempt` 1 (a higher attempt is a re-run someone started by hand:
+  leave it), the GitHub MCP `actions_run_trigger` with
+  `cancel_workflow_run`, or `gh api -X POST
+  "repos/{owner}/{repo}/actions/runs/<run id>/cancel"`.
 - If either call is refused (a proxy, a permission), don't retry: say so
   in the report and don't wait anyway.
 
