@@ -26,7 +26,13 @@ This <what changes>. Closes #
 
 ## Before and after
 
-<!-- The one view that explains the change, read from the base commit and from head: a table for who can do what, a contract or config, or behavior per input; a Mermaid pair for a flow or lifecycle; a link to rendered output. -->
+<!--
+The one view that explains the change, read from the base commit and from head: a table for who can do what, a contract or config, or behavior per input; a Mermaid pair for a flow or lifecycle.
+
+If it fits in this description, show it here: Mermaid for a diagram, or for anything a person looks at (a screen, a rendered diagram, a generated image) the before and after as one combined image (Before and After labelled, side by side or stacked by aspect fit, review.md "Visual changes"). If that would make the PR excessively long, keep the one pair that shows the point and link the rest (a gallery, a CI artifact). Customer data, secrets and personal data never go in any repo, private included: re-render from fixtures. On a public repo, or when you can't tell, also never commit images that are proprietary, from outside the repo, or that you're unsure about: link a private page instead. Make the image a link to its blob/<sha>/<path> page; on a private repo the GitHub iOS app's in-app view shows no committed images (Safari does), so end this section with _Images blank in the GitHub app? Tap the image to open it._ Otherwise crop to what changed, render both sides the same way, commit the images to specs/handoffs/<topic>-<word>-review/ in a commit of their own, and link them by that commit's SHA (review.md "Visual changes"). The table below says what to look for in them.
+
+<a href="https://github.com/<owner>/<repo>/blob/<sha>/specs/handoffs/<topic>-<word>-review/<name>.png"><img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/<name>.png" alt="Before and after: <what to look at>"></a>
+-->
 
 | <what> | Before | After |
 | --- | --- | --- |
