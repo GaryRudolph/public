@@ -86,9 +86,11 @@ Train: <topic> car <n> of <N>. Merge after <owner/repo#prev> (stacked on it; thi
 ```
 
 Car 1 says `Merge first.` The restack doesn't change the line. A car off
-the default branch says `(cut from <default>; <default> is merged in after
-<owner/repo#prev> lands)` in place of `(stacked on it; this diff is only
-this car)`.
+the default branch says, in place of `(stacked on it; this diff is only
+this car)`, either `(cut from <default>; <default> is merged in after
+<owner/repo#prev> lands)` when it was cut alongside the others, or
+`(cut from <default> after <owner/repo#prev> merged)` when it waited on
+that car.
 
 ## Digest rows
 

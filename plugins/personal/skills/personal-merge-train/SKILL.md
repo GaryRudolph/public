@@ -299,7 +299,9 @@ PR body. Where the harness has no Artifact tool, the digest is the
 tracking issue's body: the same sections as task lists, edited in place.
 If the repo also gates or forbids that issue write and the Owner didn't
 keep a confirmation for it, the digest is the train file on the
-session's branch, linked from every car's PR body.
+session's branch, linked from every car's PR body by a permalink at the
+commit that last updated it (refreshed with each update), so the links
+still resolve after section 7 removes the file.
 
 ## 6. Merging and restacking
 
