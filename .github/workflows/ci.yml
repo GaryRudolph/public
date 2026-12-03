@@ -124,7 +124,9 @@ jobs:
 
       - name: Fail if a test skipped for a missing tool
         run: |
-          if grep -n '^SKIP:' "$RUNNER_TEMP/ci.log"; then
+          # Unanchored: on macOS a SKIP line can land after another target's
+          # half-flushed line (see "Validate and test").
+          if grep -n 'SKIP:' "$RUNNER_TEMP/ci.log"; then
             echo "::error::A test skipped for a missing tool, so it proved nothing."
             exit 1
           fi

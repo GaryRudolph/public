@@ -225,4 +225,4 @@ def deadline(seconds=5):
     finally:
         if armed:
             signal.alarm(0)
-            signal.signal(signal.SIGALRM, previous)
+            signal.signal(signal.SIGALRM, signal.SIG_DFL if previous is None else previous)  # None: set outside Python
