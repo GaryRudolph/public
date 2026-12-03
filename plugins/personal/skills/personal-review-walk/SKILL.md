@@ -33,7 +33,10 @@ After a codebase review, in this order (`personal-codebase-review` prints the
 same list as its "Next" block):
 
 1. The review session opens the tracking issue, queues this walk as a
-   `[deep]` card, then opens the draft review PR. It doesn't walk.
+   `[deep]` card, then opens the draft review PR. It doesn't walk. An
+   estate review queues the card last instead, once every member issue
+   exists, so the card can list them (`personal-codebase-review` "Show
+   it").
 2. The review PR runs its own ship loop. Its Copilot threads are about the
    record, not the findings; the Owner only merges it when it reports
    merge-ready. That runs alongside the walk.
