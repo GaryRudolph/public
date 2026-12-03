@@ -1,15 +1,11 @@
 ---
 name: personal-review-walk
 description: >-
-  Walk the Owner through a review's outcomes one item at a time: for a
-  single decision, finding or recommendation, a short paragraph on the
-  problem and one on the fix and its trade-offs, then the choices for that
-  item alone in a dialog, the answer recorded,
-  then the next item. Answers go into a walk file in specs/handoffs/ that is
-  committed (and on a runner pushed) after every answer, so a respawned
-  session resumes at the first open item. Ends with a tally, one summary on
-  the source, and a remediation session per fix group, or a planning session
-  first when the fixes are many; it never fixes anything itself. Sources: a
+  Walk the Owner through a review's outcomes one item at a time: the problem
+  and the fix, then the choices for that item alone in a dialog, the answer
+  recorded in a walk file in specs/handoffs/, committed (and on a runner
+  pushed) after every answer. Ends with a tally and a remediation session
+  per fix group; it never fixes anything itself. Sources: a
   personal-codebase-review tracking issue and its findings register, a PR's
   review comments, /code-review output, a plan's open questions. Triggers:
   "walk me through the findings", "go through the decisions", "one by one",
