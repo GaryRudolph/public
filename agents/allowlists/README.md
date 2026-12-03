@@ -40,7 +40,9 @@ has the per-server classes. `claude-code-remote` allows only session titles and
 tags, which the status rule in `core.md` sets on the session's own id at every
 state change. A rule can't pin the id, so any of the Owner's sessions can be
 retitled or retagged without a prompt; starting, archiving or interrupting
-sessions and the trigger writers still prompt.
+sessions and the trigger writers still prompt. Plan mode prompts for these
+too, since it asks before any tool that isn't read-only whatever the rules
+say, so the status rule skips retitling in plan mode.
 
 ## Where it goes
 
