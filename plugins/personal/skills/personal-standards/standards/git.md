@@ -155,7 +155,7 @@ A stacked PR is cut from another open PR's branch and targets it, so it can be b
 
 **Stack only when all four hold:**
 
-1. **The code depends on it.** The change won't build, pass, or make sense without the lower PR's code. An order you'd prefer, a shared topic, or a dependency on a decision or an answer (rather than code) isn't one: cut those from the default branch.
+1. **The code depends on it.** The change won't build, pass, or make sense without the lower PR's code, and you found that out by building it, not by guessing. An order you'd prefer, a shared topic, or a dependency on a decision or an answer (rather than code) isn't one: cut those from the default branch.
 2. **The lower PR's shape is settled.** It's out of draft (its draft round of review and CI fixes is done), and its tier is `[skim]` or `[check]`, or it's `[study]` and approved. A `[study]` PR still under review (a contract, a schema, a design call) can be reworked, and every layer above it reworks too: wait for it.
 3. **Waiting costs something.** The lower PR won't merge soon (it's waiting on the Owner's review, not seconds from merge-ready). If it's already merge-ready, wait for the merge and cut from the default branch.
 4. **It fits.** One chain: a change that needs two open PRs that aren't stacked on each other holds until one merges. Same repo (cross-repo and cross-fork can't stack), at most about four layers (past that, wait for the bottom to merge), and nothing in the repo's own rules restricts PRs to the default branch (the repo wins, as core.md "Standards Precedence" says).
@@ -164,7 +164,9 @@ Two cases are where the four usually hold, though each still checks them: a chan
 
 **Building one:**
 
-- Fetch the lower PR's branch by name, cut the branch from it (`git switch -c <branch> origin/<lower> --no-track`; on a runner, merge `origin/<lower>` into the assigned branch as [Task branches and shared branches](#task-branches-and-shared-branches) says), and open the PR with that branch as base. The lower branch is now shared.
+- **Start from the default branch, and decide at PR time.** Whether a change needs another PR's code usually shows up only once it's written, so cut it from the default branch as usual. Before opening the PR, check it against the default branch alone (the repo's gate). If it passes, open it against the default branch: no stack. If it needs the other PR's code, move your commits onto that branch while nothing is reviewed yet (`git fetch origin <lower>`, then `git rebase --onto origin/<lower> origin/<default>`; this is the one rebase before opening that the rules allow), rerun the gate, and open the PR with `<lower>` as base. The lower branch is now shared.
+- When you know from the start that you'll build on it (you call a helper it adds, or a queued card says `after <n>` and needs its code), cut from it instead: `git switch -c <branch> origin/<lower> --no-track` (on a runner, merge `origin/<lower>` into the assigned branch as [Task branches and shared branches](#task-branches-and-shared-branches) says).
+- If the need turns up after the PR is open, don't rebase it: merge `origin/<lower>` in and change the PR's base to `<lower>`. The diff can show default-branch commits the lower branch lacks until the lower PR merges and this one restacks; say so in the description.
 - The description says `Stacked on <owner>/<repo>#<n>; merge after it.` above the trailer paragraph, and its review guide covers only its own diff.
 - Check that CI runs on a PR whose base isn't the default branch: `on: pull_request` with a `branches: [main]` filter skips it. Where CI doesn't run, the local gate stands in until the PR retargets, and the report says so. Changing the workflow is the Owner's call.
 - A fix pushed to a lower PR doesn't cascade up. Merge the lower branch into an upper one (a merge, never a rebase) only when the upper needs the fix to build or pass; otherwise the restack at merge time absorbs it.
