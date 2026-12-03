@@ -105,11 +105,13 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   artifact); never swap a pair that fits for a link. Render the same
   fixture both ways, crop to what changed, size each to about 1200 px wide
   and 500 KB or less, and give an SVG an opaque background. Unless the repo
-  already serves the images, first check who may see them (review.md
-  "Visual changes": `gh api repos/<owner>/<repo> --jq .private`, public if it
-  fails; on a public
-  repo, proprietary or unsure images go on a private page, never the repo),
-  then copy them to
+  already serves the images, first decide whether they may be committed at
+  all (review.md "Visual changes" has the table). Customer data, secrets or
+  personal data never go in any repo, private included: re-render from
+  fixtures. Otherwise check who may see them:
+  `gh api repos/<owner>/<repo> --jq .private` (public if it fails). On a
+  public repo, proprietary or unsure images go on a private page, never the
+  repo. Only then copy them to
   `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
   `after-<name>.png`), commit that folder alone and push, and put
   `<img src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
