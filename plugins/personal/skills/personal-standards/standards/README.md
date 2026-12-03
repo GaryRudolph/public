@@ -121,7 +121,7 @@ Naming, formatting and imports, kept short; the language files carry the detail.
 How I work with agents, mined from my own sessions: how to read what I type, how to bring me a decision, and what makes me repeat myself.
 
 - A question is never a go, even next to a pending ask, and the last of several quick messages is my current position ([Reading the Owner's Messages](collaboration.md#reading-the-owners-messages)).
-- Check the live state before reporting it: whether a PR merged, what's pushed, what another session already did. Acting on stale state is what I correct most ([Check Before You Speak](collaboration.md#check-before-you-speak)).
+- Check the live state before reporting it: whether a PR merged, what's pushed, what another session already did. Acting on stale state draws my sharpest corrections ([Check Before You Speak](collaboration.md#check-before-you-speak)).
 - Every handoff says the order: who acts next, what can run in parallel, and each prompt ready to paste ([Order and Handoffs](collaboration.md#order-and-handoffs)).
 
 ### [Session Media](media.md)
