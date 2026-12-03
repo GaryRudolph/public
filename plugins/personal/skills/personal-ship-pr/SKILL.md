@@ -85,7 +85,8 @@ can buy a Copilot round.
   on the base too, or which service it names).
 
 Batch the fixes into one push. Run the review once; run it again only when
-the fixes rewrote a `[study]` area.
+the fixes rewrote a `[study]` area, or a finding's tier raised the PR's
+review level or added a risk tag (then at the new level).
 
 ## 3. Mark it ready
 
@@ -122,7 +123,8 @@ CI runs once it's moved onto the default branch
    tier sets how hard you verify it and whether it's yours to decide or
    the Owner's.
 3. Triage each (review.md). A finding that repeats one already declined
-   gets a reply linking the earlier one, and no change. A fix the size of
+   gets no change, and a reply linking the earlier one (a body-only one,
+   a tally line saying so). A fix the size of
    a tagalong is made here, not deferred. Re-tag the guide in this round,
    editing the description whether or not the round pushes: a finding
    tiered above its area's tag raises the area; one tiered below it lowers
@@ -130,8 +132,9 @@ CI runs once it's moved onto the default branch
    earns the old tag (review.md). If a raise lifts the PR's review level
    or adds a risk tag, rerun step 2's review at the new level with this
    round's fixes (and `/security-review` for a new `[security]`).
-4. If anything is to be fixed, make one push, reply on every thread, and
-   start the next round; otherwise the loop is done. Every reply opens
+4. Reply on every thread, fixed or not. If anything was fixed, make one
+   push first, so the replies can name its commit, and start the next
+   round; otherwise the loop is done. Every reply opens
    with the tier, the label and the outcome (`` `[check]` blocking: fixed
    in a1b2c3d. <why> ``). A body-only finding has no thread to reply on:
    it's counted in the tally by tier and outcome, with the why for a
