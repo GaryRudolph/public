@@ -13,7 +13,7 @@ files.
 
 | I say | The agent |
 | --- | --- |
-| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, works Copilot's comments in rounds, and stops at merge-ready with a tally. I merge. |
+| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, tiers each of Copilot's comments before working it in rounds, and stops at merge-ready with a tally. I merge. |
 | "start a new project" | Looks up the latest stable version of every dependency from its registry (its training data is months stale), records them, and lays the repo out to the standards. |
 | "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
 | "review main" | Reviews every line merged since the last logged review, logs the range, and opens a tracking issue for what it found. |

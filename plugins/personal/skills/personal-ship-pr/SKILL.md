@@ -76,7 +76,9 @@ can buy a Copilot round.
   [skim], no risk tags.` The tally repeats it.
 - **`[security]`:** also the harness's security review where it has one
   (Claude Code's `/security-review`).
-- Triage the findings as review.md says.
+- Tier each finding, then triage it, as review.md says ("Tier each
+  finding first"). These findings have no threads: each one's tier, label
+  and outcome go in the tally.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
   here: that's an exit. Leave the PR in draft and report the failure (red
@@ -112,14 +114,22 @@ CI runs once it's moved onto the default branch
    may send no event, so check the PR's reviews rather than trusting an
    event to come. If nothing posts within about 30 minutes, go to step 5,
    where the missing review is reported as waiting on the Owner.
-2. Triage every finding from each of them (review.md): the inline threads
-   and the review body, where Copilot lists findings it has no thread for
-   (such as "previously missed" ones). A finding that repeats one already
-   declined gets a reply linking the earlier one, and no change. A fix the
-   size of a tagalong is made here, not deferred.
-3. If anything is to be fixed, make one push, reply on every thread, and
-   start the next round; otherwise the loop is done. A body-only finding
-   has no thread to reply on: its outcome goes in the tally.
+2. Collect every finding from each of them: the inline threads and the
+   review body, where Copilot lists findings it has no thread for (such
+   as "previously missed" ones). Tier each one before deciding anything
+   (review.md "Tier each finding first"): the area's tag from the PR's
+   guide, raised or lowered by what the finding and its fix touch. The
+   tier sets how hard you verify it and whether it's yours to decide or
+   the Owner's.
+3. Triage each (review.md). A finding that repeats one already declined
+   gets a reply linking the earlier one, and no change. A fix the size of
+   a tagalong is made here, not deferred. A finding tiered above its
+   area's tag re-tags that area in the description with this round's push.
+4. If anything is to be fixed, make one push, reply on every thread, and
+   start the next round; otherwise the loop is done. Every reply opens
+   with the tier, the label and the outcome (`` `[check]` blocking: fixed
+   in a1b2c3d. <why> ``). A body-only finding has no thread to reply on:
+   the same line goes in the tally.
 
 Stop after three rounds that each needed a fix: once Copilot has reviewed
 the third fix push, go to step 5 and report what's still open. Copilot
@@ -158,9 +168,11 @@ resolution, counts as reviewed: if a ruleset requests a review on that
 push, don't hold the report for it, and triage it as one more round only
 if it posts findings before the Owner merges.
 
-Then report: the PR link, the tier, CI status, the tally (`/code-review: 2
-fixed. Copilot: 3 fixed, 1 declined (why), 1 deferred (card)`, or
-`/code-review: skipped ([skim], no risk tags)`), any tagalongs, follow-on
+Then report: the PR link, the tier, CI status, the tally grouped by
+finding tier, deepest first (`/code-review: [check] 2 fixed. Copilot:
+[study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why),
+1 deferred (card)`, or `/code-review: skipped ([skim], no risk tags)`),
+any tagalongs, follow-on
 work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
