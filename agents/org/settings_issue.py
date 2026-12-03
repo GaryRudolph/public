@@ -16,7 +16,7 @@ content. So a change to the file asks for every org, and an org added to the lis
 with no change asks for that org alone. Issues closed as not planned
 (superseded, or no longer needed) never count.
 
-A dry run files and closes nothing.
+A dry run renders the issue but files and closes nothing.
 
 Usage (from the repo root):
   settings_issue.py --sha SHA [--dry-run] [--repo OWNER/NAME]

@@ -62,13 +62,15 @@ runs [`settings_issue.py`](settings_issue.py) against `main`'s tip:
 
 **Close the issue as completed once every box is ticked.** That's how the next
 run knows what each org has. A dispatched run with `dry_run` (the default)
-writes the issue to the job summary and files and closes nothing.
+writes the rendered issue to the job summary without filing or closing anything.
 
 ## Setup
 
 - The `#infrastructure` subscription is set up by hand in Slack, once, by
   someone in the channel with the GitHub app installed on this repo. Subscribe
   to issues and comments, filtered on the `allowlist` label. Slack's `/github
-  subscribe` leaves comments off unless named.
+  subscribe` leaves comments off unless named. The filter is deliberate: this
+  repo has no channel of its own, so an unfiltered subscription would post all
+  of its other issues, PRs and comments to `#infrastructure` too.
 - The workflow creates the `allowlist` label on its first issue. A label filter
   needs the label to exist on the issue when it's created, which it does.
