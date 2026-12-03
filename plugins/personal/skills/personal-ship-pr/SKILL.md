@@ -86,7 +86,8 @@ can buy a Copilot round.
 
 Batch the fixes into one push. Run the review once; run it again only when
 the fixes rewrote a `[study]` area, or a finding's tier raised the PR's
-review level or added a risk tag (then at the new level).
+review level or added a risk tag (then at the new level, plus
+`/security-review` for a new `[security]`).
 
 ## 3. Mark it ready
 
