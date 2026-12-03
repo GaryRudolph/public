@@ -1,7 +1,8 @@
 # Opens one GitHub issue when a merge to main changes the Claude Code managed
 # settings an Owner pastes by hand into each org in agents/org/settings.json,
-# or adds an org to that list, and posts it to Slack #infrastructure. A touch
-# that changes nothing to paste files nothing. agents/org/README.md has the
+# or adds an org to that list. The issue reaches #infrastructure through the
+# chat tool's GitHub app, not from here. A touch that changes nothing to paste
+# files nothing. agents/org/README.md has the
 # rules; agents/org/settings_issue.py implements them.
 #
 # Every run checks main's current tip, not the pushed commit, so a run dropped
@@ -21,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Render the issue to the job summary without filing or posting anything
+        description: Render the issue to the job summary without filing anything
         type: boolean
         default: true
 
@@ -39,14 +40,10 @@ concurrency:
 jobs:
   issue:
     name: org-settings issue
-    # Only from main: an issue pins the commit it was filed from, and the
-    # Slack token's environment admits only main.
+    # Only from main: an issue pins the commit it was filed from.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # SLACK_BOT_TOKEN lives here, limited to main, so no other branch's
-    # workflow can read it.
-    environment: org-settings
     permissions:
       contents: read
       issues: write # file, lock, close and label the allowlist issue
@@ -61,14 +58,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: File, leave or close the issue, and post a new one to Slack
+      - name: File, leave or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
-          # The Slack app lolay/infrastructure posts with (chat:write only).
-          # Best effort: without a token the run warns and stays green.
-          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          SLACK_CHANNEL_ID: C0CHEJ64U93 # #infrastructure
         run: |
           args=(--sha "$(git rev-parse HEAD)")
           if [ "$DRY_RUN" = true ]; then

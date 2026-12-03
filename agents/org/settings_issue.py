@@ -16,9 +16,7 @@ content. So a change to the file asks for every org, and an org added to the lis
 with no change asks for that org alone. Issues closed as not planned
 (superseded, or no longer needed) never count.
 
-Each newly filed issue is posted to Slack (SLACK_BOT_TOKEN, SLACK_CHANNEL_ID),
-best effort: Slack trouble is a warning, never a failure. A dry run files,
-closes and posts nothing.
+A dry run files and closes nothing.
 
 Usage (from the repo root):
   settings_issue.py --sha SHA [--dry-run] [--repo OWNER/NAME]
@@ -27,13 +25,11 @@ Usage (from the repo root):
 from __future__ import annotations
 
 import argparse
-import http.client
 import json
 import os
 import re
 import subprocess
 import sys
-import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,8 +41,6 @@ PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
 STAMP_RE = re.compile(r"\{\{\s*commit\s*\}\}")
 # GitHub refuses an issue body over 65,536 characters.
 MAX_BODY = 65_000
-TOKEN_RE = re.compile(r"^xoxb-[A-Za-z0-9-]+$")
-CHANNEL_RE = re.compile(r"^[CG][A-Z0-9]{6,}$")
 
 
 @dataclass(frozen=True)
@@ -246,9 +240,7 @@ class GitHub:
         self._gh("issue", "close", str(number), "--reason", "not planned", "--comment", comment)
 
 
-def run(setting: Setting, root: Path, repo: str, sha: str, git, github, dry_run: bool, notify=lambda o: None) -> Outcome:
-    """notify is called right after the issue is filed, before anything else
-    can fail, so a GitHub error later in the run doesn't lose its Slack post."""
+def run(setting: Setting, root: Path, repo: str, sha: str, git, github, dry_run: bool) -> Outcome:
     pin = git.last_change(sha, setting.content)
     content = git.file_at(pin, setting.content) if pin else None
     if content is None:
@@ -309,53 +301,15 @@ def run(setting: Setting, root: Path, repo: str, sha: str, git, github, dry_run:
     outcome.issue = github.create(outcome.title, outcome.body)
     # Locked, only collaborators can comment, so no one else can post a
     # "corrected" JSON beside the one to paste. An issue that won't lock is
-    # withdrawn and the run fails, before Slack hears of it or the open issue
-    # is closed, so a rerun files it again.
+    # withdrawn and the run fails, before the open issue is closed, so a rerun
+    # files it again.
     try:
         github.lock(outcome.issue.number)
     except (OSError, subprocess.CalledProcessError) as error:
         github.close(outcome.issue.number, "Withdrawn: this issue couldn't be locked. A rerun of the workflow files it again.")
         raise RuntimeError(f"couldn't lock #{outcome.issue.number}: {error}") from error
-    notify(outcome)
     close(still_open, f"Superseded by #{outcome.issue.number}.")
     return outcome
-
-
-def slack_escape(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def slack_text(setting: Setting, repo: str, outcome: Outcome) -> str:
-    """One line that says which repo and what to do, since other repos post as
-    the same Slack app. Slack links the bare URL itself."""
-    what = "changed" if outcome.changed else ("for a new org" if len(outcome.orgs) == 1 else "for new orgs")
-    orgs = ", ".join(outcome.orgs)
-    return slack_escape(f"{repo}: {setting.name} {what}. Paste into {orgs}: ") + outcome.issue.url
-
-
-def post_to_slack(text: str, token: str, channel: str, opener=urllib.request.urlopen) -> None:
-    """Best effort: a missing or malformed token or channel, or a Slack error,
-    is a warning, never a failure."""
-    if not TOKEN_RE.match(token or "") or not CHANNEL_RE.match(channel or ""):
-        print("::warning::SLACK_BOT_TOKEN or SLACK_CHANNEL_ID is missing or malformed; nothing posted to Slack")
-        return
-    payload = {"channel": channel, "text": text, "unfurl_links": False, "unfurl_media": False}
-    request = urllib.request.Request(
-        "https://slack.com/api/chat.postMessage",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json; charset=utf-8", "Authorization": f"Bearer {token}"},
-    )
-    try:
-        with opener(request, timeout=20) as response:
-            result = json.load(response)
-    # HTTPException covers a truncated reply (IncompleteRead), which is
-    # neither an OSError nor a ValueError.
-    except (OSError, ValueError, http.client.HTTPException) as error:
-        print(f"::warning::Couldn't reach Slack for {channel}: {error}")
-        return
-    if not isinstance(result, dict) or not result.get("ok"):
-        error = result.get("error") if isinstance(result, dict) else result
-        print(f"::warning::Slack didn't take the message for {channel}: {error}")
 
 
 def summary(outcome: Outcome, dry_run: bool) -> str:
@@ -383,13 +337,7 @@ def main(argv: list[str]) -> int:
 
     root = Path.cwd()
     setting = load_registry(root / REGISTRY)
-    token = os.environ.get("SLACK_BOT_TOKEN", "")
-    channel = os.environ.get("SLACK_CHANNEL_ID", "")
-
-    def notify(outcome: Outcome) -> None:
-        post_to_slack(slack_text(setting, args.repo, outcome), token, channel)
-
-    outcome = run(setting, root, args.repo, args.sha, Git(), GitHub(args.repo), args.dry_run, notify)
+    outcome = run(setting, root, args.repo, args.sha, Git(), GitHub(args.repo), args.dry_run)
 
     text = summary(outcome, args.dry_run)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
