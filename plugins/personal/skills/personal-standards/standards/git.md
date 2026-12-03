@@ -160,7 +160,7 @@ A stacked PR is cut from another open PR's branch and targets it, so it can be b
 3. **Waiting costs something.** The lower PR won't merge soon (it's waiting on the Owner's review, not seconds from merge-ready). If it's already merge-ready, wait for the merge and cut from the default branch.
 4. **It fits.** One chain: a change that needs two open PRs that aren't stacked on each other holds until one merges. Same repo (cross-repo and cross-fork can't stack), at most about four layers (past that, wait for the bottom to merge), and nothing in the repo's own rules restricts PRs to the default branch (the repo wins, as core.md "Standards Precedence" says).
 
-Two cases are where the four usually hold, though each still checks them: a change past the ~400-line limit split by layer (schema, then backend, then UI), each layer one reviewable PR, and the next card or milestone in a set whose prerequisite PR is open (core.md "Queue sessions"). `personal-merge-train` follows this rule too: its cars start from the default branch and stack only where one needs another's code, and its digest groups each stack under its name.
+Inside one `personal-merge-train`, only rules 1 and 4 apply between its own cars (that skill says why). Two cases are where the four usually hold, though each still checks them: a change past the ~400-line limit split by layer (schema, then backend, then UI), each layer one reviewable PR, and the next card or milestone in a set whose prerequisite PR is open (core.md "Queue sessions"). `personal-merge-train` follows this rule too: its cars start from the default branch and stack only where one needs another's code, and its digest groups each stack under its name.
 
 **Building one:**
 

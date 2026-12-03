@@ -202,7 +202,11 @@ or a review, and before every push.
   check the base PR's state at every wake too, since a retained base
   branch can leave this PR looking `clean`. When it has merged, retarget
   this PR to the default branch if GitHub didn't (`update_pull_request`
-  with `base`), then restack as git.md "Stacked PRs" says: fetch the
+  with `base`), then restack as git.md "Stacked PRs" says. In a GitHub
+  native stack (the PR page shows the stack, or the Owner said they made
+  one), GitHub rebases it instead: wait for that rebase to land, `git
+  fetch` and reset the local branch to it, and don't run `restack.py`.
+  Otherwise: fetch the
   default branch and `pull/<base PR>/head`, run `restack.py` with the
   base PR's `merge_commit_sha` and `head.sha`, and tier only what it
   leaves conflicted. Don't merge the default branch in by hand, which

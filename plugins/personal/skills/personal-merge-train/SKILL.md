@@ -222,7 +222,16 @@ same way, without stopping the other cars.
   keep a stack's cars consecutive in the merge order, bottom first, and
   write the name into each car's `stack` row so the digest groups them.
   A train can hold several stacks. A car that needs cars in two different
-  stacks waits until one of them has merged. Items that touch the same
+  stacks waits until one stack has merged and the other's branch already
+  holds it (the ancestry check in plan-execution.md "Order": the merged
+  car's `head.sha` or `merge_commit_sha` is an ancestor of the remaining
+  stack's top branch); until then the remaining stack's restack brings it
+  in, or the car waits for that stack to merge too. Of git.md's four
+  stacking rules, only "The code depends on it" and "It fits" (one
+  chain, same repo, about four layers) apply between a train's own cars: the lower car's draft
+  state and its time to merge are this session's own, its rework reaches
+  the car above at the restack, and the train exists to keep cars moving
+  before the Owner merges. Items that touch the same
   hot file (a spec, a man page, a lockfile) ride in one car where they
   can; otherwise the car behind gets the default branch merged in after
   the first merges. Where section 1 settled on cars off the default
@@ -263,8 +272,9 @@ side by side.
    branch of the car below it, which a clone of the default branch lacks:
    fetch it by name and cut the car's branch from it. When a car off the
    default branch fails its gate because it needs an earlier car's code
-   (not because of a bug of its own), move it into that car's stack before
-   its PR opens: `git rebase --onto origin/<that car's branch>
+   (not because of a bug of its own), and the move keeps git.md's "It
+   fits" rule (one chain: the car needs no second stack), move it into
+   that car's stack before its PR opens: `git rebase --onto origin/<that car's branch>
    origin/<default>` (the one rebase allowed before a PR opens), rerun the
    gate, move the car right after that car in the order, and write its
    `stack`, `base` and order rows and a ledger row saying why. The brief is reference.md "Worker
