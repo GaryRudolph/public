@@ -247,6 +247,60 @@ stale = {**w.group, "steps": ["m1.s1", "m1.s3"]}
 code, out = wave_end(w, [PASS], groups=[stale], extra=["--baseline", str(w.snap)])
 cases.append(("a fix-up group naming a step outside the repaired wave is refused", code == 2 and "not part of the next unit" in out["refused"] and w.plan.read_text() == before))
 
+# 6c. Round-two refusals: an unreviewed group outside the unit, a fix-up with no baseline or the wrong start, pre-existing plan edits.
+w = good("extra-group")
+head = sh(w.work, "rev-parse", "HEAD")
+code, out = wave_end(w, [PASS], groups=[w.group, {**w.group, "id": "work m1 s3", "steps": ["m1.s3"]}])
+cases.append(("an unreviewed group from outside the unit is refused too", code == 2 and "not part of the next unit" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+w = good("fix-rules")
+code, out = wave_end(w, [{**PASS, "verdict": "CONCERNS", "note": "skips the note"}])
+step(w.work, "m1.s2", "Fix the note", "two-fix.txt")
+head = sh(w.work, "rev-parse", "HEAD")
+code, out = wave_end(w, [PASS])
+cases.append(("a fix-up with no --baseline is refused", code == 2 and "--baseline" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+later = {**w.group, "from": sh(w.work, "rev-parse", "--short", "HEAD~1")}
+code, out = wave_end(w, [PASS], groups=[later], extra=["--baseline", str(w.snap)])
+cases.append(("a fix-up that starts after its recorded range is refused", code == 2 and "recorded" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+code, out = wave_end(w, [PASS], extra=["--baseline", str(w.snap)])
+cases.append(("the same fix-up from its recorded start is accepted", code == 0 and "wave-1-fix" in out["groups"][0]["line"]))
+w = good("dirty-plan")
+w.handoff.write_text(w.handoff.read_text() + "\nthe Owner's own note\n")
+code, out = wave_end(w, [PASS])
+cases.append(("pre-existing edits to the plan or handoff are refused, not overwritten or committed",
+              code == 2 and "uncommitted" in out["refused"] and "the Owner's own note" in w.handoff.read_text() and "(done)" not in w.plan.read_text()))
+
+# 6d. A plan git ignores, in a repo with no working directory, is a plain folder's: written, never committed.
+w = world("plain")
+outer = init(w.root, "outer")
+(outer / ".gitignore").write_text(".scratch/\n")
+sh(outer, "add", "-A")
+sh(outer, "commit", "-q", "-m", "init")
+(outer / ".scratch").mkdir()
+pp = outer / ".scratch" / "plan-demo-owl.md"
+pp.write_text(w.plan.read_text())
+(outer / ".scratch" / "handoff-demo-owl.md").write_text(w.handoff.read_text())
+w.plan = pp
+w.handoff = outer / ".scratch" / "handoff-demo-owl.md"
+step(w.work, "m1.s1", "One", "one.txt")
+step(w.work, "m1.s2", "Two", "two.txt")
+code, out = wave_end(w, [PASS])
+cases.append(("a plain folder's plan is refreshed and never committed or pushed", code == 0 and out["commit"] is None and "(done)" in pp.read_text()
+              and sh(outer, "status", "--porcelain") == "" and any("no git repo" in x for x in out["attention"])
+              and out["next"]["action"]["snapshot"]["path"].startswith(str(outer / ".scratch")) and str(outer) not in out["next"]["action"]["snapshot"]["command"].split(" snapshot ")[1].split(" > ")[0]))
+
+# 6e. Two same-named working directories keep both branches in the handoff.
+w = world("samename")
+other = init(w.root / "sub", "work")
+sh(other, "add", "-A")
+sh(other, "commit", "-q", "-m", "init")
+sh(other, "switch", "-q", "-c", "feature/other", "--no-track")
+step(w.work, "m1.s1", "One", "one.txt")
+step(other, "m1.s2", "Two", "two.txt")
+a3 = {**w.group, "id": "a m1 s1", "steps": ["m1.s1"]}
+b3 = {"id": "b m1 s2", "workdir": str(other), "steps": ["m1.s2"], "from": sh(other, "rev-parse", "--short", "HEAD~1"), "trailers": [TRAILER]}
+code, out = wave_end(w, [{**PASS, "id": "a m1 s1"}, {**PASS, "id": "b m1 s2"}], groups=[a3, b3], extra=["--no-push"])
+cases.append(("same-named directories both appear in the handoff's Branch line", code == 0 and "feature/x" in w.handoff.read_text() and f"{other} feature/other" in w.handoff.read_text()))
+
 # 7. Carry-forward: decisions, environment notes and Shape additions go in as the parent gave them, and the next launch quotes them.
 w = good("carry", shape=True)
 code, out = wave_end(w, [PASS], extra=["--decision", "use the ledger API", "--env", "node 22 only", "--creates", "`src/c.py` — extra helper"])

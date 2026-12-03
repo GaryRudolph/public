@@ -33,9 +33,12 @@ It refuses, writing and committing nothing, and exits 2, when: the plan has
 errors; check_wave.py reports a scope breach (an edit where no group ran, or a
 `from` that is no longer an ancestor); a group has uncommitted paths on a
 workstation (they may be the Owner's own edits, so gates.md treats them as a scope
-breach); a review names no group of the run or repeats one; a reviewed group's steps
-are not the plan's next unit (it was recorded already); or the edit would leave the
-plan unparsable.
+breach); a review names no group of the run or repeats one; a supplied group's steps
+are not the plan's next unit (it was recorded already), a fix-up has no --baseline or
+starts anywhere but its recorded range, the plan or handoff already has uncommitted
+changes, or the edit would leave the plan unparsable.
+A plan git ignores, in a repo that holds no working directory, is a plain folder's (decision 11):
+the files are written and nothing is committed or pushed.
 Exit 1: the files are written but the commit or a push failed (the result says
 which and the command to retry). Exit 0 otherwise, including after a failed check.
 
@@ -271,6 +274,16 @@ def work(a):
         run_trailers = run_trailers or rec.get("args", {}).get("trailers", [])
         groups += rec.get("result", {}).get("groups", [])
     groups += [load_json(g, "--group") for g in a.group]
+    workdirs = list(dict.fromkeys(str(Path(g["workdir"]).resolve()) for g in groups))
+    top = ps.plan_repo(plan, workdirs)
+    hpath = ps.handoff_path(plan)
+    if hpath is None:
+        raise Refused("the plan is not named plan-{topic}-{word}.md, so it has no session handoff")
+    if top:  # check_wave.py treats edits already there when the snapshot was taken as unchanged, so look here
+        dirty = ps.git_out(top, "status", "--porcelain", "--", str(plan), str(hpath))
+        if dirty:
+            raise Refused("the plan or its handoff has uncommitted changes (possibly the Owner's own edits); nothing was written. "
+                          "Commit or discard them, then run again", dirty=dirty.splitlines())
     ids = [g["id"] for g in groups]
     if len(set(ids)) != len(ids):  # ids are directory-basename based, so two same-named directories collide
         raise Refused("two groups share an id: " + ", ".join(sorted({i for i in ids if ids.count(i) > 1}))
@@ -292,11 +305,23 @@ def work(a):
         raise Refused("no --review: nothing to record")
     nxt = before["next"]
     unit_ids = ps.unit_summary(before, parsed[4])["ids"]  # a wave's open steps, or all of the wave a fix-up repairs
-    for g in (by_id[i] for i in reviews):  # the unit that returned is the plan's next one; anything else is already recorded
+    for g in groups:  # every supplied group, reviewed or not: the unit that returned is the plan's next one, anything else is recorded
         stray = [s for s in g["steps"] if s not in (nxt["steps"] if nxt["kind"] == "wave" else unit_ids)]
         if stray or (nxt["kind"] == "fixup" and g["id"] not in nxt["groups"]):
             raise Refused(f"group {g['id']!r} is not part of the next unit, wave {label} ({', '.join(nxt['steps'] or nxt['groups'])}): "
                           "its steps are done already or the plan's own steps differ, so this unit looks recorded", stray=stray)
+    if not Path(a.snapshot).is_file():
+        raise Refused(f"--snapshot {a.snapshot} is not a file")
+    if nxt["kind"] == "fixup":  # a fix-up repairs a recorded range and what its wave left behind
+        if not a.baseline or not Path(a.baseline).is_file():
+            raise Refused("a fix-up needs --baseline, the snapshot from before the wave it fixes (kept until the streak ends), "
+                          "or a path the wave left behind could pass unchecked")
+        recorded = {c["group"]: c["from"] for c in before["concerns"] if c["wave"] == nxt["wave"]}
+        for g in groups:
+            rev = lambda r: ps.git_out(g["workdir"], "rev-parse", "--verify", "--quiet", r + "^{commit}")  # noqa: E731
+            if not rev(g["from"]) or rev(g["from"]) != rev(recorded[g["id"]]):
+                raise Refused(f"fix-up group {g['id']!r} starts at {g['from']}, but its Review log line recorded {recorded[g['id']]}: "
+                              "a later start would skip the range that failed")
 
     chk = check(a)
     checked = {g["id"]: g for g in chk.get("groups", [])}
@@ -354,13 +379,11 @@ def work(a):
     if after["errors"] or len(ps.parse(new_text)[5]) != len(parsed[5]) + len(new_lines):
         raise Refused("the edit would leave the plan unparsable, so nothing was written", errors=after["errors"])
 
-    top = top_of(plan.parent)
     repos = {(Path(top).name if top else plan.parent.name) + " (plan)": ps.git_out(plan.parent, "symbolic-ref", "--quiet", "--short", "HEAD") or "none"}
-    workdirs = list(dict.fromkeys(str(Path(g["workdir"]).resolve()) for g in groups))
-    repos.update({Path(d).name: ps.git_out(d, "symbolic-ref", "--quiet", "--short", "HEAD") or "none" for d in workdirs if top_of(d) != top})
-    hpath = ps.handoff_path(plan)
-    if hpath is None:
-        raise Refused("the plan is not named plan-{topic}-{word}.md, so it has no session handoff")
+    names = [Path(d).name for d in workdirs]
+    for d in workdirs:
+        if top_of(d) != top:  # two same-named directories keep their whole path as the label
+            repos[Path(d).name if names.count(Path(d).name) == 1 else d] = ps.git_out(d, "symbolic-ref", "--quiet", "--short", "HEAD") or "none"
     block = handoff_block(after, new_text, label, tier, list(reviews), today, repos)
     handoff = update_handoff(hpath, plan, block, a.decision, a.env)
 

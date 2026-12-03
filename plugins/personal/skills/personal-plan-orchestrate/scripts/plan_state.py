@@ -467,6 +467,16 @@ def git_out(d, *a):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def plan_repo(plan, workdirs):
+    """The git repo that holds the plan, or None when it is in none (decision 11): not in a work tree, or ignored by one
+    that holds no working directory, as a plain folder of sibling repos nested in another repo keeps its plan in .scratch/."""
+    top = git_out(plan.parent, "rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    ignored = subprocess.run(["git", "-C", str(plan.parent), "check-ignore", "-q", str(plan)], capture_output=True).returncode == 0
+    return top if not ignored or top in {git_out(d, "rev-parse", "--show-toplevel") for d in workdirs} else None
+
+
 def session_dir():
     """Claude Code's per-session transcript directory, when the session id is in the environment."""
     sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
@@ -485,7 +495,8 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
     steps = parse(text)[4]
     nxt, stops, k = st["next"], st["stops"], Path(__file__).resolve().parent
     # In no git repo (decision 11) the plan sits in its folder's own .scratch/, which is where its snapshots go too.
-    top = git_out(plan.parent, "rev-parse", "--show-toplevel") or str(plan.parent.parent if plan.parent.name == ".scratch" else plan.parent)
+    repo = plan_repo(plan, [str(Path(d).resolve()) for d in workdirs or []])
+    top = repo or str(plan.parent.parent if plan.parent.name == ".scratch" else plan.parent)
     dirs = [str(Path(d).resolve()) for d in (workdirs or [top])]
     do = "fix_plan" if st["errors"] else "complete" if not nxt else "ask" if stops else "launch"
     reason = {"fix_plan": "; ".join(st["errors"][:3]), "complete": "no unfinished steps",
@@ -505,7 +516,7 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
 
     name, scratch = plan.stem, Path(top) / ".scratch"
     snap = scratch / f"orchestrate-{name}-{unit['label']}-snapshot.json"
-    watched = dirs + ([top] if top not in dirs and git_out(plan.parent, "rev-parse", "--show-toplevel") else [])  # an edit in the plan's repo is a scope breach only if it was snapshotted
+    watched = dirs + ([top] if top not in dirs and repo else [])  # an edit in the plan's repo is a scope breach only if it was snapshotted
     command = (f"mkdir -p {shlex.quote(str(scratch))} && python3 {shlex.quote(str(k / 'check_wave.py'))} snapshot "
                f"{' '.join(map(shlex.quote, watched))} > {shlex.quote(str(snap))}")
     act["snapshot"] = {"path": str(snap), "command": command}
