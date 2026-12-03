@@ -215,9 +215,10 @@ same way, without stopping the other cars.
   other, say so in the shape question, since this shape then runs one
   car at a time.
 
-Section 3 only plans: nothing is cut or pushed until the up-front round
-is answered. Branches are cut in section 4, from the bases the answers
-set.
+Section 3 only plans: nothing is cut or pushed until the repo-rule
+choices in the up-front round are answered, since they set every base.
+Branches are cut in section 4, from those bases. An open item `ask`
+holds only its car, which is planned last and cut after its answer.
 - **Sidings.** A car with no ties to the others that might be held or
   slow (an open question, a deep rework) is cut from the default branch
   instead and listed after the train: it merges any time and holds
@@ -296,6 +297,9 @@ Owner's calls and answers; the deferred items with their cards.
 Link it from the tracking issue (or the source issue) and from every car's
 PR body. Where the harness has no Artifact tool, the digest is the
 tracking issue's body: the same sections as task lists, edited in place.
+If the repo also gates or forbids that issue write and the Owner didn't
+keep a confirmation for it, the digest is the train file on the
+session's branch, linked from every car's PR body.
 
 ## 6. Merging and restacking
 
@@ -324,13 +328,17 @@ car k merges:
    as `personal-ship-pr` "Tier the resolution" says, run `restack.py
    --finish`, push. Exit 2: read `result=` and fix the precondition.
 
-   Cars off the default branch skip steps 1 and 2: in car k+1's clone,
-   `git fetch origin <default>` and merge `origin/<default>` (a merge,
-   never a rebase), so car k's squash commit is in it; resolve as
-   `personal-ship-pr` "Keeping up with the base" says, and push.
+   Cars off the default branch skip steps 1 and 2. If car k+1 is
+   already cut: in its clone, `git fetch origin <default>` and merge
+   `origin/<default>` (a merge, never a rebase), so car k's squash
+   commit is in it; resolve as `personal-ship-pr` "Keeping up with the
+   base" says, and push. If it was waiting on car k (section 3), cut it
+   now from the fetched default branch and run it through section 4
+   like any car; it stays `pending` until then.
 3. **Gate.** Run the local gate, wait for CI. The restack counts as a base
    merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
-4. **Report.** Set car k `merged` and car k+1 `ready` (or why not) in the
+4. **Report.** Set car k `merged` and car k+1 `ready` (or why not: a car
+   cut only now is `pending` until section 4 ships it) in the
    train file and the digest, tick the tracking issue (or, where section 1
    left that to the Owner, list it for the final report), and notify:
    `<repo>#<k+1> next: base updated, CI green`.
