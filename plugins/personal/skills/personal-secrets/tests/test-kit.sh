@@ -115,6 +115,13 @@ expect_ok   "build"                                make build
 expect_ok   "lint (keyless)"                       make lint
 expect_ok   "verify"                               make verify
 
+# A long registry: a reader that exits on its first match must not SIGPIPE the
+# printf feeding it, which pipefail would report as a failure.
+awk 'BEGIN { for (i = 1; i <= 30000; i++) printf "id%d__public=age1x\n", i }' > "$work/big.env"
+# The registry rides in a file: 30,000 lines exceed one argument's size limit.
+expect_eq   "registry_field reads a long registry"  "$(bash -c 'set -euo pipefail; . scripts/lib.sh; registry_field "$(cat "$1")" id1 public || echo FAILED' _ "$work/big.env")" "age1x"
+expect_ok   "has_line finds a line in a long list"  bash -c 'set -euo pipefail; . scripts/lib.sh; has_line "$(cat "$1")" id1__public=age1x' _ "$work/big.env"
+
 app=$(consumer_key app__actions)
 agents=$(consumer_key app__agents)
 site=$(consumer_key site__actions)

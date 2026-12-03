@@ -25,16 +25,6 @@ fail() {
     failures=$((failures + 1))
 }
 
-# Whether newline-separated list $1 holds line $2 exactly. A shell match,
-# not printf | grep -q: under pipefail, grep -q exiting on a match can
-# SIGPIPE a long printf and read as no match.
-nl='
-'
-has_line() {
-    case "$nl$1$nl" in *"$nl$2$nl"*) return 0 ;; esac
-    return 1
-}
-
 # --- access.map -------------------------------------------------------------
 if entries=$(access_entries); then
     while read -r file ids; do
