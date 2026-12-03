@@ -115,7 +115,7 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
 
 ## History review, 2026-12
 
-Whether numbered card sets are the right shape, or just what the standards funneled the Owner into. Evidence: 400 of the Owner's cloud sessions from 2026-11-13 to 2026-12-03 (records and transcripts read with `list_sessions`, `get_session` and `list_events`; costs are `usage.cost_usd`, API-equivalent), Anthropic's documentation, published practice elsewhere, and Karl Steddom's 2026-12-03 audit of 19 Agerpoint orchestrate runs.
+Whether numbered card sets are the right shape, or just what the standards funneled the Owner into. Evidence: 400 of the Owner's cloud sessions from 2026-11-13 to 2026-12-03 (records and transcripts read with `list_sessions`, `get_session` and `list_events`; costs are `usage.cost_usd`, API-equivalent), Anthropic's documentation, and published practice elsewhere.
 
 ### What ran
 
@@ -143,7 +143,7 @@ About half of r1's cards and two of r7's children are estimated from the rest; P
 
 ### Findings
 
-1. **Sessions that stay open over others cost more than the work they run.** The r8 merge train cost $135 over 22.6 hours; the m11 coordinator $111 at 884k context, with 24 cold restarts; the r6 orchestrate parent about $61 at about 750k, where about 94% of the spend was resent context (72% cache reads, 22% cache writes); the m12 coordinator $35 against $64 for its five cards. Karl's audit found the parent at 52% of a run and 82% of its cost resent context; this history is worse on both.
+1. **Sessions that stay open over others cost more than the work they run.** The r8 merge train cost $135 over 22.6 hours; the m11 coordinator $111 at 884k context, with 24 cold restarts; the r6 orchestrate parent about $61 at about 750k, where about 94% of the spend was resent context (72% cache reads, 22% cache writes); the m12 coordinator $35 against $64 for its five cards.
 2. **Cards start on the queuing session's model.** 8 of 11 sampled cards started on the wrong model for their tier. The preflight caught 7; the eighth, a `[fast]` fix, ran wholly on Opus ($11.65, about 31 times its Haiku cost). Two preflight stops were abandoned at about 100k tokens each. All 5 sampled `create_session` children started on the right model.
 3. **Waits are long and normal; big contexts make them expensive.** The sampled sessions were busy 1.5 to 3% of their wall clock. A status recheck ten hours after a merge rebuilt about 410k tokens and cost its card 20% of its total, to learn nothing had changed. After its PR, the orchestrate parent at about 740k woke four times in four minutes for CI and review notices, at $0.31 to $0.49 each. Sessions stayed open 11 to 22 hours after their PRs merged; r7's children were archived within 20 to 25 minutes.
 4. **Splitting by step costs work.** m11 opened bookkeeping-only PRs (#212, #213, #215: plan and spec markers, a Done line); two sessions tracked #218; serial chains made the Owner's availability the wall clock.
@@ -166,5 +166,5 @@ plan-execution.md "Execution recommendation" (`a session per PR`), "Handing work
 
 ### What's next
 
-Karl's proposal for the orchestrate parent, taken in his order: end the parent at every wait and give a resumed parent a small entry point (one PR), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
+For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
 

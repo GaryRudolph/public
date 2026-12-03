@@ -182,7 +182,9 @@ After tagging, print a short summary so the Owner can size the work:
   first, marked `(Recommended)`, each option's description naming its
   model and effort, then each other mode that applies, never repeating
   the recommended one (leave out a driver
-  the harness can't run). Append `Chosen: <mode>, <model> (<date>)` to
+  the harness can't run, and offer `a session per PR` only when the plan
+  lands as more than one PR, in place of `this session with subagents`, so
+  the dialog keeps to four options). Append `Chosen: <mode>, <model> (<date>)` to
   `## Execution` on the answer, with that mode's own model and, for
   subagents picked against the recommendation, its per-step lines
   (standard §"Execution recommendation"), then:

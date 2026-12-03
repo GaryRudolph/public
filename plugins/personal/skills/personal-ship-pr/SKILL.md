@@ -444,7 +444,9 @@ watch or check-in is left running for it; the tree is clean and nothing
 is unpushed; no question to the Owner is pending; every follow-up is
 queued as a card or written into the PR, not held only in this session;
 and no child session is still open. Archiving a parent orphans its
-children, so the Owner archives bottom-up. A card nobody has started is
+children, so archiving goes bottom-up: a session archives itself at merge
+and a parent archives its merged children ("After the merge"); anything
+else waits for the Owner. A card nobody has started is
 not a child yet.
 To stop a merge-ready session's parking, say stop before archiving it:
 on the web a check-in already scheduled still fires after an archive.
@@ -525,11 +527,15 @@ Waiting on CI or a review never ends the loop on the Owner. Every wake
 re-reads this session's whole context, so a session over about 150k
 tokens (`get_session` with no id shows `context_usage`) hands the loop to
 a small one before its first wait (plan-execution.md "Session lifetime and
-context"): on a runner with `create_session`, start a session with
-`source_revision` and `outcome_branch` the PR's branch, `model`
-`claude-sonnet-5-5`, `effort` `high`, title `[exec] Ship <owner>/<repo>#<n>`,
+context"): on a runner with `create_session`, first let go of the PR
+(cancel any check-in, `unsubscribe_pr_activity`: a PR's events go to one
+session at a time), then start a session with `source_revision` and
+`outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
+`high`, `permission_mode` this session's (`get_session` with no id), title
+`[exec] Ship <owner>/<repo>#<n>`,
 and a prompt with the header and preflight that says to run
-`personal-ship-pr` on that PR from the step this one reached, carrying any
+`personal-ship-pr` on that PR from the step this one reached, subscribing
+to it first, and carrying any
 `Then start:` block over verbatim; then say so and end, 📌 with that
 session as its open child until its `done` ping ("Child sessions"). Elsewhere, keep the loop. Then pick the first
 way the harness offers:

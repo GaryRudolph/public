@@ -138,8 +138,9 @@ in text: name the waves, step count and tiers and the rule that matched,
 with the recommended mode first, marked `(Recommended)`, then
 `STOP-and-swap anyway`, then each other mode that applies, never
 repeating the recommended one (`This session`, `This session with
-subagents`, `A session per PR` when the plan lands as more than one PR,
-and `personal-plan-orchestrate` on a harness it drives), each
+subagents`, and `personal-plan-orchestrate` on a harness it drives; when
+the plan lands as more than one PR, `A session per PR` in place of `This
+session with subagents`, so the dialog keeps to four options), each
 option's description naming its model and effort. Append `Chosen: <mode>, <model>
 (<date>)` to `## Execution` on the answer, with that mode's own model and,
 for subagents picked against the recommendation, its per-step lines

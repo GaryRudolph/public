@@ -12,9 +12,8 @@ Branch: `claude/friendly-mendel-2y7e87` (assigned by the runner).
 
 ## Pending
 
-- PR B (stateless orchestrate parent, phase-split skill), PR C (`plan_state.py next`, `wave_end.py`), PR D (Sonnet parent with `parent` escape hatch, set digest artifact, merge-train coordinator): start B and C as `create_session` children after this PR merges, D after C, on the Owner's yes. Details in `plan-session-handoff-heron.md`.
+- PR B (stateless orchestrate parent, phase-split skill), PR C (`plan_state.py next`, `wave_end.py`), PR D (Sonnet parent with `parent` escape hatch, set digest artifact, merge-train coordinator): start B and C as `create_session` children after this PR merges, D after C, on the Owner's yes. Details in this session's plan file (kept outside the repo).
 - Follow-up card: measure and cut the ~100k new-session floor.
-- Draft reply to Karl, in the Owner's voice, in chat.
 
 ## Decisions
 
