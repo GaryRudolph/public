@@ -147,7 +147,9 @@ answer and its reason in `meta/facts` and as a ledger row.
 Then publish the digest (section 5) with `meta/run` and `meta/facts` and
 no cars yet. Its database is the run's state, and nothing else is: after
 a compaction or a respawn, find it (Artifact `list`, by its title) and
-read its rows with `ArtifactData` before anything else. Write a `log/`
+read its rows with `ArtifactData` before anything else. Where section 5's
+fallback holds the state instead, read the tracking issue's body or the
+train file on the session's branch. Write a `log/`
 row at every car transition, then the row it changes.
 
 ## 2. Decide each item
