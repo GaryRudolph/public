@@ -323,14 +323,14 @@ answers the Owner. A wake that changes nothing (an event for an older
 commit, your own reply echoing back) gets one short sentence and no
 status line, so the line keeps standing out.
 
-Where the session can be renamed, the title and the line change
-together: every status line comes with a retitle to the same emoji in the
+Where the session can be renamed, outside plan mode, the title and the
+line change together: every status line comes with a retitle to the same emoji in the
 same turn, never the line alone (a session that writes ⏳ while its title
 still says ❓ tells the Owner it needs them when it doesn't).
 
 A turn that starts work (the Owner's answer to a ❓ or 🛑, a follow-up
 ask, a PR event that needs a fix, a resumed step) in a session titled
-anything but 🔄 retitles it 🔄 first, before any other work (the
+anything but 🔄 retitles it 🔄 first (outside plan mode), before any other work (the
 `get_session` that finds its own id may come first), and
 replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
