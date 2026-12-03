@@ -652,7 +652,7 @@ def wave_markers_follow_the_standards_fix_up_grammar():
 
 def plan_file(body, handoff=None, **kw):
     """A plan in a temporary folder that is no git repo, so its working directory is the folder itself."""
-    d = Path(tempfile.mkdtemp()) / "specs" / "handoffs"
+    d = Path(tempfile.mkdtemp()).resolve() / "specs" / "handoffs"  # resolved: macOS temp dirs sit behind a /var symlink
     d.mkdir(parents=True)
     (d / "plan-x-owl.md").write_text(plan(body, **kw))
     if handoff is not None:

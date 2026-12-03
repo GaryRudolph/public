@@ -14,7 +14,7 @@ scripts, table = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 sys.path.insert(0, str(scripts))
 from orchestrate_gate import handoff_problem  # noqa: E402
 
-tmp = Path(tempfile.mkdtemp())
+tmp = Path(tempfile.mkdtemp()).resolve()  # resolved: macOS temp dirs sit behind a /var symlink, and git reports the real path
 # Fixture repos read only their own config: the host's hooks, signing and includes would change the commits under test.
 os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", WAVE_END_RETRY_DELAY="0")
 PY = [sys.executable, "-I"]
