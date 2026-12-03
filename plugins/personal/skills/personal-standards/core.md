@@ -25,7 +25,7 @@ How I read and type, from my own sessions; the rest is in `~/Projects/personal/p
 - **One recommendation, with its reason and cost** — a table when options trade off on several axes; take my override without re-arguing it, and leave a recorded decision settled
 - **Simplest thing that works now** — defer what isn't needed yet and say what would trigger it
 - **Say the order** — a handoff, or "what's next?", is a numbered list: who acts, what can run in parallel, the branch of any open PR it works on, and each prompt ready to paste (naming no branch to cut)
-- **Discuss in chat, pick on a page** — a page is for quick picks when it saves turns; anything that needs back and forth comes to chat or its own card. A review walk always runs in chat, in its own card, never on a page: a page can't take the screenshots a walk needs (`personal-review-walk`)
+- **Discuss in chat, pick on a page** — a page is for quick picks when it saves turns; anything that needs back and forth comes to chat or its own card. A review walk always runs in chat, never on a page: a page can't take the screenshots a walk needs; a codebase review's walk runs in its own card (on a workstation without cards, a new session) (`personal-review-walk`)
 
 ## Standards Precedence
 

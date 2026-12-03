@@ -20,8 +20,8 @@ description: >-
 The Owner decides; this skill paces it. One item per turn, so each answer
 gets the Owner's full attention and nothing is decided in a batch by
 default. It runs in chat, where the Owner can push back and attach
-screenshots, and in a session of its own, so the walk's turns don't re-send
-a review's long context.
+screenshots. After a codebase review it runs in a session of its own, so
+the walk's turns don't re-send the review's long context.
 
 ## Where this sits
 
