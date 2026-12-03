@@ -99,12 +99,16 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
 - A visual: if it fits in the description, put it there (review.md "Visual
   changes"). A diagram explains it: Mermaid, as above. A person looks at it
   (a screen, a render, a generated image or PDF, a surface's output):
-  before and after images, side by side. If the set would make the
+  before and after as one combined image, side by side by default. If the set would make the
   description excessively long, keep the one pair that shows the point
   inline and link the rest where the repo publishes them (a gallery, a CI
   artifact); never swap a pair that fits for a link. Render the same
-  fixture both ways, crop to what changed, size each to about 1200 px wide
-  and 500 KB or less, and give an SVG an opaque background. Unless the repo
+  fixture both ways, crop to what changed, and compose one image with
+  `Before` and `After` labels (`montage -label Before before.png -label After
+  after.png -tile 2x1 -geometry +12+12 -background white combined.png`;
+  `-tile 1x2` to stack when a panel is wider than about 780 px; side by side
+  at most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
+  background. Unless the repo
   already serves the images, first decide whether they may be committed at
   all (review.md "Visual changes" has the table). Customer data, secrets or
   personal data never go in any repo, private included: re-render from
@@ -113,13 +117,13 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   public repo, proprietary or unsure images go on a private page, never the
   repo. A private repo's images render on the web and in mobile Safari but
   not in the GitHub iOS app's in-app view: end the section with `_Images
-  blank in the GitHub app? Tap one to open it._` Only then copy them to
-  `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
-  `after-<name>.png`), commit that folder alone and push, and put
+  blank in the GitHub app? Tap the image to open it._` Only then copy them to
+  `specs/handoffs/<topic>-<word>-review/` (`<name>.png`), commit that
+  folder alone and push, and put
   `<a href="https://github.com/<owner>/<repo>/blob/<sha>/<path>"><img
-  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>" width="380"
-  alt="..."></a>` in a two-column table (always wrapped in the blob link:
-  it is the iOS fallback), `<sha>` being that commit's. Don't rebase over it. If the after can't be rendered, say
+  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>" width="760"
+  alt="..."></a>` (always wrapped in the blob link: it is the iOS
+  fallback), `<sha>` being that commit's. Don't rebase over it. If the after can't be rendered, say
   `not rendered: <why>` under Validation and keep the table.
 
 Choose the one view that explains the change for the visible
