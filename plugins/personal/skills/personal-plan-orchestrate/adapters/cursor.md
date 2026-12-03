@@ -51,7 +51,8 @@ This path assumes Cursor's `Task` tool with a per-invocation `model`
 parameter and the Cursor slugs from the standard's model picker:
 
 - `[xdeep]`: `claude-fable-5-2[effort=xhigh]`, or
-  `claude-opus-5-5[effort=xhigh]` where Fable isn't offered; never
+  `claude-opus-5-5[effort=xhigh]` where Fable isn't offered (its Opus
+  xhigh review is then same-model; say so in the gate-7 question); never
   `[effort=max]`
 - `[deep]` and the parent: `claude-opus-5-5[effort=high]`
 - `[exec]`: `grok-4-7[effort=high,fast=false]`, or `claude-sonnet-5-5[effort=high]`

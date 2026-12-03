@@ -356,7 +356,8 @@ Standard list rates in USD per million tokens for every model in the picker. Cur
 | `claude-sonnet-5-5` | `[exec]`, `[fast]` reviews: Claude Code `sonnet`, Cursor alt | $2.00 | $0.10 | $10.00 |
 | `claude-haiku-5-5` | `[fast]`: Claude Code `haiku` (prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above) | $0.10 | $0.01 | $0.50 |
 | `claude-haiku-4-5` | older token lines | $1.00 | $0.10 | $5.00 |
-| `grok-4-7` / `grok-4.7` / `grok-4.6` | Cursor, Grok Build | $2.00 | $0.50 | $6.00 |
+| `grok-4-7` / `grok-4.7` | Cursor, Grok Build | $2.00 | $0.50 | $6.00 |
+| `grok-4.6` | Grok Build | $2.00 | $0.50 | $6.00 |
 | `gpt-6.2-sol` | Codex | $2.00 | $0.10 | $10.00 |
 | `gpt-6-luna` | Codex | $0.10 | $0.01 | $0.50 |
 | `gemini-4-neon` | Antigravity CLI | $3.00 | $0.15 | $15.00 |
@@ -393,7 +394,7 @@ Take token counts from the most accurate source available, in this order. Each s
 | Codex | `$CODEX_HOME/sessions/**/rollout-*-<thread-id>.jsonl` (default `~/.codex`; the id is `$CODEX_THREAD_ID`) | `token_count` events, `info.total_token_usage`: `input_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens` | `input_tokens` includes cached tokens: input = `input_tokens` - cached - cache write. `output_tokens` already includes reasoning. Subagents write their own rollout files, linked by `session_id` and `parent_thread_id`; the parent's totals exclude them, so add them |
 | Gemini CLI | The newest `~/.gemini/tmp/<project>/chats/*.jsonl` (the shell carries no session id). Subagents: `chats/<parentSessionId>/` | Per-message `tokens`: `input`, `cached`, `output`, `thoughts` | `input` is the whole prompt, cached included: input = `input` - `cached`. `thoughts` sits outside `output` but bills as output: output = `output` + `thoughts`. There is no cache-write field (implicit caching has no write charge), so cache write is 0 |
 | Grok Build | `grok usage "$GROK_SESSION_ID"` | `session`: `inputTokens`, `cachedReadTokens`, `cacheCreationTokens`, `outputTokens`, and `modelUsage` per model | `inputTokens` includes cached tokens: input = `inputTokens` - cache read - cache write. `outputTokens` includes reasoning. Finished subagents are included; `grok usage <subagent_id>` shows one |
-| Cursor, Muse Code | Nothing: their transcripts carry no usage | | Cursor: source 2, else 3. Muse Code: source 3 |
+| Cursor, Muse Code, Antigravity CLI | Nothing: their transcripts carry no usage (Antigravity CLI: none documented as of 2026-12-03) | | Cursor: source 2, else 3. Muse Code and Antigravity CLI: source 3 |
 
 A wave run in its own chat is that session's total plus its subagents'. When one chat ran more than one wave, take only that wave's calls, or the difference between the cumulative totals at its start and end. The in-progress final turn isn't flushed yet: a small tail, ignore it.
 
@@ -448,7 +449,7 @@ For example:
 **Counting header.** The kickoff that writes the Kickoff and the Cost table also writes a counting header directly under the `## Token log` heading, above every token line. It holds what a chat needs to write its own lines for this plan in the harness the waves are expected to run in (at kickoff, the one the Cost table's label names), so a pasted wave or review chat counts and prices from the plan alone, outside the cases the header's last line names. It is a bold label line naming that harness and a short list, about 1-2 KB:
 
 - The line format, in backticks so no header line starts with `tokens`, with the row labels a pasted chat writes (`wave-N`, `review-wave-N`, and `wave-N-fix` and `review-wave-N-fix` for a fix-up wave), the group id with hyphens, the model as its price row names it, and the rounding rule.
-- Where that harness keeps usage and how to normalize it: its row of the [source precedence](#token-accounting--source-precedence) table, which on Claude Code includes the dedupe by `message.id` and the `(output est.)` rule. On Cursor and Muse Code, the accumulation heuristic instead, in its form for a chat covered by one line (`T0` = 0), with what it counts, its constants, the cold start after each pause past the cache TTL and the `(heuristic)` label.
+- Where that harness keeps usage and how to normalize it: its row of the [source precedence](#token-accounting--source-precedence) table, which on Claude Code includes the dedupe by `message.id` and the `(output est.)` rule. On Cursor, Muse Code and Antigravity CLI, the accumulation heuristic instead, in its form for a chat covered by one line (`T0` = 0), with what it counts, its constants, the cold start after each pause past the cache TTL and the `(heuristic)` label.
 - One [price table](#model-price-table) row for each model this plan's waves and reviews run in that harness, alts the Next model rows name included, with any long-context surcharge.
 - The cache-aware formula in one line, with the cache-write multipliers of those models.
 - One line naming the cases that read this standard instead: a chat in another harness (its source-precedence row), a model the header doesn't list (the price table) and, on Cursor, usage the Owner pastes (source 2).

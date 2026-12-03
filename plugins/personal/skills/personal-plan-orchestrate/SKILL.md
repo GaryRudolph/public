@@ -166,8 +166,9 @@ labels say `[fast]`. `plan-segment.js` holds both tables (`ROUTE`,
 `REVIEWER`) and `orchestrate_check.py` compares them with this one.
 
 The workflow sets these itself. A stalled group moves up a tier, to the
-next model, never to more effort on the same one: `[exec]` re-tags to
-`[deep]`, `[deep]` to `[xdeep]`, and `[xdeep]` goes to the Owner. No tier
+next model, never to more effort on the same one. The unattended retry
+goes up into `[exec]` or `[deep]` only; `[xdeep]` is a step-up the Owner
+approves at gates 6 and 7, and a stalled `[xdeep]` group goes to the Owner. No tier
 runs at `max`; a launch that asks for it is gate 0. No ultracode in
 orchestrate: an audit-shaped `[xdeep]` wave that needs its fan-out runs on
 the passive driver. Cursor's
