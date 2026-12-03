@@ -1,6 +1,6 @@
 # Grok Build support (ex-Cursor): execution plan
 
-Status: m3 done (0288c1e). Next: m2 (`grok` TUI target), PR 1. Branch `claude/sharp-goldberg-0d0h0g`.
+Status: m3 and m2 done (3d0991a); PR 1 opening as a draft. Next: m1 + m4 (PR 2). Branch `claude/sharp-goldberg-0d0h0g`.
 
 ## Context
 
@@ -58,7 +58,7 @@ no parsing of the user's file). The docs don't say whether `config.toml`'s
 own `[permission]` lists replace or join it; m5 checks that. Allow
 `Bash(<entry>)`; deny `Bash(<entry>)` plus `Bash(<entry> *)`.
 
-## m2 - `grok` TUI as an install target `[deep]` (PR 1)
+## m2 - `grok` TUI as an install target `[deep]` (PR 1) (done)
 
 - s1, rendering. Add a `grok` kind to `allowlists.sh` that writes a managed
   `[permission]` block into `~/.grok/config.toml` (`GROK_HOME`, with a WSL
