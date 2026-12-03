@@ -98,6 +98,10 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   follow the surface's `Preview` (`if-cheap` when omitted); a plan's preview
   images are the same combined, labelled image in the aspect-fit layout
   (review.md "Visual changes"), the mockup side labelled `After (mockup)`.
+- Text output (CLI output, an infrastructure plan): the same visibility check
+  as images (`gh api repos/<owner>/<repo> --jq .private`, public if it
+  fails) decides whether it may be pasted; review.md "Before and after" has
+  the rule.
 - A visual: if it fits in the description, put it there (review.md "Visual
   changes"). A diagram explains it: Mermaid, as above. A person looks at it
   (a screen, a render, a generated image or PDF, a surface's output):
@@ -109,8 +113,9 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   `Before` and `After` labels (`montage -label Before before.png -label After
   after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white
   combined.png`;
-  `-tile 1x2` to stack; pick by the aspect fit and stay within the width caps in review.md
-  "Visual changes"), 500 KB or less, with an opaque background. Unless the repo
+  `-tile 1x2` to stack; pick by the aspect fit and stay within the width caps, both in the
+  "Pick the layout by aspect fit" bullet of review.md "Visual changes"),
+  500 KB or less, with an opaque background. Unless the repo
   already serves the images, first decide whether they may be committed at
   all (review.md "Visual changes" has the table). Customer data, secrets or
   personal data never go in any repo, private included: re-render from
