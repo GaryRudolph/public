@@ -175,7 +175,8 @@ print the terminal summary (reference.md). Commit the record on the task
 branch (on a runner, push). Then, without asking (codebase-review.md
 "Outputs"), in this order: open the tracking issue, which follows
 reference.md "Issue"; put its number in the log row and commit (on a runner,
-push); and only then open the review PR as a draft and run
+push); queue the walk card (below), so the Owner can start walking while
+the PR's loop runs; and only then open the review PR as a draft and run
 [`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it. Opening the PR
 starts the ship loop, so every commit the record needs lands before it.
 The PR body is the summary, with its `Review tier: [skim]` line. The PR body guard
@@ -186,20 +187,31 @@ from reference.md "Member PR", and the member's own issue for its
 delegated findings. Delegated findings get their remediation in their
 member, like any finding there.
 
-Before remediation, offer to walk the decisions and findings with the
-Owner, one at a time ([`personal-review-walk`](../personal-review-walk/SKILL.md)),
-never on the review PR's branch: a new task branch (on a runner, a card
-for a new session), or after the review PR merges. Its `fix` groups become
-the cards below, or, when they're plan-sized, a planning session that
-queues them (codebase-review.md "Planning the remediation").
+The walk, queued without asking: one card,
+`[deep] Walk r{N} findings`, that runs
+[`personal-review-walk`](../personal-review-walk/SKILL.md) over the
+tracking issue in a session of its own (reference.md "Walk card" has the
+prompt). `[deep]` because the walk is back and forth and its calls are
+design and security judgment. This session doesn't walk, even when asked:
+its context is long and every turn re-sends it, so point at the card. A
+review with no decisions and no checklist findings skips the card and says
+so. On a workstation without cards, offer to start the walk in a new
+session, and print the prompt.
+
+End the report with the "Next" block (reference.md "Terminal summary"), so
+the Owner knows the order: the walk card, the review PR's ship loop (its
+Copilot threads are the agent's; the Owner only merges), then what the walk
+hands off.
 
 Remediation isn't part of this run, and no fix is written in this session,
 unless the Owner asked for the fixes too ("fix them unattended", "make
 everything merge ready"): then run
 [`personal-merge-train`](../personal-merge-train/SKILL.md) once the record
-is pushed, with the register and the tracking issue as its source.
-Otherwise offer to start it, as separate PRs that cite finding IDs. When the fixes are
-plan-sized, offer one `[deep]` planning session first, as codebase-review.md
+is pushed, with the register and the tracking issue as its source, and
+queue no walk card (the train asks its own questions once).
+Otherwise the walk card hands off the remediation at its end, as separate
+PRs that cite finding IDs: when the fixes are
+plan-sized, one `[deep]` planning session first, as codebase-review.md
 "Planning the remediation" says: its prompt names the register, the
 tracking issue and the finding IDs, and asks for that planning session,
 which queues the per-group prompts below. Otherwise one card or session per group of

@@ -17,7 +17,7 @@ files.
 | "start a new project" | Looks up the latest stable version of every dependency from its registry (its training data is months stale), records them, and lays the repo out to the standards. |
 | "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
 | "what's next?" | Checks the live state first (what merged, what another session already did), then answers with a numbered list: who acts, what can run in parallel, and every prompt ready to paste. |
-| "review main" | Reviews every line merged since the last logged review, logs the range, and opens a tracking issue for what it found. |
+| "review main" | Reviews every line merged since the last logged review, logs the range, opens a tracking issue for what it found, and queues a card that walks me through it one item at a time. |
 | "set up secrets for this repo" | Sets up SOPS and age from a tested kit, with its own key for CI and for any privileged job such as `terraform apply`. |
 | nothing at all | Ends every turn with a status line and, outside plan mode, prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |
 

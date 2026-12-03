@@ -1,11 +1,13 @@
 ---
 name: personal-review-walk
 description: >-
-  Walk the Owner through a review's outcomes one item at a time: for a
-  single decision, finding or recommendation, a short paragraph on the
-  problem and one on the fix and its trade-offs, then the choices for that
-  item alone in a dialog, the answer recorded,
-  then the next item. Answers go into a walk file in specs/handoffs/ that is
+  Walk the Owner through a review's outcomes one item at a time, in chat,
+  usually in its own [deep] session that personal-codebase-review queues as
+  a card: for each decision, finding or recommendation, one concise message
+  (an "n of N" header, the problem, the options and their trade-offs, a
+  before/after when it helps), then the choices for that item alone in a
+  dialog, with Later to come back to it, the answer recorded, then the next
+  item. Answers go into a walk file in specs/handoffs/ that is
   committed (and on a runner pushed) after every answer, so a respawned
   session resumes at the first open item. Ends with a tally, one summary on
   the source, and remediation cards for the fixes, or a planning session
@@ -21,7 +23,32 @@ description: >-
 
 The Owner decides; this skill paces it. One item per turn, so each answer
 gets the Owner's full attention and nothing is decided in a batch by
-default.
+default. It runs in chat, where the Owner can push back and attach
+screenshots, and in a session of its own, so the walk's turns don't re-send
+a review's long context.
+
+## Where this sits
+
+After a codebase review, in this order (`personal-codebase-review` prints the
+same list as its "Next" block):
+
+1. The review session opens the tracking issue and the draft review PR, and
+   queues this walk as a `[deep]` card. It doesn't walk.
+2. The review PR runs its own ship loop. Its Copilot threads are about the
+   record, not the findings; the Owner only merges it when it reports
+   merge-ready. That runs alongside the walk.
+3. The Owner opens the walk card, and this skill takes the items one per
+   turn.
+4. At the end: the tally, one comment on the tracking issue, then the
+   remediation cards, or a `[deep]` planning session when the fixes are
+   plan-sized.
+
+A walk over a PR's threads, `/code-review` output or a plan's questions
+skips 1 and 2 and starts at 3, in whatever session the Owner asks.
+
+If you're the review session and the Owner asks to walk, queue the card
+(`personal-codebase-review` "Show it") and point at it rather than walking
+here.
 
 ## Start
 
@@ -64,9 +91,10 @@ mid-walk, move the file to `specs/handoffs/` and commit it there.
 Which branch: a task branch with no open PR, or, when the items are a PR's
 own review threads, that PR's branch. Never a review PR's branch: nothing
 else rides in a review PR (codebase-review.md), and it can merge mid-walk.
-After `personal-codebase-review`, that means a new task branch (on a
-runner, a new session, queued as a card) or waiting until the review PR
-merges.
+After `personal-codebase-review`, that's the walk card's own assigned branch
+(on a workstation, a task branch cut for the walk), never the review
+session's. The walk file there is resume state only: what lasts is the
+outcomes comment on the source, and the branch ends with no net change.
 
 ```markdown
 # Walk: r1 full review
@@ -103,41 +131,74 @@ and `skipped` is the walk's own and never leaves it:
 
 ## Each item
 
-**The overview, two short paragraphs.** Read the code at the item's
-location at the current head first: if it changed since the review and the
-item looks already fixed, say so and offer that as the first option.
+Read the code at the item's location at the current head first: if it
+changed since the review and the item looks already fixed, say so and
+offer that as the first option.
 
-1. **The problem.** What's wrong or what's being decided, where (file and
-   line, or the contract), and what it costs if left alone: who hits it,
-   how often, how bad.
-2. **The fix and its trade-offs.** The recommendation and each real
-   alternative, with what each costs (effort, risk, what it breaks or
-   locks in), then why the recommendation wins. For a plain fix with no
-   real alternative, say what the fix touches and what accepting it as is
-   would cost. Apply review.md's "Fix what's real": when it doesn't
-   happen in real use today and the fix isn't trivial, recommend
-   `Accept as is` and put it first.
+**One message, the same layout every time**, so the Owner always knows
+where they are and what's being asked:
 
-Keep both to what the choice needs; link the register entry for the rest.
+```markdown
+**3 of 26 · r1.f17 · decision · medium** Installer configures ~/.claude, sessions run from ~/.claude-lolay
+`agents/lib/claude-dirs.sh:12-40` · At head: unchanged
+
+**Problem.** What's wrong or what's being decided, and what it costs if
+left alone: who hits it, how often, how bad.
+
+**Options.** The recommendation and each real alternative, with what each
+costs (effort, risk, what it breaks or locks in), then why the
+recommendation wins.
+
+**Before / after**
+| | Before | After |
+| --- | --- | --- |
+| Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
+```
+
+- **The header**: position (`n of N`, counting every item, so a resumed walk
+  shows its real place), ID, kind, severity, title; then the location, and
+  `At head:` when the code moved since the review.
+- **Problem**: where and how bad, in a short paragraph.
+- **Options**: for a plain fix with no real alternative, what the fix
+  touches and what accepting it as is would cost. Apply review.md's "Fix
+  what's real": when it doesn't happen in real use today and the fix isn't
+  trivial, recommend `Accept as is` and put it first.
+- **Before / after**, only when it helps the call: what changes for a
+  contract, a flow, a command's output or a config. Chat forms only
+  (review.md "Before and after"): a short table, or a fenced before block
+  and after block. A structure change gets the table, not a diagram; an
+  image pair is a link. Before is the code at head; after is the
+  recommended fix, and the heading says so when it isn't obvious.
+
+Keep it to what the choice needs, phone-readable without scrolling much;
+link the register entry for the rest.
 
 **The choices, in a dialog.** One `AskUserQuestion` call, for this item
-only, with the recommended option first and marked `(Recommended)`. For a
-decision, the real alternatives (up to three) plus `Defer`. For a fix,
-`Queue a fix`, `Group with <id>` when a neighbour lands in the same files,
-`Accept as is` and `Defer`. Up to four questions in the call, all about
-this item (which option, and which PR it rides with). The dialog can cover
-the message, so the question names the item's ID and title and the
-trade-off in a clause. Never put a second item's question in the call.
+only, with the recommended option first and marked `(Recommended)`, and
+`Later` last. For a decision, the real alternatives (up to two), `Defer`
+and `Later`; a third alternative goes in the Options paragraph and can be
+picked under "Other". For a fix, `Queue a fix`, `Accept as is`, `Defer` and
+`Later`, plus a second question, `Group with <id>?`, when a neighbour lands
+in the same files. Up to four questions in the call, all about this item.
+The dialog can cover the message, so the question names the item's ID and
+title and the trade-off in a clause. Never put a second item's question in
+the call.
 
 **The answer.** A pick records its outcome. Words under "Other" are the
 Owner's answer: record what they chose, put their words in `Note:`, and
 ask again only if the choice is unclear. A question back is a conversation
 turn: answer it and ask again. A dismissed or empty dialog records nothing
-(fail closed): ask again. "Skip" records `skipped`.
+(fail closed): ask again. `Later` (or "skip") records `skipped`, walked
+again in the second pass.
+
+**Attachments.** The Owner may attach screenshots, logs or files to any
+item. Use them for the answer, and put their point in `Note:` in the
+Owner's words, since the walk file can't hold the attachment and the
+outcomes comment is what lasts.
 
 ## Save every answer
 
-After each answer and before the next item's paragraphs:
+After each answer and before the next item's message:
 
 1. Update the item's `Outcome:` and `Note:` lines and the `Status:` line.
 2. On a task branch (always, on a runner), commit only the walk file:
@@ -212,6 +273,11 @@ committed; the `.scratch/` file holds the state.
 ## Don't
 
 - Don't batch items into one dialog, or decide one the Owner skipped.
+- Don't walk a codebase review in the session that ran it: its context is
+  long and every turn re-sends it. Queue the walk card instead.
+- Don't run the walk through a page. A walk on an Artifact page with picks
+  and discuss flags was tried and dropped: no attachments, and every action
+  that needed an agent woke a session anyway.
 - Don't fix anything in the walk session, mid-walk or at the end, and
   don't plan the remediation here either. A `fix` outcome queues work; the
   walk keeps going, and the work runs in sessions started for it, each at
