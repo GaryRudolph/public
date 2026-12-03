@@ -109,9 +109,8 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   `Before` and `After` labels (`montage -label Before before.png -label After
   after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white
   combined.png`;
-  `-tile 1x2` to stack; pick by the aspect fit in review.md; side by side at
-  most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
-  background. Unless the repo
+  `-tile 1x2` to stack; pick by the aspect fit and stay within the width caps in review.md
+  "Visual changes"), 500 KB or less, with an opaque background. Unless the repo
   already serves the images, first decide whether they may be committed at
   all (review.md "Visual changes" has the table). Customer data, secrets or
   personal data never go in any repo, private included: re-render from
