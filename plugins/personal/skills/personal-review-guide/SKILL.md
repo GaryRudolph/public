@@ -112,8 +112,9 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   `gh api repos/<owner>/<repo> --jq .private` (public if it fails). On a
   public repo, proprietary or unsure images go on a private page, never the
   repo. A private repo's images render on the web and in mobile Safari but
-  not in the GitHub iOS app's in-app view: end the section with `_Images
-  blank in the GitHub app? Share, then Open in Safari._` Only then copy them to
+  not in the GitHub iOS app's in-app view: wrap each image in a link to its
+  `blob/<sha>/<path>` page and end the section with `_Images blank in the
+  GitHub app? Tap one to open it._` Only then copy them to
   `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
   `after-<name>.png`), commit that folder alone and push, and put
   `<img src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
