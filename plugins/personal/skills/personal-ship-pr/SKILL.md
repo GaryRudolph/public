@@ -202,6 +202,11 @@ work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
 
+If this session's prompt carries a `Then start:` block, a dependent whose
+only prerequisite is this PR and that will stack on it can start now, out
+of draft and stackable as it is (git.md "Stacked PRs"), with
+`create_session` and the fields as written. The rest wait for the merge.
+
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
 
@@ -361,6 +366,37 @@ cancel the pending check-in (`delete_trigger`) when you do.
 
 ## After the merge
 
+When the PR merges, close the session out without waiting on the Owner
+(plan-execution.md "Session lifetime and context"), in this order:
+
+1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
+   from the PR (`unsubscribe_pr_activity`).
+2. **Pass the baton.** If this session's prompt carries a `Then start:`
+   block, start each dependent listed there for which this PR is the last
+   of its prerequisites to merge (latest `merged_at`, a tie to the lowest
+   queue number) and that `list_sessions` (`mine: true`) doesn't show
+   yet, with `create_session` and the fields as written (plan-execution.md
+   "Handing work to another session", "The baton pass"). A dependent with
+   other prerequisites still open is theirs to start. A dependent that
+   stacks on this PR alone may already have started at step 5. If
+   `create_session` fails or times out, check `list_sessions` for the
+   title before anything else, since a timeout may still have started it;
+   only when no such session exists, try once more, check again the same
+   way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
+   model and effort, its prompt) and name it in the final report, so the
+   handoff survives this session's archive.
+3. Write the final report (below). When "Status" says it's archivable,
+   retitle 🏁 and ping the parent (`child <id> done`); otherwise (a
+   dependent this session started is still open, say) stay 📌 and send no
+   `done` until it is, when a child's `done` ping or the Owner's `recheck`
+   finds nothing left open here.
+4. **Archive** when archivable: the merge is the Owner's acknowledgement.
+   Call `archive_session` on this session's own id as the last call of
+   the turn. Where the tool isn't available, stop at 🏁.
+
+A parent archives a child that pinged `done` once `get_session` shows it
+🏁 and its PR merged, children before their parents.
+
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
 [`../personal-codebase-review/scripts/review_log_facts.py`](../personal-codebase-review/scripts/review_log_facts.py)
@@ -422,7 +458,9 @@ watch or check-in is left running for it; the tree is clean and nothing
 is unpushed; no question to the Owner is pending; every follow-up is
 queued as a card or written into the PR, not held only in this session;
 and no child session is still open. Archiving a parent orphans its
-children, so the Owner archives bottom-up. A card nobody has started is
+children, so archiving goes bottom-up: a session archives itself at merge
+and a parent archives its merged children ("After the merge"); anything
+else waits for the Owner. A card nobody has started is
 not a child yet.
 To stop a merge-ready session's parking, say stop before archiving it:
 on the web a check-in already scheduled still fires after an archive.
@@ -434,8 +472,11 @@ list tool returns it: `list_sessions` with `children: true` and the
 desktop's `list_sessions` cover only `create_session` and `start_session`
 children. So card-started children announce themselves, and the parent
 keeps the list. Children made with `create_session` or `start_session`
-don't ping: those tools list them, and a parent that starts them (such as
-`personal-plan-orchestrate`) already checks on them its own way.
+need no `started` ping, since those tools list them, but they send the
+`done` ping at close-out like any child ("After the merge" step 3), which
+is what wakes a parent that has ended its turn to archive them.
+`personal-plan-orchestrate`'s workers are subagents, not sessions, and
+ping no one.
 
 - **Child: find the parent.** `get_session` with no id returns
   `client_metadata`. The current parent is `displayParentSessionId` when
@@ -499,7 +540,22 @@ over.
 
 ## Waiting
 
-Waiting on CI or a review never ends the loop on the Owner. Pick the first
+Waiting on CI or a review never ends the loop on the Owner. Every wake
+re-reads this session's whole context, so a session over about 150k
+tokens (`get_session` with no id shows `context_usage`) hands the loop to
+a small one before its first wait (plan-execution.md "Session lifetime and
+context"): on a runner with `create_session`, start a session with
+`source_revision` and `outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
+`high`, `permission_mode` this session's (`get_session` with no id), title
+`[exec] Ship <owner>/<repo>#<n>`,
+and a prompt with the header and preflight that says to run
+`personal-ship-pr` on that PR from the step this one reached, carrying any
+`Then start:` block over verbatim, and first subscribing to the PR (a PR's
+events go to one session at a time: if another session still holds it,
+wait a minute and subscribe again). Only once that call succeeds, let go
+of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,
+and end, 📌 with that session as its open child until its `done` ping
+("Child sessions"). If it fails, keep the loop here. Elsewhere, keep the loop. Then pick the first
 way the harness offers:
 
 - **Claude Code with `gh`** (a workstation, a self-hosted runner): run

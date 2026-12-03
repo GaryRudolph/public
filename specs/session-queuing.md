@@ -2,7 +2,7 @@
 
 How a session that hands work to another session should do it: a suggested-task card the Owner clicks, or a session it starts itself with `mcp__claude-code-remote__create_session`. This is the evaluation and the probe behind the rules now in core.md "Queue sessions" and plan-execution.md "Handing work to another session".
 
-Status: implemented, 2026-11-06. Part 1 of the same work (a runner's assigned branch beats a branch a prompt names) is already in `git.md` "Task branches and shared branches".
+Status: implemented, 2026-11-06; revised 2026-12-03 after the history review below (children first on a runner, the baton pass, session lifetime). Part 1 of the same work (a runner's assigned branch beats a branch a prompt names) is already in `git.md` "Task branches and shared branches".
 
 ## The problem
 
@@ -99,8 +99,8 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
 
 | Surface | Use |
 |---|---|
-| Claude Code cloud runner (has `create_session` and `spawn_task`) | A card when it can land right: same repos with the same primary, same model and effort as the spawner (or the card tool can set them), and a branch the `On branch`/`Base branch` rules cover. Otherwise offer "Start N sessions now" vs "Queue cards" (fail closed to cards). Plan waves and orchestrate's next session: `create_session` with `source_revision` and `outcome_branch` the task branch, so the run keeps one branch. |
-| Claude desktop or CLI on a workstation (`spawn_task`, no `create_session`) | Cards with the title tier, header and preflight; printed prompt as fallback. |
+| Claude Code cloud runner (has `create_session` and `spawn_task`) | Start sessions: one dialog, "Start N sessions now" (listing the dependents the baton will start) vs "Queue cards", failing closed to cards. Cards only for out-of-scope follow-ups or when the Owner asks. Plan waves and orchestrate's next session: `create_session` with `source_revision` and `outcome_branch` the task branch, so the run keeps one branch. |
+| Claude desktop or CLI on a workstation (`spawn_task`, no `create_session`) | Cards with the title tier, the model at the start of the `tldr` (the Owner sets it under Options), header and preflight; printed prompt as fallback. |
 | Cursor, Codex, Gemini, Muse, Grok | Printed prompt with the same header. |
 
 ## Rule changes (implemented)
@@ -111,3 +111,60 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
 - **personal-plan-orchestrate `adapters/claude-code.md` "A new session"**: already uses `create_session`; add the push-first rule and pass `permission_mode` explicitly.
 - **personal-codebase-review remediation offer**: one session or card per finding group with the header; remediation PRs are independent, so all can start at once.
 - **Wrong-model recovery** (2026-11-13): print only, never relaunch; the repos, `/model` and `/effort` follow the fenced prompt.
+- **History review** (2026-12-03, below): the PR is the unit of handoff (a fifth execution mode, `a session per PR`); on a runner, sessions first and cards for follow-ups; a card's `tldr` names its model (card guard); the baton pass replaces parent polling; "Session lifetime and context" in plan-execution.md; ship-pr hands a large session's watch to a small one and closes out and archives at merge; the preflight checks the work isn't already done.
+
+## History review, 2026-12
+
+Whether numbered card sets are the right shape, or just what the standards funneled the Owner into. Evidence: 400 of the Owner's cloud sessions from 2026-11-13 to 2026-12-03 (records and transcripts read with `list_sessions`, `get_session` and `list_events`; costs are `usage.cost_usd`, API-equivalent), Anthropic's documentation, and published practice elsewhere.
+
+### What ran
+
+| Mode | Sessions |
+|---|---|
+| Cards (tier-tagged, desktop app) | about 101, plus about 18 local CLI |
+| `create_session` children | about 40 |
+| Orchestrate runs | 1 |
+| Merge-train and milestone coordinators | 2 to 3 |
+| Model-tiers wave sessions | 6 |
+| Direct sessions | about 230 |
+
+### Cost per PR by shape
+
+| Plan | How it ran | PRs | Wall clock | Cost (coordinator share) | Per PR |
+|---|---|---|---|---|---|
+| r7 remediation | Opus parent, 4 `create_session` children and 1 card, in parallel | 5 | 1 h 58 m | about $17 (parent $4.95) | about $3.4 |
+| r1 nowline | about 16 cards, 8 of them in parallel | about 15 | 11.5 h | about $97 (about 11%) | about $6.5 |
+| m12 | 7 serial cards and a coordinator | about 11 | 32.6 h (17.5 h waiting on m11) | $114 (31%) | about $10.4 |
+| m11 | 11 serial cards and a Fable coordinator | about 20 | 24.5 h | $234 (47%) | about $11.7 |
+| Orchestrate r6 | Opus parent and a Workflow | 3 | 25 h | $61 | about $20 |
+| Item breaks | one direct Fable session, 799k context | 6 | 26.7 h | $168 | about $28 |
+
+About half of r1's cards and two of r7's children are estimated from the rest; PR counts come from session summaries.
+
+### Findings
+
+1. **Sessions that stay open over others cost more than the work they run.** The r8 merge train cost $135 over 22.6 hours; the m11 coordinator $111 at 884k context, with 24 cold restarts; the r6 orchestrate parent about $61 at about 750k, where about 94% of the spend was resent context (72% cache reads, 22% cache writes); the m12 coordinator $35 against $64 for its five cards.
+2. **Cards start on the queuing session's model.** 8 of 11 sampled cards started on the wrong model for their tier. The preflight caught 7; the eighth, a `[fast]` fix, ran wholly on Opus ($11.65, about 31 times its Haiku cost). Two preflight stops were abandoned at about 100k tokens each. All 5 sampled `create_session` children started on the right model.
+3. **Waits are long and normal; big contexts make them expensive.** The sampled sessions were busy 1.5 to 3% of their wall clock. A status recheck ten hours after a merge rebuilt about 410k tokens and cost its card 20% of its total, to learn nothing had changed. After its PR, the orchestrate parent at about 740k woke four times in four minutes for CI and review notices, at $0.31 to $0.49 each. Sessions stayed open 11 to 22 hours after their PRs merged; r7's children were archived within 20 to 25 minutes.
+4. **Splitting by step costs work.** m11 opened bookkeeping-only PRs (#212, #213, #215: plan and spec markers, a Done line); two sessions tracked #218; serial chains made the Owner's availability the wall clock.
+5. **Duplicate and already-done work.** Two cards rediscovered a fix that had merged (one after 8 hours open, $4.07; one in 2 minutes, $0.82); five child sessions were re-run as cards; `spawn_task` timeouts left duplicate cards.
+6. **The floor.** A new session is about 100k to 136k tokens before its first answer (the first call of one card: 122k, about half of it a shared cached prefix). Every card and every resume pays it.
+
+### Anthropic and others
+
+- Claude's desktop docs ("Start a task that Claude suggests") frame suggested tasks as work noticed outside the current task, with Start session, **Options** (model, environment, worktree, permissions) and Do it here. No official page documents `spawn_task`'s fields, a branch or effort for a card, or `create_session`.
+- Claude Code best practices: write the spec, then start a fresh session to build from it; a subagent buys parallelism or fresh eyes, not a smarter answer; a person approves the merge. The subagents page keeps phases that share significant context in one conversation. The long-running harness post works in discrete sessions, one feature each, with a progress file as the handoff. The multi-agent research post measures about 15 times a chat's tokens and notes coding has fewer truly parallel pieces than research.
+- Elsewhere: Cognition (writes stay single-threaded; a clean-context verifier helps), GitHub's Copilot coding agent (one branch and one PR per task; keep design-consistency work for yourself), OpenAI's Codex guidance (one chat per coherent unit, about an hour of work), Cursor, Simon Willison, Addy Osmani and Rahul Garg (review caps useful parallelism at about two to five; each split agent pays orientation again). No one publishes a measured cost of context lost at a handoff.
+
+### Verdict
+
+One session per PR is the right shape; card sets aren't wrong for being separate sessions. What cost money was how the sessions started (on the wrong model, one click each), how long they and their coordinator lived (open across long waits at large contexts), and splitting by step instead of by PR. Small sessions on the right model, in parallel where the waits allow, archived soon after merge (r7), beat every other shape in this history.
+
+### Rules it changed
+
+plan-execution.md "Execution recommendation" (`a session per PR`), "Handing work to another session" (sessions first on a runner, the card's `tldr` and Options, the done-or-queued check, the baton pass) and "Session lifetime and context"; core.md "Queue sessions", "Save before you wait" and "Say where a session stands"; `personal-ship-pr` "Waiting" and "After the merge"; the plan skills' fit checks; `card_guard.py`.
+
+### What's next
+
+For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
+
