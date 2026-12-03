@@ -107,7 +107,8 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   artifact); never swap a pair that fits for a link. Render the same
   fixture both ways, crop to what changed, and compose one image with
   `Before` and `After` labels (`montage -label Before before.png -label After
-  after.png -tile 2x1 -geometry +12+12 -background white combined.png`;
+  after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white
+  combined.png`;
   `-tile 1x2` to stack; pick by the aspect fit in review.md; side by side at
   most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
   background. Unless the repo
@@ -123,8 +124,8 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   `specs/handoffs/<topic>-<word>-review/` (`<name>.png`), commit that
   folder alone and push, and put
   `<a href="https://github.com/<owner>/<repo>/blob/<sha>/<path>"><img
-  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>" width="760"
-  alt="..."></a>` (always wrapped in the blob link: it is the iOS
+  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
+  alt="Before and after: ..."></a>` (always wrapped in the blob link: it is the iOS
   fallback), `<sha>` being that commit's. Don't rebase over it. If the after can't be rendered, say
   `not rendered: <why>` under Validation and keep the table.
 
