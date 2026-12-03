@@ -123,8 +123,10 @@ CI runs once it's moved onto the default branch
    the Owner's.
 3. Triage each (review.md). A finding that repeats one already declined
    gets a reply linking the earlier one, and no change. A fix the size of
-   a tagalong is made here, not deferred. A finding tiered above its
-   area's tag re-tags that area in the description with this round's push.
+   a tagalong is made here, not deferred. Re-tag the guide with this
+   round's push: a finding tiered above its area's tag raises the area; one
+   tiered below it lowers the area only when a re-read of the whole area
+   shows nothing in it earns the old tag (review.md).
 4. If anything is to be fixed, make one push, reply on every thread, and
    start the next round; otherwise the loop is done. Every reply opens
    with the tier, the label and the outcome (`` `[check]` blocking: fixed
