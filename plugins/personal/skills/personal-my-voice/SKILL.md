@@ -2,7 +2,8 @@
 name: personal-my-voice
 description: >-
   Gary Rudolph's writing voice: tone, length, greetings and habits for
-  email outside his company, email to colleagues, and Slack. This is the
+  email outside his company, email to colleagues, Slack and one-pagers,
+  plus the words and constructions he never uses. This is the
   my-voice profile that voice skills such as playbook-my-voice look for.
   Load when drafting anything sent as Gary: "in my voice", "write this as
   me", "reply as me".
@@ -10,7 +11,9 @@ description: >-
 
 # Gary's voice
 
-Written 2026-11-18 from Gary's sent email and Slack. This sets tone,
+Written 2026-11-18 from Gary's sent email and Slack; the one-pager
+section and the standing rules under "Stop doing" were added on
+2026-12-03. This sets tone,
 length and habits, not what may be said: where an employer's rules or
 company voice apply, they win. Gary reads and sends every draft himself.
 
@@ -131,6 +134,32 @@ TNG). Use one, at most once per message, as the whole reply or a closer
 only, in Slack or a quick colleague reply. Never in a priority call or
 decision note, a customer email or a shared channel.
 
+## One-pagers
+
+Gary likes a written one-pager for anything that needs a decision or
+will be passed around. Writing it forces the thinking, and it can be read
+before a meeting. This section rests on very little, so treat it as a
+starting point. Open with the conclusion or the ask. Lay out the flow or
+the options as numbered steps, put line items and trade-offs in a short
+table, and name the risk plainly. End with the one decision needed and
+who makes it. Fit it on one page; landscape is fine when a flow or a
+table needs the width. Include every step of a process, the undo or
+revoke step too, even when it's obvious.
+
 ## Stop doing
 
-None yet.
+These come from Gary's standing writing rules. They hold in every
+channel, whatever a draft's habits above suggest.
+
+- No em or en dashes. Use commas, periods, colons or parentheses.
+- None of these words: delve, leverage, robust, seamless, streamline,
+  unlock, elevate, foster, pivotal, landscape (meaning a field, not a
+  page orientation), navigate, journey, game-changer, testament.
+- None of these phrases: "I hope this finds you well", "excited to
+  share", "circle back", "let me know if you have any questions".
+- No "it's not X, it's Y" constructions, no reflexive lists of three, no
+  rhetorical questions, and no closing summary.
+- One joke at most, and drop it if it's forced.
+- No bold or headers unless the medium calls for them (a one-pager
+  does; an email doesn't).
+- Shorter than you think it should be.
