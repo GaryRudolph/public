@@ -30,7 +30,7 @@ A repo that serves more than one product or topic (the infrastructure repo is th
 ## Starting the Agent
 
 - **A person or a schedule starts the agent, never the GitHub app's post.** A chat agent may read other apps' posts as context and not reply to them; Claude Tag works that way.
-- **Automation's issues get a daily scheduled run** in the channel they belong to (a Claude Tag routine), which lists the open ones by prefix; in a shared repo, a product channel's run takes those carrying its label, however late it was set, and the topic channel's run takes those carrying none. Anything else waits for a member to mention the agent (`@Claude`) in the post's thread.
+- **Automation's issues get a daily scheduled run** in the channel they belong to (a Claude Tag routine), which lists the open ones by prefix; in a shared repo, a product channel's run takes those carrying its label, however late it was set, and the topic channel's run takes those carrying its own label or no channel's label. Anything else waits for a member to mention the agent (`@Claude`) in the post's thread.
 - **One channel acts on an issue.** An automation issue belongs to the run that lists it. Anything else belongs to the channel its post reached: the product's channel, from the product's own repo or by its label at creation, else the shared repo's topic channel.
 
 ## What the Agent Does
