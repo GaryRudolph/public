@@ -85,7 +85,10 @@ this line under its summary:
 Train: <topic> car <n> of <N>. Merge after <owner/repo#prev> (stacked on it; this diff is only this car). Digest: <URL>
 ```
 
-Car 1 says `Merge first.` The restack doesn't change the line.
+Car 1 says `Merge first.` The restack doesn't change the line. A car off
+the default branch says `(cut from <default>; <default> is merged in after
+<owner/repo#prev> lands)` in place of `(stacked on it; this diff is only
+this car)`.
 
 ## Digest rows
 

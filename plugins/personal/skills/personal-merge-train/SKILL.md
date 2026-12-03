@@ -188,8 +188,9 @@ same way, without stopping the other cars.
   cut from the tip of the car before, and its PR's base is that car's
   branch. Why a line, not a fan: each car is tested with everything ahead
   of it, hot files (specs, man pages, changelog fragments, lockfiles) can't
-  conflict between cars, and the Owner has one order to follow. Where the
-  Owner picked cars off the default branch (section 1), every car is cut
+  conflict between cars, and the Owner has one order to follow. Where
+  section 1 settled on cars off the default branch (the Owner's answer,
+  or the recommendation while it's open), every car is cut
   from the default branch and its PR's base is the default branch; the
   order is the same.
 - **Sidings.** A car with no ties to the others that might be held or
@@ -214,9 +215,10 @@ merged or shipped), so workers run one behind another while ship loops run
 side by side.
 
 1. **Worker.** A fresh subagent on the car's model, in its own clone under
-   the scratch directory (`<scratch>/train/<car>`), not a worktree. A clone
-   of the default branch lacks the car before's branch: fetch it by name
-   and cut the car's branch from it. The brief is reference.md "Worker
+   the scratch directory (`<scratch>/train/<car>`), not a worktree. A car off the
+   default branch is cut from the default branch. A stacked car needs the
+   car before's branch, which a clone of the default branch lacks: fetch
+   it by name and cut the car's branch from it. The brief is reference.md "Worker
    brief": items, files, the repo's gates, the tests to add, no pushes,
    commit when done.
 2. **Load.** At most two local gates at once, fewer on a small machine. A
@@ -232,7 +234,7 @@ side by side.
    a branch review reads this session's checkout. Fixes from `/code-review`
    and Copilot go back to a worker at the car's tier in the car's clone;
    this session triages, and doesn't edit car code itself.
-5. **No CI on a stacked PR.** Where the repo's CI skips PRs that don't
+5. **No CI on a stacked PR.** Stacked cars only. Where the repo's CI skips PRs that don't
    target the default branch, the car's local gate stands in until its
    restack. Its digest row says `CI after restack`, and `personal-ship-pr`
    marks it ready on the local gate alone (its step 3 says so). Changing the workflow is the
@@ -268,15 +270,16 @@ tracking issue's body: the same sections as task lists, edited in place.
 ## 6. Merging and restacking
 
 The Owner merges in order: the car the digest marks next, one at a time.
-GitHub's merge button on a later car would merge it into the branch of the
-car before, not the default branch; the digest says so.
+On a stacked train, GitHub's merge button on a later car would merge it
+into the branch of the car before, not the default branch; the digest
+says so.
 
 Park as `personal-ship-pr` does, with one watch for the whole train. When
 car k merges:
 
-1. **Base.** If the repo deletes merged branches, GitHub moves car k+1's
+1. **Base** (stacked cars). If the repo deletes merged branches, GitHub moves car k+1's
    base to the default branch. Otherwise set it (`update_pull_request`).
-2. **Restack.** In car k+1's clone, fetch the default branch and
+2. **Restack** (stacked cars). In car k+1's clone, fetch the default branch and
    `pull/<k's number>/head`, then run
 
    ```bash
@@ -286,17 +289,19 @@ car k merges:
 
    It writes the merge a rebase onto the squash commit would have produced,
    as a merge commit, so review threads and the reviewed commit survive.
-   For cars off the default branch there's nothing to restack: merge the
-   default branch into car k+1 (a merge, never a rebase) and resolve as
-   `personal-ship-pr` "Keeping up with the base" says.
    Exit 0: push. Exit 3: what's left are real conflicts with other PRs on
    the default branch, not with car k; resolve them, tier the resolution
    as `personal-ship-pr` "Tier the resolution" says, run `restack.py
    --finish`, push. Exit 2: read `result=` and fix the precondition.
+
+   Cars off the default branch skip steps 1 and 2: merge the default
+   branch into car k+1 (a merge, never a rebase), resolve as
+   `personal-ship-pr` "Keeping up with the base" says, and push.
 3. **Gate.** Run the local gate, wait for CI. The restack counts as a base
    merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
 4. **Report.** Set car k `merged` and car k+1 `ready` (or why not) in the
-   train file and the digest, tick the tracking issue, and notify:
+   train file and the digest, tick the tracking issue (or, where section 1
+   left that to the Owner, list it for the final report), and notify:
    `<repo>#<k+1> next: restacked, CI green`.
 
 If the Owner merges out of order and a car lands in the branch of the car
