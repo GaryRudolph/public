@@ -32,8 +32,8 @@ a review's long context.
 After a codebase review, in this order (`personal-codebase-review` prints the
 same list as its "Next" block):
 
-1. The review session opens the tracking issue and the draft review PR, and
-   queues this walk as a `[deep]` card. It doesn't walk.
+1. The review session opens the tracking issue, queues this walk as a
+   `[deep]` card, then opens the draft review PR. It doesn't walk.
 2. The review PR runs its own ship loop. Its Copilot threads are about the
    record, not the findings; the Owner only merges it when it reports
    merge-ready. That runs alongside the walk.
@@ -179,7 +179,10 @@ only, with the recommended option first and marked `(Recommended)`, and
 and `Later`; a third alternative goes in the Options paragraph and can be
 picked under "Other". For a fix, `Queue a fix`, `Accept as is`, `Defer` and
 `Later`, plus a second question, `Group with <id>?`, when a neighbour lands
-in the same files. Up to four questions in the call, all about this item.
+in the same files. When the item looks already fixed at head, that option
+goes first and takes `Defer`'s slot (`Defer` stays available under
+"Other"), so the call still has four options. Up to four questions in the
+call, all about this item.
 The dialog can cover the message, so the question names the item's ID and
 title and the trade-off in a clause. Never put a second item's question in
 the call.
