@@ -156,7 +156,7 @@ the runner do, from the plugin's hook. With the local marketplace from s4,
 that hook reads your working tree, so edits still apply without a push.
 
 The other tools stay on `home` until you move them (m7). Each tool has a
-mode: `CLAUDE_MODE`, `CODEX_MODE`, `GEMINI_MODE`, `CURSOR_MODE`, each `home` or
+mode: `CLAUDE_MODE`, `CODEX_MODE`, `GEMINI_MODE`, `CURSOR_MODE`, `GROK_MODE`, each `home` or
 `plugin`. Set per-machine choices in `agents/local.mk`, which git ignores,
 so a plain `make install` keeps honoring them:
 
@@ -445,6 +445,37 @@ If import only looks at `~/.claude/skills`, run
 `make install CLAUDE_MODE=home` first, import, then `make install` again. Muse's user-level config is reported to live in
 `~/.config/muse/`; where it reads global instructions is still unconfirmed.
 
+#### s5 - Grok Build TUI (`grok`)
+
+Cursor became Grok Build on 2026-11-30. The desktop app is s2 (it still reads
+`~/.cursor`). The terminal app, `grok`, keeps its own `~/.grok`, which appears
+the first time you run it, and reads none of the Cursor permission files or
+`.mdc` rules. `make install` gives it:
+
+- `~/.grok/AGENTS.md`: the core, inlined (`GROK_MODE=home`, the default);
+- `~/.grok/managed_config.toml`: the allowlist as `[permission]` allow and deny
+  rules, plus `[compat.cursor] hooks = false` so the desktop's deny hook, which
+  fails open in grok, stays out. It's the managed layer below your own
+  `config.toml`, which the installer never touches;
+- skills through `~/.agents/skills`, which grok reads.
+
+These rest on grok's docs, not a signed-in run. On first use, in a repo:
+
+```bash
+grok inspect
+```
+
+It should list `~/.grok/AGENTS.md`. Then check that `/hooks` shows no Cursor
+deny hook, `/skills` shows each skill once, `git status` runs without a prompt
+while `git status -s` asks, and `git push --force` is refused. If you put a
+`[permission]` list in `config.toml`, check a deny still holds: the docs don't
+say whether that list replaces the managed one or joins it.
+
+grok also loads Claude plugins. If the canary arrives twice (from
+`~/.grok/AGENTS.md` and from the `personal` plugin's hook), add
+`GROK_MODE := plugin` to `agents/local.mk` and run `make install`, which
+removes the `~/.grok/AGENTS.md` block.
+
 ### m8 - Verification matrix
 
 Ask "What is the personal canary phrase?" in each surface. Expect
@@ -459,7 +490,8 @@ Ask "What is the personal canary phrase?" in each surface. Expect
 | Chat | `personal-standards` skill (ask it to use the skill) | ☐ |
 | Codex CLI | `~/.codex/AGENTS.md` | ☐ |
 | Gemini CLI | `~/.gemini/GEMINI.md` | ☐ |
-| Cursor | `~/AGENTS.md` | ☐ |
+| Cursor (Grok Build desktop) | `~/AGENTS.md` | ☐ |
+| Grok Build TUI (`grok`) | `~/.grok/AGENTS.md`, or the `personal` plugin in `GROK_MODE=plugin` | ☐ |
 | Muse Code | The plugin, or project `AGENTS.md` or an imported skill | ☐ |
 
 ## Troubleshooting

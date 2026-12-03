@@ -1,9 +1,9 @@
 # AI Agent Configuration
 
 This directory holds the home-directory installer for tools that read
-personal standards from files on this machine: Cursor, Codex CLI, Gemini
-CLI, Muse Code, the Xcode coding assistants, and Claude Code on this
-workstation. It never writes inside sibling repos.
+personal standards from files on this machine: Cursor (now the Grok Build
+desktop app), the Grok Build TUI (`grok`), Codex CLI, Gemini CLI, Muse Code,
+the Xcode coding assistants, and Claude Code on this workstation. It never writes inside sibling repos.
 
 Claude surfaces that don't run on this machine (Claude Code cloud sessions,
 the self-hosted runner, Cowork, and claude.ai chat) get the same standards
@@ -40,6 +40,7 @@ operation. The Makefile is unaware of any other installer, by design.
 | `~/.claude/CLAUDE.md`              | `@~/Projects/personal/public/agents/AGENTS.md`                  |
 | `~/.gemini/GEMINI.md`              | `@~/Projects/personal/public/agents/AGENTS.md`                  |
 | `~/AGENTS.md`                      | Inlined copy of `agents/AGENTS.md` (Cursor ancestor walk; Cursor doesn't expand `@`-imports) |
+| `~/.grok/AGENTS.md`                | Inlined copy of `agents/AGENTS.md` (grok's global rules; it loads no `.mdc` rules and doesn't walk above the repo root) |
 | `~/.codex/AGENTS.md`               | Inlined copy of `agents/AGENTS.md`                              |
 | Xcode pair (when Xcode is present) | Same pattern (Claude=`@`-import, Codex=inlined)                 |
 
@@ -52,7 +53,7 @@ WSL it copies them to the Windows side as well.
 | Home entry | Kind | Windows side (copy via WSL) | Read by |
 | --- | --- | --- | --- |
 | `~/.cursor/skills/<name>` | **copy** + `.personal-managed` marker | `%USERPROFILE%\.cursor\skills\<name>` | Cursor |
-| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI; Muse Code unconfirmed, see runbook |
+| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI, the Grok Build TUI; Muse Code unconfirmed, see runbook |
 | `~/.claude/skills/<name>` | symlink | `%USERPROFILE%\.claude\skills\<name>` | Claude Code, only when `CLAUDE_MODE=home` |
 | `~/.claude/commands/<name>.md` | symlink | `%USERPROFILE%\.claude\commands\<name>.md` | Claude Code; sourced from `agents/commands/` (none today) |
 
@@ -82,6 +83,12 @@ It's a copy of
 a symlink, because it runs `failClosed`. `hooks.json` is merged, never
 overwritten.
 
+The Grok Build TUI (`grok`) can also scan Cursor's `hooks.json`, but it sends
+its own hook input and only honors its own deny answer, so this hook would
+let everything through there. The allowlists' `~/.grok/managed_config.toml`
+turns that scan off (`[compat.cursor] hooks = false`), and grok enforces the
+deny list from that file itself, in every mode.
+
 ### Tool modes
 
 Each tool has a mode, `home` or `plugin`. In `home` mode this installer
@@ -96,6 +103,7 @@ leaves content outside the block and entries it didn't make alone.
 | `CODEX_MODE` | `home` | `~/.codex/AGENTS.md` block |
 | `GEMINI_MODE` | `home` | `~/.gemini/GEMINI.md` block |
 | `CURSOR_MODE` | `home` | `~/AGENTS.md` block, `~/.cursor/skills` copies, the refresh hook. Cursor's plugin carries the core as the always-apply `personal-core` rule |
+| `GROK_MODE` | `home` | `~/.grok/AGENTS.md` block. `plugin` relies on the Claude `personal` plugin, which grok loads through its Claude compatibility; check the canary before switching |
 
 `~/.agents/skills` is shared by Codex and Gemini, so its links go only when
 both are `plugin`. The Xcode blocks, the denylist hook, and the allowlists
