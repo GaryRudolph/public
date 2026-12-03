@@ -236,7 +236,7 @@ Either way, before the report:
   -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
   to stop: just don't wait for it.
 - **Cancel the push's CI runs** (not a new PR's first run): list them with
-  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&branch=<PR branch>"`
+  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&branch=<PR branch>&per_page=100"`
   (any event: a repo may run CI on `push` as well as `pull_request`),
   and for each one `queued` or `in_progress` with
   `run_attempt` 1 (a higher attempt is a re-run someone started by hand:
