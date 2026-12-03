@@ -76,6 +76,14 @@ then fixes in the source's order, same-file neighbours together). Each card:
   once and writing `discussions/<id>` so the card shows it's queued. The
   page can't start a session itself: the Claude Code Remote connector
   doesn't load for a page (seen in the mock), so that stretch is dropped.
+- A "Next: triage" panel at the end of the page (and a button in the
+  sticky bar) once anything is answered: what triage will record and queue,
+  then pre-checks with a jump link each (no pick yet; accept without a
+  reason; defer without a trigger; a fix grouped with an item that isn't a
+  fix), then "Send to triage", which sends "Triage the walk." to Claude the
+  same way Discuss now does. The mock had no next step until this.
+- Discuss later carries the Owner's note and lean into the discussion
+  card's prompt at triage, the same as Discuss now.
 - No Ask box. A quick question is a note or a Discuss now; the mock's
   `sample` Ask didn't work and blurred the line with discussions.
 

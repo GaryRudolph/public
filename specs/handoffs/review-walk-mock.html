@@ -91,6 +91,10 @@ button:disabled { opacity: .5; cursor: default }
 .talk { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center }
 .outcome { background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; font-size: .9rem }
 .saved { font-size: .78rem; color: var(--muted); min-height: 1em }
+.next { background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 16px; display: grid; gap: 10px }
+.next ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: .92rem }
+.next .ok { color: var(--ok) }
+.jump { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px }
 @media (prefers-reduced-motion: reduce) { .meter > i { transition: none } }
 </style>
@@ -106,6 +110,7 @@ button:disabled { opacity: .5; cursor: default }
   <div class="bar" role="status" aria-live="polite">
     <span id="tally">Loading the walk…</span>
     <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <button class="ghost" id="bar-next" hidden>Next: triage</button>
   </div>
 
   <section aria-labelledby="next-h" style="display:grid;gap:10px">
@@ -115,6 +120,14 @@ button:disabled { opacity: .5; cursor: default }
 
   <section aria-label="Items" id="items" style="display:grid;gap:16px">
     <div class="empty" id="empty">The findings appear here once Claude has written them. Each one gets a short brief, a before and after where one helps, its choices, a note box, and a way to start a discussion.</div>
+  </section>
+
+  <section class="next" id="next" aria-labelledby="next-step-h" hidden>
+    <h2 id="next-step-h">Next: triage</h2>
+    <div id="next-sum"></div>
+    <ul id="next-issues"></ul>
+    <div class="row"><button id="triage">Send to triage</button><span class="hint" id="triage-msg"></span></div>
+    <div class="hint">Triage records every picked item, queues a discussion session for each Discuss later item with your note and lean, and leaves anything unpicked open on this page. It runs in the review session; nothing is posted to GitHub until you close the walk.</div>
   </section>
 </div>
 
@@ -167,12 +180,68 @@ function render() {
     return `<li class="${cls}"><div><span class="who">${who}:</span> ${esc(text)}</div></li>`;
   }).join("");
   $("#empty").hidden = n > 0;
+  renderNext(items, counts);
   const host = $("#items");
   for (const it of items) {
     let card = document.getElementById("card-" + it.id);
     if (!card) { card = buildCard(it, items); host.append(card); }
     updateCard(card, it);
   }
+}
+
+function issuesFor(items) {
+  const out = [];
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  for (const it of items) {
+    const p = state.picks[it.id] || {};
+    if (state.outcomes[it.id]) continue;
+    const ch = (it.choices || []).find(c => c.key === p.choice);
+    if (!p.choice && !p.discuss && !state.discussions[it.id]) out.push([it.id, "has no pick yet; it stays open after triage."]);
+    if (ch?.needs === "reason" && !(p.note || "").trim()) out.push([it.id, "is accepted with no reason. Add one in the note."]);
+    if (ch?.needs === "trigger" && !(p.note || "").trim()) out.push([it.id, "is deferred with no revisit trigger. Add one in the note."]);
+    const m = /^fix: with (\S+)/.exec(p.choice || "");
+    if (m && byId[m[1]]) {
+      const other = state.picks[m[1]]?.choice || "";
+      if (other && !other.startsWith("fix")) out.push([it.id, `is grouped with ${m[1]}, which you picked as “${(byId[m[1]].choices || []).find(c => c.key === other)?.label || other}”.`]);
+    }
+  }
+  return out;
+}
+
+function renderNext(items, counts) {
+  const answered = items.length - counts.pending;
+  const show = items.length > 0 && answered > 0 && (state.meta?.phase || 1) <= 3;
+  $("#next").hidden = !show; $("#bar-next").hidden = !show;
+  if (!show) return;
+  const later = items.filter(it => state.picks[it.id]?.discuss && !state.discussions[it.id] && !state.outcomes[it.id]).length;
+  const queued = items.filter(it => state.discussions[it.id] && !state.outcomes[it.id]).length;
+  const record = items.filter(it => { const p = state.picks[it.id] || {}; return p.choice && !p.discuss && !state.discussions[it.id] && !state.outcomes[it.id]; }).length;
+  $("#next-sum").textContent = `Triage will record ${record}, queue ${later} discussion${later === 1 ? "" : "s"} for later` + (queued ? `, and leave the ${queued} already queued alone` : "") + (counts.pending ? `. ${counts.pending} still ${counts.pending === 1 ? "has" : "have"} no pick.` : ".");
+  const issues = issuesFor(items);
+  const ul = $("#next-issues");
+  if (!issues.length) { const li = document.createElement("li"); li.className = "ok"; li.textContent = "Nothing to fix first."; ul.replaceChildren(li); }
+  else ul.replaceChildren(...issues.map(([id, text]) => {
+    const li = document.createElement("li"); const b = document.createElement("button"); b.className = "jump"; b.textContent = id;
+    b.addEventListener("click", () => document.getElementById("card-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    li.append(b, document.createTextNode(" " + text)); return li;
+  }));
+  $("#triage").disabled = !comments || $("#triage").dataset.busy === "1" || !!state.meta?.triageRequested;
+  if (state.meta?.triageRequested) $("#triage-msg").textContent = state.meta.triageMessage || "Triage requested.";
+  else if (!comments) $("#triage-msg").textContent = "Say “triage the walk” in the review session.";
+}
+
+async function sendTriage() {
+  const btn = $("#triage"), msg = $("#triage-msg");
+  btn.dataset.busy = "1"; btn.disabled = true; msg.textContent = "Sending to Claude…";
+  try {
+    const can = await comments.canSendToClaude();
+    if (can !== "available") { msg.textContent = can === "no_session" ? "No Claude session is listening. Say “triage the walk” in the review session." : "Sending isn't available to you here. Say “triage the walk” in the review session."; return; }
+    const anchor = await comments.anchorFor($("#next-step-h"));
+    await comments.sendToClaude({ anchor, text: "Triage the walk." });
+    msg.textContent = "Sent. This page updates as triage records each item.";
+  } catch (e) {
+    msg.textContent = e?.code === "consent_required" ? "Allow this page to comment as you, then press again." : "That didn't go through. Press again, or say “triage the walk” in the review session.";
+  } finally { btn.dataset.busy = ""; render(); }
 }
 
 function tabsFor(it) {
@@ -367,6 +436,8 @@ async function discussNow(it, card) {
   } finally { btn.dataset.busy = ""; btn.disabled = !comments; }
 }
 
+$("#triage").addEventListener("click", sendTriage);
+$("#bar-next").addEventListener("click", () => $("#next").scrollIntoView({ behavior: "smooth", block: "start" }));
 (async () => {
   db = await claude.use("db");
   comments = await claude.use("comments");
