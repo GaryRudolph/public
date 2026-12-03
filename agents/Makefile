@@ -136,6 +136,7 @@ WIN_HOME ?=
 WIN_CURSOR_DATA_HOME ?=
 WIN_CLAUDE_DATA_HOME ?=
 WIN_GEMINI_DATA_HOME ?=
+WIN_GROK_DATA_HOME ?=
 
 # ---------------------------------------------------------------------------
 # Extensions pass — sources + per-harness destinations
@@ -241,13 +242,15 @@ MARKETPLACE_ENV = \
     PLUGINS="$(PLUGINS)"
 
 # ---------------------------------------------------------------------------
-# Allowlists pass — tool-agnostic meta-source → Cursor IDE/CLI + Gemini CLI
-#                   Policy Engine (Claude Code: org managed settings, org/)
+# Allowlists pass — tool-agnostic meta-source → Grok Build desktop
+#                   (~/.cursor) and TUI (~/.grok) + Gemini CLI Policy Engine
+#                   (Claude Code: org managed settings, org/)
 # ---------------------------------------------------------------------------
 
 ALLOWLISTS_SRC    ?= $(AGENTS_DIR)/allowlists/personal.json
 CURSOR_DATA_HOME  ?= $(HOME)/.cursor
 GEMINI_DATA_HOME  ?= $(GEMINI_HOME)
+GROK_DATA_HOME    ?= $(HOME)/.grok
 
 # ---------------------------------------------------------------------------
 # Env passed to lib/allowlists.sh
@@ -259,10 +262,12 @@ ALLOWLISTS_ENV = \
     CURSOR_DATA_HOME="$(CURSOR_DATA_HOME)" \
     CLAUDE_CONFIG_DIRS="$(CLAUDE_CONFIG_DIRS)" \
     GEMINI_DATA_HOME="$(GEMINI_DATA_HOME)" \
+    GROK_DATA_HOME="$(GROK_DATA_HOME)" \
     WIN_HOME="$(WIN_HOME)" \
     WIN_CURSOR_DATA_HOME="$(WIN_CURSOR_DATA_HOME)" \
     WIN_CLAUDE_DATA_HOME="$(WIN_CLAUDE_DATA_HOME)" \
     WIN_GEMINI_DATA_HOME="$(WIN_GEMINI_DATA_HOME)" \
+    WIN_GROK_DATA_HOME="$(WIN_GROK_DATA_HOME)" \
     MAKEFILE_LABEL="$(MAKEFILE_LABEL)"
 
 # ---------------------------------------------------------------------------

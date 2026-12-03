@@ -13,8 +13,8 @@
 # into the legacy Cursor CLI's cli-config.json (that target was removed).
 #
 # All assertions are local to the sandbox. Every runner pins GEMINI_DATA_HOME
-# (and WIN_GEMINI_DATA_HOME) into the sandbox too, so the real ~/.gemini is
-# never touched. Never touches the real $HOME.
+# and GROK_DATA_HOME (and their WIN_ twins) into the sandbox too, so the real
+# ~/.gemini and ~/.grok are never touched. Never touches the real $HOME.
 #
 # Required env (set by the calling Makefile):
 #   ORG        - "agerpoint" or "personal"
@@ -94,6 +94,7 @@ run_al() {
     CURSOR_DATA_HOME="$home/.cursor" \
     CLAUDE_CONFIG_DIRS="$home/.claude" \
     GEMINI_DATA_HOME="$home/.gemini" \
+    GROK_DATA_HOME="$home/.grok" \
     REMOVE_HISTORY="${REMOVE_HISTORY:-no}" \
     bash "$ALLOWLISTS" "$@"
 }
@@ -106,6 +107,7 @@ run_al_org() {
     CURSOR_DATA_HOME="$home/.cursor" \
     CLAUDE_CONFIG_DIRS="$home/.claude" \
     GEMINI_DATA_HOME="$home/.gemini" \
+    GROK_DATA_HOME="$home/.grok" \
     REMOVE_HISTORY="${REMOVE_HISTORY:-no}" \
     bash "$ALLOWLISTS" "$@"
 }
@@ -124,6 +126,7 @@ run_al_win() {
     WIN_CURSOR_DATA_HOME="$win_home/.cursor" \
     WIN_CLAUDE_DATA_HOME="$win_home/.claude" \
     WIN_GEMINI_DATA_HOME="$win_home/.gemini" \
+    WIN_GROK_DATA_HOME="$win_home/.grok" \
     REMOVE_HISTORY="${REMOVE_HISTORY:-no}" \
     bash "$ALLOWLISTS" "$@"
 }
@@ -386,6 +389,7 @@ ALLOWLISTS_SRC="$META_ALT" \
 CURSOR_DATA_HOME="$H11/.cursor" \
 CLAUDE_CONFIG_DIRS="$H11/.claude" \
 GEMINI_DATA_HOME="$H11/.gemini" \
+GROK_DATA_HOME="$H11/.grok" \
 RESTORE_N=1 \
 bash "$ALLOWLISTS" restore >/dev/null
 
@@ -775,6 +779,7 @@ ALLOWLISTS_SRC="$META_ALT" \
 CURSOR_DATA_HOME="$H28/.cursor" \
 CLAUDE_CONFIG_DIRS="$H28/.claude" \
 GEMINI_DATA_HOME="$H28/.gemini" \
+GROK_DATA_HOME="$H28/.grok" \
 RESTORE_N=1 \
 bash "$ALLOWLISTS" restore >/dev/null
 [ "$(cat "$GTOML28")" = "$original_g" ] || fail "T28: restored gemini .toml does not match original"
@@ -1045,6 +1050,7 @@ run_al "$H41" "$REAL_META" install >/dev/null
 rendered41() {
     jq -r '.terminalAllowlist[]' "$H41/.cursor/permissions.json"
     jq -r '.mcpAllowlist[]' "$H41/.cursor/permissions.json"
+    jq -r '.allow[]' "$H41/.grok/.managed_config.${ORG}-managed.json"
     jq -r '.permissions.allow[]' "$TEST_DIR/t41.claude.json"
 }
 claude_render "$REAL_META" > "$TEST_DIR/t41.claude.json"
@@ -1053,7 +1059,7 @@ cat "$H41/.gemini/policies/${ORG}-managed.toml" >> "$TEST_DIR/t41.rendered"
 
 mcp_keys="notion slack miro-mcp firebase figma googledocs googleworkspace"
 for k in $mcp_keys; do
-    for form in "$k:*" "mcp__${k}__*"; do
+    for form in "$k:*" "mcp__${k}__*" "MCPTool(${k}__*)"; do
         if grep -qxF -- "$form" "$TEST_DIR/t41.rendered"; then
             fail "T41: server wildcard $form is auto-approved"
         fi
@@ -1078,7 +1084,7 @@ for entry in \
     figma:update_shader figma:weave_run_tool
 do
     server=${entry%%:*}; tool=${entry#*:}
-    for form in "$entry" "mcp__${server}__${tool}"; do
+    for form in "$entry" "mcp__${server}__${tool}" "MCPTool(${server}__${tool})"; do
         if grep -qxF -- "$form" "$TEST_DIR/t41.rendered"; then
             fail "T41: $form is auto-approved"
         fi
@@ -1106,6 +1112,7 @@ for removed in 'op read' 'op run' 'curl -X GET' 'curl --get' 'curl -G' 'wget --m
     grep -qxF -- "Bash($removed)"     "$TEST_DIR/t41.claude" && fail "T41: 'Bash($removed)' is in Claude Code permissions.allow"
     grep -qxF -- "Bash($removed:*)"   "$TEST_DIR/t41.claude" && fail "T41: 'Bash($removed:*)' is in Claude Code permissions.allow"
     grep -qxF -- "$gemini_line"       "$TEST_DIR/t41.gemini" && fail "T41: '$gemini_line' is in the Gemini policy"
+    grep -qxF -- "  \"Bash($removed)\"," "$H41/.grok/managed_config.toml" && fail "T41: 'Bash($removed)' is in the grok managed config"
 done
 # r1.f1: no shell allow from the real meta is a prefix in Claude Code, so
 # `git log --output=`, `rg --pre` or `make test x --eval=` still prompt there.
@@ -1117,6 +1124,10 @@ done
 # A named tool renders per tool in each target.
 grep -qxF 'mcp__notion__notion-search'  "$TEST_DIR/t41.rendered" || fail "T41: mcp__notion__notion-search not rendered"
 grep -qxF 'notion:notion-search'        "$TEST_DIR/t41.rendered" || fail "T41: notion:notion-search not rendered for the desktop"
+grep -qxF 'MCPTool(notion__notion-search)' "$TEST_DIR/t41.rendered" || fail "T41: MCPTool(notion__notion-search) not rendered for grok"
+# No grok shell allow is a prefix or a glob.
+jq -r '.allow[] | select(startswith("Bash("))' "$H41/.grok/.managed_config.${ORG}-managed.json" | grep -E '[*?[]' \
+    && fail "T41: a grok shell allow holds a glob"
 # Claude Code renders one rule per allowed MCP entry, none of them a wildcard.
 n_meta=$(jq '.mcp.allow | length' "$REAL_META")
 n_claude=$(jq '[.permissions.allow[] | select(startswith("mcp__"))] | length' "$TEST_DIR/t41.claude.json")
@@ -1462,9 +1473,9 @@ seed_old_claude "$W49/.claude" "$META" '' '{"model":"w"}'
 mkdir -p "$H49/.claude-c"
 printf '{"permissions":{"allow":["Bash(git status)"]}}\n' > "$H49/.claude-c/settings.json"
 cp "$H49/.claude-c/settings.json" "$TEST_DIR/t49.c"
-ORG="$ORG" ALLOWLISTS_SRC="$META" CURSOR_DATA_HOME="$H49/.cursor" GEMINI_DATA_HOME="$H49/.gemini" \
+ORG="$ORG" ALLOWLISTS_SRC="$META" CURSOR_DATA_HOME="$H49/.cursor" GEMINI_DATA_HOME="$H49/.gemini" GROK_DATA_HOME="$H49/.grok" \
 CLAUDE_CONFIG_DIRS="$H49/.claude-a:$H49/.claude-b:$H49/.claude-c" \
-WIN_HOME="$W49" WIN_CURSOR_DATA_HOME="$W49/.cursor" WIN_CLAUDE_DATA_HOME="$W49/.claude" WIN_GEMINI_DATA_HOME="$W49/.gemini" \
+WIN_HOME="$W49" WIN_CURSOR_DATA_HOME="$W49/.cursor" WIN_CLAUDE_DATA_HOME="$W49/.claude" WIN_GEMINI_DATA_HOME="$W49/.gemini" WIN_GROK_DATA_HOME="$W49/.grok" \
 REMOVE_HISTORY=no bash "$ALLOWLISTS" install >/dev/null || fail "T49: install failed"
 for d in "$H49/.claude-a:a" "$H49/.claude-b:b" "$W49/.claude:w"; do
     dir=${d%:*}; m=${d##*:}
@@ -1625,6 +1636,118 @@ in_list "$H53P/.cursor/cli-config.json" allow 'Mcp(notion:*)' && fail "T53: peer
 [ -f "$H53P/.cursor/.cli-config.testpeer-managed.json" ] && [ -f "$H53P/.cursor/.cli-config.user-managed.json" ] \
     || fail "T53: the peer's or the user's sidecar went while the peer still renders"
 [ ! -f "$H53P/.cursor/.cli-config.${ORG}-managed.json" ] || fail "T53: our cli-config sidecar is left beside a peer"
+
+# ---------------------------------------------------------------------------
+# T54: the Grok Build TUI target. install writes ~/.grok/managed_config.toml:
+# exact Bash() allows (none for a glob), each deny as the command and the
+# command with any arguments, MCPTool(server__tool), Read()/Edit() denies,
+# and [compat.cursor] hooks = false; the file parses as TOML.
+# ---------------------------------------------------------------------------
+printf '[T54] grok: managed_config.toml forms\n'
+META54="$TEST_DIR/meta/t54.json"
+cat > "$META54" <<'ENDJSON'
+{
+  "shell":    { "allow": ["git status", "pytest", "make test*", "ls ?", "ls [ab]", "./run:all now", "npm run \"a b\""],
+                "deny":  ["git push --force", "sudo", "rm -rf /*", "rm -rf /"] },
+  "mcp":      { "allow": ["notion:*", "figma:get_screenshot"], "deny": ["slack:slack_send_message"] },
+  "read":     { "deny": ["~/.ssh/**"] },
+  "write":    { "deny": ["/etc/**"] },
+  "webfetch": { "allow": ["docs.python.org"], "deny": [] }
+}
+ENDJSON
+H54=$(mk_home t54)
+run_al "$H54" "$META54" install >/dev/null || fail "T54: install failed"
+G54="$H54/.grok/managed_config.toml"
+S54="$H54/.grok/.managed_config.${ORG}-managed.json"
+[ -f "$G54" ] || fail "T54: managed_config.toml not created"
+[ "$(jq -c '.allow' "$S54")" = '["Bash(./run:all now)","Bash(git status)","Bash(npm run \"a b\")","Bash(pytest)","MCPTool(figma__get_screenshot)","MCPTool(notion__*)"]' ] \
+    || fail "T54: allow is $(jq -c '.allow' "$S54")"
+[ "$(jq -c '.deny' "$S54")" = '["Bash(git push --force *)","Bash(git push --force)","Bash(rm -rf / *)","Bash(rm -rf /)","Bash(rm -rf /*)","Bash(sudo *)","Bash(sudo)","Edit(/etc/**)","MCPTool(slack__slack_send_message)","Read(~/.ssh/**)"]' ] \
+    || fail "T54: deny is $(jq -c '.deny' "$S54")"
+grep -q 'WebFetch\|python.org' "$G54" && fail "T54: a webfetch entry reached grok"
+head -n 1 "$G54" | grep -qxF '# Grok Build (grok) rules managed by the agents allowlists installer.' || fail "T54: header missing"
+grep -q "^# Orgs: ${ORG}\\." "$G54" || fail "T54: the header does not name the org"
+grep -qx '\[compat.cursor\]' "$G54" && grep -qx 'hooks = false' "$G54" || fail "T54: [compat.cursor] hooks = false missing"
+if python3 -c 'import tomllib' 2>/dev/null; then
+    got54=$(python3 -I -c 'import sys, tomllib, json
+d = tomllib.load(open(sys.argv[1], "rb"))
+print(json.dumps({"allow": d["permission"]["allow"], "deny": d["permission"]["deny"], "hooks": d["compat"]["cursor"]["hooks"]}, sort_keys=True))' "$G54") \
+        || fail "T54: managed_config.toml is not valid TOML"
+    [ "$got54" = "$(jq -c -S '{allow, deny, hooks: false}' "$S54" | python3 -I -c 'import sys, json; print(json.dumps(json.load(sys.stdin), sort_keys=True))')" ] \
+        || fail "T54: the TOML does not hold the sidecar's lists: $got54"
+fi
+# Idempotent: no backup, no rewrite.
+cp "$G54" "$TEST_DIR/t54.before"
+out54=$(run_al "$H54" "$META54" install 2>&1)
+cmp -s "$TEST_DIR/t54.before" "$G54" || fail "T54: second install changed managed_config.toml"
+case "$out54" in *"managed_config.toml"*"no change"*) ;; *) fail "T54: second install did not report no change: $out54" ;; esac
+[ ! -d "$H54/.grok/.history" ] || fail "T54: an idempotent install made a backup"
+case "$(run_al "$H54" "$META54" status 2>&1)" in *"managed_config.toml OK current"*) ;; *) fail "T54: status is not OK current" ;; esac
+case "$(run_al "$H54" "$META54" diff 2>&1)" in *"managed_config.toml"*"= match"*) ;; *) fail "T54: diff does not match" ;; esac
+
+# ---------------------------------------------------------------------------
+# T55: two orgs share managed_config.toml through their sidecars; uninstall
+# re-renders without ours, and the last uninstall removes the file (its
+# backup kept) and an otherwise empty ~/.grok.
+# ---------------------------------------------------------------------------
+printf '[T55] grok: two orgs share the file; uninstall re-renders, then removes it\n'
+H55=$(mk_home t55)
+run_al "$H55" "$META" install >/dev/null
+run_al_org testpeer "$H55" "$META2" install >/dev/null
+G55="$H55/.grok/managed_config.toml"
+grep -q "^# Orgs: ${ORG}, testpeer\\.\|^# Orgs: testpeer, ${ORG}\\." "$G55" || fail "T55: the header does not name both orgs: $(sed -n 2p "$G55")"
+grep -qxF '  "Bash(git status)",' "$G55" && grep -qxF '  "Bash(npm test)",' "$G55" || fail "T55: the union is missing an org's rules"
+# Our meta changes: the peer's rules stay.
+run_al "$H55" "$META_ALT" install >/dev/null
+grep -qxF '  "Bash(alt-cmd)",' "$G55" && grep -qxF '  "Bash(npm test)",' "$G55" || fail "T55: re-render lost a rule"
+grep -qxF '  "Bash(git status)",' "$G55" && fail "T55: a rule dropped from our meta is still there"
+REMOVE_HISTORY=no run_al "$H55" "$META_ALT" uninstall >/dev/null || fail "T55: uninstall failed"
+grep -qxF '  "Bash(alt-cmd)",' "$G55" && fail "T55: our rule survived uninstall"
+grep -qxF '  "Bash(npm test)",' "$G55" || fail "T55: the peer's rule went with ours"
+[ ! -f "$H55/.grok/.managed_config.${ORG}-managed.json" ] || fail "T55: our sidecar survived uninstall"
+REMOVE_HISTORY=no run_al_org testpeer "$H55" "$META2" uninstall >/dev/null || fail "T55: the peer's uninstall failed"
+[ ! -e "$G55" ] || fail "T55: managed_config.toml left after the last uninstall"
+[ -f "$H55/.grok/.history/managed_config.toml.1" ] || fail "T55: no backup of the removed file"
+REMOVE_HISTORY=yes run_al_org testpeer "$H55" "$META2" uninstall >/dev/null
+[ ! -e "$H55/.grok" ] || fail "T55: an empty ~/.grok is left: $(ls -A "$H55/.grok")"
+
+# ---------------------------------------------------------------------------
+# T56: a managed_config.toml this installer didn't write (by hand, or an
+# admin's) is left as it is, reported as a conflict, and gets no sidecar.
+# ---------------------------------------------------------------------------
+printf '[T56] grok: a foreign managed_config.toml is left alone\n'
+H56=$(mk_home t56)
+mkdir -p "$H56/.grok"
+printf '[permission]\nallow = ["Bash(admin)"]\n' > "$H56/.grok/managed_config.toml"
+cp "$H56/.grok/managed_config.toml" "$TEST_DIR/t56.before"
+out56=$(run_al "$H56" "$META" install 2>&1) || fail "T56: install failed on a foreign file: $out56"
+cmp -s "$TEST_DIR/t56.before" "$H56/.grok/managed_config.toml" || fail "T56: the foreign file changed"
+[ ! -f "$H56/.grok/.managed_config.${ORG}-managed.json" ] || fail "T56: a sidecar was written beside a foreign file"
+case "$out56" in *conflicts*"managed_config.toml was not written by this installer"*) ;; *) fail "T56: install does not report the conflict: $out56" ;; esac
+[ -f "$H56/.cursor/permissions.json" ] || fail "T56: the other targets were skipped"
+case "$(run_al "$H56" "$META" status 2>&1)" in *"managed_config.toml"*"not written by this installer"*) ;; *) fail "T56: status does not flag the foreign file" ;; esac
+
+# ---------------------------------------------------------------------------
+# T57: dry-run writes nothing in ~/.grok; a broken grok sidecar stops the
+# install before any write; restore brings back a managed_config.toml backup.
+# ---------------------------------------------------------------------------
+printf '[T57] grok: dry-run, a broken sidecar, restore\n'
+H57=$(mk_home t57)
+out57=$(run_al "$H57" "$META" dry-run 2>&1) || fail "T57: dry-run failed"
+[ ! -e "$H57/.grok" ] || fail "T57: dry-run wrote into ~/.grok"
+case "$out57" in *"managed_config.toml"*"would create"*) ;; *) fail "T57: dry-run does not preview the file: $out57" ;; esac
+run_al "$H57" "$META" install >/dev/null
+cp "$H57/.grok/managed_config.toml" "$TEST_DIR/t57.orig"
+run_al "$H57" "$META_ALT" install >/dev/null
+RESTORE_N=1 RESTORE_FILE=managed_config.toml run_al "$H57" "$META_ALT" restore >/dev/null || fail "T57: restore failed"
+cmp -s "$TEST_DIR/t57.orig" "$H57/.grok/managed_config.toml" || fail "T57: restore did not bring the backup back"
+H57B=$(mk_home t57b)
+mkdir -p "$H57B/.grok"
+printf '{"allow":"Bash(x)"}\n' > "$H57B/.grok/.managed_config.testpeer-managed.json"
+rc=0
+run_al "$H57B" "$META" install >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || fail "T57: install exited 0 with a broken grok sidecar"
+[ ! -e "$H57B/.grok/managed_config.toml" ] && [ ! -e "$H57B/.cursor/permissions.json" ] || fail "T57: a file was written despite the broken sidecar"
 
 # ---------------------------------------------------------------------------
 # T52: the allowlist scout's render.py writes the same Gemini commandRegex as
