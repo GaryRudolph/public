@@ -77,7 +77,7 @@ On a workstation, any other branch, such as my own existing feature branch, gets
 
 - **"New branch X" or "develop on X"**, with nothing on X yet: nothing to bring over; X is just the slug.
 - **`On branch X`, continue the work on X**: `git fetch origin X`, then `git merge --ff-only origin/X`, or `git merge origin/X` when the assigned branch has moved past the point X started from (cherry-pick X's commits instead if a merge would drag in unrelated history). Push, and open the PR from the assigned branch. Open it from X only if X is the assigned branch, as when the parent started this session with `create_session` and `outcome_branch` X. X itself stays as it is.
-- **`Base branch X`, land the PR on X** (a stacked PR onto an integration branch): bring X over the same way and open the PR with the assigned branch as head and X as base. Once a PR targets X, X is shared.
+- **`Base branch X`, land the PR on X** (a stacked PR onto an integration branch): bring X over the same way and open the PR with the assigned branch as head and X as base. Once a PR targets X, X is shared. When X is another open PR's branch, that's a stack: [Stacked PRs](#stacked-prs) says when it's worth it and how it merges.
 
 On a workstation, "new branch X" is a branch to cut, `On branch X` is the branch to work on, and `Base branch X` means cut `fix/<slug>` (or `feature/<slug>`) off X and open the PR against X.
 
@@ -148,6 +148,42 @@ Each commit = one logical change. Makes reverting and reviewing straightforward.
 Don't make every PR edit one shared file. A file most PRs touch (`CHANGELOG.md`, a hand-kept index or registry, a shared list of routes or flags) turns every merge into a conflict for the PRs behind it, whether approvals land back to back or through a merge queue, which ejects the conflicting PR. Give each change its own file and let a script or the release step build the aggregate: changelog fragments in `.changelog/` ([documentation.md](documentation.md#changelog)), one file per migration or registry entry. Generated files (lockfiles, golden hashes, snapshots) still conflict; regenerate them with the repo's tooling, never merge them by hand.
 
 Merge queues need GitHub Enterprise Cloud for private org repos, and a small repo doesn't need one. Nothing here depends on a queue. A required check's workflow should still list `merge_group:` among its triggers (inert until a queue is enabled), so turning one on later can't stall on a check that never reports.
+
+### Stacked PRs
+
+A stacked PR is cut from another open PR's branch and targets it, so it can be built and reviewed before the one below merges. Each PR in the stack shows only its own diff. A stack is for real dependencies, not a default: every extra layer adds a restack per merge, holds the PRs above it hostage to a slow review below, and can run without CI.
+
+**Stack only when all four hold:**
+
+1. **The code depends on it.** The change won't build, pass, or make sense without the lower PR's code, and you found that out by building it, not by guessing. An order you'd prefer, a shared topic, or a dependency on a decision or an answer (rather than code) isn't one: cut those from the default branch.
+2. **The lower PR's shape is settled.** It's out of draft (its draft round of review and CI fixes is done), and its tier is `[skim]` or `[check]`, or it's `[study]` and a person (not a bot) approved its current head: an approval from before a later push doesn't count. A `[study]` PR still under review (a contract, a schema, a design call) can be reworked, and every layer above it reworks too: wait for it.
+3. **Waiting costs something.** The lower PR won't merge soon (it's waiting on the Owner's review, not seconds from merge-ready). If it's already merge-ready, wait for the merge and cut from the default branch.
+4. **It fits.** One chain: a change that needs two open PRs that aren't stacked on each other holds until one merges. Same repo (cross-repo and cross-fork can't stack), at most about four layers (past that, wait for the bottom to merge), and nothing in the repo's own rules restricts PRs to the default branch (the repo wins, as core.md "Standards Precedence" says).
+
+Inside one `personal-merge-train`, only rules 1 and 4 apply between its own cars (that skill says why). Two cases are where the four usually hold, though each still checks them: a change past the ~400-line limit split by layer (schema, then backend, then UI), each layer one reviewable PR, and the next card or milestone in a set whose prerequisite PR is open (core.md "Queue sessions"). `personal-merge-train` follows this rule too: its cars start from the default branch and stack only where one needs another's code, and its digest groups each stack under its name.
+
+**Building one:**
+
+- **Start from the default branch, and decide at PR time.** Whether a change needs another PR's code usually shows up only once it's written, so cut it from the default branch as usual. Before opening the PR, check it against the default branch alone (the repo's gate). If it passes, open it against the default branch: no stack. If it needs the other PR's code, move your commits onto that branch while nothing is reviewed yet (`git fetch origin <lower>`, then `git rebase --onto origin/<lower> origin/<default>`; this is the one rebase before opening that the rules allow), rerun the gate, and open the PR with `<lower>` as base. The lower branch is now shared.
+- When you know from the start that you'll build on it (you call a helper it adds, or a queued card says `after <n>` and needs its code), cut from it instead: `git switch -c <branch> origin/<lower> --no-track` (on a runner, merge `origin/<lower>` into the assigned branch as [Task branches and shared branches](#task-branches-and-shared-branches) says).
+- If the need turns up after the PR is open, don't rebase it: merge `origin/<lower>` in and change the PR's base to `<lower>`. The diff can show default-branch commits the lower branch lacks until the lower PR merges and this one restacks; say so in the description.
+- The description says `Stacked on <owner>/<repo>#<n>; merge after it.` above the trailer paragraph, and its review guide covers only its own diff.
+- Check that CI runs on a PR whose base isn't the default branch: `on: pull_request` with a `branches: [main]` filter skips it. Where CI doesn't run, the local gate stands in until the PR retargets, and the report says so. Changing the workflow is the Owner's call.
+- A fix pushed to a lower PR doesn't cascade up. Merge the lower branch into an upper one (a merge, never a rebase) only when the upper needs the fix to build or pass; otherwise the restack at merge time absorbs it.
+
+**Merging:** bottom first, the PR nearest the default branch, then up. In a plain chain, the merge button on an upper PR merges it into the branch below, not `main`: never merge a PR whose base isn't the default branch. After the bottom PR squash-merges, the next one retargets to the default branch (automatic when merged branches are deleted; otherwise `update_pull_request`, or `gh api -X PATCH "repos/{owner}/{repo}/pulls/{n}" -f base=<default>`), then gets the default branch merged in. The squash rewrote the commits it was built on, so a plain merge can conflict with its own history: `personal-merge-train`'s `restack.py` writes the merge a rebase onto the squash would have produced, as a merge commit, so review threads survive. In the upper PR's checkout, with `<k>` the lower PR that merged:
+
+```bash
+git fetch origin <default> "pull/<k>/head"
+python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/personal-merge-train/scripts/restack.py" \
+  --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject + trailers>"
+```
+
+Both shas come from `gh api "repos/{owner}/{repo}/pulls/<k>" --jq '.merge_commit_sha, .head.sha'`. Exit 0: push. Exit 3: what's left are real conflicts with other PRs on the default branch; resolve them, tier the resolution (`personal-ship-pr` "Tier the resolution"), run `restack.py --finish`, push. Exit 2: read `result=` and fix the precondition. Expect that conflict right after every bottom merge: it isn't a real one, and merging the default branch in by hand is what produces it.
+
+**Who restacks:** the session that opened the upper PR. Its `personal-ship-pr` loop parks on its own PR and also watches the PR below, since a retained base branch can leave the upper PR looking clean: when the lower PR merges, it retargets its own PR if GitHub didn't, then restacks with the commands above (that skill's "Keeping up with the base"). A `personal-merge-train` run restacks its own cars. If no session is left, the Owner says "fix the conflict on <owner>/<repo>#<n>" in any session.
+
+GitHub's native stacks (in preview; the "Create stack" button on a stackable PR, or the `gh stack` extension) are optional: a plain base-branch chain follows the same rules. Once the Owner turns a chain into one, GitHub merges any PR together with everything below it, and after each merge it rebases the PRs above server-side ("Rebase stack"), keeping approvals when a diff didn't change. Use that rebase instead of `restack.py`, and fetch before pushing to any branch in the stack. Native stacks need every branch in one repo. Auto-merge on a stacked PR covers it and every PR below it, and merge queues take a stack in order. See GitHub's [About stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) and [Merging stacked pull requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-stacked-pull-requests).
 
 ### PR Body
 
