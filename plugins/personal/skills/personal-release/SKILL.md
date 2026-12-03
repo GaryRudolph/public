@@ -2,15 +2,15 @@
 name: personal-release
 description: >-
   Cut releases to the personal versioning standard: pick patch/minor/major
-  from what changed since the last v-tag, bump versions in lock-step, move
-  the CHANGELOG's Unreleased entries, tag vMAJOR.MINOR.PATCH (no pre-release
-  suffixes), run the hotfix flow from a release/vX or release/vX.Y branch,
-  compute a build's <release>+<sha> (<buildCode>) string, set up a repo's
-  versioning and Release workflow, and decide when an API/file-format
-  contract gets a new integer major. Use for "cut a release", "release
-  this", "bump the version", "tag v…", "ship a hotfix", "what version is
-  this build", "set up versioning", or to move a repo's changelog to per-PR
-  fragment files (HashiCorp-style .changelog/).
+  from what changed since the last v-tag, bump `version.txt` and package
+  versions in lock-step, move the CHANGELOG's Unreleased entries, tag
+  vMAJOR.MINOR.PATCH (no pre-release suffixes), run the hotfix flow from a
+  release/vX or release/vX.Y branch, compute a build's <release>+<sha>
+  (<buildCode>) string, set up a repo's versioning and Release workflow, and
+  decide when an API/file-format contract gets a new integer major. Use for
+  "cut a release", "release this", "bump the version", "tag v…", "ship a
+  hotfix", "what version is this build", "set up versioning", or to move a
+  repo's changelog to per-PR fragment files (HashiCorp-style .changelog/).
 ---
 
 # personal-release
