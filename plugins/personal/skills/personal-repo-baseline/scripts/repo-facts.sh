@@ -314,7 +314,7 @@ facts_for() {
     fi
 
     # Local settings override the shared file on this machine. Only key names
-    # and the attribution value are printed: the rest may be personal.
+    # are printed: the values may be personal.
     local lf="$root/.claude/settings.local.json"
     section ".claude/settings.local.json"
     if [ -f "$lf" ]; then
@@ -324,7 +324,7 @@ facts_for() {
         else
             printf '  ignored by git: no\n'
         fi
-        json_facts "$lf" attribution includeCoAuthoredBy | indent
+        json_facts "$lf" | indent
     else
         printf '  present: no\n'
     fi

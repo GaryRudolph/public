@@ -137,8 +137,7 @@ After each answer and before the next item's paragraphs:
 
 1. Update the item's `Outcome:` and `Note:` lines and the `Status:` line.
 2. On a task branch (always, on a runner), commit only the walk file:
-   `record r1.f18 outcome: decided` (72-character subject, the usual
-   trailers).
+   `record r1.f18 outcome: decided` (72-character subject).
 3. On a runner, push. A rejected push gets the usual retries; if it still
    fails, stop and say so before asking anything else, since an unpushed
    answer dies with the container.
@@ -159,7 +158,7 @@ committed; the `.scratch/` file holds the state.
    - Post the outcomes to the source: on a tracking issue, one comment
      listing every item's outcome and note (the next review's fix review
      can cite it as the `Resolution:` for `decided`, `accepted` and
-     `deferred` findings), ending with the GitHub comment footer; on a PR,
+     `deferred` findings); on a PR,
      a reply on each thread, and one comment for the body-only findings.
      Don't tick checkboxes: a tick means a
      remediation PR opened.

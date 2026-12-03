@@ -423,7 +423,7 @@ def concerns_twice_unattended_is_fix_up_2():
 
 @test
 def a_check_failure_after_a_concerns_extends_the_streak():
-    log = C1 + "review wave-2-fix (repo-b m1 s4) 846932b..9abcdef: CONCERNS - check_wave.py: repo-b: 9abcdef has a Co-authored-by line - 2026-10-06\n"
+    log = C1 + "review wave-2-fix (repo-b m1 s4) 846932b..9abcdef: CONCERNS - check_wave.py: repo-b: 9abcdef: no blank line after the subject - 2026-10-06\n"
     s = state(plan(marked(5), log=log, mode=UNATTENDED))
     assert s["next"]["label"] == "2-fix2" and s["checkpoints"] == ["gate-1"] and s["concerns"][0]["source"] == "check"
 

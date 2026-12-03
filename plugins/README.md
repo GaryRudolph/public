@@ -86,7 +86,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-new-project](personal/README.md#personal-new-project) | Start a project on current versions, laid out to the standards |
-| [personal-repo-baseline](personal/README.md#personal-repo-baseline) | The per-repo settings the plugin can't carry: attribution, merge settings, PR template, docs map |
+| [personal-repo-baseline](personal/README.md#personal-repo-baseline) | The per-repo settings the plugin can't carry: merge settings, PR template, docs map |
 | [personal-makefile](personal/README.md#personal-makefile) | Align Makefiles to one target vocabulary |
 | [personal-secrets](personal/README.md#personal-secrets) | SOPS and age secrets, in one repo or across many |
 

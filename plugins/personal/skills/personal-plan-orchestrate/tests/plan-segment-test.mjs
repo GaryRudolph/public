@@ -44,7 +44,7 @@ const UNATT = { value: 'unattended', proposed: 'unattended', signal: 'harness=cl
 const st = (next, gates = [], extra = {}) => ({ version: 3, t: 4, done: 0, total: 9, status: null, mode: GATED, blocked: null, concerns: [], prev: null, next, gates, stops: gates, checkpoints: [], cost: null, milestones: true, errors: [], ...extra })
 const un = (next, stops = [], checkpoints = [], extra = {}) => st(next, [...stops, ...checkpoints], { mode: UNATT, stops, checkpoints, ...extra })
 const G = (dir, steps, extra = {}) => ({ workdir: dir, steps, spec: 'spec', acceptance: 'ac', standards: [], branch: 'feature/x', from: 'aaa0000', ...extra })
-const base = { plugin: 'personal', plan: { name: 'plan-x', path: '/p/plan-x.md' }, canaryDone: true, approved: [], trailers: ['Assisted-by: Claude Code'] }
+const base = { plugin: 'personal', plan: { name: 'plan-x', path: '/p/plan-x.md' }, canaryDone: true, approved: [] }
 const kinds = calls => calls.map(c => c.label.split(' ')[0])
 const tests = []
 const test = (name, fn) => tests.push([name, fn])
@@ -109,8 +109,7 @@ test('two working directories run in parallel and each gets one review', async (
   assert.deepEqual(result.groups.map(g => g.id), ['repo-a m1 s2', 'repo-b m1 s3'])
   const w = calls.find(c => c.label === 'Wave 2 of 4 [exec] repo-a m1 s2')
   assert.deepEqual([w.agentType, w.model, w.effort], ['personal:plan-worker', 'sonnet', 'high'])
-  assert.match(w.prompt, /exactly these trailer lines[\s\S]*Assisted-by: Claude Code/)
-  assert.match(w.prompt, /Never add `Co-authored-by`/)
+  assert.doesNotMatch(w.prompt, /Co-authored-by|Assisted-by/)
   assert.match(w.prompt, /log --format=%s aaa0000\.\.HEAD/)
 })
 
@@ -190,10 +189,8 @@ test('two groups on one working directory are gate 0', async () => {
   assert.deepEqual(result.gates, ['gate-0'])
 })
 
-test('every group commits on its task branch: trailers, never Co-authored-by, and no shared-branch mode (v6)', async () => {
+test('every group commits on its task branch, with no shared-branch mode (v6)', async () => {
   const s = st(unit(1, 'fast', ['m1.s1']))
-  assert.deepEqual((await harness({ ...base, trailers: [], state: s, groups: [G('/r/a', ['m1.s1'])] })).result.gates, ['gate-0'])
-  assert.deepEqual((await harness({ ...base, trailers: ['Co-Authored-By: Claude <noreply@anthropic.com>'], state: s, groups: [G('/r/a', ['m1.s1'])] })).result.gates, ['gate-0'])
   for (const extra of [{ branch: undefined }, { git: 'shared' }, { git: 'task' }]) {
     const { result, calls } = await harness({ ...base, checkWave: '/k/scripts/check_wave.py', state: s, groups: [G('/r/a', ['m1.s1'], extra)] })
     assert.deepEqual(result.gates, ['gate-0'], JSON.stringify(extra))
@@ -385,13 +382,13 @@ test('unattended: draft fan-out needs a human gate-7 approval', async () => {
 // ---- v4: automatic fix-ups (unattended), fix-up numbering, outward actions ----
 
 test('unattended: a check failure gets an automatic fix-up that quotes the check output', async () => {
-  const note = 'check_wave.py: repo-b: 518e99f has a Co-authored-by line; repo-b: m1.s3 has no commit'
+  const note = 'check_wave.py: repo-b: 518e99f: no blank line after the subject; repo-b: m1.s3 has no commit'
   const s = un(fixup(1), [], ['gate-1'], { concerns: [concern([note], 'check')] })
   const { result, calls } = await harness({ ...base, state: s, groups: [G('/r/repo-b', ['m1.s3'])] })
   assert.equal(result.stop, 'done')
   assert.deepEqual(result.checkpoints, ['gate-1'])
   assert.deepEqual(kinds(calls), ['Wave', 'Review'])
-  assert.match(calls[0].prompt, /check_wave\.py\) failed on this group\. Their output \(verbatim\):\n\n> check_wave\.py: repo-b: 518e99f has a Co-authored-by line; repo-b: m1\.s3 has no commit/)
+  assert.match(calls[0].prompt, /check_wave\.py\) failed on this group\. Their output \(verbatim\):\n\n> check_wave\.py: repo-b: 518e99f: no blank line after the subject; repo-b: m1\.s3 has no commit/)
   // m2.s2 item 12: a reword replays the parent's commits with new SHAs, so the prompt keeps their content, not the commits
   assert.match(calls[0].prompt, /change only the messages of the commits the check names by SHA[\s\S]*keep the message and content of every other commit in 846932b\.\.HEAD; some of them are the parent's plan and handoff commits/)
   assert.match(calls[0].prompt, /replays the commits after them with new SHAs, the parent's included: that is expected, and the parent force-pushes with a lease/)
@@ -405,7 +402,7 @@ test('unattended: a check failure gets an automatic fix-up that quotes the check
 })
 
 test('a check failure logged with the review\'s CONCERNS gets both fixes: rewritten messages and new commits', async () => {
-  const note = 'check_wave.py: repo-b: 518e99f lacks Assisted-by: Claude Code; review CONCERNS: gamma lacks a newline'
+  const note = 'check_wave.py: repo-b: 518e99f: no blank line after the subject; review CONCERNS: gamma lacks a newline'
   const s = un(fixup(1), [], ['gate-1'], { concerns: [concern([note], 'check')] })
   const { calls } = await harness({ ...base, state: s, groups: [G('/r/repo-b', ['m1.s3'])] })
   assert.match(calls[0].prompt, /failed on this group, and its review raised CONCERNS/)
@@ -479,7 +476,7 @@ test('every prompt forbids outward actions, and a worker asks with needs_info in
 test('a step that changes no file still gets its commit, an empty one (m2.s2 item 11)', async () => {
   const { calls } = await harness({ ...base, state: st(unit(2, 'exec', ['m1.s2'])), groups: [G('/r/a', ['m1.s2'])] })
   assert.match(calls[0].prompt, /A step that changes no file \(a check, a verification\) still gets its commit, an empty one \(`git commit --allow-empty`\)\. Each commit message is:/)
-  assert.match(calls[0].prompt, /as the last paragraph:\n\n    Assisted-by: Claude Code\nNever add/)  // nothing between the trailers and the rules
+  assert.match(calls[0].prompt, /any trailers your harness adds\.\nDo not push/)
 })
 
 // ---- m2.s9: step IDs as plan_state.py reports them ----
