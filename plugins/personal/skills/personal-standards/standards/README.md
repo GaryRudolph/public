@@ -61,6 +61,7 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 How an agent hands a change to a human reviewer, so a person understands it in about two minutes on a phone.
 
 - Each area of a change is tagged `[study]`, `[check]`, `[skim]` or `[skip]`, and the PR's tier is the highest tag. When an area could take either of two tags, it takes the deeper one ([Review tiers](review.md#review-tiers)).
+- An agent's review findings are each tiered the same way before the agent acts on them, and the tier opens its reply ([Agent reviews on a PR](review.md#agent-reviews-on-a-pr)).
 - Every review comment starts with a label. `blocking:` must name a trigger that happens in real use today and say what breaks ([Giving feedback](review.md#giving-feedback)).
 
 ### [Codebase Review](codebase-review.md)
