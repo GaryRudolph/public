@@ -1,4 +1,4 @@
-# personal-merge-train reference
+# 🚂 personal-merge-train reference
 
 Templates for [`SKILL.md`](SKILL.md). Fill the angle-bracketed parts.
 

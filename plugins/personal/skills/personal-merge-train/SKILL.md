@@ -22,7 +22,7 @@ description: >-
   unattended".
 ---
 
-# personal-merge-train
+# 🚂 personal-merge-train
 
 Many PRs, one ask. The Owner hands over a set of findings or issues and
 comes back to a page that says which PR to merge next and what was decided
