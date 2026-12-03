@@ -6,7 +6,7 @@ What a fresh Claude Code cloud session holds before its first answer, and what c
 
 A new cloud session's first call is about 120k tokens. About half of it is the tool schemas, cached across sessions and cheap to read. The other half, about 59k tokens, is written fresh for each session at the 1-hour cache-write rate. That half holds everything this repo and the Owner's account control: core.md (about 17k tokens), the deferred tool names of the claude.ai connectors (about 12k), the skills list (about 12k) and the MCP server instructions (about 4k).
 
-The biggest cut touches no rule. Three connectors that coding sessions never call (Roboflow, Intuit QuickBooks, Resend) are 81% of the deferred tool names, and with their server instructions they come to about 11k tokens. Slimming core.md, by turning bullets whose rule already lives in a skill or standards file into one-line triggers, saves about 6k more. Together with the smaller moves, the floor drops from about 120k to about 100k tokens. That's about $0.16 off every Opus cold start, and the room under plan-execution.md's 150k handover point grows from about 30k to about 50k.
+The biggest cut touches no rule. Three connectors that coding sessions never call (Roboflow, Intuit QuickBooks, Resend) are 81% of the deferred tool names, and with their server instructions they come to about 11k tokens. Slimming core.md, by turning bullets whose rule already lives in a skill or standards file into one-line triggers, saves about 6k more. Together with the smaller moves, the floor drops from about 120k to about 100k tokens. That's about $0.17 off every Opus cold start, and the room under plan-execution.md's 150k handover point grows from about 30k to about 50k.
 
 ## Why it matters
 
@@ -132,7 +132,7 @@ These come to about 19.8k characters and would become about 4k.
 
 **Dedupe without changing a rule.** "Task branches and shared branches", "Cut a task branch off a shared branch" and "Stay on the current branch" each restate the runner and workstation cases. "Say where a session stands" carries the parent and child archiving detail, which `personal-ship-pr` "Status" already holds. Tightening them saves about 2k more.
 
-Result: core.md goes from about 42k to about 26k characters, about 6k tokens saved, with every rule still stated in full in its destination file.
+Result: on paper, core.md goes from about 42k to about 24k characters. Allowing for one-line triggers that run longer than planned, call it about 26k characters and about 6k tokens saved, with every rule still stated in full in its destination file.
 
 The risk is in the triggers. A skill loads on its description, which is reliable for the named skills above. A standards file loads only when the agent decides to read it, which is why each shrunk bullet keeps its one line and why the "keep" group is broad. The Workflow bullets that changed after the 2026-12 history review ("Queue sessions", "Save before you wait", "Say where a session stands") were written to hold from turn one. "Queue sessions" shrinks only to its first clause: tier every handed-over unit before anything else, with the PR as the unit of handoff.
 
@@ -229,7 +229,8 @@ for kind, chars in parts.most_common():
     print(f"  {kind:28} {chars:>7,}")
 
 by_server = collections.Counter()
-for line in next(a for a in attachments if a["type"] == "deferred_tools_delta")["addedLines"]:
+deferred = next((a for a in attachments if a["type"] == "deferred_tools_delta"), {"addedLines": []})
+for line in deferred["addedLines"]:
     match = re.match(r"mcp__(.+?)__", line)
     by_server[match.group(1) if match else "built-in"] += len(line) + 1
 print("deferred names by server", by_server.most_common())
