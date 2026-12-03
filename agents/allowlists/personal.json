@@ -196,6 +196,8 @@
 
   "mcp": {
     "allow": [
+      "claude-code-remote:set_session_title",
+      "claude-code-remote:set_session_tags",
       "notion:notion-search",
       "notion:notion-connector-search",
       "notion:notion-fetch",

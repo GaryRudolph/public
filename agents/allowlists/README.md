@@ -36,7 +36,9 @@ What each list means:
 
 MCP allows name each tool: a server wildcard would approve a tool the server
 adds later, such as one that sends or shares. The PR that named them (#98)
-has the per-server classes.
+has the per-server classes. `claude-code-remote` allows only the session's own
+title and tags, which the status rule in `core.md` sets on every state change;
+starting, archiving or interrupting sessions and the trigger writers still prompt.
 
 ## Where it goes
 
