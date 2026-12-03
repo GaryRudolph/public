@@ -83,8 +83,9 @@ CLAUDE_MODE       ?= plugin
 CODEX_MODE        ?= home
 GEMINI_MODE       ?= home
 CURSOR_MODE       ?= home
+GROK_MODE         ?= home
 
-$(foreach v,CLAUDE_MODE CODEX_MODE GEMINI_MODE CURSOR_MODE,\
+$(foreach v,CLAUDE_MODE CODEX_MODE GEMINI_MODE CURSOR_MODE GROK_MODE,\
   $(if $(filter home plugin,$($(v))),,$(error $(v) must be home or plugin, got '$($(v))')))
 
 block_for          = $(if $(filter plugin,$(1)),remove,keep)
@@ -94,6 +95,10 @@ GEMINI_BLOCK       := $(call block_for,$(GEMINI_MODE))
 # Cursor's plugin carries the core as the personal-core rule, so plugin mode
 # drops ~/AGENTS.md too.
 CURSOR_BLOCK       := $(call block_for,$(CURSOR_MODE))
+# grok (the Grok Build TUI) can't read the Cursor plugin's .mdc rule. home
+# writes the core into ~/.grok/AGENTS.md; plugin leaves it to the Claude
+# plugin, which grok loads through its Claude compatibility.
+GROK_BLOCK         := $(call block_for,$(GROK_MODE))
 CLAUDE_SKILLS_MODE := $(if $(filter plugin,$(CLAUDE_MODE)),plugin,symlink)
 CURSOR_SKILLS_MODE := $(if $(filter plugin,$(CURSOR_MODE)),plugin,copy)
 # Codex and Gemini share ~/.agents/skills: keep it until both use plugins.
@@ -106,6 +111,7 @@ AGENTS_SKILLS_MODE := $(if $(and $(filter plugin,$(CODEX_MODE)),$(filter plugin,
 GEMINI_HOME       ?= $(HOME)/.gemini
 CODEX_HOME        ?= $(HOME)/.codex
 CURSOR_GLOBAL_FILE ?= $(HOME)/AGENTS.md
+GROK_GLOBAL_FILE  ?= $(HOME)/.grok/AGENTS.md
 XCODE_CLAUDE_DIR  ?= $(HOME)/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig
 XCODE_CODEX_DIR   ?= $(HOME)/Library/Developer/Xcode/CodingAssistant/codex
 
@@ -175,12 +181,14 @@ BLOCKS_ENV = \
     GEMINI_HOME="$(GEMINI_HOME)" \
     CODEX_HOME="$(CODEX_HOME)" \
     CURSOR_GLOBAL_FILE="$(CURSOR_GLOBAL_FILE)" \
+    GROK_GLOBAL_FILE="$(GROK_GLOBAL_FILE)" \
     XCODE_CLAUDE_DIR="$(XCODE_CLAUDE_DIR)" \
     XCODE_CODEX_DIR="$(XCODE_CODEX_DIR)" \
     CLAUDE_BLOCK="$(CLAUDE_BLOCK)" \
     CODEX_BLOCK="$(CODEX_BLOCK)" \
     GEMINI_BLOCK="$(GEMINI_BLOCK)" \
     CURSOR_BLOCK="$(CURSOR_BLOCK)" \
+    GROK_BLOCK="$(GROK_BLOCK)" \
     CURSOR_EXTRA_SOURCES="$(CURSOR_EXTRA_SOURCES)" \
     PROJECTS_DIR="$(PROJECTS_DIR)" \
     LEGACY_GITIGNORE_CURSOR="$(LEGACY_GITIGNORE_CURSOR)" \
@@ -335,13 +343,13 @@ help:
 	@echo "  clean-allowlists          Remove .history/ backup dirs (explicit nuke knob)"
 	@echo ""
 	@echo "Modes (home | plugin; set in agents/local.mk):"
-	@echo "  CLAUDE_MODE=$(CLAUDE_MODE)  CODEX_MODE=$(CODEX_MODE)  GEMINI_MODE=$(GEMINI_MODE)  CURSOR_MODE=$(CURSOR_MODE)"
+	@echo "  CLAUDE_MODE=$(CLAUDE_MODE)  CODEX_MODE=$(CODEX_MODE)  GEMINI_MODE=$(GEMINI_MODE)  CURSOR_MODE=$(CURSOR_MODE)  GROK_MODE=$(GROK_MODE)"
 	@echo ""
 	@echo "Overridable variables (defaults shown):"
 	@echo "  PROJECTS_DIR=$(PROJECTS_DIR)   (v1 cleanup only)"
 	@echo "  CLAUDE_CONFIG_DIRS=$(CLAUDE_CONFIG_DIRS)   (one or more; set in agents/local.mk)"
 	@echo "  GEMINI_HOME=$(GEMINI_HOME)  CODEX_HOME=$(CODEX_HOME)"
-	@echo "  CURSOR_GLOBAL_FILE=$(CURSOR_GLOBAL_FILE)"
+	@echo "  CURSOR_GLOBAL_FILE=$(CURSOR_GLOBAL_FILE)  GROK_GLOBAL_FILE=$(GROK_GLOBAL_FILE)"
 	@echo "  CURSOR_SKILLS_HOME=$(CURSOR_SKILLS_HOME)"
 	@echo "  AGENTS_SKILLS_HOME=$(AGENTS_SKILLS_HOME)   (Codex, Gemini, Copilot CLI)"
 	@echo "  WIN_HOME=$(WIN_HOME)   (auto-detected under WSL; triggers the Windows-side pass)"
@@ -373,7 +381,7 @@ dry-run: dry-run-blocks dry-run-extensions dry-run-hooks dry-run-allowlists
 status: status-modes status-claude-dirs status-blocks status-extensions status-hooks status-allowlists status-local-marketplace
 
 status-modes:
-	@echo "modes: CLAUDE_MODE=$(CLAUDE_MODE) CODEX_MODE=$(CODEX_MODE) GEMINI_MODE=$(GEMINI_MODE) CURSOR_MODE=$(CURSOR_MODE)"
+	@echo "modes: CLAUDE_MODE=$(CLAUDE_MODE) CODEX_MODE=$(CODEX_MODE) GEMINI_MODE=$(GEMINI_MODE) CURSOR_MODE=$(CURSOR_MODE) GROK_MODE=$(GROK_MODE)"
 	@echo ""
 
 # Names the Claude config dirs this installer manages and any ~/.claude* it doesn't.

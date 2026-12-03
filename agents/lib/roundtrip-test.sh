@@ -46,6 +46,9 @@ snapshot > "$SB/before.txt"
 printf '=== roundtrip 1: default modes ===\n'
 mk install > "$SB/install.out" 2>&1 || { cat "$SB/install.out"; fail "install failed"; }
 grep -qF "$MARK" "$H/AGENTS.md" || fail "Cursor block missing after install"
+grep -qF "$MARK" "$H/.grok/AGENTS.md" || fail "grok block missing after install"
+head -n 1 "$H/.grok/managed_config.toml" 2>/dev/null | grep -q 'allowlists installer' \
+    || fail "grok managed_config.toml missing after install"
 if grep -qF "$MARK" "$H/.claude/CLAUDE.md"; then
     fail "CLAUDE_MODE=plugin (default) should not write a Claude block"
 fi
@@ -62,9 +65,9 @@ snapshot > "$SB/after-2.txt"
 cmp -s "$SB/after.txt" "$SB/after-2.txt" || fail "second uninstall changed the home"
 
 printf '=== roundtrip 2: every tool in plugin mode ===\n'
-mk install CLAUDE_MODE=plugin CODEX_MODE=plugin GEMINI_MODE=plugin CURSOR_MODE=plugin \
+mk install CLAUDE_MODE=plugin CODEX_MODE=plugin GEMINI_MODE=plugin CURSOR_MODE=plugin GROK_MODE=plugin \
     > "$SB/install-plugin.out" 2>&1 || { cat "$SB/install-plugin.out"; fail "plugin-mode install failed"; }
-for f in AGENTS.md .codex/AGENTS.md .gemini/GEMINI.md; do
+for f in AGENTS.md .codex/AGENTS.md .gemini/GEMINI.md .grok/AGENTS.md; do
     if [ -f "$H/$f" ] && grep -qF "$MARK" "$H/$f"; then
         fail "plugin mode left a block in $f"
     fi
