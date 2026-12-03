@@ -12,7 +12,7 @@ Contents:
 - [Description layout](#description-layout): the PR description, mobile first: today and the change, the before and after, the guide, then a collapsible block per tier
 - [Evidence](#evidence): commands and results, "not run" when it wasn't
 - [Before and after](#before-and-after): required and visible on a `[study]` or `[check]` PR; a table, a diagram pair or images, by what changed
-- [Visual changes](#visual-changes): what a person looks at is shown as before and after images in the description, committed to the branch and linked by SHA
+- [Visual changes](#visual-changes): if the visual fits in the description, show it there (Mermaid for a diagram, images for what a person looks at); if it makes the PR excessively long, keep the key pair and link the rest
 - [Diagrams](#diagrams): before from the base commit, after from head, only where structure changed
 - [Plan-time preview](#plan-time-preview): when cheap, else at completion
 - [Review surfaces](#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
@@ -260,7 +260,7 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | A contract or config: fields, flags, settings, defaults, limits | A table, one row per field or setting |
 | Behavior for given inputs: validation, a guard or lint, a parser, error handling | A table, one row per input or case, with the result before and after |
 | A call path, orchestration, a lifecycle, a data model | A Mermaid pair ([Diagrams](#diagrams)) |
-| Something a person looks at: a screen, a rendered diagram, a generated image, PDF or chart, a [review surface's](#review-surfaces) render | The before and after as images, side by side, in the description ([Visual changes](#visual-changes)), with a table of what differs |
+| Something a person looks at: a screen, a rendered diagram, a generated image, PDF or chart, a [review surface's](#review-surfaces) render | The before and after as images, side by side, in the description when they fit; the key pair plus a link when they'd make it excessively long ([Visual changes](#visual-changes)), with a table of what differs |
 | Text output: CLI output, an infrastructure plan | A fenced before block and after block, with a table that sums it up |
 
 - **Before from the base commit, after from head**, read from the code, never from memory or the plan ([Diagrams](#diagrams) has the same rule). Keep a row the reader would worry about even when it didn't change, marked unchanged.
@@ -273,13 +273,26 @@ The personal plugin's hook checks that the section is there when a `[study]` or 
 
 ## Visual changes
 
-When the change is something a person looks at (a screen, a rendered diagram, a generated image, PDF or chart, an email, a [review surface's](#review-surfaces) render), the before and after is the picture, side by side in the visible `## Before and after` section. A gallery link or a table of measurements doesn't replace it: the reviewer sees the difference without leaving the PR. Keep the table beneath it, since it says what to look for in the picture (`56 px` before, `72 px` after).
+The rule: if the visual fits in the description, put it there. A reviewer should see the difference without leaving the PR. Pick the form by what explains the change best:
+
+- **A diagram explains it** (a flow, a structure, relations, a lifecycle): draw Mermaid ([Diagrams](#diagrams)), before and after, rather than a screenshot of a diagram.
+- **A person looks at it** (a screen, a rendered diagram, a generated image, PDF or chart, an email, a [review surface's](#review-surfaces) render): the before and after as images, side by side.
+- **It would make the description excessively long** (a dozen fixtures, full-page screenshots): keep the one pair that shows the point inline, and link the rest where the repo publishes them (a review gallery, a CI artifact, Files changed). Without such a place, trim to the pairs that fit rather than going without images.
+
+A gallery link alone isn't enough when the pair would have fit: it costs the reviewer a click, and may be closed to them. Keep the table beneath the images, since it says what to look for (`56 px` before, `72 px` after). The same applies at plan time: the preview a plan shows before implementing ([Plan-time preview](#plan-time-preview)) uses the same forms, and the completion pair is made from the real implementation.
+
+Making the images:
 
 - **Render both sides the same way.** Before from the base commit, after from head, same fixture, size, theme and fonts, so the change is the only difference. Use the surface's `Render` and `Before` commands, or a headless browser for a screen. When a small source draws it (a DSL snippet, markup, a command), quote those lines in a fenced block above the pair, with the file's path.
 - **Crop to what changed.** About 1200 px wide at most, 500 KB or less each (two sit side by side on a phone, so [media.md](media.md)'s 2048 px preview cap is more than needed). PNG for text and line art, JPEG or WebP for photographs. Give an SVG render an opaque background: a transparent one disappears in GitHub's dark theme.
-- **One pair above the fold,** the one that shows the point; up to two more in the tier block. A full-page screenshot with the change buried in it isn't a pair.
+- **One pair above the fold,** the one that shows the point; more in the tier block while they fit. A full-page screenshot with the change buried in it isn't a pair.
 - **Alt text says what to look at** (`After: both bars 72 px, tops aligned`), which also shows when an image doesn't load.
-- **The images ride the branch.** GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and GitHub resolves it against the viewer's sign-in on a private one (checked on a public repo, not yet on a private one).
+- **Can't render the after** (no browser, needs credentials): say `not rendered: <why>` under Validation and keep the table. Never show a plan's mockup as the result.
+
+Hosting the images:
+
+- **The repo already serves them** (a gallery with stable image URLs): embed from there.
+- **Otherwise they ride the branch.** GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and GitHub resolves it against the viewer's sign-in on a private one (checked on a public repo, not yet on a private one).
 
   ```markdown
   | Before | After |
@@ -289,7 +302,6 @@ When the change is something a person looks at (a screen, a rendered diagram, a 
 
   The links keep working after the files are removed, because the commit stays in the PR's history. The folder comes out in the push before the PR is marked ready, with the other handoff files ([git.md](git.md) "Merging"), so the squash carries none of it. Don't rebase over that commit: a new SHA breaks the links. Merge the base in instead.
 - **A diff that already commits the images** (snapshot SVGs or PNGs) also gets GitHub's rendered view in Files changed, with 2-up, swipe and onion-skin. Link that file's diff beside the pair for a closer look, and still embed the pair.
-- **Can't render the after** (no browser, needs credentials): say `not rendered: <why>` under Validation and keep the table. Never show a plan's mockup as the result.
 
 ## Diagrams
 
@@ -308,7 +320,7 @@ Draw only where structure changed, and pick the diagram that fits:
 - Regenerate on every push that changes the drawn code. A diagram that describes an earlier push is worse than none.
 - Durable architecture diagrams belong in the repo's docs or specs; the PR's diagrams describe this change.
 
-GitHub's web and mobile browser render Mermaid in PR descriptions. Rendered output (SVG or PNG from a review surface) goes in as images ([Visual changes](#visual-changes)); the pre-PR Artifact page embeds the same files.
+GitHub's web and mobile browser render Mermaid in PR descriptions. Rendered output (SVG or PNG from a review surface) goes in as images when it fits, and is linked when it would make the description excessively long ([Visual changes](#visual-changes)); the pre-PR Artifact page embeds the same files.
 
 ## Plan-time preview
 
@@ -343,7 +355,7 @@ A repo whose changes have their own before/after (rendered diagrams, UI screens,
 | Preview | `if-cheap` (the default when omitted), `required`, or `report-only` |
 | Render | The command that produces the output |
 | Before | How to produce the base version without switching branches or adding a worktree |
-| Publish | Where the outputs go besides the description (a gallery, a CI artifact), if anywhere; the description embeds the pair either way ([Visual changes](#visual-changes)) |
+| Publish | Where the outputs go besides the description (a gallery, a CI artifact), if anywhere; where the pair fits, the description embeds it too, and where it doesn't, the key pair stays and the rest links here ([Visual changes](#visual-changes)) |
 
 A repo's existing rule in other words (nowline's "Visual changes") counts as a surface; renaming it is tidy but not required.
 

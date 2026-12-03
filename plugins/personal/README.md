@@ -40,7 +40,7 @@ Writes the PR description so a reviewer understands the change in about two minu
 
 **You say:** "walk me through it", "write the PR description", "what should I review".
 
-**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. Anything a person looks at (a screen, a rendered diagram, a generated image) is shown as before and after images embedded in the description, not a link. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
+**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. A visual that fits is shown in the description (Mermaid for a diagram, before and after images for a screen or render); one that would make it excessively long keeps the key pair and links the rest. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
 
 **Example:** the terminal summary opens with `Review tier: [study], GET /v1/orders/{id} gains a field`, then `Blast radius: every orders client; additive, revert is safe` and `Review time: ~12 min`.
 

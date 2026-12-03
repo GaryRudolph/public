@@ -96,11 +96,16 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   worktree to get the before; use the surface's own recipe, or
   `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
   follow the surface's `Preview` (`if-cheap` when omitted).
-- Anything a person looks at (a screen, a render, a generated image or PDF,
-  a surface's output): show the before and after as images, side by side,
-  not a link (review.md "Visual changes"). Render the same fixture both
-  ways, crop to what changed, size each to about 1200 px wide and 500 KB
-  or less, and give an SVG an opaque background. Copy them to
+- A visual: if it fits in the description, put it there (review.md "Visual
+  changes"). A diagram explains it: Mermaid, as above. A person looks at it
+  (a screen, a render, a generated image or PDF, a surface's output):
+  before and after images, side by side. If the set would make the
+  description excessively long, keep the one pair that shows the point
+  inline and link the rest where the repo publishes them (a gallery, a CI
+  artifact); never swap a pair that fits for a link. Render the same
+  fixture both ways, crop to what changed, size each to about 1200 px wide
+  and 500 KB or less, and give an SVG an opaque background. Unless the repo
+  already serves the images, copy them to
   `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
   `after-<name>.png`), commit that folder alone and push, and put
   `<img src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
