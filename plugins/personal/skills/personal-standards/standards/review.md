@@ -277,7 +277,7 @@ The rule: if the visual fits in the description, put it there. A reviewer should
 
 - **A diagram explains it** (a flow, a structure, relations, a lifecycle): draw Mermaid ([Diagrams](#diagrams)), before and after, rather than a screenshot of a diagram.
 - **A person looks at it** (a screen, a rendered diagram, a generated image, PDF or chart, an email, a [review surface's](#review-surfaces) render): the before and after as images, side by side.
-- **It would make the description excessively long** (a dozen fixtures, full-page screenshots): keep the one pair that shows the point inline, and link the rest where the repo publishes them (a review gallery, a CI artifact, Files changed). Without such a place, trim to the pairs that fit rather than going without images.
+- **It would make the description excessively long** (a dozen fixtures, full-page screenshots): keep the one pair that shows the point inline, and link the rest where the repo publishes them (a review gallery, a CI artifact, or Files changed for images the diff itself commits). Without such a place, trim to the pairs that fit rather than going without images.
 
 A gallery link alone isn't enough when the pair would have fit: it costs the reviewer a click, and may be closed to them. Keep the table beneath the images, since it says what to look for (`56 px` before, `72 px` after). The same applies at plan time: the preview a plan shows before implementing ([Plan-time preview](#plan-time-preview)) uses the same forms, and the completion pair is made from the real implementation.
 
@@ -291,7 +291,7 @@ Making the images:
 
 Hosting the images. They go only where the people who may see the change can already see them, never wider. Decide that first:
 
-- **The repo's visibility is a fact:** `gh api repos/<owner>/<repo> --jq .private`.
+- **The repo's visibility is a fact:** `gh api repos/<owner>/<repo> --jq .private`. If the call is refused or prints nothing, treat the repo as public.
 - **What the pictures show is a judgment.** Rendered from the repo's own fixtures, tests or code, they're as public as the repo. Anything from outside it (production, a customer's data, an internal tool, someone else's app) is proprietary, and so is anything you're unsure of: default up.
 
 | Repo | The images | Where they go |

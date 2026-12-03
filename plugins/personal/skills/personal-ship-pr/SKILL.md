@@ -97,7 +97,8 @@ the push before ready removes the `specs/handoffs/` files, the
 image links are pinned to a commit, so they keep working), so Copilot
 reviews the change that will merge. On any
 machine, it also removes a `personal-review-walk` file
-(`specs/handoffs/walk-*.md`) whose walk has ended. From here
+(`specs/handoffs/walk-*.md`) whose walk has ended, and any
+`specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the
 handoff step in "Save before you wait".
 

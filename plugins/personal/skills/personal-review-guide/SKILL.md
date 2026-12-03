@@ -106,7 +106,8 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   fixture both ways, crop to what changed, size each to about 1200 px wide
   and 500 KB or less, and give an SVG an opaque background. Unless the repo
   already serves the images, first check who may see them (review.md
-  "Visual changes": `gh api repos/<owner>/<repo> --jq .private`; on a public
+  "Visual changes": `gh api repos/<owner>/<repo> --jq .private`, public if it
+  fails; on a public
   repo, proprietary or unsure images go on a private page, never the repo),
   then copy them to
   `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
