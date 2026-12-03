@@ -22,16 +22,16 @@ Contents: [Channels](#channels) · [What Posts There](#what-posts-there) · [Sha
 
 A repo that serves more than one product or topic (the infrastructure repo is the usual one) reaches each one's channel by label. Every channel has one: `product:<name>` with the product's name, and for a topic whatever name the organization lists for it ([infrastructure.md](infrastructure.md#chat) uses the organization-wide owner's).
 
-- **An issue or PR carries at most one channel's label, from the moment it's created**, since a subscription's label filter may see only the labels present at creation (Slack's does). Automation that files issues sets it, a PR the agent opens for an issue takes the issue's label, and a person sets it when filing (an issue template can preset it). Work that spans products carries none. An item labeled after creation, or a PR a person opened without one, never posts to the product's channel: the topic channel has it, and the agent there relays it on a member's ask.
+- **An issue or PR carries at most one channel's label, from the moment it's created**, since a subscription's label filter may see only the labels present at creation (Slack's does). Automation that files issues sets it, a PR the agent opens for an issue takes the issue's label, and a person sets it when filing (an issue template can preset it). Work that spans products carries none. An item labeled after creation, or a PR a person opened without one, never posts to the product's channel, so it stays with the topic channel.
 - **Each product channel subscribes the shared repo filtered on its label**, for issues, PRs and comments only: releases and workflow runs ignore a label filter, and discussions stay with the topic. With the product's own repos unfiltered, a one-filter-per-subscription limit never bites.
-- **The shared repo's own topic channel takes it unfiltered**, its releases and runs included, and so sees every product's issues; it acts only on those with its own label or no channel's label ([Starting the Agent](#starting-the-agent)).
+- **The shared repo's own topic channel takes it unfiltered**, its releases and runs included, and so sees every product's issues; it acts on everything there that no product channel received ([Starting the Agent](#starting-the-agent)).
 - **Name automation's issues `<kind>: <subject>`** (`drift: <stack>`). The prefix is what the channel's agent keys on.
 
 ## Starting the Agent
 
 - **A person or a schedule starts the agent, never the GitHub app's post.** A chat agent may read other apps' posts as context and not reply to them; Claude Tag works that way.
-- **Automation's issues get a daily scheduled run** in the channel they belong to (a Claude Tag routine), which lists the open ones by prefix, and in a shared repo by the channel's label too. Anything else waits for a member to mention the agent (`@Claude`) in the post's thread.
-- **One channel acts on an issue**: its product's channel, by repo or by label, or the shared repo's topic channel when it carries no channel's label. A topic channel reads the rest.
+- **Automation's issues get a daily scheduled run** in the channel they belong to (a Claude Tag routine), which lists the open ones by prefix; in a shared repo, a product channel's run takes those with its label, and the topic channel's run takes the rest. Anything else waits for a member to mention the agent (`@Claude`) in the post's thread.
+- **One channel acts on an issue**: the product channel that received it, from the product's own repo or by its label at creation; anything else in a shared repo is the topic channel's.
 
 ## What the Agent Does
 
