@@ -92,10 +92,13 @@ review level or added a risk tag (then at the new level, plus
 ## 3. Mark it ready
 
 On a runner, or after a `personal-plan-orchestrate` run on any machine,
-the push before ready removes the `specs/handoffs/` files (git.md
-"Merging"), so Copilot reviews the change that will merge. On any
+the push before ready removes the `specs/handoffs/` files, the
+`*-review/` image folders included (git.md "Merging"; the description's
+image links are pinned to a commit, so they keep working), so Copilot
+reviews the change that will merge. On any
 machine, it also removes a `personal-review-walk` file
-(`specs/handoffs/walk-*.md`) whose walk has ended. From here
+(`specs/handoffs/walk-*.md`) whose walk has ended, and any
+`specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the
 handoff step in "Save before you wait".
 
@@ -164,8 +167,8 @@ Check:
   it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
 - Nothing waits on the Owner, or the report names what does.
-- No `specs/handoffs/` plan, session handoff, walk file or review draft
-  is on the branch. Milestone handoffs are allowed.
+- No `specs/handoffs/` plan, session handoff, walk file, review draft or
+  review image folder is on the branch. Milestone handoffs are allowed.
 - GitHub reports the PR as mergeable.
 
 If the branch is behind and the repo requires it to be up to date, update

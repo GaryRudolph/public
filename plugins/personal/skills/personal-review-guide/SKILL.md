@@ -95,7 +95,39 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   and `Before` lines, into `.scratch/`. Never switch branches or add a
   worktree to get the before; use the surface's own recipe, or
   `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
-  follow the surface's `Preview` (`if-cheap` when omitted).
+  follow the surface's `Preview` (`if-cheap` when omitted); a plan's preview
+  images are the same combined, labelled image in the aspect-fit layout
+  (review.md "Visual changes"), the mockup side labelled `After (mockup)`.
+- A visual: if it fits in the description, put it there (review.md "Visual
+  changes"). A diagram explains it: Mermaid, as above. A person looks at it
+  (a screen, a render, a generated image or PDF, a surface's output):
+  before and after as one combined image. If the set would make the
+  description excessively long, keep the one pair that shows the point
+  inline and link the rest where the repo publishes them (a gallery, a CI
+  artifact); never swap a pair that fits for a link. Render the same
+  fixture both ways, crop to what changed, and compose one image with
+  `Before` and `After` labels (`montage -label Before before.png -label After
+  after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white
+  combined.png`;
+  `-tile 1x2` to stack; pick by the aspect fit in review.md; side by side at
+  most 1600 px wide, stacked at most 1200), 500 KB or less, with an opaque
+  background. Unless the repo
+  already serves the images, first decide whether they may be committed at
+  all (review.md "Visual changes" has the table). Customer data, secrets or
+  personal data never go in any repo, private included: re-render from
+  fixtures. Otherwise check who may see them:
+  `gh api repos/<owner>/<repo> --jq .private` (public if it fails). On a
+  public repo, proprietary or unsure images go on a private page, never the
+  repo. A private repo's images render on the web and in mobile Safari but
+  not in the GitHub iOS app's in-app view: end the section with `_Images
+  blank in the GitHub app? Tap the image to open it._` Only then copy them to
+  `specs/handoffs/<topic>-<word>-review/` (`<name>.png`), commit that
+  folder alone and push, and put
+  `<a href="https://github.com/<owner>/<repo>/blob/<sha>/<path>"><img
+  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
+  alt="Before and after: ..."></a>` (always wrapped in the blob link: it is the iOS
+  fallback), `<sha>` being that commit's. Don't rebase over it. If the after can't be rendered, say
+  `not rendered: <why>` under Validation and keep the table.
 
 Choose the one view that explains the change for the visible
 `## Before and after` section; the rest go in the tier blocks. With nothing
@@ -151,7 +183,7 @@ change paragraphs); an AI assistance or trailer section stays last.
   `Preview skipped: <reason>; before/after at completion`. A surface with
   `Preview: required` stops for agreement before implementing.
 - `walkthrough`: publish the draft as an Artifact page when the harness
-  has one (it renders Mermaid and can embed rendered images), and print the
+  has one (it renders Mermaid and embeds the same before/after images), and print the
   terminal summary (reference.md). Without Artifacts, print the summary and
   the draft's path.
 - `pr`: the PR opens as a draft without asking (`personal-ship-pr` runs
@@ -159,7 +191,10 @@ change paragraphs); an AI assistance or trailer section stays last.
   description is the draft, with the trailer paragraph last. On a runner,
   `git rm` the committed draft, commit and push, then open the PR with the
   draft's text as the body, so the file can't reach `main` if the PR
-  merges before a cleanup commit; restore it if the PR doesn't open. Once
+  merges before a cleanup commit; restore it if the PR doesn't open. The
+  image folder stays until the push before ready (git.md "Merging"): the
+  description's links are pinned to the commit that added it, so they
+  outlive its removal. Once
   it's open, update the description with the GitHub MCP tool
   (`update_pull_request`; `gh api` on Claude Code's cloud proxy moves the
   harness footer below the trailers again), so the diff links point at
