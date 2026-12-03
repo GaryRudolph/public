@@ -192,11 +192,11 @@ The standards themselves, loaded by topic.
 
 ## personal-my-voice
 
-Drafts email and Slack the way I write them.
+Drafts email, Slack and one-pagers the way I write them.
 
 **You say:** "in my voice", "write this as me", "reply as me".
 
-**You get:** a draft in my tone and length: the point first, as few words as carry it. Email outside the company opens with the first name and a comma, never "Hi", and runs one to four sentences. Internally it is a little self-effacing and dry. I read and send every draft myself.
+**You get:** a draft in my tone and length: the point first, as few words as carry it. Email outside the company opens with the first name and a comma, never "Hi", and runs one to four sentences. Internally it is a little self-effacing and dry. No em dashes, no "leverage" or "robust", no closing summary. I read and send every draft myself.
 
 **Example:** a quick acknowledgement drops the greeting: "Thanks, I'll take a look." A go-ahead to a colleague can be "Punch it, Chewie."
 

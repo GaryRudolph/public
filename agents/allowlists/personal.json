@@ -198,6 +198,7 @@
     "allow": [
       "claude-code-remote:set_session_title",
       "claude-code-remote:set_session_tags",
+      "claude-code-remote:send_message",
       "notion:notion-search",
       "notion:notion-connector-search",
       "notion:notion-fetch",
