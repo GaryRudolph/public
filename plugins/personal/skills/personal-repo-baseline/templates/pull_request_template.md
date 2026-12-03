@@ -33,7 +33,7 @@ If it fits in this description, show it here: Mermaid for a diagram, or for anyt
 
 | Before | After |
 | --- | --- |
-| <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: <what to look at>"> | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: <what to look at>"> |
+| <a href="https://github.com/<owner>/<repo>/blob/<sha>/specs/handoffs/<topic>-<word>-review/before.png"><img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: <what to look at>"></a> | <a href="https://github.com/<owner>/<repo>/blob/<sha>/specs/handoffs/<topic>-<word>-review/after.png"><img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: <what to look at>"></a> |
 -->
 
 | <what> | Before | After |
