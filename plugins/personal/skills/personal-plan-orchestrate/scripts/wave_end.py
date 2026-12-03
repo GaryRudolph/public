@@ -271,6 +271,10 @@ def work(a):
         run_trailers = run_trailers or rec.get("args", {}).get("trailers", [])
         groups += rec.get("result", {}).get("groups", [])
     groups += [load_json(g, "--group") for g in a.group]
+    ids = [g["id"] for g in groups]
+    if len(set(ids)) != len(ids):  # ids are directory-basename based, so two same-named directories collide
+        raise Refused("two groups share an id: " + ", ".join(sorted({i for i in ids if ids.count(i) > 1}))
+                      + "; give each group a distinct id (for example the directory's parent in its name)")
     by_id = {g["id"]: g for g in groups}
     reviews = {}
     for raw in a.review:
@@ -287,8 +291,9 @@ def work(a):
     if not reviews:
         raise Refused("no --review: nothing to record")
     nxt = before["next"]
+    unit_ids = ps.unit_summary(before, parsed[4])["ids"]  # a wave's open steps, or all of the wave a fix-up repairs
     for g in (by_id[i] for i in reviews):  # the unit that returned is the plan's next one; anything else is already recorded
-        stray = [s for s in g["steps"] if s not in (nxt["steps"] if nxt["kind"] == "wave" else steps_by_id)]
+        stray = [s for s in g["steps"] if s not in (nxt["steps"] if nxt["kind"] == "wave" else unit_ids)]
         if stray or (nxt["kind"] == "fixup" and g["id"] not in nxt["groups"]):
             raise Refused(f"group {g['id']!r} is not part of the next unit, wave {label} ({', '.join(nxt['steps'] or nxt['groups'])}): "
                           "its steps are done already or the plan's own steps differ, so this unit looks recorded", stray=stray)

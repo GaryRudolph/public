@@ -234,6 +234,19 @@ code, out = wave_end(w, [{**PASS, "id": bad["id"]}], groups=[bad])
 cases.append(("an edit that would leave the plan unparsable writes nothing", code == 2 and "unparsable" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head
               and sh(w.work, "status", "--porcelain") == ""))
 
+# 6b. Duplicate ids and a fix-up group whose steps are not the repaired wave's are refused, with nothing written.
+w = good("dup")
+head = sh(w.work, "rev-parse", "HEAD")
+code, out = wave_end(w, [PASS], groups=[w.group, {**w.group, "steps": ["m1.s1"]}])
+cases.append(("two groups with one id are refused", code == 2 and "share an id" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+w = good("stray-fix")
+code, out = wave_end(w, [{**PASS, "verdict": "CONCERNS", "note": "skips the note"}])
+head, before = sh(w.work, "rev-parse", "HEAD"), w.plan.read_text()
+step(w.work, "m1.s3", "Not in wave 1", "three.txt")
+stale = {**w.group, "steps": ["m1.s1", "m1.s3"]}
+code, out = wave_end(w, [PASS], groups=[stale], extra=["--baseline", str(w.snap)])
+cases.append(("a fix-up group naming a step outside the repaired wave is refused", code == 2 and "not part of the next unit" in out["refused"] and w.plan.read_text() == before))
+
 # 7. Carry-forward: decisions, environment notes and Shape additions go in as the parent gave them, and the next launch quotes them.
 w = good("carry", shape=True)
 code, out = wave_end(w, [PASS], extra=["--decision", "use the ledger API", "--env", "node 22 only", "--creates", "`src/c.py` — extra helper"])

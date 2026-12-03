@@ -743,6 +743,47 @@ def next_fixup_gets_the_waves_snapshot_as_baseline_and_the_groups_own_from():
     assert g["id"] == "repo-a m1 s1-s3" and g["from"] == "aaa1111" and g["steps"] == ["m1.s1", "m1.s2", "m1.s3"]
 
 
+
+@test
+def next_quotes_every_path_and_picks_the_harness_form():
+    import os
+    import re
+    import shlex
+    d = Path(tempfile.mkdtemp()).resolve() / "my dir" / "specs" / "handoffs"
+    d.mkdir(parents=True)
+    f = d / "plan-x-owl.md"
+    f.write_text(plan(marked(0)))
+    old = os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+    try:
+        a = next_action(f)["action"]
+        parts = shlex.split(a["after"]["command"].replace("<", "_").replace(">", "_"))
+        assert parts[parts.index("--plan") + 1] == str(f) and parts[parts.index("--snapshot") + 1].endswith("snapshot.json")
+        assert "--group" in parts and "--token-line" in parts and "--run" not in parts and "--session-dir" not in parts
+        assert a["after"]["placeholders"] == ["the group JSON", "the review verdicts", "the token lines"]
+        sess = Path(tempfile.mkdtemp()).resolve() / "cfg"
+        os.environ.update(CLAUDE_CODE_SESSION_ID="sid-1", CLAUDE_CONFIG_DIR=str(sess))
+        assert "--run" not in next_action(f)["action"]["after"]["command"]  # no such session directory: no Claude form
+        (sess / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()) / "sid-1").mkdir(parents=True)
+        parts = shlex.split(next_action(f)["action"]["after"]["command"].replace("<", "_").replace(">", "_"))
+        assert parts[parts.index("--run") + 1].endswith("/workflows/_runId_.json") and "--group" not in parts
+        assert parts[parts.index("--session-dir") + 1].endswith("sid-1")
+    finally:
+        os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        if old:
+            os.environ["CLAUDE_CODE_SESSION_ID"] = old
+
+
+@test
+def next_snapshots_the_plans_repo_beside_the_workers_when_they_differ():
+    f = plan_file(marked(0))
+    subprocess.run(["git", "init", "-q", str(f.parents[2])], check=True)
+    worker = Path(tempfile.mkdtemp()).resolve()
+    a = next_action(f, workdirs=[str(worker)])["action"]
+    assert str(worker) in a["snapshot"]["command"] and str(f.parents[2]) in a["snapshot"]["command"]
+    assert [w["path"] for w in a["launch"]["workdirs"]] == [str(worker)]
+    assert str(f.parents[2]) in next_action(f)["action"]["snapshot"]["command"]
+
 @test
 def next_cli_takes_workdirs_trailers_and_the_canary_flag():
     f = plan_file(marked(0))

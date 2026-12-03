@@ -505,8 +505,9 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
 
     name, scratch = plan.stem, Path(top) / ".scratch"
     snap = scratch / f"orchestrate-{name}-{unit['label']}-snapshot.json"
+    watched = dirs + ([top] if top not in dirs and git_out(plan.parent, "rev-parse", "--show-toplevel") else [])  # an edit in the plan's repo is a scope breach only if it was snapshotted
     command = (f"mkdir -p {shlex.quote(str(scratch))} && python3 {shlex.quote(str(k / 'check_wave.py'))} snapshot "
-               f"{' '.join(map(shlex.quote, dirs))} > {shlex.quote(str(snap))}")
+               f"{' '.join(map(shlex.quote, watched))} > {shlex.quote(str(snap))}")
     act["snapshot"] = {"path": str(snap), "command": command}
     base = None
     if unit["kind"] == "fixup":  # a fix-up's check re-checks what the wave it fixes left behind
@@ -537,12 +538,18 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
                                      "args.approval: the Owner's message verbatim, only in the turn their answer starts",
                                      "groups[].acceptance and standards" + ("" if "groups" in args else ", and the groups themselves: split step_specs by working directory")]}
     sd = session_dir()
-    cmd = [f"python3 {k / 'wave_end.py'} --plan {plan} --snapshot {snap}" + (f" --baseline {base}" if base else ""),
-           f"--run {sd or '<session dir>'}/workflows/<runId>.json", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'"]
-    if sd:
-        cmd.append(f"--session-dir {sd} --parent-window <prevRunId|start>:<runId> --parent-row \"orchestrator-wave-{unit['wave']} {gid or '<group id>'}\"")
+    q = shlex.quote
+    row = "orchestrator-wave-%s %s" % (unit["wave"], gid or "<group id>")
+    cmd = [f"python3 {q(str(k / 'wave_end.py'))} --plan {q(str(plan))} --snapshot {q(str(snap))}" + (f" --baseline {q(str(base))}" if base else "")]
+    if sd:  # Claude Code: the workflow run's record lists the groups, and the transcripts feed the tally
+        cmd += [f"--run {q(sd + '/workflows/')}<runId>.json", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
+                f"--session-dir {q(sd)} --parent-window <prevRunId|start>:<runId> --parent-row {q(row)}"]
+    else:  # no run record or transcripts (Cursor, or Claude Code with no session id): the groups and token lines are passed by hand
+        cmd += ["--group '<JSON per group: {\"id\",\"workdir\",\"steps\",\"from\",\"trailers\"}>'", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
+                "--token-line '<one per token line the subagents and the parent wrote>'"]
     cmd += [f"--trailer {shlex.quote(t)}" for t in args["trailers"]]
-    act["after"] = {"command": " ".join(cmd), "placeholders": ["<runId>", "<prevRunId|start>", "the review verdicts"]}
+    act["after"] = {"command": " ".join(cmd), "placeholders": ["<runId>", "<prevRunId|start>", "the review verdicts"] if sd
+                    else ["the group JSON", "the review verdicts", "the token lines"]}
     return {"state": st, "action": act}
 
 
