@@ -16,6 +16,10 @@ are kept, its output is estimated at 1,000 tokens, and its token line is
 labeled (output est.) and ends with session <id>. A line's <model> drops a
 trailing -YYYYMMDD; pricing and --check-routing use the raw id.
 
+With --context, print only the parent's context now: the last main-transcript
+call's input, cache read and cache write tokens, which a stop compares with the
+~150k threshold (plan-execution.md "Session lifetime and context").
+
 With --check-routing, exit 2 when an agent ran on another model than its
 tier's (an availableModels substitution, or a wrong alias): a worker on its
 tier's alias, a review on Sonnet after a [fast] unit and Opus otherwise.
@@ -132,6 +136,19 @@ def window(path, start, end):
             inside = True
 
 
+def context_now(path):
+    """The parent's context at its last call: that call's input, cache read and cache write tokens; 0 before any."""
+    last = {}
+    for _, rec in records_of(path):
+        msg = rec.get("message")
+        if rec.get("type") == "assistant" and not rec.get("isSidechain") and isinstance(msg, dict) and msg.get("usage"):
+            last = msg["usage"]
+    write = last.get("cache_creation_input_tokens")
+    if write is None:
+        write = sum((last.get("cache_creation") or {}).values())
+    return last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + write
+
+
 def add(acc, usage, estimated):
     acc["estimated_calls"] += estimated
     split = usage.get("cache_creation") or {}
@@ -186,7 +203,12 @@ def main():
     ap.add_argument("--table", type=Path, default=DEFAULT_TABLE, help="plan-execution.md with the Model price table")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check-routing", action="store_true", help="exit 2 if an agent ran on another model than its tier's")
+    ap.add_argument("--context", action="store_true", help="print only the parent's context at its last call")
     a = ap.parse_args()
+    if a.context:
+        n = context_now(a.session_dir.with_suffix(".jsonl"))
+        print(json.dumps({"context_tokens": n}) if a.json else f"context: ~{sig(n)} tokens ({n})")
+        return
 
     rates = load_rates(a.table)
     aliases = load_aliases(a.table)

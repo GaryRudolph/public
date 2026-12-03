@@ -35,7 +35,12 @@ true, from disk and from the transcript, and fails closed:
    gated mode needs no proof, since it relaxes nothing.
 8. A cost guard raised since this session's last launch needs this turn's
    human approval of gate-guard, and a raised fix-up cap one of gate-1
-   (rule 2 then checks the words).
+   (rule 2 then checks the words). In a session with no launch of this plan
+   yet (a fresh session the Owner answers a stop in), the baseline is the plan
+   as committed before the session began: the newest commit of it authored
+   before the transcript's first timestamp (author time, which a reword
+   fix-up's rebase keeps). With no such commit (the kickoff session) there
+   is no baseline.
 9. Orchestrate runs only on a task branch, in both modes and on every
    machine. Every group's working directory has its group's branch checked
    out, and neither it nor the branch of the repo that holds the plan is
@@ -54,8 +59,8 @@ true, from disk and from the transcript, and fails closed:
    plan in a repo with a remote. A repo with a
    remote must record origin's default branch (refs/remotes/origin/HEAD), and
    any git error other than "not a git repository" denies.
-10. A WAIVED Review log line added since this session's last launch must be
-   a human turn of this session, verbatim: a waiver is the Owner's answer to a
+10. A WAIVED Review log line added since this session's last launch (or rule
+   8's baseline) must be a human turn of this session, verbatim: a waiver is the Owner's answer to a
    gate 1, never the parent's. In any session, a WAIVED line whose words are
    the Kickoff prompt or hold its mode line denies.
 
@@ -92,6 +97,7 @@ import re
 import signal
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 SHARED_NAME = re.compile(r"^(main|master|release/.+)$")
@@ -419,6 +425,39 @@ def unpushed(groups, local=False):
     return None
 
 
+def started_at(transcript_path):
+    """When this session began: its transcript's first timestamp, in epoch seconds; None when no record has one."""
+    for r in records(transcript_path):
+        ts = r.get("timestamp")
+        if isinstance(ts, str):
+            try:
+                return datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                continue
+    return None
+
+
+def committed_before(plan_path, start, state):
+    """plan_state of the plan as committed before this session began (the newest commit of it authored before
+    start), or None: no start time, a plan in no git repo, or no such commit (the kickoff session wrote it)."""
+    if start is None:
+        return None
+    p = Path(plan_path).resolve()
+    d = str(p.parent)
+    if remote_of(d) is None:
+        return None
+    log = git(d, "log", "--format=%H %at", "--", p.name)
+    if log.returncode:
+        raise RuntimeError(f"git log in {d}: {log.stderr.strip()[:200]}")
+    sha = next((h for h, at in (l.split() for l in log.stdout.splitlines() if l.strip()) if int(at) < start), None)
+    if sha is None:
+        return None
+    shown = git(d, "show", f"{sha}:./{p.name}")
+    if shown.returncode:
+        raise RuntimeError(f"git show {sha} in {d}: {shown.stderr.strip()[:200]}")
+    return state(shown.stdout)
+
+
 def runs_of(transcript_path, run_ids):
     """Run records of this session's plan-segment launches, oldest first; None for a run with no record yet."""
     base = transcript_path[:-len(".jsonl")] if transcript_path.endswith(".jsonl") else transcript_path
@@ -494,7 +533,10 @@ def check(inp):
     here = str(Path(path).resolve())  # the baseline is this plan's last launch; another plan in the session has its own spend
     segs = [u for u in launched if is_segment(u.get("name") or "")
             and str(Path(((u.get("args") or {}).get("plan") or {}).get("path") or "").resolve()) == here]
-    prior_state = ((segs[-1].get("args") or {}).get("state") or {}) if segs else {}
+    # The baseline: this plan's last launch in this session, else the plan as committed before the session began
+    # (a fresh session answering a stop), so a guard, cap or waiver changed here is checked either way.
+    base = None if segs else committed_before(path, started_at(inp["transcript_path"]), state)
+    prior_state = ((segs[-1].get("args") or {}).get("state") or {}) if segs else (base or {})
     prior = prior_state.get("mode") or {}
     before, floor = prior.get("guard"), prior.get("guard_min")
     cost_before, cost_now = prior_state.get("cost") or {}, fresh.get("cost") or {}
@@ -525,8 +567,8 @@ def check(inp):
     for w in fresh.get("waivers") or []:  # in any session: a paste is never a waiver
         if not_an_answer(w.get("words"), prompt):
             deny(f"the WAIVED line for wave {w.get('wave')} ({w.get('group')}) records the Kickoff prompt or its mode line; a paste waives nothing")
-    if segs:
-        had = ((segs[-1].get("args") or {}).get("state") or {}).get("waivers") or []
+    if segs or base is not None:
+        had = prior_state.get("waivers") or []
         for w in fresh.get("waivers") or []:
             if w not in had and not any(t["human"] and norm(t["text"]) == norm(w.get("words")) for t in turns):
                 deny(f"the WAIVED line for wave {w.get('wave')} ({w.get('group')}) is not a human message of this session, verbatim; a waiver records the Owner's answer")
