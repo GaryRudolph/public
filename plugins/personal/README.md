@@ -68,6 +68,8 @@ Tags each step of a plan by how hard it is and recommends how to run the plan.
 
 **Example:** the readout prints the tier sequence, such as `xdeep, deep, exec, exec, fast, fast, deep`, with a one-line reason for each `[deep]` step.
 
+Which model and effort each tier runs, and what each step up buys, is in the [Plan Execution](skills/personal-standards/standards/README.md#plan-execution) entry of the standards README.
+
 **More:** [`SKILL.md`](skills/personal-plan-tag-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
 
 ## personal-plan-model-tiers

@@ -30,22 +30,20 @@ const ROUTE = {
   fast: { model: 'haiku', effort: 'medium' },
   exec: { model: 'sonnet', effort: 'high' },
   deep: { model: 'opus', effort: 'high' },
-  xdeep: { model: 'opus', effort: 'xhigh' },
-  fable: { model: 'fable', effort: 'xhigh' },
+  xdeep: { model: 'fable', effort: 'xhigh' },
 }
 // Review routing, by the tier of the unit reviewed (the standard's review bullet; SKILL.md "Tiers and
 // models", which orchestrate_check.py compares with this table). A stronger model over Sonnet's work is
 // the point of the review; a [fast] wave or a check-only fix-up gets Sonnet, since an Opus review would
-// cost several times the wave it reads.
+// cost several times the wave it reads; [xdeep] work, written by Fable, gets Opus at xhigh, a different model.
 const REVIEWER = {
   fast: { model: 'sonnet', effort: 'high' },
   exec: { model: 'opus', effort: 'high' },
   deep: { model: 'opus', effort: 'high' },
   xdeep: { model: 'opus', effort: 'xhigh' },
-  fable: { model: 'opus', effort: 'xhigh' },
 }
-const CHAIN = ['fast', 'exec', 'deep', 'xdeep', 'fable']
-const PREMIUM = { xdeep: true, fable: true }  // the tiers max and drafts apply to
+const CHAIN = ['fast', 'exec', 'deep', 'xdeep']
+const PREMIUM = { xdeep: true }  // the tier drafts apply to
 const ANGLES = [
   'the simplest design that fully satisfies the spec',
   'risk first: list the failure modes, then design to rule each one out',
@@ -76,11 +74,9 @@ const tier = (args && args.stepUp) || (U && (checkOnly() ? 'fast' : U.tier))
 const P = args && args.plugin
 const unattended = !!(S && S.mode && S.mode.value === 'unattended')
 const NEVER_APPROVED = ['gate-0', 'gate-mode']  // cleared only by fixing the plan or recording the kickoff answer
-// The standard's one effort step-up, set per launch: max runs an [xdeep] or Fable worker at max (a task type with a
-// measured gain). Reviews, drafts and judges keep the tier's effort. [exec] has none: it runs at high and never past
-// it, so a stalled [exec] step re-tags to [deep] (stepUp, or the unattended retry below).
-function route(t) { return PREMIUM[t] && args.max ? { ...ROUTE[t], effort: 'max' } : ROUTE[t] }
-function worker(t = tier) { return { agentType: `${P}:plan-worker`, ...route(t) } }
+// No effort step-ups: a stalled step moves up a tier, to the next model (stepUp, or the unattended retry below),
+// and no tier runs at max (plan-execution.md "Model picker").
+function worker(t = tier) { return { agentType: `${P}:plan-worker`, ...ROUTE[t] } }
 function reader(t = tier) { return { agentType: `${P}:plan-reviewer`, ...REVIEWER[t] } }
 function norm(x) { return String(x || '').replace(/\s+/g, ' ').trim() }
 
@@ -202,12 +198,11 @@ function validate() {
   if (e.length || !U) return e
   if (!ROUTE[U.tier]) e.push(`unknown tier ${U.tier}`)
   if (args.stepUp && !(CHAIN.indexOf(args.stepUp) > CHAIN.indexOf(U.tier))) e.push(`stepUp ${args.stepUp} is not above [${U.tier}]`)
-  if (args.max && !PREMIUM[tier]) e.push(`max is only for an [xdeep] or Fable dispatch, on a task type with a measured gain, not [${tier}]`)
+  if ('max' in args) e.push('max is not offered: no tier runs at max (plan-execution.md "Model picker")')
   const d = args.xdeepDrafts || 0
-  if (d && (!PREMIUM[tier] || d < 2 || d > ANGLES.length)) e.push(`xdeepDrafts ${d}: only 2..${ANGLES.length}, and only on an [xdeep] or Fable dispatch`)
+  if (d && (!PREMIUM[tier] || d < 2 || d > ANGLES.length)) e.push(`xdeepDrafts ${d}: only 2..${ANGLES.length}, and only on an [xdeep] dispatch`)
   const gate7 = (args.approved || []).some(a => a && a.gate === 'gate-7' && a.wave === U.wave)
   if (d && unattended && !gate7) e.push('xdeepDrafts in unattended mode needs a human gate-7 approval for this wave')
-  if (args.max && unattended && !gate7) e.push('max in unattended mode needs a human gate-7 approval for this wave')
   for (const k of ['decisions', 'environment']) if (k in args && typeof args[k] !== 'string') e.push(`args.${k} must be a string`)
   const ap = args.approved || []
   if (!Array.isArray(ap) || ap.some(a => !a || typeof a.gate !== 'string' || typeof a.wave !== 'number')) e.push('approved must be [{gate, wave}]')
@@ -315,7 +310,7 @@ let out = groups.map((g, i) => ({ id: g.id, workdir: g.workdir, steps: g.steps, 
   work: (runs[i] && runs[i].work) || null, review: (runs[i] && runs[i].review) || null }))
 const isBroken = x => !x.work || x.work.status !== 'done' || !x.review
 
-// Unattended only: one automatic retry per broken group, never at [xdeep] or Fable, never on a launch that is
+// Unattended only: one automatic retry per broken group, never at [xdeep], never on a launch that is
 // already a human-approved step-up, never for needs_info. A crash or a missing review retries on the same tier;
 // failed or low_quality steps up one tier, into [exec] or [deep] only (gate 6 becomes a checkpoint), so a stalled
 // [exec] group re-tags to [deep].
@@ -332,7 +327,7 @@ if (again.length) {
   const redo = await parallel(again.map(({ x, t }) => async () => {
     const g = groups.find(y => y.id === x.id)
     const why = !x.work ? 'with no result' : x.work.status === 'done' ? 'with its review missing' : `as ${x.work.status}: ${x.work.surprises}`
-    retries.push({ id: x.id, from: tier, to: t, effort: route(t).effort || null, reason: why })
+    retries.push({ id: x.id, from: tier, to: t, effort: ROUTE[t].effort || null, reason: why })
     const work = x.work && x.work.status === 'done' ? x.work
       : noted(g, await agent(workerPrompt(g, null, t, why), { label: `${title(g, t)} (retry)`, phase: 'Execute', schema: RESULT, ...worker(t) }))
     const r = work && work.status === 'done' ? await review(g, work, t) : null
