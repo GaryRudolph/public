@@ -50,7 +50,7 @@ This section is the canonical reference for the convention. The work splits into
 
 ### Tiers
 
-- `[xdeep]` — frontier reasoning, one rung above `[deep]`. For steps where a strong `[deep]` model is likely to be wrong, or already was: novel designs with nothing to copy from, security and correctness arguments (auth, crypto, concurrency, distributed consistency), migrations that can't be rolled back, and long-horizon analysis over a very large context. It runs Opus 5.5 at xhigh effort, plus ultracode in Claude Code on audit-shaped steps under the passive driver (see [Model picker](#model-picker)). That costs about 2× a `[deep]` step for little measured gain on code, and about 47× with ultracode (see [Expected cost](#expected-cost)), so the tag has to pass the [upgrade checklist](#xdeep-upgrade-checklist).
+- `[xdeep]` — frontier reasoning, one rung above `[deep]`. For steps where a strong `[deep]` model is likely to be wrong, or already was: novel designs with nothing to copy from, security and correctness arguments (auth, crypto, concurrency, distributed consistency), migrations that can't be rolled back, and long-horizon analysis over a very large context. It runs Fable 5.2 at xhigh, a stronger model than `[deep]`'s and one that fails differently; an audit-shaped step under the passive driver runs Opus 5.5 at xhigh plus ultracode instead (see [Model picker](#model-picker)). It buys about 8% on code over `[deep]` for about 5× the cost, and an ultracode audit about 47× (see [Expected cost](#expected-cost)), so the tag has to pass the [upgrade checklist](#xdeep-upgrade-checklist).
 - `[deep]` — top-tier reasoning. Architecture decisions, ambiguous requirements, non-obvious debugging, security-sensitive review, library/stack trade-offs, anywhere the cost of getting it wrong is high.
 - `[exec]` — standard implementation. Multi-file changes with cross-file reasoning, refactors with a clear target but real judgment, test writing where cases need thought, work that must read repo patterns first to extend them.
 - `[fast]` — mechanical, fully-specified, single-concern work. Renames, format changes, fixture moves, doc edits, commit rewords, plan bookkeeping edits, applying a decided design or a design note line by line, well-bounded ports.
@@ -223,7 +223,7 @@ The tagger picks one by the first rule that matches, counting prospective waves 
 
 1. Direct-sized ([Driver fit](#driver-fit)) → `this session`. It needs no subagent, so the harness doesn't matter.
 2. An audit-shaped `[xdeep]` step → `personal-plan-model-tiers`, the only driver that runs ultracode.
-3. More than one execution tier, and a harness that can't set a model per subagent (Codex, Gemini CLI, Grok Build, Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
+3. More than one execution tier, and a harness that can't set a model per subagent (Codex, Antigravity CLI, Gemini CLI, Grok Build, Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
 4. The work spans working directories, needs unattended hours, or has independent chains → `personal-plan-orchestrate` on Claude Code or Cursor; on any other harness, `personal-plan-model-tiers`, since orchestrate doesn't drive it.
 5. At least one step below the highest tier is worth delegating → `this session with subagents`. A step is worth it when its brief costs less than its work and it needs nothing only this session holds: a self-contained new file modeled on an existing one goes; three wording edits that apply evidence this session gathered stay.
 6. Otherwise → `this session`.
@@ -285,56 +285,63 @@ The folded-step case (`[fast]` steps inside an `[exec]` wave) always satisfies t
 
 ### Model picker
 
-One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code, Codex, or Cursor.
+*As of 2026-12-03.* One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code or Cursor. Cursor was renamed Grok Build on 2026-11-30; its row keeps the Cursor name here, and the `grok` CLI row is Grok Build's own models. Gemini 4 runs only in Antigravity CLI (`agy`), which replaced Gemini CLI for everyone but Code Assist Enterprise.
 
 | Harness | `[xdeep]` | `[deep]` | `[exec]` | `[fast]` |
 |---|---|---|---|---|
-| Claude Code | `/model opus` (xhigh), plus ultracode on audit-shaped steps (alt: `/model fable` (xhigh)) | `/model opus` (high; medium for interactive planning) | `/model sonnet` (high) | `/model haiku` (medium) (alt: `/model sonnet` (low)) |
-| Cursor | `claude-opus-5-5[effort=xhigh]` (alt: `claude-fable-5-1[effort=xhigh]`) | `claude-opus-5-5[effort=high]` (`[effort=medium]` for interactive planning) | `grok-4-7[effort=high,fast=false]` (alt: `claude-sonnet-5-5[effort=high]`) | `composer-2.5[fast=false]` (alt: `claude-sonnet-5-5[effort=low]`) |
-| Codex | `gpt-6-astra` (xhigh) | `gpt-6.1-sol` (xhigh) | `gpt-6.1-sol` (medium) | `gpt-6-luna` (low) |
-| Gemini CLI | switch harness | `gemini-3.1-pro-preview` (high) | `gemini-3.8-flash` (high) | `gemini-3.5-flash-lite` (low) |
-| Muse Code | switch harness | `muse-spark-1.3` (xhigh) | `muse-spark-1.3` (medium) | `muse-spark-1.3` (low) |
-| Grok Build | switch harness | `grok-4.7` (xhigh) | `grok-4.7` (high) | `grok-build-0.1` |
+| Claude Code | `/model fable` (xhigh); audit-shaped under the passive driver: `/model opus` (xhigh) plus ultracode | `/model opus` (high) | `/model sonnet` (high) | `/model haiku` (medium) |
+| Cursor | `claude-fable-5-2[effort=xhigh]` | `claude-opus-5-5[effort=high]` | `grok-4-7[effort=high,fast=false]` (alt: `claude-sonnet-5-5[effort=high]`) | `claude-haiku-5-5[effort=medium]` |
+| Codex | switch harness | `gpt-6.2-sol` (max) | `gpt-6.2-sol` (medium) | `gpt-6-luna` (low) |
+| Antigravity CLI | `gemini-4-neon` (xhigh) | `gemini-4-neon` (medium) | `gemini-4-hydrogen` (medium) | `gemini-4-hydrogen` (low) |
+| Muse Code | switch harness | `muse-wonder-1.0` (xhigh) | `muse-spark-1.3` (max) | `muse-ember-1.0` (low) |
+| Grok Build | switch harness | `grok-4.7` (xhigh) | `grok-4.6` (xhigh) | `grok-4.6` (low) |
 
-*As of 2026-10-01.* Refresh the rows that pin versions (everything but Claude Code) when a harness adds a model.
+The rubric, five rules:
+
+1. **Name the effort every time.** Claude Code starts Fable, Opus, Sonnet and Haiku at `medium`, so a bare `/model` runs every tier but `[fast]` below its row.
+2. **Escalate by model, not effort.** A step that stalls moves up one tier (`[fast]` → `[exec]` → `[deep]` → `[xdeep]` → the Owner). Never raise effort inside a row: Sonnet at xhigh (49.9%, $3.13) is no better than Opus at medium (50.0%, $2.85), and below Opus at high.
+3. **No `max` on a Claude model.** On CursorBench 4.1 it buys 1.4 to 2.5 points for 1.8× to 2.7× the cost (Opus 5.5 58.1% at $11.88 against 56.7% at $6.54; Fable 5.2 61.3% at $48.11 against 58.8% at $17.84), and Claude Code's docs call it prone to overthinking.
+4. **Doubt resolves down** ([Tiers](#tiers)).
+5. **Review one row up, capped at Opus** (the review routing note below).
+
+#### How the tiers compare
+
+Claude Code's rows on [CursorBench 4.1](https://cursor.com/evals) (2026-11-18), the one public coding benchmark that runs all four at these efforts with a cost per task. "Better" is the relative gain in score; points are in parentheses.
+
+| Tier | Model (effort) | Score | $/task | Over the tier below | Over Sonnet high (`[exec]`) |
+|---|---|---|---|---|---|
+| `[fast]` | Haiku 5.5 (medium) | 34.2% | $0.17 | n/a | 22% worse (−9.6) for 12% of the cost |
+| `[exec]` | Sonnet 5.5 (high) | 43.8% | $1.41 | 28% better (+9.6) for 8.3× the cost | baseline |
+| `[deep]` | Opus 5.5 (high) | 54.5% | $3.87 | 24% better (+10.7) for 2.7× | 24% better (+10.7) for 2.7× |
+| `[xdeep]` | Fable 5.2 (xhigh) | 58.8% | $17.84 | 8% better (+4.3) for 4.6× | 34% better (+15.0) for 12.7× |
+
+Each rung up buys less and costs more. `[deep]` over `[exec]` is the best trade on the ladder; `[xdeep]` over `[deep]` is the worst, which is why the [upgrade checklist](#xdeep-upgrade-checklist) gates it. Other coding results agree on the order at the top: [FrontierCode 2.0](https://cognition.com/frontiercode) (2026-11-24) has Fable 5.2 xhigh at 50.2% against Opus 5.5's best, 47.3% at max, and FrontierSWE v2 69.9% against 62.3%.
+
+The runners-up, and why they lost:
+
+| Instead of | Runner-up | Why not |
+|---|---|---|
+| Haiku medium | Sonnet low: 31.8%, $0.44 | Lower score at 2.6× the cost |
+| Sonnet high | Sonnet medium: 34.3%, $0.63 | 9.5 points down; re-running its misses at high costs more than running high |
+| Opus high | Opus medium: 50.0%, $2.85 | 4.5 points down to save about $1 a task |
+| Fable xhigh | Opus xhigh: 56.7%, $6.54 | Only 2.2 points over Opus high, and the same model that just failed the step. Kept for audit-shaped steps under ultracode, where a Fable fan-out would multiply the 4.6× |
+| Fable xhigh | Fable high: 56.5%, $10.51 | No better than Opus xhigh, at 1.6× its cost |
+
+One to watch, no change: Haiku 5.5 at xhigh (45.2%, $0.56) edges Sonnet high on CursorBench 4.1, but Sonnet high beats Haiku at max on Terminal-Bench 4.0 (43.0% against 39.2%).
 
 Notes:
-- **`[xdeep]` is Opus 5.5 at xhigh.** Opus 5.5 shipped after Fable 5.1 and beats it on every benchmark Anthropic published: Terminal-Bench 4.0 66.4% vs 51.3% and CursorBench 4.0 56.0% vs 51.6%, both at xhigh (and $6.98 vs $13.01 a task), at 40% of Fable's per-token price. Anthropic says the real-world gap is narrower than those scores. So `[xdeep]` buys depth with effort rather than a pricier model; its premium is token volume, not per-token rate. A `[deep]` attempt that already failed escalates to exactly this. On code, xhigh is close to `[deep]`'s high (CursorBench 4.0 56.0% at both, FrontierCode 63.5 vs 65.2); its clear gain is on knowledge work (GDPval-AA +128 Elo), so the tag rests on the [upgrade checklist](#xdeep-upgrade-checklist), not on coding scores. Fable 5.1 at xhigh is the alt when a different model is wanted, a second opinion with different failure modes after Opus has already failed the step. Revisit when the next Fable ships.
-- **Max only where a gain is measured**: a benchmark for that task type, or completed plans' actuals and Review log verdicts, showing max beating xhigh beyond noise and by enough to pay for its cost. On code it doesn't: Opus 5.5 at max scores 64.8% on Terminal-Bench 4.0 against xhigh's 66.4% (±2.6 SE), +0.1 on FrontierCode at 2.84× the cost, +3.0 on FrontierCode's hardest 100 at 2.75× (only back to medium's 54.6, from xhigh's dip to 51.4), and +1.8 points on CursorBench 4.0 at 1.92×. Claude Code's docs call max prone to overthinking. They suggest it for finding security vulnerabilities, but no benchmark measures that, so security steps run at xhigh. The measured gains are Fable 5.1 on terminal or CLI-heavy steps (Terminal-Bench 4.0 55.8% vs 51.3%, at 1.23× the cost) and Opus 5.5 on multi-app business workflows (AutomationBench 40.0 vs 34.4, at 1.59×).
-- **Ultracode** is Claude Code's multi-agent orchestration mode: Claude writes and runs workflow scripts that fan the work out to many subagents in parallel, keeping intermediate results in script variables instead of its context. Turn it on for one prompt with the keyword `ultracode`, for a session with `/effort ultracode` (it keeps the session's level, so xhigh after `/effort xhigh`), or launch with `claude --effort ultracode` (xhigh with ultracode on), and off with `/effort ultracode off`. It needs Claude Code v2.1.203+; on Pro, enable it once from `/config` first. Versions before v2.1.284 force `xhigh` under ultracode, so max plus ultracode needs v2.1.284+. It opts into large runs (no 25-agent warning, no approval prompts in auto mode, up to 1,000 agents a run), so keep it off by default and use it only on audit-shaped `[xdeep]` steps ([upgrade checklist](#xdeep-upgrade-checklist)): don't leave `"ultracode": true` on in settings. Anthropic measured fan-out saving money only on work larger than one context or split into independent pieces, with workers on a cheaper model: on a 21.6M-token corpus, a Fable 5.1 lead over 25 Sonnet 5 workers cost 47-55% less than Fable solo and scored 10-12 points lower. When the work is one dependent chain, or fits in one context, the solo model at lower effort came out ahead in every case measured. Ultracode's agents run on the session's model unless the script names one, so on Opus it buys coverage and wall-clock time, not savings: about 22× a solo xhigh step ([Expected cost](#expected-cost)). So a cross-repo plan, one dependent chain, runs without it. It fans out inside one wave, so the plan's wave boundaries still hold. Cursor has no ultracode equivalent; Cursor `[xdeep]` is Opus 5.5 at xhigh alone. `personal-plan-orchestrate` never uses ultracode either: its Claude Code workers don't spawn subagents, and ultracode in its parent is rejected. An orchestrated `[xdeep]` wave is Opus 5.5 at xhigh alone, audit-shaped steps included, and a plan whose audit needs the fan-out runs that wave on the passive driver. Orchestrate's opt-in extra is `xdeepDrafts`: 2 to 4 drafts and a judge for one `[xdeep]` wave, approved at gate 7 in every mode.
-- **Claude Code uses version-less aliases.** `opus`, `sonnet`, `haiku`, and `fable` (the `[xdeep]` alt) resolve to the newest model of each tier, so the row never needs a version bump. Set effort with `/effort <level>`. A level typed after `/effort`, or confirmed with `Enter` in its slider, is saved as that model's default and carries into its next chat: an Opus chat after an `[xdeep]` one starts at xhigh, and a Sonnet chat after `low` fast work starts at low. So every Next model row names its level, even a model's default; `s` in the slider (v2.1.257+) keeps a level to the session. `/effort max` is never saved and lasts only the session. Opus 5.5 and Sonnet 5.5 default to `medium` and can't turn thinking off; Fable defaults to `high` and always thinks. Haiku 5.5 takes effort levels too (default `medium`) and thinks adaptively. On Pro, Max, and Team plans Fable bills to usage credits and asks for consent first.
-- **`[deep]` runs Opus at `high`, or `medium` for interactive planning with the Owner in the loop.** On CursorBench 4.0, Opus 5.5 high scores 56.0% at $3.97 a task, level with xhigh at $6.98. Medium matches high on FrontierCode (65.3 vs 65.2, at 0.74× the cost) and returns a starting point sooner, but drops on CursorBench 4.0 (52.5%), Terminal-Bench 4.0 (57.6% vs 64.2%) and GDPval-AA (-116 Elo), so it fits only where the Owner reviews each result and steers the next step. The orchestrate parent, dispatched `[deep]` subagents and review beats aren't interactive and run at high, or xhigh for the review of an `[xdeep]` wave.
-- **`[exec]` runs Sonnet at `high`, and never past `high`.** Claude Code's docs suggest medium for clear-scope work, but medium scores lower on every benchmark measured: FrontierCode 50.5 vs 61.5 (36.5 vs 49.4 on its hardest 100), CursorBench 4.0 39.2% vs 47.8%, and the Artificial Analysis Coding Agent Index 45.9 vs 55.0. Its lower price doesn't pay for that: $0.21 a step against high's $0.35, and running medium first, then re-running every failure at high, costs about 1.04× running high outright. A step that stalls at high re-tags to `[deep]`: Opus 5.5 at medium or high beats Sonnet at xhigh on FrontierCode for less (65.3 at $0.67 and 65.2 at $0.90, against 64.4 at $1.24).
-- **Cursor billing has two pools, and Auto no longer protects the expensive one.** "Cursor Models" (Composer, Grok) carries much more included usage. "Other Models" (Anthropic, OpenAI, Google) bills at provider list price. Every Auto request bills the routed model's list price from that model's pool, and a subagent that names a third-party model bills Other Models even under an Auto or Grok parent. Teams and Enterprise add $0.25/Mtok on third-party models; Cursor's own models are exempt. Pin the model at every tier.
-- **In Cursor, prefer the Cursor pool when it's close.** Take Grok or Composer over a third-party model when it scores within about 5 points on CursorBench 4.0 (table below). That puts `[exec]` on Grok 4.7 at high: 43.9%, 3.9 points below the Sonnet alt at high (47.8%). It keeps `[deep]` on Opus 5.5 (Grok 4.7 at xhigh is 46.3%, against Opus 5.5 at high 56.0% and at medium 52.5%). The pool is the saving, not the per-task price: at list, Grok 4.7 high costs $4.69 a task against the Sonnet alt's $1.67 (2.8×). A stalled Grok step re-tags to `[deep]`, as a stalled Sonnet step does: Opus 5.5 at high beats Grok at xhigh on score and list cost (56.0% at $3.97, against 46.3% at $6.01). Once included Cursor usage runs out and on-demand billing starts, move `[exec]` to the Sonnet alt, at high as in Claude Code. This decides the model only; cost figures still use list rates ([Model price table](#model-price-table)).
-- **Cursor `[fast]` is Composer 2.5 standard** ($0.50/$2.50). Fast is the product default and costs 6× on input and output (2.5× on cache reads); `[fast=false]` or empty brackets (`composer-2.5[]`) select standard. `[fast]` is the one exception to the pool rule: Composer scores 27.7% on CursorBench 4.0, 8.1 points below the Sonnet alt at low (35.8%), at a higher list price ($0.68 vs $0.50 a task), but it bills from the Cursor pool and is enough for steps that pass the [`[fast]` checklist](#fast-downgrade-checklist). Once included Cursor usage runs out, move `[fast]` to the Sonnet alt.
-- **Cursor slugs** use the bracket parameters from Cursor's subagent docs (`[effort=...]`, `[fast=false]`). Cursor publishes no full ID list, so confirm with `agent --list-models`. Cursor runs Sonnet 5.5 at high by default (Claude Code: medium), and Opus 5.5 at medium and Fable 5.1 at high in both, so every slug names its effort: a bare `claude-sonnet-5-5` runs at high. `[fast=false]` keeps a call off a model's Fast variant, so the `[exec]` Grok slug carries it as `[fast]`'s Composer slug does. Cursor's docs show only `high` and `max` as Claude effort values; `xhigh`, `medium` and `low` rest on CursorBench 4.0's runs, so confirm them too. The Fable alt in Cursor needs the data-retention opt-in under Privacy Mode, and Cursor reroutes guardrail-tripped Fable requests to Opus. Cursor doesn't offer GPT-6, and GPT-5.6 Sol scores 41.7%, so the Cursor row has no OpenAI alt.
-- **Review routing.** A [review beat](#review-beat) or orchestrate's review subagent reads the wave's diff and emits a short verdict, and its cost is mostly input: every call re-sends the whole context, so cache reads and writes make up about 70% of a reviewer's API-equivalent cost. It costs about 0.6× a [medium step](#expected-cost) at the reviewer's model because it makes fewer calls. The reviewer is pinned per tier of the unit it reads, never left to Auto: Opus at `high` after an `[exec]` or `[deep]` wave (a stronger model over Sonnet's work is the point of the review), Opus at `xhigh` after an `[xdeep]` wave (a reviewer below the author's tier caps the review at its own level), and **Sonnet at `high` after a `[fast]` wave or a check-only fix-up**, where an Opus review would cost several times the wave it reads (the example under [Expected cost](#expected-cost)). A check-only fix-up (one whose only failure was `check_wave.py`: a reword, a missing commit, a stray path) runs its worker on the `[fast]` row too, since the script is the real check. In Cursor the Sonnet review is `claude-sonnet-5-5[effort=high]`; orchestrate on Cursor reviews inline until its phase 3. Point every review at the diff and the plan rather than the whole repo, since its cost scales with calls × context.
-- **`[fast]` runs Haiku 5.5 at `medium`**, Anthropic's starting level for agentic coding on it: at `low` it more often stops early or reports a change done without running a check in a long agent prompt, and the step costs cents either way. Fast work run on Sonnet 5.5 sets `low`, Claude Code's level for small changes like a rename: FrontierCode 43.4 at $0.17 a step, CursorBench 4.0 35.8% at $0.50 a task. A folded `[fast]` step runs at its `[exec]` wave's level, since folding exists to keep the wave in one chat or dispatch; the Sonnet-low alt is for a whole `[fast]` wave run on Sonnet.
-- **Haiku vs Composer.** Haiku is Claude Code's `[fast]` model and Composer is Cursor's. They are platform-specific choices, not alternatives to each other; each harness uses its own native fast model.
-- **Codex** runs the GPT-6 family. Set effort with `/model` → "More reasoning…", `model_reasoning_effort` in `config.toml`, or `-c model_reasoning_effort='"xhigh"'`. Skip `ultra`: it hands delegation to the model, and these plans do their own delegation (Claude Code's ultracode on audit-shaped `[xdeep]` steps is the one exception, and it fans out only inside one wave). Astra costs the same as Fable.
-- **Gemini CLI** defaults to `auto`, which routes between Pro and Flash; pin a model with `-m` or `/model` → Manual. Thinking is set only through `modelConfigs.overrides` in `settings.json`, and the CLI sends `HIGH` to every 3.x model by default. Since 2026-06-18 Gemini CLI needs a paid API key, Vertex, or a Code Assist licence; Google AI Pro and Ultra sign-ins moved to Antigravity CLI.
-- **Muse Code** runs only Meta's Muse Spark, so its tiers differ by effort (`--reasoning-effort` or `/effort`). Skip `ultra`, as in Codex. Don't use the `-contributor` models on private code: they cost a tenth as much because Meta trains on your data.
-- **Grok Build** (`grok`, xAI's CLI) sets model and effort with `/model <id> [effort]`. It can call other providers' models through `[model.<id>]` config, which is the only way to reach an `[xdeep]` model there.
-- **`[deep]` outside Claude Code, Codex, and Cursor.** Grok 4.7 trails Opus 5.5 by about 10 points on CursorBench 4.0, and Gemini 3.1 Pro predates the current benchmark versions. Muse Spark 1.3 reports 75.4% on DeepSWE against Opus 5's 74.0% but has no Opus 5.5 comparison. Prefer one of the three for `[deep]` waves until that changes.
-
-**CursorBench 4.0**, the evidence behind the Cursor row (score, and list price per task, from [cursor.com/evals](https://cursor.com/evals)):
-
-| Model (effort) | Score | Cost/task |
-|---|---|---|
-| Opus 5.5 (max) | 57.8% | $13.43 |
-| Opus 5.5 (xhigh) | 56.0% | $6.98 |
-| Opus 5.5 (high) | 56.0% | $3.97 |
-| Sonnet 5.5 (xhigh) | 53.1% | $3.88 |
-| Opus 5.5 (medium) | 52.5% | $2.91 |
-| Fable 5.1 (max) | 51.8% | $17.28 |
-| Fable 5.1 (xhigh) | 51.6% | $13.01 |
-| Sonnet 5.5 (high) | 47.8% | $1.67 |
-| Grok 4.7 (xhigh) | 46.3% | $6.01 |
-| Grok 4.7 (high) | 43.9% | $4.69 |
-| Sonnet 5.5 (medium) | 39.2% | $0.70 |
-| Sonnet 5.5 (low) | 35.8% | $0.50 |
-| Composer 2.5 | 27.7% | $0.68 |
+- **Ultracode** is Claude Code's multi-agent orchestration mode: Claude writes and runs workflow scripts that fan the work out to many subagents in parallel, keeping intermediate results in script variables instead of its context. Turn it on for one prompt with the keyword `ultracode`, for a session with `/effort ultracode` (it keeps the session's level, so xhigh after `/effort xhigh`), or launch with `claude --effort ultracode` (xhigh with ultracode on), and off with `/effort ultracode off`. It opts into large runs (no 25-agent warning, no approval prompts in auto mode, up to 1,000 agents a run), so keep it off by default and use it only on audit-shaped `[xdeep]` steps ([upgrade checklist](#xdeep-upgrade-checklist)): don't leave `"ultracode": true` on in settings. Ultracode's agents run on the session's model unless the script names one, which is why an audit-shaped step runs on Opus rather than Fable: on Opus it costs about 22× a solo xhigh step ([Expected cost](#expected-cost)). Anthropic measured fan-out saving money only on work larger than one context or split into independent pieces with workers on a cheaper model; when the work is one dependent chain, or fits in one context, the solo model came out ahead in every case measured. So a cross-repo plan, one dependent chain, runs without it. It fans out inside one wave, so the plan's wave boundaries still hold. Cursor has no ultracode equivalent. `personal-plan-orchestrate` never uses ultracode: its Claude Code workers don't spawn subagents, and ultracode in its parent is rejected, so an orchestrated `[xdeep]` wave is Fable at xhigh alone, audit-shaped steps included, and a plan whose audit needs the fan-out runs that wave on the passive driver. Orchestrate's opt-in extra is `xdeepDrafts`: 2 to 4 drafts and a judge for one `[xdeep]` wave, approved at gate 7 in every mode.
+- **Claude Code uses version-less aliases.** `fable`, `opus`, `sonnet`, and `haiku` resolve to the newest model of each family (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 today), so the row never needs a version bump. Set effort with `/effort <level>`. A level typed after `/effort`, or confirmed with `Enter` in its slider, is saved as that model's default and carries into its next chat, so every Next model row names its level, even a model's default; `s` in the slider (v2.1.257+) keeps a level to the session. On Pro, Max, and Team plans Fable bills to usage credits and asks for consent first.
+- **Cursor billing has two pools, and Auto no longer protects the expensive one.** "Cursor Models" (Grok, Composer) carries much more included usage. "Other Models" (Anthropic, OpenAI, Google) bills at provider list price. Every Auto request bills the routed model's list price from that model's pool, and a subagent that names a third-party model bills Other Models even under an Auto or Grok parent. Teams and Enterprise add $0.25/Mtok on third-party models; Cursor's own models are exempt. Pin the model at every tier.
+- **In Cursor, prefer the Cursor pool when it's close.** Take Grok over a third-party model when it scores within about 5 points on CursorBench. That puts `[exec]` on Grok 4.7 at high: 46.0% on CursorBench 4.1, ahead of the Sonnet alt at high (43.8%). The pool is the saving, not the per-task price: at list, Grok 4.7 high costs $6.88 a task against Sonnet high's $1.41. `[deep]` stays on Opus 5.5 (Grok 4.7 at xhigh is 48.6%). Once included Cursor usage runs out and on-demand billing starts, move `[exec]` to the Sonnet alt. This decides the model only; cost figures still use list rates ([Model price table](#model-price-table)).
+- **Cursor `[fast]` is Haiku 5.5 at medium**, as in Claude Code: 34.2% at $0.17 a task on CursorBench 4.1. Composer 2.5, the old pick from the Cursor pool, has no CursorBench 4.1 result and no successor, so it left the picker.
+- **Cursor slugs** use the bracket parameters from Cursor's subagent docs (`[effort=...]`, `[fast=false]`). Cursor publishes no full ID list, so confirm with `agent --list-models`. Every slug names its effort, since Cursor's defaults differ from Claude Code's. Fable in Cursor needs the data-retention opt-in under Privacy Mode, and Cursor reroutes guardrail-tripped Fable requests to Opus; where Fable isn't offered, `[xdeep]` runs `claude-opus-5-5[effort=xhigh]`.
+- **Review routing.** A [review beat](#review-beat) or orchestrate's review subagent reads the wave's diff and emits a short verdict. Its cost is mostly input (cache reads and writes are about 70% of it), about 0.6× a [medium step](#expected-cost) at the reviewer's model. The reviewer is pinned per tier of the unit it reads, never left to Auto: **Sonnet at `high`** after a `[fast]` wave or a check-only fix-up, where an Opus review would cost several times the wave it reads; **Opus at `high`** after an `[exec]` or `[deep]` wave; **Opus at `xhigh`** after an `[xdeep]` wave, a different model from its Fable author. A check-only fix-up (one whose only failure was `check_wave.py`: a reword, a missing commit, a stray path) runs its worker on the `[fast]` row too, since the script is the real check. In Cursor the Sonnet review is `claude-sonnet-5-5[effort=high]`; orchestrate on Cursor reviews inline until its phase 3. Point every review at the diff and the plan rather than the whole repo, since its cost scales with calls × context.
+- **Codex** runs the GPT-6.2 family (2026-11-17). Set effort with `/model` → "More reasoning…", `model_reasoning_effort` in `config.toml` (`low` through `max`), or `-c model_reasoning_effort='"max"'`. Skip `ultra`: it hands delegation to the model, and these plans do their own delegation. `[xdeep]` switches harness: on FrontierCode 2.0, GPT-6.2 Astra at max (44.2%, $5.97) is no better than Sol at max (43.8%, $1.29), and both trail Opus 5.5 (47.3%) and Fable 5.2 (50.2%). Sol at max is the cheapest strong row in the picker.
+- **Antigravity CLI** (`agy`) sets effort with `--effort`, `/effort` or `/model` ("Extra" is `xhigh`); only Neon and Hydrogen take `xhigh`. Confirm the plain model IDs with `agy models`: Google documents only `gemini-4-neon-xhigh`. Neon and Carbon need a Pro, Ultra or Enterprise plan. On CursorBench 4.1 Gemini 4 Neon leads every model (xhigh 65.4% at $10.67; medium 57.7% at $3.07, above Opus 5.5 high), but on FrontierCode 2.0 Neon at high (46.2%) trails Opus 5.5 and Fable 5.2, so the Claude rows stay. Hydrogen at low is weak (23.9%); use it only for steps that pass the [`[fast]` checklist](#fast-downgrade-checklist). Gemini CLI says it isn't tuned for Gemini 4.
+- **Muse Code** runs Meta's Muse family: Wonder 1.0 (2026-10-12) for `[deep]` (FrontierCode 2.0 25.3% at $3.79, far below the Claude rows), Spark 1.3 for `[exec]` (CursorBench 4.1 41.9% at max), Ember 1.0 (2026-11-09) for `[fast]`, unbenchmarked at low. Meta documents no effort control for Muse Code; confirm `--reasoning-effort` or `/effort` still work. Don't use the `-contributor` models on private code: they cost a tenth as much because Meta trains on your data.
+- **Grok Build** (`grok`) sets effort with `grok --effort <level>` or `[models] default_reasoning_effort` in `~/.grok/config.toml`. On CursorBench 4.1 Grok 4.6 beats 4.7 below xhigh: 44.3% at $5.26 at xhigh against 4.7 medium's 42.5%, and 33.1% at $1.76 at low against 4.7 low's 31.5%. `grok-build-0.1` is gone from xAI's models page.
+- **`[xdeep]` outside Claude Code and Cursor.** Only Antigravity CLI has a model clearly above its own `[deep]` pick. Codex, Muse Code and Grok Build switch harness for `[xdeep]` waves.
 
 ### Model price table
 
@@ -344,24 +351,21 @@ Standard list rates in USD per million tokens for every model in the picker. Cur
 
 | Model | Used by | Input | Cached input | Output |
 |---|---|---|---|---|
-| `claude-fable-5-1` | `[xdeep]` alt: Claude Code `fable`, Cursor | $10.00 | $0.25 | $50.00 |
-| `claude-opus-5-5` | Claude Code `opus`, Cursor | $4.00 | $0.20 | $20.00 |
-| `claude-sonnet-5-5` | Claude Code `sonnet`, Cursor alt | $2.00 | $0.10 | $10.00 |
-| `claude-haiku-5-5` | Claude Code `haiku` | $0.10 | $0.01 | $0.50 |
+| `claude-fable-5-2` | `[xdeep]`: Claude Code `fable`, Cursor | $8.00 | $0.20 | $40.00 |
+| `claude-opus-5-5` | `[deep]`, reviews, audit-shaped `[xdeep]`: Claude Code `opus`, Cursor | $4.00 | $0.20 | $20.00 |
+| `claude-sonnet-5-5` | `[exec]`, `[fast]` reviews: Claude Code `sonnet`, Cursor alt | $2.00 | $0.10 | $10.00 |
+| `claude-haiku-5-5` | `[fast]`: Claude Code `haiku` (prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above) | $0.10 | $0.01 | $0.50 |
 | `claude-haiku-4-5` | older token lines | $1.00 | $0.10 | $5.00 |
-| `composer-2.5` (standard) | Cursor | $0.50 | $0.20 | $2.50 |
-| `composer-2.5` (Fast) | Cursor default | $3.00 | $0.50 | $15.00 |
-| `grok-4-7` / `grok-4.7` | Cursor, Grok Build | $2.00 | $0.50 | $6.00 |
-| `grok-build-0.1` | Grok Build | $1.00 | $0.20 | $2.00 |
-| `gpt-6-astra` | Codex | $10.00 | $1.00 | $50.00 |
-| `gpt-6.1-sol` | Codex | $2.00 | $0.10 | $10.00 |
+| `grok-4-7` / `grok-4.7` / `grok-4.6` | Cursor, Grok Build | $2.00 | $0.50 | $6.00 |
+| `gpt-6.2-sol` | Codex | $2.00 | $0.10 | $10.00 |
 | `gpt-6-luna` | Codex | $0.10 | $0.01 | $0.50 |
-| `gemini-3.1-pro-preview` | Gemini CLI | $2.00 | $0.20 | $12.00 |
-| `gemini-3.8-flash` | Gemini CLI | $0.75 | $0.075 | $3.75 |
-| `gemini-3.5-flash-lite` | Gemini CLI | $0.30 | $0.03 | $2.50 |
+| `gemini-4-neon` | Antigravity CLI | $3.00 | $0.15 | $15.00 |
+| `gemini-4-hydrogen` | Antigravity CLI | $1.50 | $0.075 | $7.50 |
+| `muse-wonder-1.0` | Muse Code | $4.00 | $0.20 | $20.00 |
 | `muse-spark-1.3` | Muse Code | $1.25 | $0.15 | $4.25 |
+| `muse-ember-1.0` | Muse Code | $0.10 | $0.004 | $0.50 |
 
-Long-context surcharges: Grok 4.7 doubles every rate above 256k input in Cursor (200k on xAI's API). GPT-6 doubles input and cached input and charges 1.5× output above 272k. Gemini 3.1 Pro is $4.00 / $0.40 / $18.00 above 200k. Claude Haiku 5.5 is $0.50 / $0.05 / $2.50 for a call whose prompt (input plus cache reads and writes) is over 100k; the other Anthropic models have none. Gemini 3.8 Flash's rates double on 2027-01-01.
+Long-context surcharges: Grok 4.7 doubles every rate above 256k input in Cursor (200k on xAI's API). GPT-6.2 Sol is $4.00 / $0.20 / $15.00 above 272k. Claude Haiku 5.5 is $0.50 / $0.05 / $2.50 for a call whose prompt (input plus cache reads and writes) is over 100k; the other Anthropic models have none. Muse Ember 1.0's rates hold to 200k.
 
 *As of 2026-10-01 (Claude rates: 2026-10-19). Sources: [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Cursor models and pricing](https://cursor.com/docs/models-and-pricing), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits), [xAI pricing](https://docs.x.ai/developers/pricing).*
 
@@ -432,7 +436,7 @@ For example:
 
 - `<row>` names what spent the tokens: `wave-N` for a wave's work (its chat, or a subagent; `wave-N-fix`, `wave-N-fix2`, ... for a [fix-up wave](#wave-annotation-format)), `review-wave-N` for a [review beat](#review-beat) or orchestrate's review subagent, `kickoff` for the passive driver's kickoff chat, and `orchestrator-kickoff` (the session that kicked off), `orchestrator-resume` (a later session's start) or `orchestrator-wave-N` for orchestrate's parent; each session's last stretch is logged before it waits or ends. A step-up retry keeps its wave's `wave-N`.
 - `<group-id>` is the wave's group identifier with hyphens (`m2-s1-s3`, orchestrate's `{task-id}`). A `kickoff`, `orchestrator-kickoff` or `orchestrator-resume` line uses the plan's base name.
-- `<model>` is the slug the tokens ran on, without Cursor's bracket parameters or a date suffix (`claude-haiku-4-5-20251001` is `claude-haiku-4-5`), plus ` Fast` for Composer's Fast variant (`composer-2.5 Fast`), so it names one [price table](#model-price-table) row. A wave that ran two models has two lines.
+- `<model>` is the slug the tokens ran on, without Cursor's bracket parameters or a date suffix (`claude-haiku-4-5-20251001` is `claude-haiku-4-5`), so it names one [price table](#model-price-table) row. A wave that ran two models has two lines.
 - `input` is uncached input. A plain `cache write` count is 5-minute writes, or the provider's only kind. Mark 1-hour writes `1h`, and show both kinds when both occur: `cache write ~40k 5m + ~8k 1h`. [Source precedence](#token-accounting--source-precedence) says how to normalize each harness's counts to these four terms.
 - Round counts to two significant figures with `k` or `M`. The dollars are the [cache-aware formula](#model-price-table) over the four counts at the model's rates, so the line alone reproduces them. A model with no published rate shows `n/a API-equiv`.
 - **Billed tokens** are input + cache read + cache write + output. Every token total, the [Cost table](#cost-table)'s included, is billed tokens.
@@ -468,31 +472,25 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 | Model (effort) | Used at | ~Tokens / step | ~$ / step (API-equiv) | Basis |
 |---|---|---|---|---|
 | Opus 5.5 (xhigh) + ultracode | Claude Code `[xdeep]`, audit-shaped steps | ~100M | ~$42 | The 9 Opus xhigh workflows of 5 or more agents in this standards repo: median $37, plus $5.8 for the parent's share. Range $15-55. Assumes one workflow per step |
-| Opus 5.5 (xhigh) | Claude Code `[xdeep]`, other steps; Cursor `[xdeep]`; `[xdeep]` review beats | 3.1M | $1.9 | FrontierCode ($1.86, 49k output) |
-| Fable 5.1 (xhigh) | `[xdeep]` alt (Claude Code, Cursor) | 11M | $7.7 | FrontierCode ($7.70, 57k output). Tokens range 4.6-11M depending on the cache split |
-| Opus 5.5 (max) + ultracode | An audit where max is measured to pay | ~170M | ~$80 | est.: the xhigh + ultracode row ×1.9 for dollars (CursorBench 4.0's max/xhigh cost ratio) and ×1.7 for tokens (its max/xhigh LLM-call ratio). FrontierCode's max/xhigh cost ratio, 2.8×, gives about $120 |
-| Opus 5.5 (max) | `[xdeep]` where max is measured to pay | 8.6M | $5.3 | FrontierCode ($5.28, 144k output) |
-| Fable 5.1 (max) | `[xdeep]` alt on terminal or CLI-heavy steps | 15M | $11 | FrontierCode ($10.72, 78k output). Tokens range 6-15M depending on the cache split |
+| Fable 5.2 (xhigh) | `[xdeep]` (Claude Code, Cursor) | ~4M | ~$5 | est.: the Opus 5.5 (xhigh) row ×2.7 for dollars (CursorBench 4.1's Fable 5.2 xhigh / Opus 5.5 xhigh cost per task, $17.84 / $6.54) and ×1.4 for tokens (that ratio over the 2× list-price ratio). No FrontierCode v1.1 run yet |
+| Opus 5.5 (xhigh) | `[xdeep]` review beats; Cursor `[xdeep]` where Fable isn't offered | 3.1M | $1.9 | FrontierCode ($1.86, 49k output) |
 | Opus 5.5 (high) | `[deep]` (Claude Code, Cursor); review beats; orchestrate parent | 1.7M | $0.90 | FrontierCode ($0.90, 21k output) |
-| Opus 5.5 (medium) | `[deep]` interactive planning | 1.3M | $0.67 | FrontierCode ($0.67, 15k output) |
 | Sonnet 5.5 (high) | Claude Code `[exec]`; Cursor `[exec]` alt | 1.0M | $0.35 | FrontierCode ($0.35, 11k output) |
-| Sonnet 5.5 (low) | `[fast]` work run on Sonnet | 0.48M | $0.17 | FrontierCode ($0.17, 5.4k output) |
-| Haiku 5.5 (medium) | Claude Code `[fast]` | ~2.6M | ~$0.05 | est., unmeasured: no FrontierCode or CursorBench result for Haiku 5.5 yet. Sonnet 5.5 high's token volume ×1.8 (the Haiku 4.5 / Sonnet 4.5 input ratio on SWE-bench Verified), ×1.3 for Haiku 5.5's tokenizer, at its rates for prompts of 100k or less (about 1/20 of Sonnet 5.5's); about 5× the dollars where calls pass 100k. Re-derive from a benchmark or completed plans' actuals |
-| Grok 4.7 (high), Cursor | Cursor `[exec]` | ~1.6M | ~$1.0 | est.: CursorBench 4.0 cost ratio of Grok to Sonnet/Opus high, applied to their FrontierCode steps |
-| Composer 2.5 (standard) | Cursor `[fast]` | ~3.8M | ~$0.85 | est.: FrontierCode's $2.57, read as Fast rates and re-priced at standard |
-| GPT-6 Astra (xhigh) | Codex `[xdeep]` | 1.4M | $2.9 | FrontierCode |
-| GPT-6.1 Sol (xhigh) | Codex `[deep]` | 1.6M | $0.49 | FrontierCode |
-| GPT-6.1 Sol (medium) | Codex `[exec]` | 1.1M | $0.31 | FrontierCode |
+| Haiku 5.5 (medium) | Claude Code `[fast]` | ~2.6M | ~$0.05 | est.: CursorBench 4.1 puts Haiku 5.5 medium at 0.12× Sonnet 5.5 high's cost per task ($0.17 / $1.41), which gives $0.04 on the Sonnet row; tokens are Sonnet 5.5 high's volume ×1.8 (the Haiku 4.5 / Sonnet 4.5 input ratio on SWE-bench Verified) ×1.3 for Haiku 5.5's tokenizer. About 5× the dollars where calls pass 100k. No FrontierCode run yet |
+| Grok 4.7 (high), Cursor | Cursor `[exec]` | ~2.7M | ~$1.7 | est.: the Sonnet 5.5 (high) row ×4.9, CursorBench 4.1's Grok 4.7 high / Sonnet 5.5 high cost per task ($6.88 / $1.41) |
+| GPT-6.2 Sol (max) | Codex `[deep]` | ~2.0M | ~$0.53 | est.: FrontierCode 2.0's $1.29 over Opus 5.5 max's $12.82, applied to Opus 5.5 max's FrontierCode v1.1 step ($5.28) |
+| GPT-6.2 Sol (medium) | Codex `[exec]` | ~1.3M | ~$0.33 | est.: the max row ×0.63, GPT-6.1 Sol's medium/xhigh ratio on FrontierCode v1.1 |
 | GPT-6 Luna (low) | Codex `[fast]` | 1.2M | $0.018 | FrontierCode |
-| Gemini 3.1 Pro (high) | Gemini CLI `[deep]` | ~5M | ~$2.2 | est.: FrontierCode v1 (older task set), run in Gemini CLI |
-| Gemini 3.8 Flash (high) | Gemini CLI `[exec]` | 13M | $2.3 | FrontierCode (Cognition's own harness). The dollars double from 2027-01-01 |
-| Gemini 3.5 Flash-Lite (low) | Gemini CLI `[fast]` | ~3M | ~$0.2 | est.: FrontierCode v1 Gemini 3.1 Flash-Lite low's token volume, re-priced at 3.5 Flash-Lite rates |
-| Muse Spark 1.3 (xhigh) | Muse Code `[deep]` | ~8M | ~$1.6 | est.: Artificial Analysis $3.47 divided by 2.1, the median AA/FrontierCode cost ratio |
-| Muse Spark 1.3 (medium) | Muse Code `[exec]` | ~5M | ~$1.1 | est.: the xhigh row ×0.68, GPT-6.1 Sol's medium/xhigh ratio on AA |
-| Muse Spark 1.3 (low) | Muse Code `[fast]` | ~4M | ~$0.8 | est.: the xhigh row ×0.48, Sol's low/xhigh ratio |
+| Gemini 4 Neon (xhigh) | Antigravity CLI `[xdeep]` | ~6M | ~$2.5 | est.: the Opus 5.5 (high) row ×2.8, CursorBench 4.1's Neon xhigh / Opus 5.5 high cost per task |
+| Gemini 4 Neon (medium) | Antigravity CLI `[deep]` | ~1.8M | ~$0.71 | est.: the Opus 5.5 (high) row ×0.79, the same ratio at medium |
+| Gemini 4 Hydrogen (medium) | Antigravity CLI `[exec]` | ~1.5M | ~$0.30 | est.: the Opus 5.5 (high) row ×0.33, the same ratio |
+| Gemini 4 Hydrogen (low) | Antigravity CLI `[fast]` | ~0.3M | ~$0.07 | est.: the Opus 5.5 (high) row ×0.07, the same ratio |
+| Muse Wonder 1.0 (xhigh) | Muse Code `[deep]` | ~2.9M | ~$1.6 | est.: FrontierCode 2.0's $3.79 over Opus 5.5 max's $12.82, applied to Opus 5.5 max's v1.1 step ($5.28) |
+| Muse Spark 1.3 (max) | Muse Code `[exec]` | ~4M | ~$0.67 | est.: the Opus 5.5 (high) row ×0.75, CursorBench 4.1's Spark max / Opus 5.5 high cost per task |
+| Muse Ember 1.0 (low) | Muse Code `[fast]` | ~2.6M | ~$0.05 | est., unmeasured: priced like Haiku 5.5 (medium), whose list rates it shares |
 | Grok 4.7 (xhigh) | Grok Build `[deep]` | 11M | $7.0 | FrontierCode (Grok Build) |
-| Grok 4.7 (high), Grok Build | Grok Build `[exec]` | 9.1M | $5.6 | FrontierCode (Grok Build) |
-| grok-build-0.1 | Grok Build `[fast]` | ~4M | ~$1 | est.: Grok 4.6 high's FrontierCode token volume in Grok Build, priced at grok-build-0.1 rates. Range $0.3-2.3 |
+| Grok 4.6 (xhigh), Grok Build | Grok Build `[exec]` | ~5.7M | ~$3.6 | est.: the Grok 4.7 (xhigh) row ×0.52, CursorBench 4.1's Grok 4.6 xhigh / Grok 4.7 xhigh cost per task |
+| Grok 4.6 (low), Grok Build | Grok Build `[fast]` | ~1.9M | ~$1.2 | est.: the Grok 4.7 (xhigh) row ×0.17, the same ratio at low |
 
 **Size factors** multiply both tokens and dollars:
 
@@ -507,7 +505,7 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
     wave tokens  = sum over its steps of (row tokens  × size factor) + review tokens
     wave dollars = sum over its steps of (row dollars × size factor) + review dollars
 
-- **Review beat** (passive driver) and **review subagent** (orchestrate: one per working directory): 0.6× a medium step at the reviewer's model, in tokens and dollars (range 0.4-1.2×). After a `[deep]` or `[exec]` wave that is Opus 5.5 (high): about 1.0M and $0.54. After a `[fast]` wave, or for a check-only fix-up, it is Sonnet 5.5 (high): about 0.6M and $0.21 ([Model picker](#model-picker), review routing). After an `[xdeep]` wave it is Opus 5.5 (xhigh) without ultracode: about 1.9M and $1.1 (up to about $1.3 at 0.7×, the ratio read-only work shows at max). On another harness it is 0.6× that harness's row at the review's tier: its `[deep]` row (GPT-6.1 Sol xhigh: about $0.29), its `[exec]` row after a `[fast]` wave, or its `[xdeep]` row after an `[xdeep]` wave (GPT-6 Astra xhigh: about $1.7). A review's cost follows calls × context, not output, so even at Sonnet the review of a small `[fast]` wave can cost more than the wave.
+- **Review beat** (passive driver) and **review subagent** (orchestrate: one per working directory): 0.6× a medium step at the reviewer's model, in tokens and dollars (range 0.4-1.2×). After a `[deep]` or `[exec]` wave that is Opus 5.5 (high): about 1.0M and $0.54. After a `[fast]` wave, or for a check-only fix-up, it is Sonnet 5.5 (high): about 0.6M and $0.21 ([Model picker](#model-picker), review routing). After an `[xdeep]` wave it is Opus 5.5 (xhigh) without ultracode: about 1.9M and $1.1 (up to about $1.3 at 0.7×, the ratio read-only work shows at max). On another harness it is 0.6× that harness's row at the review's tier: its `[deep]` row (GPT-6.2 Sol max: about $0.32), its `[exec]` row after a `[fast]` wave, or its `[xdeep]` row after an `[xdeep]` wave (Gemini 4 Neon xhigh: about $1.5). A review's cost follows calls × context, not output, so even at Sonnet the review of a small `[fast]` wave can cost more than the wave.
 - **Orchestrate's review after an `[xdeep]` wave** is the same 0.6× of the Opus 5.5 (xhigh) row, about 1.9M and $1.1, for each working directory the wave touched.
 
 **Kickoff row** (passive driver). The kickoff chat reads the skill and plan, tags, and writes the markers, the Kickoff and the Cost table, the same work as the orchestrator's kickoff part below: about 1.5M and $1.0 on Opus 5.5 (high).
@@ -531,9 +529,9 @@ The per-wave share grows with the parent's context, by about 16k tokens a wave. 
 - Kickoff on Opus 5.5 (high): about 1.5M and $1.0.
 - Total: about 15M and $6.1. The reviews are 21% of it, and wave 3's review still costs about three times the wave.
 
-**Accuracy.** A single step's figure is good to about 2-3× either way, and so are a wave's and a plan total's: the largest errors (the harness's base context, how a plan step compares to a FrontierCode task) are shared by every wave, so they don't cancel. Token counts also depend on the assumed cache split, while the dollars don't, since the anchors are dollars. Harness matters: Grok 4.7 (high) costs $5.6 a step in Grok Build against the Cursor row's estimated $1.0, and Composer's FrontierCode cost is 3.8× its CursorBench cost on a longer task, for reasons unknown. The Opus and Sonnet rows below max come from Claude Code runs that carried about 23-36k tokens of context per model call on average (input backed out of FrontierCode's dollars, over its call counts), so a setup with a 50k base context (skills, MCP and tool listings) runs above them: the cache reads of the extra base alone take the Opus 5.5 rows at medium, high and xhigh to at least about 1.45×, 1.35× and 1.15×, and the Sonnet 5.5 rows at low and high to about 1.45× and 1.3×.
+**Accuracy.** A single step's figure is good to about 2-3× either way, and so are a wave's and a plan total's: the largest errors (the harness's base context, how a plan step compares to a FrontierCode task) are shared by every wave, so they don't cancel. Token counts also depend on the assumed cache split, while the dollars don't, since the anchors are dollars. Harness matters: Grok 4.7 (xhigh) costs $7.0 a FrontierCode step in Grok Build, about 2.9× what CursorBench's cost ratios predict. The Opus and Sonnet rows come from Claude Code runs that carried about 23-36k tokens of context per model call on average (input backed out of FrontierCode's dollars, over its call counts), so a setup with a 50k base context (skills, MCP and tool listings) runs above them: the cache reads of the extra base alone take the Opus 5.5 rows at high and xhigh to at least about 1.35× and 1.15×, and the Sonnet 5.5 row at high to about 1.3×.
 
-*As of 2026-10-07. Sources: [FrontierCode v1.1](https://cognition.com/frontiercode) (Cognition; extended set, cost per rollout in each vendor's own harness at list prices; leaderboard of 2026-09-29; v1 for the Gemini 3.1 Pro and Flash-Lite rows), [CursorBench 4.0](https://cursor.com/evals) (2026-09-10), Anthropic's [SWE-bench Pro subset](https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence) (runs of 2026-09-19 and 20) and [Terminal-Bench 4.0 results](https://www.anthropic.com/claude-opus-5-5) (2026-09-22), the [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) v1.5 (2026-10-05), [swebench.com](https://www.swebench.com/) bash-only trajectories (2026-02), and 97 Claude Code work agents on Opus 5.5 at xhigh (of 131 analysed) in this standards repo (2026-10) for the ultracode, review and orchestrator figures.*
+*As of 2026-10-07; rows marked est. that cite CursorBench 4.1 (2026-11-18) or FrontierCode 2.0 (2026-11-24) were added 2026-12-03. Sources: [FrontierCode v1.1](https://cognition.com/frontiercode) (Cognition; extended set, cost per rollout in each vendor's own harness at list prices; leaderboard of 2026-09-29; v1 for the Gemini 3.1 Pro and Flash-Lite rows), [CursorBench 4.0](https://cursor.com/evals) (2026-09-10), Anthropic's [SWE-bench Pro subset](https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence) (runs of 2026-09-19 and 20) and [Terminal-Bench 4.0 results](https://www.anthropic.com/claude-opus-5-5) (2026-09-22), the [Artificial Analysis Coding Agent Index](https://artificialanalysis.ai/agents/coding-agents) v1.5 (2026-10-05), [swebench.com](https://www.swebench.com/) bash-only trajectories (2026-02), and 97 Claude Code work agents on Opus 5.5 at xhigh (of 131 analysed) in this standards repo (2026-10) for the ultracode, review and orchestrator figures.*
 
 **Refresh** the anchors when completed plans' actuals keep landing outside 0.5×-2× of expected, and re-derive a row when the [Model picker](#model-picker) changes its model or effort.
 
@@ -590,7 +588,7 @@ For an `[exec] -> [fast]` transition, the prompt should also remind the model no
       Suggested chat title: Wave <n> of <t> [fast] <next group>
 
       Next model
-        Cursor:      composer-2.5[fast=false]
+        Cursor:      claude-haiku-5-5[effort=medium]
         Claude Code: /model haiku               (/effort medium)
 
       Prompt to paste into the next chat:
@@ -636,15 +634,15 @@ For an escalation back to `[deep]` (after `[exec]` or `[fast]`):
 For an escalation to `[xdeep]` (from any tier), use the `[deep]` escalation body above with the `[xdeep]` model row from the [Model picker](#model-picker):
 
       Next model
-        Cursor:      claude-opus-5-5[effort=xhigh]   (Cursor has no ultracode)
-        Claude Code: /model opus                (/effort xhigh, plus ultracode if audit-shaped)
+        Cursor:      claude-fable-5-2[effort=xhigh]
+        Claude Code: /model fable               (/effort xhigh)
 
-For an audit-shaped wave ([upgrade checklist](#xdeep-upgrade-checklist)), start the prompt with the keyword `ultracode` so that turn runs under ultracode; for one that may take more than one turn, run `/effort ultracode` in that chat instead. Leave both out otherwise. Add one line naming the [upgrade checklist](#xdeep-upgrade-checklist) condition each step met. When Opus at xhigh has already failed the step and a different model is wanted, swap in the Fable alt (`claude-fable-5-1[effort=xhigh]` / `/model fable` + `/effort xhigh`). Name max (`[effort=max]` / `/effort max`) only for a task type where a gain is measured ([Model picker](#model-picker)).
+For an audit-shaped wave ([upgrade checklist](#xdeep-upgrade-checklist)), use `/model opus` (`/effort xhigh`) instead and start the prompt with the keyword `ultracode` so that turn runs under ultracode; for one that may take more than one turn, run `/effort ultracode` in that chat instead. Cursor has no ultracode, so its audit-shaped wave stays on Fable alone. Add one line naming the [upgrade checklist](#xdeep-upgrade-checklist) condition each step met. Never name max ([Model picker](#model-picker)).
 
 Rules for filling in the template:
 
 - `<absolute path to the plan file>` is the **fully-qualified absolute path** to the plan file, resolved when the plan was identified — for example: `/Users/gary/Projects/personal/public/.scratch/plan-topic-word.md`. Never emit a bare filename or a repo-relative path — the next chat may start from a different working directory. The one exception is a plan tracked in `specs/handoffs/` on a runner: give its repo-relative path, because the branch (named on the `On branch` line) is reopened on another machine where the container's absolute path means nothing.
-- The `Next model` block names Cursor and Claude Code. When the plan runs in Codex, Gemini CLI, Muse Code, or Grok Build, replace the Cursor row with that harness's row from the [Model picker](#model-picker).
+- The `Next model` block names Cursor and Claude Code. When the plan runs in Codex, Antigravity CLI, Muse Code, or Grok Build, replace the Cursor row with that harness's row from the [Model picker](#model-picker).
 - Name the next group using whatever identifiers the plan uses: if headings
   carry IDs, use those (e.g. `m2 s1-s4`); if not, use exact title text
   (e.g. `the "Wire Redis client" through "Write integration tests" steps`).
@@ -725,7 +723,7 @@ For a wave that ran at `[xdeep]`, change `[deep]` to `[xdeep]` in the marker, th
         Cursor:      claude-opus-5-5[effort=xhigh]
         Claude Code: /model opus                (/effort xhigh)
 
-Leave ultracode off for the review, in Claude Code too: a review is one read-only verdict, and fan-out would multiply its tokens. The reviewer runs at the tier's model and effort, Opus 5.5 at xhigh, even after a wave that ran the Fable alt or max.
+Leave ultracode off for the review, in Claude Code too: a review is one read-only verdict, and fan-out would multiply its tokens. The reviewer is Opus 5.5 at xhigh after every `[xdeep]` wave, a different model from the Fable that wrote it.
 
 For a wave that ran at `[fast]`, the marker is `--- REVIEW: wave-N [exec] ---`, the chat title and the prompt's first line say `[exec]`, and the rows are:
 
@@ -821,7 +819,7 @@ Passive variant — `[fast]` first wave (prompt body adds the "no refactor" remi
       Suggested chat title: Wave 1 of N [fast] <first group>
 
       Next model
-        Cursor:      composer-2.5[fast=false]
+        Cursor:      claude-haiku-5-5[effort=medium]
         Claude Code: /model haiku               (/effort medium)
 
       Prompt to paste into the next chat:
@@ -922,8 +920,8 @@ The session starts checked out on `source_revision` (or the default branch), not
 
 | Tier | `model` | Effort in the header |
 |---|---|---|
-| `[xdeep]` | `claude-opus-5-5` | xhigh; `ultracode` as the prompt's first word when audit-shaped |
-| `[deep]` | `claude-opus-5-5` | high (medium for interactive planning) |
+| `[xdeep]` | `claude-fable-5-2` (`claude-opus-5-5` when audit-shaped) | xhigh; `ultracode` as the prompt's first word when audit-shaped |
+| `[deep]` | `claude-opus-5-5` | high |
 | `[exec]` | `claude-sonnet-5-5` | high |
 | `[fast]` | `claude-haiku-5-5` | medium |
 

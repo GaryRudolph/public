@@ -222,14 +222,13 @@ include:
    the plan.
 5. For a STOP into an `[xdeep]` wave, the extras from the standards'
    `[xdeep]` escalation note: for an audit-shaped wave (a whole-codebase or
-   cross-repo audit, or a broad sweep over many files), start the prompt
-   with the keyword `ultracode` so that turn runs under ultracode (for a
-   wave that may take more than one turn, run `/effort ultracode` in that
-   chat instead), and leave it out otherwise. Add one line naming the
-   `[xdeep]` upgrade checklist condition each step met. Cursor has no
-   ultracode equivalent; its `[xdeep]` row is Opus at xhigh alone.
-   Name the Fable alt only when Opus at xhigh has already failed the step,
-   and max only for a task type where a gain is measured.
+   cross-repo audit, or a broad sweep over many files), name Opus at xhigh
+   in place of Fable and start the prompt with the keyword `ultracode` so
+   that turn runs under ultracode (for a wave that may take more than one
+   turn, run `/effort ultracode` in that chat instead); otherwise the wave
+   runs Fable at xhigh with no ultracode. Add one line naming the `[xdeep]`
+   upgrade checklist condition each step met. Cursor has no ultracode
+   equivalent; its `[xdeep]` row is Fable at xhigh alone. Never name max.
 
 Use `->` ASCII arrows in the marker so it stays safe in terminals and grep.
 

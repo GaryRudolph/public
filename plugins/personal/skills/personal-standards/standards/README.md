@@ -106,6 +106,17 @@ What to document, and who each doc is for.
 
 How multi-step plans run across models of different cost: tier tags, waves, STOP gates, progress tracking.
 
+Each tier runs one model at one effort, and a step that stalls moves up a tier rather than up in effort ([Model picker](plan-execution.md#model-picker)). In Claude Code, measured on CursorBench 4.1 (as of 2026-12-03):
+
+| Tier | For | Model (effort) | Score | $/task | Over the tier below | Over Sonnet high |
+|---|---|---|---|---|---|---|
+| `[fast]` | Mechanical, fully specified edits | Haiku (medium) | 34.2% | $0.17 | n/a | 22% worse for 12% of the cost |
+| `[exec]` | Building to a clear target | Sonnet (high) | 43.8% | $1.41 | 28% better for 8.3× the cost | baseline |
+| `[deep]` | Design, ambiguity, hard debugging | Opus (high) | 54.5% | $3.87 | 24% better for 2.7× | 24% better for 2.7× |
+| `[xdeep]` | Rare: `[deep]` already failed, or a quiet and costly mistake | Fable (xhigh) | 58.8% | $17.84 | 8% better for 4.6× | 34% better for 12.7× |
+
+No tier runs at `max`: it buys 1 to 3 points for about twice the cost.
+
 - When a step could be `[exec]` or `[deep]`, it is tagged `[exec]`: review catches a miss, and an unneeded `[deep]` tag costs 2.6 times as much on every such step ([Tiers](plan-execution.md#tiers)).
 - A STOP gate needs an explicit yes. A timeout, an empty reply or a background-task notification is never approval ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
 

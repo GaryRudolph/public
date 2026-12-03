@@ -34,9 +34,6 @@ picked = {}
 for tier, cell in zip(("xdeep", "deep", "exec", "fast"), cells):
     m = re.search(r"`/model (\w+)` \((\w+)", cell)  # the first word in the parentheses is the default effort
     picked[tier] = (m.group(1), None if m.group(2) == "none" else m.group(2))
-alt = re.search(r"alt: `/model (\w+)` \((\w+)", cells[0])
-if alt:
-    picked["fable"] = (alt.group(1), alt.group(2))
 
 src = wf.read_text()
 
@@ -58,14 +55,14 @@ if route != picked:
 # SKILL.md "Tiers and models": the worker column is ROUTE and the reviewer column is REVIEWER, tier by tier.
 skill_rows = {}
 for line in (kit / "SKILL.md").read_text().splitlines():
-    m = re.match(r"^\| (?:`\[(\w+)\]`|(Check-only) fix-up\b[^|]*|(Fable) step-up[^|]*) \|([^|]*)\|([^|]*)\|$", line)
+    m = re.match(r"^\| (?:`\[(\w+)\]`|(Check-only) fix-up\b[^|]*) \|([^|]*)\|([^|]*)\|$", line)
     if m:
         cells = []
-        for cell in (m.group(4), m.group(5)):
+        for cell in (m.group(3), m.group(4)):
             mm = re.search(r"\b(Opus|Sonnet|Haiku|Fable) (\w+)\b", cell)
             cells.append((mm.group(1).lower(), mm.group(2)) if mm else None)
-        skill_rows[(m.group(1) or m.group(2) or m.group(3)).lower()] = tuple(cells)
-for tier in ("xdeep", "deep", "exec", "fast", "fable"):
+        skill_rows[(m.group(1) or m.group(2)).lower()] = tuple(cells)
+for tier in ("xdeep", "deep", "exec", "fast"):
     row = skill_rows.get(tier)
     if not row:
         errors.append(f"SKILL.md \"Tiers and models\" has no [{tier}] row")
