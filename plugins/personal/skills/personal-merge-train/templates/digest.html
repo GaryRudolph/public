@@ -1,4 +1,4 @@
-<title>Merge Train Digest</title>
+<title>🚂 Merge Train Digest</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -17,6 +17,7 @@
 :root[data-theme="dark"] {
   --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #9aa59f; --line: #2f3632;
   --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2b064; --warn-soft: #3a2d1a; --done: #6b756f; color-scheme: dark }
+[hidden] { display: none !important; }
 body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; }
 .wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
 h1 { font-size: 1.6rem; font-weight: 600; margin: 0; text-wrap: balance; }
@@ -50,6 +51,10 @@ details { background: var(--surface); border: 1px solid var(--line); border-radi
 details summary { cursor: pointer; font-weight: 500; }
 details ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
 .status-line { font-size: 13px; color: var(--muted); }
+.stack { border: 2px solid var(--accent); border-radius: 8px; padding: 10px; display: grid; gap: 10px; background: var(--accent-soft); }
+.stack-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.stack-head b { font-weight: 600; }
+.stack-head span { color: var(--muted); font-size: 13px; }
 </style>
 
 <div class="wrap">
@@ -65,7 +70,7 @@ details ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size
   <section style="display:grid;gap:12px">
     <div>
       <h2>Merge order</h2>
-      <p class="sub">Merge top to bottom, one at a time. Each PR is stacked on the one above it, so its diff shows only its own change. After you merge one, the next is moved onto <code>main</code> and its checks rerun; merge it when it's marked next. A lower row's merge button would merge into the branch above it, not <code>main</code>. Tick a row when you've merged it.</p>
+      <p class="sub" id="howto"></p>
     </div>
     <ol class="ladder" id="ladder"></ol>
   </section>
@@ -116,6 +121,12 @@ function safeLink(url, text) {
 }
 
 function byOrder(a, b) { return (a.order ?? 0) - (b.order ?? 0); }
+
+// A car's stack: its own `stack` row, or "A" for every car on a train built as one stacked line.
+function stackOf(c) {
+  if (c.stack) return String(c.stack);
+  return data.meta.shape === "stacked" && !data.cars.some((x) => x.stack) ? "A" : "";
+}
 
 function nextCar() {
   return data.cars.slice().sort(byOrder).find((c) => c.state !== "merged" && !checks[c.id]);
@@ -169,19 +180,60 @@ function renderNext() {
   box.append(document.createTextNode(why));
 }
 
+function renderHowto() {
+  const p = document.getElementById("howto");
+  const main = data.meta.defaultBranch || "main";
+  const code = () => el("code", null, main);
+  const t = (s) => document.createTextNode(s);
+  p.replaceChildren(t("Merge top to bottom, one at a time. "));
+  const stacked = data.cars.some((c) => stackOf(c));
+  const loose = data.cars.some((c) => !stackOf(c));
+  if (loose || !data.cars.length) {
+    p.append(t("A PR outside a stack is cut from "), code(), t(" and targets it; after the one before it merges, "), code(),
+      t(" is merged into it if needed and its checks rerun. "));
+  }
+  if (stacked) {
+    p.append(t("A stack is a group of PRs that build on each other: each one is based on the one above it, so its diff shows only its own change. Merge a stack from its top row down. After one merges, the next is moved onto "),
+      code(), t(" and its checks rerun. Until then its merge button would merge into the branch above it, not "), code(), t(". "));
+  }
+  p.append(t("Merge a PR when it's marked next, and tick its row once you have."));
+}
+
 function renderLadder() {
   const ladder = document.getElementById("ladder");
   ladder.replaceChildren();
   const next = nextCar();
+  // Consecutive cars with the same stack letter share one box, headed "Stack <letter>".
+  let group = null, groupName = "";
   for (const c of data.cars.slice().sort(byOrder)) {
-    ladder.append(makeRow(c.id, (b) => {
+    const name = stackOf(c);
+    let target = ladder;
+    if (name) {
+      if (!group || groupName !== name) {
+        const box = el("li", "stack");
+        const head = el("div", "stack-head");
+        const members = data.cars.filter((x) => stackOf(x) === name);
+        const left = members.filter((x) => x.state !== "merged" && !checks[x.id]).length;
+        head.append(el("b", null, "Stack " + name),
+          el("span", null, members.length + " PRs, " + left + " to merge · each after the first builds on the one above it"));
+        group = el("ol", "ladder");
+        group.setAttribute("aria-label", "Stack " + name);
+        box.append(head, group);
+        ladder.append(box);
+        groupName = name;
+      }
+      target = group;
+    } else {
+      group = null; groupName = "";
+    }
+    target.append(makeRow(c.id, (b) => {
       const t = el("div", "title");
       t.append(el("span", "step", c.step), el("span", null, c.title),
         el("span", "state " + (STATE_LABEL[c.state] ? c.state : "pending"), STATE_LABEL[c.state] || c.state || "pending"));
       if (c.tier) t.append(el("span", "tag", c.tier + (c.model ? " " + c.model : "")));
       if (c.prUrl) t.append(safeLink(c.prUrl, c.prLabel || c.prUrl));
       const d = el("div", "detail");
-      if (c.branch) d.append(el("code", null, c.branch), document.createTextNode(" → " + (c.base || "main") + ". "));
+      if (c.branch) d.append(el("code", null, c.branch), document.createTextNode(" → " + (c.base || data.meta.defaultBranch || "main") + ". "));
       d.append(document.createTextNode(c.what || ""));
       b.append(t, d);
       if (c.note) b.append(el("div", "after", c.note));
@@ -217,6 +269,7 @@ function renderDeferred() {
 
 function render() {
   renderHeader();
+  renderHowto();
   renderNext();
   renderLadder();
   renderLedger("ledger", data.decisions, "decisions-section");
