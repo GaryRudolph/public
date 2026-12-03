@@ -26,8 +26,10 @@ def run(event, env_extra=None, raw=None):
     return r.stderr if r.returncode == 2 else f"exit {r.returncode}"
 
 
-def card(title, prompt=None, tool=SPAWN):
+def card(title, prompt=None, tool=SPAWN, tldr="Opus high: confirm the divergence"):
     tool_input = {"title": title}
+    if tool == SPAWN and tldr is not None:
+        tool_input["tldr"] = tldr
     if prompt is not None:
         tool_input["prompt"] = prompt
     return {"tool_name": tool, "tool_input": tool_input}
@@ -58,7 +60,16 @@ check("create_session, no tier, no prompt: denied", run(card(TITLE, None, CREATE
 check("unknown tier: denied", run(card("[turbo] " + TITLE, HEADER + BODY)), True, ("tier tag",))
 check("Model: mid-line is not a header line", run(card("[deep] x", "see Model: foo and Preflight: bar\n")), True)
 
+check("card tldr with no model: denied", run(card("[deep] " + TITLE, HEADER + BODY, tldr="confirm it")), True,
+      ("`tldr`", "Options"), ("tier tag", "`Model:`"))
+check("card with no tldr: denied", run(card("[deep] " + TITLE, HEADER + BODY, tldr=None)), True, ("`tldr`",))
+check("model as part of a word is not a model", run(card("[deep] x", HEADER + BODY, tldr="haikus about opusculum")), True,
+      ("`tldr`",))
+
 print("allowed")
+check("tldr with a full model id", run(card("[exec] x", HEADER + BODY, tldr="claude-sonnet-5-5 high: x")), False)
+check("tldr model in any case", run(card("[fast] x", HEADER + BODY, tldr="HAIKU medium: x")), False)
+check("create_session needs no tldr", run(card("[exec] x", HEADER + BODY, CREATE)), False)
 check("tier title and header", run(card("[deep] " + TITLE, HEADER + BODY)), False)
 check("indented header lines", run(card("[fast] x", "  Model: m\n\tPreflight: p\nrest")), False)
 check("numbered title", run(card("2 after 1 [exec]: x", HEADER + BODY)), False)

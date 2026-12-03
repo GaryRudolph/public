@@ -202,6 +202,11 @@ work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
 
+If this session's prompt carries a `Then start:` block, a dependent that
+will stack on this PR can start now, out of draft and stackable as it is
+(git.md "Stacked PRs"): pass it the baton as "After the merge" step 2
+says. The rest wait for the merge.
+
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
 
@@ -361,6 +366,26 @@ cancel the pending check-in (`delete_trigger`) when you do.
 
 ## After the merge
 
+When the PR merges, close the session out without waiting on the Owner
+(plan-execution.md "Session lifetime and context"), in this order:
+
+1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
+   from the PR (`unsubscribe_pr_activity`).
+2. **Pass the baton.** If this session's prompt carries a `Then start:`
+   block, start each dependent listed there whose other prerequisites are
+   merged or stackable and that `list_sessions` (`mine: true`) doesn't
+   show yet, with `create_session` and the fields as written
+   (plan-execution.md "Handing work to another session", "The baton
+   pass"). A dependent that will stack may already have started at step 5.
+3. Write the final report (below), retitle 🏁 when "Status" says it's
+   archivable, and ping the parent (`child <id> done`).
+4. **Archive** when archivable: the merge is the Owner's acknowledgement.
+   Call `archive_session` on this session's own id as the last call of
+   the turn. Where the tool isn't available, stop at 🏁.
+
+A parent archives a child that pinged `done` once `get_session` shows it
+🏁 and its PR merged, children before their parents.
+
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
 [`../personal-codebase-review/scripts/review_log_facts.py`](../personal-codebase-review/scripts/review_log_facts.py)
@@ -496,7 +521,17 @@ over.
 
 ## Waiting
 
-Waiting on CI or a review never ends the loop on the Owner. Pick the first
+Waiting on CI or a review never ends the loop on the Owner. Every wake
+re-reads this session's whole context, so a session over about 150k
+tokens (`get_session` with no id shows `context_usage`) hands the loop to
+a small one before its first wait (plan-execution.md "Session lifetime and
+context"): on a runner with `create_session`, start a session with
+`source_revision` and `outcome_branch` the PR's branch, `model`
+`claude-sonnet-5-5`, `effort` `high`, title `[exec] Ship <owner>/<repo>#<n>`,
+and a prompt with the header and preflight that says to run
+`personal-ship-pr` on that PR from the step this one reached, carrying any
+`Then start:` block over verbatim; then say so and end, 📌 with that
+session as its open child until its `done` ping ("Child sessions"). Elsewhere, keep the loop. Then pick the first
 way the harness offers:
 
 - **Claude Code with `gh`** (a workstation, a self-hosted runner): run
