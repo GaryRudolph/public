@@ -96,6 +96,17 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   worktree to get the before; use the surface's own recipe, or
   `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
   follow the surface's `Preview` (`if-cheap` when omitted).
+- Anything a person looks at (a screen, a render, a generated image or PDF,
+  a surface's output): show the before and after as images, side by side,
+  not a link (review.md "Visual changes"). Render the same fixture both
+  ways, crop to what changed, size each to about 1200 px wide and 500 KB
+  or less, and give an SVG an opaque background. Copy them to
+  `specs/handoffs/<topic>-<word>-review/` (`before-<name>.png`,
+  `after-<name>.png`), commit that folder alone and push, and put
+  `<img src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
+  width="380" alt="...">` in a two-column table, `<sha>` being that
+  commit's. Don't rebase over it. If the after can't be rendered, say
+  `not rendered: <why>` under Validation and keep the table.
 
 Choose the one view that explains the change for the visible
 `## Before and after` section; the rest go in the tier blocks. With nothing
@@ -151,7 +162,7 @@ change paragraphs); an AI assistance or trailer section stays last.
   `Preview skipped: <reason>; before/after at completion`. A surface with
   `Preview: required` stops for agreement before implementing.
 - `walkthrough`: publish the draft as an Artifact page when the harness
-  has one (it renders Mermaid and can embed rendered images), and print the
+  has one (it renders Mermaid and embeds the same before/after images), and print the
   terminal summary (reference.md). Without Artifacts, print the summary and
   the draft's path.
 - `pr`: the PR opens as a draft without asking (`personal-ship-pr` runs
@@ -159,7 +170,10 @@ change paragraphs); an AI assistance or trailer section stays last.
   description is the draft, with the trailer paragraph last. On a runner,
   `git rm` the committed draft, commit and push, then open the PR with the
   draft's text as the body, so the file can't reach `main` if the PR
-  merges before a cleanup commit; restore it if the PR doesn't open. Once
+  merges before a cleanup commit; restore it if the PR doesn't open. The
+  image folder stays until the push before ready (git.md "Merging"): the
+  description's links are pinned to the commit that added it, so they
+  outlive its removal. Once
   it's open, update the description with the GitHub MCP tool
   (`update_pull_request`; `gh api` on Claude Code's cloud proxy moves the
   harness footer below the trailers again), so the diff links point at

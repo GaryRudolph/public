@@ -26,7 +26,15 @@ This <what changes>. Closes #
 
 ## Before and after
 
-<!-- The one view that explains the change, read from the base commit and from head: a table for who can do what, a contract or config, or behavior per input; a Mermaid pair for a flow or lifecycle; a link to rendered output. -->
+<!--
+The one view that explains the change, read from the base commit and from head: a table for who can do what, a contract or config, or behavior per input; a Mermaid pair for a flow or lifecycle.
+
+Anything a person looks at (a screen, a rendered diagram, a generated image or PDF) is shown as the before and after images side by side, not linked. Crop to what changed, render both sides the same way, commit the images to specs/handoffs/<topic>-<word>-review/ in a commit of their own, and link them by that commit's SHA (review.md "Visual changes"). The table below then says what to look for in them.
+
+| Before | After |
+| --- | --- |
+| <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: <what to look at>"> | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: <what to look at>"> |
+-->
 
 | <what> | Before | After |
 | --- | --- | --- |

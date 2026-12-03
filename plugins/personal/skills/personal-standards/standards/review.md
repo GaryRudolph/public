@@ -11,7 +11,8 @@ Contents:
 - [Agent reviews on a PR](#agent-reviews-on-a-pr): review levels by tier and risk, `/code-review` in the draft, Copilot once ready, each finding tiered before the agent's triage, one push per round, the tally
 - [Description layout](#description-layout): the PR description, mobile first: today and the change, the before and after, the guide, then a collapsible block per tier
 - [Evidence](#evidence): commands and results, "not run" when it wasn't
-- [Before and after](#before-and-after): required and visible on a `[study]` or `[check]` PR; a table, a diagram pair or a surface's output, by what changed
+- [Before and after](#before-and-after): required and visible on a `[study]` or `[check]` PR; a table, a diagram pair or images, by what changed
+- [Visual changes](#visual-changes): what a person looks at is shown as before and after images in the description, committed to the branch and linked by SHA
 - [Diagrams](#diagrams): before from the base commit, after from head, only where structure changed
 - [Plan-time preview](#plan-time-preview): when cheap, else at completion
 - [Review surfaces](#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
@@ -259,7 +260,8 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | A contract or config: fields, flags, settings, defaults, limits | A table, one row per field or setting |
 | Behavior for given inputs: validation, a guard or lint, a parser, error handling | A table, one row per input or case, with the result before and after |
 | A call path, orchestration, a lifecycle, a data model | A Mermaid pair ([Diagrams](#diagrams)) |
-| Output a [review surface](#review-surfaces) produces: a render, a screen, CLI output, an infrastructure plan | The surface's output where it publishes it, linked, with a table that sums it up |
+| Something a person looks at: a screen, a rendered diagram, a generated image, PDF or chart, a [review surface's](#review-surfaces) render | The before and after as images, side by side, in the description ([Visual changes](#visual-changes)), with a table of what differs |
+| Text output: CLI output, an infrastructure plan | A fenced before block and after block, with a table that sums it up |
 
 - **Before from the base commit, after from head**, read from the code, never from memory or the plan ([Diagrams](#diagrams) has the same rule). Keep a row the reader would worry about even when it didn't change, marked unchanged.
 - **One view above the fold**: the table (about six rows) or the one diagram pair that explains the change. Further views go in the tier blocks.
@@ -268,6 +270,26 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 - A `[skim]` or `[skip]` PR drops the section.
 
 The personal plugin's hook checks that the section is there when a `[study]` or `[check]` PR is created (`personal-review-guide`); what's in it is the author's.
+
+## Visual changes
+
+When the change is something a person looks at (a screen, a rendered diagram, a generated image, PDF or chart, an email, a [review surface's](#review-surfaces) render), the before and after is the picture, side by side in the visible `## Before and after` section. A gallery link or a table of measurements doesn't replace it: the reviewer sees the difference without leaving the PR. Keep the table beneath it, since it says what to look for in the picture (`56 px` before, `72 px` after).
+
+- **Render both sides the same way.** Before from the base commit, after from head, same fixture, size, theme and fonts, so the change is the only difference. Use the surface's `Render` and `Before` commands, or a headless browser for a screen. When a small source draws it (a DSL snippet, markup, a command), quote those lines in a fenced block above the pair, with the file's path.
+- **Crop to what changed.** About 1200 px wide at most, 500 KB or less each (two sit side by side on a phone, so [media.md](media.md)'s 2048 px preview cap is more than needed). PNG for text and line art, JPEG or WebP for photographs. Give an SVG render an opaque background: a transparent one disappears in GitHub's dark theme.
+- **One pair above the fold,** the one that shows the point; up to two more in the tier block. A full-page screenshot with the change buried in it isn't a pair.
+- **Alt text says what to look at** (`After: both bars 72 px, tops aligned`), which also shows when an image doesn't load.
+- **The images ride the branch.** GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and GitHub resolves it against the viewer's sign-in on a private one (checked on a public repo, not yet on a private one).
+
+  ```markdown
+  | Before | After |
+  | --- | --- |
+  | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: ..."> | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: ..."> |
+  ```
+
+  The links keep working after the files are removed, because the commit stays in the PR's history. The folder comes out in the push before the PR is marked ready, with the other handoff files ([git.md](git.md) "Merging"), so the squash carries none of it. Don't rebase over that commit: a new SHA breaks the links. Merge the base in instead.
+- **A diff that already commits the images** (snapshot SVGs or PNGs) also gets GitHub's rendered view in Files changed, with 2-up, swipe and onion-skin. Link that file's diff beside the pair for a closer look, and still embed the pair.
+- **Can't render the after** (no browser, needs credentials): say `not rendered: <why>` under Validation and keep the table. Never show a plan's mockup as the result.
 
 ## Diagrams
 
@@ -286,7 +308,7 @@ Draw only where structure changed, and pick the diagram that fits:
 - Regenerate on every push that changes the drawn code. A diagram that describes an earlier push is worse than none.
 - Durable architecture diagrams belong in the repo's docs or specs; the PR's diagrams describe this change.
 
-GitHub's web and mobile browser render Mermaid in PR descriptions. Images (rendered SVG or PNG from a review surface) can't be attached to a description through the API, so link to where the repo publishes them (a CI artifact, a review gallery), and embed them in the pre-PR Artifact page.
+GitHub's web and mobile browser render Mermaid in PR descriptions. Rendered output (SVG or PNG from a review surface) goes in as images ([Visual changes](#visual-changes)); the pre-PR Artifact page embeds the same files.
 
 ## Plan-time preview
 
@@ -311,7 +333,7 @@ A repo whose changes have their own before/after (rendered diagrams, UI screens,
 - Preview: required
 - Render: `node packages/cli/dist/index.js <file> -o .scratch/<name>-<before|after>.svg`
 - Before: build and render at the base commit, extracted with `git archive <base> | tar -x -C .scratch/base`
-- Publish: CI posts the `review/renders` status with a link to the gallery; link it in the PR
+- Publish: CI posts the `review/renders` status with a link to the gallery; link it in the PR beside the embedded pair
 ```
 
 | Field | Meaning |
@@ -321,7 +343,7 @@ A repo whose changes have their own before/after (rendered diagrams, UI screens,
 | Preview | `if-cheap` (the default when omitted), `required`, or `report-only` |
 | Render | The command that produces the output |
 | Before | How to produce the base version without switching branches or adding a worktree |
-| Publish | Where the outputs go for the PR, if anywhere |
+| Publish | Where the outputs go besides the description (a gallery, a CI artifact), if anywhere; the description embeds the pair either way ([Visual changes](#visual-changes)) |
 
 A repo's existing rule in other words (nowline's "Visual changes") counts as a surface; renaming it is tidy but not required.
 
@@ -329,7 +351,7 @@ A repo's existing rule in other words (nowline's "Visual changes") counts as a s
 
 The description is drafted in a file the skill regenerates from, kept where plans are kept: `specs/handoffs/` on a runner, committed and pushed so it survives the container; `.scratch/` on a workstation. Its name is the plan's name with `-review` added, so they sort together: `plan-auth-otter.md` and `plan-auth-otter-review.md`. Without a plan it's `{topic}-{word}-review.md`.
 
-The draft is a working copy until the PR opens; from then on the description is the copy. The squash copies the description to `main`, so the draft file must not ride along, and a PR can merge minutes after it opens, before any cleanup commit. So a runner removes the draft (`git rm`) in the push that opens the PR: commit the removal, push, then open the PR with the draft's text as the body, and restore the file if the PR doesn't open. Later runs on that PR write the draft to `.scratch/` and publish it straight to the description, which is what outlives the container. A workstation's draft is in `.scratch/` and never reaches the branch. Plans and session handoffs in `specs/handoffs/` come out in the push before the PR is marked ready ([git.md](git.md) "Merging").
+The draft is a working copy until the PR opens; from then on the description is the copy. The squash copies the description to `main`, so the draft file must not ride along, and a PR can merge minutes after it opens, before any cleanup commit. So a runner removes the draft (`git rm`) in the push that opens the PR: commit the removal, push, then open the PR with the draft's text as the body, and restore the file if the PR doesn't open. Later runs on that PR write the draft to `.scratch/` and publish it straight to the description, which is what outlives the container. A workstation's draft is in `.scratch/` and never reaches the branch. Plans and session handoffs in `specs/handoffs/` come out in the push before the PR is marked ready ([git.md](git.md) "Merging"), and so does the `<topic>-<word>-review/` folder of before/after images ([Visual changes](#visual-changes)): the description's links are pinned to the commit that added it, so they outlive the removal.
 
 ## Ownership
 

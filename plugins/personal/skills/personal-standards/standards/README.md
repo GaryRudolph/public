@@ -71,6 +71,7 @@ How an agent hands a change to a human reviewer, so a person understands it in a
 
 - Each area of a change is tagged `[study]`, `[check]`, `[skim]` or `[skip]`, and the PR's tier is the highest tag. When an area could take either of two tags, it takes the deeper one ([Review tiers](review.md#review-tiers)).
 - An agent's review findings are each tiered the same way before the agent acts on them, and the tier opens its reply ([Agent reviews on a PR](review.md#agent-reviews-on-a-pr)).
+- A change a person looks at shows its before and after as images, side by side in the description, committed to the branch and linked by SHA so they outlive the cleanup ([Visual changes](review.md#visual-changes)).
 - Every review comment starts with a label. `blocking:` must name a trigger that happens in real use today and say what breaks ([Giving feedback](review.md#giving-feedback)).
 
 ### [Codebase Review](codebase-review.md)

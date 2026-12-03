@@ -35,6 +35,7 @@ expect_eq "\$schema comes first"                 "$(first_key "$tmpl")" '$schema
 pr_tmpl="$here/../templates/pull_request_template.md"
 if grep -qE '^## Review guide$' "$pr_tmpl" && grep -q '^Review tier: ' "$pr_tmpl"; then pass "PR template has the review guide and tier"; else fail "PR template lacks ## Review guide or Review tier:"; fi
 if grep -qE '^## Before and after$' "$pr_tmpl"; then pass "PR template has the before and after"; else fail "PR template lacks ## Before and after"; fi
+if grep -q '<img src=' "$pr_tmpl" && grep -q 'Visual changes' "$pr_tmpl"; then pass "PR template shows how to embed before/after images"; else fail "PR template lacks the embedded before/after image snippet"; fi
 if PERSONAL_REVIEW_GUIDE= python3 -I "$here/../../personal-review-guide/scripts/pr_body_guard.py" <<<"$(python3 -c 'import json,sys; print(json.dumps({"tool_name": "mcp__github__create_pull_request", "tool_input": {"body": open(sys.argv[1]).read()}}))' "$pr_tmpl")" | grep -q deny; then
     fail "PR template trips the review-guide hook"
 else
