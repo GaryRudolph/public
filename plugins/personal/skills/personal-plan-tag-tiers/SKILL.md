@@ -2,16 +2,12 @@
 name: personal-plan-tag-tiers
 description: >-
   Tag every executable step in a plan as [xdeep], [deep], [exec], or [fast],
-  then recommend how to run it and write that into the plan's ## Execution
-  section: this session, this session with subagents, personal-plan-model-tiers
-  (STOP-and-swap) or personal-plan-orchestrate (auto-dispatch), always with the
-  model and effort. This is the shared tagging layer: it writes no wave
-  markers, STOP markers or Kickoff blocks and runs no step. Tags reflect honest
-  complexity and are never rewritten for thrash reasons. Use when the user asks
-  to "tag the tiers", "tag xdeep / deep / exec / fast", "show how complex this
-  plan is", "how should I run this plan", "which driver", or wants the
-  readout before choosing how to run it. The two driver skills call this one
-  automatically when a plan is not tagged yet.
+  then recommend how to run it, with model and effort, in the plan's ##
+  Execution section. Writes no wave markers, STOP markers or Kickoff blocks
+  and runs no step. Use when the user asks to "tag the tiers", "tag xdeep /
+  deep / exec / fast", "show how complex this plan is", "how should I run
+  this plan", "which driver", or wants the readout before choosing how to
+  run it. The driver skills call it when a plan isn't tagged yet.
 ---
 
 # personal-plan-tag-tiers

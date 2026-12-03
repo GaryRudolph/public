@@ -2,16 +2,9 @@
 name: personal-plan-orchestrate
 description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
-  each wave to subagents on the tier's model and keeps control, pausing
-  only where the plan's recorded mode stops (gated: every STOP gate;
-  unattended: only questions, failures, premium work and the cost guard).
-  Same `[xdeep]` / `[deep]` / `[exec]` / `[fast]` tagging and no-thrash
-  rule as `personal-plan-model-tiers`. Runs on a task branch and commits
-  and pushes the plan and a handoff after every wave. On Claude Code it
-  calls the Workflow tool to launch the plugin's plan-segment workflow,
-  with hooks that check each launch, keep reviewers read-only and keep
-  workers from outward commands; on
-  Cursor it dispatches `Task` subagents; elsewhere it points to the
+  each wave to subagents on the tier's model and pauses only where the
+  plan's recorded mode stops (gated or unattended). On Claude Code it uses
+  the Workflow tool, on Cursor `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
