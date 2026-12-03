@@ -57,6 +57,8 @@ runs [`settings_issue.py`](settings_issue.py) against `main`'s tip:
   subscription on this repo, filtered on the `allowlist` label (the issue is
   created with it, so the filter sees it). Nothing in this repo posts to Slack
   or holds a Slack token ([`standards/chat.md`](../../standards/chat.md#what-posts-there)).
+  An issue that can't be locked is withdrawn (closed as not planned) and a rerun
+  files a new one, so the channel may show a post for the withdrawn one first.
 
 **Close the issue as completed once every box is ticked.** That's how the next
 run knows what each org has. A dispatched run with `dry_run` (the default)

@@ -2,8 +2,8 @@
 # settings an Owner pastes by hand into each org in agents/org/settings.json,
 # or adds an org to that list. The issue reaches #infrastructure through the
 # chat tool's GitHub app, not from here. A touch that changes nothing to paste
-# files nothing. agents/org/README.md has the
-# rules; agents/org/settings_issue.py implements them.
+# files nothing. agents/org/README.md has the rules; agents/org/settings_issue.py
+# implements them.
 #
 # Every run checks main's current tip, not the pushed commit, so a run dropped
 # from the concurrency queue, a rerun of an old push and the first run all end
