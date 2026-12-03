@@ -133,7 +133,8 @@ you're on for rules 3 and 4.
 The PR is the unit of handoff. Read the plan for how it lands: its
 milestones' PRs, a repo rule that wants a merge or an apply between
 steps, a change past about 400 lines, independent fixes. More than one
-PR is rule 2, `a session per PR`: group the steps into PRs (split by PR,
+PR is rule 2, `a session per PR`, unless rule 1 already kept a
+direct-sized plan in `this session`: group the steps into PRs (split by PR,
 never by step; a bookkeeping-only step rides in its work PR), number them
 with their `after` waits as core.md "Queue sessions" titles them, and run
 the ladder again on each PR's steps for that session's own mode and
