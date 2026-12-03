@@ -166,5 +166,5 @@ plan-execution.md "Execution recommendation" (`a session per PR`), "Handing work
 
 ### What's next
 
-For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
+For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR; done, `Queue: session-handoff-heron 1`: `loop.md`, the ~150k stop rule, the completion handoff to a Sonnet session), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
 

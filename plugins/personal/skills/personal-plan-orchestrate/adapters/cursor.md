@@ -1,11 +1,11 @@
 # Cursor adapter
 
 How `personal-plan-orchestrate` runs on Cursor, where the dispatch tool is
-`Task` with a per-call `model`. [`SKILL.md`](../SKILL.md) is the core: the
-kickoff, the mode, the gates, the loop, the handoff. This file is the
-Cursor-specific rest: the models and what to check before using them, the
-dispatch call, the boundary rows, the tally, and what the harness can't
-enforce. Read `SKILL.md` first.
+`Task` with a per-call `model`. [`SKILL.md`](../SKILL.md) is the core and
+[`loop.md`](../loop.md) the loop. This file is the Cursor-specific rest:
+the models and what to check before using them, the dispatch call, the
+boundary rows, the tally, and what the harness can't enforce. Read
+`SKILL.md` first.
 
 The Cursor fixes (the list at the end) are phase 3 of the orchestrate-native
 plan; until they ship, the parent applies the core by hand: it runs
@@ -19,7 +19,7 @@ is true (a group of the plan has a PASS), and on a cloud agent on every
 session's first dispatch, only the first group of a unit with more than
 one goes out, and that unit stops at gate 5 (gated) or passes it as a
 checkpoint (unattended); a one-group unit goes out whole with no gate 5. A worker that discloses a rule it broke, blocked or ran, is gate 1
-in both modes, from its summary (`SKILL.md` "When a unit completes"): no
+in both modes, from its summary (`loop.md` "When a unit completes"): no
 retry, and its fix-up waits for the Owner.
 
 Contents: [Runner signal](#runner-signal) · [Harness gate: verify before proceeding](#harness-gate-verify-before-proceeding) · [Dispatch](#dispatch) · [Boundaries](#boundaries) · [Cost table and counting header](#cost-table-and-counting-header) · [Tokens](#tokens) · [Mode on Cursor](#mode-on-cursor) · [Phase 3](#phase-3)
@@ -126,7 +126,7 @@ directories. One assistant message calls `Task` twice, with `description`
 `Wave 2 of 3 [exec] repo-A m2 s1-s3` and `Wave 2 of 3 [exec] repo-B m2
 s4-s6`, `model: "grok-4-7[effort=high,fast=false]"`, and each prompt scoped to its
 repo. After both return, collect the summaries and drop the full outputs
-(they are on disk), then go on to "When a unit completes". A fix-up of that
+(they are on disk), then go on to `loop.md` "When a unit completes". A fix-up of that
 wave is the same with `Wave 2-fix of 3` (`2-fix2` for the second).
 
 **Worked example: a 2-repo `[deep]` wave.** The next group is an
@@ -141,7 +141,7 @@ That is the always-dispatch rule: the parent supervises, whatever the tier.
 ## Boundaries
 
 What each boundary dispatches. A gate in the row stops or is a checkpoint
-per the mode (`SKILL.md` "Gates"); the parent dispatches only after it.
+per the mode (`gates.md`); the parent dispatches only after it.
 
 | Boundary | Dispatch |
 |---|---|
@@ -214,7 +214,7 @@ on different models, and each line is priced at its own model's list rates
 (the standard's §"Model price table", "Agent costs are API-equivalent").
 
 **The running block**, printed at every stop with the Token log lines so
-far and their total (`SKILL.md` "Token tally" says when):
+far and their total (`loop.md` "Token tally" says when):
 
 ```
 tokens so far:
@@ -240,6 +240,11 @@ Questions are typed answers, read by `kickoff.md` "Reading the answer", unless
 the session offers a multiple-choice tool; then ask the same choices with
 it. A new session is a pasted prompt: print it on its own (the standard's
 §"Printing a prompt in chat").
+
+Cursor shows the parent no count of its own context, so every stop counts
+as over the threshold (`loop.md` "Stops and the context threshold"): the
+question goes in text with the Kickoff prompt under it, and the Owner picks
+where to answer.
 
 ## Phase 3
 

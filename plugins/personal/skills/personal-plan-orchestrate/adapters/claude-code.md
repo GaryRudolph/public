@@ -1,12 +1,12 @@
 # Claude Code adapter
 
 How `personal-plan-orchestrate` runs on Claude Code. [`SKILL.md`](../SKILL.md)
-is the core: the kickoff, the mode, the gates, the loop, the handoff. This
-file is only what is different here, in the order the loop reaches it: the
-dispatch call and its arguments, the hooks that check it, the run's result,
-what a runner and a limit do to it, and the tally. Read `SKILL.md` first;
-"Each unit" and "When a unit completes" there say when each step below
-happens.
+is the core, and [`loop.md`](../loop.md) the loop. This file is only what
+is different here, in the order the loop reaches it: the dispatch call and
+its arguments, the hooks that check it, the run's result, what a runner and
+a limit do to it, and the tally. `loop.md` "Each unit" and "When a unit
+completes" say when each step below happens; read a section of this file
+when the loop names it.
 
 `<P>` is the plugin's name, read as in `SKILL.md` "Detection" (a renamed
 copy of the plugin has its own). `K` is this skill's `scripts/` folder.
@@ -40,7 +40,10 @@ Once per session:
 
 Every fixed-choice question is an `AskUserQuestion` call; open questions
 (a worker's `needs_info`, a re-plan) stay text. The dialog waits inside the
-turn, so save first ("Questions, and saving before them" in `SKILL.md`).
+turn, so save first ("Questions, and saving before them" in `loop.md`).
+A parent over the context threshold asks a stop's question in text instead,
+with the Kickoff prompt under it (`loop.md` "Stops and the context
+threshold"): the options below become the replies the text names.
 - **The kickoff question:** the text block first (it keeps its `Reply`
   line, the fallback if the Owner declines the dialog and types), then one call
   with two questions:
@@ -104,7 +107,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   branch. The prompt arrives as `inbound_origin: mcp_create_session`, not
   a human message, so it is no paste: the new session asks the Owner to confirm
   unattended with one click ("A session **not** started from a paste" in
-  `SKILL.md`, and "The confirmation" above). Say so, with the new
+  `loop.md` "Resume", and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
   `[deep] Orchestrate <plan name>`, `tldr` one line starting `Opus high:`
@@ -140,7 +143,7 @@ default.
 
 Call the Workflow tool with `name: "<P>:plan-segment"` (never `script` or
 `scriptPath`) and `args` as a JSON object, never a string. Each launch is
-one dispatch unit, at the end of "Each unit" step 4.
+one dispatch unit, at the end of `loop.md` "Each unit" step 4.
 
 ```json
 { "plugin": "<P>",
@@ -169,7 +172,7 @@ one dispatch unit, at the end of "Each unit" step 4.
   a heading `#### s2` under `## m1` is `m1.s2`.
 - `approved` is `[]` except in the turn the Owner's answer started (or joined):
   then one `{gate, wave}` per gate they answered, `wave` being the launched
-  unit's wave number ("After an answer" in `SKILL.md` says which gates).
+  unit's wave number ("After an answer" in `loop.md` says which gates).
   `approval` is a top-level string beside `approved`, never inside its
   items, holding their message verbatim.
 - A `needs_info` group adds `"answer": {"question": "…", "answer": "<the same words as approval>"}`.
@@ -208,12 +211,16 @@ deny reads `PreToolUse:Workflow hook error: personal-plan-orchestrate gate:
    runner, and not taken back (`kickoff.md` "Reading the answer", decision 9
    and the mode switch).
 8. A raised guard carries an approval of `gate-guard`, and a raised fix-up
-   cap one of `gate-1`.
+   cap one of `gate-1`. Raised since this session's last launch, or, in a
+   session with no launch of the plan yet (a fresh session answering a
+   stop), since the plan as committed before the session began: the newest
+   commit of it authored before the transcript's first timestamp.
 9. Every group's directory and the plan's repo are on a task branch with
    `origin/HEAD` known, the branch being the group's; the plan and a
    refreshed handoff are committed and pushed, and so is every working
    directory of the last run.
-10. A new `WAIVED` line is the Owner's message verbatim, typed in this session.
+10. A new `WAIVED` line (new against rule 8's baseline) is the Owner's
+   message verbatim, typed in this session.
 
 The numbers are `orchestrate_gate.py`'s.
 
@@ -228,7 +235,7 @@ loaded checks nothing. Quote the reason, then:
 | The deny says | Fix |
 |---|---|
 | `args.state differs from plan_state.py` | Re-run `plan_state.py` after your last plan edit and pass it verbatim. |
-| `task branch: … no branch checked out`, `is on X, not the group's branch`, `shared branch` | Cut or switch to the task branch (`SKILL.md` "Task branches"); the group's `branch` is the directory's. |
+| `task branch: … no branch checked out`, `is on X, not the group's branch`, `shared branch` | Cut or switch to the task branch (`kickoff.md` "Task branches"); the group's `branch` is the directory's. |
 | `origin's default branch is unknown` | `git -C <dir> remote set-head origin --auto`. |
 | `unattended mode is not confirmed` | Another session, harness or runner confirmed it, or no human turn here is the answer: ask the kickoff question again. |
 | `no human turn in this session is the recorded mode answer verbatim`, after a dialog | The dialog was declined, resolved itself while the Owner was away, ended in a follow-up, or its input carried answers: ask it again. |
@@ -278,7 +285,7 @@ the runner tokens against an assigned branch.
 ## The result
 
 The completion notification starts the turn. Then, for "When a unit
-completes" in `SKILL.md`:
+completes" in `loop.md`:
 - **check:** `python3 $K/check_wave.py check --snapshot <snapshot> --run
   $C/projects/<slug>/<S>/workflows/<runId>.json` (add `--baseline` for a
   fix-up). The record supplies the plan path and the trailers.
@@ -287,15 +294,15 @@ completes" in `SKILL.md`:
   `checkpoints` (log them), `retries` (log them), `questions` (a
   `needs_info` group's question, asked verbatim), `breaches` (`{id,
   breach}` for every rule a worker disclosed breaking: the run stopped at
-  gate 1 for them, and `SKILL.md` "When a unit completes" makes each group
+  gate 1 for them, and `loop.md` "When a unit completes" makes each group
   CONCERNS), and per group `work` (with `breaches`, `newFiles`, each file
   the worker created with its reason when the Shape section lacks it, and
   `surprises`, whose `env:` lines go to the handoff's Environment notes),
   `review` (verdict, note, findings), `from`, `branch`, `tier` (`fast` for
   a check-only fix-up, whatever its wave's tier).
-- A `stop` of `gate` or a failed check goes to the branch step in `SKILL.md`
+- A `stop` of `gate` or a failed check goes to the branch step in `loop.md`
   (a fix-up is the next unit, or the stop is asked); `done` goes back to
-  "Each unit"; `end` is final completion.
+  "Each unit"; `end` is final completion (`completion.md`).
 
 ## The Agent path
 
@@ -330,13 +337,13 @@ avoids the runner Stop hook.
 
 - **The runner's Stop hook** (`~/.claude/stop-hook-git-check.sh`) is a git
   check: it fires at a turn's end only while the tree is dirty or unpushed,
-  as it is while workers run. It is not an instruction (`SKILL.md` "Each
+  as it is while workers run. It is not an instruction (`loop.md` "Each
   unit", step 5): reply in one line, don't commit or push. The web harness
   also blocks `sleep N; cmd` chains: don't wait in the shell. The container
   stays up while a run works.
 - **A cloud session** gets its own `claude/…` branch from the default
-  branch: `kickoff.md` "A new session on a plan already kicked off", path
-  (b), fast-forwards it to the prompt's branch. One the kickoff starts
+  branch: `loop.md` "Resume", path (b), fast-forwards it to the prompt's
+  branch. One the kickoff starts
   with `create_session` ("A new session" above) is assigned the task
   branch itself.
 - **No resume.** Claude Code reruns a failed agent, and every agent that
@@ -349,7 +356,7 @@ avoids the runner Stop hook.
   branch holds the plan and a handoff as of the last reviewed wave, so a
   lost session or container costs at most the wave in flight.
 - **A stop with unreviewed worker commits** pushes them, labeled
-  `UNREVIEWED` (decision 12, `SKILL.md` "Questions, and saving before
+  `UNREVIEWED` (decision 12, `loop.md` "Questions, and saving before
   them"). The handoff commit sits on top of them in the plan's repo, so
   pushing the handoff pushes them, and hook rule 9 checks every working
   directory.
@@ -365,9 +372,10 @@ avoids the runner Stop hook.
   which costs little.
 - **Idle compaction.** Claude Code compacts a conversation over 200K tokens
   left idle about 54 minutes (v2.1.299+), so a parent waiting at a gate can
-  come back compacted. Let it: every wait follows a save (`SKILL.md`
+  come back compacted. Let it: every wait follows a save (`loop.md`
   "Questions, and saving before them"), so the plan and the pushed handoff
-  hold what the run needs. A parent that finds its context compacted
+  hold what the run needs. A parent that size printed the Kickoff prompt
+  at its stop, so the cheaper answer is in a fresh session anyway. A parent that finds its context compacted
   re-reads the plan and the handoff and re-runs `plan_state.py` before it
   acts on an answer.
 
@@ -421,7 +429,7 @@ Wave N is the unit the previous run carried. For a session's first run,
 the window is `start:<runId>` and the row `orchestrator-kickoff <plan
 name>` in the session that kicked off, `orchestrator-resume <plan name>` in
 any later one. At a save that ends a turn to wait or ends the session
-(`SKILL.md` "Token tally", the open stretch), tally `--parent-window
+(`loop.md` "Token tally", the open stretch), tally `--parent-window
 <lastRunId>:end` (or `start:end` before any launch) under the same row,
 and let the later line of that row replace it if the session goes on.
 Windows don't overlap, so the guard never counts the parent twice. Parent
@@ -429,9 +437,15 @@ lines are exact; the turn being written isn't flushed yet, a small tail
 the standard says to ignore. Subagent lines in a live session stay `(output
 est.)` at completion: their session's `cost-state` record also covers the
 parent and every other wave, so keep the lines rather than merging them.
+At a stop, `token_tally.py --session-dir $C/projects/<slug>/<S> --context`
+prints the parent's context at its last call (input, cache read and cache
+write), which `loop.md` "Stops and the context threshold" compares with
+~150k. It reads the transcript, so it works on a workstation as on a
+runner.
+
 `--check-routing` exits 2 when an agent ran on another model than its
 tier's (an `availableModels` substitution, or a wrong alias): that is gate 1
-(`SKILL.md` "When a unit completes", step 2).
+(`loop.md` "When a unit completes", step 2).
 
 ## Gotchas
 
