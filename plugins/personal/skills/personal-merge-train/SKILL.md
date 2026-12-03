@@ -290,7 +290,9 @@ its rows with `ArtifactData` in batches: `meta/run`, `meta/facts`,
 `cars/*`, `decisions/*`, `notes/*`, `log/*` (reference.md "Digest rows").
 Later changes are row writes, not republishes. Ticks (`checks/*`) are the
 Owner's; never write them. The page shows all but `meta/facts` and
-`log/*`, which are the run's own state.
+`log/*`, which are the run's own state; its merge instructions follow
+`meta/run`'s `shape` and `defaultBranch`, so rewrite them when an answer
+changes the shape.
 
 It shows, top to bottom: the next PR to merge and why it isn't ready yet;
 the ladder in merge order with each car's state, tier, model, branch and
@@ -303,7 +305,9 @@ run's state are the tracking issue's body: the same sections as task
 lists, edited in place. Only if the repo also gates or forbids that issue
 write, and the Owner didn't keep a confirmation for it, do they go in a
 train file on the session's branch (reference.md "Train file
-(fallback)"), linked once from every car's PR body, as it opens, by its
+(fallback)"): write it at the end of section 1, commit and push it, and
+again at every change the rows would get (core.md "Runner scratch rides
+the branch"). Link it once from every car's PR body, as it opens, by its
 path on the session's branch. Section 7 leaves it there, so the links
 keep working with no later PR-body edits.
 

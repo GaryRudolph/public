@@ -14,7 +14,7 @@ holding what the digest rows would.
 
 Source: <register path, issue, plan or list>
 Tracking: <owner/repo#N>
-Digest: <artifact URL>
+Digest: this file, `specs/handoffs/train-{topic}-{word}.md` on <session branch>
 Approved: <date>, "<the Owner's words that asked for the run>"
 Status: <running | waiting on the Owner to merge #N | done | held: <why>>
 
@@ -109,7 +109,9 @@ doesn't render `meta/facts` or `log/*`.
     "subtitle": "<what the train fixes, in a sentence>",
     "links": [{"label": "Issue", "text": "<owner/repo#N>", "url": "https://github.com/<owner>/<repo>/issues/<N>"}],
     "counts": "<7 cars, 12 decisions, 2 deferred>",
-    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>"
+    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>",
+    "shape": "<stacked | off-default>",
+    "defaultBranch": "<the repo's default branch>"
   },
   "meta/facts": {
     "source": "<register path, issue, plan or list>",
@@ -117,7 +119,7 @@ doesn't render `meta/facts` or `log/*`.
     "approved": "<date>, \"<the Owner's words that asked for the run>\"",
     "status": "<running | waiting on the Owner to merge #N | done | held: <why>>",
     "merge": "squash; delete merged branches <yes|no>; up to date required <yes|no>; merge queue <yes|no>",
-    "ciOnStacked": "<yes | no: pull_request filters branches: [main]>",
+    "ciOnStacked": "<yes | no: pull_request filters branches: [<default>]>",
     "gates": "local gate `<command>`; Owner gates <none | what>",
     "agentRules": "<none beyond the defaults | each gated or forbidden action, with its rule>",
     "shape": "<stacked line | cars off the default branch | stacked, asking at each gated step>, because <the answer, or the recommendation while it's open>",
