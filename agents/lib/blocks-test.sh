@@ -43,7 +43,7 @@ fail() {
 # Setup
 # ---------------------------------------------------------------------------
 
-rm -rf "$BUILD_DIR"
+rm -rf "$TEST_DIR"  # only its own sandbox: the other tests may be running beside it (make -j)
 mkdir -p "$FAKE_HOME" "$FAKE_WIN_HOME" "$FAKE_PROJECTS" "$(dirname "$FAKE_SOURCE")"
 
 # Build a representative source AGENTS.md including a verification canary.
@@ -405,7 +405,7 @@ assert_grep "$CANARY_PHRASE" "$CX_HOME/AGENTS.md"
 
 if [ "$FAILED" = "0" ]; then
     printf '\n=== all tests passed ===\n'
-    rm -rf "$BUILD_DIR"
+    rm -rf "$TEST_DIR"
     exit 0
 fi
 printf '\n=== TESTS FAILED ===\n' >&2
