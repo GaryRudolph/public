@@ -7,7 +7,9 @@ description: >-
   set (or say why it's skipped), fix CI, remove the runner's handoff files,
   mark it ready, work Copilot's review in rounds until every comment has an
   outcome, waiting on CI and reviews itself, then stop, notify, and report
-  the tally for the Owner to merge. Never merges. Triggers: "open a PR",
+  the tally for the Owner to merge. A trivial prose change takes the fast
+  lane: no review round, its CI and Copilot request cancelled, merge-ready
+  at once for the Owner to merge or bypass. Never merges. Triggers: "open a PR",
   "PR this", "ship it", "punch it chewie", "make it so" (as the whole
   message, not "make it so that ..."), "get this ready to merge", the work
   on a task branch is done, a PR was just opened (the
@@ -34,6 +36,9 @@ core.md's "Pause after each step" and "Wait for approval": don't stop
 between its steps to ask or to show progress. It stops only at an exit
 below, or when the Owner said "draft only" or "hold" for this PR. None of
 it is a "merge it": the Owner merges.
+
+Before each wait, check the fast lane (below): a trivial change skips
+the wait and goes to step 5.
 
 When the Owner asks to fix a conflict on an open PR ("fix the conflict",
 "resolve conflicts"), whether this session drove it or not, go straight to
@@ -141,6 +146,9 @@ CI runs once it's moved onto the default branch
    it's counted in the tally by tier and outcome, with the why for a
    decline.
 
+A round whose push is fast lane (a typo or wording fix for a `nit:`, say)
+ends the loop: no new round, its runs cancelled, step 5.
+
 Stop after three rounds that each needed a fix: once Copilot has reviewed
 the third fix push, go to step 5 and report what's still open. Copilot
 can find something new on every push forever.
@@ -155,8 +163,11 @@ open.
 
 Check:
 
-- The required checks are green on the head commit.
-- Copilot's latest review covers the head commit, or the head's only
+- The required checks are green on the head commit, or the PR is in the
+  fast lane and they were green on an earlier commit (a new fast-lane PR:
+  on its first run).
+- Copilot's latest review covers the head commit, or the PR is in the
+  fast lane, or the head's only
   change since it is a base merge or a `[skip]` or `[check]` resolution,
   or the report says why not (it never posted, or the round cap was hit),
   and no other requested review is pending (one requested only by a base
@@ -189,6 +200,46 @@ merges, or says "merge it", and then git.md "Merging" applies.
 
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
+
+## Fast lane
+
+review.md "Fast lane" says when a change qualifies: `[skim]` or `[skip]`,
+no risk tag, prose that changes what nothing does, about 10 changed
+lines, and CI already run on the PR. Check it for the whole PR at step 1
+and for each push after CI went green on the PR (a round's fixes, an ask
+from the Owner, a tagalong). The Owner can also call it ("fast lane",
+"just merge it", "skip Copilot") on any PR, or turn it off ("full loop").
+
+- **New PR in the fast lane.** Steps 1 and 2 as usual (no `/code-review`
+  at this tier), and wait for CI's first run. Mark it ready when it's
+  green, then remove Copilot's request at once, and go to step 5 without
+  waiting for a review.
+- **Push in the fast lane.** Don't wait for its CI or request a review.
+  Go to step 5.
+
+Either way, before the report:
+
+- **Remove the pending review request.** Read the login from the PR's
+  `requested_reviewers` (Copilot's bot login, as GitHub lists it), then
+  `gh api -X DELETE "repos/{owner}/{repo}/pulls/{n}/requested_reviewers"
+  -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
+  to stop: just don't wait for it.
+- **Cancel the push's CI runs** (not a new PR's first run): list them with
+  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>"`, and
+  for each one `queued` or `in_progress`, the GitHub MCP
+  `actions_run_trigger` with `cancel_workflow_run`, or `gh api -X POST
+  "repos/{owner}/{repo}/actions/runs/{id}/cancel"`.
+- If either call is refused (a proxy, a permission), don't retry: say so
+  in the report and don't wait anyway.
+
+Report merge-ready with what was cancelled, so the Owner knows the merge
+needs a bypass: `Fast lane: [skim] 2 lines. Cancelled 2 CI runs on
+a1b2c3d (green on 9f8e7d6) and the Copilot request; merge or bypass.` A
+review that posts anyway isn't waited for; act only on a real `blocking:`
+finding (review.md "Fast lane"). When the Owner says "merge it", merge
+through the API as git.md "Merging" says, without waiting or arguing; if
+GitHub refuses on a pending or cancelled check, say so in one line and
+leave the bypass to them.
 
 ## Keeping up with the base
 
@@ -337,6 +388,7 @@ ends.
 | ❓ | ❓ **Question:** \<the question\> | An exit that needs the Owner's answer: a contract, design or security call, a conflict that picks a behavior, findings past the round cap |
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
+| ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
 | 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed, something else is still open here, such as child sessions (`2 child sessions open: <titles>`) |
 

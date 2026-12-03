@@ -158,6 +158,21 @@ A review an agent posts on the PR is a second opinion on a finished change: `/co
 
 Where a repo lets an agent's approval count toward a required approval, it satisfies the ruleset, not the human reviewers the tier suggests. A push dismisses it, and the review on that push restores it.
 
+### Fast lane
+
+A change that can't break anything doesn't buy a review round or a wait. The Owner would rather merge it now, bypassing whatever is still running, than watch CI and Copilot finish on a typo.
+
+A change is in the fast lane when all of these hold for it (the whole PR, or a push since CI last went green on the PR):
+
+- It tiers `[skim]` or `[skip]` with no risk tag.
+- It changes what nothing does: a typo, a sentence's wording, a docs line, a comment. A line a tool or an agent reads as a rule, a default or config isn't fast lane (in a standards or skills repo, rewording what a rule asks is `[check]`).
+- It's small: about 10 changed lines.
+- CI has already run on the PR: green on an earlier commit for a push; a new PR waits for its first run, since a docs check (links, the docs map) is what catches a broken one-liner.
+
+Then the agent requests no review, removes a Copilot request still pending where it can, cancels the CI runs the push started (not a new PR's first run), and reports the PR merge-ready at once, naming what it cancelled so the Owner can merge or bypass. A review that posts anyway isn't waited for: read it, and act only on a `blocking:` finding that holds up under "Fix what's real", before or after the merge. The fast lane applies on its own; the Owner can also call it on any PR ("fast lane", "just merge it", "skip Copilot"), and "full loop" turns it off for the PR.
+
+When the Owner says "merge it" in the fast lane, merge without waiting for checks or reviews and without arguing for them. On a change tiered `[check]` or deeper, say so once, in one line, then do it. If GitHub refuses because a required check is pending or cancelled, say so in one line and leave the bypass to the Owner.
+
 ## Description layout
 
 Everything goes in the PR description, because that's what a reviewer opens on GitHub, often from a phone, and because the squash copies it to `main` as the commit message ([git.md](git.md) "PR Body"). The always-visible part comes first: what's true today and what changes, the before and after, the review guide, validation and rollback. Then one `<details>` block per tier present, deepest first, so each tier collapses on its own. `[study]` starts open.
