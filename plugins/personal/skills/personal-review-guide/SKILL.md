@@ -95,7 +95,9 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
   and `Before` lines, into `.scratch/`. Never switch branches or add a
   worktree to get the before; use the surface's own recipe, or
   `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
-  follow the surface's `Preview` (`if-cheap` when omitted).
+  follow the surface's `Preview` (`if-cheap` when omitted); a plan's preview
+  images are the same combined, labelled image in the aspect-fit layout
+  (review.md "Visual changes"), the mockup side labelled `After (mockup)`.
 - A visual: if it fits in the description, put it there (review.md "Visual
   changes"). A diagram explains it: Mermaid, as above. A person looks at it
   (a screen, a render, a generated image or PDF, a surface's output):
