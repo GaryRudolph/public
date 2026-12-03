@@ -164,11 +164,25 @@ The first-class harness targets and the token format each uses:
 | Harness | File | Array / key | Token format |
 |---|---|---|---|
 | **Grok Build desktop** (formerly Cursor; harness id `cursor_ide`) | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
+| **Grok Build TUI** (`grok`) | `<repo>/.grok/config.toml` | additive `[[permission.rules]]` tables | `action = "allow"`, `tool = "bash"`, `pattern = "<cmd>"`, the exact command; no rule for a segment containing `*`, `?` or `[` |
 | **Claude Code** | `<repo>/.claude/settings.json` | `permissions.allow` | `"Bash(<cmd>)"`, the exact command; no token for a segment containing `*` |
 | **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
 The legacy Cursor CLI (`agent`, `.cursor/cli.json`) was a target until
 Cursor became Grok Build (2026-12-03); the scout neither reads nor writes it.
+
+**grok rule.** grok's permission patterns are globs (`Bash(git *)` is `git`
+with any arguments), so a pattern with no glob character names one command,
+and `render.py` writes the segment itself, never a wildcard; a segment holding
+`*`, `?` or `[` gets no rule. It appends a `[[permission.rules]]` table to the
+repo's `.grok/config.toml` (project config may hold `[permission]`) and leaves
+the rest of the file as it was. A file whose `[permission]` already holds an
+inline `rules = [...]` can't take that table, so `render.py` stops with an
+error and asks for `Bash(<cmd>)` in `[permission].allow` by hand. `scan.py`
+reads `[permission].allow` entries as Claude Code's `Bash()` forms and allow
+rules with `tool = "bash"` as `Bash(<pattern>)`. Both need Python 3.11+
+(`tomllib`): on an older Python nothing in a grok file counts as covered, and
+`scan.py` warns.
 
 **Claude Code rule.** `render.py` writes `Bash(<cmd>)`, which Claude Code
 matches as that exact command, never the prefix `Bash(<cmd>:*)`: `Bash(git
@@ -269,6 +283,7 @@ created.
 | Harness | Global file |
 |---|---|
 | Grok Build desktop | `$CURSOR_DATA_HOME/permissions.json` (default `~/.cursor/permissions.json`) |
+| Grok Build TUI | `$GROK_DATA_HOME/managed_config.toml` and `config.toml` (default `~/.grok`); both apply, so an allow in either covers |
 | Claude Code | `<dir>/settings.json` for each existing dir in `$CLAUDE_CONFIG_DIRS`, plus the session's `$CLAUDE_CONFIG_DIR` (else `~/.claude`), plus managed settings (see below) |
 | Gemini | `$GEMINI_DATA_HOME/policies/*.toml` (default `~/.gemini/policies/*.toml`) |
 
@@ -327,6 +342,7 @@ counts them (the org's base settings don't set it).
 | Harness | Per-repo file |
 |---|---|
 | Grok Build desktop | `.cursor/permissions.json` |
+| Grok Build TUI | `.grok/config.toml` |
 | Claude Code | `.claude/settings.json` |
 | Gemini | `.gemini/policies/*.toml` |
 

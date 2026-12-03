@@ -447,6 +447,90 @@ class MakePrerequisites(unittest.TestCase):
         self.assertEqual(got["make check"], scan.REMOTE)
 
 
+class GrokRenderThenScan(unittest.TestCase):
+    """What render.py appends to .grok/config.toml allows exactly the
+    approved command, scan.py reads it back as covering only that command,
+    and the rest of the file is left as it was."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / ".git").mkdir()
+        self.cfg = self.repo / ".grok" / "config.toml"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def covers(self, command):
+        return scan.covered_by(command, scan.grok_prefixes_from_toml(self.cfg))[0]
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_make_test_is_exact(self):
+        self.assertEqual(render_cli(self.repo, "make test", "grok").returncode, 0)
+        import tomllib
+        data = tomllib.loads(self.cfg.read_text())
+        self.assertEqual(data["permission"]["rules"],
+                         [{"action": "allow", "tool": "bash", "pattern": "make test"}])
+        self.assertTrue(self.covers("make test"))
+        for other in ("make release", "make testflight", "make test x", "make"):
+            self.assertFalse(self.covers(other), other)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_existing_content_is_kept_and_append_is_idempotent(self):
+        self.cfg.parent.mkdir()
+        before = '# mine\n[permission]\nallow = ["Bash(git status)"]\n\n[mcp_servers.x]\ncommand = "x"\n'
+        self.cfg.write_text(before)
+        render_cli(self.repo, "make test", "grok")
+        render_cli(self.repo, "make test", "grok")
+        after = self.cfg.read_text()
+        self.assertTrue(after.startswith(before))
+        self.assertEqual(after.count("[[permission.rules]]"), 1)
+        self.assertTrue(self.covers("git status"))
+        self.assertTrue(self.covers("make test"))
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_an_allow_entry_already_covers_it(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(make test)"]\n')
+        render_cli(self.repo, "make test", "grok")
+        self.assertNotIn("[[permission.rules]]", self.cfg.read_text())
+
+    def test_glob_segment_is_skipped(self):
+        for seg in ("make test*", "ls ?", "ls [ab]"):
+            r = render_cli(self.repo, seg, "grok")
+            self.assertIn("skipped: %s -> grok" % seg, r.stderr)
+        self.assertFalse(self.cfg.exists())
+
+    def test_inline_rules_array_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        before = '[permission]\nrules = [{ action = "allow", tool = "read" }]\n'
+        self.cfg.write_text(before)
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("inline `rules = [...]`", r.stderr)
+        self.assertEqual(self.cfg.read_text(), before)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_invalid_toml_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text("[permission\n")
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.cfg.read_text(), "[permission\n")
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_global_layers_both_count(self):
+        home = self.repo / "grokhome"
+        home.mkdir()
+        (home / "managed_config.toml").write_text('[permission]\nallow = ["Bash(git status)"]\n')
+        (home / "config.toml").write_text(
+            '[[permission.rules]]\naction = "allow"\ntool = "bash"\npattern = "make test"\n'
+            '[[permission.rules]]\naction = "deny"\ntool = "bash"\npattern = "make lint"\n')
+        got = scan.grok_home_prefixes(home)
+        self.assertEqual(sorted(got), ["git status", "make test"])
+        self.assertFalse(scan.covered_by("make lint", got)[0])
+
+
 class Unwrap(unittest.TestCase):
     def test_forms(self):
         u = scan._unwrap_token

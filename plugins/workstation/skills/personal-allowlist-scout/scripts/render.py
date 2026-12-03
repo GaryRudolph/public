@@ -11,7 +11,12 @@ writes a deny rule, never touches a harness that already covers the command.
 
 Supported targets
 -----------------
-  cursor_ide  <repo>/.cursor/permissions.json  ->  terminalAllowlist  (raw prefix strings)
+  cursor_ide  <repo>/.cursor/permissions.json  ->  terminalAllowlist  (raw prefix strings;
+                                                  the Grok Build desktop app, formerly Cursor)
+  grok        <repo>/.grok/config.toml         ->  additive [[permission.rules]] tables
+                  action = "allow"
+                  tool = "bash"
+                  pattern = "<the exact command>"     (Grok Build TUI; none for a glob)
   claude      <repo>/.claude/settings.json     ->  permissions.allow  (exact Bash(<cmd>) tokens)
   gemini      <repo>/.gemini/policies/<name>.toml  additive [[rule]] blocks
                   toolName = "run_shell_command"
@@ -165,6 +170,96 @@ def _add_claude(path: Path, segment: str, dry_run: bool) -> bool:
         return False
 
 
+_GROK_GLOBS = set("*?[")
+
+
+def _grok_rule_block(segment: str) -> str:
+    """The [[permission.rules]] table that allows exactly *segment* in grok:
+    tool bash, the command itself as the pattern (no glob)."""
+    return ('\n[[permission.rules]]\naction = "allow"\ntool = "bash"\n'
+            'pattern = %s\n' % json.dumps(segment))
+
+
+def _grok_parse(text: str):
+    """Parse TOML with tomllib (Python 3.11+). Returns the dict, None when
+    tomllib isn't available, or raises ValueError when the text isn't TOML."""
+    try:
+        import tomllib
+    except ImportError:
+        return None
+    return tomllib.loads(text)
+
+
+def _grok_allows(data) -> set:
+    """The exact bash allows in a parsed grok config: [permission].allow
+    Bash(<cmd>) entries and allow rules with tool bash and a pattern."""
+    out = set()
+    perm = data.get("permission") if isinstance(data, dict) else None
+    if not isinstance(perm, dict):
+        return out
+    for tok in perm.get("allow") or []:
+        if isinstance(tok, str):
+            m = re.match(r"^Bash\((.*)\)$", tok.strip())
+            if m:
+                out.add(m.group(1).strip())
+    for rule in perm.get("rules") or []:
+        if (isinstance(rule, dict) and rule.get("action") == "allow"
+                and str(rule.get("tool", "")).lower() == "bash"
+                and isinstance(rule.get("pattern"), str)):
+            out.add(rule["pattern"].strip())
+    return out
+
+
+def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
+    """Append an allow rule for *segment* to <repo>/.grok/config.toml as a
+    [[permission.rules]] table (additive, like the Gemini [[rule]] blocks;
+    nothing else in the file is touched). Returns True on success or when
+    already allowed, False on an error, None when the segment holds a glob
+    character and so has no exact form. A file whose [permission] holds an
+    inline `rules = [...]` can't take a [[permission.rules]] table; it is left
+    alone with an error."""
+    segment = segment.strip()
+    if not segment or any(c in _GROK_GLOBS for c in segment):
+        sys.stderr.write(
+            "skip:   grok has no exact form for %r (glob character); "
+            "not written\n" % segment)
+        return None
+    text = _read_text(path)
+    if re.search(r"(?m)^\s*rules\s*=", text):
+        sys.stderr.write(
+            "error: grok %s has an inline `rules = [...]`; add Bash(%s) to "
+            "[permission].allow by hand\n" % (path, segment))
+        return False
+    try:
+        data = _grok_parse(text)
+    except ValueError as exc:
+        sys.stderr.write("error: grok %s is not valid TOML: %s\n" % (path, exc))
+        return False
+    block = _grok_rule_block(segment)
+    if data is not None:
+        if segment in _grok_allows(data):
+            return True
+    elif block.strip() in text:
+        return True
+    new_text = (text.rstrip("\n") + "\n" if text.strip() else "") + block
+    if data is not None:
+        try:
+            _grok_parse(new_text)
+        except ValueError as exc:
+            sys.stderr.write("error: grok %s would not parse after the "
+                             "append: %s\n" % (path, exc))
+            return False
+    if dry_run:
+        sys.stderr.write("[dry-run] would write %s\n" % path)
+        return True
+    try:
+        _atomic_write(path, new_text)
+        return True
+    except OSError as exc:
+        sys.stderr.write("error: grok %s: %s\n" % (path, exc))
+        return False
+
+
 def _toml_string(s: str) -> str:
     """Return a TOML basic string literal for *s* (double-quoted, minimal escaping)."""
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -279,7 +374,7 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
 # ---------------------------------------------------------------------------
 
 HARNESS_WRITERS = {
-    "cursor_ide", "claude", "gemini",
+    "cursor_ide", "grok", "claude", "gemini",
 }
 
 
@@ -295,6 +390,9 @@ def write_entry(repo: Path, segment: str, harness: str,
     if harness == "cursor_ide":
         path = repo / ".cursor" / "permissions.json"
         return _add_cursor_ide(path, segment, dry_run)
+
+    if harness == "grok":
+        return _add_grok(repo / ".grok" / "config.toml", segment, dry_run)
 
     if harness == "claude":
         path = repo / ".claude" / "settings.json"
