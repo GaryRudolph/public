@@ -36,13 +36,13 @@ Everything else is other skills, run as they are:
 car, [`personal-ship-pr`](../personal-ship-pr/SKILL.md) drives each PR,
 [`personal-codebase-review`](../personal-codebase-review/SKILL.md) records
 fix claims and statuses. [`reference.md`](reference.md) has the templates:
-the train file, the worker brief, the PR body line, the digest rows, the
-cards.
+the digest rows (which are the run's state), the worker brief, the PR body
+line, the cards.
 
 ## What the ask approves
 
 Asking for this run (any trigger above, or "decide based on my standards
-and fix them") is the Owner's approval, recorded in the train file, for:
+and fix them") is the Owner's approval, recorded in the digest's `meta/facts` row, for:
 
 - **Fixes in this session.** `personal-codebase-review` keeps remediation
   out of the reviewing session; this run is the exception the Owner asked
@@ -53,7 +53,8 @@ and fix them") is the Owner's approval, recorded in the train file, for:
   the rubric marks auto, and each lands in the ledger with how to undo it.
 - **Pushing one branch per car.** On a runner whose harness assigns one
   branch, the ask is the permission to push the car branches beside it
-  (`fix/<slug>`, one per car). The assigned branch holds the train file.
+  (`fix/<slug>`, one per car). The assigned branch gets no train state:
+  the run commits nothing of its own to the repo.
 - **Not stopping between cars.** core.md's "Pause after each step" doesn't
   apply inside the train. It stops only at "Exits".
 
@@ -63,7 +64,7 @@ rules on what an agent may do (core.md "Standards Precedence": project
 first): where they gate or forbid a step above, section 1 finds it and the
 Owner picks the train's shape before any branch is cut.
 
-## 1. Facts and the train file
+## 1. Facts and the digest
 
 Before deciding anything, read:
 
@@ -141,12 +142,13 @@ asks, and plan.yml plans no PR whose base isn't main`). Build the train on
 the recommended options until the Owner answers. Whatever the answer, take
 no action the repo forbids, and an answer here never stands in for a
 confirmation the repo wants at the moment of the action. Record the
-answer and its reason in the train file's repo facts and as a ledger row.
+answer and its reason in `meta/facts` and as a ledger row.
 
-Write the train file, `specs/handoffs/train-{topic}-{word}.md` on this
-session's task branch (reference.md "Train file"), and commit and push it.
-It's the run's state: after a compaction or a respawn, read it first.
-Update it at every car transition, before the digest.
+Then publish the digest (section 5) with `meta/run` and `meta/facts` and
+no cars yet. Its database is the run's state, and nothing else is: after
+a compaction or a respawn, find it (Artifact `list`, by its title) and
+read its rows with `ArtifactData` before anything else. Write a `log/`
+row at every car transition, then the row it changes.
 
 ## 2. Decide each item
 
@@ -181,12 +183,11 @@ or bent, the run being unattended at all).
 **Ask once, up front.** Collect every `ask`, and every choice from
 "Where the repo's rules and the train differ", and put them in choice
 dialogs (four questions each, the recommended option first) once the
-digest is up (end of section 3) and before any worker starts, so the
+digest has the cars (end of section 3) and before any worker starts, so the
 Owner answers with the whole train in front of them; several dialogs back
 to back is fine, the repo-rule choices first. Each question names the car
 it holds, or the whole train. An answer that changes the train's shape or
-a car rewrites the train file and the digest rows before any branch is
-cut. While a question is open, its car is held at the back of
+a car rewrites the digest rows before any branch is cut. While a question is open, its car is held at the back of
 the train and the rest run; an answer that adds a rule (a severity
 guideline, a naming rule) becomes its own car, ahead of the cars that
 apply it. Questions found mid-run (a worker's `needs_info`) are asked the
@@ -226,7 +227,7 @@ holds only its car, which is planned last and cut after its answer.
 - **Tiers.** Tag each car's steps (`personal-plan-tag-tiers`); the highest
   tag picks its worker's model and effort.
 
-Then publish the digest (section 5) with every car `pending`, the ledger
+Then fill the digest (section 5) with every car `pending`, the ledger
 so far and the open questions, and report the train in the terminal with
 its link: a table of car, title, items, tier and model, base; the count of
 auto decisions; the repo-rule choices; and the held cars with their
@@ -275,19 +276,21 @@ side by side.
    Only when a later car needs that fix to build or pass does it merge the
    car before's branch in (a merge, never a rebase).
 
-Update the train file and the digest at each change of a car's state:
+Update the digest's rows at each change of a car's state:
 `pending`, `draft`, `ready`, `merged`, `held`.
 
 ## 5. The digest
 
-Published at the end of section 3, before the first question and the
-first worker, so the Owner has the whole train to look at and check from
-the start. Publish [`templates/digest.html`](templates/digest.html) as an
-Artifact with the `db` capability (load `artifact-capabilities` first),
-then write its rows with `ArtifactData` in one batch: `meta/run`, `cars/*`,
-`decisions/*`, `notes/*` (reference.md "Digest rows"). Later changes are
-row writes, not republishes. Ticks (`checks/*`) are the Owner's; never
-write them.
+Published at the end of section 1, and filled with every car `pending`
+at the end of section 3, before the first question and the first worker,
+so the Owner has the whole train to look at and check from the start.
+Publish [`templates/digest.html`](templates/digest.html) as an Artifact
+with the `db` capability (load `artifact-capabilities` first), then write
+its rows with `ArtifactData` in batches: `meta/run`, `meta/facts`,
+`cars/*`, `decisions/*`, `notes/*`, `log/*` (reference.md "Digest rows").
+Later changes are row writes, not republishes. Ticks (`checks/*`) are the
+Owner's; never write them. The page shows all but `meta/facts` and
+`log/*`, which are the run's own state.
 
 It shows, top to bottom: the next PR to merge and why it isn't ready yet;
 the ladder in merge order with each car's state, tier, model, branch and
@@ -295,13 +298,14 @@ base; the decisions ledger, each with a checkbox and how to undo it; the
 Owner's calls and answers; the deferred items with their cards.
 
 Link it from the tracking issue (or the source issue) and from every car's
-PR body. Where the harness has no Artifact tool, the digest is the
-tracking issue's body: the same sections as task lists, edited in place.
-If the repo also gates or forbids that issue write and the Owner didn't
-keep a confirmation for it, the digest is the train file on the
-session's branch, linked from every car's PR body by a permalink at the
-commit that last updated it (refreshed with each update), so the links
-still resolve after section 7 removes the file.
+PR body. Where the harness has no Artifact tool, the digest and the
+run's state are the tracking issue's body: the same sections as task
+lists, edited in place. Only if the repo also gates or forbids that issue
+write, and the Owner didn't keep a confirmation for it, do they go in a
+train file on the session's branch (reference.md "Train file
+(fallback)"), linked once from every car's PR body, as it opens, by its
+path on the session's branch. Section 7 leaves it there, so the links
+keep working with no later PR-body edits.
 
 ## 6. Merging and restacking
 
@@ -341,7 +345,7 @@ car k merges:
    merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
 4. **Report.** Set car k `merged` and car k+1 `ready` (or why not: a car
    cut only now is `pending` until section 4 ships it) in the
-   train file and the digest, tick the tracking issue (or, where section 1
+   digest's rows, tick the tracking issue (or, where section 1
    left that to the Owner, list it for the final report), and notify:
    `<repo>#<k+1> next: base updated, CI green`.
 
@@ -359,8 +363,6 @@ When every car has merged or been held:
   The card guard needs the tier in the title and the `Model:` and
   `Preflight:` header lines.
 - The digest's `meta/run.updated`: the final state.
-- The train file: `git rm` it, commit and push, so the session's branch
-  ends with no net change.
 - The final report: the merged PRs in order, the ledger count, the held
   and deferred items with their cards, the spend, and `personal-ship-pr`'s
   "Review due" line where it applies.
@@ -382,8 +384,8 @@ ahead keep shipping, and the Owner can merge them.
   call that's the Owner's, a `[study]` conflict, the round cap.
 - A restack with a `[study]` resolution.
 
-At an exit, save first (core.md "Save before you wait"): the train file,
-the digest rows, a push. Then one question or one report, with the status
+At an exit, save first (core.md "Save before you wait"): the digest's
+rows, with a `log/` row saying why it stopped. Then one question or one report, with the status
 line.
 
 ## Status
