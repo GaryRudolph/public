@@ -77,8 +77,8 @@ can buy a Copilot round.
 - **`[security]`:** also the harness's security review where it has one
   (Claude Code's `/security-review`).
 - Tier each finding, then triage it, as review.md says ("Tier each
-  finding first"). These findings have no threads: each one's tier, label
-  and outcome go in the tally.
+  finding first"). These findings have no threads: each is counted in the
+  tally by tier and outcome, with the why for a decline.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
   here: that's an exit. Leave the PR in draft and report the failure (red
@@ -123,15 +123,19 @@ CI runs once it's moved onto the default branch
    the Owner's.
 3. Triage each (review.md). A finding that repeats one already declined
    gets a reply linking the earlier one, and no change. A fix the size of
-   a tagalong is made here, not deferred. Re-tag the guide with this
-   round's push: a finding tiered above its area's tag raises the area; one
-   tiered below it lowers the area only when a re-read of the whole area
-   shows nothing in it earns the old tag (review.md).
+   a tagalong is made here, not deferred. Re-tag the guide in this round,
+   editing the description whether or not the round pushes: a finding
+   tiered above its area's tag raises the area; one tiered below it lowers
+   the area only when a re-read of the whole area shows nothing in it
+   earns the old tag (review.md). If a raise lifts the PR's review level
+   or adds a risk tag, rerun step 2's review at the new level with this
+   round's fixes (and `/security-review` for a new `[security]`).
 4. If anything is to be fixed, make one push, reply on every thread, and
    start the next round; otherwise the loop is done. Every reply opens
    with the tier, the label and the outcome (`` `[check]` blocking: fixed
    in a1b2c3d. <why> ``). A body-only finding has no thread to reply on:
-   the same line goes in the tally.
+   it's counted in the tally by tier and outcome, with the why for a
+   decline.
 
 Stop after three rounds that each needed a fix: once Copilot has reviewed
 the third fix push, go to step 5 and report what's still open. Copilot
