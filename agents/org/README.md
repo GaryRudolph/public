@@ -53,21 +53,24 @@ runs [`settings_issue.py`](settings_issue.py) against `main`'s tip:
   So a change asks for every org; a new org with no change asks for that org
   alone.
 - If every org has it, it closes any open issue.
-- A new issue is posted to `#infrastructure` as one line, for example
-  `GaryRudolph/public: Claude Code managed settings changed. Paste into Lolay: <link>`.
-  Slack is best effort: a missing token or a Slack error is a warning in the
-  log, and the run stays green.
+- The issue reaches `#infrastructure` through the Slack GitHub app's
+  subscription on this repo, filtered on the `allowlist` label (the issue is
+  created with it, so the filter sees it). Nothing in this repo posts to Slack
+  or holds a Slack token ([`standards/chat.md`](../../standards/chat.md#what-posts-there)).
+  An issue that can't be locked is withdrawn (closed as not planned) and a rerun
+  files a new one, so the channel may show a post for the withdrawn one first.
 
 **Close the issue as completed once every box is ticked.** That's how the next
 run knows what each org has. A dispatched run with `dry_run` (the default)
-writes the issue to the job summary and files, closes and posts nothing.
+writes the rendered issue to the job summary without filing or closing anything.
 
 ## Setup
 
-- The Slack app is the one lolay/infrastructure posts with (`chat:write` only),
-  already in `#infrastructure` (`C0CHEJ64U93`, in the workflow).
-- Create the `org-settings` environment in this repo's settings, limit its
-  deployment branches to `main`, and put the app's bot token there as
-  `SLACK_BOT_TOKEN`, so no other branch's workflow can read it. Without that,
-  the first run creates the environment with no branch limit.
-- The workflow creates the `allowlist` label on its first issue.
+- The `#infrastructure` subscription is set up by hand in Slack, once, by
+  someone in the channel with the GitHub app installed on this repo. Subscribe
+  to issues and comments, filtered on the `allowlist` label. Slack's `/github
+  subscribe` leaves comments off unless named. The filter is deliberate: this
+  repo has no channel of its own, so an unfiltered subscription would post all
+  of its other issues, PRs and comments to `#infrastructure` too.
+- The workflow creates the `allowlist` label on its first issue. A label filter
+  needs the label to exist on the issue when it's created, which it does.

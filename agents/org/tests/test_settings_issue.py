@@ -1,11 +1,10 @@
-"""Tests for agents/org/settings_issue.py, with fake git, GitHub and Slack.
+"""Tests for agents/org/settings_issue.py, with fake git and GitHub.
 
 Run: python3 -m unittest discover -s agents/org/tests
 """
 
 from __future__ import annotations
 
-import io
 import json
 import re
 import sys
@@ -94,13 +93,12 @@ class Run(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         (self.root / "steps.md").write_text("Paste {{ short }}:\n\n{{ checklist }}\n\n{{ content_block }}\n")
-        self.notified: list[si.Outcome] = []
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
     def go(self, s: si.Setting, git: FakeGit, gh: FakeGitHub, dry_run: bool = False) -> si.Outcome:
-        return si.run(s, self.root, "GaryRudolph/public", git.tip, git, gh, dry_run, self.notified.append)
+        return si.run(s, self.root, "GaryRudolph/public", git.tip, git, gh, dry_run)
 
     def test_first_run_files_for_every_org(self) -> None:
         gh = FakeGitHub()
@@ -114,7 +112,6 @@ class Run(unittest.TestCase):
         self.assertIn("- [ ] **Lolay**: claude.ai > Lolay", body)
         self.assertIn('"settings-commit": "aaaaaaa"', body)  # the stamp is filled in
         self.assertNotIn("{{", body)
-        self.assertEqual(len(self.notified), 1)
         self.assertEqual(gh.labels, 1)
         self.assertEqual(gh.locked, [100])
 
@@ -124,14 +121,12 @@ class Run(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.go(setting(), FakeGit({A: V2, B: V1}, A), gh)
         self.assertEqual([n for n, _ in gh.closed_now], [100])  # the new one, not #7
-        self.assertEqual(self.notified, [])
 
     def test_nothing_when_every_org_has_it(self) -> None:
         gh = FakeGitHub(closed=[raw(5, B, ["Lolay"], "COMPLETED", "2026-11-01")])
         o = self.go(setting(), FakeGit({A: V1, B: V1}, A), gh)
         self.assertEqual(o.action, "skip")
         self.assertEqual(gh.created, [])
-        self.assertEqual(self.notified, [])
 
     def test_new_org_files_for_it_alone(self) -> None:
         gh = FakeGitHub(closed=[raw(5, A, ["Lolay"], "COMPLETED", "2026-11-01")])
@@ -208,7 +203,7 @@ class Run(unittest.TestCase):
         o = self.go(setting(), FakeGit({A: V2, B: V1}, A), gh, dry_run=True)
         self.assertEqual(o.action, "file")
         self.assertTrue(o.body)
-        self.assertEqual((gh.created, gh.closed_now, gh.labels, gh.locked, self.notified), ([], [], 0, [], []))
+        self.assertEqual((gh.created, gh.closed_now, gh.labels, gh.locked), ([], [], 0, []))
         text = si.summary(o, True)
         self.assertIn("dry run", text)
         self.assertIn("would close #7", text)
@@ -239,72 +234,6 @@ class Authors(unittest.TestCase):
         self.assertFalse(si.by_workflow({"author": {"login": "app/github-actions", "is_bot": False}}))
         self.assertFalse(si.by_workflow({"author": {"login": "app/other-bot", "is_bot": True}}))
         self.assertFalse(si.by_workflow({}))
-
-
-class Slack(unittest.TestCase):
-    def outcome(self, changed: bool, orgs: list[str]) -> si.Outcome:
-        return si.Outcome("file", "", orgs=orgs, changed=changed,
-                          issue=si.Issue(100, "", (), "https://github.com/GaryRudolph/public/issues/100"))
-
-    def test_text_names_the_repo_and_what_to_do(self) -> None:
-        s = setting()
-        self.assertEqual(
-            si.slack_text(s, "GaryRudolph/public", self.outcome(True, ["Lolay"])),
-            "GaryRudolph/public: Claude Code managed settings changed. Paste into Lolay: "
-            "https://github.com/GaryRudolph/public/issues/100",
-        )
-        self.assertEqual(
-            si.slack_text(s, "GaryRudolph/public", self.outcome(False, ["Next & Co", "<b>"])),
-            "GaryRudolph/public: Claude Code managed settings for new orgs. Paste into Next &amp; Co, &lt;b&gt;: "
-            "https://github.com/GaryRudolph/public/issues/100",
-        )
-        self.assertIn("for a new org. Paste into Next &amp; Co:",
-                      si.slack_text(s, "GaryRudolph/public", self.outcome(False, ["Next & Co"])))
-
-    def test_post_sends_the_text_to_the_channel(self) -> None:
-        sent = []
-
-        class Response(io.BytesIO):
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-        def opener(request, timeout):
-            sent.append((request.full_url, request.get_header("Authorization"), json.loads(request.data)))
-            return Response(b'{"ok": true}')
-
-        si.post_to_slack("hi", "xoxb-1-abc", "C0CHEJ64U93", opener)
-        url, auth, payload = sent[0]
-        self.assertEqual(url, "https://slack.com/api/chat.postMessage")
-        self.assertEqual(auth, "Bearer xoxb-1-abc")
-        self.assertEqual((payload["channel"], payload["text"]), ("C0CHEJ64U93", "hi"))
-
-    def test_missing_token_or_bad_channel_warns_and_sends_nothing(self) -> None:
-        def opener(*a, **k):
-            raise AssertionError("no request expected")
-
-        for token, channel in (("", "C0CHEJ64U93"), ("xoxb-1", ""), ("xoxp-1", "C0CHEJ64U93"), ("xoxb-1", "#infra")):
-            out = io.StringIO()
-            sys.stdout, saved = out, sys.stdout
-            try:
-                si.post_to_slack("hi", token, channel, opener)
-            finally:
-                sys.stdout = saved
-            self.assertIn("::warning::", out.getvalue())
-
-    def test_slack_errors_are_warnings(self) -> None:
-        def down(*a, **k):
-            raise OSError("down")
-
-        out = io.StringIO()
-        sys.stdout, saved = out, sys.stdout
-        try:
-            si.post_to_slack("hi", "xoxb-1", "C0CHEJ64U93", down)
-        finally:
-            sys.stdout = saved
-        self.assertIn("Couldn't reach Slack", out.getvalue())
 
 
 class RealFiles(unittest.TestCase):
