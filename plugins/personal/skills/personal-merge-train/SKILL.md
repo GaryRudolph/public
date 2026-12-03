@@ -3,9 +3,9 @@ name: personal-merge-train
 description: >-
   Run a set of fixes unattended as a merge train: decide each item by the
   standards (fix, decide and record, ask the Owner, defer, decline), group
-  them into PRs, stack each PR on the one before in merge order (or cut
-  each from the default branch where the repo's own agent rules make a
-  stack costly; the Owner picks, up front), build each
+  them into PRs, cut each from the default branch and stack a car on an
+  earlier one only where it needs that car's code (a train can hold
+  several stacks, each grouped by name on the digest), build each
   in a fresh worker on its tier's model, drive every PR to merge-ready with
   personal-ship-pr, and keep a digest page with the merge order and a
   ledger of the decisions made for the Owner, each with a checkbox. When
@@ -26,9 +26,11 @@ description: >-
 
 Many PRs, one ask. The Owner hands over a set of findings or issues and
 comes back to a page that says which PR to merge next and what was decided
-for them. By default every PR is stacked on the one before it, in the order to merge,
-so each is tested with everything ahead of it and its diff shows only its
-own change.
+for them. Every car starts from the default branch. A car that needs an
+earlier car's code is stacked on it, and cars stacked together are a
+**stack**, named Stack A, Stack B and so on, merged bottom first. A train
+can hold several stacks beside cars off the default branch; the digest
+groups each stack under its name.
 
 This skill adds the order, the decisions ledger, the digest and the restack.
 Everything else is other skills, run as they are:
@@ -74,8 +76,8 @@ Before deciding anything, read:
 - **The repo's merge facts.** Squash merging, `delete_branch_on_merge`, a
   merge queue, whether PRs must be up to date, and the CI triggers: a
   workflow whose `pull_request` trigger filters `branches: [main]` won't
-  run on a stacked PR (its base is the car before), so that car gets CI
-  only after its restack.
+  run on a stacked PR (its base is the car below it in its stack), so that
+  car gets CI only after its restack.
 - **The repo's gates.** The local gate (`make pre-commit`, or what
   `AGENTS.md` names), changelog rules, generated files, goldens, and any
   step the repo reserves to the Owner before implementing (a visual
@@ -114,15 +116,19 @@ options, each with what it costs in this repo: confirmations per car,
 checks a car runs without, conflicts it moves to merge time, whether the
 run stays unattended. Usual options for the train's shape:
 
-- **Stacked line** (this skill's default): each car on the one before,
-  with whatever the repo asks for a PR whose base isn't the default
-  branch.
-- **Cars off the default branch**: every car cut from the default
-  branch, numbered in merge order; after car k merges, the default
-  branch is merged into car k+1. Each PR targets the default branch, so
-  it opens without an ask and gets the full checks, but hot files can
-  conflict at merge time and a car isn't tested with the cars ahead.
-- **Stacked, with the repo's ask at each gated step**: the train stops
+- **Stacks only where code depends** (this skill's default): every car
+  cut from the default branch, and a car that needs an earlier car's
+  code stacked on it (section 3). Only stacked cars take whatever the
+  repo asks for a PR whose base isn't the default branch; say how many
+  are expected.
+- **Cars off the default branch only**: no stacks. A car that needs an
+  earlier car waits for it to merge and is cut then, so dependent cars
+  run one at a time.
+- **Stacked line**: every car on the one before, all one stack. Each car
+  is tested with everything ahead and hot files can't conflict between
+  cars, at the cost of a restack after every merge and a slow car
+  holding every car above it.
+- **Stacks, with the repo's ask at each gated step**: the train stops
   at every one of them, so it isn't unattended. Say how many asks.
 - **Change the rule first**: a PR to the repo's rules as its own siding,
   when the rule has no reason to cover the train. The rule binds until
@@ -134,11 +140,12 @@ when the step comes, leave it to the Owner as a line in the final report,
 or change the rule first.
 
 Recommend one, first and marked `(Recommended)`. When the recommendation
-goes against this skill (anything but the stacked line, or anything that
-stops the train), say why in the question itself: the rule and bullet it
+goes against this skill (anything but stacks only where code depends,
+or anything that stops the train), say why in the question itself: the rule and bullet it
 follows, and what following the skill would cost here (`AGENTS.md 9 lets
-an agent open PRs into main only, so a stacked line is 6 two-confirmation
-asks, and plan.yml plans no PR whose base isn't main`). Build the train on
+an agent open PRs into main only, so each of the 2 expected stacked cars
+is a two-confirmation ask, and plan.yml plans no PR whose base isn't
+main`). Build the train on
 the recommended options until the Owner answers. Whatever the answer, take
 no action the repo forbids, and an answer here never stands in for a
 confirmation the repo wants at the moment of the action. Record the
@@ -204,19 +211,26 @@ same way, without stopping the other cars.
   their users. Then low risk before high: `[study]` cars and held cars go
   last, so a slow or rejected one holds nothing behind it. The order is
   the merge order; number the cars 1 to N.
-- **Stacking.** Car 1 is cut from the default branch; every later car is
-  cut from the tip of the car before, and its PR's base is that car's
-  branch. Why a line, not a fan: each car is tested with everything ahead
-  of it, hot files (specs, man pages, changelog fragments, lockfiles) can't
-  conflict between cars, and the Owner has one order to follow. Where
-  section 1 settled on cars off the default branch (the Owner's answer,
-  or the recommendation while it's open), every car is cut
-  from the default branch and its PR's base is the default branch; the
-  order is the same. A car that needs an earlier car to build or pass
-  (a shared helper, a rule it cites) isn't cut until that car merges,
-  then from the updated default branch; if most cars depend on each
-  other, say so in the shape question, since this shape then runs one
-  car at a time.
+- **Stacks.** Every car starts from the default branch, and its PR's
+  base is the default branch. A car is stacked on an earlier car only
+  when it needs that car's code (git.md "Stacked PRs"): known when
+  planning (it calls a helper the other adds, or cites a rule it
+  writes), or found when its gate fails on the default branch alone
+  (section 4). A car stacked on another is cut from that car's tip and
+  its PR's base is that car's branch. Cars stacked together are a
+  **stack**: name stacks A, B, C in the order their first car merges,
+  keep a stack's cars consecutive in the merge order, bottom first, and
+  write the name into each car's `stack` row so the digest groups them.
+  A train can hold several stacks. A car that needs cars in two different
+  stacks waits until one of them has merged. Items that touch the same
+  hot file (a spec, a man page, a lockfile) ride in one car where they
+  can; otherwise the car behind gets the default branch merged in after
+  the first merges. Where section 1 settled on cars off the default
+  branch only, a car that needs an earlier car isn't cut until that car
+  merges, then from the updated default branch; if most cars depend on
+  each other, say so in the shape question, since this shape then runs
+  one car at a time. Where it settled on the stacked line, every car is
+  in Stack A.
 
 Section 3 only plans: nothing is cut or pushed until the repo-rule
 choices in the up-front round are answered, since they set every base.
@@ -246,8 +260,14 @@ side by side.
 1. **Worker.** A fresh subagent on the car's model, in its own clone under
    the scratch directory (`<scratch>/train/<car>`), not a worktree. A car off the
    default branch is cut from the default branch. A stacked car needs the
-   car before's branch, which a clone of the default branch lacks: fetch
-   it by name and cut the car's branch from it. The brief is reference.md "Worker
+   branch of the car below it, which a clone of the default branch lacks:
+   fetch it by name and cut the car's branch from it. When a car off the
+   default branch fails its gate because it needs an earlier car's code
+   (not because of a bug of its own), move it into that car's stack before
+   its PR opens: `git rebase --onto origin/<that car's branch>
+   origin/<default>` (the one rebase allowed before a PR opens), rerun the
+   gate, move the car right after that car in the order, and write its
+   `stack`, `base` and order rows and a ledger row saying why. The brief is reference.md "Worker
    brief": items, files, the repo's gates, the tests to add, no pushes,
    commit when done.
 2. **Load.** At most two local gates at once, fewer on a small machine. A
@@ -256,8 +276,8 @@ side by side.
 3. **Review the car.** Read the worker's summary and the diff stat, not the
    whole diff; check its gate passed in its own clone. Push the car's branch
    from the clone.
-4. **Ship it.** Open the draft with the base section 3 set (the car
-   before's branch, or the default branch for cars off it) and the body's
+4. **Ship it.** Open the draft with the base section 3 set (the branch
+   of the car below it in its stack, or the default branch) and the body's
    train line (reference.md "PR body"), then run
    `personal-ship-pr`. Pass `/code-review` the PR number, never a branch:
    a branch review reads this session's checkout. Fixes from `/code-review`
@@ -273,12 +293,12 @@ side by side.
    restack. Its digest row says `CI after restack`, and `personal-ship-pr`
    marks it ready on the local gate alone (its step 3 says so). Changing the workflow is the
    Owner's call: suggest it in the ledger, don't do it.
-6. **A fix push to an earlier car** doesn't cascade down the train. The
-   restack at merge time takes the car before's final head and absorbs it.
-   Only when a later car needs that fix to build or pass does it merge the
-   car before's branch in (a merge, never a rebase).
+6. **A fix push to a car in a stack** doesn't cascade up the stack. The
+   restack at merge time takes the final head of the car below and
+   absorbs it. Only when a car above needs that fix to build or pass does
+   it merge the branch below in (a merge, never a rebase).
 
-Update the digest's rows at each change of a car's state:
+Update the digest's rows at each change of a car's state or stack:
 `pending`, `draft`, `ready`, `merged`, `held`.
 
 ## 5. The digest
@@ -298,7 +318,7 @@ changes the shape.
 
 It shows, top to bottom: the next PR to merge and why it isn't ready yet;
 the ladder in merge order with each car's state, tier, model, branch and
-base; the decisions ledger, each with a checkbox and how to undo it; the
+base, each stack's cars boxed together under "Stack A" and so on; the decisions ledger, each with a checkbox and how to undo it; the
 Owner's calls and answers; the deferred items with their cards.
 
 Link it from the tracking issue (or the source issue) and from every car's
@@ -316,16 +336,17 @@ keep working with no later PR-body edits.
 ## 6. Merging and restacking
 
 The Owner merges in order: the car the digest marks next, one at a time.
-On a stacked train, GitHub's merge button on a later car would merge it
-into the branch of the car before, not the default branch; the digest
-says so.
+In a stack, GitHub's merge button on a car above the bottom would merge
+it into the branch of the car below, not the default branch; the digest
+says so beside each stack.
 
 Park as `personal-ship-pr` does, with one watch for the whole train. When
-car k merges:
+car k merges, steps 1 and 2 apply to the car stacked on it (car k+1 below
+means that car), if any:
 
-1. **Base** (stacked cars). If the repo deletes merged branches, GitHub moves car k+1's
+1. **Base**. If the repo deletes merged branches, GitHub moves car k+1's
    base to the default branch. Otherwise set it (`update_pull_request`).
-2. **Restack** (stacked cars). In car k+1's clone, fetch the default branch and
+2. **Restack**. In car k+1's clone, fetch the default branch and
    `pull/<k's number>/head`, then run
 
    ```bash
@@ -340,9 +361,10 @@ car k merges:
    as `personal-ship-pr` "Tier the resolution" says, run `restack.py
    --finish`, push. Exit 2: read `result=` and fix the precondition.
 
-   Cars off the default branch skip steps 1 and 2. If car k+1 is
-   already cut: in its clone, `git fetch origin <default>` and merge
-   `origin/<default>` (a merge, never a rebase), so car k's squash
+   When nothing is stacked on car k (it was a stack's top car, or off
+   the default branch), steps 1 and 2 don't apply; the next car in
+   merge order is car k+1 from here. If it's already cut: in its
+   clone, `git fetch origin <default>` and merge `origin/<default>` (a merge, never a rebase), so car k's squash
    commit is in it; resolve as `personal-ship-pr` "Keeping up with the
    base" says, and push. If it was waiting on car k (section 3), cut it
    now from the fetched default branch and run it through section 4
