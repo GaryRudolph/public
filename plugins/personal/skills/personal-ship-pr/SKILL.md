@@ -211,8 +211,13 @@ no risk tag, prose that changes what nothing does, about 10 changed
 lines, and CI already green on the PR. Check it for the whole PR at step
 1, and at each later push (a round's fixes, an ask from the Owner, a
 tagalong) for the whole diff since the last commit CI went green on, not
-the push alone: fast-lane pushes cancel their CI, so they add up. The Owner can also call it ("fast lane",
-"just merge it", "skip Copilot") on any PR, or turn it off ("full loop").
+the push alone: fast-lane pushes cancel their CI, so they add up.
+
+The Owner can also call it ("fast lane", "just merge it", "skip
+Copilot") on a PR that doesn't qualify. That's the Owner's bypass, not a
+claim that the change is trivial: on a change tiered `[check]` or
+deeper, or with a risk tag, say so once in a line, then do it. "Full
+loop" turns the fast lane off for the PR.
 
 - **New PR in the fast lane.** Steps 1 and 2 as usual (no `/code-review`
   at this tier); on a runner, step 3's handoff removal goes in a push
@@ -231,12 +236,13 @@ Either way, before the report:
   -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
   to stop: just don't wait for it.
 - **Cancel the push's CI runs** (not a new PR's first run): list them with
-  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&event=pull_request"`,
-  and for each one `queued` or `in_progress` on the PR's branch with
+  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&branch=<PR branch>"`
+  (any event: a repo may run CI on `push` as well as `pull_request`),
+  and for each one `queued` or `in_progress` with
   `run_attempt` 1 (a higher attempt is a re-run someone started by hand:
   leave it), the GitHub MCP `actions_run_trigger` with
-  `cancel_workflow_run`, or `gh api -X POST
-  "repos/{owner}/{repo}/actions/runs/<run id>/cancel"`.
+  `cancel_workflow_run`, or, where that tool isn't loaded, `gh api -X
+  POST "repos/{owner}/{repo}/actions/runs/<run id>/cancel"`.
 - If either call is refused (a proxy, a permission), don't retry: say so
   in the report and don't wait anyway.
 
