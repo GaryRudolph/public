@@ -13,9 +13,9 @@ title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-execution.md). A hea
 needs a tier. A card's prompt is its whole hand-over, so an empty or missing one fails the header check.
 
 A card's session starts on the current session's model unless the Owner changes it under the card's Options
-before starting it, so the `tldr` (the line the Owner reads on the card) names the model: `Sonnet high: ...`.
-A model is named when the tldr holds `opus`, `sonnet`, `haiku` or `fable` as a word, any case, which also
-matches a full id such as `claude-sonnet-5-5`. `create_session` takes the model in its `model` field, which
+before starting it, so the `tldr` (the line the Owner reads on the card) starts with the model and effort:
+`Sonnet high: ...`. It does when it opens with `opus`, `sonnet`, `haiku` or `fable` (any case, a full id
+such as `claude-sonnet-5-5` too) and then an effort level, `low`, `medium`, `high`, `xhigh` or `max`. `create_session` takes the model in its `model` field, which
 the tier sets, so it has no tldr check. Either way, the tier and the Model line are what let the new
 session notice a wrong model and recover before it spends anything.
 
@@ -38,7 +38,8 @@ TIER = r"\[(?:xdeep|deep|exec|fast)\]"
 TITLE = re.compile(TIER)  # lowercase, as plan_state.py parses tiers
 MODEL = re.compile(r"^[ \t]*Model:", re.M)
 PREFLIGHT = re.compile(r"^[ \t]*Preflight:", re.M)
-TLDR_MODEL = re.compile(r"(?<![a-z])(?:opus|sonnet|haiku|fable)(?![a-z])", re.I)
+TLDR_MODEL = re.compile(r"^\s*(?:claude-)?(?:opus|sonnet|haiku|fable)(?:-[\w.]+)*\s+(?:low|medium|high|xhigh|max)\b",
+                        re.I)
 KICKOFF = re.compile(r"^[ \t]*Run in (?:unattended|gated) mode\.[ \t]*$", re.M)  # orchestrate_gate.py MODE_LINES
 
 
@@ -56,7 +57,7 @@ def decide(event):
     if not TITLE.search(title):
         missing.append("a tier tag in the title (`[fast] ...`, `1 [deep]: ...`, `2 after 1 [exec]: ...`; "
                        "tiers xdeep, deep, exec, fast)")
-    if tool == "mcp__ccd_session__spawn_task" and not TLDR_MODEL.search(str(tool_input.get("tldr") or "")):
+    if tool == "mcp__ccd_session__spawn_task" and not TLDR_MODEL.match(str(tool_input.get("tldr") or "")):
         missing.append("the model and effort at the start of the `tldr` (`Sonnet high: ...`), so the Owner "
                        "can set them under the card's Options")
     # A session started with no prompt (omitted, not empty) has nothing to check; a card's prompt is its whole hand-over.

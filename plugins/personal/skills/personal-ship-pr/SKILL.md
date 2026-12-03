@@ -202,10 +202,10 @@ work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
 
-If this session's prompt carries a `Then start:` block, a dependent that
-will stack on this PR can start now, out of draft and stackable as it is
-(git.md "Stacked PRs"): pass it the baton as "After the merge" step 2
-says. The rest wait for the merge.
+If this session's prompt carries a `Then start:` block, a dependent whose
+only prerequisite is this PR and that will stack on it can start now, out
+of draft and stackable as it is (git.md "Stacked PRs"), with
+`create_session` and the fields as written. The rest wait for the merge.
 
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
@@ -372,11 +372,13 @@ When the PR merges, close the session out without waiting on the Owner
 1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
    from the PR (`unsubscribe_pr_activity`).
 2. **Pass the baton.** If this session's prompt carries a `Then start:`
-   block, start each dependent listed there whose other prerequisites are
-   merged or stackable and that `list_sessions` (`mine: true`) doesn't
-   show yet, with `create_session` and the fields as written
-   (plan-execution.md "Handing work to another session", "The baton
-   pass"). A dependent that will stack may already have started at step 5.
+   block, start each dependent listed there for which this PR is the last
+   of its prerequisites to merge (latest `merged_at`, a tie to the lowest
+   queue number) and that `list_sessions` (`mine: true`) doesn't show
+   yet, with `create_session` and the fields as written (plan-execution.md
+   "Handing work to another session", "The baton pass"). A dependent with
+   other prerequisites still open is theirs to start. A dependent that
+   stacks on this PR alone may already have started at step 5.
 3. Write the final report (below), retitle 🏁 when "Status" says it's
    archivable, and ping the parent (`child <id> done`).
 4. **Archive** when archivable: the merge is the Owner's acknowledgement.
@@ -458,8 +460,11 @@ list tool returns it: `list_sessions` with `children: true` and the
 desktop's `list_sessions` cover only `create_session` and `start_session`
 children. So card-started children announce themselves, and the parent
 keeps the list. Children made with `create_session` or `start_session`
-don't ping: those tools list them, and a parent that starts them (such as
-`personal-plan-orchestrate`) already checks on them its own way.
+need no `started` ping, since those tools list them, but they send the
+`done` ping at close-out like any child ("After the merge" step 3), which
+is what wakes a parent that has ended its turn to archive them.
+`personal-plan-orchestrate`'s workers are subagents, not sessions, and
+ping no one.
 
 - **Child: find the parent.** `get_session` with no id returns
   `client_metadata`. The current parent is `displayParentSessionId` when
@@ -527,17 +532,18 @@ Waiting on CI or a review never ends the loop on the Owner. Every wake
 re-reads this session's whole context, so a session over about 150k
 tokens (`get_session` with no id shows `context_usage`) hands the loop to
 a small one before its first wait (plan-execution.md "Session lifetime and
-context"): on a runner with `create_session`, first let go of the PR
-(cancel any check-in, `unsubscribe_pr_activity`: a PR's events go to one
-session at a time), then start a session with `source_revision` and
-`outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
+context"): on a runner with `create_session`, start a session with
+`source_revision` and `outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
 `high`, `permission_mode` this session's (`get_session` with no id), title
 `[exec] Ship <owner>/<repo>#<n>`,
 and a prompt with the header and preflight that says to run
-`personal-ship-pr` on that PR from the step this one reached, subscribing
-to it first, and carrying any
-`Then start:` block over verbatim; then say so and end, 📌 with that
-session as its open child until its `done` ping ("Child sessions"). Elsewhere, keep the loop. Then pick the first
+`personal-ship-pr` on that PR from the step this one reached, carrying any
+`Then start:` block over verbatim, and first subscribing to the PR (a PR's
+events go to one session at a time: if another session still holds it,
+wait a minute and subscribe again). Only once that call succeeds, let go
+of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,
+and end, 📌 with that session as its open child until its `done` ping
+("Child sessions"). If it fails, keep the loop here. Elsewhere, keep the loop. Then pick the first
 way the harness offers:
 
 - **Claude Code with `gh`** (a workstation, a self-hosted runner): run

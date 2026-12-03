@@ -65,10 +65,14 @@ check("card tldr with no model: denied", run(card("[deep] " + TITLE, HEADER + BO
 check("card with no tldr: denied", run(card("[deep] " + TITLE, HEADER + BODY, tldr=None)), True, ("`tldr`",))
 check("model as part of a word is not a model", run(card("[deep] x", HEADER + BODY, tldr="haikus about opusculum")), True,
       ("`tldr`",))
+check("model named only later: denied", run(card("[deep] x", HEADER + BODY, tldr="confirm opus later")), True, ("`tldr`",))
+check("model with no effort: denied", run(card("[deep] x", HEADER + BODY, tldr="Opus: confirm it")), True, ("`tldr`",))
+check("model glued to a word: denied", run(card("[deep] x", HEADER + BODY, tldr="Opusly high: x")), True, ("`tldr`",))
 
 print("allowed")
 check("tldr with a full model id", run(card("[exec] x", HEADER + BODY, tldr="claude-sonnet-5-5 high: x")), False)
 check("tldr model in any case", run(card("[fast] x", HEADER + BODY, tldr="HAIKU medium: x")), False)
+check("tldr with xhigh", run(card("[xdeep] x", HEADER + BODY, tldr="  Opus xhigh: x")), False)
 check("create_session needs no tldr", run(card("[exec] x", HEADER + BODY, CREATE)), False)
 check("tier title and header", run(card("[deep] " + TITLE, HEADER + BODY)), False)
 check("indented header lines", run(card("[fast] x", "  Model: m\n\tPreflight: p\nrest")), False)
