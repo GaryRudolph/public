@@ -277,7 +277,8 @@ Run personal-review-walk over the r7 incremental review's tracking issue,
 ```
 
 The card is queued before the review PR opens, so the prompt names the
-review branch, never the PR's number. In an estate, the prompt also lists
+review branch, never the PR's number. In an estate it's queued last, once
+the member issues exist, and the prompt also lists
 each member issue with delegated findings (`<member repo>#<n>`, its register
 on its own review branch): the walk takes the home issue's items, then each
 member's, and posts one outcomes comment per issue. One card covers the

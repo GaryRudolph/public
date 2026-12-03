@@ -185,7 +185,9 @@ summary template has them. In an estate, the home issue and PR first, then
 one PR per member, each with its log row and delegated register, a body
 from reference.md "Member PR", and the member's own issue for its
 delegated findings. Delegated findings get their remediation in their
-member, like any finding there.
+member, like any finding there. An estate queues the walk card last, once
+every member issue exists, since the card lists them; not before the home
+PR.
 
 The walk, queued without asking: one card,
 `[deep] Walk r{N} findings`, that runs
