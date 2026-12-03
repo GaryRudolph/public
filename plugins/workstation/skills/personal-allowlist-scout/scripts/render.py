@@ -210,6 +210,30 @@ def _grok_allows(data) -> set:
     return out
 
 
+def _grok_inline_rules(text: str, data) -> bool:
+    """True when [permission].rules can't take a [[permission.rules]] table.
+    With tomllib, it's an inline array of tables in the parsed file, as opposed
+    to one built from [[permission.rules]] headers. Without it, any `rules =`
+    under a [permission] header, or a `permission =` inline table, counts, so an
+    unparsed file is never appended to blind."""
+    if data is not None:
+        perm = data.get("permission")
+        if not isinstance(perm, dict) or "rules" not in perm:
+            return False
+        return not re.search(r"(?m)^\s*\[\[\s*permission\s*\.\s*rules\s*\]\]", text)
+    if re.search(r"(?m)^\s*permission\s*=", text):
+        return True
+    section = None
+    for line in text.splitlines():
+        header = re.match(r"^\s*\[+\s*([^\]]+?)\s*\]+", line)
+        if header:
+            section = header.group(1)
+            continue
+        if section == "permission" and re.match(r"^\s*rules\s*=", line):
+            return True
+    return False
+
+
 def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
     """Append an allow rule for *segment* to <repo>/.grok/config.toml as a
     [[permission.rules]] table (additive, like the Gemini [[rule]] blocks;
@@ -225,15 +249,15 @@ def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
             "not written\n" % segment)
         return None
     text = _read_text(path)
-    if re.search(r"(?m)^\s*rules\s*=", text):
-        sys.stderr.write(
-            "error: grok %s has an inline `rules = [...]`; add Bash(%s) to "
-            "[permission].allow by hand\n" % (path, segment))
-        return False
     try:
         data = _grok_parse(text)
     except ValueError as exc:
         sys.stderr.write("error: grok %s is not valid TOML: %s\n" % (path, exc))
+        return False
+    if _grok_inline_rules(text, data):
+        sys.stderr.write(
+            "error: grok %s has an inline `rules = [...]`; add Bash(%s) to "
+            "[permission].allow by hand\n" % (path, segment))
         return False
     block = _grok_rule_block(segment)
     if data is not None:

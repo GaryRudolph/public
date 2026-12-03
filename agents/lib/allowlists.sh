@@ -1169,7 +1169,7 @@ dir_has_other_org_sidecars() {
     while IFS= read -r stem; do
         [ -n "$stem" ] || continue
         [ -n "$(list_other_org_sidecars "$stem" "$dir")" ] && return 0
-    done < <(stems_in_dir "$dir")
+    done < <(stems_in_dir "$dir"; printf '%s\n' "$GROK_STEM")
     return 1
 }
 
@@ -1703,8 +1703,10 @@ render_grok_toml() {
         | (map(.deny // []) | add // [] | unique) as $deny
         | "\n[permission]\n" + arr("allow"; $allow) + "\n" + arr("deny"; $deny) + "\n"
           + "\n[compat.cursor]\n"
-          + "# The desktop deny hook in ~/.cursor/hooks.json fails open under grok,\n"
-          + "# which enforces the deny list above itself.\n"
+          + "# Turns off every Cursor-format hooks.json in grok, user and project\n"
+          + "# alike: the desktop deny hook in ~/.cursor/hooks.json fails open under\n"
+          + "# grok, which enforces the deny list above itself. Hooks meant for grok\n"
+          + "# go in ~/.grok/hooks/ or a repo .grok/hooks/ dir.\n"
           + "hooks = false"
     ' "$@"
 }
@@ -1727,13 +1729,14 @@ grok_inputs() {
 }
 
 # Writes the proposed managed_config.toml for $1 to $3; $2 as in grok_inputs.
-# Returns 1 when no sidecar is left (nothing to render).
+# Returns 3 when no sidecar is left (nothing to render), and 1 when the
+# render itself fails, so a caller never mistakes a failure for "remove it".
 grok_propose() {
     local dir="$1" ours="$2" out="$3" files=() line orgs
     while IFS= read -r line; do files+=("${line#*|}"); done < <(grok_inputs "$dir" "$ours")
-    [ "${#files[@]}" -gt 0 ] || return 1
+    [ "${#files[@]}" -gt 0 ] || return 3
     orgs=$(grok_inputs "$dir" "$ours" | cut -d'|' -f1 | LC_ALL=C sort -u | paste -s -d, - | sed 's/,/, /g')
-    render_grok_toml "$orgs" "${files[@]}" > "$out"
+    render_grok_toml "$orgs" "${files[@]}" > "$out" || return 1
 }
 
 apply_grok_target() {
@@ -1815,7 +1818,13 @@ remove_grok_target() {
     fi
 
     proposed=$(mktemp)
-    if grok_propose "$dir" "-" "$proposed"; then
+    local rc=0
+    grok_propose "$dir" "-" "$proposed" || rc=$?
+    if [ "$rc" = "1" ]; then
+        printf 'error: rendering %s without %s failed; left untouched.\n' "$pretty" "$ORG" >&2
+        rm -f "$proposed"
+        return 1
+    elif [ "$rc" = "0" ]; then
         if [ "$DRY_RUN" = "1" ]; then
             printf '%-50s ~ would re-render without %s%s\n' "$pretty" "$ORG" "$label"
         else

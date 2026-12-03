@@ -82,7 +82,9 @@ file is regenerated from all of them. A `managed_config.toml` the installer
 didn't write is left alone and reported. The same file sets
 `[compat.cursor] hooks = false`: grok also scans Cursor's `hooks.json`, and the
 desktop's deny hook there fails open under grok, which enforces its own deny
-list in every mode instead.
+list in every mode instead. That switch turns off every Cursor-format hook in
+grok, a repo's own `.cursor/hooks.json` included; a hook meant for grok goes in
+`.grok/hooks/`.
 
 The legacy Cursor CLI (`agent`, `~/.cursor/cli-config.json`) was a target
 until Cursor became Grok Build. `make install` now takes out what earlier

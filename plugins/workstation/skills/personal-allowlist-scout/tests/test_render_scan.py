@@ -511,6 +511,22 @@ class GrokRenderThenScan(unittest.TestCase):
         self.assertEqual(self.cfg.read_text(), before)
 
     @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_rules_key_in_another_table_is_not_an_inline_array(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[mcp_servers.x]\nrules = ["a"]\n')
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.covers("make test"))
+
+    def test_without_tomllib_an_inline_permission_table_is_refused(self):
+        self.assertTrue(render._grok_inline_rules(
+            'permission = { rules = [ { action = "allow", tool = "read" } ] }\n', None))
+        self.assertTrue(render._grok_inline_rules(
+            '[permission]\nrules = []\n', None))
+        self.assertFalse(render._grok_inline_rules(
+            '[mcp_servers.x]\nrules = 1\n[[permission.rules]]\naction = "allow"\n', None))
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
     def test_invalid_toml_is_left_alone(self):
         self.cfg.parent.mkdir()
         self.cfg.write_text("[permission\n")

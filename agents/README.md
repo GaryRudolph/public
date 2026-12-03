@@ -105,8 +105,8 @@ leaves content outside the block and entries it didn't make alone.
 | `CURSOR_MODE` | `home` | `~/AGENTS.md` block, `~/.cursor/skills` copies, the refresh hook. Cursor's plugin carries the core as the always-apply `personal-core` rule |
 | `GROK_MODE` | `home` | `~/.grok/AGENTS.md` block. `plugin` relies on the Claude `personal` plugin, which grok loads through its Claude compatibility; check the canary before switching |
 
-`~/.agents/skills` is shared by Codex and Gemini, so its links go only when
-both are `plugin`. The Xcode blocks, the denylist hook, and the allowlists
+`~/.agents/skills` is shared by Codex, Gemini and grok, so its links go only
+when all three are `plugin`. The Xcode blocks, the denylist hook, and the allowlists
 are kept in every mode. Windows-side copies follow the same modes.
 
 Put per-machine choices in `agents/local.mk` (git ignores it), such as

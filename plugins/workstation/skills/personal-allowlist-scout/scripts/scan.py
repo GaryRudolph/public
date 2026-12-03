@@ -44,7 +44,7 @@ this testable without touching the real home):
   cursor_ide  global $CURSOR_DATA_HOME/permissions.json  (terminalAllowlist)
               repo   <repo>/.cursor/permissions.json      (terminalAllowlist)
   grok        global $GROK_DATA_HOME/managed_config.toml  ([permission].allow and
-                     and $GROK_DATA_HOME/config.toml      allow rules; both apply,
+                     plus $GROK_DATA_HOME/config.toml     allow rules; both apply,
                                                           so either covers)
               repo   <repo>/.grok/config.toml             (same; needs Python 3.11+
                                                           for tomllib, else nothing

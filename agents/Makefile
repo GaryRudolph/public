@@ -101,8 +101,8 @@ CURSOR_BLOCK       := $(call block_for,$(CURSOR_MODE))
 GROK_BLOCK         := $(call block_for,$(GROK_MODE))
 CLAUDE_SKILLS_MODE := $(if $(filter plugin,$(CLAUDE_MODE)),plugin,symlink)
 CURSOR_SKILLS_MODE := $(if $(filter plugin,$(CURSOR_MODE)),plugin,copy)
-# Codex and Gemini share ~/.agents/skills: keep it until both use plugins.
-AGENTS_SKILLS_MODE := $(if $(and $(filter plugin,$(CODEX_MODE)),$(filter plugin,$(GEMINI_MODE))),plugin,symlink)
+# Codex, Gemini and grok share ~/.agents/skills: keep it until all use plugins.
+AGENTS_SKILLS_MODE := $(if $(and $(filter plugin,$(CODEX_MODE)),$(filter plugin,$(GEMINI_MODE)),$(filter plugin,$(GROK_MODE))),plugin,symlink)
 
 # ---------------------------------------------------------------------------
 # Home-file targets (blocks pass)
