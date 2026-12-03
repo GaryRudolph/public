@@ -70,9 +70,12 @@ text=$(awk -v part="$part" -v max="$max_chars" -v dir="$skill_dir" '
             printf "Wherever they cite ~/Projects/personal/public/standards/<file> and that path\n"
             printf "does not exist on this machine, read %s/standards/<file> instead.\n", dir
         }
-        printf "\n%s", text[part]
+        # The "." keeps a part that ends on a blank line whole: $(...) strips
+        # trailing newlines, so the shell strips the "." instead.
+        printf "\n%s.", text[part]
     }
 ' "$core")
+text="${text%.}"
 
 [ -n "$text" ] || finish_silently
 
@@ -80,5 +83,5 @@ if [ "$tool" = "gemini" ]; then
     command -v python3 >/dev/null 2>&1 || finish_silently
     TEXT="$text" python3 -c 'import json, os; print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": os.environ["TEXT"]}}))'
 else
-    printf '%s\n' "$text"
+    printf '%s' "$text"
 fi
