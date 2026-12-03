@@ -13,12 +13,13 @@ files.
 
 | I say | The agent |
 | --- | --- |
-| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, tiers each of Copilot's comments before working it in rounds, and stops at merge-ready with a tally. I merge. |
+| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, tiers each of Copilot's comments before working it in rounds, and stops at merge-ready with a tally. I merge. "ship it fast" skips the reviews and stops once CI is green. |
 | "start a new project" | Looks up the latest stable version of every dependency from its registry (its training data is months stale), records them, and lays the repo out to the standards. |
 | "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
+| "what's next?" | Checks the live state first (what merged, what another session already did), then answers with a numbered list: who acts, what can run in parallel, and every prompt ready to paste. |
 | "review main" | Reviews every line merged since the last logged review, logs the range, and opens a tracking issue for what it found. |
 | "set up secrets for this repo" | Sets up SOPS and age from a tested kit, with its own key for CI and for any privileged job such as `terraform apply`. |
-| nothing at all | Ends every turn with a status line and prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |
+| nothing at all | Ends every turn with a status line and, outside plan mode, prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |
 
 ## What the standards get right the first time
 
@@ -94,7 +95,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-standards](personal/README.md#personal-standards) | The standards themselves, loaded by topic |
-| [personal-my-voice](personal/README.md#personal-my-voice) | Draft email and Slack the way I write them |
+| [personal-my-voice](personal/README.md#personal-my-voice) | Draft email, Slack and one-pagers the way I write them |
 | [personal-media-preview](personal/README.md#personal-media-preview) | Phone-sized previews of renders, video and 3D before showing them |
 | [personal-allowlist-scout](workstation/README.md#personal-allowlist-scout) | Find safe build commands to stop permission prompts for (`workstation`) |
 

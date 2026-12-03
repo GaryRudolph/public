@@ -71,6 +71,7 @@ How an agent hands a change to a human reviewer, so a person understands it in a
 
 - Each area of a change is tagged `[study]`, `[check]`, `[skim]` or `[skip]`, and the PR's tier is the highest tag. When an area could take either of two tags, it takes the deeper one ([Review tiers](review.md#review-tiers)).
 - An agent's review findings are each tiered the same way before the agent acts on them, and the tier opens its reply ([Agent reviews on a PR](review.md#agent-reviews-on-a-pr)).
+- If the visual fits in the description, it goes there: Mermaid for a diagram, side-by-side images for what a person looks at. If it would make the PR excessively long, the key pair stays and the rest links to where the repo publishes it ([Visual changes](review.md#visual-changes)).
 - Every review comment starts with a label. `blocking:` must name a trigger that happens in real use today and say what breaks ([Giving feedback](review.md#giving-feedback)).
 
 ### [Codebase Review](codebase-review.md)
@@ -125,6 +126,14 @@ No Claude tier runs at `max`: it buys 1 to 3 points for about twice the cost.
 Naming, formatting and imports, kept short; the language files carry the detail.
 
 - A function over about 50 lines is a smell test, not a gate. Extraction that threads state through new parameters is worse than the long function ([Anti-Patterns](code-style.md#anti-patterns)).
+
+### [Collaboration](collaboration.md)
+
+How I work with agents, mined from my own sessions: how to read what I type, how to bring me a decision, and what makes me repeat myself.
+
+- A question is never a go, even next to a pending ask, and the last of several quick messages is my current position ([Reading the Owner's Messages](collaboration.md#reading-the-owners-messages)).
+- Check the live state before reporting it: whether a PR merged, what's pushed, what another session already did. Acting on stale state draws my sharpest corrections ([Check Before You Speak](collaboration.md#check-before-you-speak)).
+- Every handoff says the order: who acts next, what can run in parallel, and each prompt ready to paste ([Order and Handoffs](collaboration.md#order-and-handoffs)).
 
 ### [Session Media](media.md)
 

@@ -14,11 +14,11 @@ agent picks one from what you say.
 
 Takes a finished change from draft PR to merge-ready, and never merges.
 
-**You say:** "ship it", "open a PR", "get this ready to merge".
+**You say:** "ship it", "open a PR", "get this ready to merge", or "ship it fast" for the shortcut: opened ready, no code review or Copilot round, merge-ready once CI's first run is green.
 
-**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, then Copilot's comments worked in rounds until each has an outcome. It waits on CI and reviews itself and stops with a report for me to merge.
+**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, then Copilot's comments worked in rounds until each has an outcome. It waits on CI and reviews itself and stops with a report for me to merge. A large session hands the waiting to a small one, and after I merge it closes itself out: it starts any sessions waiting on this PR, then archives.
 
-**Example:** each Copilot finding is tiered before it's acted on. A reply on its thread opens with the tier (`` `[check]` blocking: fixed in a1b2c3d ``); a finding only in the review's body is counted in the tally instead. The closing tally reads `/code-review: [check] 2 fixed. Copilot: [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why)`. A small docs PR reads `/code-review: skipped ([skim], no risk tags)`.
+**Example:** each Copilot finding is tiered before it's acted on. A reply on its thread opens with the tier (`` `[check]` blocking: fixed in a1b2c3d ``); a finding only in the review's body is counted in the tally instead. The closing tally reads `/code-review: [check] 2 fixed. Copilot: [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why)`. A small docs PR reads `/code-review: skipped ([skim], no risk tags)`. A typo fix on a PR whose CI already went green takes the fast lane: no new round, its CI runs and Copilot request cancelled, and the report says `merge or bypass`.
 
 **More:** [`SKILL.md`](skills/personal-ship-pr/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
 
@@ -40,7 +40,7 @@ Writes the PR description so a reviewer understands the change in about two minu
 
 **You say:** "walk me through it", "write the PR description", "what should I review".
 
-**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
+**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. A visual that fits is shown in the description (Mermaid for a diagram, before and after images for a screen or render); one that would make it excessively long keeps the key pair and links the rest. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
 
 **Example:** the terminal summary opens with `Review tier: [study], GET /v1/orders/{id} gains a field`, then `Blast radius: every orders client; additive, revert is safe` and `Review time: ~12 min`.
 
@@ -64,7 +64,7 @@ Tags each step of a plan by how hard it is and recommends how to run the plan.
 
 **You say:** "tag the tiers", "show how complex this plan is", "how should I run this plan".
 
-**You get:** every executable step marked `[xdeep]`, `[deep]`, `[exec]` or `[fast]`, a Shape section listing the files the plan will create and modify, and an `## Execution` section recommending one of four ways to run it, with the model and effort. The tags stay honest: they never change to suit a model swap. It runs no step itself.
+**You get:** every executable step marked `[xdeep]`, `[deep]`, `[exec]` or `[fast]`, a Shape section listing the files the plan will create and modify, and an `## Execution` section recommending one of five ways to run it, with the model and effort. A plan that lands as several PRs gets one session per PR, each on its own model. The tags stay honest: they never change to suit a model swap. It runs no step itself.
 
 **Example:** the readout prints the tier sequence, such as `xdeep, deep, exec, exec, fast, fast, deep`, with a one-line reason for each `[deep]` step.
 
@@ -126,7 +126,7 @@ Goes through a review's findings and decisions with me one at a time.
 
 **You say:** "walk me through the findings", "triage the review", "let's go through issue #45", "where were we".
 
-**You get:** for each item, a paragraph on the problem and one on the fix and its trade-offs, then the choices in a dialog. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and remediation cards. It never fixes anything itself.
+**You get:** for each item, a paragraph on the problem and one on the fix and its trade-offs, then the choices in a dialog. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and a remediation session per fix group. It never fixes anything itself.
 
 **Example:** a walk file entry reads `## r1.f18 No CI runs make test on agent-authored PRs`, `Outcome: decided: required test.yml on Ubuntu with sops and age`.
 
@@ -194,11 +194,11 @@ The standards themselves, loaded by topic.
 
 ## personal-my-voice
 
-Drafts email and Slack the way I write them.
+Drafts email, Slack and one-pagers the way I write them.
 
 **You say:** "in my voice", "write this as me", "reply as me".
 
-**You get:** a draft in my tone and length: the point first, as few words as carry it. Email outside the company opens with the first name and a comma, never "Hi", and runs one to four sentences. Internally it is a little self-effacing and dry. I read and send every draft myself.
+**You get:** a draft in my tone and length: the point first, as few words as carry it. Email outside the company opens with the first name and a comma, never "Hi", and runs one to four sentences. Internally it is a little self-effacing and dry. No em dashes, no "leverage" or "robust", no closing summary. I read and send every draft myself.
 
 **Example:** a quick acknowledgement drops the greeting: "Thanks, I'll take a look." A go-ahead to a colleague can be "Punch it, Chewie."
 

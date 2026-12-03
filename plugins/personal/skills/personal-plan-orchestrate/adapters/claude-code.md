@@ -107,8 +107,9 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `SKILL.md`, and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
-  `[deep] Orchestrate <plan name>`, `tldr` one line naming the waves and the
-  mode, and `prompt` the Kickoff prompt verbatim, so the new session's
+  `[deep] Orchestrate <plan name>`, `tldr` one line starting `Opus high:`
+  and naming the waves and the mode (the card starts on this session's
+  model unless the Owner sets it under Options), and `prompt` the Kickoff prompt verbatim, so the new session's
   first message is a paste the hook accepts. The tool's own description
   says not to use it for parts of your own task; the Owner asked for this one.
   On a runner, the card's session gets its own `claude/…` branch, which
