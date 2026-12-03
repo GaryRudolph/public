@@ -41,6 +41,14 @@ How an organization's foundation is laid out and changed: one private infrastruc
 - A product is a folder in the company's one cloud organization, with `dev`, `prod` and `infra` inside, never an organization of its own ([Organization and Hierarchy](infrastructure.md#organization-and-hierarchy)).
 - The Owner grants themself one role by hand and Terraform grants the rest; no plan or apply through the repo can remove the Owner's access ([Bootstrap](infrastructure.md#bootstrap-one-grant-by-hand)).
 - The standard holds what any organization's repo has; the repo holds its own steps, and a missing how-to is written in the repo in the same PR ([The Standard and the Repo](infrastructure.md#the-standard-and-the-repo)).
+- Every drift issue carries its owner's `product:<owner>` label, so a product's drift reaches its own chat channel and the organization's goes to `#infrastructure` ([Chat](infrastructure.md#chat)).
+
+### [Chat](chat.md)
+
+One chat channel per product (`#nowline`) or topic (`#infrastructure`), fed by the chat tool's GitHub app, with an agent in it that people start.
+
+- Everything about a product goes in its one channel, not channels per kind. A repo shared by several products reaches each one's channel by a `product:<name>` label set when the issue is created ([Shared Repos Route by Label](chat.md#shared-repos-route-by-label)).
+- A person or a schedule starts the agent, never a bot's post: Claude Tag reads other apps' posts as context and doesn't answer them ([Starting the Agent](chat.md#starting-the-agent)).
 
 ### [Testing](testing.md)
 

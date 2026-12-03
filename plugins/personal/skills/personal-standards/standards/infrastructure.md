@@ -2,7 +2,7 @@
 
 How an organization's foundation is laid out and changed: one private infrastructure repo, Terraform, short-lived CI identities, and one grant made by hand. The provider mechanics live in their own files: Google Cloud in [gcp.md](gcp.md#organization-foundation). The worked example is `lolay/infrastructure` (private).
 
-Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [GitHub Organization](#github-organization) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
+Contents: [Goals](#goals) · [The Standard and the Repo](#the-standard-and-the-repo) · [Organization and Hierarchy](#organization-and-hierarchy) · [The Infrastructure Repo](#the-infrastructure-repo) · [State](#state) · [CI Identities and Triggers](#ci-identities-and-triggers) · [Bootstrap: One Grant by Hand](#bootstrap-one-grant-by-hand) · [Changing Things](#changing-things) · [GitHub Organization](#github-organization) · [Chat](#chat) · [Agents in the Infrastructure Repo](#agents-in-the-infrastructure-repo) · [Adding an Owner, Stack, Project or Provider](#adding-an-owner-stack-project-or-provider) · [Starting a New Organization](#starting-a-new-organization)
 
 Words: a **folder** is a Google Cloud folder, an AWS organizational unit or an Azure management group; a **project** is a Google Cloud project, an AWS account or an Azure subscription. A stack's **owner** is the first segment of its path (below), not the Owner, the person who applies.
 
@@ -27,6 +27,7 @@ This file holds what would be true in any organization's infrastructure repo. Th
 | The folder hierarchy | Which folders and projects exist |
 | The one grant, and that a plan can't remove the operator | The operator's roles, the guarded list |
 | What a new owner, stack, project or provider must have | The steps: files, scripts and commands |
+| That drift carries its owner's label, and which channel runs each owner's drift pass | The schedule, and what the agent does with a drift issue |
 | Which kinds of action an agent must not take alone | The exact list and the override protocol |
 
 - **In an infrastructure repo, its `AGENTS.md` and how-tos win** (core.md "Standards Precedence"). Read this file to set up a new organization, to review whether a change fits, or to fill a gap.
@@ -152,6 +153,13 @@ Each repo's entry:
 
 An organization adopting this imports what exists as it is, so the first release changes nothing, then tightens one setting per PR.
 
+## Chat
+
+The infrastructure repo is a shared repo in [chat.md](chat.md#shared-repos-route-by-label) terms: `#infrastructure` is its topic channel and takes it unfiltered, and each product's drift reaches that product's channel by label.
+
+- **Every drift issue carries `product:<owner>` from creation**, the organization-wide owner's included, and is titled `drift: <stack>` (or `drift: new repos`). A product's owner name is the product's name, so the label is the one its channel already filters on.
+- **Each owner's channel runs the daily drift pass** on its label: the product's channel, or `#infrastructure` for the organization-wide owner.
+
 ## Agents in the Infrastructure Repo
 
 The repo's `AGENTS.md` must:
@@ -172,14 +180,16 @@ The repo's `AGENTS.md` must:
 The repo's how-to has the steps. Each kind must end with:
 
 - **A new product**: the other kinds below, in this order, each released (or, for a by-hand root, applied) before the next starts:
-  1. `stacks/<product>/<cloud>/bootstrap`, applied by hand: the owner's folder with `dev`, `prod` and `infra` inside, their policies, the `infra` project, and the product's own state and CI identities if it has a repo of its own.
-  2. A `tag` stack for its `dev` and `prod` projects.
-  3. A `tag` DNS stack for its zones.
-  4. Its GitHub repos, in the organization's repos stack.
-  5. Its workload repo's deploy identities, pinned to that repo's id, with its committed CI values.
+  1. Its `product:<owner>` label on the infrastructure repo, in the organization's repos stack, so drift from its first stack is labeled ([Chat](#chat)).
+  2. `stacks/<product>/<cloud>/bootstrap`, applied by hand: the owner's folder with `dev`, `prod` and `infra` inside, their policies, the `infra` project, and the product's own state and CI identities if it has a repo of its own.
+  3. A `tag` stack for its `dev` and `prod` projects.
+  4. A `tag` DNS stack for its zones.
+  5. Its GitHub repos, in the organization's repos stack.
+  6. Its workload repo's deploy identities, pinned to that repo's id, with its committed CI values.
+  7. Its chat channel's subscription to the infrastructure repo, filtered on its label ([chat.md](chat.md#adding-a-channel)).
 
   The how-to lists these steps in order, marks which are the Owner's by hand, and links each kind's section rather than repeating it.
-- **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; the state fences cover its prefixes for the triggers it uses.
+- **A new owner**: its folder (for a product, with `dev`, `prod` and `infra` inside) in its own by-hand root if it has one, otherwise the organization's; the guard's scope for it; its rows in `OWNERS.yml`; its `product:<owner>` label ([Chat](#chat)); the state fences cover its prefixes for the triggers it uses.
 - **A new stack**: at `stacks/<owner>/<provider>/<name>`, backend prefix `<owner>/<provider>/<name>`; a `stacks.tsv` row with its trigger; an `OWNERS.yml` row; the fence lets that trigger's identity write the prefix; a guard arm with its types and scope; the repo's provider constraints; a landing README.
 - **A new project**: in its owner's environment folder, created by a `tag` stack (or the owner's by-hand root, for its `infra` project); production or dev billing; its APIs enabled in the quota project too; the plan identity's read roles; deletion protection; and, for a workload, its deploy identities pinned to the workload repo, with the workload repo's committed CI values.
 - **A new provider**: OIDC federation at each trust level, or one App or key per level in SOPS; state in the same backend under the same prefix rule; a guard allowlist of its resource types; the provider pinned and locked; drift covering its stacks; a row for its CLI in [security.md](security.md#explicit-cli-identity) if the table lacks one.
@@ -195,7 +205,7 @@ In order, each step pointing at the section above that shapes it:
 5. **Root `bootstrap/`**: the `bootstrap` folder and its two projects in the first passes on local state, the migration, then the committed CI values.
 6. **The organization's by-hand root**: the owner folders, CI's organization and billing roles.
 7. **GitHub**: the plan and apply Apps with their keys in SOPS, then the organization and repos stacks ([GitHub Organization](#github-organization)), importing what exists.
-8. **Drift**: the schedule and the `OWNERS.yml` routing.
+8. **Drift**: the organization-wide owner's `product:<owner>` label, the schedule, the `OWNERS.yml` routing, and `#infrastructure` ([Chat](#chat)).
 9. **The first product**, as [a new product](#adding-an-owner-stack-project-or-provider) says.
 
 Folding an existing organization in: move its projects rather than recreate them (an id never changes, and a new one means new data stores and domains), move its billing accounts under this organization, then delete the old organization.
