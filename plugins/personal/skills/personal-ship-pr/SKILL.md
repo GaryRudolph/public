@@ -379,12 +379,17 @@ When the PR merges, close the session out without waiting on the Owner
    "Handing work to another session", "The baton pass"). A dependent with
    other prerequisites still open is theirs to start. A dependent that
    stacks on this PR alone may already have started at step 5. If
-   `create_session` fails, try once more; if it fails again, queue the
-   dependent as a card instead (its title, a `tldr` that starts with its
+   `create_session` fails or times out, check `list_sessions` for the
+   title before anything else, since a timeout may still have started it;
+   only when no such session exists, try once more, check again the same
+   way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
    model and effort, its prompt) and name it in the final report, so the
    handoff survives this session's archive.
-3. Write the final report (below), retitle 🏁 when "Status" says it's
-   archivable, and ping the parent (`child <id> done`).
+3. Write the final report (below). When "Status" says it's archivable,
+   retitle 🏁 and ping the parent (`child <id> done`); otherwise (a
+   dependent this session started is still open, say) stay 📌 and send no
+   `done` until it is, when a child's `done` ping or the Owner's `recheck`
+   finds nothing left open here.
 4. **Archive** when archivable: the merge is the Owner's acknowledgement.
    Call `archive_session` on this session's own id as the last call of
    the turn. Where the tool isn't available, stop at 🏁.
