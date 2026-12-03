@@ -49,7 +49,7 @@ header.top { display: grid; gap: 6px }
 .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .82rem; color: var(--muted) }
 .chip { font: 500 .74rem var(--sans); padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--fg) }
 .chip.picked { background: var(--accent-soft); color: var(--accent) }
-.chip.discuss { background: var(--warn-soft); color: var(--medium) } .chip.decided { background: var(--ok-soft); color: var(--ok) }
+.chip.discuss, .chip.discussing { background: var(--warn-soft); color: var(--medium) } .chip.decided { background: var(--ok-soft); color: var(--ok) }
 .loc { font-family: var(--mono); font-size: .8rem; color: var(--muted); overflow-wrap: anywhere }
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto }
 .tab { background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; font: 500 .86rem var(--sans); cursor: pointer; white-space: nowrap }
@@ -88,8 +88,7 @@ button:disabled { opacity: .5; cursor: default }
 .flag input { margin-top: 4px; accent-color: var(--medium) }
 .hint { font-size: .82rem; color: var(--muted) }
 .warn { font-size: .82rem; color: var(--medium) }
-.qa { border-left: 2px solid var(--line); padding-left: 10px; font-size: .9rem; display: grid; gap: 2px }
-.qa .q { font-weight: 500 } .qa .a { white-space: pre-wrap }
+.talk { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center }
 .outcome { background: var(--ok-soft); border-radius: 8px; padding: 8px 12px; font-size: .9rem }
 .saved { font-size: .78rem; color: var(--muted); min-height: 1em }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px }
@@ -115,20 +114,20 @@ button:disabled { opacity: .5; cursor: default }
   </section>
 
   <section aria-label="Items" id="items" style="display:grid;gap:16px">
-    <div class="empty" id="empty">The findings appear here once Claude has written them. Each one gets a short brief, a before and after where one helps, its choices, a note box and a quick-question box.</div>
+    <div class="empty" id="empty">The findings appear here once Claude has written them. Each one gets a short brief, a before and after where one helps, its choices, a note box, and a way to start a discussion.</div>
   </section>
 </div>
 
 <script>
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const state = { meta: null, items: [], picks: {}, outcomes: {}, asks: [], localAsks: [], tab: {} };
-let db = null, sample = null, mcp = null, canStartSession = false, mermaidP = null;
+const state = { meta: null, items: [], picks: {}, outcomes: {}, discussions: {}, tab: {} };
+let db = null, comments = null, mermaidP = null;
 
 const STEPS = [
-  ["You", "Work this page: pick a choice per item, add a note where it helps, use Ask for quick questions, and flag anything that needs a real conversation."],
+  ["You", "Work this page: pick a choice per item and add a note where it helps. For anything that needs a conversation, press Discuss now to start one, or tick Discuss later."],
   ["Agent", "The review PR runs its own ship loop. Its Copilot threads are about the record, not the findings. You merge it when it reports merge-ready."],
-  ["You", "Say “triage the walk” in the review session. Claude records your picks and queues one discussion session per flagged item."],
+  ["You", "Say “triage the walk” in the review session. Claude records your picks and queues a discussion session for each item marked Discuss later."],
   ["You", "Run each discussion session. Its answer comes back to this page."],
   ["You", "Say “close the walk” once every item shows decided. Claude posts the outcomes to the tracking issue and offers the remediation."],
   ["Agent", "Remediation runs in the sessions the close step starts."]
@@ -136,6 +135,7 @@ const STEPS = [
 
 function itemStatus(id) {
   if (state.outcomes[id]) return "decided";
+  if (state.discussions[id]) return "discussing";
   const p = state.picks[id];
   if (p?.discuss) return "discuss";
   if (p?.choice) return "picked";
@@ -156,10 +156,10 @@ function render() {
   }
   const items = [...state.items].sort((a, b) => a.order - b.order);
   const n = items.length;
-  const counts = { pending: 0, picked: 0, discuss: 0, decided: 0 };
+  const counts = { pending: 0, picked: 0, discuss: 0, discussing: 0, decided: 0 };
   items.forEach(it => counts[itemStatus(it.id)]++);
   const answered = n - counts.pending;
-  $("#tally").textContent = n ? `${answered} of ${n} answered · ${counts.discuss} to discuss · ${counts.decided} decided · ${counts.pending} pending` : "No items yet";
+  $("#tally").textContent = n ? `${answered} of ${n} answered · ${counts.discuss + counts.discussing} to discuss · ${counts.decided} decided · ${counts.pending} pending` : "No items yet";
   $("#meter").style.width = n ? (100 * answered / n) + "%" : "0";
   const phase = m?.phase || 1;
   $("#steps").innerHTML = STEPS.map(([who, text], i) => {
@@ -178,7 +178,6 @@ function render() {
 function tabsFor(it) {
   const t = [["brief", "Brief"]];
   if (it.beforeAfter) t.push(["ba", "Before / after"]);
-  if (sample) t.push(["ask", "Ask"]);
   return t;
 }
 
@@ -197,11 +196,6 @@ function buildCard(it, all) {
       <div class="para"><span class="label">The fix and its trade-offs</span><p>${esc(it.fix)}</p></div>
     </div>
     <div class="panel" role="tabpanel" data-panel="ba" hidden></div>
-    <div class="panel" role="tabpanel" data-panel="ask" hidden>
-      <div class="row"><input type="text" id="q-${id}" data-role="q" placeholder="Quick question about this item" aria-label="Quick question about ${id}"><button data-role="ask">Ask</button></div>
-      <div class="hint">For quick clarifications. Answered from this card's text only, without the repo. If it needs back and forth, flag it for a discussion instead.</div>
-      <div data-role="qa" style="display:grid;gap:8px"></div>
-    </div>
     <div class="outcome" data-role="outcome" hidden></div>
     <div class="decide">
       <fieldset><legend class="label" style="margin-bottom:4px">Your call</legend>
@@ -209,12 +203,15 @@ function buildCard(it, all) {
           <label class="opt"><input type="radio" name="c-${id}" id="c-${id}-${i}" value="${esc(c.key)}">
             <span><b>${esc(c.label)}</b>${c.rec ? ' <span class="rec">Recommended</span>' : ""}<small>${esc(c.detail || "")}</small></span></label>`).join("")}
       </fieldset>
+      <div class="hint" data-role="lean" hidden>Lean only: the discussion decides this item, not this pick.</div>
       <div class="warn" data-role="needs" hidden></div>
       <div style="display:grid;gap:4px"><label class="label" for="n-${id}">Note</label>
         <textarea id="n-${id}" data-role="note" placeholder="Anything beyond the choice, in your words. Required for accept (why) and defer (when to revisit)."></textarea></div>
-      <label class="flag"><input type="checkbox" id="d-${id}" data-role="discuss">
-        <span>Needs a discussion<br><span class="hint">Gets its own session at triage. Nothing is discussed on this page.</span></span></label>
-      <div class="row" data-role="start-row" hidden><button class="ghost" data-role="start">Start the discussion now</button><span class="hint" data-role="start-msg"></span></div>
+      <div class="talk">
+        <button class="ghost" data-role="start">Discuss now</button>
+        <label class="flag"><input type="checkbox" id="d-${id}" data-role="discuss"><span>Discuss later</span></label>
+      </div>
+      <div class="hint" data-role="talk-msg">Discuss now starts a chat session for this item; your note goes with it. Discuss later queues one at triage. Either way your pick counts only as a lean until the discussion decides. Nothing is discussed on this page.</div>
       <div class="saved" data-role="saved"></div>
     </div>`;
   card.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener("change", () => savePick(it.id, { choice: r.value })));
@@ -222,9 +219,7 @@ function buildCard(it, all) {
   let t; note.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => savePick(it.id, { note: note.value }), 700); });
   note.addEventListener("blur", () => { clearTimeout(t); if ((state.picks[it.id]?.note || "") !== note.value) savePick(it.id, { note: note.value }); });
   card.querySelector('[data-role=discuss]').addEventListener("change", e => savePick(it.id, { discuss: e.target.checked }));
-  card.querySelector('[data-role=ask]').addEventListener("click", () => ask(it, card));
-  card.querySelector('[data-role=q]').addEventListener("keydown", e => { if (e.key === "Enter") ask(it, card); });
-  card.querySelector('[data-role=start]').addEventListener("click", () => startDiscussion(it, card));
+  card.querySelector('[data-role=start]').addEventListener("click", () => discussNow(it, card));
   return card;
 }
 
@@ -257,15 +252,6 @@ function updateCard(card, it) {
   }
   const cur = tabs.some(t => t[0] === state.tab[it.id]) ? state.tab[it.id] : "brief";
   selectTab(card, it, cur);
-  const askTab = tl.querySelector('[data-tab=ask]');
-  const mine = [...state.asks, ...state.localAsks].filter(a => a.item === it.id).sort((a, b) => (a.at || "").localeCompare(b.at || ""));
-  if (askTab) askTab.textContent = mine.length ? `Ask (${mine.length})` : "Ask";
-  card.querySelector('[data-role=qa]').replaceChildren(...mine.map(a => {
-    const el = document.createElement("div"); el.className = "qa";
-    const q = document.createElement("div"); q.className = "q"; q.textContent = "Q: " + a.q;
-    const ans = document.createElement("div"); ans.className = "a"; ans.textContent = a.a || "…";
-    el.append(q, ans); return el;
-  }));
   const p = state.picks[it.id] || {};
   card.querySelectorAll('input[type=radio]').forEach(r => { r.checked = r.value === p.choice; r.disabled = !db; });
   const note = card.querySelector('[data-role=note]');
@@ -274,11 +260,18 @@ function updateCard(card, it) {
   const d = card.querySelector('[data-role=discuss]'); d.checked = !!p.discuss; d.disabled = !db;
   const ch = (it.choices || []).find(c => c.key === p.choice);
   const want = ch?.needs === "reason" ? "Accepting needs a reason in the note." : ch?.needs === "trigger" ? "Deferring needs a revisit trigger in the note." : "";
+  const lean = card.querySelector('[data-role=lean]');
+  lean.hidden = !(p.choice && (p.discuss || state.discussions[it.id]) && !state.outcomes[it.id]);
   const needs = card.querySelector('[data-role=needs]'); needs.hidden = !(want && !(p.note || "").trim()); needs.textContent = want;
   const o = state.outcomes[it.id];
   const oc = card.querySelector('[data-role=outcome]'); oc.hidden = !o;
   oc.textContent = o ? `Decided: ${o.outcome}${o.note ? ". " + o.note : ""}${o.by ? " (" + o.by + ")" : ""}` : "";
-  card.querySelector('[data-role=start-row]').hidden = !(p.discuss && canStartSession && !o);
+  const disc = state.discussions[it.id];
+  const start = card.querySelector('[data-role=start]');
+  start.hidden = !!o || !!disc; start.disabled = !comments || start.dataset.busy === "1";
+  const tm = card.querySelector('[data-role=talk-msg]');
+  if (disc && !o) tm.textContent = disc.message || "Discussion queued. Open it from the suggested-task card in your session list.";
+  else if (!comments && !o) tm.textContent = "Discuss now isn't available in this view. Tick Discuss later and triage will queue it.";
 }
 
 function renderBeforeAfter(panel, it) {
@@ -355,53 +348,34 @@ function itemContext(it) {
   ].filter(Boolean).join("\n");
 }
 
-async function ask(it, card) {
-  const input = card.querySelector('[data-role=q]'); const btn = card.querySelector('[data-role=ask]');
-  const q = input.value.trim(); if (!q || !sample) return;
-  btn.disabled = true;
-  const entry = { item: it.id, q, a: "Thinking…", at: new Date().toISOString() };
-  state.localAsks.push(entry); render();
-  const prompt = `You are helping an engineering lead decide one finding from a code review. Answer their quick question in under 120 words, plainly, from the finding below only. You have no access to the repository. If the question needs code you can't see or a longer back and forth, say so in one sentence and suggest flagging the item for a discussion.\n\n${itemContext(it)}\n\nQuestion: ${q}`;
-  try {
-    const { text } = await sample(prompt, { onText: u => { entry.a = u.text; render(); } });
-    entry.a = text;
-    if (db) { try { await db.collection("asks").add({ item: it.id, q, a: text, at: entry.at }); state.localAsks.splice(state.localAsks.indexOf(entry), 1); } catch {} }
-    input.value = "";
-  } catch (e) {
-    entry.a = e?.code === "not_granted" ? "Asking Claude from this page wasn't allowed." : e?.code === "rate_limited" ? "Too many questions at once. Wait a moment and ask again." : (e?.text || "The question didn't go through. Try again.");
-  } finally { btn.disabled = false; render(); }
-}
-
-async function startDiscussion(it, card) {
-  const btn = card.querySelector('[data-role=start]'); const msg = card.querySelector('[data-role=start-msg]');
-  const m = state.meta || {};
-  btn.disabled = true; msg.textContent = "Starting…";
+async function discussNow(it, card) {
+  const btn = card.querySelector('[data-role=start]'); const tm = card.querySelector('[data-role=talk-msg]');
   const p = state.picks[it.id] || {};
-  const asks = [...state.asks, ...state.localAsks].filter(a => a.item === it.id).map(a => `Q: ${a.q}\nA: ${a.a}`).join("\n\n");
-  const prompt = `${m.discussHeader || ""}\n\nDiscuss one review finding with me in chat, then record my decision.\n\n${itemContext(it)}\n\nMy note so far: ${p.note || "(none)"}\n${asks ? "Quick questions I asked on the page:\n" + asks + "\n" : ""}\nWalk page: ${m.pageUrl || "(see the review session)"}\nSource: ${m.source || ""}\n\nRead the code at the location first. Give me the problem and the fix with its trade-offs, then ask for my call in a choice dialog. When I've decided, write {"outcome": "<decided: … | fix | accepted: … | deferred: …>", "note": "<my words>", "by": "discussion session"} to the page's db at outcomes/${it.id} with ArtifactData, and say done. Change no code.`;
+  btn.dataset.busy = "1"; btn.disabled = true; tm.textContent = "Sending to Claude…";
   try {
-    await mcp.callTool("Claude Code Remote", "create_session", { title: `[deep] Discuss ${it.id} ${it.title}`.slice(0, 120), prompt, ...(m.sourceUrl ? { source_url: m.sourceUrl } : {}) });
-    msg.textContent = "Started. Find it in your sessions list.";
-    savePick(it.id, { started: new Date().toISOString() });
+    const can = await comments.canSendToClaude();
+    if (can !== "available") {
+      tm.textContent = can === "no_session" ? "No Claude session is listening right now. Tick Discuss later, or say “discuss " + it.id + "” in the review session." : "Discuss now isn't available to you here. Tick Discuss later instead.";
+      return;
+    }
+    const anchor = await comments.anchorFor(card.querySelector("h2"));
+    const text = `Discuss ${it.id} now: queue a discussion session for it.` + (p.note ? `\nMy note: ${p.note}` : "") + (p.choice ? `\nLeaning: ${p.choice}` : "");
+    await comments.sendToClaude({ anchor, text });
+    tm.textContent = "Sent. Claude is queuing a discussion session; this card updates when it's ready.";
   } catch (e) {
-    msg.textContent = e?.code === "approval_required" || e?.code === "not_granted" ? "Starting a session from here needs your approval in claude.ai." : "Couldn't start it here. Triage will queue it instead.";
-    btn.disabled = false;
-  }
+    tm.textContent = e?.code === "consent_required" ? "Allow this page to comment as you, then press Discuss now again." : e?.code === "claude_unavailable" ? "Claude couldn't take it right now. Tick Discuss later instead." : "That didn't go through. Press Discuss now again, or tick Discuss later.";
+  } finally { btn.dataset.busy = ""; btn.disabled = !comments; }
 }
 
 (async () => {
   db = await claude.use("db");
-  sample = await claude.use("sample");
+  comments = await claude.use("comments");
   if (!db) { $("#tally").textContent = "Sign in to claude.ai to load and save this walk."; render(); return; }
   const timer = setTimeout(() => { if (!state.items.length) $("#tally").textContent = "Still loading. If this stays, reload the page."; }, 10000);
   db.doc("meta/walk").onSnapshot(s => { state.meta = s.exists ? s.data() : null; render(); }, () => {});
   db.collection("items").onSnapshot(s => { clearTimeout(timer); state.items = s.docs.map(d => d.data()); document.querySelectorAll('[data-panel=ba]').forEach(p => delete p.dataset.done); render(); }, () => { $("#tally").textContent = "Couldn't load the items. Reload the page."; });
   db.collection("picks").onSnapshot(s => { const o = {}; s.docs.forEach(d => o[d.id] = d.data()); state.picks = o; render(); }, () => {});
   db.collection("outcomes").onSnapshot(s => { const o = {}; s.docs.forEach(d => o[d.id] = d.data()); state.outcomes = o; render(); }, () => {});
-  db.collection("asks").onSnapshot(s => { state.asks = s.docs.map(d => d.data()); render(); }, () => {});
-  try {
-    mcp = await claude.use("mcp");
-    if (mcp) { const r = await mcp.listTools("Claude Code Remote"); canStartSession = JSON.stringify(r || {}).includes('"create_session"'); render(); }
-  } catch { canStartSession = false; }
+  db.collection("discussions").onSnapshot(s => { const o = {}; s.docs.forEach(d => o[d.id] = d.data()); state.discussions = o; render(); }, () => {});
 })();
 </script>

@@ -58,23 +58,31 @@ then fixes in the source's order, same-file neighbours together). Each card:
 
 - header: `3 of 26 · r9.f17 · decision · medium`, a status chip, the location,
   and an "At head" note when the code changed since the review.
-- tabs, so a card stays short: Brief (the two paragraphs, default),
-  Before / after (only when the item has one), Ask (count in the label).
+- tabs, so a card stays short: Brief (the two paragraphs, default) and
+  Before / after (only when the item has one).
   Before/after uses review.md's forms ("Visual changes", "Before and
   after"): a table, a text pair, a Mermaid pair, or one combined image in
   the page's `assets` store. Before is the code at the review's head;
   after is the recommended fix, and the tab says so.
 - below the tabs, always visible: choices as radio buttons, recommended
   first and labelled, none preselected (unpicked is pending); a note box
-  that warns when accept has no reason or defer no trigger; a "Needs a
-  discussion" flag.
-- Ask is for quick clarifications only, through the `sample` capability: a
-  single-shot call outside the session, answered from the card's text, saved
-  to the item's rows. It can't read the repo; anything bigger gets flagged.
+  that warns when accept has no reason or defer no trigger; then a
+  "Discuss now" button with a "Discuss later" checkbox beside it. Either one
+  makes the pick a lean only: the discussion decides the item, and triage
+  doesn't record the pick as an outcome.
+- Discuss now sends a comment to Claude (`comments` capability,
+  `sendToClaude`) anchored on the card, carrying the item ID, note and lean.
+  The watching session answers by queuing that item's discussion card at
+  once and writing `discussions/<id>` so the card shows it's queued. The
+  page can't start a session itself: the Claude Code Remote connector
+  doesn't load for a page (seen in the mock), so that stretch is dropped.
+- No Ask box. A quick question is a note or a Discuss now; the mock's
+  `sample` Ask didn't work and blurred the line with discussions.
 
 State in the `db` capability: `meta/walk` and `items/*` written by Claude,
-`picks/*` and `asks/*` written by the page (the Owner's; Claude never writes
-picks), `outcomes/*` written by triage and the discussion cards. Same
+`picks/*` written by the page (the Owner's; Claude never writes picks),
+`discussions/*` written when a discussion card is queued, `outcomes/*`
+written by triage and the discussion cards. Same
 pattern as `personal-merge-train`'s digest.
 
 ### C. The walk skill: page mode and chat mode
@@ -84,10 +92,12 @@ order) and two modes.
 
 Page mode, the default where the harness has Artifact and `db`:
 
-1. Page: the Owner picks, notes, asks, flags. No discussion on the page.
-2. Triage: read the rows once, write an outcome for every picked item, queue
-   one card per flagged item (`[deep] Discuss r9.f17 <title>`), each prompt
-   standing alone (brief, Ask Q&A, note, page URL, source). Three or more
+1. Page: the Owner picks and notes; Discuss now queues a card right away
+   (one short turn here); Discuss later waits for triage. No discussion on
+   the page.
+2. Triage: read the rows once, write an outcome for every picked item not
+   marked for discussion, queue one card per Discuss later item (`[deep] Discuss r9.f17 <title>`), each prompt
+   standing alone (brief, note, lean, page URL, source). Three or more
    flags: offer one card that walks them in sequence, since each card
    reloads the standards. Unpicked items stay pending.
 3. Discussion cards: today's "Each item" flow and dialog for one item; the
@@ -100,9 +110,6 @@ Chat mode (no Artifact tool, or "walk it in chat"): today's flow unchanged.
 The rows are the state while the walk is open; a respawn reads them first.
 The walk file is written once at close, not after every page answer.
 
-Stretch, testing in the mock: a "Start the discussion now" button that starts
-the card through the Claude Code Remote connector, hidden when the viewer
-lacks `create_session`.
 
 ### D. Standards and docs that move with it
 
