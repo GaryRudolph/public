@@ -442,6 +442,14 @@ replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
 ends.
 
+A title is `<emoji> <id> <verb phrase>` (`🔄 m13 Add status column to
+results view`). Keep the leading id (`m13`, `r9.f1`, a queue number and
+tier prefix) from the current title or the work's own name; never drop it
+or invent one. The phrase says what is being changed, taken from the PR,
+branch or card title, never a plan section, doc heading or process word
+("plan", "tiers", "execution"): the Owner should know the work from the
+title alone.
+
 | Emoji | Line | When |
 | --- | --- | --- |
 | 🔄 | 🔄 **Working:** \<what\> | Mid-loop: reviewing, fixing, pushing |
