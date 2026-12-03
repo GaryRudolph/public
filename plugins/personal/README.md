@@ -14,7 +14,7 @@ agent picks one from what you say.
 
 Takes a finished change from draft PR to merge-ready, and never merges.
 
-**You say:** "ship it", "open a PR", "get this ready to merge".
+**You say:** "ship it", "open a PR", "get this ready to merge", or "ship it fast" for the shortcut: opened ready, no code review or Copilot round, merge-ready once CI's first run is green.
 
 **You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, then Copilot's comments worked in rounds until each has an outcome. It waits on CI and reviews itself and stops with a report for me to merge.
 

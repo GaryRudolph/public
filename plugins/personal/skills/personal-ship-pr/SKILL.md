@@ -8,7 +8,8 @@ description: >-
   mark it ready, work Copilot's review in rounds until every comment has an
   outcome, waiting on CI and reviews itself, then stop, notify, and report
   the tally for the Owner to merge. A trivial prose change takes the fast
-  lane: no review wait, merge-ready at once. Never merges. Triggers: "open a PR",
+  lane: no review wait, merge-ready at once ("ship it fast" asks for it).
+  Never merges. Triggers: "open a PR",
   "PR this", "ship it", "punch it chewie", "make it so" (as the whole
   message, not "make it so that ..."), "get this ready to merge", the work
   on a task branch is done, a PR was just opened (the
@@ -214,7 +215,8 @@ tagalong) for the whole diff since the last commit CI went green on, not
 the push alone: fast-lane pushes cancel their CI, so they add up.
 
 The Owner can also call it ("fast lane", "just merge it", "skip
-Copilot") on a PR that doesn't qualify. That's the Owner's bypass, not a
+Copilot", or "ship it fast" when the work is done) on a PR that doesn't
+qualify. That's the Owner's bypass, not a
 claim that the change is trivial: on a change tiered `[check]` or
 deeper, or with a risk tag, say so once in a line, then do it. "Full
 loop" turns the fast lane off for the PR.
@@ -227,6 +229,12 @@ loop" turns the fast lane off for the PR.
   until a fix goes green, as step 2 says.
 - **Push in the fast lane.** Don't wait for its CI or request a review.
   Go to step 5.
+- **"Ship it fast".** The shortcut to get a PR out: open it ready for
+  review rather than as a draft (the phrase is the Owner's ask for
+  that), with the review guide as usual, skip `/code-review` whatever
+  the tier, wait for CI's first run, remove Copilot's request, and go to
+  step 5. A red first run gets fixed, then step 5 on green. The one-line
+  flag above still applies to a `[check]` or deeper change.
 
 Either way, before the report:
 
