@@ -296,7 +296,7 @@ Hosting the images. They go only where the people who may see the change can alr
 
 | Repo | The images | Where they go |
 | --- | --- | --- |
-| Private | Not from customer data or secrets | The branch, linked by SHA ([below](#images-on-the-branch)): only people with access to the repo can open them |
+| Private | Not from customer data or secrets | The branch, linked by SHA ([below](#images-on-the-branch)): only people with access to the repo can open them. Desktop web and mobile Safari render them; the GitHub iOS app's in-app view doesn't, so add the one-line Safari note below |
 | Public | From the repo's own fixtures | The branch, linked by SHA |
 | Public | Proprietary or unsure | **Never the repo.** A commit on a public repo is public, and stays reachable through the PR after the files are deleted. The description keeps its table, Mermaid or fenced text, and the images go on a private page ([below](#images-on-a-private-page)), linked from it |
 | Any | Real customer data, secrets, personal data | Not at all. Re-render from seeded or fixture data. A committed image can't be fully deleted, even from a private repo |
@@ -307,7 +307,7 @@ Where the repo already serves the images (a gallery with stable image URLs that 
 
 ### Images on the branch
 
-GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and on a private one GitHub should resolve it against the viewer's sign-in. That is checked on a public repo only. On the first private repo, open the PR signed in on the web and in the mobile app; if the images don't render, treat the repo as the private-page case below and tell the Owner.
+GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and on a private one GitHub resolves it against the viewer's sign-in on desktop web only. Checked on a public repo, where raw-by-SHA serves the file. Checked on a private repo (2026-12-03): desktop web, signed in, renders this form and the `blob/<sha>/<path>?raw=true` form, as `<img>` and as markdown `![](...)`, and the Owner reports mobile Safari renders them too; the GitHub iOS app's in-app view renders none of them (its embedded web view most likely doesn't carry the sign-in), and `raw.githubusercontent.com` fails everywhere. The fix is the browser, not the markup: on a private repo, end the Before and after section with `_Images blank in the GitHub app? Share, then Open in Safari._` A public repo on iOS is not checked yet.
 
 ```markdown
 | Before | After |
