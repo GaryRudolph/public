@@ -289,19 +289,37 @@ Making the images:
 - **Alt text says what to look at** (`After: both bars 72 px, tops aligned`), which also shows when an image doesn't load.
 - **Can't render the after** (no browser, needs credentials): say `not rendered: <why>` under Validation and keep the table. Never show a plan's mockup as the result.
 
-Hosting the images:
+Hosting the images. They go only where the people who may see the change can already see them, never wider. Decide that first:
 
-- **The repo already serves them** (a gallery with stable image URLs): embed from there.
-- **Otherwise they ride the branch.** GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and GitHub resolves it against the viewer's sign-in on a private one (checked on a public repo, not yet on a private one).
+- **The repo's visibility is a fact:** `gh api repos/<owner>/<repo> --jq .private`.
+- **What the pictures show is a judgment.** Rendered from the repo's own fixtures, tests or code, they're as public as the repo. Anything from outside it (production, a customer's data, an internal tool, someone else's app) is proprietary, and so is anything you're unsure of: default up.
 
-  ```markdown
-  | Before | After |
-  | --- | --- |
-  | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: ..."> | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: ..."> |
-  ```
+| Repo | The images | Where they go |
+| --- | --- | --- |
+| Private | Not from customer data or secrets | The branch, linked by SHA ([below](#images-on-the-branch)): only people with access to the repo can open them |
+| Public | From the repo's own fixtures | The branch, linked by SHA |
+| Public | Proprietary or unsure | **Never the repo.** A commit on a public repo is public, and stays reachable through the PR after the files are deleted. The description keeps its table, Mermaid or fenced text, and the images go on a private page ([below](#images-on-a-private-page)), linked from it |
+| Any | Real customer data, secrets, personal data | Not at all. Re-render from seeded or fixture data. A committed image can't be fully deleted, even from a private repo |
 
-  The links keep working after the files are removed, because the commit stays in the PR's history. The folder comes out in the push before the PR is marked ready, with the other handoff files ([git.md](git.md) "Merging"), so the squash carries none of it. Don't rebase over that commit: a new SHA breaks the links. Merge the base in instead.
-- **A diff that already commits the images** (snapshot SVGs or PNGs) also gets GitHub's rendered view in Files changed, with 2-up, swipe and onion-skin. Link that file's diff beside the pair for a closer look, and still embed the pair.
+Don't use a third-party image host, a signed URL or a link to a CI artifact for an embedded image. GitHub fetches external images through its own proxy, which can cache them past a signed URL's expiry and can't sign in to anything.
+
+Where the repo already serves the images (a gallery with stable image URLs that only the right people can open), embed from there.
+
+### Images on the branch
+
+GitHub has no API for the drag-and-drop upload in its comment box, so commit the images to `specs/handoffs/<topic>-<word>-review/` in a commit of their own, push, and link them by that commit's SHA. Use the `github.com/<owner>/<repo>/raw/<sha>/<path>` form: it redirects to the raw file on a public repo, and on a private one GitHub should resolve it against the viewer's sign-in. That is checked on a public repo only. On the first private repo, open the PR signed in on the web and in the mobile app; if the images don't render, treat the repo as the private-page case below and tell the Owner.
+
+```markdown
+| Before | After |
+| --- | --- |
+| <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/before.png" width="380" alt="Before: ..."> | <img src="https://github.com/<owner>/<repo>/raw/<sha>/specs/handoffs/<topic>-<word>-review/after.png" width="380" alt="After: ..."> |
+```
+
+The links keep working after the files are removed, because the commit stays in the PR's history. The folder comes out in the push before the PR is marked ready, with the other handoff files ([git.md](git.md) "Merging"), so the squash carries none of it. Don't rebase over that commit: a new SHA breaks the links. Merge the base in instead. A diff that already commits the images (snapshot SVGs or PNGs) also gets GitHub's rendered view in Files changed, with 2-up, swipe and onion-skin, which works the same on a private repo: link that file's diff beside the pair, and still embed the pair.
+
+### Images on a private page
+
+Where the harness has Artifact pages, publish the pairs on one (private until shared; share it with the reviewers), and link it under the table: `Images: <link>`. Without Artifacts, put them in the object storage the Owner's runner writes to ([media.md](media.md) "Where each one goes") and link that. The description has to make sense without the click, so the table says what the pictures show. Say in the report that the images were kept off the repo and why.
 
 ## Diagrams
 
