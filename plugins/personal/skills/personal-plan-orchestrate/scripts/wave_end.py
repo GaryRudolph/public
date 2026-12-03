@@ -39,6 +39,9 @@ plan unparsable.
 Exit 1: the files are written but the commit or a push failed (the result says
 which and the command to retry). Exit 0 otherwise, including after a failed check.
 
+The Status line it writes carries `| over expected: ...` once the Token log passes the
+Cost table's Total, and `| UNREVIEWED <sha>` for a group with no review whose directory moved.
+
 Output: one JSON object: ok, written, commit, pushed (per repo), groups (id, the
 Review log line, steps marked), unreviewed, check (check_wave.py's result), tokens,
 attention (what the parent must read), next (plan_state.py next's result).
@@ -306,6 +309,9 @@ def work(a):
             raise Refused(f"check_wave.py returned no range for {gid!r}", check=chk)
         new_lines[gid] = review_line(label, by_id[gid], c["to"], rv, c["problems"], a.passed, today)
 
+    if a.session_dir and not Path(a.session_dir).is_dir():
+        raise Refused(f"--session-dir {a.session_dir} is not a directory, so the tally would find no usage; "
+                      "Claude Code keeps it at <config dir>/projects/<slug>/<session id>")
     tokens, misrouted = (tally(a) if a.session_dir else ([], []))
     tokens += a.token_line
 
@@ -330,9 +336,14 @@ def work(a):
     steps_after = ps.parse(body)[4]
     wd, wt = ps.wave_progress(steps_after)
     cur = ps.unit_summary(after, steps_after)
+    cost = ps.parse(body)[2]
+    heads = {gid: ps.git_out(by_id[gid]["workdir"], "rev-parse", "--short", "HEAD") for gid in by_id if gid not in reviews}
+    unreviewed = [h for gid, h in heads.items() if h and h != ps.git_out(by_id[gid]["workdir"], "rev-parse", "--short", by_id[gid]["from"])]
     set_status(lines, f"Status: {wd}/{wt} groups done | last review: wave-{label} {verdict} | current: "
                + (f"{cur['name']} [{cur['tier']}]" if cur else "\u2014") + f" | updated {today}"
-               + (f" | passed unattended: {a.passed}" if a.passed else ""))
+               + (f" | passed unattended: {a.passed}" if a.passed else "")
+               + (f" | over expected: ~${cost['actual']:.2f} of ~${cost['total']:g}" if cost["total"] and cost["actual"] > cost["total"] else "")
+               + (f" | UNREVIEWED {' '.join(unreviewed)}" if unreviewed else ""))
     new_text = "\n".join(lines) + "\n"
     after = ps.state(new_text)
     if after["errors"] or len(ps.parse(new_text)[5]) != len(parsed[5]) + len(new_lines):
@@ -383,7 +394,11 @@ def work(a):
                     if not out["pushed"][t]["ok"]:
                         code = 1
                         att.append(f"push failed in {t}: {out['pushed'][t]['error']}; retry: {out['pushed'][t]['retry']}")
-    out["next"] = ps.next_action(plan, workdirs, canary_done=True, trailers=a.trailer or run_trailers or None)
+    try:
+        out["next"] = ps.next_action(plan, workdirs, canary_done=True, trailers=a.trailer or run_trailers or None)
+    except Exception as e:  # the bookkeeping has landed: say so rather than lose the result
+        out["next"] = None
+        att.append(f"plan_state.py next failed after the commit ({type(e).__name__}: {one_line(str(e))[:200]}); run it by hand")
     out["ok"] = code == 0
     return out, code
 

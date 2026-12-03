@@ -38,22 +38,25 @@ def init(path, name):
     return d
 
 
-def plan_text(mode, waves=2, shape=False, tokens=""):
+COST = "**Cost (API-equiv, Claude Code models)**\n\n| wave | expected tokens | expected $ |\n|---|---|---|\n| 1 [exec] m1 s1-s2 | ~1M | ~$0.10 |\n| 2 [exec] m1 s3 | ~1M | ~$0.10 |\n| **Total** | ~2M | ~$0.20 |\n\n"
+
+
+def plan_text(mode, waves=2, shape=False, tokens="", cost=False):
     steps = "--- WAVE 1 [exec] ---\n#### ⬜ s1 - [exec] One\nDo one thing.\n\n#### ⬜ s2 - [exec] Two\nDo two things.\n"
     if waves == 2:
         steps += "\n--- WAVE 2 [exec] ---\n#### ⬜ s3 - [exec] Three\nDo three things.\n"
     return (f"```\n--- KICKOFF: begin orchestration at [deep] ---\n\n  Status: 0/{waves} groups done | last review: — | current: m1 s1-s2 [exec] | "
-            f"updated 2026-12-01\n\n  review: every-wave (log-only)\n{mode}\n```\n\n# Plan: demo\n\n" + (SHAPE if shape else "")
+            f"updated 2026-12-01\n\n  review: every-wave (log-only)\n{mode}\n```\n\n" + (COST if cost else "") + "# Plan: demo\n\n" + (SHAPE if shape else "")
             + f"## m1 - Files\n\n{steps}\n## Review log\n\n## Token log\n\n{tokens}")
 
 
-def world(name, mode=GATED_NONE, waves=2, shape=False, remote=True, tokens="", others=()):
+def world(name, mode=GATED_NONE, waves=2, shape=False, remote=True, tokens="", others=(), cost=False):
     root = tmp / name
     work = init(root, "work")
     hd = work / "specs/handoffs"
     hd.mkdir(parents=True)
     plan = hd / "plan-demo-owl.md"
-    plan.write_text(plan_text(mode, waves, shape, tokens))
+    plan.write_text(plan_text(mode, waves, shape, tokens, cost))
     (hd / "handoff-demo-owl.md").write_text("# Handoff: demo-owl\n\nBranch: feature/x\n\n## Decisions so far\n\n- none yet\n")
     sh(work, "add", "-A")
     sh(work, "commit", "-q", "-m", "init")
@@ -190,6 +193,15 @@ cases.append(("an unreviewed group stays open with no line", code == 0 and out["
               and "(other m1 s2)" not in plan and any("no --review" in x for x in out["attention"])))
 cases.append(("the next unit is the open rest of the wave", out["next"]["action"]["unit"]["steps"] == ["m1.s2"]))
 
+# 5b. An unreviewed group whose directory moved is flagged UNREVIEWED on Status.
+w = world("multi2", others=["other"])
+step(w.work, "m1.s1", "One", "one.txt")
+step(w.extra["other"], "m1.s2", "Two", "two.txt")
+a2 = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
+b2 = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD~1"), "trailers": [TRAILER]}
+code, out = wave_end(w, [{**PASS, "id": "work m1 s1"}], groups=[a2, b2])
+cases.append(("an unreviewed group's moved HEAD is marked UNREVIEWED on Status", f"| UNREVIEWED {sh(w.extra['other'], 'rev-parse', '--short', 'HEAD')}\n" in w.plan.read_text()))
+
 # 6. Refusals write nothing: scope breach, workstation uncommitted paths, unknown group, no review, unparsable edit.
 w = world("scope", others=["idle"])
 step(w.work, "m1.s1", "One", "one.txt")
@@ -268,6 +280,14 @@ w = good("misrouted")
 code, out = wave_end(w, [PASS], extra=["--session-dir", str(sess), "--table", str(table)])
 cases.append(("a misrouted agent comes back as attention, with the lines still written", code == 0 and any(x.startswith("MISROUTED") for x in out["attention"])
               and "tokens wave-1" in w.plan.read_text()))
+
+# 8b. Over budget: the Status line keeps saying so. A session dir that is not there is refused, not tallied as empty.
+w = good("over", cost=True)
+code, out = wave_end(w, [PASS], extra=["--token-line", new.strip()])
+cases.append(("Status carries the over-expected note once the Token log passes the Cost total", "| over expected: ~$0.50 of ~$0.2\n" in w.plan.read_text()))
+w = good("nosess")
+code, out = wave_end(w, [PASS], extra=["--session-dir", str(tmp / "nowhere")])
+cases.append(("a --session-dir that is not a directory is refused", code == 2 and "not a directory" in out["refused"]))
 
 # 9. Completion: no next unit, Status says so, the handoff says so, and next is complete.
 w = good("done", waves=1)

@@ -473,7 +473,8 @@ def session_dir():
     if not sid:
         return None
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    return str(config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path.cwd())) / sid)
+    found = config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path.cwd())) / sid
+    return str(found) if found.is_dir() else None  # the slug follows the working directory, which may not be the session's
 
 
 def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
