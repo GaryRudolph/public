@@ -29,7 +29,7 @@ subsections first when in doubt. This file does not duplicate them.
 `[deep]`, `[exec]`, or `[fast]` to reveal the true shape of the work, propose
 splitting a build step whose only deep part is one design choice, write the
 plan's Shape section (the files it will create and modify), recommend one of
-the four execution modes with its model and write it as the plan's
+the five execution modes with its model and write it as the plan's
 `## Execution` section, print a short readout, and, when the Owner invoked it
 directly, ask which mode to run.
 
@@ -120,17 +120,29 @@ it and add a line per step added since; never remove a line the Owner trimmed.
 
 Pick one mode by the ladder in the standard's §"Execution recommendation"
 (first match wins): `this session`, `this session with subagents`,
-[`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md) or
-[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md). Count
-prospective waves with the no-thrash rule in memory for the direct-sized
-test; write no markers. Name the harness you're on for rule 2.
+[`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md),
+[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) or
+`a session per PR`. Count prospective waves with the no-thrash rule in
+memory for the direct-sized test; write no markers. Name the harness
+you're on for rules 3 and 4.
+
+The PR is the unit of handoff. Read the plan for how it lands: its
+milestones' PRs, a repo rule that wants a merge or an apply between
+steps, a change past about 400 lines, independent fixes. More than one
+PR is rule 2, `a session per PR`, unless rule 1 already kept a
+direct-sized plan in `this session`: group the steps into PRs (split by PR,
+never by step; a bookkeeping-only step rides in its work PR), number them
+with their `after` waits as core.md "Queue sessions" titles them, and run
+the ladder again on each PR's steps for that session's own mode and
+model.
 
 "Session" is a count, not a model. Every recommendation names the model
 and effort from the current harness's model picker row for the highest
 execution tier it runs here: an `[exec]`-topped plan is `this session` on
 the `[exec]` row (Sonnet high in Claude Code), never on the `[deep]` row.
-For `this session with subagents`, judge each step below that tier on its
-own: it travels when its brief costs less than its work and it needs
+For `a session per PR`, write one line per PR (the standard's format)
+and no top-level model: each PR's session has its own. For `this session
+with subagents`, judge each step below that tier on its own: it travels when its brief costs less than its work and it needs
 nothing only this session holds; list where each goes. Delegated steps run
 one at a time.
 
@@ -167,7 +179,9 @@ After tagging, print a short summary so the Owner can size the work:
   first, marked `(Recommended)`, each option's description naming its
   model and effort, then each other mode that applies, never repeating
   the recommended one (leave out a driver
-  the harness can't run). Append `Chosen: <mode>, <model> (<date>)` to
+  the harness can't run, and offer `a session per PR` only when the plan
+  lands as more than one PR, in place of `this session with subagents`, so
+  the dialog keeps to four options). Append `Chosen: <mode>, <model> (<date>)` to
   `## Execution` on the answer, with that mode's own model and, for
   subagents picked against the recommendation, its per-step lines
   (standard §"Execution recommendation"), then:
@@ -176,6 +190,13 @@ After tagging, print a short summary so the Owner can size the work:
     to and wait for the Owner's go; then work the plan under core.md's
     rules, delegating as the section lists.
   - a driver: run that skill on this plan.
+  - `a session per PR`: hand the PRs over as the standard's "Handing work
+    to another session" says (on a runner, `create_session` children on
+    each PR's model with one dialog; elsewhere numbered cards), each
+    prompt naming the plan, its PR's steps and that session's own mode,
+    dependents in their prerequisites' `Then start:` blocks; then end the
+    turn, 📌 with those sessions as its open children, archiving each as
+    it pings `done` (core.md "Say where a session stands").
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,
   core.md "Wait for approval"); the tags and the section stand.

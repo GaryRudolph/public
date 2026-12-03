@@ -82,7 +82,9 @@ records `runner=none` and proposes gated.
    that matched, with the recommended mode first, marked `(Recommended)`,
    then `Orchestrate anyway`, then each other mode that applies, never
    repeating the recommended one (`This session`, `This session with
-   subagents`, `personal-plan-model-tiers`),
+   subagents`, `personal-plan-model-tiers`; when the plan lands as more
+   than one PR, `A session per PR` in place of `This session with
+   subagents`, so the dialog keeps to four options),
    each option's description naming its model and effort. For a
    one-session-sized plan (§"Driver fit", "When orchestrate pays off": a
    single-repo feature with a written spec one engineer could do in a
@@ -101,6 +103,11 @@ records `runner=none` and proposes gated.
      Owner's go. This skill ends there.
    - **`personal-plan-model-tiers`:** run that skill on this plan; this
      one ends.
+   - **`A session per PR`:** hand the PRs over as
+     `personal-plan-tag-tiers` step 7 says for that mode. A PR whose own
+     steps earn orchestrate (several waves run unattended, or several
+     working directories) runs this skill in its own session, on that
+     PR's steps only. This one ends.
    - **`Orchestrate anyway`:** go on to step 3.
 
    Any other answer, or none, re-asks. Under `runner=ci` nobody can

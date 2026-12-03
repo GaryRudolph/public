@@ -58,6 +58,7 @@ this skill's directory instead; the files are identical.
 | GCP, Firebase, IAP, Terraform access groups, Identity Platform, Cloud KMS, Cloud Logging sinks, organization foundation | `standards/gcp.md` |
 | An organization's infrastructure repo: stacks, state, CI identities, bootstrap, GitHub organization settings, adding a product or provider, a new organization | `standards/infrastructure.md`, then the repo's own `AGENTS.md` and how-to |
 | Chat channels for a product or topic: what posts there, routing a shared repo by label, starting an agent in a channel | `standards/chat.md` |
+| Working with the Owner: reading their messages, bringing a decision, handoffs and the order, chat versus pages, cost | `standards/collaboration.md` |
 | Secrets (single repo and estate) and their Makefiles | `standards/secrets/README.md`, and the `personal-secrets` skill for procedures |
 | Makefiles | `standards/makefile.md` |
 | Showing renders, video, stills or 3D in chat or an artifact | `standards/media.md`, and the `personal-media-preview` skill to make the previews |

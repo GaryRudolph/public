@@ -4,12 +4,13 @@ description: >-
   Walk the Owner through a review's outcomes one item at a time: the
   problem, the fix and its trade-offs, then the choices for that item alone
   in a dialog, the answer recorded in a committed walk file in
-  specs/handoffs/. Ends with a tally and remediation cards; it never fixes
-  anything itself. Sources: a personal-codebase-review tracking issue and
-  its findings register, a PR's review comments, /code-review output, a
-  plan's open questions. Triggers: "walk me through the findings", "go
-  through the decisions", "one by one", "triage the review", "let's go
-  through issue #N", "continue the walk", "where were we".
+  specs/handoffs/. Ends with a tally and a remediation session per fix
+  group; it never fixes anything itself. Sources: a personal-codebase-review
+  tracking issue and its findings register, a PR's review comments,
+  /code-review output, a plan's open questions. Triggers: "walk me through
+  the findings", "go through the decisions", "one by one", "triage the
+  review", "let's go through issue #N", "continue the walk", "where were
+  we".
 ---
 
 # personal-review-walk
@@ -176,10 +177,12 @@ committed; the `.scratch/` file holds the state.
        source and the register, and asks for codebase-review.md's
        planning session. The planning session queues the fix cards, not
        this one.
-     - `Queue one card per group`, recommended otherwise: one card per
-       `fix` group and per `decided` item that needs work, as core.md
-       "Queue sessions" describes, each title starting with the fix's
-       tier, numbered with `after` where the source requires an order.
+     - `One session per group`, recommended otherwise: one session per
+       `fix` group and per `decided` item that needs work (each is its own
+       PR), handed over as core.md "Queue sessions" describes (on a runner,
+       started on its tier's model after one dialog; elsewhere a card),
+       each title starting with the fix's tier, numbered with `after`
+       where the source requires an order.
      - `Not now`.
 
      Only a register source gets the planning option: the planning

@@ -388,8 +388,8 @@ When every car has merged or been held:
 - The tracking issue: every item ticked with its PR, or left open with
   why.
 - Deferred and held items: cards at their tiers (reference.md "Cards").
-  The card guard needs the tier in the title and the `Model:` and
-  `Preflight:` header lines.
+  The card guard needs the tier in the title, the model at the start of
+  the `tldr`, and the `Model:` and `Preflight:` header lines.
 - The digest's `meta/run.updated`: the final state.
 - The final report: the merged PRs in order, the ledger count, the held
   and deferred items with their cards, the spend, and `personal-ship-pr`'s
