@@ -138,7 +138,9 @@ in text: name the waves, step count and tiers and the rule that matched,
 with the recommended mode first, marked `(Recommended)`, then
 `STOP-and-swap anyway`, then each other mode that applies, never
 repeating the recommended one (`This session`, `This session with
-subagents`, and `personal-plan-orchestrate` on a harness it drives), each
+subagents`, and `personal-plan-orchestrate` on a harness it drives; when
+the plan lands as more than one PR, `A session per PR` in place of `This
+session with subagents`, so the dialog keeps to four options), each
 option's description naming its model and effort. Append `Chosen: <mode>, <model>
 (<date>)` to `## Execution` on the answer, with that mode's own model and,
 for subagents picked against the recommendation, its per-step lines
@@ -150,6 +152,10 @@ for subagents picked against the recommendation, its per-step lines
   names, first say which `/model` and `/effort` to switch to, in either
   direction (standard §"Driver fit"), and wait for the Owner's go. This
   skill ends there.
+- **`A session per PR`:** hand the PRs over as `personal-plan-tag-tiers`
+  step 7 says for that mode; a PR whose own steps cross tiers on a
+  harness that can't set a subagent's model runs this skill in its own
+  session. This one ends.
 - **`STOP-and-swap anyway`:** go on to step 4.
 - **`personal-plan-orchestrate`:** run that skill on this plan; this one
   ends.
@@ -222,14 +228,13 @@ include:
    the plan.
 5. For a STOP into an `[xdeep]` wave, the extras from the standards'
    `[xdeep]` escalation note: for an audit-shaped wave (a whole-codebase or
-   cross-repo audit, or a broad sweep over many files), start the prompt
-   with the keyword `ultracode` so that turn runs under ultracode (for a
-   wave that may take more than one turn, run `/effort ultracode` in that
-   chat instead), and leave it out otherwise. Add one line naming the
-   `[xdeep]` upgrade checklist condition each step met. Cursor has no
-   ultracode equivalent; its `[xdeep]` row is Opus at xhigh alone.
-   Name the Fable alt only when Opus at xhigh has already failed the step,
-   and max only for a task type where a gain is measured.
+   cross-repo audit, or a broad sweep over many files), name Opus at xhigh
+   in place of Fable and start the prompt with the keyword `ultracode` so
+   that turn runs under ultracode (for a wave that may take more than one
+   turn, run `/effort ultracode` in that chat instead); otherwise the wave
+   runs Fable at xhigh with no ultracode. Add one line naming the `[xdeep]`
+   upgrade checklist condition each step met. Cursor has no ultracode
+   equivalent; its `[xdeep]` row is Fable at xhigh alone. Never name max.
 
 Use `->` ASCII arrows in the marker so it stays safe in terminals and grep.
 
@@ -348,8 +353,10 @@ and the only way to authorize multiple unattended steps is an explicit
     `Suggested chat title`. Report the session's id. If the call fails,
     queue a card instead.
   - **A card** (otherwise, where `mcp__ccd_session__spawn_task` is
-    available): `title` the `Suggested chat title`, `prompt` the header
-    and the Kickoff prompt (the Owner asked for this, though the tool's
+    available): `title` the `Suggested chat title`, `tldr` starting with
+    the first wave's model and effort (`Sonnet high: wave 1 of 3`), since
+    the card starts on this session's model unless the Owner sets it under
+    Options, and `prompt` the header and the Kickoff prompt (the Owner asked for this, though the tool's
     description says not to split off your own task).
   - Always print the prompt on its own, with the model to pick above it
     (standards §"Printing a prompt in chat").
@@ -514,7 +521,11 @@ with the plugin loaded, say in one line that
 [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) can run
 the plan instead, since it sets the model per subagent. Don't run every
 wave on the session's model to remove the stops: it spends `[deep]` rates on
-`[fast]` work.
+`[fast]` work. Each wave's chat ending at its STOP is what the standard's
+§"Session lifetime and context" asks for: the next wave starts small. On a
+runner, start it with `create_session` (step 7), which lands on the wave's
+model; a card lands on this session's model unless the Owner sets it under
+Options.
 
 ## See also
 

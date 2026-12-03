@@ -241,7 +241,7 @@ Next
 2. Agent: PR #<n> is in its ship loop. Its Copilot threads are about the
    record, not the findings; skip them. Merge it when it reports
    merge-ready. Runs alongside 1.
-3. Walk card, at its end: outcomes posted to issue #<n>, then the fix cards
+3. Walk card, at its end: outcomes posted to issue #<n>, then the fix sessions
    (or a [deep] planning session when the fixes are plan-sized).
 4. Agent: the fixes, in the sessions step 3 starts.
 ```
@@ -252,9 +252,10 @@ asked for the fixes unattended.
 
 ## Walk card
 
-Titled `[deep] Walk r{N} findings`, queued as core.md "Queue sessions" says,
-with this prompt behind the header and preflight (plan-execution.md
-"Handing work to another session"; the `[deep]` row's model and effort):
+Titled `[deep] Walk r{N} findings`, queued as core.md "Queue sessions" says
+(its `tldr` starting with the `[deep]` row's model and effort), with this
+prompt behind the header and preflight (plan-execution.md "Handing work to
+another session"):
 
 ```markdown
 Run personal-review-walk over the r7 incremental review's tracking issue,

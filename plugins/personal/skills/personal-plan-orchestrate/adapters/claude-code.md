@@ -107,8 +107,9 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `SKILL.md`, and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
-  `[deep] Orchestrate <plan name>`, `tldr` one line naming the waves and the
-  mode, and `prompt` the Kickoff prompt verbatim, so the new session's
+  `[deep] Orchestrate <plan name>`, `tldr` one line starting `Opus high:`
+  and naming the waves and the mode (the card starts on this session's
+  model unless the Owner sets it under Options), and `prompt` the Kickoff prompt verbatim, so the new session's
   first message is a paste the hook accepts. The tool's own description
   says not to use it for parts of your own task; the Owner asked for this one.
   On a runner, the card's session gets its own `claude/…` branch, which
@@ -176,10 +177,10 @@ one dispatch unit, at the end of "Each unit" step 4.
 - `decisions` and `environment` are optional strings, the handoff's
   "Decisions so far" and "Environment notes" verbatim (`contract.md` item 9);
   every worker and reviewer of the unit gets them.
-- Optional, each needing the Owner's approval: `stepUp` (`"deep"`, `"xdeep"`,
-  `"fable"`: gate 6, plus gate 7 into `[xdeep]` or Fable), `max: true` and
-  `xdeepDrafts: 2-4` (an `[xdeep]` or Fable unit only; gate 7 in every
-  mode).
+- Optional, each needing the Owner's approval: `stepUp` (`"exec"`,
+  `"deep"` or `"xdeep"`, above the unit's tier: gate 6, plus gate 7 into
+  `[xdeep]`) and `xdeepDrafts: 2-4` (an `[xdeep]` unit only; gate 7 in
+  every mode). There is no `max`: a launch that sets it is gate 0.
 
 **The launch result.** `async_launched` with a `runId`: end the turn with
 one line. `error` set: the script failed its own check, gate 0.
@@ -303,7 +304,7 @@ When `Workflow` is missing. No hook and no script: the parent applies
 by hand, as on Cursor. Foreground calls keep the turn open, which also
 avoids the runner Stop hook.
 - Per working directory, all in one message: `Agent(subagent_type:
-  "<P>:plan-worker", model: <opus|sonnet|haiku|fable>, effort: <level>,
+  "<P>:plan-worker", model: <fable|opus|sonnet|haiku>, effort: <level>,
   description: <wave title>, prompt: <the contract>, run_in_background:
   false)`, with the model and effort from `SKILL.md` "Tiers and models".
   `max` doesn't exist here.

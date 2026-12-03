@@ -192,7 +192,9 @@ The walk, queued without asking: one card,
 [`personal-review-walk`](../personal-review-walk/SKILL.md) over the
 tracking issue in a session of its own (reference.md "Walk card" has the
 prompt). `[deep]` because the walk is back and forth and its calls are
-design and security judgment. This session doesn't walk, even when asked:
+design and security judgment. A card, not a started session, even on a
+runner with `create_session` (core.md "Queue sessions"): the walk waits on
+the Owner from its first message, so starting it early buys nothing. This session doesn't walk, even when asked:
 its context is long and every turn re-sends it, so point at the card. A
 review with no decisions and no checklist findings skips the card and says
 so. On a workstation without cards, offer to start the walk in a new

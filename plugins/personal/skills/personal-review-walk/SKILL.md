@@ -10,7 +10,7 @@ description: >-
   item. Answers go into a walk file in specs/handoffs/ that is
   committed (and on a runner pushed) after every answer, so a respawned
   session resumes at the first open item. Ends with a tally, one summary on
-  the source, and remediation cards for the fixes, or a planning session
+  the source, and a remediation session per fix group, or a planning session
   first when the fixes are many; it never fixes anything itself. Sources: a
   personal-codebase-review tracking issue and its findings register, a PR's
   review comments, /code-review output, a plan's open questions. Triggers:
@@ -40,7 +40,7 @@ same list as its "Next" block):
 3. The Owner opens the walk card, and this skill takes the items one per
    turn.
 4. At the end: the tally, one comment on the tracking issue, then the
-   remediation cards, or a `[deep]` planning session when the fixes are
+   remediation sessions, or a `[deep]` planning session when the fixes are
    plan-sized.
 
 A walk over a PR's threads, `/code-review` output or a plan's questions
@@ -245,10 +245,12 @@ committed; the `.scratch/` file holds the state.
        source and the register, and asks for codebase-review.md's
        planning session. The planning session queues the fix cards, not
        this one.
-     - `Queue one card per group`, recommended otherwise: one card per
-       `fix` group and per `decided` item that needs work, as core.md
-       "Queue sessions" describes, each title starting with the fix's
-       tier, numbered with `after` where the source requires an order.
+     - `One session per group`, recommended otherwise: one session per
+       `fix` group and per `decided` item that needs work (each is its own
+       PR), handed over as core.md "Queue sessions" describes (on a runner,
+       started on its tier's model after one dialog; elsewhere a card),
+       each title starting with the fix's tier, numbered with `after`
+       where the source requires an order.
      - `Not now`.
 
      Only a register source gets the planning option: the planning

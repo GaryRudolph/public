@@ -70,9 +70,6 @@ def load_aliases(table_path):
     row = next(l for l in Path(table_path).read_text().splitlines() if l.startswith("| Claude Code |"))
     cells = [c.strip() for c in row.strip("|").split("|")][1:5]
     out = {t: re.search(r"`/model (\w+)`", c).group(1) for t, c in zip(("xdeep", "deep", "exec", "fast"), cells)}
-    alt = re.search(r"alt: `/model (\w+)`", cells[0])
-    if alt:
-        out["fable"] = alt.group(1)
     return out
 
 
