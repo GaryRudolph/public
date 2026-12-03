@@ -21,6 +21,8 @@ Status: <running | waiting on the Owner to merge #N | done | held: <why>>
 - Merge: squash; delete merged branches: <yes|no>; up to date required: <yes|no>; merge queue: <yes|no>
 - CI on stacked PRs: <yes | no: `pull_request` filters `branches: [main]`>
 - Local gate: `<command>`; Owner gates: <none | what>
+- Agent rules: <none beyond the defaults | each gated or forbidden action, with its rule (`AGENTS.md 9`: PRs into main only; issue writes take two confirmations each)>
+- Shape: <stacked line | cars off main | stacked, asking at each gated step>, because <the Owner's answer, or the recommendation while it's open>
 
 ## Cars
 
@@ -109,7 +111,7 @@ unique across collections (`c-`, `d-`, `q-`, `n-` prefixes), since one
     "note": "<optional: CI after restack, held for q-<slug>>"
   },
   "decisions/d-<slug>": {"order": 1, "title": "<the call>", "why": "<why>", "reverse": "<how to undo>"},
-  "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>)", "why": "<the answer, or open>"},
+  "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>, or the train)", "why": "<the answer, or open: the recommendation and, when it goes against the skill, the rule and the cost>"},
   "notes/n-<slug>": {"order": 1, "kind": "deferred", "text": "<item: why>", "url": "<card or issue URL>", "urlText": "card"}
 }
 ```
@@ -157,5 +159,16 @@ rows, every PR merged the same day):
   the car before until that branch is fetched by name.
 - **Review the PR, not a branch.** A branch-targeted review read the
   session's own checkout, not the worker's clone.
+- **Read the repo's agent rules first.** From lolay/infrastructure r8
+  (December 2026): its `AGENTS.md` 9 lets an agent open PRs into `main`
+  only, makes every other `gh` write (the tracking issue and its ticks
+  included) two confirmations each, and its plan workflow plans only PRs
+  into `main`. The skill assumed a stacked line was free; the session
+  found the conflict mid-plan, and the Owner chose a shape without the
+  cost in front of them. Section 1 now lists the options with their cost
+  in that repo and says why when it recommends against the skill.
+- **Digest before the questions.** The digest went up only once workers
+  ran, so the Owner had no page to check while the review and the
+  up-front round ran. It now goes up when the train is built.
 - **Two gates at a time.** Parallel `make pre-commit` runs on a 5-CPU
   runner timed out tests that pass alone.

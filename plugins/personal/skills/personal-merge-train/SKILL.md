@@ -53,7 +53,10 @@ and fix them") is the Owner's approval, recorded in the train file, for:
   apply inside the train. It stops only at "Exits".
 
 It doesn't approve merging, enabling auto-merge, a step a ruleset reserves,
-or anything the rubric marks the Owner's.
+or anything the rubric marks the Owner's. Nor does it lift a repo's own
+rules on what an agent may do (core.md "Standards Precedence": project
+first): where they gate or forbid a step above, section 1 finds it and the
+Owner picks the train's shape before any branch is cut.
 
 ## 1. Facts and the train file
 
@@ -71,9 +74,57 @@ Before deciding anything, read:
   `AGENTS.md` names), changelog rules, generated files, goldens, and any
   step the repo reserves to the Owner before implementing (a visual
   sign-off, a contract review).
+- **The repo's rules on agent actions.** Read the default branch's
+  `AGENTS.md` (and `CLAUDE.md`, `CONTRIBUTING.md`, the rulesets), not the
+  task branch's copy. For each action the train takes, note whether the
+  repo lets an agent do it unasked, gates it (a one-time ask, or a
+  confirmation each time), or forbids it: pushing car branches beside the
+  assigned one; opening a PR whose base isn't the default branch; changing
+  a PR's base; opening the tracking issue, editing it and ticking its
+  boxes; commenting and labelling; deleting a branch; running from car to
+  car without stopping. Note too which checks a PR into a non-default
+  branch misses (a plan, a guard, a required review).
 - **The machine.** CPU count and, where the harness gives one, the
   session's end time. Say whether the run fits and, where the session
   shows its cost, what it has cost so far.
+
+### Where the repo's rules and the train differ
+
+Each action the repo gates or forbids is a choice for the Owner, asked
+in the up-front round (section 2) as one question. Give it two to four
+options, each with what it costs in this repo: confirmations per car,
+checks a car runs without, conflicts it moves to merge time, whether the
+run stays unattended. Usual options for the train's shape:
+
+- **Stacked line** (this skill's default): each car on the one before,
+  with whatever the repo asks for a PR whose base isn't the default
+  branch.
+- **Cars off the default branch**: every car cut from the default
+  branch, numbered in merge order; after car k merges, the default
+  branch is merged into car k+1. Each PR targets the default branch, so
+  it opens without an ask and gets the full checks, but hot files can
+  conflict at merge time and a car isn't tested with the cars ahead.
+- **Stacked, with the repo's ask at each gated step**: the train stops
+  at every one of them, so it isn't unattended. Say how many asks.
+- **Change the rule first**: a PR to the repo's rules as its own siding,
+  when the rule has no reason to cover the train. The rule binds until
+  that PR merges.
+
+For a gated action that doesn't shape the train (opening or ticking the
+tracking issue, deleting a branch), the options are: take the repo's ask
+when the step comes, leave it to the Owner as a line in the final report,
+or change the rule first.
+
+Recommend one, first and marked `(Recommended)`. When the recommendation
+goes against this skill (anything but the stacked line, or anything that
+stops the train), say why in the question itself: the rule and bullet it
+follows, and what following the skill would cost here (`AGENTS.md 9 lets
+an agent open PRs into main only, so a stacked line is 6 two-confirmation
+asks, and plan.yml plans no PR whose base isn't main`). Build the train on
+the recommended options until the Owner answers. Whatever the answer, take
+no action the repo forbids, and an answer here never stands in for a
+confirmation the repo wants at the moment of the action. Record the
+answer and its reason in the train file's repo facts and as a ledger row.
 
 Write the train file, `specs/handoffs/train-{topic}-{word}.md` on this
 session's task branch (reference.md "Train file"), and commit and push it.
@@ -110,10 +161,15 @@ Also ledger rows: every judgment the run made that the Owner might not
 expect (scope folded into a car, a recommendation not taken, a limit kept
 or bent, the run being unattended at all).
 
-**Ask once, up front.** Collect every `ask` and put them in choice
-dialogs (four questions each, the recommended option first) before any
-worker starts; several dialogs back to back is fine. Each question names
-the car it holds. While a question is open, its car is held at the back of
+**Ask once, up front.** Collect every `ask`, and every choice from
+"Where the repo's rules and the train differ", and put them in choice
+dialogs (four questions each, the recommended option first) once the
+digest is up (end of section 3) and before any worker starts, so the
+Owner answers with the whole train in front of them; several dialogs back
+to back is fine, the repo-rule choices first. Each question names the car
+it holds, or the whole train. An answer that changes the train's shape or
+a car rewrites the train file and the digest rows before any branch is
+cut. While a question is open, its car is held at the back of
 the train and the rest run; an answer that adds a rule (a severity
 guideline, a naming rule) becomes its own car, ahead of the cars that
 apply it. Questions found mid-run (a worker's `needs_info`) are asked the
@@ -132,7 +188,10 @@ same way, without stopping the other cars.
   cut from the tip of the car before, and its PR's base is that car's
   branch. Why a line, not a fan: each car is tested with everything ahead
   of it, hot files (specs, man pages, changelog fragments, lockfiles) can't
-  conflict between cars, and the Owner has one order to follow.
+  conflict between cars, and the Owner has one order to follow. Where the
+  Owner picked cars off the default branch (section 1), every car is cut
+  from the default branch and its PR's base is the default branch; the
+  order is the same.
 - **Sidings.** A car with no ties to the others that might be held or
   slow (an open question, a deep rework) is cut from the default branch
   instead and listed after the train: it merges any time and holds
@@ -140,9 +199,13 @@ same way, without stopping the other cars.
 - **Tiers.** Tag each car's steps (`personal-plan-tag-tiers`); the highest
   tag picks its worker's model and effort.
 
-Report the train before the first worker starts: a table of car, title,
-items, tier and model, base; the count of auto decisions; and the held
-cars with their questions. Unattended, that report is not a stop.
+Then publish the digest (section 5) with every car `pending`, the ledger
+so far and the open questions, and report the train in the terminal with
+its link: a table of car, title, items, tier and model, base; the count of
+auto decisions; the repo-rule choices; and the held cars with their
+questions. Then ask the up-front round (section 2). Unattended, the report
+is not a stop; the questions hold only the cars they name, or the whole
+train for a repo-rule choice.
 
 ## 4. Run each car
 
@@ -162,8 +225,9 @@ side by side.
 3. **Review the car.** Read the worker's summary and the diff stat, not the
    whole diff; check its gate passed in its own clone. Push the car's branch
    from the clone.
-4. **Ship it.** Open the draft with the base set to the car before's branch
-   and the body's train line (reference.md "PR body"), then run
+4. **Ship it.** Open the draft with the base section 3 set (the car
+   before's branch, or the default branch for cars off it) and the body's
+   train line (reference.md "PR body"), then run
    `personal-ship-pr`. Pass `/code-review` the PR number, never a branch:
    a branch review reads this session's checkout. Fixes from `/code-review`
    and Copilot go back to a worker at the car's tier in the car's clone;
@@ -183,9 +247,11 @@ Update the train file and the digest at each change of a car's state:
 
 ## 5. The digest
 
-Publish [`templates/digest.html`](templates/digest.html) as an Artifact
-with the `db` capability (load `artifact-capabilities` first), then write
-its rows with `ArtifactData` in one batch: `meta/run`, `cars/*`,
+Published at the end of section 3, before the first question and the
+first worker, so the Owner has the whole train to look at and check from
+the start. Publish [`templates/digest.html`](templates/digest.html) as an
+Artifact with the `db` capability (load `artifact-capabilities` first),
+then write its rows with `ArtifactData` in one batch: `meta/run`, `cars/*`,
 `decisions/*`, `notes/*` (reference.md "Digest rows"). Later changes are
 row writes, not republishes. Ticks (`checks/*`) are the Owner's; never
 write them.
@@ -220,6 +286,9 @@ car k merges:
 
    It writes the merge a rebase onto the squash commit would have produced,
    as a merge commit, so review threads and the reviewed commit survive.
+   For cars off the default branch there's nothing to restack: merge the
+   default branch into car k+1 (a merge, never a rebase) and resolve as
+   `personal-ship-pr` "Keeping up with the base" says.
    Exit 0: push. Exit 3: what's left are real conflicts with other PRs on
    the default branch, not with car k; resolve them, tier the resolution
    as `personal-ship-pr` "Tier the resolution" says, run `restack.py
@@ -255,7 +324,10 @@ When every car has merged or been held:
 The train stops only for the car in trouble and the cars behind it; cars
 ahead keep shipping, and the Owner can merge them.
 
-- An `ask` with no answer: hold its car (it's at the back already).
+- An `ask` with no answer: hold its car (it's at the back already). A
+  repo-rule choice with no answer holds the whole train.
+- A confirmation the repo wants at a gated step the Owner chose to keep
+  (an ask per stacked PR): that car waits for it.
 - A worker's `needs_info`, or a third failure on a car.
 - A `personal-ship-pr` exit on a car: CI red on the default branch too, a
   call that's the Owner's, a `[study]` conflict, the round cap.
