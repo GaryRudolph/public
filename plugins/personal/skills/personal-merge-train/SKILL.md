@@ -13,7 +13,8 @@ description: >-
   default branch by a merge commit (scripts/restack.py for a stacked car,
   a plain merge for one cut from the default branch) so it merges
   cleanly. Asks the Owner only
-  once, up front, for the calls that are theirs. Sources: a
+  once, up front, for the calls that are theirs, besides any confirmation
+  the repo's own rules want at the moment of an action. Sources: a
   personal-codebase-review register and tracking issue, a walk's outcomes,
   a plan's PR list, a list of issues. Triggers: "fix them unattended",
   "make everything merge ready", "chain the branches", "keep a digest",
@@ -96,11 +97,15 @@ Before deciding anything, read:
 
 An action the repo forbids is never an option, whatever the Owner
 says: offer only the shapes that avoid it (cars off the default branch
-avoid a non-default PR base). If no shape avoids it (the repo forbids
-pushing anything but the assigned branch, or an agent opening PRs at
-all), the train can't run: say which rule stops it in the train report,
-offer the route without a train (codebase-review's remediation cards),
-and exit before any worker starts.
+avoid a non-default PR base). Where only some cars need it (a file
+agents may not edit, a step the repo keeps for a person), those cars
+leave the train: each becomes a card or a line for the Owner in the
+train report, with the rule that stops it, and the rest run as a train.
+Only when every car needs a forbidden action (the repo forbids pushing
+anything but the assigned branch, or an agent opening PRs at all) is
+there no train: say which rule stops it in the train report, offer the
+route without a train (codebase-review's remediation cards), and exit
+before any worker starts.
 
 Each action the repo gates is a choice for the Owner, asked
 in the up-front round (section 2) as one question. Give it two to four
@@ -204,7 +209,15 @@ same way, without stopping the other cars.
   section 1 settled on cars off the default branch (the Owner's answer,
   or the recommendation while it's open), every car is cut
   from the default branch and its PR's base is the default branch; the
-  order is the same.
+  order is the same. A car that needs an earlier car to build or pass
+  (a shared helper, a rule it cites) isn't cut until that car merges,
+  then from the updated default branch; if most cars depend on each
+  other, say so in the shape question, since this shape then runs one
+  car at a time.
+
+Section 3 only plans: nothing is cut or pushed until the up-front round
+is answered. Branches are cut in section 4, from the bases the answers
+set.
 - **Sidings.** A car with no ties to the others that might be held or
   slow (an open question, a deep rework) is cut from the default branch
   instead and listed after the train: it merges any time and holds
@@ -245,7 +258,12 @@ side by side.
    `personal-ship-pr`. Pass `/code-review` the PR number, never a branch:
    a branch review reads this session's checkout. Fixes from `/code-review`
    and Copilot go back to a worker at the car's tier in the car's clone;
-   this session triages, and doesn't edit car code itself.
+   this session triages, and doesn't edit car code itself. Where the
+   Owner kept a repo's confirmation at a gated step (pushing the branch,
+   opening a PR on a non-default base, a `gh` write), take it before that
+   step, as the repo's rule says, and before handing the car to
+   `personal-ship-pr`: its standing approval covers its own loop, not a
+   step the repo gates.
 5. **No CI on a stacked PR.** Stacked cars only. Where the repo's CI skips PRs that don't
    target the default branch, the car's local gate stands in until its
    restack. Its digest row says `CI after restack`, and `personal-ship-pr`
@@ -306,15 +324,16 @@ car k merges:
    as `personal-ship-pr` "Tier the resolution" says, run `restack.py
    --finish`, push. Exit 2: read `result=` and fix the precondition.
 
-   Cars off the default branch skip steps 1 and 2: merge the default
-   branch into car k+1 (a merge, never a rebase), resolve as
+   Cars off the default branch skip steps 1 and 2: in car k+1's clone,
+   `git fetch origin <default>` and merge `origin/<default>` (a merge,
+   never a rebase), so car k's squash commit is in it; resolve as
    `personal-ship-pr` "Keeping up with the base" says, and push.
 3. **Gate.** Run the local gate, wait for CI. The restack counts as a base
    merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
 4. **Report.** Set car k `merged` and car k+1 `ready` (or why not) in the
    train file and the digest, tick the tracking issue (or, where section 1
    left that to the Owner, list it for the final report), and notify:
-   `<repo>#<k+1> next: restacked, CI green`.
+   `<repo>#<k+1> next: base updated, CI green`.
 
 If the Owner merges out of order and a car lands in the branch of the car
 before, its changes ride in that car's PR: mark it `merged`, note where it
@@ -343,8 +362,9 @@ ahead keep shipping, and the Owner can merge them.
 
 - An `ask` with no answer: hold its car (it's at the back already). A
   repo-rule choice with no answer holds the whole train.
-- A repo rule that forbids an action every train shape needs: no train
-  (section 1, "Where the repo's rules and the train differ").
+- A repo rule that forbids an action every car needs: no train (section
+  1, "Where the repo's rules and the train differ"). A car that alone
+  needs one leaves the train; the rest run.
 - A confirmation the repo wants at a gated step the Owner chose to keep
   (an ask per stacked PR): that car waits for it.
 - A worker's `needs_info`, or a third failure on a car.
