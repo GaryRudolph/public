@@ -279,7 +279,7 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | Text output: CLI output, an infrastructure plan | A fenced before block and after block, with a table that sums it up (an infrastructure plan only where the visibility rule below allows) |
 
 - **Before from the base commit, after from head**, read from the code, never from memory or the plan ([Diagrams](#diagrams) has the same rule). Keep a row the reader would worry about even when it didn't change, marked unchanged.
-- **Text output follows the images' visibility rule** ([Visual changes](#visual-changes), "Hosting the images"). A pasted plan can expose resource IDs, IP ranges, service-account emails or unmarked sensitive values, so on a public repo keep the summary table in the description and put the full plan on the [private page](#images-on-a-private-page) the images use (no tokens or setup added to the repo for it), linking a CI-published plan only where that location is access-controlled. Paste it only when the repo is private.
+- **Text output follows the images' visibility rule** ([Visual changes](#visual-changes), "Hosting the images"). A pasted plan can expose resource IDs, IP ranges, service-account emails or unmarked sensitive values, so on a public repo the description keeps only a summary of types and counts (no IDs, ranges, emails or values) and the full plan goes on the [private page](#images-on-a-private-page) the images use, which holds text as well as images (no tokens or setup added to the repo for it). Link a CI-published plan only where that location is access-controlled. Paste it only when the repo is private, and never customer data, secrets or personal data, even there: use a fixture or redact it.
 - **One view above the fold**: the table (about six rows) or the one diagram pair that explains the change. Further views go in the tier blocks.
 - **Nothing existed before**: show the after alone and say so.
 - **Nothing to show**: the section is one line, `None: <reason>`, such as a behavior-preserving change tagged `[check]` by default-up bias. A small diff isn't a reason.
@@ -335,7 +335,7 @@ The links keep working after the files are removed and after the branch is delet
 
 ### Images on a private page
 
-Where the harness has Artifact pages, publish the pairs on one (private until shared; share it with the reviewers), and link it under the table: `Images: <link>`. Without Artifacts, put them in the object storage the Owner's runner writes to ([media.md](media.md) "Where each one goes") and link that. The description has to make sense without the click, so the table says what the pictures show. Say in the report that the images were kept off the repo and why.
+Where the harness has Artifact pages, publish the pairs on one, or for text output the full plan (private until shared; share it with the reviewers), and link it under the table: `Images: <link>`, or `Plan: <link>` for text. Without Artifacts, put them in the object storage the Owner's runner writes to ([media.md](media.md) "Where each one goes") and link that. The description has to make sense without the click, so the table says what the pictures show. Say in the report that the images were kept off the repo and why.
 
 ## Diagrams
 
