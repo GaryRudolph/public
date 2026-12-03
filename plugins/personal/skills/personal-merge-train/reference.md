@@ -22,7 +22,7 @@ Status: <running | waiting on the Owner to merge #N | done | held: <why>>
 - CI on stacked PRs: <yes | no: `pull_request` filters `branches: [main]`>
 - Local gate: `<command>`; Owner gates: <none | what>
 - Agent rules: <none beyond the defaults | each gated or forbidden action, with its rule (`AGENTS.md 9`: PRs into main only; issue writes take two confirmations each)>
-- Shape: <stacked line | cars off main | stacked, asking at each gated step>, because <the Owner's answer, or the recommendation while it's open>
+- Shape: <stacked line | cars off the default branch | stacked, asking at each gated step>, because <the Owner's answer, or the recommendation while it's open>
 
 ## Cars
 

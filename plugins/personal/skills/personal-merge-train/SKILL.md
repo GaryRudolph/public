@@ -3,12 +3,16 @@ name: personal-merge-train
 description: >-
   Run a set of fixes unattended as a merge train: decide each item by the
   standards (fix, decide and record, ask the Owner, defer, decline), group
-  them into PRs, stack each PR on the one before in merge order, build each
+  them into PRs, stack each PR on the one before in merge order (or cut
+  each from the default branch where the repo's own agent rules make a
+  stack costly; the Owner picks, up front), build each
   in a fresh worker on its tier's model, drive every PR to merge-ready with
   personal-ship-pr, and keep a digest page with the merge order and a
   ledger of the decisions made for the Owner, each with a checkbox. When
-  the Owner merges a PR, the next one is moved onto main with a merge
-  commit (scripts/restack.py) so it merges cleanly. Asks the Owner only
+  the Owner merges a PR, the next one is brought up to date with the
+  default branch by a merge commit (scripts/restack.py for a stacked car,
+  a plain merge for one cut from the default branch) so it merges
+  cleanly. Asks the Owner only
   once, up front, for the calls that are theirs. Sources: a
   personal-codebase-review register and tracking issue, a walk's outcomes,
   a plan's PR list, a list of issues. Triggers: "fix them unattended",
@@ -21,7 +25,7 @@ description: >-
 
 Many PRs, one ask. The Owner hands over a set of findings or issues and
 comes back to a page that says which PR to merge next and what was decided
-for them. Every PR is stacked on the one before it, in the order to merge,
+for them. By default every PR is stacked on the one before it, in the order to merge,
 so each is tested with everything ahead of it and its diff shows only its
 own change.
 
@@ -90,7 +94,15 @@ Before deciding anything, read:
 
 ### Where the repo's rules and the train differ
 
-Each action the repo gates or forbids is a choice for the Owner, asked
+An action the repo forbids is never an option, whatever the Owner
+says: offer only the shapes that avoid it (cars off the default branch
+avoid a non-default PR base). If no shape avoids it (the repo forbids
+pushing anything but the assigned branch, or an agent opening PRs at
+all), the train can't run: say which rule stops it in the train report,
+offer the route without a train (codebase-review's remediation cards),
+and exit before any worker starts.
+
+Each action the repo gates is a choice for the Owner, asked
 in the up-front round (section 2) as one question. Give it two to four
 options, each with what it costs in this repo: confirmations per car,
 checks a car runs without, conflicts it moves to merge time, whether the
@@ -331,6 +343,8 @@ ahead keep shipping, and the Owner can merge them.
 
 - An `ask` with no answer: hold its car (it's at the back already). A
   repo-rule choice with no answer holds the whole train.
+- A repo rule that forbids an action every train shape needs: no train
+  (section 1, "Where the repo's rules and the train differ").
 - A confirmation the repo wants at a gated step the Owner chose to keep
   (an ask per stacked PR): that car waits for it.
 - A worker's `needs_info`, or a third failure on a car.
