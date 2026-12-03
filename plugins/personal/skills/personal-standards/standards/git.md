@@ -77,7 +77,7 @@ On a workstation, any other branch, such as my own existing feature branch, gets
 
 - **"New branch X" or "develop on X"**, with nothing on X yet: nothing to bring over; X is just the slug.
 - **`On branch X`, continue the work on X**: `git fetch origin X`, then `git merge --ff-only origin/X`, or `git merge origin/X` when the assigned branch has moved past the point X started from (cherry-pick X's commits instead if a merge would drag in unrelated history). Push, and open the PR from the assigned branch. Open it from X only if X is the assigned branch, as when the parent started this session with `create_session` and `outcome_branch` X. X itself stays as it is.
-- **`Base branch X`, land the PR on X** (a stacked PR onto an integration branch): bring X over the same way and open the PR with the assigned branch as head and X as base. Once a PR targets X, X is shared.
+- **`Base branch X`, land the PR on X** (a stacked PR onto an integration branch): bring X over the same way and open the PR with the assigned branch as head and X as base. Once a PR targets X, X is shared. When X is another open PR's branch, that's a stack: [Stacked PRs](#stacked-prs) says when it's worth it and how it merges.
 
 On a workstation, "new branch X" is a branch to cut, `On branch X` is the branch to work on, and `Base branch X` means cut `fix/<slug>` (or `feature/<slug>`) off X and open the PR against X.
 
@@ -148,6 +148,30 @@ Each commit = one logical change. Makes reverting and reviewing straightforward.
 Don't make every PR edit one shared file. A file most PRs touch (`CHANGELOG.md`, a hand-kept index or registry, a shared list of routes or flags) turns every merge into a conflict for the PRs behind it, whether approvals land back to back or through a merge queue, which ejects the conflicting PR. Give each change its own file and let a script or the release step build the aggregate: changelog fragments in `.changelog/` ([documentation.md](documentation.md#changelog)), one file per migration or registry entry. Generated files (lockfiles, golden hashes, snapshots) still conflict; regenerate them with the repo's tooling, never merge them by hand.
 
 Merge queues need GitHub Enterprise Cloud for private org repos, and a small repo doesn't need one. Nothing here depends on a queue. A required check's workflow should still list `merge_group:` among its triggers (inert until a queue is enabled), so turning one on later can't stall on a check that never reports.
+
+### Stacked PRs
+
+A stacked PR is cut from another open PR's branch and targets it, so it can be built and reviewed before the one below merges. Each PR in the stack shows only its own diff. A stack is for real dependencies, not a default: every extra layer adds a restack per merge, holds the PRs above it hostage to a slow review below, and can run without CI.
+
+**Stack only when all four hold:**
+
+1. **The code depends on it.** The change won't build, pass, or make sense without the lower PR's code. An order you'd prefer, a shared topic, or a dependency on a decision or an answer (rather than code) isn't one: cut those from the default branch.
+2. **The lower PR's shape is settled.** Its tier is `[skim]` or `[check]`, or it's `[study]` and approved. A `[study]` PR still under review (a contract, a schema, a design call) can be reworked, and every layer above it reworks too: wait for it.
+3. **Waiting costs something.** The lower PR won't merge soon (it's waiting on the Owner's review, not seconds from merge-ready). If it's already merge-ready, wait for the merge and cut from the default branch.
+4. **It fits.** Same repo (cross-repo and cross-fork can't stack), at most about four layers (past that, wait for the bottom to merge), and nothing in the repo's own rules restricts PRs to the default branch (the repo wins, as core.md "Standards Precedence" says).
+
+Two cases qualify on their own: a change past the ~400-line limit split by layer (schema, then backend, then UI), each layer one reviewable PR, and the next card or milestone in a set whose prerequisite PR is open and settled (core.md "Queue sessions"). `personal-merge-train` stacks every car by its own rule, to give the Owner one merge order and keep hot files from conflicting between cars; that's its documented default, not this rule's.
+
+**Building one:**
+
+- Fetch the lower PR's branch by name, cut the branch from it (`git switch -c <branch> origin/<lower> --no-track`; on a runner, merge `origin/<lower>` into the assigned branch as [Task branches and shared branches](#task-branches-and-shared-branches) says), and open the PR with that branch as base. The lower branch is now shared.
+- The description says `Stacked on <owner>/<repo>#<n>; merge after it.` above the trailer paragraph, and its review guide covers only its own diff.
+- Check that CI runs on a PR whose base isn't the default branch: `on: pull_request` with a `branches: [main]` filter skips it. If it does, the local gate stands in until the PR retargets, and the report says so. Changing the workflow is the Owner's call.
+- A fix pushed to a lower PR doesn't cascade up. Merge the lower branch into an upper one (a merge, never a rebase) only when the upper needs the fix to build or pass; otherwise the restack at merge time absorbs it.
+
+**Merging:** bottom first, the PR nearest the default branch, then up. In a plain chain, the merge button on an upper PR merges it into the branch below, not `main`: never merge a PR whose base isn't the default branch. After the bottom PR squash-merges, the next one retargets to the default branch (automatic when merged branches are deleted; otherwise `update_pull_request`), then gets the default branch merged in. The squash rewrote the commits it was built on, so a plain merge can conflict with its own history: `personal-merge-train`'s `restack.py` writes the merge a rebase onto the squash would have produced, as a merge commit, so review threads survive.
+
+GitHub's native stacks (in preview; the "Create stack" button on a stackable PR, or the `gh stack` extension) are optional: a plain base-branch chain follows the same rules. Once the Owner turns a chain into one, GitHub merges any PR together with everything below it, and after each merge it rebases the PRs above server-side ("Rebase stack"), keeping approvals when a diff didn't change. Use that rebase instead of `restack.py`, and fetch before pushing to any branch in the stack. Native stacks need every branch in one repo and don't support auto-merge. See GitHub's [About stacked PRs](https://docs.github.com/en/pull-requests/get-started/about-stacked-prs) and [Merging stacked pull requests](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-stacked-pull-requests).
 
 ### PR Body
 

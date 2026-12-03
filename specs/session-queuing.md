@@ -51,13 +51,13 @@ For a set where some sessions wait on others, three ways, priced at the [plan-ex
 
 | Way | Extra cost | Idle time | Needs |
 |---|---|---|---|
-| (a) Start the independent sessions; the parent subscribes to their PRs and starts each dependent when its prerequisite merges | One parent wake per merge. Within the 1-hour cache, a 150k-token Opus context re-read is about $0.03; past it, about $0.60-0.75 (input at $4/M, cache write a bit more). Plus a short `create_session` turn. | Minutes after a merge | A standing yes for the dependents too, named in the dialog |
+| (a) Start the independent sessions; the parent subscribes to their PRs and starts each dependent when its prerequisite merges or is stackable | One parent wake per merge. Within the 1-hour cache, a 150k-token Opus context re-read is about $0.03; past it, about $0.60-0.75 (input at $4/M, cache write a bit more). Plus a short `create_session` turn. | Minutes after a merge | A standing yes for the dependents too, named in the dialog |
 | (b) Start all now; dependents check their prerequisite and stop | One wasted start per dependent: the standards and prompt load, about 30-60k input tokens, $0.12-0.24 on Opus, less on Sonnet or Haiku. Then each needs a human "go" later, re-reading that context. Dead sessions clutter the list. | Until the Owner pokes it | Nothing new, but risks a dependent working ahead |
 | (c) Start the independent sessions; queue dependents as numbered cards | None | Until the Owner clicks | Today's card numbering |
 
-Recommend (c) by default, and (a) when the Owner picks it in the dialog ("start the rest as their prerequisites merge"). Never (b).
+Recommend (c) by default, and (a) when the Owner picks it in the dialog ("start the rest as their prerequisites are ready"). Never (b).
 
-A dependent card still has to know when it may start, and it can't know its prerequisite's branch (a card's session gets a fresh `claude/…` one) or a PR that doesn't exist yet. So each set gets a name, every prompt has its PR description carry `Queue: <set> <n>`, and a dependent searches the repo's PRs for its prerequisite's line. Merged means go; anything else means hold: no work, one line asking the Owner to say ready, end of turn, no polling. A "ready" is the yes even when the search still finds nothing. Clicking a dependent card early then costs one short turn. For (a), the parent finds the prerequisite's PR the same way before it can subscribe to it.
+A dependent card still has to know when it may start, and it can't know its prerequisite's branch (a card's session gets a fresh `claude/…` one) or a PR that doesn't exist yet. So each set gets a name, every prompt has its PR description carry `Queue: <set> <n>`, and a dependent searches the repo's PRs for its prerequisite's line. Merged means go. Open means stack on it when the stacking rules hold (git.md "Stacked PRs": a code dependency, a settled lower PR, a wait that costs, and a stack that fits), added 2026-12-03 so a dependent stops idling behind a PR waiting only on review. Anything else means hold: no work, one line asking the Owner to say ready, end of turn, no polling. A "ready" is the yes even when the search still finds nothing. Clicking a dependent card early then costs one short turn. For (a), the parent finds the prerequisite's PR the same way before it can subscribe to it.
 
 ## Model choice
 

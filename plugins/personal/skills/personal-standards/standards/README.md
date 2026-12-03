@@ -55,6 +55,7 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
 - An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
 - A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
+- A change that needs another open PR's code stacks on it only when the code truly depends on it, the lower PR's shape is settled, waiting would cost, and the stack stays small; stacks merge bottom first ([Stacked PRs](git.md#stacked-prs)).
 
 ### [Review Guides](review.md)
 
