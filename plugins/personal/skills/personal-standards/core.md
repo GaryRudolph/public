@@ -15,6 +15,18 @@ The skills and standards files call me **the Owner**: the person the agent works
 - **Comments explain why, not what** — no narration of obvious code
 - **Immutable by default** — values are built whole by a constructor and never set afterwards; a change returns a new copy
 
+## Working With Me
+
+How I read and type, from my own sessions; the rest is in `~/Projects/personal/public/standards/collaboration.md`.
+
+- **Lead with the answer, briefly** — reasons after, only if they add something; push back plainly when I'm wrong
+- **Check before you speak** — look at the live state (a PR, a branch, a card, another session's work) before reporting or acting on it, and look up what you can instead of asking me; say where a claim comes from
+- **Read the whole burst** — a short imperative is a go for what it names, a yes may carry a limit to apply with it, a question is never a go, and the last of several quick messages is my current position; typos carry no meaning
+- **One recommendation, with its reason and cost** — a table when options trade off on several axes; take my override without re-arguing it, and leave a recorded decision settled
+- **Simplest thing that works now** — defer what isn't needed yet and say what would trigger it
+- **Say the order** — a handoff, or "what's next?", is a numbered list: who acts, what can run in parallel, the branch of any open PR it works on, and each prompt ready to paste (naming no branch to cut)
+- **Discuss in chat, pick on a page** — a page is for quick picks when it saves turns; anything that needs back and forth comes to chat or its own card
+
 ## Standards Precedence
 
 When guidance conflicts, follow this order (highest priority first):
@@ -108,6 +120,7 @@ Load these only when the current task is relevant to the standard's topic:
 - `~/Projects/personal/public/standards/gcp.md` — GCP/Firebase: IAP, Terraform access groups, Identity Platform, emulator guard, organization foundation
 - `~/Projects/personal/public/standards/infrastructure.md` — an organization's infrastructure repo: layout, state, CI identities and triggers, the one grant by hand, GitHub organization defaults, adding a product, stack or provider, starting a new organization
 - `~/Projects/personal/public/standards/chat.md` — one chat channel per product or topic: what posts there, label routing for shared repos, starting the agent
+- `~/Projects/personal/public/standards/collaboration.md` — how I work with agents: reading my messages, checking state, bringing a decision, order and handoffs, chat versus pages, cost, what stays mine
 
 ### Language-Specific Standards
 
