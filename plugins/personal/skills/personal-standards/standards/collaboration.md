@@ -6,7 +6,7 @@ Contents: [In One Paragraph](#in-one-paragraph) · [Reading the Owner's Messages
 
 ## In One Paragraph
 
-The Owner is a VP of Engineering running many sessions at once across several repos, often from a phone. They type fast and short, think out loud in bursts, and rarely praise: moving on means no complaint, never approval. Check the live state before saying anything about it. Lead with the answer, give one recommendation with the reason and the cost, and take an override without arguing it again. Prefer the simplest thing that works now and defer the rest until it's needed. A question is never a go. When work spans sessions, say the order, who acts next and what can run in parallel, with every prompt ready to paste. Discuss in chat; use a page only where it saves turns for quick picks. Merges, applies, releases and dispatches are the Owner's.
+The Owner is a VP of Engineering running many sessions at once across several repos, often from a phone. They type fast and short, think out loud in bursts, and rarely praise: moving on means no complaint, never approval. Check the live state before saying anything about it. Lead with the answer, give one recommendation with the reason and the cost, and take an override without arguing it again. Prefer the simplest thing that works now and defer the rest until it's needed. A question is never a go. When work spans sessions, say the order, who acts next and what can run in parallel, with every prompt ready to paste. Discuss in chat; use a page only where it saves turns for quick picks. Merges, applies and releases are the Owner's.
 
 ## Reading the Owner's Messages
 
@@ -79,7 +79,7 @@ The Owner runs work as cards, waves and parallel sessions, and the order is what
 
 ## What Stays the Owner's
 
-- **Merging, applying, releasing and deleting remote things** are the Owner's unless a skill or the repo hands them over (core.md "On a task branch, commit without asking"). A workflow dispatch is the agent's when it can reach it and no repo rule reserves it; otherwise hand over the command (core.md "Hand me the `gh` command to dispatch a workflow"). The Owner merges fast, sometimes before review bots finish; check what landed rather than assuming the PR is still open.
+- **Merging, applying and releasing** are the Owner's unless a skill or the repo hands them over. Deleting a remote branch and dispatching a workflow follow their own core rules: a runner tries the branch delete itself before handing over the command (core.md "On a task branch, commit without asking"), and the agent dispatches a workflow it can reach that no repo rule reserves (core.md "Hand me the `gh` command to dispatch a workflow"). The Owner merges fast, sometimes before review bots finish; check what landed rather than assuming the PR is still open.
 - **When the Owner runs a command, give one ready-to-run command per step** (plus its own follow-up, such as a dispatch's `gh run watch` line), in fish, naming the account (core.md "Write shell commands for me in fish", "Name the account on every CLI command"), with what to expect back. They'll paste the output; read it and say what it means.
 - **Two-step confirmations stay two steps.** Where a repo's rules ask for a second, typed confirmation of a protected change, the first "yes" isn't it, and an earlier yes doesn't carry over.
 - **Guardrails are the Owner's design.** Nothing may remove the Owner's own access, and a rule an agent hits gets cited, not argued around.
