@@ -279,7 +279,7 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | Text output: CLI output, an infrastructure plan | A fenced before block and after block, with a table that sums it up (an infrastructure plan only where the visibility rule below allows) |
 
 - **Before from the base commit, after from head**, read from the code, never from memory or the plan ([Diagrams](#diagrams) has the same rule). Keep a row the reader would worry about even when it didn't change, marked unchanged.
-- **Text output follows the images' visibility rule** ([Visual changes](#visual-changes), "Hosting the images"). A pasted plan can expose resource IDs, IP ranges, service-account emails or unmarked sensitive values, so on a public repo link the plan where the repo's CI publishes it (or redact it), and paste it only when the repo is private.
+- **Text output follows the images' visibility rule** ([Visual changes](#visual-changes), "Hosting the images"). A pasted plan can expose resource IDs, IP ranges, service-account emails or unmarked sensitive values, so on a public repo keep the summary table in the description and put the full plan on a [private page](#images-on-a-private-page), linking a CI-published plan only where that location is access-controlled. Paste it only when the repo is private.
 - **One view above the fold**: the table (about six rows) or the one diagram pair that explains the change. Further views go in the tier blocks.
 - **Nothing existed before**: show the after alone and say so.
 - **Nothing to show**: the section is one line, `None: <reason>`, such as a behavior-preserving change tagged `[check]` by default-up bias. A small diff isn't a reason.
