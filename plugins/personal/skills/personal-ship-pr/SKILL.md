@@ -312,11 +312,11 @@ status line on its own line, after a blank line: the state's emoji, the
 state in bold, then the detail. Where the harness can rename the session
 (Claude Code's `set_session_title` on its own session, from
 `get_session`), the title starts with the same emoji, updated whenever the
-state changes, so the line and the session list match. Plan mode counts
-as no rename tool: it prompts before any tool that isn't read-only,
-whatever the allowlist says, so a session in plan mode leaves the title
-alone and retitles on its first turn after plan mode ends. Only a
-question or a block needs the Owner.
+state changes, so the line and the session list match. In plan mode,
+leave the title as it is: plan mode prompts before any tool that isn't
+read-only, whatever the allowlist says. Retitle on the first turn after
+plan mode ends (the plan-mode reminder is gone, or `ExitPlanMode` was
+approved). Only a question or a block needs the Owner.
 
 Write the line when the state changes, and at the end of a turn that
 answers the Owner. A wake that changes nothing (an event for an older
