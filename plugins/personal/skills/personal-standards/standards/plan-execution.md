@@ -47,7 +47,7 @@ This section is the canonical reference for the convention. The work splits into
 - **Tagging** — assigning each executable step its honest `[xdeep]` / `[deep]` / `[exec]` / `[fast]` tier. This is owned by `personal-plan-tag-tiers`, a small shared skill. Tags reflect true complexity and are **never** rewritten for thrash reasons, so a tagged plan always shows how hard the work actually is. Run it first when you just want to see the complexity of a plan before deciding how to execute it.
 - **Execution** — grouping the tagged steps into waves (the no-thrash rule), then either emitting STOP markers for a human-driven model swap or dispatching subagents. This is owned by the two driver skills, which call `personal-plan-tag-tiers` automatically when a plan is not tagged yet.
 
-`personal-plan-model-tiers` is the passive driver (any harness that supports skills — Grok Build Desktop, Claude Code — stopping at each tier boundary for a human model swap); `personal-plan-orchestrate` is the active counterpart: the `[deep]` parent delegates each wave to subagents on the tier's model (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build Desktop) and stops only where the mode recorded at its kickoff says to.
+`personal-plan-model-tiers` is the passive driver (any harness that supports skills — Grok Build Desktop, Claude Code — stopping at each tier boundary for a human model swap); `personal-plan-orchestrate` is the active counterpart: its parent (Sonnet high by default, with Opus escalations; Opus high under `parent opus`) delegates each wave to subagents on the tier's model (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build Desktop) and stops only where the mode recorded at its kickoff says to.
 
 ### Tiers
 

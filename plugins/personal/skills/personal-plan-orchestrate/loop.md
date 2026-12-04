@@ -334,8 +334,15 @@ and handoff stay in `specs/handoffs/` in both modes.
 ## Parent switch
 
 A short human message (10 words or fewer) that names `parent opus` or
-`parent sonnet` sets the mode line's `parent` field (before `confirmed`)
-and nothing else: no gate is answered and the mode stays. Write it, refresh
+`parent sonnet` sets the mode line's `parent` field (before `confirmed`):
+no gate is answered and the mode stays. In the same edit, rewrite the
+Kickoff block's `Next model` rows to the new parent's (the standard's
+"Kickoff template"), so a session started from the plan picks the right
+model. Before any wave has run, also recompute the Cost table's
+orchestrator row and Total at the new parent's rates, as the kickoff
+does; after that the expected values stay as they are (the standard's
+"Cost table", Idempotence), and the guard follows the Token log's
+actuals, which already price each line at its own model. Write it, refresh
 the handoff, commit and push, and say the switch takes hold when the
 session runs that model: here after the Owner types `/model <alias>` and
 `/effort high`, or in the next session started from the Kickoff prompt.
