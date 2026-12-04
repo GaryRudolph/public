@@ -22,10 +22,11 @@ unexport CCR_AGENT_PROXY_ENABLED
 #      symlinks for home-dir skills); the rest get symlinks.
 #   3. Cursor user hooks (lib/hooks.sh): the denylist hook, and a refresh
 #      hook for copy-mode skills.
-#   4. Allowlists (lib/allowlists.sh) for Cursor and Gemini: plugins can't
-#      ship permission rules. Claude Code gets them only as org managed
-#      settings (org/README.md); install takes back out what earlier versions
-#      wrote into each Claude config dir's settings.json.
+#   4. Allowlists (lib/allowlists.py, run through lib/allowlists.sh) for
+#      Cursor and Gemini: plugins can't ship permission rules. Claude Code
+#      gets them only as org managed settings (org/README.md); install takes
+#      back out what earlier versions wrote into each Claude config dir's
+#      settings.json.
 #   5. Optionally, this checkout as a local Claude marketplace for live
 #      edits (lib/local-marketplace.sh).
 
