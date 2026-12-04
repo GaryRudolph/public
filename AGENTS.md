@@ -38,6 +38,7 @@ Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
 | Add or remove a top-level directory | the root `README.md` "Everything else" table, and a landing `README.md` in it |
 | Add, remove or repurpose a file in `dotfiles/`, `setup/` or `bin/` | that folder's `README.md` |
 | Change what the `agents/` installer writes | `agents/README.md` and `agents/runbook.md` |
+| Add, rename or replace a file in `resume/` (a new resume version, a bio, the photo) | the table in `resume/README.md`, and the resume PDF link in `user-manual/README.md` |
 
 Links inside `standards/` stay inside it: the folder is also reached through
 the repo-root `standards` symlink, where `../` resolves somewhere else.
