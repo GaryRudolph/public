@@ -555,7 +555,11 @@ events go to one session at a time: if another session still holds it,
 wait a minute and subscribe again). Only once that call succeeds, let go
 of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,
 and end, 📌 with that session as its open child until its `done` ping
-("Child sessions"). If it fails, keep the loop here. Elsewhere, keep the loop. Then pick the first
+("Child sessions"). If it fails, keep the loop here. Keep it here too when
+this session's mode isn't one the child can run the loop in unattended
+(`auto`, `acceptEdits` or `bypassPermissions`), or when `create_session`
+refuses that mode: a child in `default` stops at a permission prompt on
+its first tool call, and one in `plan` at plan approval. Elsewhere, keep the loop. Then pick the first
 way the harness offers:
 
 - **Claude Code with `gh`** (a workstation, a self-hosted runner): run

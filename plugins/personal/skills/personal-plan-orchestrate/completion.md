@@ -45,7 +45,11 @@ When `plan_state.py` has no `next` and the last review passed:
    `unsubscribe_pr_activity`), report the new session's id, retitle 📌
    with it as the open child, and end. If the call fails, or the harness
    has no `create_session` (a workstation, Cursor), keep the loop here, as
-   `personal-ship-pr` says.
+   `personal-ship-pr` says. Keep it here too when this session's mode
+   isn't one a session can run the loop in unattended (`auto`,
+   `acceptEdits` or `bypassPermissions`): a child in `default` waits on a
+   permission prompt at its first tool call, and one in `plan` at plan
+   approval, so nothing would watch the PR.
 
 Until the ship session removes them, the plan and the handoff stay on the
 branch: a pasted Kickoff prompt then finds `plan complete` and dispatches
