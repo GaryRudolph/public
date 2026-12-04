@@ -244,9 +244,9 @@ Either way, before the report:
 
 - Run `python3 -I <skill>/scripts/fast_lane.py --pr <n>` (add
   `--no-cancel-runs` for a new PR's first run) and read its JSON: it
-  removes Copilot's pending review request and cancels the push's unfinished
-  first-attempt CI runs (a re-run someone started by hand
-  is left alone), and lists what it removed, cancelled, left alone and was
+  removes Copilot's pending review request and cancels the push's `queued`
+  or `in_progress` first-attempt CI runs (a re-run someone started by hand,
+  or a run held at an approval gate, is left alone), and lists what it removed, cancelled, left alone and was
   refused. If Copilot already started, there's nothing to stop: just don't
   wait for it. Without `gh` (the web), cancel the same runs with the
   GitHub MCP `actions_run_trigger` `cancel_workflow_run`; remove the

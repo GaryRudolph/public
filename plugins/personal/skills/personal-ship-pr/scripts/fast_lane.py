@@ -11,10 +11,12 @@ It does exactly what SKILL.md "Fast lane" prescribes before the report:
   Other reviewers stay requested.
 - Cancel the push's CI runs, unless --no-cancel-runs (a new PR's first run
   must not be cancelled): every run on the head commit and PR branch (any
-  event, all pages) that hasn't completed (`queued`, `in_progress`, or held
-  as `pending`, `waiting` or `requested`) with `run_attempt` 1 gets `POST .../actions/runs/<id>/cancel`. A higher attempt is a re-run
-  someone started by hand and is left alone, as is a run that's already
-  completed.
+  event, all pages) that is `queued` or `in_progress` with `run_attempt` 1
+  gets `POST .../actions/runs/<id>/cancel`. A higher attempt is a re-run
+  someone started by hand and is left alone. So is a run in any other
+  status: `completed`, or held as `waiting` (an approval gate), `pending`
+  or `requested`; the report lists it with its status, so the agent can
+  name it.
 
 A call GitHub or a proxy refuses (gh exits non-zero) is recorded under
 "refusals" with its error text, never retried and never fatal. --dry-run
@@ -47,6 +49,7 @@ def load_pr_state():
 
 
 ps = load_pr_state()
+CANCELLABLE = ("queued", "in_progress")
 
 
 def attempt(run):
@@ -110,8 +113,9 @@ def main():
             runs = []
         for r in runs:
             info = {"id": r["id"], "name": r.get("name"), "event": r.get("event")}
-            if r.get("status") == "completed":
-                out["runs_left_alone"].append({**info, "reason": "already completed"})
+            if r.get("status") not in CANCELLABLE:
+                out["runs_left_alone"].append({**info, "reason": "already completed" if r.get("status") == "completed"
+                                               else f"status {r.get('status')}"})
             elif attempt(r) > 1:
                 out["runs_left_alone"].append({**info, "reason": f"run_attempt {attempt(r)} > 1"})
             elif a.dry_run:
