@@ -90,7 +90,7 @@ The cached half (ranks 1 and 2) costs little in dollars. At Opus 5.5's $0.20 per
 
 ## core.md, bullet by bullet
 
-core.md is 41,804 characters (42,010 bytes), and its Workflow section is about 32k of that. The hook delivers 42,945, since each part adds a header line and part 1 a path note. Each bullet below sits in one of three groups. For each bullet that would shrink, the rule's full text was checked in its destination file on this branch. Only "Facts in script" has no home outside core.md.
+At the measured commit (926031c), core.md is 41,804 characters (42,010 bytes), and its Workflow section is about 32k of that. It has since grown to 42,709 with GaryRudolph/public#147, #155 and #156; the bullet sizes below are from 926031c. The hook delivers 42,945, since each part adds a header line and part 1 a path note. Each bullet below sits in one of three groups. For each bullet that would shrink, the rule's full text was checked in its destination file on this branch. Only "Facts in script" has no home outside core.md.
 
 **Keep in full (must hold from turn one).** Core Preferences, Working With Me, Standards Precedence, Code Style Quick Rules, Branching, Commits and PRs, and the git-safety bullets:
 
