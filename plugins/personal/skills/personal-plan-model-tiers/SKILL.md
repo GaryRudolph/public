@@ -90,38 +90,24 @@ wave, not the tag.
 
 ### 3. Group tagged steps into execution waves (no-thrash) and write wave markers
 
-Walk the tagged steps and collect consecutive same-tier steps into execution
-waves. Always STOP at any boundary involving `[xdeep]` or `[deep]`. STOP at `[exec]` ↔
-`[fast]` boundaries only when the `[fast]` block has ≥ 3 contiguous fast
-steps; otherwise **fold those `[fast]` steps into the adjacent `[exec]` wave**
-so they execute on the `[exec]` model with no model swap — but leave their
-`[fast]` tags in the plan untouched. Re-merge adjacent waves of the same
-**execution tier** after any fold.
-
-**Validate the ≤ constraint before writing wave markers.** For each wave,
-check that every step's tag is ≤ the wave's execution tier
-(`[xdeep]` > `[deep]` > `[exec]` > `[fast]`). If any step's tag is *greater* than its
-wave's execution tier, that is a tagging error — do not write wave markers.
-Surface the violation (e.g. "`[deep]` step s3 is inside an `[exec]` wave"),
-halt, and ask the user to re-tag the step or widen the wave before continuing.
-
-**Write wave markers into the plan file.** Once the ≤ constraint is satisfied,
-insert `--- WAVE N [execution-tier] ---` immediately before the first
-executable heading of each wave (1-based, using the wave's execution tier, not
-the step tag). Format and placement rules live in the standards section
-§"Wave annotation format". Skip this write if wave markers already exist
-(re-entry into a partially-executed plan).
+Run `python3 -I ../personal-plan-orchestrate/scripts/plan_state.py waves
+<plan>`: it groups the tagged steps by the no-thrash rule (plan-waves.md),
+folding a short `[fast]` run into its `[exec]` neighbour with the tags
+untouched, and checks the ≤ constraint. With `--write` it adds the `---
+WAVE N [tier] ---` markers, and only when the plan has none and nothing
+violates. A violation (exit 2) is a tagging error: show it, halt, and ask
+the user to re-tag the step or widen the wave.
 
 STOP markers and the Kickoff key off a wave's execution tier, which a fold
 can set above a step's tag (plan-waves.md "No-thrash rule").
 
-**Append the consolidation step when a criterion fires.** After grouping
-and before any marker is written, apply the standards' §"Consolidation
+**Append the consolidation step when a criterion fires.** After `waves`
+and before `--write`, apply the standards' §"Consolidation
 step" criteria (two or more waves change source code; the Shape section's
 Creates lists three or more source files; a wave runs in worktrees of one
 repo). When one fires, append the step with its verbatim text as the last
-step of the last milestone, tagged `[deep]`, and give it its own wave and
-`--- WAVE N [deep] ---` marker, never merged into the previous wave. Say in
+step of the last milestone, tagged `[deep]` (`waves` gives it its own
+wave). Say in
 chat which criterion fired, or why the step was skipped (docs-only, all
 code in one wave, disjoint files); the Owner may add or remove it before the
 first wave runs.

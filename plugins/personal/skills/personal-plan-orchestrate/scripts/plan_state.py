@@ -65,6 +65,15 @@ Usage: plan_state.py <plan.md>     prints one JSON object
            parent does next and the exact commands and launch arguments for it, all
            derived from the plan, the handoff and git. It states facts and the
            documented gate table; whether a message answers a stop stays the parent's.
+       plan_state.py waves <plan.md> [--write]
+           groups the tagged steps into waves by plan-waves.md's no-thrash rule and
+           checks the <= constraint: {"markers_present", "waves": [{n, tier, name,
+           steps, folded, line}], "violations", "wrote"}. A consolidation step
+           ("Consolidate the plan's code") always gets a wave of its own. With markers
+           already in the plan it groups nothing and checks every marked step against
+           its marker. --write puts "--- WAVE N [tier] ---" above each wave's first
+           heading, only when the plan has no markers and nothing violates; a
+           violation exits 2 and writes nothing.
 """
 
 import json
@@ -154,7 +163,7 @@ def mode_of(line):
 
 
 def parse(text):
-    errors, steps, reviews, shape = [], [], [], []
+    errors, steps, reviews, shape, tagged = [], [], [], [], []
     status, mode, wave, fence, kickoff_fence = None, None, None, False, False
     prompt, in_prompt = None, False  # the Kickoff prompt's lines, stripped
     enclosing = {}  # heading level -> milestone of the latest heading at that level
@@ -238,12 +247,14 @@ def parse(text):
         if re.search(r"\s", sid):
             errors.append(f"line {no}: step ID {sid!r} has whitespace, so no commit subject can start with it; "
                           f"make the prefix one token ({re.sub(r'[^A-Za-z0-9.]+', '-', sid).strip('-').lower()}, or the s{{K}} shape)")
+        tagged.append({"id": sid, "tag": tag.group(1), "title": title, "milestone": ms, "line": no,
+                       "label": wave and wave["label"], "tier": wave and wave["tier"]})
         if wave is None:
             errors.append(f"line {no}: tagged step {sid} comes before any wave marker")
             continue
         steps.append({"id": sid, "tag": tag.group(1), "done": bool(DONE_RE.search(body)), "wave": wave["n"],
                       "label": wave["label"], "tier": wave["tier"], "milestone": ms, "line": no})
-    return status, mode, cost, markers, steps, reviews, errors, prompt, "\n".join(shape).strip()
+    return status, mode, cost, markers, steps, reviews, errors, prompt, "\n".join(shape).strip(), tagged
 
 
 def kickoff_prompt(text):
@@ -265,7 +276,7 @@ def units_of(steps):
 
 
 def state(text):
-    status, mode, cost, markers, steps, reviews, errors, prompt, shape = parse(text)
+    status, mode, cost, markers, steps, reviews, errors, prompt, shape, _ = parse(text)
     ns = [w["n"] for w in markers if not w["fix"]]  # a fix-up marker reuses its wave's number
     if ns != list(range(1, len(ns) + 1)):
         errors.append(f"wave markers are numbered {ns}, expected 1..{len(ns)} in order")
@@ -427,6 +438,80 @@ def unit_name(milestone, ids):
     short = [i[len(milestone) + 1:] if milestone and i.startswith(milestone + ".") else i for i in ids]
     body = short[0] if len(short) == 1 else f"{short[0]}-{short[-1]}" if short else ""
     return f"{milestone} {body}".strip() if milestone else body
+
+
+CONSOLIDATE = "Consolidate the plan's code"  # plan-waves.md "Consolidation step": always a wave of its own
+
+
+def group_waves(tagged):
+    """plan-waves.md "No-thrash rule": runs of one tag; a [fast] run of fewer than 3 next to an [exec] run folds into
+    it (its tags unchanged); then adjacent waves of one execution tier merge. A consolidation step never merges."""
+    runs = []
+    for s in tagged:
+        alone = s["title"] == CONSOLIDATE
+        if runs and runs[-1]["tag"] == s["tag"] and not alone and not runs[-1]["alone"]:
+            runs[-1]["steps"].append(s)
+        else:
+            runs.append({"tag": s["tag"], "tier": s["tag"], "steps": [s], "alone": alone})
+    for i, r in enumerate(runs):
+        near = [runs[j] for j in (i - 1, i + 1) if 0 <= j < len(runs) and not runs[j]["alone"]]
+        if r["tag"] == "fast" and len(r["steps"]) < 3 and not r["alone"] and any(n["tag"] == "exec" for n in near):
+            r["tier"] = "exec"
+    waves = []
+    for r in runs:
+        if waves and waves[-1]["tier"] == r["tier"] and not r["alone"] and not waves[-1]["alone"]:
+            waves[-1]["steps"] += r["steps"]
+        else:
+            waves.append({"tier": r["tier"], "steps": list(r["steps"]), "alone": r["alone"]})
+    return waves
+
+
+def violation(step, tier):
+    """plan-waves.md "The <= constraint": a step tagged above its wave's tier, or anything but [xdeep] in an [xdeep] wave."""
+    if ORDER[step["tag"]] > ORDER[tier]:
+        return f"[{step['tag']}] step {step['id']} (line {step['line']}) is inside an [{tier}] wave"
+    if tier == "xdeep" and step["tag"] != "xdeep":
+        return f"[{step['tag']}] step {step['id']} (line {step['line']}) is inside an [xdeep] wave, which holds only [xdeep] steps"
+    return None
+
+
+def group_name(steps):
+    """A wave's group id: its steps as unit_name gives them, one part per milestone ('m1 s4-s5, m2 s1')."""
+    parts = []
+    for s in steps:
+        if parts and parts[-1][0] == s["milestone"]:
+            parts[-1][1].append(s["id"])
+        else:
+            parts.append((s["milestone"], [s["id"]]))
+    return ", ".join(unit_name(m, ids) for m, ids in parts)
+
+
+def waves(text):
+    """The grouping and the <= check for `waves`; markers already in the plan are checked, never regrouped."""
+    parsed = parse(text)
+    markers, tagged = parsed[3], parsed[9]
+    out = {"markers_present": bool(markers), "waves": [], "violations": [], "wrote": False}
+    if markers:
+        out["violations"] = [v for s in tagged for v in [violation(s, s["tier"]) if s["tier"] else
+                             f"[{s['tag']}] step {s['id']} (line {s['line']}) comes before any wave marker"] if v]
+        return out
+    for n, w in enumerate(group_waves(tagged), 1):
+        out["waves"].append({"n": n, "tier": w["tier"], "name": group_name(w["steps"]),
+                             "steps": [s["id"] for s in w["steps"]],
+                             "folded": [s["id"] for s in w["steps"] if s["tag"] != w["tier"]],
+                             "line": w["steps"][0]["line"]})
+        out["violations"] += [v for s in w["steps"] for v in [violation(s, w["tier"])] if v]
+    return out
+
+
+def write_markers(text, grouped):
+    """The plan with a wave marker above each wave's first heading, a blank line before it where there was none."""
+    lines = text.split("\n")
+    for w in reversed(grouped["waves"]):
+        i = w["line"] - 1
+        marker = [f"--- WAVE {w['n']} [{w['tier']}] ---"]
+        lines[i:i] = ([""] if i and lines[i - 1].strip() else []) + marker
+    return "\n".join(lines)
 
 
 def wave_progress(steps):
@@ -608,6 +693,18 @@ def main():
             sys.exit("next needs a plan path")
         print(json.dumps(next_action(plan, workdirs, canary), separators=(",", ":")))
         return
+    if argv[:1] == ["waves"]:
+        rest = [a for a in argv[1:] if a != "--write"]
+        if len(rest) != 1 or rest[0].startswith("--"):
+            sys.exit("Usage: plan_state.py waves <plan.md> [--write]")
+        path = Path(rest[0])
+        text = path.read_text()
+        out = waves(text)
+        if "--write" in argv and not out["markers_present"] and out["waves"] and not out["violations"]:
+            path.write_text(write_markers(text, out))
+            out["wrote"] = True
+        print(json.dumps(out, separators=(",", ":")))
+        sys.exit(2 if out["violations"] else 0)
     if len(argv) != 1:
         sys.exit("Usage: plan_state.py <plan.md> | plan_state.py next <plan.md> [--workdir D]... [--canary-done]")
     print(json.dumps(state(Path(argv[0]).read_text()), separators=(",", ":")))
