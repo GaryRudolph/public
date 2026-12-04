@@ -203,6 +203,15 @@ of a skill with the same name, so installing their plugin on top of the
    test` fails until both exist.
 5. Push to `main`. Claude surfaces pick it up at their next session start.
 
+### Adding a repo-baseline item
+
+Keep the baseline to what the plugin can't carry. A new item gets a row in the
+table in `personal-repo-baseline/SKILL.md` "The baseline" (and its "Why it's
+per repo" row in that skill's `reference.md`), a template or target values in
+`templates/`, its facts in `scripts/repo-facts.sh` (facts only), an apply step
+under Step 4, and cases in `tests/test-repo-baseline.sh`. Re-running the skill
+then brings existing repos up to date.
+
 ## Removing a skill
 
 Delete the folder and its README section and row, run `make -C agents
