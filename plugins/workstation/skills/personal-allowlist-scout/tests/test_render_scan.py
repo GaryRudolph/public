@@ -1,6 +1,6 @@
-"""Render-then-scan tests for the allowlist scout: what render.py writes for
-Cursor CLI must allow exactly the approved command, and scan.py must read it
-back as covering only that command. Stdlib only."""
+"""Render-then-scan tests for the allowlist scout: what render.py writes must
+allow exactly the approved command, and scan.py must read it back as covering
+only that command. Stdlib only."""
 import importlib.util
 import json
 import subprocess
@@ -23,7 +23,7 @@ render = load("render")
 scan = load("scan")
 
 
-def render_cli(repo, segment, harness="cursor_cli"):
+def render_cli(repo, segment, harness="claude"):
     return subprocess.run(
         [sys.executable, str(SCRIPTS / "render.py"), "--repo", str(repo),
          "--harness", harness, segment],
@@ -31,11 +31,11 @@ def render_cli(repo, segment, harness="cursor_cli"):
 
 
 def allow(repo):
-    return json.loads((repo / ".cursor" / "cli.json").read_text())["permissions"]["allow"]
+    return json.loads((repo / ".claude" / "settings.json").read_text())["permissions"]["allow"]
 
 
 def covers(repo, command):
-    prefixes = scan.permissions_allow_prefixes(repo / ".cursor" / "cli.json")
+    prefixes = scan.permissions_allow_prefixes(repo / ".claude" / "settings.json")
     return scan.covered_by(command, prefixes)[0]
 
 
@@ -50,7 +50,7 @@ class RenderThenScan(unittest.TestCase):
 
     def test_make_test_is_exact(self):
         self.assertEqual(render_cli(self.repo, "make test").returncode, 0)
-        self.assertEqual(allow(self.repo), ["Shell(make:test)"])
+        self.assertEqual(allow(self.repo), ["Bash(make test)"])
         self.assertTrue(covers(self.repo, "make test"))
         for other in ("make release", "make deploy", "make testflight",
                       "make test release", "make"):
@@ -58,43 +58,16 @@ class RenderThenScan(unittest.TestCase):
 
     def test_npm_run_build_does_not_cover_publish(self):
         render_cli(self.repo, "npm run build")
-        self.assertEqual(allow(self.repo), ["Shell(npm:run build)"])
+        self.assertEqual(allow(self.repo), ["Bash(npm run build)"])
         self.assertTrue(covers(self.repo, "npm run build"))
         for other in ("npm publish", "npm run deploy", "npm run build-all", "npm"):
             self.assertFalse(covers(self.repo, other), other)
 
-    def test_one_word_segment_is_skipped_and_says_so(self):
-        # Cursor reads Shell(<word>) as any arguments (`rg --pre <prog>`), so a
-        # one-word segment gets no Cursor CLI rule (r1.f1).
-        for seg in ("pytest", "rg"):
-            r = render_cli(self.repo, seg)
-            self.assertEqual(r.returncode, 0)
-            self.assertIn("skipped: %s -> cursor_cli" % seg, r.stderr)
-        self.assertFalse((self.repo / ".cursor" / "cli.json").exists())
-
-    def test_extra_spaces_are_normalized(self):
-        self.assertEqual(render._shell_token("make   test"), "Shell(make:test)")
-
     def test_quoted_args_keep_their_whitespace(self):
         seg = 'npm run "test  unit"'
-        self.assertEqual(render._shell_token(seg), 'Shell(npm:run "test  unit")')
         render_cli(self.repo, seg)
         self.assertTrue(covers(self.repo, seg))
         self.assertFalse(covers(self.repo, 'npm run "test unit"'))
-
-    def test_glob_segment_is_skipped_and_says_so(self):
-        for seg in ("make test*", "git log ?"):
-            r = render_cli(self.repo, seg)
-            self.assertEqual(r.returncode, 0)
-            self.assertIn("skip:", r.stderr)
-            self.assertIn("skipped: %s -> cursor_cli" % seg, r.stderr)
-            self.assertNotIn("ok:", r.stderr)
-        self.assertFalse((self.repo / ".cursor" / "cli.json").exists())
-
-    def test_colon_in_command_is_skipped(self):
-        r = render_cli(self.repo, "./run:all now")
-        self.assertIn("skipped:", r.stderr)
-        self.assertFalse((self.repo / ".cursor" / "cli.json").exists())
 
     def test_other_harnesses_still_written(self):
         render_cli(self.repo, "make test", "claude")
@@ -107,7 +80,13 @@ class RenderThenScan(unittest.TestCase):
     def test_render_is_idempotent(self):
         render_cli(self.repo, "make test")
         render_cli(self.repo, "make test")
-        self.assertEqual(allow(self.repo), ["Shell(make:test)"])
+        self.assertEqual(allow(self.repo), ["Bash(make test)"])
+
+    def test_retired_cursor_cli_harness_is_unknown(self):
+        r = render_cli(self.repo, "make test", "cursor_cli")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("invalid choice: 'cursor_cli'", r.stderr)
+        self.assertFalse((self.repo / ".cursor" / "cli.json").exists())
 
     def test_claude_allow_is_exact(self):
         # Bash(<segment>), never the prefix Bash(<segment>:*), which would also
@@ -468,18 +447,137 @@ class MakePrerequisites(unittest.TestCase):
         self.assertEqual(got["make check"], scan.REMOTE)
 
 
+class GrokRenderThenScan(unittest.TestCase):
+    """What render.py appends to .grok/config.toml allows exactly the
+    approved command, scan.py reads it back as covering only that command,
+    and the rest of the file is left as it was."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / ".git").mkdir()
+        self.cfg = self.repo / ".grok" / "config.toml"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def covers(self, command):
+        return scan.covered_by(command, scan.grok_prefixes_from_toml(self.cfg))[0]
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_make_test_is_exact(self):
+        self.assertEqual(render_cli(self.repo, "make test", "grok").returncode, 0)
+        import tomllib
+        data = tomllib.loads(self.cfg.read_text())
+        self.assertEqual(data["permission"]["rules"],
+                         [{"action": "allow", "tool": "bash", "pattern": "make test"}])
+        self.assertTrue(self.covers("make test"))
+        for other in ("make release", "make testflight", "make test x", "make"):
+            self.assertFalse(self.covers(other), other)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_existing_content_is_kept_and_append_is_idempotent(self):
+        self.cfg.parent.mkdir()
+        before = '# mine\n[permission]\nallow = ["Bash(git status)"]\n\n[mcp_servers.x]\ncommand = "x"\n'
+        self.cfg.write_text(before)
+        render_cli(self.repo, "make test", "grok")
+        render_cli(self.repo, "make test", "grok")
+        after = self.cfg.read_text()
+        self.assertTrue(after.startswith(before))
+        self.assertEqual(after.count("[[permission.rules]]"), 1)
+        self.assertTrue(self.covers("git status"))
+        self.assertTrue(self.covers("make test"))
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_an_allow_entry_already_covers_it(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(make test)"]\n')
+        render_cli(self.repo, "make test", "grok")
+        self.assertNotIn("[[permission.rules]]", self.cfg.read_text())
+
+    def test_glob_segment_is_skipped(self):
+        for seg in ("make test*", "ls ?", "ls [ab]"):
+            r = render_cli(self.repo, seg, "grok")
+            self.assertIn("skipped: %s -> grok" % seg, r.stderr)
+        self.assertFalse(self.cfg.exists())
+
+    def test_inline_rules_array_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        before = '[permission]\nrules = [{ action = "allow", tool = "read" }]\n'
+        self.cfg.write_text(before)
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("inline `rules = [...]`", r.stderr)
+        self.assertEqual(self.cfg.read_text(), before)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_rules_key_in_another_table_is_not_an_inline_array(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[mcp_servers.x]\nrules = ["a"]\n')
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(self.covers("make test"))
+
+    def test_without_tomllib_an_existing_file_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(git status)"]\n')
+        saved = render._grok_parse
+        render._grok_parse = lambda text: None
+        try:
+            self.assertFalse(render._add_grok(self.cfg, "make test", False))
+            self.assertTrue(render._add_grok(self.repo / "new.toml", "make test", False))
+        finally:
+            render._grok_parse = saved
+        self.assertEqual(self.cfg.read_text(), '[permission]\nallow = ["Bash(git status)"]\n')
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_question_mark_and_bracket_patterns_cover_nothing(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(ls ?)", "Bash(ls [ab])", "Bash(git status)"]\n'
+                            '[[permission.rules]]\naction = "allow"\ntool = "bash"\npattern = "make t?st"\n')
+        self.assertEqual(scan.grok_prefixes_from_toml(self.cfg), ["git status"])
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_colon_star_is_not_a_prefix_in_grok(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(make:*)", "Bash(git log *)"]\n')
+        got = scan.grok_prefixes_from_toml(self.cfg)
+        self.assertEqual(got, ["git log"])
+        self.assertFalse(scan.covered_by("make test", got)[0])
+        self.assertTrue(scan.covered_by("git log --oneline", got)[0])
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_invalid_toml_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text("[permission\n")
+        r = render_cli(self.repo, "make test", "grok")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.cfg.read_text(), "[permission\n")
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_global_layers_both_count(self):
+        home = self.repo / "grokhome"
+        home.mkdir()
+        (home / "managed_config.toml").write_text('[permission]\nallow = ["Bash(git status)"]\n')
+        (home / "config.toml").write_text(
+            '[[permission.rules]]\naction = "allow"\ntool = "bash"\npattern = "make test"\n'
+            '[[permission.rules]]\naction = "deny"\ntool = "bash"\npattern = "make lint"\n')
+        got = scan.grok_home_prefixes(home)
+        self.assertEqual(sorted(got), ["git status", "make test"])
+        self.assertFalse(scan.covered_by("make lint", got)[0])
+
+
 class Unwrap(unittest.TestCase):
     def test_forms(self):
         u = scan._unwrap_token
-        self.assertEqual(u("Shell(make:*)"), "make")
+        self.assertEqual(u("Bash(make:*)"), "make")
         self.assertEqual(u("Bash(make test:*)"), "make test")
-        self.assertEqual(u("Shell(git)"), "git")
-        self.assertEqual(u("Shell(make:test)"), "make test")
-        self.assertIsNone(u("Shell(make:test*)"))
-        self.assertIsNone(u("Shell(make:te?t)"))
         self.assertIsNone(u("Mcp(datadog:*)"))
-        # A bare, unwrapped string is read by neither Cursor CLI nor Claude
-        # Code, so it covers nothing (r1.f1).
+        self.assertIsNone(u("mcp__datadog__search"))
+        # The retired Cursor CLI form is not read any more.
+        self.assertIsNone(u("Shell(make:test)"))
+        # A bare, unwrapped string is not read by Claude Code, so it covers
+        # nothing (r1.f1).
         self.assertIsNone(u("make test"))
         self.assertIsNone(u("pytest"))
         self.assertIsNone(u("make test:*"))
@@ -506,15 +604,12 @@ class Unwrap(unittest.TestCase):
             (repo / "Makefile").write_text("test:\n\tpytest\n")
             (repo / ".cursor").mkdir()
             (repo / ".claude").mkdir()
-            (repo / ".cursor" / "cli.json").write_text(
-                json.dumps({"permissions": {"allow": ["make test"]}}))
             (repo / ".claude" / "settings.json").write_text(
                 json.dumps({"permissions": {"allow": ["make test"]}}))
             (repo / ".cursor" / "permissions.json").write_text(
                 json.dumps({"terminalAllowlist": ["make test"]}))
             res = scan.analyze_repo(repo, {h: [[]] for h in scan.HARNESSES}, repo)
             entry = {e["segment"]: e for e in res["group1"] + res["group2"]}["make test"]
-            self.assertIn("cursor_cli", entry["missing_harnesses"])
             self.assertIn("claude", entry["missing_harnesses"])
             # Cursor IDE's terminalAllowlist is a raw string list, so it still counts.
             self.assertNotIn("cursor_ide", entry["missing_harnesses"])
@@ -526,27 +621,24 @@ class Unwrap(unittest.TestCase):
             (repo / "Makefile").write_text("test:\n\tpytest\n")
             (repo / ".cursor").mkdir()
             (repo / ".claude").mkdir()
-            (repo / ".cursor" / "cli.json").write_text(
-                json.dumps({"permissions": {"allow": ["Shell(make:test)"]}}))
             (repo / ".claude" / "settings.json").write_text(
                 json.dumps({"permissions": {"allow": ["Bash(make test:*)"]}}))
             res = scan.analyze_repo(repo, {h: [[]] for h in scan.HARNESSES}, repo)
             entry = {e["segment"]: e for e in res["group1"] + res["group2"]}["make test"]
-            self.assertNotIn("cursor_cli", entry["missing_harnesses"])
             self.assertNotIn("claude", entry["missing_harnesses"])
 
     def test_legacy_broad_rule_still_reads_as_broad(self):
-        covered, entry, kind = scan.covered_by("make release", [scan._unwrap_token("Shell(make:*)")])
+        covered, entry, kind = scan.covered_by("make release", [scan._unwrap_token("Bash(make:*)")])
         self.assertEqual((covered, entry, kind), (True, "make", "broad"))
 
     def test_broad_rule_is_reported_beside_its_exact_twin(self):
-        ents = [scan._unwrap_token("Shell(make:test)"),
-                scan._unwrap_token("Shell(make:*)")]
+        ents = [scan._unwrap_token("Bash(make test)"),
+                scan._unwrap_token("Bash(make:*)")]
         self.assertEqual(scan.covered_by("make test", ents), (True, "make", "broad"))
         self.assertEqual(scan.covered_by("make test", list(reversed(ents)))[2], "broad")
 
     def test_exact_entry_covers_only_itself(self):
-        ents = [scan._unwrap_token("Shell(make:test)")]
+        ents = [scan._unwrap_token("Bash(make test)")]
         self.assertEqual(scan.covered_by("make test", ents)[2], "exact")
         self.assertFalse(scan.covered_by("make test foo", ents)[0])
 

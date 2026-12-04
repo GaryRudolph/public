@@ -159,28 +159,32 @@ Directories always skipped during enumeration and scanning:
 
 ## 3. Harness Token Formats
 
-The four first-class harness targets and the token format each uses:
+The first-class harness targets and the token format each uses:
 
 | Harness | File | Array / key | Token format |
 |---|---|---|---|
-| **Cursor IDE** | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
-| **Cursor CLI** | `<repo>/.cursor/cli.json` | `permissions.allow` | `"Shell(<base>:<args>)"` for a multi-word segment, args literal (`Shell(make:test)`); no token for a one-word segment, or one containing `*` or `?` or a colon in its first word |
+| **Grok Build desktop** (formerly Cursor; harness id `cursor_ide`) | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
+| **Grok Build TUI** (`grok`) | `<repo>/.grok/config.toml` | additive `[[permission.rules]]` tables | `action = "allow"`, `tool = "bash"`, `pattern = "<cmd>"`, the exact command; no rule for a segment containing `*`, `?` or `[` |
 | **Claude Code** | `<repo>/.claude/settings.json` | `permissions.allow` | `"Bash(<cmd>)"`, the exact command; no token for a segment containing `*` |
 | **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
-**Cursor CLI rule.** Cursor's permissions docs define `Shell(commandBase)`
-(the command's first token, any arguments: `Shell(git)` allows every `git`
-subcommand) and the `command:args` form, whose args part is a glob
-(`Shell(curl:*)` is `curl` with anything). A `command:args` rule with no glob
-character in args names one command line, so `render.py` writes
-`Shell(make:test)` for `make test` and never `Shell(make:*)`, which would
-also grant `make release`. The docs state the glob rule but never show an
-exact `command:args` example, so this relies on a glob without a wildcard
-matching only itself. A segment containing `*` or `?`, or whose first word
-contains a colon, can't be written exactly, so the Cursor CLI gets no rule
-for it and `render.py` says so. A one-word segment gets no rule either:
-Cursor reads `Shell(<word>)` as the command with any arguments, so
-`Shell(rg)` would also allow `rg --pre <prog>`.
+The legacy Cursor CLI (`agent`, `.cursor/cli.json`) was a target until
+Cursor became Grok Build (2026-12-03); the scout neither reads nor writes it.
+
+**grok rule.** grok's permission patterns are globs (`Bash(git *)` is `git`
+with any arguments), so a pattern with no glob character names one command,
+and `render.py` writes the segment itself, never a wildcard; a segment holding
+`*`, `?` or `[` gets no rule. It appends a `[[permission.rules]]` table to the
+repo's `.grok/config.toml` (project config may hold `[permission]`) and leaves
+the rest of the file as it was. A file whose `[permission]` already holds an
+inline `rules = [...]` can't take that table, so `render.py` stops with an
+error and asks for `Bash(<cmd>)` in `[permission].allow` by hand. `scan.py`
+reads `[permission].allow` entries as Claude Code's `Bash()` forms and allow
+rules with `tool = "bash"` as `Bash(<pattern>)`; a pattern holding `?` or `[`
+(globs to grok) counts as covering nothing. Both need Python 3.11+
+(`tomllib`): on an older Python nothing in a grok file counts as covered,
+`scan.py` warns, and `render.py` writes only a new `.grok/config.toml`,
+never appending to one it can't parse.
 
 **Claude Code rule.** `render.py` writes `Bash(<cmd>)`, which Claude Code
 matches as that exact command, never the prefix `Bash(<cmd>:*)`: `Bash(git
@@ -188,8 +192,7 @@ log:*)` would also allow `git log --output=<path>`, and `Bash(make test:*)`
 would allow `make test x --eval=...`. A segment holding a `*` gets no rule.
 The agent allowlist installer renders allows the same way in both tools
 (r1.f1, the Owner's call of 2026-11-23).
-`scan.py` reads `Shell(cmd:args)` back as covering only `cmd args`, and
-`Shell(cmd:*)`, `Bash(cmd:*)` or `Bash(cmd *)` as the prefix `cmd`, and
+`scan.py` reads `Bash(cmd:*)` or `Bash(cmd *)` back as the prefix `cmd`, and
 `Bash(cmd)` with no wildcard as covering only `cmd`, as Claude Code reads it. This keeps § 4 rule 2:
 no entry subsumes a command the scout would never propose.
 
@@ -205,11 +208,11 @@ rule's `toolName` is `run_shell_command`: the same regex on another tool's rule
 nothing, in `render.py` and in `scan.py`. Denies stay
 `commandPrefix`, and the scout never writes one.
 
-**A bare entry covers nothing.** Neither Cursor CLI nor Claude Code reads an
-unwrapped string such as `"make test"` in `permissions.allow`; the agent
-allowlist installer wrote them that way before r1.f1. `scan.py` reads one in
-either file as covering no command, so the scout proposes the wrapped rule
-for it. Cursor IDE's `terminalAllowlist` and Gemini's `commandPrefix` are raw
+**A bare entry covers nothing.** Claude Code doesn't read an unwrapped string
+such as `"make test"` in `permissions.allow`; the agent allowlist installer
+wrote them that way before r1.f1. `scan.py` reads one as covering no command,
+so the scout proposes the wrapped rule for it. The desktop's
+`terminalAllowlist` and Gemini's `commandPrefix` are raw
 strings by design and still count. A Gemini `commandRegex` in the form the
 agent allowlist installer writes (the command JSON-escaped, RE2-escaped and
 closed with `"`) covers only that command; any other regex covers nothing.
@@ -234,13 +237,12 @@ rule.
 ## 4. Prefix-Matching Safety Caveats
 
 Most harness entries are prefix rules: an entry `X` covers any command whose
-full string starts with `X` (followed by a space, or exact match). The Cursor
-CLI's `Shell(<base>:<args>)` with literal args is the exception: it names one
-command line (§ 3), so it covers nothing longer.
+full string starts with `X` (followed by a space, or exact match). Claude
+Code's `Bash(<cmd>)` and Gemini's exact `commandRegex` are the exceptions: each
+names one command line (§ 3), so it covers nothing longer.
 
 For a prefix entry, **a short prefix subsumes longer commands**. For example:
-- Allowlisting `make` (as `Bash(make:*)`, a Cursor IDE `make` entry, or
-  `Shell(make:*)`) also grants `make release` and `make deploy` (Remote
+- Allowlisting `make` (as `Bash(make:*)` or a desktop `make` entry) also grants `make release` and `make deploy` (Remote
   Write). Allowlisting `make test` as a prefix also grants `make test` with any
   arguments and, where a harness matches raw string prefixes, `make testflight`
   (Remote Write).
@@ -282,8 +284,8 @@ created.
 
 | Harness | Global file |
 |---|---|
-| Cursor IDE | `$CURSOR_DATA_HOME/permissions.json` (default `~/.cursor/permissions.json`) |
-| Cursor CLI | `$CURSOR_DATA_HOME/cli-config.json` (default `~/.cursor/cli-config.json`) |
+| Grok Build desktop | `$CURSOR_DATA_HOME/permissions.json` (default `~/.cursor/permissions.json`) |
+| Grok Build TUI | `$GROK_DATA_HOME/managed_config.toml` and `config.toml` (default `~/.grok`); both apply, so an allow in either covers |
 | Claude Code | `<dir>/settings.json` for each existing dir in `$CLAUDE_CONFIG_DIRS`, plus the session's `$CLAUDE_CONFIG_DIR` (else `~/.claude`), plus managed settings (see below) |
 | Gemini | `$GEMINI_DATA_HOME/policies/*.toml` (default `~/.gemini/policies/*.toml`) |
 
@@ -341,8 +343,8 @@ counts them (the org's base settings don't set it).
 
 | Harness | Per-repo file |
 |---|---|
-| Cursor IDE | `.cursor/permissions.json` |
-| Cursor CLI | `.cursor/cli.json` |
+| Grok Build desktop | `.cursor/permissions.json` |
+| Grok Build TUI | `.grok/config.toml` |
 | Claude Code | `.claude/settings.json` |
 | Gemini | `.gemini/policies/*.toml` |
 
