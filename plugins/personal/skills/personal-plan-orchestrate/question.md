@@ -168,11 +168,12 @@ session continues the run. After the answer it reads:
 - **The mode line** is exactly `Run in unattended mode.` or `Run in gated
   mode.` on its own line, written with the answer and never before it.
   `plan_state.py` reports gate 0 when it doesn't match the confirmed mode.
-- **The skill line** sends the new session to `loop.md`, so a resumed
-  parent loads the core and the loop, never `kickoff.md`, this file or the whole
-  standard. A prompt written before that line existed ("from the top")
-  still works: the core's "Phases" table sends any plan with a `mode:`
-  line to `loop.md`.
+- **The skill line** sends the new session to `resume.md`, so a resumed
+  parent loads the core, `resume.md` and then the loop, never `kickoff.md`,
+  this file (unless `resume.md` sends it here) or the whole standard. A
+  prompt written before that line existed ("from the top"), or one that
+  still names `loop.md`, still works: the core's "Phases" table sends any
+  plan with a `mode:` line to `resume.md`.
 - **What rewrites it:** after the answer, only a mode switch (its mode
   line) and a cloud session keeping its own branch (its `On branch` line).
   So the handoff's resume step is always "paste the plan's Kickoff prompt".
