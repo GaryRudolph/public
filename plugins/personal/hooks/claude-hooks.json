@@ -30,6 +30,12 @@
         "hooks": [
           { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/card_guard.py", "timeout": 10 }
         ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__archive_session",
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/archive_guard.py", "timeout": 20 }
+        ]
       }
     ],
     "PostToolUse": [
