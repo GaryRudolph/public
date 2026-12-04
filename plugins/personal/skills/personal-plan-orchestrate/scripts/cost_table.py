@@ -159,8 +159,15 @@ def build(text, data, a):
     sizes = dict(kv.split("=", 1) for kv in a.size or [])
     reviews = {k: int(v) for k, v in (kv.split("=", 1) for kv in a.reviews or [])}
     audit = set(a.audit or [])
+    waves = plan_waves(text)
+    if not any(not fix for *_, fix in waves):
+        raise Unreadable("no wave markers in the plan: run plan_state.py waves --write first")
+    known_ids = {sid for *_, ids, _ in waves for sid in ids}
+    unknown = sorted((set(sizes) | audit) - known_ids) + sorted(set(reviews) - {w[0] for w in waves})
+    if unknown:
+        raise Unreadable(f"no step or wave {', '.join(unknown)} in the plan (steps: {', '.join(sorted(known_ids))})")
     rows, planned = [], 0
-    for label, tier, name, ids, fix in plan_waves(text):
+    for label, tier, name, ids, fix in waves:
         row = {"row": f"{label} [{tier}] {name}", "tokens": None, "dollars": None}
         if not fix:
             planned += 1

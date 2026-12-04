@@ -100,6 +100,13 @@ rc, out, err = run(plan(("1", "xdeep", "m1", ["xdeep"])), "--driver", "model-tie
 check("a harness with no row for a tier exits 1 and says switch harness", rc == 1 and "switch harness" in err, (rc, err))
 rc, out, err = run(EXAMPLE, "--driver", "model-tiers", "--size", "m1.s1=huge")
 check("an unknown size exits 1 naming the sizes", rc == 1 and "small, medium, large" in err, (rc, err))
+rc, out, err = run(EXAMPLE, "--driver", "model-tiers", "--size", "s1=large")
+check("an id that names no step exits 1 and lists the plan's ids", rc == 1 and "no step or wave s1" in err
+      and "m1.s1" in err, (rc, err))
+unmarked = tmp / "unmarked.md"
+unmarked.write_text("# P\n\n## m1 - A\n#### s1 - [exec] a\n")
+rc, out, err = run(unmarked, "--driver", "model-tiers")
+check("a plan without wave markers exits 1 and says to write them", rc == 1 and "waves --write" in err, (rc, err))
 bad = tmp / "bad.md"
 bad.write_text("# no tables\n")
 rc, out, err = run(EXAMPLE, "--driver", "model-tiers", table_path=bad)
