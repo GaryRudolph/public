@@ -158,8 +158,8 @@ Work down this list and take the first that matches.
    Owner answers. `grok` 2.0.9, tested signed in on 2026-12-03, can't set
    a tier per dispatch on its Free plan: its `Task` takes a `model` only
    from a closed list of effort slugs (`grok-4.7-low` to `grok-4.7-xhigh`),
-   Free refused `grok-4.7-low` and every `host.agent` model in a workflow
-   ("fixed settings"), and only a spawn with no `model` ran. Its
+   Free refused `grok-4.7-low` and both `host.agent` models a workflow
+   tried ("fixed settings"), and only a spawn with no `model` ran. Its
    `subagent_type` list is Cursor's own, so no plugin agent fixes a
    worker's model or tools.
 
