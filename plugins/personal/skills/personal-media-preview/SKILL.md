@@ -4,12 +4,11 @@ description: >-
   Make phone-sized previews of what a session produced before showing them:
   a 720p H.264 clip of 10 seconds or less (a labelled flyover up to 60
   seconds), stills at 2048 px or less, a contact sheet of a video's frames,
-  and a decimated GLB for an interactive 3D artifact, each within the size
-  caps in standards/media.md, with a JSON fact line per output. Use before
-  sending any render, turntable, flyover, screenshot, point cloud or mesh to
-  chat or an artifact, when a video or image is too big or too long to view
-  on a phone, or for "make a preview", "make a clip", "contact sheet",
-  "flyover", or "show me the result".
+  and a decimated GLB for 3D, within the caps in standards/media.md. Use
+  before sending any render, turntable, flyover, screenshot, point cloud or
+  mesh to chat or an artifact, when a video or image is too big or too long
+  to view on a phone, or for "make a preview", "make a clip", "contact
+  sheet", "flyover", or "show me the result".
 ---
 
 # personal-media-preview

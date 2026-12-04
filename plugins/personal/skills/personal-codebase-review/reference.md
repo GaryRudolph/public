@@ -173,6 +173,12 @@ Title: `r7 incremental review: 1 high, 4 medium, 2 decisions`. Body:
 ```markdown
 Review record: <link to the summary on the review PR's branch, then on main>
 
+Next: walk these in the "[deep] Walk r7 findings" session (one item per
+turn), and merge the review PR (branch review/r7-incremental) when its
+ship loop reports merge-ready; its Copilot threads are about the record,
+not these findings. The walk posts its
+outcomes here and queues the fixes.
+
 Decisions
 - [ ] r7.f3 Retry policy lives in two places (recommendation: consolidate)
 
@@ -229,7 +235,54 @@ r7 incremental, main 4be1c09..9d02f6a (34 commits, 2,140 lines)
 Fix review: r6.f2 fixed, r6.f5 still open
 Record: specs/reviews/2026-11-03-r7-incremental.md (branch review/r7-incremental)
 PR: #<n> (draft), issue: #<n>
+
+Next
+1. You: open the card "[deep] Walk r7 findings" (queued). One item per
+   turn; Later skips one to the end.
+2. Agent: PR #<n> is in its ship loop. Its Copilot threads are about the
+   record, not the findings; skip them. Merge it when it reports
+   merge-ready. Runs alongside 1.
+3. Walk card, at its end: outcomes posted to issue #<n>, then the fix sessions
+   (or a [deep] planning session when the fixes are plan-sized).
+4. Agent: the fixes, in the sessions step 3 starts.
 ```
+
+Drop step 1 and renumber when the review has no decisions and no checklist
+findings; replace steps 1 and 3 with `personal-merge-train` when the Owner
+asked for the fixes unattended.
+
+## Walk card
+
+Titled `[deep] Walk r{N} findings`, queued as core.md "Queue sessions" says
+(its `tldr` starting with the `[deep]` row's model and effort), with this
+prompt behind the header and preflight (plan-execution.md "Handing work to
+another session"):
+
+```markdown
+Run personal-review-walk over the r7 incremental review's tracking issue,
+#<issue> in <owner>/<repo>.
+
+- Register: specs/reviews/2026-11-03-r7-incremental-findings.md on branch
+  review/r7-incremental at <sha> (on main once the review PR from that
+  branch merges).
+- Order: decisions first, then fixes in the issue's order. <Any order
+  between fixes, e.g. "r7.f4 before r7.f1".>
+- The review PR's branch is not yours: keep the walk file on your own
+  assigned branch. Nothing else rides in the review PR, and it may merge
+  mid-walk.
+- One item per message in the skill's layout ("n of N" header, Problem,
+  Options, Before / after when it helps), then the dialog with Later last.
+- At the end, the skill's End: one outcomes comment on #<issue>, then the
+  remediation hand-off, planning session first when plan-sized.
+```
+
+The card is queued before the review PR opens, so the prompt names the
+review branch, never the PR's number. In an estate it's queued last, once
+the member issues exist, and the prompt also lists
+each member issue with delegated findings (`<member repo>#<n>`, its register
+on its own review branch): the walk takes the home issue's items, then each
+member's, and posts one outcomes comment per issue. One card covers the
+estate.
 
 ## Reviewers
 
@@ -318,6 +371,6 @@ The record, the log and the outputs are the same everywhere.
 A monthly scheduled task runs this skill in `status` mode on each repo (or
 `estate` status on the home repo) and, only when a review is due, runs it
 through step 6, then the first half of step 7: it pushes the task branch,
-opens the draft PR and the issue, and reports. The walk and remediation
-offers wait for the Owner's next session. A review PR that sits unread is
+opens the draft PR and the issue, queues the walk card, and reports with
+the "Next" block. A review PR that sits unread is
 the signal that the cadence is wrong.
