@@ -1754,6 +1754,20 @@ cp "$H57/.grok/managed_config.toml" "$TEST_DIR/t57.foreign"
 out57r=$(RESTORE_N=1 RESTORE_FILE=managed_config.toml run_al "$H57" "$META_ALT" restore 2>&1) || fail "T57: restore failed on a foreign file"
 cmp -s "$TEST_DIR/t57.foreign" "$H57/.grok/managed_config.toml" || fail "T57: restore wrote over a foreign managed_config.toml"
 case "$out57r" in *conflicts*"not restored over"*) ;; *) fail "T57: restore does not report the foreign file: $out57r" ;; esac
+# status and diff don't validate sidecars: a peer's malformed one reads as
+# drift in status, and stops diff with a non-zero status, writing nothing.
+H57C=$(mk_home t57c)
+run_al "$H57C" "$META" install >/dev/null
+printf '{"allow":"Bash(x)"}\n' > "$H57C/.grok/.managed_config.testpeer-managed.json"
+cp "$H57C/.grok/managed_config.toml" "$TEST_DIR/t57c.before"
+rc=0
+out57c=$(run_al "$H57C" "$META" status 2>/dev/null) || rc=$?
+[ "$rc" -eq 0 ] || fail "T57: status exited $rc with a malformed peer sidecar"
+case "$out57c" in *"managed_config.toml"*"~ drift"*) ;; *) fail "T57: status does not read a malformed peer sidecar as drift: $out57c" ;; esac
+rc=0
+run_al "$H57C" "$META" diff >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || fail "T57: diff exited 0 with a malformed peer sidecar"
+cmp -s "$TEST_DIR/t57c.before" "$H57C/.grok/managed_config.toml" || fail "T57: status or diff changed the file"
 
 # ---------------------------------------------------------------------------
 # T52: the allowlist scout's render.py writes the same Gemini commandRegex as

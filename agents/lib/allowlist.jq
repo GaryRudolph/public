@@ -1,7 +1,7 @@
 # Definitions shared by every render of the canonical allowlist file
 # (agents/allowlists/<org>.json; agents/allowlists/README.md has the format).
 # Definitions only: callers prepend this text to their own jq program, so
-# lib/allowlists.sh (the local installer) and agents/org/render.sh (Claude
+# lib/allowlists.py (the local installer) and agents/org/render.sh (Claude
 # Code managed settings) render Claude Code rules from one definition.
 
 # Stop on anything outside the format, so a typo in a key can't silently

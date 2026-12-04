@@ -159,6 +159,9 @@ cycle leaves a sandboxed `$HOME` unchanged.
 
 ## Setup
 
+`make install` needs python3 3.9 or later and jq 1.6 or later; `make doctor`
+checks both.
+
 ```bash
 cd ~/Projects/personal/public/agents
 make install      # per tool mode: write, or remove, blocks and skill entries; hooks; allowlists

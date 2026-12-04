@@ -12,6 +12,7 @@ default:
     items:
       # str.removesuffix in plugins/personal/scripts/origin.py and
       # personal-plan-orchestrate/scripts/token_tally.py; tests/test-origin.sh parses origin.py as 3.9.
+      # agents/lib/allowlists.py (make install) is written for 3.9 and tested on it.
       - tool: python3
         version: ">=3.9"
         hint: brew install python
@@ -20,7 +21,8 @@ default:
       - tool: git
         version: ">=2.28"
         hint: brew install git
-      # jq in agents/lib/allowlists.sh ("tested with 1.6+").
+      # jq runs agents/lib/allowlist.jq for agents/lib/allowlists.py and
+      # agents/org/render.sh (the installer said "tested with 1.6+"), and the tests use it.
       - tool: jq
         version: ">=1.6"
         hint: brew install jq
