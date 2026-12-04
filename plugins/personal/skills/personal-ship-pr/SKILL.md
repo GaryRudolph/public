@@ -161,6 +161,7 @@ open.
 `scripts/pr_state.py` prints the facts for this checklist (checks on the
 head, reviews on the head, threads and their replies, `mergeable_state`,
 and leftover handoff files in `branch_files`); you judge each bullet.
+Without `gh`, read the same from the GitHub MCP's `pull_request_read`.
 
 Check:
 
@@ -247,7 +248,10 @@ Either way, before the report:
   or `in_progress` first-attempt CI runs (a re-run someone started by hand
   is left alone), and lists what it removed, cancelled, left alone and was
   refused. If Copilot already started, there's nothing to stop: just don't
-  wait for it.
+  wait for it. Without `gh` (the web), cancel the same runs with the
+  GitHub MCP `actions_run_trigger` `cancel_workflow_run`; remove the
+  Copilot request only if a tool you have can, and either way don't wait
+  for it.
 - If a call was refused (a proxy, a permission), it's in `refusals`: don't
   retry, say so in the report and don't wait anyway.
 
