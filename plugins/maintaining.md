@@ -69,7 +69,7 @@ plugins/
       personal-secrets/             <- SOPS + age secrets, single repo and estate: procedures + tested kits
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
-      personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, Copilot rounds; pr_state.py, hook + tests
+      personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, Copilot rounds; pr_state.py, fast_lane.py, hook + tests
       personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template, restack.py + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-review-walk/         <- a review's outcomes, one item per turn, in its own card; walk file committed per answer

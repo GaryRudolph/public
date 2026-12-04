@@ -158,6 +158,12 @@ open.
 
 ## 5. Merge-ready, then stop
 
+`scripts/pr_state.py` prints the facts for this checklist (checks on the
+head, reviews on the head, threads and their replies, `mergeable_state`,
+and leftover handoff files in `branch_files`, which is only a clean
+answer while `branch_files_complete` is true); you judge each bullet.
+Without `gh`, read the same from the GitHub MCP's `pull_request_read`.
+
 Check:
 
 - The required checks are green on the head commit, or the PR is in the
@@ -237,21 +243,18 @@ loop" turns the fast lane off for the PR.
 
 Either way, before the report:
 
-- **Remove the pending review request.** Read the login from the PR's
-  `requested_reviewers` (Copilot's bot login, as GitHub lists it), then
-  `gh api -X DELETE "repos/{owner}/{repo}/pulls/<number>/requested_reviewers"
-  -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
-  to stop: just don't wait for it.
-- **Cancel the push's CI runs** (not a new PR's first run): list them with
-  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&branch=<PR branch>&per_page=100"`
-  (any event: a repo may run CI on `push` as well as `pull_request`),
-  and for each one `queued` or `in_progress` with
-  `run_attempt` 1 (a higher attempt is a re-run someone started by hand:
-  leave it), the GitHub MCP `actions_run_trigger` with
-  `cancel_workflow_run`, or, where that tool isn't loaded, `gh api -X
-  POST "repos/{owner}/{repo}/actions/runs/<run id>/cancel"`.
-- If either call is refused (a proxy, a permission), don't retry: say so
-  in the report and don't wait anyway.
+- Run `python3 -I <skill>/scripts/fast_lane.py --pr <n>` (add
+  `--no-cancel-runs` for a new PR's first run) and read its JSON: it
+  removes Copilot's pending review request and cancels the push's `queued`
+  or `in_progress` first-attempt CI runs (a re-run someone started by hand,
+  or a run held at an approval gate, is left alone), and lists what it removed, cancelled, left alone and was
+  refused. If Copilot already started, there's nothing to stop: just don't
+  wait for it. Without `gh` (the web), cancel the same runs with the
+  GitHub MCP `actions_run_trigger` `cancel_workflow_run`; remove the
+  Copilot request only if a tool you have can, and either way don't wait
+  for it.
+- If a call was refused (a proxy, a permission), it's in `refusals`: don't
+  retry, say so in the report and don't wait anyway.
 
 Report merge-ready with what was cancelled, so the Owner knows the merge
 needs a bypass: `Fast lane: [skim] 2 lines. Cancelled 2 CI runs on
@@ -633,7 +636,8 @@ way the harness offers:
   for anything. Exit 0 means
   the condition holds; exit 3 means `--timeout` (default an hour) passed.
   Then read its JSON and decide. It prints facts only (check states, which
-  reviews cover the head, threads and their replies); what failed and why
+  reviews cover the head, threads and their replies, mergeable state,
+  leftover handoff files in `branch_files`); what failed and why
   is your call. Without `--wait-until` it prints the state once.
 - **Claude Code on the web** (no `gh`): `subscribe_pr_activity` delivers
   CI and review events. Before ending a turn to wait, also schedule one

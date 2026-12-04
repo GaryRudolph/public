@@ -12,22 +12,45 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "scripts")
 STATE = os.path.join(SCRIPTS, "pr_state.py")
+FAST = os.path.join(SCRIPTS, "fast_lane.py")
 HOOK = os.path.join(SCRIPTS, "ship_pr_hook.py")
 HOOKS_FILE = os.path.join(HERE, "..", "..", "..", "hooks", "claude-hooks.json")
 failures = 0
 
-# A fake gh: `gh api [--paginate --slurp] <path>` answers from $FAKE_GH/<key>.<n>.json for its nth call of that
+# A fake gh: `gh api [--paginate --slurp] [-X M] [-f k=v] <path>` answers from $FAKE_GH/<key>.<n>.json for its nth call of that
 # path, else <key>.json. With --slurp the answer is wrapped as one page, unless the fixture is <key>.pages.json,
-# which holds every page already.
+# which holds every page already. A non-GET call is appended to calls.log as [method, path, fields], answers `{}`,
+# or fails with the text of <METHOD>_<key>.fail when that file exists.
 FAKE_GH = r'''#!/usr/bin/env python3
-import os, re, sys
+import json, os, re, sys
 d = os.environ["FAKE_GH"]
 args = sys.argv[1:]
-paths = [a for a in args[1:] if not a.startswith("-")]
-if args[:1] != ["api"] or len(paths) != 1:
-    sys.exit("fake gh: only `gh api [--paginate --slurp] <path>`")
+if args[:1] != ["api"]:
+    sys.exit("fake gh: only `gh api`")
+method, paths, fields, i = "GET", [], [], 1
+while i < len(args):
+    if args[i] in ("-X", "-f", "-F"):
+        if args[i] == "-X":
+            method = args[i + 1]
+        else:
+            fields.append(args[i + 1])
+        i += 2
+        continue
+    if not args[i].startswith("-"):
+        paths.append(args[i])
+    i += 1
+if len(paths) != 1:
+    sys.exit("fake gh: one path")
 slurp = "--slurp" in args
 key = re.sub(r"[^A-Za-z0-9]+", "_", paths[0]).strip("_")
+if method != "GET":
+    with open(os.path.join(d, "calls.log"), "a") as log:
+        log.write(json.dumps([method, paths[0], fields]) + "\n")
+    key = method + "_" + key
+    if os.path.exists(os.path.join(d, key + ".fail")):
+        sys.exit(open(os.path.join(d, key + ".fail")).read())
+    sys.stdout.write("{}")
+    sys.exit(0)
 count = os.path.join(d, "." + key)
 n = int(open(count).read()) + 1 if os.path.exists(count) else 1
 open(count, "w").write(str(n))
@@ -78,6 +101,7 @@ class Fake:
                                            "mergeable_state": "clean", "head": {"sha": HEAD, "ref": "feature/x"},
                                            "base": {"ref": "main"}, "requested_reviewers": [{"login": "Copilot"}]})
         self.checks(pending=True)
+        self.put(f"repos/{REPO}/pulls/7/files?per_page=100", [{"filename": "README.md", "status": "modified"}])
         self.put(f"repos/{REPO}/commits/{HEAD}/status?per_page=100", {"statuses": [{"context": "lint", "state": "success"}]})
         self.put(f"repos/{REPO}/pulls/7/reviews?per_page=100", [
             {"id": 1, "user": {"login": "copilot-pull-request-reviewer[bot]"}, "state": "COMMENTED",
@@ -96,9 +120,13 @@ class Fake:
             {"name": "build", "status": "completed", "conclusion": "success"}]
         self.put(f"repos/{REPO}/commits/{HEAD}/check-runs?per_page=100", {"check_runs": runs}, n)
 
-    def run(self, *args):
+    def calls(self):
+        path = os.path.join(self.dir, "calls.log")
+        return [json.loads(line) for line in open(path)] if os.path.exists(path) else []
+
+    def run(self, *args, script=STATE):
         env = {**os.environ, "FAKE_GH": self.dir, "PATH": self.bin + os.pathsep + os.environ["PATH"]}
-        r = subprocess.run([sys.executable, "-I", STATE, "--repo", REPO, "--pr", "7", *args],
+        r = subprocess.run([sys.executable, "-I", script, "--repo", REPO, "--pr", "7", *args],
                            capture_output=True, text=True, env=env, timeout=30)
         try:
             out = json.loads(r.stdout) if r.stdout.strip() else None
@@ -121,6 +149,106 @@ check("reply folds into its thread", threads.get(10, {}).get("replies") == 1 and
       threads)
 check("new thread on head", threads.get(12, {}).get("on_head") is True, threads)
 check("no verdict fields", s and not {"verdict", "ready", "ok"} & set(s), s and list(s))
+
+print("pr_state.py: merge-ready facts")
+check("mergeable facts", s and s["mergeable"] is True and s["mergeable_state"] == "clean", s)
+check("no leftover files on a clean PR", s and s["branch_files"] == [], s and s["branch_files"])
+check("file list is complete when GitHub listed every changed file", s and s["branch_files_complete"] is True, s)
+f = Fake()
+pr = json.load(open(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7") + ".json")))
+f.put(f"repos/{REPO}/pulls/7", {**pr, "changed_files": 3001})
+rc, s, err = f.run()
+check("file list is flagged incomplete when the PR changed more files than GitHub listed",
+      rc == 0 and s and s["branch_files_complete"] is False, (rc, s and s.get("branch_files_complete"), err))
+f = Fake()
+H = "specs/handoffs/"
+f.put(f"repos/{REPO}/pulls/7/files?per_page=100", [
+    {"filename": H + "plan-x-fern.md", "status": "added"},
+    {"filename": H + "handoff-x-fern.md", "status": "added"},
+    {"filename": H + "handoff-m2-x.md", "status": "added"},
+    {"filename": H + "walk-x.md", "status": "added"},
+    {"filename": H + "x-fern-review.md", "status": "added"},
+    {"filename": H + "codebase-review/finding-1.png", "status": "added"},
+    {"filename": H + "gone-review/notes.md", "status": "removed"},
+    {"filename": H + "plan-old.md", "status": "removed"},
+    {"filename": "docs/plan-x.md", "status": "added"},
+    {"filename": "README.md", "status": "modified"}])
+rc, s, err = f.run()
+check("branch_files lists plan, handoff, walk and review-folder paths; not milestone handoffs, removed or other paths",
+      rc == 0 and s and s["branch_files"] == sorted([H + "codebase-review/finding-1.png", H + "handoff-x-fern.md",
+                                                     H + "plan-x-fern.md", H + "walk-x.md",
+                                                     H + "x-fern-review.md"]), (rc, s and s["branch_files"], err))
+
+print("fast_lane.py")
+RUNS = f"repos/{REPO}/actions/runs?head_sha={HEAD}&branch=feature/x&per_page=100"
+DELETE = f"DELETE_{key(f'repos/{REPO}/pulls/7/requested_reviewers')}"
+
+
+def lane_fake(reviewers=({"login": "Copilot"}, {"login": "gary"})):
+    f = Fake()
+    pr = json.load(open(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7") + ".json")))
+    f.put(f"repos/{REPO}/pulls/7", {**pr, "requested_reviewers": list(reviewers)})
+    f.put(RUNS, {"workflow_runs": [
+        {"id": 1, "name": "ci", "event": "pull_request", "status": "in_progress", "run_attempt": 1},
+        {"id": 2, "name": "ci", "event": "push", "status": "queued", "run_attempt": 1},
+        {"id": 3, "name": "lint", "event": "pull_request", "status": "completed", "run_attempt": 1},
+        {"id": 4, "name": "ci", "event": "pull_request", "status": "in_progress", "run_attempt": 2},
+        {"id": 5, "name": "deploy", "event": "push", "status": "waiting", "run_attempt": 1}]})
+    return f
+
+
+f = lane_fake()
+rc, s, err = f.run(script=FAST)
+check("exits 0", rc == 0 and s, err)
+check("removes only the Copilot request",
+      f.calls()[0] == ["DELETE", f"repos/{REPO}/pulls/7/requested_reviewers", ["reviewers[]=Copilot"]]
+      and s["reviewers_removed"] == ["Copilot"] and s["reviewers_still_requested"] == ["gary"], (f.calls(), s))
+check("cancels only attempt-1 queued/in_progress runs",
+      [c[1] for c in f.calls()[1:]] == [f"repos/{REPO}/actions/runs/1/cancel", f"repos/{REPO}/actions/runs/2/cancel"]
+      and all(c[0] == "POST" for c in f.calls()[1:]) and [r["id"] for r in s["runs_cancelled"]] == [1, 2], f.calls())
+check("reports run name and event", s["runs_cancelled"][1] == {"id": 2, "name": "ci", "event": "push"}, s["runs_cancelled"])
+check("leaves a re-run, a completed run and a held (waiting) run alone, with why",
+      {r["id"]: r["reason"] for r in s["runs_left_alone"]} == {3: "already completed", 4: "run_attempt 2 > 1",
+                                                                5: "status waiting"},
+      s["runs_left_alone"])
+check("reports the head and no refusals", s["head_sha"] == HEAD and s["refusals"] == [], s)
+check("no verdict fields", not {"verdict", "ready", "ok"} & set(s), list(s))
+
+f = lane_fake()
+rc, s, err = f.run("--no-cancel-runs", script=FAST)
+check("--no-cancel-runs: removes the request, cancels nothing",
+      rc == 0 and [c[0] for c in f.calls()] == ["DELETE"] and s["runs_cancelled"] == [], (f.calls(), s))
+
+f = lane_fake()
+rc, s, err = f.run("--dry-run", script=FAST)
+check("--dry-run: changes nothing, says what it would do",
+      rc == 0 and f.calls() == [] and s["would_remove_reviewers"] == ["Copilot"]
+      and [r["id"] for r in s["would_cancel_runs"]] == [1, 2] and s["runs_cancelled"] == []
+      and s["reviewers_removed"] == [], (f.calls(), s))
+
+f = lane_fake(reviewers=[{"login": "gary"}])
+rc, s, err = f.run(script=FAST)
+check("no Copilot request: no DELETE", rc == 0 and [c[0] for c in f.calls()] == ["POST", "POST"], f.calls())
+
+f = lane_fake()
+open(os.path.join(f.dir, DELETE + ".fail"), "w").write("gh: Resource not accessible (HTTP 403)")
+rc, s, err = f.run(script=FAST)
+check("a refused DELETE is recorded, not fatal, and the runs are still cancelled",
+      rc == 0 and s["reviewers_removed"] == [] and "Copilot" in s["reviewers_still_requested"]
+      and len(s["refusals"]) == 1 and s["refusals"][0]["reviewer"] == "Copilot"
+      and "HTTP 403" in s["refusals"][0]["error"] and len(s["runs_cancelled"]) == 2, (rc, s))
+
+f = lane_fake()
+open(os.path.join(f.dir, f"POST_{key(f'repos/{REPO}/actions/runs/1/cancel')}.fail"), "w").write("gh: HTTP 409")
+rc, s, err = f.run(script=FAST)
+check("a refused cancel is recorded, not retried",
+      rc == 0 and [r["id"] for r in s["runs_cancelled"]] == [2] and s["refusals"][0]["run_id"] == 1
+      and len([c for c in f.calls() if c[1].endswith("runs/1/cancel")]) == 1, (rc, s))
+
+f = Fake()
+os.remove(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7") + ".json"))
+rc, s, err = f.run(script=FAST)
+check("gh can't answer at the start: exit 1", rc == 1 and "fast_lane:" in err, (rc, err))
 
 print("pr_state.py: waits")
 f = Fake()
