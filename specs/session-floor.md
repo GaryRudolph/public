@@ -63,7 +63,7 @@ Breakdowns of the three lists the Owner can trim:
 
 | Skills list (part 5) | Skills | Chars |
 |---|---|---|
-| `personal` plugin | 18 | 14,225 (open PR GaryRudolph/public#153 trims 11 descriptions by about 670 words) |
+| `personal` plugin | 18 | 14,225 (measured before GaryRudolph/public#153 merged; it trims 11 descriptions by about 670 words) |
 | Built-in and user skills | 17 | 7,858 |
 | `anthropic-skills` | 14 | 4,329 |
 | `engineering` plugin | 10 | 2,821 |
@@ -146,10 +146,10 @@ Expected savings are per session, taken from the cache-write half.
 | 2 | Slim core.md as above | Owner decides; then one `[deep]` PR that moves "Facts in script" to `plugins/maintaining.md` first | ~6k | low, with every destination checked |
 | 3 | Turn the `engineering` plugin off where it isn't used (10 skills, 7 MCP servers that need sign-in or fail) | Owner: `enabledPlugins` set to `false` in user settings, or per repo in `.claude/settings.json` | ~1.7k | none |
 | 4 | Halve the runner image's CLAUDE.md "This machine" block | a card on lolay/agent-images | ~0.8k | none |
-| 5 | Trim 11 personal skill descriptions | open PR GaryRudolph/public#153 | ~1.6k | under review there |
+| 5 | Trim 11 personal skill descriptions | landed in GaryRudolph/public#153 after this measurement | ~1.6k | none (merged) |
 | 6 | Artifact schema (~13k), `claude-code-remote` environment tools (~10k), the runner block (~4k) | harness and runner feedback, no action here | cached | n/a |
 
-**Total under the Owner's control, PR #153 included: about 21k tokens, so the floor goes from about 120k to about 100k.**
+**Total under the Owner's control, PR #153 included (already merged): about 21k tokens, so the floor goes from about 120k to about 100k.**
 
 What that saves, at the plan-execution.md "Model price table" list rates (API-equivalent):
 
