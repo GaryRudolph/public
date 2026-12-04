@@ -5,7 +5,8 @@ description: >-
   recording each answer in a committed walk file; never fixes. Sources: a
   codebase review's tracking issue, PR review comments, /code-review
   output, a plan's open questions. Use for "walk me through the findings",
-  "one by one", "triage the review", "continue the walk", "where were we".
+  "go through the decisions", "go through issue #N", "one by one", "triage
+  the review", "continue the walk".
 ---
 
 # personal-review-walk
