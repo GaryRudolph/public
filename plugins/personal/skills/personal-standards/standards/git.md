@@ -174,7 +174,7 @@ Inside one `personal-merge-train`, only rules 1 and 4 apply between its own cars
 ```bash
 git fetch origin <default> "pull/<k>/head"
 python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/personal-merge-train/scripts/restack.py" \
-  --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject + trailers>"
+  --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject and body>"
 ```
 
 Both shas come from `gh api "repos/{owner}/{repo}/pulls/<k>" --jq '.merge_commit_sha, .head.sha'`. Exit 0: push. Exit 3: what's left are real conflicts with other PRs on the default branch; resolve them, tier the resolution (`personal-ship-pr` "Tier the resolution"), run `restack.py --finish`, push. Exit 2: read `result=` and fix the precondition. Expect that conflict right after every bottom merge: it isn't a real one, and merging the default branch in by hand is what produces it.
