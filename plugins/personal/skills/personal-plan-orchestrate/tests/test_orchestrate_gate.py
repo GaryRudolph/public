@@ -1092,18 +1092,32 @@ def the_hooks_file_reports_could_not_run_only_when_python_does_not():
     assert out.returncode == 0 and not out.stderr, (out.returncode, out.stderr)
 
 
-def guard_bash(agent, command, script=None):
-    """The deny reason for one Bash call, or None: from reviewer_guard.py or worker_guard.py (script), or from both, as
-    the hooks file runs both on every Bash call."""
+import reviewer_guard  # noqa: E402
+import worker_guard  # noqa: E402
+
+GUARDS = {"reviewer_guard.py": reviewer_guard, "worker_guard.py": worker_guard}
+
+
+def bash_input(agent, command):
     inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}}
     if agent:
         inp.update(agent_id="a1", agent_type=agent)
-    reasons = []
-    for name in [script] if script else ["reviewer_guard.py", "worker_guard.py"]:
-        out = subprocess.run([sys.executable, "-I", str(scripts / name)], input=json.dumps(inp), capture_output=True, text=True)
-        assert out.returncode == 0, out.stderr
-        if out.stdout.strip():
-            reasons.append(json.loads(out.stdout)["hookSpecificOutput"]["permissionDecisionReason"])
+    return inp
+
+
+def guard_bash_spawned(agent, command, name):
+    """The deny reason from running the guard as Claude Code does: JSON on stdin, a decision on stdout."""
+    out = subprocess.run([sys.executable, "-I", str(scripts / name)], input=json.dumps(bash_input(agent, command)),
+                         capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)["hookSpecificOutput"]["permissionDecisionReason"] if out.stdout.strip() else None
+
+
+def guard_bash(agent, command, script=None):
+    """The deny reason for one Bash call, or None: from reviewer_guard.py or worker_guard.py (script), or from both, as
+    the hooks file runs both on every Bash call. In-process, so the hundreds of cases here cost no interpreter start
+    each; guard_bash_spawned covers the stdin and stdout contract."""
+    reasons = [r for name in ([script] if script else GUARDS) if (r := GUARDS[name].deny_reason(bash_input(agent, command)))]
     assert len(reasons) <= 1, reasons  # each guard acts only for its own agent types
     return reasons[0] if reasons else None
 
@@ -1123,6 +1137,11 @@ def reviewers_bash_is_read_only_and_everyone_elses_is_untouched():
     for name in ("reviewer_guard.py", "worker_guard.py"):  # each sees every Bash call, so each fails open for other callers
         out = subprocess.run([sys.executable, "-I", str(scripts / name)], input="not json", capture_output=True, text=True)
         assert out.returncode == 0 and not out.stdout.strip(), name
+    # The scripts as Claude Code runs them: the same decisions, through stdin and stdout.
+    for agent, name, bad in (("personal:plan-reviewer", "reviewer_guard.py", "rm -rf y"), ("personal:plan-worker", "worker_guard.py", "git push")):
+        assert guard_bash_spawned(agent, bad, name) == guard_bash(agent, bad, name) is not None, (name, bad)
+        assert guard_bash_spawned(agent, "git status", name) is None, name
+        assert guard_bash_spawned(None, bad, name) is None, name
 
 
 WORKERS = ("personal:plan-worker", "orch-spike:plan-worker")

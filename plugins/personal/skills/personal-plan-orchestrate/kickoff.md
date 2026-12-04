@@ -146,7 +146,7 @@ branches"), and the git email in each (core.md "Verify git email").
 3. **Preflight:** the branch, email and `origin/HEAD` checks in "Task branches", the
    runner signals, and `python3 $K/check_wave.py snapshot <each working
    directory>`, which must pass (it flags a `.scratch/` that isn't
-   gitignored and reports each repo's attribution setting).
+   gitignored).
 4. **Write the Kickoff block** at the top of the plan (the standard's
    active variant; replace an existing one, never add a second). Its model
    row is always the `[deep]` Opus row. Its `Status:` line starts

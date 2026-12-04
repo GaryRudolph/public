@@ -30,11 +30,6 @@ Once per session:
   ends.
 - If `K` isn't known from the skill's base directory:
   `find "$C" /root/.claude -path "*<P>-plan-orchestrate/scripts/plan_state.py" 2>/dev/null | head -1`.
-- Trailers (`contract.md` item 8): `Assisted-by: Claude Code`, plus any trailer
-  the harness adds to its own commits (on the web, the `Claude-Session:`
-  line; check the attribution note in your system prompt). The parent's own
-  commits carry `Assisted-by: Claude Code` and no `Co-authored-by`,
-  whatever the CLI's default attribution says.
 
 ## Asking the Owner
 
@@ -152,7 +147,6 @@ one dispatch unit, at the end of `loop.md` "Each unit" step 4.
   "canaryDone": true,
   "approved": [{ "gate": "gate-5", "wave": 1 }],
   "approval": "yes, continue wave 1",
-  "trailers": ["Assisted-by: Claude Code"],
   "groups": [{ "workdir": "/abs/path/repo-b", "branch": "feature/auth-otter",
                "steps": ["m1.s2"], "spec": "#### s2 - [exec] Add beta.txt\n…",
                "acceptance": "…", "standards": [], "from": "a08d5d2" }],
@@ -288,7 +282,7 @@ The completion notification starts the turn. Then, for "When a unit
 completes" in `loop.md`:
 - **check:** `python3 $K/check_wave.py check --snapshot <snapshot> --run
   $C/projects/<slug>/<S>/workflows/<runId>.json` (add `--baseline` for a
-  fix-up). The record supplies the plan path and the trailers.
+  fix-up). The record supplies the plan path.
 - **tally:** see "Tokens" below.
 - **The record's `result`:** `stop` (`done`, `gate`, `end`), `gates`,
   `checkpoints` (log them), `retries` (log them), `questions` (a
@@ -321,7 +315,7 @@ avoids the runner Stop hook.
 - The wave title is `Wave {n} of {t} [{tier}] {group-id}`, with `Review`
   ahead of it for a reviewer (the tally labels rows from it).
 - Check with `check_wave.py check --snapshot <s> --plan <plan> --group
-  '<json>'`, one `--group` per group (`{"id","workdir","steps","from","trailers"}`).
+  '<json>'`, one `--group` per group (`{"id","workdir","steps","from"}`).
 - Tally with `token_tally.py --session-dir $C/projects/<slug>/<S>` and no
   `--run`: it reads the session's `subagents/` transcripts and labels rows
   from each call's `description`, so tally once per wave and append only
@@ -401,10 +395,6 @@ avoids the runner Stop hook.
   the auto-mode classifier remain the other layers.
 - Unattended answers no permission prompt: one mid-run still waits for
   the Owner. A run works best with the allow rules above in place.
-- When the snapshot reports a repo whose `.claude/settings.json`
-  attribution would add a `Co-authored-by` line, say so at kickoff:
-  `check_wave.py` fails such commits, and `personal-repo-baseline` fixes the
-  setting.
 
 ## Tokens
 

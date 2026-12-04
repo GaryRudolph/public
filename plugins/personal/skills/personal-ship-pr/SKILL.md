@@ -1,21 +1,15 @@
 ---
 name: personal-ship-pr
 description: >-
-  Take a finished change from draft PR to merge-ready without babysitting:
-  open it as a draft with the review guide as soon as the work is done,
-  run the harness's /code-review at the level the PR's tier and risk tags
-  set (or say why it's skipped), fix CI, remove the runner's handoff files,
-  mark it ready, work Copilot's review in rounds until every comment has an
-  outcome, waiting on CI and reviews itself, then stop, notify, and report
-  the tally for the Owner to merge. A trivial prose change takes the fast
-  lane: no review wait, merge-ready at once ("ship it fast" asks for it).
-  Never merges. Triggers: "open a PR",
-  "PR this", "ship it", "punch it chewie", "make it so" (as the whole
-  message, not "make it so that ..."), "get this ready to merge", the work
-  on a task branch is done, a PR was just opened (the
-  plugin's hook says so), and a personal-plan-orchestrate run completes.
-  "Fix the conflict" or "resolve conflicts" on an open PR enters at
-  "Keeping up with the base", not step 1.
+  Take a finished change from draft PR to merge-ready with the review guide,
+  /code-review, CI and Copilot rounds, then stop for the Owner to merge
+  (never merges). A trivial prose change takes the fast lane ("ship it fast"
+  asks for it). Triggers: "open a PR", "PR this", "ship it", "punch it
+  chewie", "make it so" (as the whole message, not "make it so that ..."),
+  "get this ready to merge", the work on a task branch is done, a PR was
+  just opened (the plugin's hook says so), and a personal-plan-orchestrate
+  run completes. "Fix the conflict" or "resolve conflicts" on an open PR
+  enters at "Keeping up with the base", not step 1.
 ---
 
 # personal-ship-pr
@@ -24,7 +18,7 @@ The loop around a PR, from draft to the Owner's merge. The rules it applies
 live in the standards; this file adds the order, the waits and the exits.
 Read [`review.md`](../personal-standards/standards/review.md) "Agent reviews
 on a PR" for the triage, and [`git.md`](../personal-standards/standards/git.md)
-"Pull Requests" for the description, trailers and tagalongs.
+"Pull Requests" for the description and tagalongs.
 
 The loop has standing approval, however it started: the Owner asking ("ship
 it", "punch it chewie", "make it so"), the work being done, the plugin's
@@ -441,6 +435,15 @@ anything but 🔄 retitles it 🔄 first (outside plan mode), before any other w
 replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
 ends.
+
+A title is `<emoji> [<id>] <verb phrase>` (`🔄 m13 Add status column to
+results view`). When the current title or the work's own name carries an
+id (`m13`, `r9.f1`, a queue number and tier prefix), keep it and never
+drop it; when neither does, leave the id out and never invent one. The
+phrase says what is being changed, taken from the PR,
+branch or card title, never a plan section, doc heading or process word
+("plan", "tiers", "execution"): the Owner should know the work from the
+title alone.
 
 | Emoji | Line | When |
 | --- | --- | --- |

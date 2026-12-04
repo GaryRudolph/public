@@ -115,7 +115,19 @@ registry_write() {
 # Look up one field (public or private) for an identity in registry text.
 registry_field() {
     local reg="$1" id="$2" field="$3"
-    printf '%s\n' "$reg" | awk -v k="${id}__${field}" 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }'
+    # Reads all of its input: an early exit would SIGPIPE a long printf, and
+    # pipefail would then read a found field as a failure.
+    printf '%s\n' "$reg" | awk -v k="${id}__${field}" '!done && index($0, k "=") == 1 { print substr($0, length(k) + 2); done = 1 }'
+}
+
+# Whether newline-separated list $1 holds line $2 exactly. A shell match,
+# not printf | grep -q: under pipefail, grep -q exiting on a match can
+# SIGPIPE a long printf and read as no match.
+nl='
+'
+has_line() {
+    case "$nl$1$nl" in *"$nl$2$nl"*) return 0 ;; esac
+    return 1
 }
 
 breakglass_pub() {

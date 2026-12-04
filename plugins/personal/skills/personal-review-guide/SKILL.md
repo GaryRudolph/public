@@ -1,19 +1,15 @@
 ---
 name: personal-review-guide
-description: >
+description: >-
   Write the review guide for an agent-made change so a human understands it
   in about 2 minutes on a phone: tag each area [study], [check], [skim] or
-  [skip], set the PR's tier (the highest tag), blast radius and review time,
-  read the code at the base commit and at head, show the before and after
-  (a table, a Mermaid pair where structure changed, or the repo's own review
-  surface), and write the PR description for a reader who hasn't seen the
-  session or the plan, collapsible by tier. Three modes: plan (the
-  shape of the change, previewed when cheap), walkthrough (the draft
-  description before opening the draft PR), pr (publish or refresh the
-  description). Triggers: "walk me through it", "explain the change",
-  "review guide", "write the PR description", "before and after", "what
-  should I review", before opening a PR, and when a plan changes a
-  contract, a flow, a schema or a review surface.
+  [skip], set the PR's tier, show the before and after, and write the PR
+  description for a reader who hasn't seen the session. Modes: plan,
+  walkthrough (before opening the draft PR), pr (publish or refresh).
+  Triggers: "walk me through it", "explain the change", "review guide",
+  "write the PR description", "before and after", "what should I review",
+  before opening a PR, and when a plan changes a contract, a flow, a schema
+  or a review surface.
 ---
 
 # personal-review-guide
@@ -157,8 +153,7 @@ follow:
 - Every plan, decision, issue or PR it leans on has its one-line content
   inline, a plan in another repo included.
 - No label this session or the plan coined (a decision number, "change 2",
-  "release A", a queue name) without what it means beside it; a `Queue:`
-  line sits above the trailer paragraph.
+  "release A", a queue name) without what it means beside it.
 - Each reading-order line says what to confirm in that file, in one line,
   not what the diff contains.
 - The title names the change the tier comes from. Link each path in the reading order, `[skip]`
@@ -174,7 +169,7 @@ writes later drafts to `.scratch/` and doesn't commit them.
 
 If the repo has a PR template, keep its sections and order, and put the
 review guide's sections in after its summary and motivation (the today and
-change paragraphs); an AI assistance or trailer section stays last.
+change paragraphs).
 
 ### 7. Show it
 
@@ -188,19 +183,15 @@ change paragraphs); an AI assistance or trailer section stays last.
   the draft's path.
 - `pr`: the PR opens as a draft without asking (`personal-ship-pr` runs
   the loop after it); opening one ready for review waits for the Owner. The
-  description is the draft, with the trailer paragraph last. On a runner,
+  description is the draft. On a runner,
   `git rm` the committed draft, commit and push, then open the PR with the
   draft's text as the body, so the file can't reach `main` if the PR
   merges before a cleanup commit; restore it if the PR doesn't open. The
   image folder stays until the push before ready (git.md "Merging"): the
   description's links are pinned to the commit that added it, so they
   outlive its removal. Once
-  it's open, update the description with the GitHub MCP tool
-  (`update_pull_request`; `gh api` on Claude Code's cloud proxy moves the
-  harness footer below the trailers again), so the diff links point at
-  `/pull/<n>/files` instead of the compare view, a multi-repo session's
-  default `Generated with Claude Code` line is gone, and `Assisted-by:`
-  is the last line, and read it back to check (git.md "PR Body"). On later
+  it's open, update the description so the diff links point at
+  `/pull/<n>/files` instead of the compare view. On later
   pushes to a PR this session opened or drives, regenerate the draft and
   update the description when a tagged area, the tier, or the evidence
   changed, and say in the report what changed in the guide. On Claude

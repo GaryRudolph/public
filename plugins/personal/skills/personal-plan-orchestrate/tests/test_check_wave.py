@@ -43,8 +43,7 @@ def run(*a):
 
 
 def group(d, steps, frm):
-    return json.dumps({"id": f"{d.name} x", "workdir": str(d), "steps": steps, "from": frm,
-                       "trailers": ["Assisted-by: Claude Code"]})
+    return json.dumps({"id": f"{d.name} x", "workdir": str(d), "steps": steps, "from": frm})
 
 
 GOOD = "m1.s1 Add one\n\nBody.\n\nAssisted-by: Claude Code\nClaude-Session: https://example.com/s"
@@ -54,14 +53,14 @@ assert code == 0, snap
 (tmp / "snap.json").write_text(json.dumps(snap))
 base_a, base_b = sh(a, "rev-parse", "HEAD"), sh(b, "rev-parse", "HEAD")
 commit(a, "one.txt", GOOD)
-commit(b, "two.txt", "m1.s2 Add two Co-Authored-By: Claude <noreply@anthropic.com>")
+commit(b, "two.txt", "m1.s2 Add two\nBody with no blank line")
 cases = []
 
 code, out = run("check", "--snapshot", tmp / "snap.json", "--group", group(a, ["m1.s1"], base_a), "--group", group(b, ["m1.s2"], base_b))
 ga, gb = out["groups"]
 cases.append(("a good commit passes and reports its HEAD", not ga["problems"] and ga["to"] == sh(a, "rev-parse", "--short", "HEAD") and not out["others"]))
 p = " ".join(gb["problems"])
-cases.append(("a co-author trailer on the subject line fails", code == 1 and "Co-authored-by" in p and "lacks" in p))
+cases.append(("a body with no blank line after the subject fails", code == 1 and "no blank line" in p))
 code, out = run("check", "--snapshot", tmp / "snap.json", "--group", group(a, ["m1.s1", "m1.s3"], base_a), "--group", group(b, ["m1.s2"], base_b))
 cases.append(("a step with no commit fails", code == 1 and "m1.s3 has no commit" in " ".join(out["groups"][0]["problems"])))
 code, out = run("check", "--snapshot", tmp / "snap.json", "--group", group(a, ["m1.s9"], base_a), "--group", group(b, ["m1.s2"], base_b))
@@ -77,7 +76,7 @@ nog = repo("noignore")
 (nog / ".gitignore").write_text("")
 code, out = run("snapshot", nog)
 cases.append(("snapshot flags a .scratch/ that is not ignored", code == 1 and out["problems"]))
-cases.append(("v6: a snapshot records HEAD and dirty paths only, no tree object", all(set(v) == {"head", "dirty", "attribution"} for v in snap["dirs"].values())))
+cases.append(("v6: a snapshot records HEAD and dirty paths only, no tree object", all(set(v) == {"head", "dirty"} for v in snap["dirs"].values())))
 
 # ---- m2.s9: a step's ID is plan_state.py's m{N}.s{K}, never the heading's bare s{K} ----
 bare = repo("bare")
@@ -89,6 +88,15 @@ p = " ".join(out["groups"][0]["problems"])
 cases.append(("a commit under the heading's bare s2 for step m1.s2 fails", code == 1 and "does not start with one of m1.s2" in p and "m1.s2 has no commit" in p))
 code, out = run("check", "--snapshot", tmp / "sb.json", "--group", group(bare, ["s2"], bare_from))
 cases.append(("a bare s2 is the ID in a plan with no milestones", code == 0 and not out["groups"][0]["problems"]))
+
+# ---- attribution is the harness's business: trailers are neither required nor banned ----
+tr = repo("trailers")
+(tmp / "st.json").write_text(json.dumps(run("snapshot", tr)[1]))
+tr_from = sh(tr, "rev-parse", "HEAD")
+commit(tr, "t1.txt", "m1.s1 Add t1\n\nBody.")
+commit(tr, "t2.txt", "m1.s2 Add t2\n\nBody.\n\nCo-authored-by: Someone <someone@example.com>")
+code, out = run("check", "--snapshot", tmp / "st.json", "--group", group(tr, ["m1.s1", "m1.s2"], tr_from))
+cases.append(("commits with no trailers, or a Co-authored-by trailer, pass", code == 0 and not out["groups"][0]["problems"]))
 
 # ---- v4: fix-ups in the repo that holds a tracked plan, and a leftover path checked again ----
 
@@ -112,12 +120,12 @@ code, snap3 = run("snapshot", pr)
 commit(pr, "b.txt", "m1.s5 Add b" + T)                       # the fix-up, exactly as told
 fix = json.dumps({"id": "planrepo m1 s4-s5", "workdir": str(pr), "steps": ["m1.s4", "m1.s5"], "from": frm})
 rec = tmp / "run-fix.json"
-rec.write_text(json.dumps({"args": {"plan": {"name": "plan-x", "path": str(plan_p)}, "trailers": ["Assisted-by: Claude Code"]},
+rec.write_text(json.dumps({"args": {"plan": {"name": "plan-x", "path": str(plan_p)}},
                            "result": {"groups": [json.loads(fix)]}}))
 code, out = run("check", "--snapshot", tmp / "snap3.json", "--run", rec)
 g = out["groups"][0]
 cases.append(("a fix-up range that spans the parent's plan and handoff commit passes", code == 0 and g["bookkeeping"] == [book] and not g["problems"]))
-code, out = run("check", "--snapshot", tmp / "snap3.json", "--group", json.dumps({**json.loads(fix), "trailers": ["Assisted-by: Claude Code"]}))
+code, out = run("check", "--snapshot", tmp / "snap3.json", "--group", fix)
 cases.append(("without the plan path, that commit fails the subject check", code == 1 and book in " ".join(out["groups"][0]["problems"])))
 plan_p.write_text("plan, edited by a worker\n")
 commit(pr, "c.txt", "m1.s5 Add c")
@@ -136,7 +144,7 @@ code, s0 = run("snapshot", lo)                                # before wave 2
 lo_from = sh(lo, "rev-parse", "--short", "HEAD")
 commit(lo, "a.txt", "m1.s4 Add a" + T)
 (lo / "out.log").write_text("junk\n")                        # wave 2 leaves a build output behind
-lg = json.dumps({"id": "leftover m1 s4", "workdir": str(lo), "steps": ["m1.s4"], "from": lo_from, "trailers": ["Assisted-by: Claude Code"]})
+lg = json.dumps({"id": "leftover m1 s4", "workdir": str(lo), "steps": ["m1.s4"], "from": lo_from})
 code, s1 = run("snapshot", lo)                                # the fresh snapshot before the fix-up
 (tmp / "s1.json").write_text(json.dumps(s1))
 code, out = run("check", "--snapshot", tmp / "s1.json", "--group", lg)
@@ -165,7 +173,7 @@ hp.write_text("plan\nm1.s1 (done)\n")
 hh.write_text("handoff\nwave 1 done\n")
 sh(hold, "add", "specs")
 sh(hold, "commit", "-q", "-m", "update plan-y and its handoff after wave 1" + T)   # the parent's bookkeeping, then a second check
-wg = json.dumps({"id": "work m1 s1", "workdir": str(work), "steps": ["m1.s1"], "from": wfrom, "trailers": ["Assisted-by: Claude Code"]})
+wg = json.dumps({"id": "work m1 s1", "workdir": str(work), "steps": ["m1.s1"], "from": wfrom})
 code, out = run("check", "--snapshot", tmp / "s4.json", "--plan", hp, "--group", wg)
 cases.append(("the parent's bookkeeping commit in the plan's repo with no group passes", code == 0 and not out["others"]
               and list(out["bookkeeping"].values()) == [[sh(hold, "rev-parse", "--short=7", "HEAD")]]))

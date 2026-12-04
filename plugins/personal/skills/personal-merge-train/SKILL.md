@@ -2,23 +2,14 @@
 name: personal-merge-train
 description: >-
   Run a set of fixes unattended as a merge train: decide each item by the
-  standards (fix, decide and record, ask the Owner, defer, decline), group
-  them into PRs, cut each from the default branch and stack a car on an
-  earlier one only where it needs that car's code (a train can hold
-  several stacks, each grouped by name on the digest), build each
-  in a fresh worker on its tier's model, drive every PR to merge-ready with
-  personal-ship-pr, and keep a digest page with the merge order and a
-  ledger of the decisions made for the Owner, each with a checkbox. When
-  the Owner merges a PR, the next one is brought up to date with the
-  default branch by a merge commit (scripts/restack.py for a stacked car,
-  a plain merge for one cut from the default branch) so it merges
-  cleanly. Asks the Owner only
-  once, up front, for the calls that are theirs, besides any confirmation
-  the repo's own rules want at the moment of an action. Sources: a
-  personal-codebase-review register and tracking issue, a walk's outcomes,
-  a plan's PR list, a list of issues. Triggers: "fix them unattended",
-  "make everything merge ready", "chain the branches", "keep a digest",
-  "merge train", "decide for me and keep a digest", "run the remediation
+  standards, group them into PRs, drive each to merge-ready with
+  personal-ship-pr, and keep a digest page of the merge order and the
+  decisions made for the Owner. Asks the Owner once, up front, besides any
+  confirmation the repo's own rules want at the moment of an action.
+  Sources: a personal-codebase-review register, a walk's outcomes, a plan's
+  PR list, a list of issues. Triggers: "fix them unattended", "make
+  everything merge ready", "chain the branches", "keep a digest", "merge
+  train", "decide for me and keep a digest", "run the remediation
   unattended".
 ---
 
@@ -361,7 +352,7 @@ means that car), if any:
 
    ```bash
    python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/personal-merge-train/scripts/restack.py" \
-     --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject + trailers>"
+     --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject and body>"
    ```
 
    It writes the merge a rebase onto the squash commit would have produced,

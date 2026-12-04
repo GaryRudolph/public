@@ -64,27 +64,33 @@ def problem(command, depth=0):
     return None
 
 
+def deny_reason(inp):
+    """The permissionDecisionReason for one hook input, or None to let the call through."""
+    if not isinstance(inp, dict) or not REVIEWER.match(str(inp.get("agent_type") or "")):
+        return None
+    command = (inp.get("tool_input") or {}).get("command")
+    if isinstance(command, str):
+        try:
+            with deadline():  # a command too slow to analyse is denied, not left to time the hook out
+                why = problem(command)
+        except Timeout:
+            why = "a command too tangled to analyse in time"
+    else:
+        why = "a Bash call with no command string"
+    return ("personal-plan-orchestrate reviewer: read-only; "
+            f"{why} is not allowed. Review with git diff, git log, git status, reads, and "
+            "tests that write only ignored build output; read their output inline.") if why else None
+
+
 def main():
     try:
         inp = json.load(sys.stdin)
     except ValueError:
         return  # not ours to judge; orchestrate_gate.py guards the launch itself
-    if not isinstance(inp, dict) or not REVIEWER.match(str(inp.get("agent_type") or "")):
-        return
-    command = (inp.get("tool_input") or {}).get("command")
-    if isinstance(command, str):
-        deadline()  # a command too slow to analyse is denied, not left to time the hook out
-        try:
-            why = problem(command)
-        except Timeout:
-            why = "a command too tangled to analyse in time"
-    else:
-        why = "a Bash call with no command string"
-    if why:
+    reason = deny_reason(inp)
+    if reason:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": "personal-plan-orchestrate reviewer: read-only; "
-                                                 f"{why} is not allowed. Review with git diff, git log, git status, reads, and "
-                                                 "tests that write only ignored build output; read their output inline."}}))
+                                                 "permissionDecisionReason": reason}}))
 
 
 if __name__ == "__main__":

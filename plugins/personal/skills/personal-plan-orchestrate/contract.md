@@ -53,9 +53,7 @@ Cursor you write it.
    step that changes no file gets an empty commit (`git commit
    --allow-empty`). The first line is the step ID as the scope lists it,
    a space, and an imperative subject (`m2.s3 Wire the results view`);
-   then a blank line; then, as the last paragraph, exactly these trailer
-   lines: <the harness's trailers>. Never add `Co-authored-by` or
-   `Signed-off-by` lines. Do not
+   then a blank line and an optional body. Do not
    push, create, or switch branches." Plus: "If the spec reads two ways
    with materially different results, or you lack an access the step
    needs, return `needs_info` with one question. Never run a command that

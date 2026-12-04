@@ -4,8 +4,8 @@ description: >-
   Gary Rudolph's personal engineering standards: core working agreements
   (commit and push freely on a task branch, only when asked on main or
   another shared branch; stay on the current branch; pause after each
-  step), plus code style, architecture, testing, documentation, git, AI
-  attribution, versioning, security, secrets, Makefile, and plan-execution
+  step), plus code style, architecture, testing, documentation, git,
+  versioning, security, secrets, Makefile, and plan-execution
   standards, with Python, Swift, Kotlin, Go, and GCP/Firebase specifics.
   Use whenever writing, reviewing, refactoring, planning, or documenting
   code, specs, commits, or PRs, whenever another personal-* skill
@@ -52,7 +52,7 @@ this skill's directory instead; the files are identical.
 | Opening a PR and working its reviews to merge-ready | `standards/review.md` "Agent reviews on a PR", and the `personal-ship-pr` skill to run the loop |
 | Reviewing `main`: full, incremental and estate reviews, the `specs/reviews/` log, review gates | `standards/codebase-review.md`, and the `personal-codebase-review` skill to run one |
 | Going through a review's decisions and findings with the Owner, one at a time | the `personal-review-walk` skill |
-| Branches, commits, PRs, AI attribution | `standards/git.md`, and the `personal-repo-baseline` skill for a repo's `.claude/settings.json` attribution and GitHub merge settings |
+| Branches, commits, PRs | `standards/git.md`, and the `personal-repo-baseline` skill for a repo's GitHub merge settings |
 | Versions, releases | `standards/versioning.md`, and the `personal-release` skill for cutting releases and hotfixes |
 | Auth, authorization, cookies, crypto, erasure, input validation, CLI account flags | `standards/security.md` |
 | GCP, Firebase, IAP, Terraform access groups, Identity Platform, Cloud KMS, Cloud Logging sinks, organization foundation | `standards/gcp.md` |
