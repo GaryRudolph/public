@@ -1028,7 +1028,7 @@ class Installer:
         (stem, dir, why), where why says where those rules went: each Claude
         config dir's settings.json is org managed settings now, and
         ~/.cursor/cli-config.json, the legacy Cursor CLI (`agent`) target, was
-        removed when Cursor became Grok Build (2026-12-03). Both are
+        removed when Cursor became Grok Build (2026-11-30). Both are
         {"permissions": {"allow": [...], "deny": [...]}} files.
         """
         targets = [

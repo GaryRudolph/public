@@ -169,7 +169,7 @@ The first-class harness targets and the token format each uses:
 | **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
 The legacy `agent` CLI (`.cursor/cli.json`) was a target until
-Cursor became Grok Build (2026-12-03); the scout neither reads nor writes it.
+Cursor became Grok Build (2026-11-30); the scout neither reads nor writes it.
 
 **grok rule.** grok's permission patterns are globs (`Bash(git *)` is `git`
 with any arguments), so a pattern with no glob character names one command,
