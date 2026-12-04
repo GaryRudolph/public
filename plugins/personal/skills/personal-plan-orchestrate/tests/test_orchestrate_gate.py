@@ -47,16 +47,19 @@ def kickoff_prompt(mode):
     return ["In example/repo, read specs/handoffs/plan-x.md. The plan is already tagged.",
             "On branch feature/x (task branch): subagents commit each finished step.",
             f"Run in {mode} mode.",
-            "Run the personal-plan-orchestrate skill from the top and follow its procedure."]
+            "Run the personal-plan-orchestrate skill and resume at its loop.md."]
 
 
 def write_plan(mode="gated | proposed gated (harness=claude-code runner=none) | guard 2x | fixups 2 | confirmed 2026-10-06 session s: gated",
-               save=True, log="", prompt=None, status="0/1 groups done | updated 2026-10-06", cost=None, tokens=""):
-    """Write the plan and its handoff; with save, commit both in one commit and push, as each wave's bookkeeping does."""
+               save=True, log="", prompt=None, status="0/1 groups done | updated 2026-10-06", cost=None, tokens="",
+               complete=False, when=None):
+    """Write the plan and its handoff; with save, commit both in one commit and push, as each wave's bookkeeping does.
+    complete writes a finished plan; when is the commit's time, author and committer, in epoch seconds (default: now)."""
     paste = "".join(f"      {line}\n" for line in prompt) if prompt else ""
-    plan.write_text(f"```\n--- KICKOFF: begin orchestration at [deep] ---\n  Status: {status}\n"
+    marker = "plan complete" if complete else "begin orchestration at [deep]"
+    plan.write_text(f"```\n--- KICKOFF: {marker} ---\n  Status: {status}\n"
                     f"  mode: {mode}\n" + (f"\n    Prompt to paste into the next chat:\n{paste}\n---\n" if prompt else "")
-                    + "```\n" + (cost or COST) + "## m1 - A\n--- WAVE 1 [exec] ---\n#### s1 - [exec] One\n"
+                    + "```\n" + (cost or COST) + "## m1 - A\n--- WAVE 1 [exec] ---\n#### s1 - [exec] One" + (" (done)" if complete else "") + "\n"
                     + (f"\n## Review log\n\n{log}" if log else "")
                     + (f"\n## Token log\n\n{tokens}" if tokens else ""))
     resume = " / ".join(prompt) if prompt else "none yet"
@@ -64,7 +67,13 @@ def write_plan(mode="gated | proposed gated (harness=claude-code runner=none) | 
     if save:
         git("add", str(plan), str(handoff))
         if git("status", "--porcelain"):
-            git("commit", "-q", "-m", "update plan-x and its handoff")
+            if when is not None:
+                os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = f"@{int(when)} +0000"
+            try:
+                git("commit", "-q", "-m", "update plan-x and its handoff")
+            finally:
+                os.environ.pop("GIT_AUTHOR_DATE", None)
+                os.environ.pop("GIT_COMMITTER_DATE", None)
         git("push", "-q", "-u", "origin", "feature/x")
     return state(plan.read_text())
 
@@ -810,6 +819,117 @@ def a_prompt_confirmation_needs_the_prompts_own_mode_line():
     assert st["errors"] == [] and hook(seg(args(state=st, groups=TASK)), [human("go")]) is None  # gated needs no proof
     write_plan()
 
+
+
+# ---- loop.md "Resume": a fresh session answers the stop an earlier session saved ----
+
+NOW = __import__("time").time()
+
+
+def fresh(first, *rest, at=NOW + 60):
+    """A fresh session's transcript: its first record stamped at `at`, the session's start."""
+    stamp = __import__("datetime").datetime.fromtimestamp(at, __import__("datetime").timezone.utc).isoformat()
+    return [{**first, "timestamp": stamp}, *rest]
+
+
+@case
+def a_resume_at_a_gate_records_the_paste_then_takes_the_answer():
+    blocked = "BLOCKED at gate 2 | 0/1 groups done | updated 2026-10-07"
+    asked = said("BLOCKED at gate 2: wave 1 [exec] runs after the design wave. Continue?")
+    go = args(approved=[{"gate": "gate-2", "wave": 1}], approval="continue wave 1", groups=TASK)
+    # Unattended: the mode line still names the session that stopped, so the paste must be recorded here first.
+    old = write_plan(PROMPTED.replace("session s by", "session old-1 by"), prompt=kickoff_prompt("unattended"), status=blocked, when=NOW)
+    assert "not this one" in hook(seg({**go, "state": old}), fresh(paste(), asked, human("continue wave 1")), runner=True)
+    here = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status=blocked, when=NOW + 120)
+    assert "gate-2" in here["stops"]
+    assert hook(seg({**go, "state": here}), fresh(paste(), asked, human("continue wave 1")), runner=True) is None
+    assert "not the human's last message" in hook(seg({**go, "state": here}), fresh(paste()), runner=True)  # the paste's own turn
+    # Gated carries over from the session that stopped: gated relaxes nothing.
+    gated = write_plan(GATED.replace("session s: gated", "session old-1: gated"), prompt=kickoff_prompt("gated"), status=blocked)
+    assert hook(seg({**go, "state": gated}), fresh(paste("gated"), asked, human("continue wave 1"))) is None
+    write_plan()
+
+
+@case
+def a_resume_at_needs_info_takes_the_answer_typed_here():
+    blocked = "BLOCKED at gate 1 | 0/1 groups done | updated 2026-10-07"
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status=blocked)
+    asked = said("Wave 1 (repo m1 s1) asks: which port does the test server use?")
+    q = {"question": "which port does the test server use?", "answer": "use 8080"}
+    ok = args(state=st, approved=[{"gate": "gate-1", "wave": 1}], approval="use 8080", groups=[{**TASK[0], "answer": q}])
+    assert hook(seg(ok), fresh(paste(), asked, human("use 8080")), runner=True) is None
+    text = paste()["message"]["content"]
+    pasted = args(state=st, approved=[{"gate": "gate-1", "wave": 1}], approval=text,
+                  groups=[{**TASK[0], "answer": {**q, "answer": text}}])
+    assert "a paste answers no gate" in hook(seg(pasted), fresh(paste()), runner=True)
+    write_plan()
+
+
+@case
+def a_resume_at_the_guard_checks_a_raise_against_the_plan_before_the_session():
+    blocked = "BLOCKED at gate guard | 0/1 groups done | updated 2026-10-07"
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status=blocked, when=NOW)
+    raised = write_plan(PROMPTED.replace("guard 2x", "guard 3x"), prompt=kickoff_prompt("unattended"),
+                        status="0/1 groups done | updated 2026-10-08", when=NOW + 120)
+    t = fresh(paste(), said("BLOCKED at gate guard: projected past the $50 limit. Raise the guard?"), human("raise it to 3x"))
+    assert "cost guard rose" in hook(seg(args(state=raised, groups=TASK)), t, runner=True)
+    ok = args(state=raised, groups=TASK, approved=[{"gate": "gate-guard", "wave": 1}], approval="raise it to 3x")
+    assert hook(seg(ok), t, runner=True) is None
+    # A raise the earlier session made and committed is that session's: this one doesn't re-check it.
+    assert hook(seg(args(state=raised, groups=TASK)), fresh(paste(), at=NOW + 600), runner=True) is None
+    # The fix-up cap follows the same baseline.
+    capped = write_plan(PROMPTED.replace("fixups 2", "fixups 3"), prompt=kickoff_prompt("unattended"), when=NOW + 700)
+    assert "fix-up cap rose" in hook(seg(args(state=capped, groups=TASK)), fresh(paste(), at=NOW + 650), runner=True)
+    # An amend after the session began keeps the old author time; the committer time says it is this session's.
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status="BLOCKED at gate guard | 0/1 groups done", when=NOW + 800)
+    plan.write_text(plan.read_text().replace("guard 2x", "guard 4x"))
+    handoff.write_text(handoff.read_text().replace("guard 2x", "guard 4x"))
+    git("add", str(plan), str(handoff))
+    os.environ["GIT_COMMITTER_DATE"] = f"@{int(NOW + 900)} +0000"
+    try:
+        git("commit", "-q", "--amend", "--no-edit")
+    finally:
+        os.environ.pop("GIT_COMMITTER_DATE", None)
+    git("push", "-q", "-f", "origin", "feature/x")
+    amended = state(plan.read_text())
+    assert "cost guard rose" in hook(seg(args(state=amended, groups=TASK)), fresh(paste(), at=NOW + 850), runner=True)
+    # Git keeps whole seconds: a commit in the session's first second counts as the session's own.
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status="BLOCKED at gate guard | 0/1 groups done", when=NOW + 950)
+    same = write_plan(PROMPTED.replace("guard 2x", "guard 5x"), prompt=kickoff_prompt("unattended"),
+                      status="0/1 groups done | updated 2026-10-09", when=int(NOW) + 1000)
+    assert "cost guard rose" in hook(seg(args(state=same, groups=TASK)), fresh(paste(), at=int(NOW) + 1000.5), runner=True)
+    write_plan()
+
+
+@case
+def a_resume_at_gate_1_takes_a_waiver_only_from_a_human_message_here():
+    concerns = "review wave-1 (repo m1 s1) 1111111..2222222: CONCERNS - the test is flaky - 2026-10-06\n"
+    waived = concerns + "review wave-1 (repo m1 s1) 1111111..2222222: WAIVED - ship it as is - 2026-10-07\n"
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=concerns, status="BLOCKED at gate 1 | 0/1 groups done", when=NOW)
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=waived, status="0/1 groups done | updated 2026-10-07", when=NOW + 120)
+    asked = said("BLOCKED at gate 1: wave 1 drew CONCERNS twice. Fix it again, or waive?")
+    assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("hmm")), runner=True)
+    assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("ship it as is")), runner=True) is None
+    # A waiver an earlier session recorded is not re-checked here.
+    assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 600), runner=True) is None
+    # The same words waived again after another CONCERNS is a new line: it needs a human message here too.
+    again = waived + concerns + "review wave-1 (repo m1 s1) 1111111..2222222: WAIVED - ship it as is - 2026-10-08\n"
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=again, status="0/1 groups done | updated 2026-10-08", when=NOW + 700)
+    assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 650), runner=True)
+    assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("ship it as is"), at=NOW + 650), runner=True) is None
+    # Moving the approved waiver below a later CONCERNS line, same words, is a new waiver too.
+    moved = concerns + concerns + "review wave-1 (repo m1 s1) 1111111..2222222: WAIVED - ship it as is - 2026-10-07\n"
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=moved, status="0/1 groups done | updated 2026-10-09", when=NOW + 760)
+    assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 750), runner=True)
+    write_plan()
+
+
+@case
+def a_resume_at_completion_has_nothing_to_stop_or_dispatch():
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status="1/1 groups done | completed 2026-10-09", complete=True)
+    assert st["errors"] == [] and st["next"] is None and st["stops"] == [], st
+    assert hook(seg(args(state=st, groups=TASK)), fresh(paste()), runner=True) is None  # plan-segment.js then ends: nothing to run
+    write_plan()
 
 @case
 def a_repo_whose_default_branch_is_unknown_is_denied():

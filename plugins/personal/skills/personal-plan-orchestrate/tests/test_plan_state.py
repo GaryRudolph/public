@@ -505,7 +505,7 @@ def a_waived_line_ends_the_streak_and_is_listed():
     for mode in (GATED, UNATTENDED):
         s = state(plan(marked(5), log=CHECK1 + again(1) + waive, mode=mode))
         assert s["next"]["kind"] == "wave" and s["next"]["wave"] == 3 and s["concerns"] == [], s["next"]
-        assert s["waivers"] == [{"wave": 2, "group": "repo-b m1 s4", "words": "waive it - the newline doesn't matter"}]
+        assert s["waivers"] == [{"wave": 2, "group": "repo-b m1 s4", "words": "waive it - the newline doesn't matter", "at": 2}], s["waivers"]
     assert state(plan(marked(5), log=C1))["waivers"] == []
 
 
@@ -527,7 +527,7 @@ def prompted(mode_line, prompt_mode):
     lines = ["In example/repo, read specs/handoffs/plan-x.md. The plan is already tagged.",
              "On branch feature/x (task branch): subagents commit each finished step."]
     lines += [f"Run in {prompt_mode} mode."] if prompt_mode else []
-    lines += ["Run the personal-plan-orchestrate skill from the top."]
+    lines += ["Run the personal-plan-orchestrate skill and resume at its loop.md."]
     return mode_line + "\n\n  Prompt to paste into the next chat:\n" + "".join(f"    {x}\n" for x in lines) + "\n---"
 
 
@@ -589,6 +589,30 @@ def a_kickoff_prompt_must_name_the_plans_repo_and_path():
     s = state(plan(marked(0), mode=loose))  # decision 11: a plan in no git repo keeps its absolute path
     assert s["errors"] == [] and s["prompt_plan"] == {"repo": None, "path": "/Users/gary/work/.scratch/plan-x.md"}, s["errors"]
 
+
+
+# ---- loop.md "Resume": a fresh session answers the stop the last one saved ----
+
+@test
+def a_resume_re_records_the_mode_and_keeps_every_kind_of_stop():
+    # The fresh session records "by Kickoff prompt" for itself before it re-posts the question: the edit clears nothing.
+    concerns = "review wave-1 (repo m1 s1-s3) 1111111..2222222: CONCERNS - check_wave.py: missing trailer; review PASS - 2026-10-06\n"
+    for gate, log in (("2", ""), ("1", ""), ("1", concerns), ("guard", ""), ("7", "")):
+        status = f"0/8 groups done | BLOCKED at gate {gate} | updated 2026-10-06"
+        before = state(plan(marked(0), status=status, log=log, mode=prompted(UNATTENDED, "unattended")))
+        after = state(plan(marked(0), status=status, log=log, mode=prompted(BY_PROMPT, "unattended")))
+        assert after["errors"] == [] and after["mode"]["session"] == "b2", after["errors"]
+        assert f"gate-{gate}" in before["stops"] and after["stops"] == before["stops"], (gate, before["stops"], after["stops"])
+        assert after["next"] == before["next"], gate
+
+
+@test
+def a_resume_at_completion_finds_nothing_to_dispatch():
+    text = plan(marked(8), status="8/8 groups done | completed 2026-10-09", mode=prompted(BY_PROMPT, "unattended")) \
+        .replace("--- KICKOFF: begin orchestration at [deep] ---", "--- KICKOFF: plan complete ---")
+    s = state(text)
+    assert s["errors"] == [] and s["next"] is None and s["stops"] == [] and s["checkpoints"] == [], s
+    assert kickoff_prompt(text) is not None  # the prompt still parses, so a paste is recognized and answers nothing
 
 # ---- m2.s2: the guard on split waves, the fix-up marker grammar ----
 
