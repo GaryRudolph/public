@@ -26,6 +26,11 @@ or when --timeout passes first (exit 3, "timed_out": true):
 Lists (check runs, statuses, reviews, review comments, the PR's files) are
 read across every page.
 
+`review_requests` lists the PR timeline's `ready_for_review`,
+`review_requested` and `review_request_removed` events in order, with a
+user's login or a team's slug: Copilot leaves `requested_reviewers` once it
+starts work, minutes before its review posts, so step 4 reads this too.
+
 The snapshot also carries what personal-ship-pr step 5 checks by hand:
 `draft`, `mergeable` and `mergeable_state`, and `branch_files`: the paths
 the PR adds or changes (its files, via `pulls/N/files`, skipping removed
@@ -145,6 +150,7 @@ def snapshot(repo, number):
     reviews = api_list(f"repos/{repo}/pulls/{number}/reviews?per_page={PER_PAGE}")
     comments = api_list(f"repos/{repo}/pulls/{number}/comments?per_page={PER_PAGE}")
     files = api_list(f"repos/{repo}/pulls/{number}/files?per_page={PER_PAGE}")
+    timeline = api_list(f"repos/{repo}/issues/{number}/timeline?per_page={PER_PAGE}")
 
     checks = [{"name": c["name"], "kind": "check_run",
                "state": c["conclusion"] if c["status"] == "completed" else "pending"} for c in runs]
@@ -169,6 +175,11 @@ def snapshot(repo, number):
         "mergeable": pr.get("mergeable"), "mergeable_state": pr.get("mergeable_state"),
         "head_sha": head, "head_ref": pr["head"]["ref"], "base_ref": pr["base"]["ref"],
         "requested_reviewers": [u["login"] for u in pr.get("requested_reviewers", [])],
+        "review_requests": [{"event": e["event"], "at": e.get("created_at"),
+                             "reviewer": (e.get("requested_reviewer") or {}).get("login")
+                             or (e.get("requested_team") or {}).get("slug")}
+                            for e in timeline
+                            if e.get("event") in ("ready_for_review", "review_requested", "review_request_removed")],
         "checks": {"total": len(checks), "pending": pending, "failed": failed, "all": checks},
         "reviews": [{"id": r["id"], "author": r["user"]["login"], "state": r["state"],
                      "commit_id": r.get("commit_id"), "on_head": r.get("commit_id") == head,

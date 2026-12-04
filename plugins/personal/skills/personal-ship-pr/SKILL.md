@@ -131,8 +131,11 @@ repo asks for.
 
 1. About two minutes after the ready or a push (`pr_state.py --pr <n>
    --wait-until change --timeout 120`; on the web, one `send_later`),
-   read the PR (`pr_state.py`, or `pull_request_read`): its `requested_reviewers` and
-   the reviews on the head. A reviewer there, whether a ruleset added it
+   read the PR (`pr_state.py`, or `pull_request_read`): its
+   `requested_reviewers`, the reviews on the head, and `pr_state.py`'s
+   `review_requests` since the last `ready_for_review` or push (the PR's
+   timeline): Copilot leaves `requested_reviewers` once it starts work,
+   minutes before its review posts. A reviewer in any of them, whether a ruleset added it
    (Copilot, Claude Code Review) or the Owner did by hand, is a requested
    review: wait for it on the head commit. When none is there, this step
    has nothing to do: go to step 5. A review whose findings are only in
@@ -533,7 +536,7 @@ title alone.
 | ❓ | ❓ **Question:** \<the question\> | An exit that needs the Owner's answer: a contract, design or security call, a conflict that picks a behavior, findings past the round cap |
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
-| ✅ | ✅ **Merge-ready:** fast lane; CI and review request cancelled, merge or bypass | Step 5 in the fast lane, parked |
+| ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot request cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
 | 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed and the "Archive check" failed: child sessions (`2 child sessions open: <titles>`), a card not started, a step left for the Owner |
 

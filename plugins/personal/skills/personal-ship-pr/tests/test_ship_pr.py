@@ -102,6 +102,11 @@ class Fake:
                                            "base": {"ref": "main"}, "requested_reviewers": [{"login": "Copilot"}]})
         self.checks(pending=True)
         self.put(f"repos/{REPO}/pulls/7/files?per_page=100", [{"filename": "README.md", "status": "modified"}])
+        self.put(f"repos/{REPO}/issues/7/timeline?per_page=100", [
+            {"event": "ready_for_review", "created_at": "t1"},
+            {"event": "review_requested", "created_at": "t2", "requested_reviewer": {"login": "Copilot"}},
+            {"event": "commented", "created_at": "t3"},
+            {"event": "review_requested", "created_at": "t4", "requested_team": {"slug": "core"}}])
         self.put(f"repos/{REPO}/commits/{HEAD}/status?per_page=100", {"statuses": [{"context": "lint", "state": "success"}]})
         self.put(f"repos/{REPO}/pulls/7/reviews?per_page=100", [
             {"id": 1, "user": {"login": "copilot-pull-request-reviewer[bot]"}, "state": "COMMENTED",
@@ -148,6 +153,11 @@ threads = {t["id"]: t for t in (s or {}).get("threads", [])}
 check("reply folds into its thread", threads.get(10, {}).get("replies") == 1 and threads[10]["last_author"] == "gary",
       threads)
 check("new thread on head", threads.get(12, {}).get("on_head") is True, threads)
+check("review requests from the timeline, in order, users and teams",
+      s and s["review_requests"] == [{"event": "ready_for_review", "at": "t1", "reviewer": None},
+                                     {"event": "review_requested", "at": "t2", "reviewer": "Copilot"},
+                                     {"event": "review_requested", "at": "t4", "reviewer": "core"}],
+      s and s.get("review_requests"))
 check("no verdict fields", s and not {"verdict", "ready", "ok"} & set(s), s and list(s))
 
 print("pr_state.py: merge-ready facts")
