@@ -20,6 +20,9 @@ Inputs the parent supplies (judgment):
         reviewer's, never read from the run record. `disclosed` is a worker's own
         report of a rule it broke or tried to break.
   --passed TEXT        checkpoints passed unattended ("gate 4, gate 2"), logged on each line
+  --escalated TEXT     a call a Sonnet parent handed to its Opus subagent this unit ("second CONCERNS
+                       on repo m1 s4: fix-up with a steer"); repeatable, logged once, on the unit's
+                       first line, so plan_state.py's `escalations` counts it once
   --decision TEXT / --env TEXT   carry-forward lines for the handoff (repeatable)
   --creates LINE       a new file the reviewer passed, for the Shape section's Creates list
   --token-line LINE    a token line the tally can't produce (Cursor); repeatable
@@ -186,7 +189,7 @@ def set_status(lines, status):
     raise Refused("the plan has no Kickoff Status line to update")
 
 
-def review_line(label, g, to, rv, problems, passed, today):
+def review_line(label, g, to, rv, problems, passed, today, escalated=()):
     """The documented Review log line: a failed check or a disclosed breach is a CONCERNS line that quotes it."""
     parts = ([f"worker disclosed: {one_line(rv['disclosed'])}"] if rv.get("disclosed") else []) + \
             ([f"check_wave.py: {one_line('; '.join(problems))}"] if problems else [])
@@ -195,6 +198,7 @@ def review_line(label, g, to, rv, problems, passed, today):
         tail = f"review {verdict}" + (f": {note}" if verdict == "CONCERNS" or rv.get("disclosed") else "")
         verdict, note = "CONCERNS", "; ".join(parts) + "; " + tail
     note += f"; passed unattended: {passed}" if passed else ""
+    note += "".join(f"; escalated: {one_line(e).replace(';', ',')}" for e in escalated)
     return f"review wave-{label} ({g['id']}) {g['from']}..{to}: {verdict} - {note} - {today}"
 
 
@@ -207,7 +211,8 @@ def handoff_block(after, new_text, label, tier, ids, today, repos):
     actual, total, steps = parsed[2]["actual"], parsed[2]["total"], parsed[4]
     wd, wt = ps.wave_progress(steps)
     m = after["mode"]
-    mode = f"{m['value']}" + (f" (confirmed {m['date']} session {m['session']})" if m and m["date"] else "") if m else "none recorded"
+    mode = f"{m['value']}" + (f" (confirmed {m['date']} session {m['session']})" if m and m["date"] else "") + \
+        f", parent {after['parent']}" if m else "none recorded"
     spend = f"~${actual:.2f}" + (f" of ~${total:g} expected" if total else "") + (
         f", guard limit ~${after['cost']['limit']:g}" if after["cost"] and after["cost"]["limit"] else "")
     nxt = ps.unit_summary(after, steps)
@@ -361,7 +366,8 @@ def work(a):
         c = checked.get(gid)
         if not c or not c.get("to"):
             raise Refused(f"check_wave.py returned no range for {gid!r}", check=chk)
-        new_lines[gid] = review_line(label, by_id[gid], c["to"], rv, c["problems"], a.passed, today)
+        new_lines[gid] = review_line(label, by_id[gid], c["to"], rv, c["problems"], a.passed, today,
+                                     () if new_lines else a.escalated)  # once per unit, on its first line
 
     if a.session_dir and not Path(a.session_dir).is_dir():
         raise Refused(f"--session-dir {a.session_dir} is not a directory, so the tally would find no usage; "
@@ -484,6 +490,7 @@ def main():
     ap.add_argument("--table")
     ap.add_argument("--token-line", action="append", default=[])
     ap.add_argument("--passed")
+    ap.add_argument("--escalated", action="append", default=[])
     ap.add_argument("--decision", action="append", default=[])
     ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--creates", action="append", default=[])

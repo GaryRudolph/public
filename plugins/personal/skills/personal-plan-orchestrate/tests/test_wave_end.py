@@ -186,6 +186,13 @@ cases.append(("a disclosed breach is a CONCERNS line that starts worker disclose
               "CONCERNS - worker disclosed: ran git push, blocked; review PASS: fine; passed unattended: gate 4 - 2026-12-03" in line
               and any("worker disclosed" in x for x in out["attention"]) and "| passed unattended: gate 4" in w.plan.read_text()))
 
+w = good("escalated")
+code, out = wave_end(w, [PASS], extra=["--passed", "gate 4", "--escalated", "step-up to [exec]; Opus agreed", "--escalated", "gate 2 question drafted"])
+line = out["groups"][0]["line"]
+cases.append(("--escalated is logged after the checkpoints, once per call, and plan_state reads it back",
+              line.endswith("; passed unattended: gate 4; escalated: step-up to [exec], Opus agreed; escalated: gate 2 question drafted - 2026-12-03")
+              and [e["reason"] for e in out["next"]["state"]["escalations"]] == ["step-up to [exec], Opus agreed", "gate 2 question drafted"]))
+
 # 5. A group with no review keeps its steps open and gets no line (two repos, one group reviewed).
 w = world("multi", others=["other"])
 step(w.work, "m1.s1", "One", "one.txt")
@@ -205,6 +212,16 @@ a2 = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
 b2 = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD~1"), }
 code, out = wave_end(w, [{**PASS, "id": "work m1 s1"}], groups=[a2, b2])
 cases.append(("an unreviewed group's moved HEAD is marked UNREVIEWED on Status", f"| UNREVIEWED {sh(w.extra['other'], 'rev-parse', '--short', 'HEAD')}\n" in w.plan.read_text()))
+
+# 5c. Two reviewed groups: an escalation lands once, on the unit's first line.
+w = world("multi3", others=["other"])
+step(w.work, "m1.s1", "One", "one.txt")
+step(w.extra["other"], "m1.s2", "Two", "two.txt")
+a3 = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
+b3 = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD~1"), }
+code, out = wave_end(w, [{**PASS, "id": "work m1 s1"}, {**PASS, "id": "other m1 s2"}], groups=[a3, b3], extra=["--escalated", "step-up to [deep]"])
+cases.append(("an escalation in a two-group unit is logged and counted once", code == 0 and w.plan.read_text().count("; escalated: step-up to [deep]") == 1
+              and len(out["next"]["state"]["escalations"]) == 1))
 
 # 6. Refusals write nothing: scope breach, workstation uncommitted paths, unknown group, no review, unparsable edit.
 w = world("scope", others=["idle"])

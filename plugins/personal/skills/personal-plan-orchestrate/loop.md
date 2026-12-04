@@ -58,7 +58,15 @@ Then, in this order:
    plan is gone from the branch because its PR removed it before going
    ready. Dispatch nothing: name the PR (find it by the branch) and the
    session watching it, if `list_sessions` shows one, and stop.
-2. **The prompt has a mode line, the plan's mode line is confirmed, and its
+2. **The parent's model**, here and in a session not started from a paste
+   (below). Compare this session's model (on a runner, `get_session` with
+   no id; elsewhere, your system prompt) with the mode line's `parent`
+   (`plan_state.py next`'s `action.parent`). On another model, dispatch
+   nothing and reply as plan-execution.md "Handing work to another
+   session" says for a wrong model with the right repo: switch in place
+   with `/model <alias>` and `/effort high`, then go. A planning session
+   on Opus that pasted the prompt for a Sonnet parent is the usual case.
+3. **The prompt has a mode line, the plan's mode line is confirmed, and its
    `harness=` and `runner=` tokens equal yours:** replace the mode line's
    ` | confirmed ...` part with ` | confirmed <today> session <S> by Kickoff
    prompt: Run in <mode> mode.`, refresh the handoff, commit and push both
@@ -73,7 +81,7 @@ Then, in this order:
      ("After an answer").
    - **Otherwise:** print the kickoff summary with the spend so far, and
      dispatch without asking.
-3. **Otherwise ask the kickoff question again** (`kickoff.md`) with a fresh
+4. **Otherwise ask the kickoff question again** (`kickoff.md`) with a fresh
    proposal: the environment differs (another runner token, or another
    harness, which also recomputes the Cost table and refreshes the counting
    header for that harness), no mode was confirmed yet (a prompt copied
@@ -184,6 +192,14 @@ nothing: it writes what you pass and hands back the rest as facts.
      elsewhere its summary). It makes the line CONCERNS whatever the review
      said and starts the note `worker disclosed:`.
    - `--passed "<gates>"`, the checkpoints this unit passed unattended.
+   - `--escalated "<reason>"`, once per call a Sonnet parent handed to its
+     Opus subagent for this unit (`SKILL.md` "The parent"): `action.escalate`
+     from `plan_state.py next`, and any re-plan, step-up or unclear
+     `needs_info` the unit raised. It lands once, on the unit's first line.
+     When no group of the unit was reviewed (a lone `needs_info`, a
+     failure), `wave_end.py` has no line to put it on and isn't run: add it
+     as a bullet under the handoff's **Escalations** heading in the save
+     before the question instead.
    - `--decision` for a decision a passed group made that changes a later
      step's text (quoted from its Review log line or the worker's `decided`),
      `--env` for each `env:` line in a worker's surprises, and `--creates` for
@@ -284,8 +300,9 @@ that pays only its ~100k start:
    a re-plan) is asked as it stands, verbatim, for the Owner's own answer,
    which the launch then carries as the group's `answer`.
 2. Under the question, one line, `Answer here, or paste this into a new
-   session (/model opus, /effort high) and answer there: cheaper after a
-   long gap. Not both.`, then the plan's Kickoff prompt on its own
+   session (/model <parent alias>, /effort high) and answer there: cheaper
+   after a long gap. Not both.`, with `sonnet` or `opus` from the mode
+   line's `parent`, then the plan's Kickoff prompt on its own
    (plan-execution.md "Printing a prompt in chat").
 3. End the turn. Don't start the fresh session yourself: it would pay its
    start now and again when the cache lapses before the answer.
@@ -314,7 +331,32 @@ first thing in the turn its completion starts; the run finishes as
 launched, and from then on the new mode applies. Nothing moves: the plan
 and handoff stay in `specs/handoffs/` in both modes.
 
+## Parent switch
+
+A short human message (10 words or fewer) that names `parent opus` or
+`parent sonnet` sets the mode line's `parent` field (before `confirmed`):
+no gate is answered and the mode stays. In the same edit, rewrite the
+Kickoff block's `Next model` rows to the new parent's (the standard's
+"Kickoff template"), so a session started from the plan picks the right
+model. Before any wave has run, also recompute the Cost table's
+orchestrator row and Total at the new parent's rates, as the kickoff
+does; after that the expected values stay as they are (the standard's
+"Cost table", Idempotence), and the guard follows the Token log's
+actuals, which already price each line at its own model. Write it, refresh
+the handoff, commit and push, and say the switch takes hold when the
+session runs that model: here after the Owner types `/model <alias>` and
+`/effort high`, or in the next session started from the Kickoff prompt.
+If a run is in flight, reply with one line and record it first thing in
+the turn its completion starts. A paste switches nothing.
+
 ## Questions, and saving before them
+
+Before drafting any of the questions below, a Sonnet parent escalates the
+call (`SKILL.md` "The parent"): the Opus subagent drafts the question and
+its recommended option, and the stop happens as the mode says. A call is
+escalated once: in the turn the Owner's answer starts or joins ("After an
+answer"), `action.escalate` still lists the streak it answered, and the
+launch goes ahead on the answer without escalating it again.
 
 Unattended, the parent asks only for what is the Owner's:
 - an ambiguous spec (a worker's `needs_info`, or a choice the plan leaves

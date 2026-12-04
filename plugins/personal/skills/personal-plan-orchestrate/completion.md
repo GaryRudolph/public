@@ -19,7 +19,11 @@ When `plan_state.py` has no `next` and the last review passed:
    (cost-state, session <id>): ~$<costUSD>, covering <rows>.`, and leave
    the lines and the actual columns as they are.
 3. Append the Completion summary (plan-execution.md "Final completion"), with every
-   checkpoint, retry and fix-up under **Deviations from plan**.
+   checkpoint, retry and fix-up under **Deviations from plan**, and its
+   `Parent:` line: the parent's model, the escalations (`plan_state.py`'s
+   `escalations`, plus the bullets under the handoff's **Escalations**
+   heading: a count and each reason), the fix-ups (count and labels), and the spend against expected
+   with the `escalations` row's share.
 4. Write the final handoff, with the parent's last stretch in the Token
    log (`loop.md` "Token tally"); commit; push.
 5. Print the completed Cost table and the Completion summary, then run
@@ -40,7 +44,9 @@ When `plan_state.py` has no `next` and the last review passed:
    then run `personal-ship-pr` on it from step 2: `/code-review` at the
    PR's tier, CI, removing the plan and the handoff (or promoting what's
    durable to `specs/`) before marking it ready, Copilot's rounds, and
-   merge-ready for the Owner. Carry any `Then start:` block over verbatim.
+   merge-ready for the Owner. Carry any `Then start:` block over verbatim,
+   and the header's `Digest:` line with `Digest row: c-<n>` in the body,
+   never its `Queue:` line (`personal-ship-pr` "Waiting" says why).
    Once the call succeeds, let go of the PR here (cancel any check-in,
    `unsubscribe_pr_activity`), report the new session's id, retitle 📌
    with it as the open child, and end. If the call fails, or the harness

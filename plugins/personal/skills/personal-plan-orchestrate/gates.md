@@ -31,6 +31,12 @@ only decides which ones stop. Gate names are `gate-<N>` in its output and
 | guard | Projected spend passes the guard | Stops | Stops |
 | any | Status reads `BLOCKED at gate N` | Stops | Stops |
 
+The parent's model doesn't change the table. A Sonnet parent hands gate
+0, a step-up (gate 6), a re-plan, a second CONCERNS on a group and an
+unclear `needs_info` to its Opus subagent before it acts or asks
+(`SKILL.md` "The parent"); the subagent can make a stop sooner, never
+skip one.
+
 The rest of the gate rules (no canary on a one-group unit, how
 checkpoints are logged, automatic retries, fix-ups and their numbering,
 the cost guard, scope breaches and waivers) follow.

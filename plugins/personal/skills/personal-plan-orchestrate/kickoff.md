@@ -106,7 +106,8 @@ branches"), and the git email in each (core.md "Verify git email").
    standard's §"Execution recommendation"). A `Chosen:` line naming
    orchestrate skips this. A recommendation of it skips the question too:
    the Owner invoking orchestrate is the pick, so append `Chosen:
-   personal-plan-orchestrate, Opus high parent (<date>)` and go on.
+   personal-plan-orchestrate, Sonnet high parent (<date>)` (`Opus high
+   parent` when the Owner named one) and go on.
    Otherwise ask whether to orchestrate
    it at all before going on, as a choice dialog where the harness has
    one, else in text: name the waves, step count and tiers and the rule
@@ -149,26 +150,32 @@ branches"), and the git email in each (core.md "Verify git email").
    gitignored).
 4. **Write the Kickoff block** at the top of the plan (the standard's
    active variant; replace an existing one, never add a second). Its model
-   row is always the `[deep]` Opus row. Its `Status:` line starts
+   row is the parent's: Sonnet high, or Opus high under `parent opus`
+   (`SKILL.md` "The parent"). Its `Status:` line starts
    `0/N groups done | last review: — | current: <first group> [<tier>] |
    updated <today>`. Add `review: every-wave (log-only)`. Then the mode
    line, right under `Status:`:
 
-       mode: pending | proposed <gated|unattended> (harness=<h> runner=<r>; <short note>) | guard 3x min $50 | fixups 2
+       mode: pending | proposed <gated|unattended> (harness=<h> runner=<r>; <short note>) | guard 3x min $50 | fixups 2 | parent sonnet
 
    and set Status to `BLOCKED at gate mode | updated <today>`. The prompt
-   gets no mode line yet (see "The Kickoff prompt").
+   gets no mode line yet (see "The Kickoff prompt"). Write `parent opus`
+   instead when the invoking message asked for an Opus parent, and on Grok
+   Build desktop (`SKILL.md` "The parent").
 5. **Write the Cost table** below the Kickoff block (standard §"Cost
    table"), labeled for the harness. Each wave row includes its review
    subagent: about 0.6× a medium step at Opus high, about 2× that at Opus xhigh
    after an `[xdeep]` wave. The `orchestrator` row counts the parent: the
    kickoff, each wave's checks and bookkeeping (about $0.1 a wave for the
-   handoff refresh, commit and push), and the gate waits the proposed mode
+   handoff refresh, commit and push), priced at the parent's model (the
+   standard's §"Expected cost" Orchestrator row), and the gate waits the proposed mode
    will have (gated: the canary when the first unit has several groups,
    and every gate 2, 3, 4 and 7 the plan crosses, gates asked together
    counting once; unattended: one, the kickoff answer), plus a new-chat
-   start-up on a workstation. Unattended needs the Total row: the guard
-   reads it.
+   start-up on a workstation. Under `parent sonnet`, add an `escalations`
+   row above the Total with expected `—`, like a fix-up's: they are
+   unplanned work, summed at completion from the `escalate-wave-*` token
+   lines. Unattended needs the Total row: the guard reads it.
 6. **Write the counting header** at the top of `## Token log` (standard
    §"Token line format"), for the harness the Cost table names.
 7. **Save:** move the plan to `specs/handoffs/` (unless decision 11 keeps it
@@ -186,7 +193,12 @@ branches"), and the git email in each (core.md "Verify git email").
     `This session`, `here` in a typed answer, or any typed answer on a
     runner): print the kickoff summary (waves, expected total, gates, the
     Shape summary and the consolidation decision) and go
-    to `loop.md` "Each unit"; nothing needs copying. Otherwise (`New session`, or a
+    to `loop.md` "Each unit"; nothing needs copying. If this session runs
+    another model than the recorded `parent`, first say the `/model
+    <alias>` and `/effort high` lines to switch to and wait for the
+    Owner's go, as `loop.md` "Resume" step 2 does: the `parent` field
+    decides what escalates, so a loop on the other model would run
+    without its Opus check, or pay Opus for bookkeeping. Otherwise (`New session`, or a
     typed answer on a workstation without `here`): queue the Kickoff prompt
     as a new session where the harness can (the adapter says how), print
     the prompt on its own (standard §"Printing a prompt in chat"), the
@@ -203,7 +215,7 @@ the Cost table's expected total, the gates the plan crosses (5 at the
 canary, when the first unit has more than one group; 2 or 3 before a
 `[deep]` or `[xdeep]` wave after an `[exec]` or `[fast]` one; 4 at a new
 milestone; 7 before each `[xdeep]` wave, with its cost), what each mode
-does, the guard's dollar limit, the handoff path, the plan's Shape section
+does, the parent (Sonnet high with Opus escalations, or Opus high), the guard's dollar limit, the handoff path, the plan's Shape section
 (its Creates list, for the Owner to trim, and the consolidation decision), and
 on a workstation the branch it will cut. It always carries the exact words
 `Proposed mode: <mode>.` and, after them, a line that starts `Reply`; the
@@ -225,6 +237,8 @@ The short handoff summary follows the `Reply` line. On a runner:
         unplanned [xdeep] work, or projected spend past 3x expected or $50,
         whichever is higher (~$78).
       gated: every gate stops, and so does every failed check or repeat CONCERNS.
+    Parent: Sonnet high; gate 0, re-plans, step-ups, a second CONCERNS and an unclear
+      question go to an Opus subagent. Add "parent opus" to run the parent on Opus.
     Either way, after every wave I commit and push the plan and its handoff
     (specs/handoffs/handoff-auth-otter.md), and every message that stops or asks ends
     with a short handoff summary. At the end I open a draft PR and work its reviews;
@@ -242,7 +256,7 @@ branch; the destination question folds in (there is no separate one):
 **As a choice dialog.** Where the harness has one (Claude Code's
 `AskUserQuestion`; the adapter has the shape), print the question above as
 text, its `Reply` line included as the typed fallback, then ask one dialog
-with two questions:
+with three or four questions (the dialog's limit is four):
 - **Mode:** the question text starts with the exact words
   `Proposed mode: <mode>.`; the options are `Unattended` and `Gated`, the
   proposed one first and marked `(Recommended)`. Labels stay that plain:
@@ -250,9 +264,17 @@ with two questions:
   workstation the question names the branch it will cut.
 - **Session:** `This session` or `New session`, marking `(Recommended)`
   on `New session` when the kickoff spent a lot of context (tagging, a
-  long plan, exploration) and on `This session` otherwise. A new session
-  starts with clean context; there is no "compact first" choice.
-- **Shape:** when the Shape section's Creates list has any entry, a third
+  long plan, exploration) or this session runs another model than the
+  parent's (a planning session on Opus, a Sonnet parent), and on `This
+  session` otherwise. A new session starts with clean context, on the
+  parent's model where the harness sets it; there is no "compact first"
+  choice.
+- **Parent:** `Sonnet high (Recommended)` and `Opus high`, the first's
+  description naming the Opus escalations, the second's its cost (the
+  Cost table's orchestrator row at Opus). Where the kickoff wrote `parent
+  opus` (Grok Build Desktop, or the Owner asked), that one is first and
+  recommended.
+- **Shape:** when the Shape section's Creates list has any entry, a fourth
   question naming the new files, with `Keep as listed (Recommended)` and
   `Trim first`. On `Trim first`, the mode and session answers still
   stand: after recording the mode, ask in plain text which files to
@@ -288,17 +310,22 @@ that. Read it like this:
   a message that is the plan's Kickoff prompt or holds its mode line, or a
   declined branch cut (above).
 
-`here` anywhere in a typed answer means orchestrate in this chat.
+`here` anywhere in a typed answer means orchestrate in this chat, and
+`parent opus` or `parent sonnet` sets the parent (absent, the field stays
+as the kickoff wrote it).
 
 **A dialog's answers** are read the same way, question by question: the
 mode question's answer by the rules above (a pick, or words typed under
-Other), the session question's pick for step 10. A declined dialog, one
+Other), the session question's pick for step 10, the parent question's
+pick for the `parent` field. A declined dialog, one
 dismissed, one that resolved itself while the Owner was away, or one that
 ended in a request for more questions answers nothing: re-ask. Record
 only the mode question's answer on the mode line; the session choice goes
 in the handoff.
 
-**Record it:** replace `pending` on the mode line with the mode, and append
+**Record it:** replace `pending` on the mode line with the mode, set
+`parent` from the answer (it sits before `confirmed`, like `guard` and
+`fixups`, so the Owner's quoted words never set it), and append
 ` | confirmed <today> session <S>: <the whole answer, whitespace
 collapsed>`. The Owner's words come last on the line, so they may hold any
 character; `guard` and `fixups` are read only from before `confirmed`, so
@@ -306,8 +333,8 @@ their words never set them. In the same edit add `Run in <mode> mode.` as the
 Kickoff prompt's mode line and clear `BLOCKED` from Status. Print the
 Kickoff prompt only after this edit: a prompt without its mode line makes
 the next session ask again. If the answer
-picked the other mode, recompute the Cost table's orchestrator row before
-any wave runs, and say so. `<S>` is this session's id (Claude Code:
+picked the other mode or the other parent, recompute the Cost table's
+orchestrator row before any wave runs, and say so. `<S>` is this session's id (Claude Code:
 `$CLAUDE_CODE_SESSION_ID`; without it, the basename of the newest
 transcript in this project's `projects/<slug>/`, which is wrong when two
 sessions share the folder, so check it is the transcript holding this

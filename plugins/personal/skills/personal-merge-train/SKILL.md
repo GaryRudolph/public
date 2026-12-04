@@ -23,6 +23,13 @@ earlier car's code is stacked on it, and cars stacked together are a
 can hold several stacks beside cars off the default branch; the digest
 groups each stack under its name.
 
+The train session doesn't stay open over the cars. Where the harness can
+start sessions, each car is its own session that ships its PR and starts
+the cars waiting on it when it merges (the baton pass), and the train
+session ends once the first cars are started; elsewhere it runs the cars
+itself but still ends at every long wait. Either way the digest's rows are
+the run's state, so whoever picks the train up reads them first.
+
 This skill adds the order, the decisions ledger, the digest and the restack.
 Everything else is other skills, run as they are:
 [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md) tags each
@@ -50,6 +57,11 @@ and fix them") is the Owner's approval, recorded in the digest's `meta/facts` ro
   the run commits nothing of its own to the repo.
 - **Not stopping between cars.** core.md's "Pause after each step" doesn't
   apply inside the train. It stops only at "Exits".
+
+Starting car sessions is asked separately, in the up-front round
+(section 2), as plan-execution.md "Handing work to another session" asks
+any set: `Start the cars as sessions (Recommended)` or `Run them here`.
+That yes is the standing yes the cars' baton runs on.
 
 It doesn't approve merging, enabling auto-merge, a step a ruleset reserves,
 or anything the rubric marks the Owner's. Nor does it lift a repo's own
@@ -148,7 +160,8 @@ a compaction or a respawn, find it (Artifact `list`, by its title) and
 read its rows with `ArtifactData` before anything else. Where section 5's
 fallback holds the state instead, read the tracking issue's body or the
 train file on the session's branch. Write a `log/`
-row at every car transition, then the row it changes.
+row at every car transition, then the row it changes. On the baton path
+the car sessions write their own rows (reference.md "Car prompt").
 
 ## 2. Decide each item
 
@@ -180,8 +193,11 @@ Also ledger rows: every judgment the run made that the Owner might not
 expect (scope folded into a car, a recommendation not taken, a limit kept
 or bent, the run being unattended at all).
 
-**Ask once, up front.** Collect every `ask`, and every choice from
-"Where the repo's rules and the train differ", and put them in choice
+**Ask once, up front.** Collect every `ask`, every choice from
+"Where the repo's rules and the train differ", and, on a runner with
+`create_session`, the sessions question ("What the ask approves": its
+description lists each car's title, model, branch and what it waits on),
+and put them in choice
 dialogs (four questions each, the recommended option first) once the
 digest has the cars (end of section 3) and before any worker starts, so the
 Owner answers with the whole train in front of them; several dialogs back
@@ -253,6 +269,61 @@ train for a repo-rule choice.
 
 ## 4. Run each car
 
+Two paths. **The baton path**, on a runner with `create_session` and the
+Owner's yes to start the cars as sessions: each car is a session and the
+train session ends. **The in-session path** otherwise (no
+`create_session`, a session in plan mode, the Owner picked `Run them
+here`): this session runs the cars, as below the baton path.
+
+### The baton path
+
+1. **Prompts.** Write each car's prompt from reference.md "Car prompt":
+   the header with its queue line (`Queue: <train set> <n>[ after <m>]`,
+   the set named `train-<topic>`) and `Digest:`, the car brief, the PR
+   body's train line, and a `Then start:` block holding every car that
+   waits on it (plan-execution.md "Handing work to another session", "The
+   baton pass"). A stacked car's prompt says `{base}` for its base branch
+   and `source_revision`, which the car that starts it fills in with its
+   own branch (reference.md "Car prompt"), and its preflight checks the
+   car below by this train's stacking rules (section 3), not all four of
+   git.md's, so a merge-ready car below is still its base. A car stacked
+   on car m waits on m; a car off the default
+   branch that needs car m's code waits on m too and is cut after it
+   merges. Cars with no wait start now, up to two to five open at once;
+   past that, each further car with no wait gets one, written into its
+   queue line (`after <m>`) and its row's `after`: m is a car started now,
+   spread across them, and the car sits in m's `Then start:` block, so m
+   starts it when m merges.
+2. **Start.** Start the cars with no wait (`create_session`, the car's
+   model and effort, `permission_mode` this session's, title `<n>
+   [<tier>]: <title>`). Write each started car's `session` and `working`
+   row right after its call. A call that fails or times out is checked as
+   `personal-ship-pr` "After the merge" step 2 says (title and queue line,
+   since a timeout may still have started it), tried once more, and
+   otherwise becomes a card at the car's tier (its title, a `tldr` that
+   starts with its model and effort, its prompt), with the row's `note`
+   saying `card, not started` and the report naming it; the train then
+   ends 📌 with that card waiting. A car stacked
+   on another starts once that one is out of draft and stackable (the
+   early start in "The baton pass"), from its branch, as `source_revision`.
+3. **End.** Write `meta/run.updated`, report the train with the digest
+   link, retitle 📌 with the started cars as children ("Status"), and end
+   the turn. Nothing here waits on a car: the cars' baton starts the rest,
+   and the last car to reach 🏁 pings this session (`personal-ship-pr`
+   "Child sessions"), which wakes it for section 7.
+
+Each car session builds and ships its own PR under `personal-ship-pr`,
+writes its own digest rows, restacks itself when the car below merges
+(section 6), and starts its waiting cars at merge. Items 2, 5 and 6 of the
+in-session path hold in it too. A car off the default branch whose gate
+fails for want of an earlier car's code moves into that car's stack as
+item 1 says, rewrites its own `stack`, `base` and `order` rows, and logs
+why in a `log/` row, which the wrap-up copies to the ledger. A question it raises
+is its own to ask; the decisions ledger stays this session's, and a car
+that must change the ledger asks the Owner instead of writing to it.
+
+### The in-session path
+
 A car's worker starts once the car before has its commits (not once it's
 merged or shipped), so workers run one behind another while ship loops run
 side by side.
@@ -302,6 +373,19 @@ side by side.
 Update the digest's rows at each change of a car's state or stack:
 `pending`, `draft`, `ready`, `merged`, `held`.
 
+**End at long waits.** This session still doesn't sit over a long wait.
+Before any wait likely to outlast the cache (every car merge-ready and
+waiting on the Owner to merge, an up-front answer, a car's `needs_info`),
+a session over about 150k tokens writes the digest's rows and a `log/`
+row, lets go of every car's PR (cancel its check-ins and watches,
+`unsubscribe_pr_activity`, so their events stop waking this session), and
+ends with its question and one resume line, `Read the digest <URL> and
+continue the train <topic> (personal-merge-train): subscribe to each open
+car's PR first.`, as plan-execution.md "Session lifetime and context"
+says. A fresh session from that line subscribes, reads the rows first
+(section 1) and goes on: a merge it finds is section 6 for the car
+stacked on it.
+
 ## 5. The digest
 
 Published at the end of section 1, and filled with every car `pending`
@@ -341,7 +425,11 @@ In a stack, GitHub's merge button on a car above the bottom would merge
 it into the branch of the car below, not the default branch; the digest
 says so beside each stack.
 
-Park as `personal-ship-pr` does, with one watch for the whole train. When
+On the baton path, the car stacked on car k runs steps 1 to 4 for itself,
+in its own session, when its `personal-ship-pr` loop sees car k merge
+(git.md "Stacked PRs", "Who restacks"), and car k starts any off-default
+car that waited on it. On the in-session path, park as `personal-ship-pr`
+does, with one watch for the whole train. When
 car k merges, steps 1 and 2 apply to the car stacked on it (car k+1 below
 means that car), if any:
 
@@ -384,7 +472,9 @@ went, and carry on.
 
 ## 7. Wrap up
 
-When every car has merged or been held:
+When every car has merged or been held (on the baton path, when the last
+car's ping wakes this session: read the digest's rows and each car's PR
+first, since the ping is only the wake-up):
 
 - The tracking issue: every item ticked with its PR, or left open with
   why.
@@ -396,7 +486,8 @@ When every car has merged or been held:
   and deferred items with their cards, the spend, and `personal-ship-pr`'s
   "Review due" line where it applies.
 - The close-out: `personal-ship-pr` "Archive check", once every car has
-  merged or been held. A held car is a PR or card still open, a deferred
+  merged or been held. On the baton path it archives the cars' 🏁
+  sessions as "Child sessions" says. A held car is a PR or card still open, a deferred
   item's card that hasn't started is a card waiting, and an apply or box
   left to the Owner that only the report names is a step left: each keeps the train 📌, naming it.
   A passed check is 🏁; the train never archives itself (its parent, or
@@ -421,22 +512,27 @@ ahead keep shipping, and the Owner can merge them.
 
 At an exit, save first (core.md "Save before you wait"): the digest's
 rows, with a `log/` row saying why it stopped. Then one question or one report, with the status
-line.
+line, and the resume line when the session is over the threshold
+(section 4, "End at long waits"). On the baton path an exit is the car
+session's own; it holds only that car and the cars waiting on it.
 
 ## Status
 
 The status line and title follow `personal-ship-pr` "Status", with the
 train's subject: `🔄 Train <topic>: car 3 of 7`, `⏳ Train <topic>: 4 of 7
 merge-ready, waiting on you to merge #321` (waiting on the Owner to merge
-is ⏳, not ❓: nothing is asked), `🏁 Train <topic>: 7 of 7 merged`, or
+is ⏳, not ❓: nothing is asked), `📌 Train <topic>: 3 cars started,
+digest <URL>` on the baton path once it has started the cars and ended, `🏁 Train <topic>: 7 of 7 merged`, or
 `📌 Train <topic>: 7 of 7 merged` while the archive check still finds a
 card waiting or a step left for the Owner.
 
 ## Don't
 
 - Don't rebase or force-push a car that has a PR: restack merges.
-- Don't hold every car's diff in this session's context: workers write
-  and fix, this session decides, orders and reports.
+- Don't hold every car's diff in this session's context: workers (or the
+  car sessions) write and fix, this session decides, orders and reports.
+- Don't stay open over the cars: start them and end, or end at each long
+  wait with the resume line.
 - Don't decide what the rubric marks the Owner's, and don't skip a repo's
   own Owner gate: hold that car and ask.
 - Don't raise a timeout, a budget or a golden to get a car green.

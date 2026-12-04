@@ -156,6 +156,22 @@ def one_model_forced_on_every_workflow_agent_is_misrouted_on_each_other_tier():
 
 
 @test
+def a_sonnet_parents_escalation_is_its_own_opus_row_found_beside_the_runs():
+    at = tmp / "escalate"
+    agent("w", "Wave 2 of 3 [exec] repo-b m1 s4", [call("w", S, 50, True)], at=at)
+    top = at / "subagents"
+    (top / "agent-e.jsonl").write_text(json.dumps(call("e", O, 70, True)) + "\n")
+    (top / "agent-e.meta.json").write_text(json.dumps({"description": "Escalate Wave 2 of 3 [exec] repo-b m1 s4"}))
+    (top / "agent-o.jsonl").write_text(json.dumps(call("o", S, 70, True)) + "\n")  # another Agent call: not this tally's
+    (top / "agent-o.meta.json").write_text(json.dumps({"description": "Explore the repo"}))
+    rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
+    assert rc == 0 and "tokens escalate-wave-2 repo-b-m1-s4 e (claude-opus-5-5)" in out and "Explore" not in out, (rc, out, err)
+    (top / "agent-e.jsonl").write_text(json.dumps(call("e", S, 70, True)) + "\n")
+    rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
+    assert rc == 2 and "escalate-wave-2 repo-b-m1-s4" in err, (rc, err)
+
+
+@test
 def context_is_the_parents_last_call_and_skips_subagent_records():
     at = tmp / "ctx-1"
     side = {**call("s1", S, 5, True, inp=1, read=900_000, write=0), "isSidechain": True}

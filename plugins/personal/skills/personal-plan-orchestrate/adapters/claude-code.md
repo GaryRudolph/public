@@ -42,7 +42,7 @@ threshold"): a fixed-choice question's options below become the replies
 the text names, and an open question is asked as it stands.
 - **The kickoff question:** the text block first (it keeps its `Reply`
   line, the fallback if the Owner declines the dialog and types), then one call
-  with two questions:
+  with three questions (four with Shape, `kickoff.md`):
 
   ```json
   { "questions": [
@@ -53,6 +53,10 @@ the text names, and an open question is asked as it stands.
       { "header": "Session", "question": "Run plan-auth-otter in this session or a new one?",
         "options": [ { "label": "New session (Recommended)", "description": "Queue the Kickoff prompt as a new session with clean context." },
                      { "label": "This session", "description": "Dispatch wave 1 now." } ],
+        "multiSelect": false },
+      { "header": "Parent", "question": "Which model runs the parent for plan-auth-otter?",
+        "options": [ { "label": "Sonnet high (Recommended)", "description": "Bookkeeping on Sonnet; gate 0, re-plans, step-ups and a second CONCERNS go to an Opus subagent." },
+                     { "label": "Opus high", "description": "The parent decides those itself; orchestrator row ~$9 instead of ~$4." } ],
         "multiSelect": false } ] }
   ```
 
@@ -90,12 +94,12 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `mcp__claude-code-remote__create_session`: start it on the task branch.
   `source_url` is the plan's repo (`https://github.com/<owner>/<repo>`),
   `source_revision` and `outcome_branch` are both the task branch, `title`
-  is `[deep] Orchestrate <plan name>`, and `prompt` is the Kickoff prompt
+  is `[exec] Orchestrate <plan name>` (`[deep]` under `parent opus`), and `prompt` is the Kickoff prompt
   verbatim. `outcome_branch` makes the harness assign the task branch
   instead of a fresh `claude/…` one, so the run stays on one branch and
   path (b) has nothing to move. Push the task branch first: a
   `source_revision` that isn't on the remote fails at start
-  (`ref_not_found`). Pass `model` `claude-opus-5-5`, `effort` `high` (the `[deep]` row of the tier table in plan-execution.md), and `permission_mode`
+  (`ref_not_found`). Pass `model` and `effort` from `plan_state.py next`'s `action.parent` (`claude-sonnet-5-5` or, under `parent opus`, `claude-opus-5-5`; `high`), and `permission_mode`
   this session's (`get_session` with no id): left unset, a probe's child
   got `default`. If this session's mode is `plan`, use the card below
   instead: a child in plan mode stalls at plan approval. A plan spanning repos passes only the plan's repo; the new
@@ -106,7 +110,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   `loop.md` "Resume", and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
-  `[deep] Orchestrate <plan name>`, `tldr` one line starting `Opus high:`
+  `[exec] Orchestrate <plan name>` (`[deep]` under `parent opus`), `tldr` one line starting `Sonnet high:` (`Opus high:`)
   and naming the waves and the mode (the card starts on this session's
   model unless the Owner sets it under Options), and `prompt` the Kickoff prompt verbatim, so the new session's
   first message is a paste the hook accepts. The tool's own description
@@ -116,15 +120,15 @@ save, start or queue it (load a deferred tool with ToolSearch):
 
 Then print the prompt on its own (standard §"Printing a prompt in chat")
 for when neither tool exists or the card is dismissed. For a card or a
-paste, say once that the new session picks its own model: `/model opus`,
-`/effort high`.
+paste, say once that the new session picks its own model: `/model sonnet`
+(`/model opus` under `parent opus`), `/effort high`.
 
 ## The pieces
 
 | Piece | Job |
 |---|---|
 | `<P>:plan-segment` workflow (`claude-workflows/plan-segment.js`) | Runs one dispatch unit. It checks its `args` against `plan_state.py`'s unit and refuses a stopping gate not approved for that wave. While `canaryDone` is false it runs only the first group (the canary, gate 5) when the unit has more than one and the canary is due: on a workstation, until a group of the plan has a PASS (`plan_state.py`'s `canary_passed`); on a cloud or self-hosted runner, on every session's first launch. A one-group unit runs whole with no gate 5. It then runs each group's worker and, as soon as that finishes, its reviewer, routed by the unit's tier (`SKILL.md` "Tiers and models"; a check-only fix-up runs on the `[fast]` row with a Sonnet review and `[fast]` labels). Unattended, it retries a broken group once and returns the checkpoints it passed. A worker's disclosed breach stops the run at gate 1, with no retry. A fix-up unit quotes its failed check, concern or disclosure, verbatim, into the worker's and reviewer's prompts. It returns a result object only. |
-| Two plugin agents (`claude-agents/`) | `plan-worker` (`model: inherit`) and `plan-reviewer` (Opus, high, as a default; tools Read, Grep, Glob, Bash). Every call sets the tier's model and effort, the reviewer's from the review routing. |
+| Two plugin agents (`claude-agents/`) | `plan-worker` (`model: inherit`) and `plan-reviewer` (Opus, high, as a default; tools Read, Grep, Glob, Bash). Every call sets the tier's model and effort, the reviewer's from the review routing. A Sonnet parent's escalations (`SKILL.md` "The parent") are `Agent` calls to `plan-reviewer` on Opus high, outside any workflow run. |
 | `hooks/claude-hooks.json` | A `PreToolUse` hook on `Workflow` (`orchestrate_gate.py`) and two on `Bash`, each its own entry: `reviewer_guard.py` and `worker_guard.py`. The plugin manifest loads it beside `hooks/hooks.json`. |
 | `plan_state.py`, `check_wave.py`, `token_tally.py` | `SKILL.md` lists them after "Detection"; below are the Claude Code arguments. |
 
@@ -417,6 +421,14 @@ subagent call). A fix-up's rows are `wave-N-fix`, then `wave-N-fix2`, with
 routed by its own tier. `<model>` drops a trailing `-YYYYMMDD`; pricing and
 the routing check use the raw id. Workflow workers get no token
 instruction: the parent writes every token line from this tally.
+
+A Sonnet parent's escalation is an `Agent` call labeled `Escalate Wave
+<n> of <t> [<tier>] <group-id>`, written beside the runs in `subagents/`:
+with `--run`, the tally finds those too and prices each on row
+`escalate-wave-<n> <group-id> <agent id>`, expected on Opus
+(`--check-routing` flags one on another model). Each escalation has its own
+row and is whole each time, so a later tally's line replaces only its own
+earlier line, never another session's escalation of the same wave.
 
 `wave_end.py` runs this itself from its `--session-dir`, `--parent-window` and
 `--parent-row`, and appends the lines. To tally by hand after a launch
