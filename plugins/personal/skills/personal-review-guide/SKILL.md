@@ -5,7 +5,8 @@ description: >-
   [skip], sets the PR tier, shows the before and after, and writes a PR
   description readable on a phone in two minutes. Use before opening a PR,
   for "walk me through it", "review guide", "write the PR description",
-  "what should I review", or a plan that changes a contract or flow.
+  "what should I review", or a plan that changes a contract, flow, schema
+  or review surface.
 ---
 
 # personal-review-guide
