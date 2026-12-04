@@ -13,6 +13,15 @@
 # `validate` prints plugin manifest warnings (no version, no LICENSE, no
 # icon). They are known, and `claude plugin validate` exits 0 on them, so the
 # job passes with them.
+#
+# A PR that touches none of the suite's inputs (resume/, user-manual/,
+# howtos/, setup/ and the rest) skips the matrix: the `changes` job decides,
+# and `ci` is the one required check, passing when `test` passed or was
+# skipped. A workflow-level `paths:` filter would leave a required check
+# that never reports, and a matrix skipped by `if:` reports under the
+# unexpanded name `test (${{ matrix.os }})`, hence the aggregator. Pushes to
+# main and merge groups always run the suite. Docs (docs.yml) still checks
+# links on every PR.
 name: CI
 
 # merge_group: no merge queue is on, but a required check that never reports
@@ -31,8 +40,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The suite's inputs: plugins/, agents/, the root triage.yaml (test-doctor.sh)
+  # and this file. The root `standards` symlink points into plugins/, so only
+  # a change to the link itself shows under its own name. A test that starts
+  # reading another path adds it to the pattern below.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0              # the three-dot diff needs the merge base
+
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -qE '^(plugins/|agents/|standards$|triage\.yaml$|\.github/workflows/ci\.yml$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No suite inputs changed; skipping the test matrix."
+          fi
+
   test:
     name: test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -130,3 +175,22 @@ jobs:
             echo "::error::A test skipped for a missing tool, so it proved nothing."
             exit 1
           fi
+
+  # The required check. always(), not !cancelled(): a cancelled run must fail
+  # here, since a skipped required check counts as passing.
+  ci:
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "changes, test: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A needed job ended $result."; exit 1 ;;
+            esac
+          done
