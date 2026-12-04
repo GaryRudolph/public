@@ -61,7 +61,7 @@ default for marketplaces added this way.
   Besides skills it now carries pieces only Claude Code uses, named in the
   Claude manifest: two agents (`plan-worker`, `plan-reviewer`), the
   `plan-segment` workflow (so `personal:plan-segment`), and
-  `hooks/claude-hooks.json` with five `PreToolUse` hooks: a gate on
+  `hooks/claude-hooks.json` with six `PreToolUse` hooks: a gate on
   `Workflow` (`orchestrate_gate.py`, which denies an orchestrate launch
   unless the plan, the approval and the branch check out) and two guards on
   `Bash`, each its own entry: `reviewer_guard.py` keeps the plan reviewers
@@ -426,9 +426,10 @@ reports `plugins/personal` as a valid Claude-compatible plugin with its skills
 and hooks. It warns that the manifest's `agents` declare unsupported behavior
 and that `workflows` are ignored, which is expected: those are the orchestrate
 kit's Claude Code pieces, and Muse runs the passive skill. Muse also loads
-`hooks/claude-hooks.json`; its five `PreToolUse` hooks do nothing for a
+`hooks/claude-hooks.json`; its six `PreToolUse` hooks do nothing for a
 tool call that isn't a plan-segment launch, a plan reviewer's or worker's
-Bash call, the creation of a PR, or a session card or `create_session`. The
+Bash call, the creation of a PR, a session card or `create_session`, or
+`archive_session`. The
 install steps below aren't confirmed; check them on first use:
 
 ```bash

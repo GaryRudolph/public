@@ -51,10 +51,13 @@ SELF_CHECK = (
 
 CHILD_CHECK = (
     "Archive a child only when `get_session` shows its title starting with 🏁 (its own archive check passed; "
-    "a 📌 child stays open), its PR merged or closed, and no unarchived session in plain `list_sessions` "
-    "(`mine: true`) names it as `parent_session_id`. If any fails, leave it and keep it in your open children. "
-    "Archive only a child of this session, or one the Owner asked for; then, if all pass, call archive_session "
-    "again."
+    "a 📌 child stays open), its last status line isn't a 📌 one (`list_events` with `kinds: [\"assistant\"]`: "
+    "plan mode can leave a 🏁 title on a session that found work left), its PR merged or closed, and no "
+    "unarchived session in plain `list_sessions` (`mine: true`) has it as its current parent (`get_session` "
+    "`client_metadata`: `displayParentSessionId`, else `suggestedFromSessionId`, else the "
+    "`parent_session_id` the list shows; empty means detached). If any fails, leave it and keep it in your "
+    "open children. Archive only a child of this session, or one the Owner asked for; then, if all pass, call "
+    "archive_session again."
 )
 
 

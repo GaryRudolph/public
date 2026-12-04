@@ -393,14 +393,17 @@ When the PR merges, close the session out without waiting on the Owner
    session costs nothing until something wakes it, and by the check
    nothing will.
 
-A parent treats a child as closed once its `done` ping came and, where
-the child can be renamed, `get_session` shows its title starting with 🏁
-(a local child has no prefix: its ping is enough); a 📌 child stays open.
-On the last child's ping ("Child sessions"), a parent archives each 🏁
-child that `archive_session` can reach, children before their parents: it reruns the
-child-side items of the check from live state first (its title still 🏁,
-its PR merged or closed, no unarchived session naming it as
-`parent_session_id`). The plugin's archive guard denies the first
+A parent treats a child as closed from live state, as the "Archive check"
+reads it: archived, detached, or `get_session` shows its title starting
+with 🏁; a 📌 child stays open. A child that can't be renamed has no
+title to read, so it counts as closed once its own `child <id> done`
+ping came ("Child sessions"). The last-sibling ping is only the wake-up.
+On it, a parent archives each 🏁 child that `archive_session` can reach,
+children before their parents: it reruns the child-side items of the
+check from live state first (its title still 🏁, its last status line
+not a 📌 one (`list_events` with `kinds: ["assistant"]`, since plan mode can leave a 🏁 title on a
+session that found work left), its PR merged or closed, no unarchived
+session with it as current parent). The plugin's archive guard denies the first
 `archive_session` for each target with those items as its reason, and a
 session's own archive while its tree has unsaved work. The parent itself
 then waits for its own parent, or the Owner.
@@ -543,8 +546,16 @@ ping no one.
   after the parent, keeping those whose current parent is the same. If
   none is open (open means not archived, not titled 🏁, not detached),
   `send_message` the parent one line: `children of <parent id> done (last:
-  <id>)`. Otherwise send nothing: the last sibling will. No ping on
-  starting, and none on leaving 🏁: the parent's check reads titles.
+  <id>)`. Otherwise send nothing: the last sibling will. Two siblings
+  finishing together can't both miss: each retitles before it scans, so
+  whichever scans later sees the other's 🏁 (both may ping, which is
+  harmless: the parent's check is the same either way). A child that
+  can't be renamed has no 🏁 for a sibling to see, so it sends `child
+  <id> done` itself, and the parent counts it closed on that ping. No ping
+  on starting, and none on leaving 🏁: a resumed child is unarchived and
+  names its parent, so the parent's own archive check, and the check
+  before its parent archives it, find the child open from live state, and
+  it pings again when it's the last back at 🏁.
 - **Parent: wake, check, archive.** On that ping, or when the Owner says
   `recheck`, run the "Archive check". Archive each child it finds at 🏁
   (where the child can be renamed; a local child's ping is its 🏁),

@@ -72,7 +72,7 @@ with tempfile.TemporaryDirectory() as root:
 
     state = os.path.join(root, "state2")
     check("child, first call: denied with the child check", run(archive(f"session_{CHILD}", work), state), True,
-          (f"session_{CHILD}", "🏁", "parent_session_id"))
+          (f"session_{CHILD}", "🏁", "parent_session_id", "displayParentSessionId", "list_events"))
     check("child, second call: allowed", run(archive(f"session_{CHILD}", work), state), False)
     check("another target is checked on its own", run(archive("session_01OTHER", work), state), True)
     check("another hook session starts over", run(archive(f"session_{CHILD}", work, "hook-9"), state), True)
