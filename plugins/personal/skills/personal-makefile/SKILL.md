@@ -89,7 +89,8 @@ Process one repo at a time that has findings. Group proposals as:
 
 - **Rename** — legacy name → standard verb (reason per repo; read reference.md
   "Rename guidance")
-- **Add** — missing standard target (no-op stub if N/A)
+- **Add** — missing standard target (no-op stub if N/A); preserve or stub
+  recipes, never invent or guess a build command
 - **Restructure** — `##@` sections, help awk, `.PHONY`, confirm macro
 - **Guard** — move remote-mutating targets under `##@ Danger` with `CONFIRM_*`
 - **Docs** — create or update `Makefile.md`
