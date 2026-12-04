@@ -551,7 +551,7 @@ def prompted(mode_line, prompt_mode):
     lines = ["In example/repo, read specs/handoffs/plan-x.md. The plan is already tagged.",
              "On branch feature/x (task branch): subagents commit each finished step."]
     lines += [f"Run in {prompt_mode} mode."] if prompt_mode else []
-    lines += ["Run the personal-plan-orchestrate skill and resume at its loop.md."]
+    lines += ["Run the personal-plan-orchestrate skill and resume at its resume.md."]
     return mode_line + "\n\n  Prompt to paste into the next chat:\n" + "".join(f"    {x}\n" for x in lines) + "\n---"
 
 
