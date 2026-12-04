@@ -4,8 +4,9 @@ description: >-
   Takes a finished change from draft PR to merge-ready (review guide,
   /code-review, CI, requested reviews), then stops for the Owner to merge.
   Use for "open a PR", "PR this", "ship it", "ship it fast", "punch it
-  chewie", "make it so" (as the whole message), when task-branch work is
-  done or a PR just opened, and for "fix the conflict" on an open PR.
+  chewie", "make it so" (as the whole message), "get this ready to merge",
+  when task-branch work is done or a PR just opened, and for "fix the
+  conflict" on an open PR.
 ---
 
 # personal-ship-pr

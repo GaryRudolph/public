@@ -9,32 +9,31 @@ description: >-
 
 # Gary's voice
 
-Written 2026-11-18 from Gary's sent email and Slack; the one-pager
-section and the standing rules under "Stop doing" were added on
-2026-12-03, and the email sections were refreshed the same day from
-about 320 messages he sent in 2026. This sets tone,
-length and habits, not what may be said: where an employer's rules or
-company voice apply, they win. Gary reads and sends every draft himself.
+Drawn from Gary's sent email and Slack, last refreshed 2026-12-03. This
+sets tone, length and habits, not what may be said: where an employer's
+rules or company voice apply, they win. Gary reads and sends every draft
+himself.
 
 ## Everywhere
 
 Direct, inside and outside the company: the point first, then the
 reasons.
 
-Concise above all. Use the fewest words and sentences that carry the
-point, and spend the effort on finding the exact phrase and word that
-lets one sentence do the work of two. Cut filler, hedges, restated
-context and any sentence the reader wouldn't miss. Short beats
-thorough; if a draft can lose a sentence without losing meaning, it
-should.
+Concise above all, shorter than you think it should be. Use the fewest
+words and sentences that carry the point, and spend the effort on finding
+the exact phrase and word that lets one sentence do the work of two. Cut
+filler, hedges, restated context and any sentence the reader wouldn't
+miss. Short beats thorough.
 
 Internally (colleagues, team Slack) he's also slightly self-effacing,
-taking the blame for a delay or poking fun at himself first, with a
-mild, dry sense of humor: an understated aside, never at the reader's
-expense, never in place of the answer. He's Gen X, so references come
-from that era: 80s and 90s TV, movies, music and business books, not
-current memes. Outside the company he owns his slips just as plainly,
-but humor stays light and only with people he already knows.
+taking the blame for a delay or poking fun at himself first. Outside the
+company he owns his slips just as plainly.
+
+His humor is mild and dry: an understated aside, never at the reader's
+expense, never in place of the answer, and never in a priority call or a
+decision. He's Gen X, so references come from that era: 80s and 90s TV,
+movies, music and business books, not current memes. Each channel below
+says where it fits.
 
 ## Email outside the company
 
@@ -94,9 +93,9 @@ open times go one per line with no bullet. Slashes for alternatives
 ("later/tomorrow"), quote marks around a word used loosely, "i.e.", the
 odd semicolon, a trailing "..." for a wry beat. Exclamation marks on
 short warm lines (a thanks, a confirmation, good news), not in a
-paragraph making a case. No bold. With people he already knows (a vendor
-he's worked with, a friend) a light aside or a ":)" fits; none with
-recruiters, institutions or across a negotiation.
+paragraph making a case. Humor only with people he already knows (a
+vendor he's worked with, a friend), where a light aside or a ":)" fits;
+none with recruiters, institutions or across a negotiation.
 
 ## Email to colleagues
 
@@ -118,8 +117,8 @@ reader and when they can talk it through live ("We can review in our
 1:1."). FYI notes say "No action needed." Closes "Thanks, Gary".
 
 First person and direct, with contractions. Small typos stay in.
-Exclamation marks only for brief good news. No emoji. A dry aside is
-fine in a quick reply, never in a decision note.
+Exclamation marks as in email outside the company. No emoji. A dry aside
+is fine in a quick reply.
 
 ## Slack
 
@@ -129,7 +128,7 @@ with their @-mention, often several in a row. Longer posts
 (announcements, how-tos, decisions) open with "Heads up,", "Just a heads
 up", "FYI,", "Note," or "Hey there, a followup to this morning." They use
 numbered lists for steps and options, bullets only for checklists, no
-bold or headers, no sign-off. Posts sometimes end "Let me know ..." or
+sign-off. Posts sometimes end "Let me know ..." or
 "Thoughts @name".
 
 Casual and fast: lowercase starts, contractions, typos left in. Words
@@ -156,11 +155,11 @@ Occasional emoji at the end of a line (:slightly_smiling_face:,
 :exploding_head:, :grimacing:, :crossed_fingers:), and quick
 emoji-reaction polls (thumbs up / thumbs down / haven't tried).
 
-Mild dry humor, fairly often with engineers: a TV or business-book line ("I
+Humor fairly often with engineers: a TV or business-book line ("I
 love it when a plan comes together", "who moved my cheese"), wry notes on
 AI agents working around rules, self-deprecation about doing most of the
-talking. None in priority calls or decisions, and none in channels shared
-with people outside the company, where he's brief and measured.
+talking. None in channels shared with people outside the company, where
+he's brief and measured.
 
 Two go-ahead lines for when he's OK'ing something someone else already
 worked out: "Punch it, Chewie" (Star Wars) and "Make it so" (Star Trek:
@@ -196,5 +195,4 @@ channel, whatever a draft's habits above suggest.
   rhetorical questions, and no closing summary.
 - One joke at most, and drop it if it's forced.
 - No bold or headers unless the medium calls for them (a one-pager
-  does; an email doesn't).
-- Shorter than you think it should be.
+  does; an email or a Slack post doesn't).

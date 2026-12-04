@@ -124,6 +124,8 @@ cases.append(("the Status line counts waves and names the next unit",
 cases.append(("the handoff gets the mechanical block and keeps its prose", "<!-- wave_end:begin" in handoff and "Progress: 1/2 waves done, 2/3 steps." in handoff
               and "Next: m1 s3 [exec]." in handoff and f"{w.base}..{to}: PASS" in handoff and "Branch: work (plan) feature/x." in handoff
               and "## Decisions so far" in handoff and handoff.startswith("# Handoff: demo-owl\n")))
+cases.append(("the handoff sends a new session to resume.md, which holds the resume steps",
+              "it resumes at the skill's resume.md." in handoff and "loop.md" not in handoff))
 cases.append(("one commit holds the plan and the handoff only, with no step ID and no trailer of its own",
               files == sorted(["specs/handoffs/plan-demo-owl.md", "specs/handoffs/handoff-demo-owl.md"])
               and sh(w.work, "log", "-1", "--format=%s") == "plan: wave 1 reviewed (PASS)"

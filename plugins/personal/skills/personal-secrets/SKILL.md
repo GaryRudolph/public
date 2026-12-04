@@ -26,6 +26,18 @@ tested kits that implement the standard's Makefile contracts:
 A public repo gets neither: it uses OIDC, estate grants, or a plain GitHub
 secret (the standard's "Public repos").
 
+## Where each procedure lives
+
+Run the facts script first; it tells you which row you're in.
+
+| When | Read |
+|------|------|
+| A private repo's own `secrets/` (single repo, the default) | "Single-repo procedures" below |
+| The facts say estate (an `<estate>-secrets` repo) or consumer | [estate.md](estate.md) |
+| A key is due by its `minted` month in `.sops.yaml`, or the Owner asks for a break-glass drill | [rotation.md](rotation.md) |
+| A key or value leaked | Single repo: "A key or value leaked (single repo)" below; estate or consumer: [estate.md](estate.md) "A key or value leaked" |
+| Changing the kits themselves | [reference.md](reference.md) "The kits" |
+
 ## Ground rules
 
 - **Never show a secret.** Don't print, echo, or paste secret values or
@@ -35,13 +47,11 @@ secret (the standard's "Public repos").
 - **Maintainer work stays local.** Anything that reads a whole scope, the
   estate's `src/`, or `keys/repos.env.sops` needs a maintainer age key on the
   Owner's machine. Never suggest putting a maintainer key in CI.
-- **Ask before anything remote or irreversible.** `make set-keys`,
+- **Ask before anything remote or irreversible** (`make set-keys`,
   `make secrets-mint`, `make secrets-sync` outside CI, `gh secret set` or
-  `gh secret delete`, pushing the secrets repo, and
-  deleting keys all need the Owner's explicit go-ahead for that step: a choice
-  dialog where the harness has one (Claude Code's `AskUserQuestion`), its
-  question naming the exact command, options `Run it` and `Not now`. A
-  dismissed or declined dialog is a no.
+  `gh secret delete`, pushing the secrets repo, deleting keys): a dialog
+  naming the exact command, `Run it` / `Not now`, per step; a dismissed or
+  declined dialog is a no.
 - **Revocation isn't erasure.** Removing access or rotating a key stops
   future reads at HEAD; git history still holds old ciphertext. A value
   that may have leaked must also be rotated at its upstream provider.
@@ -183,9 +193,8 @@ estate copy (`@estate` in a service file or `shared.env`). Then delete it from t
 ### Before making a private repo public
 
 Move every value in `secrets/` to the estate, rotate each one at its
-provider, then delete `secrets/`. The history goes public with the repo, so
-deleting the folder alone exposes every past value to anyone with a future
-key leak.
+provider, then delete `secrets/`; why deleting alone isn't enough is the
+standard's "Public repos".
 
 ### A key or value leaked (single repo)
 
@@ -196,177 +205,3 @@ key leak.
    file that holds it, encrypt, commit, and redeploy.
 3. **A person's key:** remove it (above) and rotate the values its scopes
    held.
-
-## Estate procedures
-
-### Set up a new secrets repo
-
-1. Agree the estate boundary and name (`<org>/<estate>-secrets`) with the Owner.
-2. Copy the kit into a new private repo:
-   `cp -R <this skill>/templates/secrets-repo/. <new-repo>/`.
-3. The Owner generates the break-glass key offline and keeps it offline. Only its
-   public key goes into `breakglass.pub` and `.sops.yaml`.
-4. Add maintainer public keys to `.sops.yaml`, and set `OWNER` in the
-   Makefile.
-5. `make init`, then `make doctor`.
-6. Walk through the standard's setup runbook for the pieces outside the
-   repo: branch protection and CODEOWNERS on `src/`, `access.map`, `keys/`,
-   and `.githooks/`; and the read-only Secrets GitHub App with
-   `contents: read`.
-
-### Add or edit a secret
-
-`make src-decrypt FILE=<f>`, then the Owner edits the plaintext (or you do,
-without echoing values), then `make src-encrypt FILE=<f>`. For a new file,
-also add its line to `access.map`. Then `make build`, `make verify`, and
-commit. The pre-commit hook refuses the commit if `src/` and `dist/` don't
-pair up.
-
-Binary files (`.p8`, `.p12`, certs, provisioning profiles) work the same
-way; anything not named `*.env` is treated as binary.
-
-### Grant or revoke access
-
-Edit `access.map`, with groups defined above the lines that use them and no
-inheritance. Then `make build`, `make verify`, and commit. `verify` fails if
-anyone can decrypt a file they aren't granted.
-
-### Add a consumer (repo, context)
-
-1. `make mint REPO=<repo> CONTEXT=<actions|env-<name>|agents|codespaces|dependabot>`.
-   Provision `actions` first; add other contexts only when a workflow there
-   needs secrets. `env-<name>` is the GitHub environment `<name>`, for a deploy
-   or a privileged job (`env-prod`, `env-terraform-prod`); check that the
-   environment has a branch policy before granting it anything. Give `agents`
-   less than `actions` where possible.
-2. Grant the identity in `access.map`, `make build`, `make verify`, commit.
-3. With the Owner's go-ahead: `CONFIRM_SET_KEYS=1 make set-keys REPO=<repo> CONTEXT=<ctx>`.
-4. Wire the consumer (below).
-
-### Wire a consumer repo's CI
-
-Start from [`templates/consumer/secrets-steps.yml`](templates/consumer/secrets-steps.yml)
-and keep only the narrowest decrypt step that works:
-
-1. One key for one command: `NAME="$(make -s -C _secrets dist-decrypt-env KEY=NAME)"` on its own
-   line, then `NAME="$NAME" <cmd>` (a prefix decrypt's failure wouldn't stop the step)
-2. One key for one step: decrypt it into a shell variable at the top of the
-   `run:` script and `export` it there; a later step decrypts it again
-3. Files on disk, only when a tool needs a file: `make -C _secrets dist-decrypt FILE=<f>`
-
-Never append a value to `$GITHUB_ENV`. Under Actions the kit masks every value
-it prints; start each step that decrypts with `exec 2>&1` so the masks reach
-the runner before anything the step prints. A repo still on the old template (which appended to `$GITHUB_ENV`)
-rotates every value it exported
-([secrets/README.md](../personal-standards/standards/secrets/README.md#least-privilege-consumption)).
-
-The repo needs `vars.SECRETS_APP_CLIENT_ID`, `secrets.SECRETS_APP_PRIVATE_KEY`, and
-its own `SOPS_AGE_KEY` in each store it uses. A job that reads an
-`env-<name>` grant declares `environment: <name>`, which is what hands it that
-environment's key.
-
-### Rotate a consumer key
-
-`make rotate REPO= CONTEXT=`, `make build`, `make verify`, commit, then with
-the Owner's go-ahead `CONFIRM_SET_KEYS=1 make set-keys REPO= CONTEXT=`. The old
-key stops working at HEAD once the rebuilt `dist/` is pushed.
-
-### Remove a consumer
-
-Remove it from `access.map`, `make build`, then `make retire REPO= CONTEXT=`
-(it refuses while the identity is still granted), commit, and, with the Owner's
-go-ahead, the `gh secret delete` that `retire` prints (`--app <ctx>`, or
-`--env <name>` for an `env-<name>` context).
-
-### Add or remove a maintainer
-
-Edit the `age:` list in `.sops.yaml`, then
-`sops updatekeys src/**/*.sops keys/repos.env.sops` and commit.
-
-### A key or value leaked
-
-1. **A consumer private key:** rotate it (above). Everything that key could
-   decrypt, including in git history, is exposed, so rotate those values at
-   their upstream providers too.
-2. **A secret value:** revoke and reissue it at the upstream provider
-   first, then update `src/`, `make build`, and commit. `git revert` doesn't
-   un-leak anything.
-3. **A maintainer key:** every consumer private key in `keys/repos.env.sops`
-   is exposed. Remove the maintainer, rotate every consumer key, and rotate
-   the secret values.
-
-## Scheduled rotation (both strategies)
-
-The standard's "Rotation and break-glass" sets the schedule: regular keys every
-9 months, break-glass every 12, never in the same change. `.sops.yaml` records
-the month each key was minted; read it to see what's due. When a key is
-due, tell the Owner which one and wait for a go-ahead before touching GitHub.
-
-### Rotate the regular keys (every 9 months)
-
-1. **People:** each maintainer and developer runs `age-keygen`, sends you the
-   public half, and keeps the old key until step 4.
-2. **CI keys:** single repo, `make secrets-mint CONTEXT=<ctx> CONFIRM_MINT=1`
-   for each; estate, `make rotate REPO= CONTEXT=` for each consumer.
-3. Swap the public keys and their `minted` comments, then re-wrap with a new
-   data key: single repo, `make secrets-updatekeys ROTATE=1`; estate, the
-   maintainer list in `.sops.yaml`, `sops updatekeys` and `sops rotate -i` on
-   `src/**/*.sops` and `keys/repos.env.sops`, then `make build` and
-   `make verify`. Commit and push; for the estate, then
-   `CONFIRM_SET_KEYS=1 make set-keys`.
-4. Drill break-glass (below), then ask everyone to destroy their old keys.
-
-### Drill break-glass (at every regular rotation)
-
-The Owner, holding the offline key, decrypts one file per scope to
-`/dev/null`, so no value is shown:
-
-- Single repo: `SOPS_AGE_KEY_FILE=<break-glass file> make -s secrets-env FILE=<scope>/<file>.env >/dev/null`
-  for each scope.
-- Estate: `SOPS_AGE_KEY_FILE=<break-glass file> sops -d --input-type dotenv --output-type dotenv <file> >/dev/null`
-  on one `src/` and one `dist/` file per scope.
-
-Report each scope's pass or fail. A failure is a break-glass rotation now, not
-in a year.
-
-### Rotate break-glass (every 12 months)
-
-1. The Owner generates the new key offline and makes two copies for two
-   custodians.
-2. Add its public key beside the old one: single repo, as `&breakglass_next` in
-   the first rule and `*breakglass_next` in the rest, then
-   `make secrets-updatekeys`; estate, in `.sops.yaml`, then
-   `sops updatekeys` on `src/` and `keys/`. For the estate, also replace
-   `breakglass.pub` with it, then `make build`.
-3. Drill the new key (above). Don't go on until every scope passes.
-4. Remove the old key. Single repo: delete the old `&breakglass` entries,
-   rename `&breakglass_next` to `&breakglass` with its `minted` comment, and
-   run `make secrets-updatekeys ROTATE=1`. Estate: remove it from `.sops.yaml`,
-   then `sops updatekeys` and `sops rotate -i` on `src/` and `keys/`. Run the
-   checks, commit and push.
-5. The custodians destroy both copies of the old key.
-
-## The kits
-
-`templates/single-repo/` implements the single-repo contract: `secrets.mk`
-wraps `scripts/secrets.sh`, which runs under macOS's bash 3.2, parses the
-kit's `.sops.yaml` layout (anchors named for identities), and checks
-recipients from SOPS's plaintext metadata, so `secrets-check` needs no key.
-`secrets-sync` targets Google Cloud Secret Manager; for AWS or Azure, adapt
-its store calls. `tests/test-single-repo.sh` exercises every single-repo
-flow above with stub `gh` and `gcloud`.
-
-`templates/secrets-repo/` implements the estate contract, and
-`tests/test-kit.sh` exercises every estate flow above in a sandbox. Both
-tests need `sops` and `age`, and skip without them. The estate kit meets the
-two constraints in the standard's "Reference implementation":
-
-- `build.sh` runs `sops --config /dev/null` for `dist/`. With the committed
-  `.sops.yaml`, sops otherwise refuses stdin with "no matching creation
-  rules". It writes through a temp file, so a failed encrypt never leaves an
-  empty `dist/` file behind.
-- The scripts run under macOS's bash 3.2, with no associative arrays.
-
-The kit also carries `verify` (grants, denials, and freshness, checked with
-each consumer key), `retire`, a keyless `check.sh` shared by the hook and
-CI, and `dist/` cleanup when a file leaves `access.map`.

@@ -342,7 +342,7 @@ session continues the run. After the answer it reads:
     In GaryRudolph/public, read specs/handoffs/plan-auth-otter.md. The plan is already tagged.
     On branch feature/auth-otter (task branch): subagents commit each finished step.
     Run in unattended mode.
-    Run the personal-plan-orchestrate skill and resume at its loop.md:
+    Run the personal-plan-orchestrate skill and resume at its resume.md:
     dispatch subagents per its procedure and pause only where the
     recorded mode stops. Do not execute plan work inline. The mode line
     above is the kickoff answer. If the Status line shows BLOCKED,

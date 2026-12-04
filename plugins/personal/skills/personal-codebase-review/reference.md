@@ -1,5 +1,27 @@
 # personal-codebase-review reference
 
+The templates, prompts and branches `SKILL.md` names at the step that uses
+them; read only that section.
+
+Contents:
+
+- Log
+- Register
+- Summary
+- Member PR
+- Issue
+- Fix claim
+- Terminal summary
+- Walk card
+- Reviewers
+- Dimension prompts
+- Slices
+- Verifier
+- Hotspots
+- Harnesses
+- Schedule (optional)
+- Estate
+
 ## Log
 
 `specs/reviews/README.md`, created by the first review:
@@ -364,3 +386,41 @@ through step 6, then the first half of step 7: it pushes the task branch,
 opens the draft PR and the issue, queues the walk card, and reports with
 the "Next" block. A review PR that sits unread is
 the signal that the cadence is wrong.
+
+## Estate
+
+Read when the mode is `estate`. Each part adds to the step it names in
+`SKILL.md`.
+
+### 2. Choose
+
+For `estate`, settle members and home before anything else: `repos.mk`,
+else the last estate's members, else ask the Owner for a list or wildcard (a
+plain question, since the answer is open) and re-run the facts with
+`--members`. Show the resolved list (cloned, on GitHub only) and the home
+repo, and wait for a yes in the choice dialog. Members that aren't cloned
+are cloned read-only into `.scratch/estate/` for the review, or, on a
+runner, attached first (`add_repo`) when the harness allows it.
+
+### 5. Fix review
+
+In an estate, set each home finding with a `Contained:` line from the
+facts' `estate rollup`: `fixed` once every finding it names is fixed in its
+member, else still `open` with what's left in `Resolution:`. Don't edit
+member registers from here; each member's own reviews set those.
+
+### 6. Write the register, then the summary
+
+In an estate, delegate each finding that needs work in a member: write it into
+that member's own register under the member's next `r{N}` ("Register"
+above), add its `Contained:` line in the home, and write each member's
+`estate` row.
+
+### 7. Show it
+
+In an estate, the home issue and PR first, then one PR per member, each with its log row and delegated register, a body
+from "Member PR" above, and the member's own issue for its
+delegated findings. Delegated findings get their remediation in their
+member, like any finding there. An estate queues the walk card last, once
+every member issue exists, since the card lists them; not before the home
+PR.
