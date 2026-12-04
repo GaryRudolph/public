@@ -324,8 +324,8 @@ def work(a):
                               "the concern would clear without rechecking them")
         recorded = {c["group"]: c["from"] for c in before["concerns"] if c["wave"] == nxt["wave"]}
         for g in groups:
-            rev = lambda r: ps.git_out(g["workdir"], "rev-parse", "--verify", "--quiet", r + "^{commit}")  # noqa: E731
-            if not rev(g["from"]) or rev(g["from"]) != rev(recorded[g["id"]]):
+            start, want = (ps.git_out(g["workdir"], "rev-parse", "--verify", "--quiet", r + "^{commit}") for r in (g["from"], recorded[g["id"]]))
+            if not start or start != want:
                 raise Refused(f"fix-up group {g['id']!r} starts at {g['from']}, but its Review log line recorded {recorded[g['id']]}: "
                               "a later start would skip the range that failed")
 
