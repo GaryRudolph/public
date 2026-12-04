@@ -821,7 +821,7 @@ def a_prompt_confirmation_needs_the_prompts_own_mode_line():
 
 
 
-# ---- loop.md "Resume": a fresh session answers the stop an earlier session saved ----
+# ---- resume.md "Resume": a fresh session answers the stop an earlier session saved ----
 
 NOW = __import__("time").time()
 

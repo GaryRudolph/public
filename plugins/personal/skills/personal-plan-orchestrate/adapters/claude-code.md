@@ -107,7 +107,7 @@ save, start or queue it (load a deferred tool with ToolSearch):
   branch. The prompt arrives as `inbound_origin: mcp_create_session`, not
   a human message, so it is no paste: the new session asks the Owner to confirm
   unattended with one click ("A session **not** started from a paste" in
-  `loop.md` "Resume", and "The confirmation" above). Say so, with the new
+  `resume.md` "Resume", and "The confirmation" above). Say so, with the new
   session's id. If the call fails, fall back to the card.
 - **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
   `[exec] Orchestrate <plan name>` (`[deep]` under `parent opus`), `tldr` one line starting `Sonnet high:` (`Opus high:`)

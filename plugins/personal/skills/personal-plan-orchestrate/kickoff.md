@@ -2,7 +2,7 @@
 
 Part of [`SKILL.md`](SKILL.md), which says when to read this file: before
 a plan's kickoff, until the kickoff answer is recorded. A session that
-finds a Kickoff block with a `mode:` line reads [`loop.md`](loop.md)
+finds a Kickoff block with a `mode:` line reads [`resume.md`](resume.md)
 "Resume" instead, and comes here only where that section sends it (the
 kickoff question again, or "Reading the answer"). Section names in quotes
 refer to this file unless they name another.
@@ -71,7 +71,7 @@ branches"), and the git email in each (core.md "Verify git email").
    `specs/handoffs/` or `.scratch/`, else the plan in the conversation. If
    the plan already has a Kickoff block with a `mode:` line (a run under
    way, or a kickoff waiting for its answer), don't run these steps: go to
-   `loop.md` "Resume", which covers a pasted Kickoff prompt and a session
+   `resume.md` "Resume", which covers a pasted Kickoff prompt and a session
    started any other way.
 2. **Tag, group and mark waves.** If the plan isn't tagged, run
    `personal-plan-tag-tiers`. Then the no-thrash grouping pass: consecutive
@@ -196,7 +196,7 @@ branches"), and the git email in each (core.md "Verify git email").
     to `loop.md` "Each unit"; nothing needs copying. If this session runs
     another model than the recorded `parent`, first say the `/model
     <alias>` and `/effort high` lines to switch to and wait for the
-    Owner's go, as `loop.md` "Resume" step 2 does: the `parent` field
+    Owner's go, as `resume.md` "Resume" step 2 does: the `parent` field
     decides what escalates, so a loop on the other model would run
     without its Opus check, or pay Opus for bookkeeping. Otherwise (`New session`, or a
     typed answer on a workstation without `here`): queue the Kickoff prompt

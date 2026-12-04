@@ -157,7 +157,7 @@ avoids the runner Stop hook.
   also blocks `sleep N; cmd` chains: don't wait in the shell. The container
   stays up while a run works.
 - **A cloud session** gets its own `claude/…` branch from the default
-  branch: `loop.md` "Resume", path (b), fast-forwards it to the prompt's
+  branch: `resume.md` "Resume", path (b), fast-forwards it to the prompt's
   branch. One the kickoff starts
   with `create_session` ("A new session" above) is assigned the task
   branch itself.

@@ -59,4 +59,4 @@ When `plan_state.py` has no `next` and the last review passed:
 
 Until the ship session removes them, the plan and the handoff stay on the
 branch: a pasted Kickoff prompt then finds `plan complete` and dispatches
-nothing (`loop.md` "Resume").
+nothing (`resume.md` "Resume").
