@@ -9,7 +9,7 @@ Contents: [Runner signals](#runner-signals) · [Kickoff (once per plan)](#kickof
 
 ## Runner signals
 
-Read them with one shell call (on Cursor, the Cloud MCP check below) and
+Read them with one shell call (on Grok Build desktop, the Cloud MCP check below) and
 write them as fixed tokens, so a later session can compare its own
 environment with the record:
 
@@ -19,18 +19,18 @@ environment with the record:
 |---|---|
 | `CLAUDE_CODE_REMOTE=true` | `runner=cloud`, or `runner=self-hosted` with `CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE=self_hosted` |
 | `CI=true` or `GITHUB_ACTIONS=true` | `runner=ci`: nobody can reply, so the invoking words are the answer |
-| Cursor: the Cursor Cloud MCP's `run-info` tool is in your tool list and answers | `harness=cursor runner=cloud` |
+| Grok Build desktop: the Cloud MCP's `run-info` tool is in your tool list and answers | `harness=cursor runner=cloud` |
 | none of these (Remote Control included) | `runner=none`: a workstation |
 
-`harness` is `claude-code`, `cursor`, `codex`, `grok`, `gemini` or `muse`.
+`harness` is `claude-code`, `cursor` (the Grok Build desktop), `codex`, `grok`, `gemini` or `muse`.
 A runner proposes unattended; a workstation proposes gated. The Owner's answer
 decides. `CLAUDE_CODE_SESSION_ATTENDED` is undocumented; ignore it.
 
-**A Cursor cloud agent** proposes unattended, and the Owner may still answer
-gated. Cursor documents its Cloud MCP, with the `run-info` tool, as
+**A Grok Build desktop cloud agent** proposes unattended, and the Owner may
+still answer gated. Its docs describe the Cloud MCP, with the `run-info` tool, as
 "available during Cloud Agent runs", so the tool answering is the signal
-(`adapters/cursor.md` "Runner signal"). `CURSOR_AGENT` marks any Cursor
-agent's terminal, local ones included, and is not a signal. A team admin
+(`adapters/grok-build-desktop.md` "Runner signal"). `CURSOR_AGENT` marks any
+desktop agent's terminal, local ones included, and is not a signal. A team admin
 can turn the Cloud MCP off; then nothing marks the cloud agent, and it
 records `runner=none` and proposes gated.
 
@@ -233,7 +233,7 @@ with two questions:
 
 Propose gated, and say why, where unattended can't run: no remote for the
 plan's repo (decision 11), or a workstation on a harness with no hook to
-check it. A runner on such a harness (a Cursor cloud agent) still proposes
+check it. A runner on such a harness (a Grok Build desktop cloud agent) still proposes
 unattended, saying that the mode rests on the parent there.
 
 An invoking message that names a mode ("orchestrate this unattended") only
