@@ -14,8 +14,10 @@ description: >-
 Runs the procedure in
 [`../personal-standards/standards/review.md`](../personal-standards/standards/review.md),
 which says what a good guide looks like: the tiers and their checklists,
-the description layout, the before and after, evidence, diagrams, the
-plan-time preview, review surfaces, and the draft. Read it first; this file doesn't repeat it.
+the description layout, the before and after, evidence, diagrams and the
+draft. Read it first; this file doesn't repeat it. For a visual change, a
+plan's preview or a repo's review surface, also read
+[`review-visuals.md`](../personal-standards/standards/review-visuals.md).
 [`reference.md`](reference.md) has the bucket table, the diagram recipe, the
 review time arithmetic, and the shapes of the plan section and the terminal
 summary.
@@ -91,11 +93,11 @@ or add a worktree to get the before.
   recipe or `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
   follow the surface's `Preview` (`if-cheap` when omitted); a plan's preview
   images are the same combined, labelled image in the aspect-fit layout
-  (review.md "Visual changes"), the mockup side labelled `After (mockup)`.
+  (review-visuals.md "Visual changes"), the mockup side labelled `After (mockup)`.
 - Text output (CLI output, an infrastructure plan): paste it only where
   review.md "Before and after" (the images' visibility rule) allows.
-- A visual (a diagram, or something a person looks at): read review.md
-  "Visual changes" and follow it, from the combined image to where it may
+- A visual (a diagram, or something a person looks at): read
+  review-visuals.md "Visual changes" and follow it, from the combined image to where it may
   be hosted and the link that embeds it. Customer data, secrets or personal
   data never go in any repo, private included: re-render from fixtures.
 

@@ -42,7 +42,7 @@ default.
    clear only from the plan.
 6. The launch is by name.
 7. An unattended mode was confirmed in this session, for this harness and
-   runner, and not taken back (`kickoff.md` "Reading the answer", decision 9
+   runner, and not taken back (`question.md` "Reading the answer", decision 9
    and the mode switch).
 8. A raised guard carries an approval of `gate-guard`, and a raised fix-up
    cap one of `gate-1`. Raised since this session's last launch, or, in a

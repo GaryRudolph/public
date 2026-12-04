@@ -144,8 +144,8 @@ recommendation wins.
   `At head:` when the code moved since the review.
 - **Problem**: where and how bad, in a short paragraph.
 - **Options**: for a plain fix with no real alternative, what the fix
-  touches and what accepting it as is would cost. Apply review.md's "Fix
-  what's real": when it doesn't happen in real use today and the fix isn't
+  touches and what accepting it as is would cost. Apply review-agent.md's
+  "Fix what's real": when it doesn't happen in real use today and the fix isn't
   trivial, recommend `Accept as is` and put it first.
 - **Before / after**, only when it helps the call: what changes for a
   contract, a flow, a command's output or a config. Chat forms only:

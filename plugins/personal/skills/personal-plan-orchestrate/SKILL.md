@@ -132,7 +132,8 @@ Read each file when its phase starts, and not before:
 
 | Phase | Read |
 |---|---|
-| A plan with no Kickoff block, or one whose `mode:` line is still `pending` from this session's own kickoff | [`kickoff.md`](kickoff.md): runner signals, task branches, the kickoff steps and question, the Kickoff prompt |
+| A plan with no Kickoff block, or one whose `mode:` line is still `pending` from this session's own kickoff | [`kickoff.md`](kickoff.md): runner signals, task branches, the kickoff steps |
+| The kickoff question: asking it (`kickoff.md` step 8, or `resume.md` asks again), reading its answer, writing the Kickoff prompt | [`question.md`](question.md) |
 | A session that didn't run the kickoff finds a Kickoff block with a `mode:` line (a pasted Kickoff prompt, a new session, a resume), or the Owner switches the mode or the parent mid-run | [`resume.md`](resume.md): resume, mode switch, parent switch |
 | Every unit, every stop and every answer | [`loop.md`](loop.md): each unit, stops and the context threshold, saving before a question, the handoff, the token tally |
 | `plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up, a check fails, or a worker discloses a breach | [`gates.md`](gates.md): the gate table and its rules |

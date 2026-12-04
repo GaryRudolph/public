@@ -249,7 +249,7 @@ gated anywhere else. No hook checks an unattended confirmation or the gates
 on the desktop, so the kickoff question says the mode rests on the parent there,
 and the Owner may answer either mode.
 
-Questions are typed answers, read by `kickoff.md` "Reading the answer", unless
+Questions are typed answers, read by `question.md` "Reading the answer", unless
 the session offers a multiple-choice tool; then ask the same choices with
 it. A new session is a pasted prompt: print it on its own (the standard's
 §"Printing a prompt in chat").

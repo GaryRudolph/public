@@ -42,7 +42,7 @@ A reader decides within a screen whether to keep going. So a repo's docs are a l
 
 ## Docs Map in AGENTS.md
 
-The ladder drifts unless whoever changes the code knows which doc describes it. A repo's `AGENTS.md` carries a `## Docs` section: the ladder's map, then the changes that trigger a doc update, each naming the files. It sits beside [review.md](review.md) "Review surfaces", the other structured `AGENTS.md` section.
+The ladder drifts unless whoever changes the code knows which doc describes it. A repo's `AGENTS.md` carries a `## Docs` section: the ladder's map, then the changes that trigger a doc update, each naming the files. It sits beside [review-visuals.md](review-visuals.md) "Review surfaces", the other structured `AGENTS.md` section.
 
 ```markdown
 ## Docs
@@ -187,7 +187,7 @@ Reserve plain "step" prose for procedural steps in user-facing docs (onboarding 
 
 Model-tier tagging, the model picker and price table, STOP markers, kickoff and progress conventions, STOP-gate semantics, and subagent delegation are in [plan-execution.md](plan-execution.md).
 
-A plan that changes a contract, a flow, a schema, or a repo's review surface carries a **Shape of the change** section: the areas it touches with their expected review tags, and a before/after preview when one is cheap (else `Preview skipped: <reason>; before/after at completion`). See [review.md](review.md) "Plan-time preview".
+A plan that changes a contract, a flow, a schema, or a repo's review surface carries a **Shape of the change** section: the areas it touches with their expected review tags, and a before/after preview when one is cheap (else `Preview skipped: <reason>; before/after at completion`). See [review-visuals.md](review-visuals.md) "Plan-time preview".
 
 ### Handoffs between milestones
 

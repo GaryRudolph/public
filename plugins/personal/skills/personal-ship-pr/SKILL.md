@@ -12,7 +12,7 @@ description: >-
 # personal-ship-pr
 
 The loop around a PR, from draft to the Owner's merge. This file adds the
-order, the waits and the exits to [`review.md`](../personal-standards/standards/review.md)
+order, the waits and the exits to [`review-agent.md`](../personal-standards/standards/review-agent.md)
 "Agent reviews on a PR" (the triage) and [`git.md`](../personal-standards/standards/git.md)
 "Pull Requests" (the description, tagalongs); read those sections only.
 
@@ -85,7 +85,7 @@ loop starts (step 4).
   [skim], no risk tags.` The tally repeats it.
 - **`[security]`:** also the harness's security review where it has one
   (Claude Code's `/security-review`).
-- Tier each finding, then triage it, as review.md says ("Tier each
+- Tier each finding, then triage it, as review-agent.md says ("Tier each
   finding first", "Fix what's real"): fix what happens in real use of
   this code, and decline the rest in one line naming the missing trigger
   (a security finding still goes to the Owner). These findings have no threads: each is counted in the
@@ -144,18 +144,18 @@ repo asks for.
 2. Collect every finding from each of them: the inline threads and the
    review body, where a reviewer like Copilot lists findings it has no
    thread for (such as "previously missed" ones). Tier each one before deciding anything
-   (review.md "Tier each finding first"): the area's tag from the PR's
+   (review-agent.md "Tier each finding first"): the area's tag from the PR's
    guide, raised or lowered by what the finding and its fix touch. The
    tier sets how hard you verify it and whether it's yours to decide or
    the Owner's.
-3. Triage each (review.md), "Fix what's real" first: a finding that
+3. Triage each (review-agent.md), "Fix what's real" first: a finding that
    needs an input, caller or state the code's intent rules out is
    declined, however small its fix (a security finding still goes to the
    Owner). A finding that repeats one already declined
    gets no change, and a reply linking the earlier one (a body-only one,
    a tally line saying so). A fix the size of
    a tagalong is made here, not deferred. Re-tag the guide in this round as
-   review.md "Tier each finding first" says, editing the description
+   review-agent.md "Tier each finding first" says, editing the description
    whether or not the round pushes. If a raise lifts the PR's review level
    or adds a risk tag, rerun step 2's review at the new level with this
    round's fixes (and `/security-review` for a new `[security]`).
@@ -233,7 +233,7 @@ with the base").
 
 ## Fast lane
 
-review.md "Fast lane" says when a change qualifies: `[skim]` or `[skip]`,
+review-agent.md "Fast lane" says when a change qualifies: `[skim]` or `[skip]`,
 no risk tag, prose that changes what nothing does, about 10 changed
 lines, and CI already green on the PR. Check it for the whole PR at step
 1, and at each later push (a round's fixes, an ask from the Owner, a

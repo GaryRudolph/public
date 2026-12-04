@@ -112,7 +112,7 @@ Also kept: the approval gates (Pause after each step, Wait for approval, Wait fo
 | Bullet | Chars | Full rule already in | One line keeps |
 |---|---|---|---|
 | Queue sessions | 2,744 | session-handover.md "Handing work to another session" | tier every handed-over unit first; the PR is the unit of handoff |
-| Take a finished change from draft PR to merge-ready | 1,680 | `personal-ship-pr`, review.md "Agent reviews on a PR", "Fast lane" | open the draft unasked; never merge; the loop is pre-approved |
+| Take a finished change from draft PR to merge-ready | 1,680 | `personal-ship-pr`, review-agent.md "Agent reviews on a PR", "Fast lane" | open the draft unasked; never merge; the loop is pre-approved |
 | AI attribution (footer mechanics) | 1,239 | git.md "AI Agent Behavior" | the `Assisted-by: Claude Code` trailer, no agent `Co-authored-by`, the `---` footer on GitHub posts |
 | Hand over a review guide, not a diff | 1,074 | review.md, `personal-review-guide` | the PR description is a review guide |
 | Stack dependent PRs, sparingly | 1,011 | git.md "Stacked PRs" | stack only when git.md's four conditions hold |
