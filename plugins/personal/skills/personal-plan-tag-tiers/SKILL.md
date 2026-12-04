@@ -39,11 +39,8 @@ STOP-and-swap) and [`personal-plan-orchestrate`](../personal-plan-orchestrate/SK
 only to pick a mode, and writes none of them down. It runs no step except on
 the Owner's answer in step 7.
 
-Keeping tagging separate is the whole point: the **tags stay honest**. The
-no-thrash logic in the drivers may run a short `[fast]` run on the `[exec]`
-model to avoid a model swap, but it never rewrites the `[fast]` tag. So a
-tagged plan always shows how complex the task actually was, independent of how
-it ends up being executed.
+Tags stay honest: a driver may run a short `[fast]` run on the `[exec]`
+model, but never rewrites the tag.
 
 ## Procedure
 
@@ -199,17 +196,3 @@ After tagging, print a short summary so the Owner can size the work:
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,
   core.md "Wait for approval"); the tags and the section stand.
-
-## See also
-
-- [`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md) —
-  passive driver. Groups the tagged steps into execution waves (no-thrash),
-  inserts STOP markers + a passive Kickoff block, and hands each model swap
-  off to you.
-- [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) —
-  active driver, on Claude Code and Grok Build Desktop. Same wave grouping, but the
-  `[deep]` parent dispatches each wave to subagents on the tier's model and
-  pauses only where its recorded mode stops.
-- `../personal-standards/standards/plan-tagging.md` — canonical reference
-  for tiers, the downgrade checklist, tag placement, the Shape section,
-  and the execution modes and their ladder ("Execution recommendation").
