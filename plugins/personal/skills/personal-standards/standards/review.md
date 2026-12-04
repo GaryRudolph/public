@@ -144,7 +144,7 @@ A review an agent posts on the PR is a second opinion on a finished change: `/co
   | --- | --- | --- |
   | `[study]` | Read the surrounding code and its callers; trace the trigger end to end | Fixes a real finding when the fix keeps the contract and the design; asks the Owner when the fix would change either, or when it would decline |
   | `[check]` | Trace the trigger in the code: which caller, which input | Fixes it, with a test that fails without the fix where behavior changes, or declines naming the missing trigger |
-  | `[skim]` | Read the line: is it right? | Takes it when it's right and small, else declines in one line |
+  | `[skim]` | Read the line: is it right? | Takes it when it's right for real use ("Fix what's real") and small, else declines in one line |
   | `[skip]` | Is the tool's input wrong, or its output stale? | Never hand-edits: fixes the input and reruns the tool, or declines naming the tool |
 
   A finding with a `[security]` tag goes to the Owner and stays open until they decide, whatever its tier. A finding tiered below its area's tag says so in its reply (`` `[skim]`, below the area's `[study]` ``), so a decline the Owner would have been asked about on the area's tag stays visible.

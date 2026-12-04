@@ -89,7 +89,8 @@ other reviewer (step 4).
   (Claude Code's `/security-review`).
 - Tier each finding, then triage it, as review.md says ("Tier each
   finding first", "Fix what's real"): fix what happens in real use of
-  this code, and decline the rest in one line naming the missing trigger. These findings have no threads: each is counted in the
+  this code, and decline the rest in one line naming the missing trigger
+  (a security finding still goes to the Owner). These findings have no threads: each is counted in the
   tally by tier and outcome, with the why for a decline.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
@@ -128,8 +129,9 @@ its rulesets, not this skill's: never request a review (no
 `request_copilot_review`, no reviewer added). Work only the reviews the
 repo asks for.
 
-1. About two minutes after the ready or a push, read the PR
-   (`pr_state.py`, or `pull_request_read`): its `requested_reviewers` and
+1. About two minutes after the ready or a push (`pr_state.py --pr <n>
+   --wait-until change --timeout 120`; on the web, one `send_later`),
+   read the PR (`pr_state.py`, or `pull_request_read`): its `requested_reviewers` and
    the reviews on the head. A reviewer there, whether a ruleset added it
    (Copilot, Claude Code Review) or the Owner did by hand, is a requested
    review: wait for it on the head commit. When none is there, this step
@@ -147,7 +149,8 @@ repo asks for.
    the Owner's.
 3. Triage each (review.md), "Fix what's real" first: a finding that
    needs an input, caller or state the code's intent rules out is
-   declined, however small its fix. A finding that repeats one already declined
+   declined, however small its fix (a security finding still goes to the
+   Owner). A finding that repeats one already declined
    gets no change, and a reply linking the earlier one (a body-only one,
    a tally line saying so). A fix the size of
    a tagalong is made here, not deferred. Re-tag the guide in this round,
