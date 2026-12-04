@@ -1,14 +1,11 @@
 ---
 name: personal-media-preview
 description: >-
-  Make phone-sized previews of what a session produced before showing them:
-  a 720p H.264 clip of 10 seconds or less (a labelled flyover up to 60
-  seconds), stills at 2048 px or less, a contact sheet of a video's frames,
-  and a decimated GLB for 3D, within the caps in standards/media.md. Use
-  before sending any render, turntable, flyover, screenshot, point cloud or
-  mesh to chat or an artifact, when a video or image is too big or too long
-  to view on a phone, or for "make a preview", "make a clip", "contact
-  sheet", "flyover", or "show me the result".
+  Makes phone-sized previews (short 720p clips, downsized stills, contact
+  sheets, decimated GLB) before a render, video, screenshot, point cloud
+  or mesh goes to chat or an artifact. Use for "make a preview", "make a
+  clip", "contact sheet", "flyover", "show me the result", or any media
+  too big for a phone.
 ---
 
 # personal-media-preview

@@ -1,14 +1,11 @@
 ---
 name: personal-allowlist-scout
-description: >
-  Scans every git repo in the currently open workspace, detects build tooling,
-  classifies each discovered command by access/intent, and proposes the safe
-  subset (Inspect + Build & test only) that is missing from the existing
-  per-harness allowlists. Confirms repo by repo; writes only the harness files
-  that are missing each approved command; never writes a denylist; never edits
-  the global meta-source. Triggers: "propose agent allowlist", "what commands
-  are safe to auto-run", "audit repo build commands", "which make targets
-  should I allowlist", "add missing allowlist entries".
+description: >-
+  Scans the open workspace's git repos for build commands and proposes the
+  safe, read-only and build-and-test subset missing from each harness's
+  allowlist, repo by repo. Use for "propose agent allowlist", "what
+  commands are safe to auto-run", "which make targets should I allowlist",
+  "add missing allowlist entries".
 ---
 
 # Allowlist Scout Skill

@@ -1,16 +1,11 @@
 ---
 name: personal-merge-train
 description: >-
-  Run a set of fixes unattended as a merge train: decide each item by the
-  standards, group them into PRs, drive each to merge-ready with
-  personal-ship-pr, and keep a digest page of the merge order and the
-  decisions made for the Owner. Asks the Owner once, up front, besides any
-  confirmation the repo's own rules want at the moment of an action.
-  Sources: a personal-codebase-review register, a walk's outcomes, a plan's
-  PR list, a list of issues. Triggers: "fix them unattended", "make
-  everything merge ready", "chain the branches", "keep a digest", "merge
-  train", "decide for me and keep a digest", "run the remediation
-  unattended".
+  Runs a set of fixes unattended as a merge train: decides each item by
+  the standards, groups them into stacked PRs, drives each to merge-ready,
+  and keeps a digest page of order and decisions. Use for "merge train",
+  "fix them unattended", "make everything merge ready", "chain the
+  branches", "keep a digest".
 ---
 
 # 🚂 personal-merge-train

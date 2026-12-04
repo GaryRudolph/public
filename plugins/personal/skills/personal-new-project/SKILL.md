@@ -1,15 +1,11 @@
 ---
 name: personal-new-project
 description: >-
-  Start a new project, repo, package, or service to the personal standards: choose a boring
-  stack, look up the current latest stable version of every language,
-  runtime, framework, SDK, build tool, and library from its registry (never
-  from training data), check end-of-life dates, record the version baseline,
-  and lay the project out per the architecture, testing, documentation,
-  Makefile, and git standards, then apply the per-repo agent baseline
-  (personal-repo-baseline). Use when asked to "start a new project",
-  "scaffold", "bootstrap", "set up a new repo/service/package", or "create
-  a new app". Not for upgrading an existing repo.
+  Starts a new project, repo, package or service on a boring stack at the
+  latest stable versions looked up from registries, laid out to the
+  personal standards, then applies the repo baseline. Use for "start a new
+  project", "scaffold", "bootstrap", "set up a new repo/service/package",
+  "create a new app"; not for upgrades.
 ---
 
 # personal-new-project

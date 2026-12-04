@@ -1,12 +1,10 @@
 ---
 name: personal-my-voice
 description: >-
-  Gary Rudolph's writing voice: tone, length, greetings and habits for
-  email outside his company, email to colleagues, Slack and one-pagers,
-  plus the words and constructions he never uses. This is the
-  my-voice profile that voice skills such as playbook-my-voice look for.
-  Load when drafting anything sent as Gary: "in my voice", "write this as
-  me", "reply as me".
+  Gary Rudolph's writing voice for email, Slack and one-pagers: tone,
+  length, greetings, and words he never uses; the my-voice profile voice
+  skills look for. Use when drafting anything sent as Gary: "in my voice",
+  "write this as me", "reply as me".
 ---
 
 # Gary's voice

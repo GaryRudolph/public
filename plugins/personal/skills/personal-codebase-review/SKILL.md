@@ -1,16 +1,11 @@
 ---
 name: personal-codebase-review
 description: >-
-  Review the default branch rather than a diff: incremental (since the last
-  logged review), full (architecture, contracts, boundaries and hotspots at
-  one commit), or estate (architecture and duplicated code across repos that
-  coordinate). Writes a findings register and a PR-shaped summary to
-  specs/reviews/; remediation is separate. Modes: status, incremental, full,
-  estate. Triggers: "review main", "codebase review", "full review",
-  "incremental review", "review since the last review", "estate review",
-  "review across repos", "is a review due", and a milestone's review gate. A
-  "Review due" line in a shipped PR's report is information for the Owner,
-  not a trigger.
+  Reviews the default branch, not a diff: incremental since the last
+  logged review, full, or estate across coordinating repos, with a
+  findings register in specs/reviews/. Use for "review main", "codebase
+  review", "full review", "incremental review", "estate review", "is a
+  review due", or a milestone's review gate.
 ---
 
 # personal-codebase-review
@@ -36,7 +31,8 @@ the harness doesn't cover, the verifier and the record.
 | `full` | Architecture, contracts, boundaries, hotspots at `<head>`, fix review | Register, summary, log row |
 | `estate` | Architecture and duplication across member repos | Register and summary in the home repo; in every member, a log row and the findings delegated to it |
 
-With no mode, run `status` and propose one.
+With no mode, run `status` and propose one. A `Review due` line in a
+shipped PR's report is for the Owner to act on, not a trigger.
 
 ## Procedure
 

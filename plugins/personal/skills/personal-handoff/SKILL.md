@@ -1,13 +1,10 @@
 ---
 name: personal-handoff
 description: >-
-  Write handoff and plan files with the right name, place, and
-  contents: session handoffs and saved agent plans in
-  .scratch/{handoff|plan}-{topic}-{word}.md (specs/handoffs/ on a cloud or
-  self-hosted runner), and milestone handoffs in
-  specs/handoffs/handoff-m{N+1}-{topic}.md. Use when asked to "handoff",
-  "write a handoff", "save the plan", or "write the plan to a file", when
-  plan mode produces a plan, or when moving from milestone m{N} to m{N+1}.
+  Writes session handoffs, saved plans and milestone handoffs with the
+  right name, folder and contents. Use for "handoff", "write a handoff",
+  "save the plan", "write the plan to a file", when plan mode produces a
+  plan, or when moving from milestone m{N} to m{N+1}.
 ---
 
 # personal-handoff

@@ -1,15 +1,11 @@
 ---
 name: personal-review-guide
 description: >-
-  Write the review guide for an agent-made change so a human understands it
-  in about 2 minutes on a phone: tag each area [study], [check], [skim] or
-  [skip], set the PR's tier, show the before and after, and write the PR
-  description for a reader who hasn't seen the session. Modes: plan,
-  walkthrough (before opening the draft PR), pr (publish or refresh).
-  Triggers: "walk me through it", "explain the change", "review guide",
-  "write the PR description", "before and after", "what should I review",
-  before opening a PR, and when a plan changes a contract, a flow, a schema
-  or a review surface.
+  Writes the review guide for an agent-made change: tags areas [study] to
+  [skip], sets the PR tier, shows the before and after, and writes a PR
+  description readable on a phone in two minutes. Use before opening a PR,
+  for "walk me through it", "review guide", "write the PR description",
+  "what should I review", or a plan that changes a contract or flow.
 ---
 
 # personal-review-guide

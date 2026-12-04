@@ -1,18 +1,11 @@
 ---
 name: personal-review-walk
 description: >-
-  Walk the Owner through a review's outcomes one item at a time, in chat,
-  usually in its own [deep] card the codebase review queues: per item an
-  "n of N" header, the problem and the options, then the choices for that
-  item alone in a dialog (Later comes back to it), the answer recorded in a
-  walk file in specs/handoffs/, committed (and on a runner pushed) after
-  every answer. Ends with a tally and a remediation session per fix group;
-  it never fixes anything itself. Sources: a
-  personal-codebase-review tracking issue and its findings register, a PR's
-  review comments, /code-review output, a plan's open questions. Triggers:
-  "walk me through the findings", "go through the decisions", "one by one",
-  "triage the review", "let's go through issue #N", "continue the walk",
-  "where were we".
+  Walks the Owner through a review's outcomes one item per turn in chat,
+  recording each answer in a committed walk file; never fixes. Sources: a
+  codebase review's tracking issue, PR review comments, /code-review
+  output, a plan's open questions. Use for "walk me through the findings",
+  "one by one", "triage the review", "continue the walk", "where were we".
 ---
 
 # personal-review-walk
