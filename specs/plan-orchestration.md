@@ -188,7 +188,7 @@ Both guards set heredoc bodies and quoted strings aside first, and each acts onl
 
 `<P>` is the plugin's name, read from the skill's own name without `-plan-orchestrate`. The skill folder, the manifest's `name` and `args.plugin` always agree, so a renamed copy of the plugin (the phase 0 spike's `orch-spike`, or another org's) works unchanged.
 
-**The gate hook's rules** for a launch of any `*:plan-segment` (numbered as in `orchestrate_gate.py`; `adapters/claude-code.md` has the deny-to-fix table):
+**The gate hook's rules** for a launch of any `*:plan-segment` (numbered as in `orchestrate_gate.py`; `adapters/claude-code-ref.md` "The hooks" has the deny-to-fix table):
 1. `args.state` equals `plan_state.py` run now from disk.
 2. Approvals ride only on a launch in a turn a human message started or joined mid-turn, and `approval` is that human's latest message verbatim. An approval, a group's `answer`, a waiver or a mode answer that is the Kickoff prompt or holds its mode line is denied: a paste answers nothing.
 3. `canaryDone` is true only after an earlier canary launch in this session: one with `canaryDone` false, whether its unit split off a canary group or ran whole with one group.

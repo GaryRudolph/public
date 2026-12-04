@@ -313,7 +313,7 @@ answer given here goes through "After an answer" here, whose first check
 catches one already taken elsewhere. Either way the hook checks the same
 things: in a session with no launch yet, its baseline for a raised guard,
 a raised fix-up cap and a new waiver is the plan as committed before the
-session began (the adapter's "The hooks"). One cost stays: on a runner a
+session began (`adapters/claude-code-ref.md` "The hooks"). One cost stays: on a runner a
 fresh session's first launch canaries again when its unit has several
 groups (`gates.md`), so gated it adds a gate-5 stop.
 

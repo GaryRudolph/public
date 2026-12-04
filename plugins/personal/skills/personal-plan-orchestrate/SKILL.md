@@ -168,7 +168,7 @@ Work down this list and take the first that matches.
      copy of the plugin works unchanged. If `<P>:plan-worker` isn't among
      `Agent`'s subagent types, the plugin's agents aren't loaded: go passive.
    - If `Workflow` is missing (disabled, or Pro without the `/config`
-     opt-in), use the **Agent path** (`adapters/claude-code.md`). It sets
+     opt-in), use the **Agent path** (`adapters/claude-code-ref.md`). It sets
      each tier's effort per call, so if `Agent` has no `effort` parameter
      (Claude Code before v2.1.292), go passive.
    - Otherwise use the **workflow path**: you will **call the Workflow
