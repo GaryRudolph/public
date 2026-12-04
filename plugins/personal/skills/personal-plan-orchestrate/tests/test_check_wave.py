@@ -89,6 +89,15 @@ cases.append(("a commit under the heading's bare s2 for step m1.s2 fails", code 
 code, out = run("check", "--snapshot", tmp / "sb.json", "--group", group(bare, ["s2"], bare_from))
 cases.append(("a bare s2 is the ID in a plan with no milestones", code == 0 and not out["groups"][0]["problems"]))
 
+# ---- attribution is the harness's business: trailers are neither required nor banned ----
+tr = repo("trailers")
+(tmp / "st.json").write_text(json.dumps(run("snapshot", tr)[1]))
+tr_from = sh(tr, "rev-parse", "HEAD")
+commit(tr, "t1.txt", "m1.s1 Add t1\n\nBody.")
+commit(tr, "t2.txt", "m1.s2 Add t2\n\nBody.\n\nCo-authored-by: Someone <someone@example.com>")
+code, out = run("check", "--snapshot", tmp / "st.json", "--group", group(tr, ["m1.s1", "m1.s2"], tr_from))
+cases.append(("commits with no trailers, or a Co-authored-by trailer, pass", code == 0 and not out["groups"][0]["problems"]))
+
 # ---- v4: fix-ups in the repo that holds a tracked plan, and a leftover path checked again ----
 
 T = "\n\nAssisted-by: Claude Code"
