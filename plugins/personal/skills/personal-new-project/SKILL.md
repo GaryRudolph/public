@@ -141,8 +141,7 @@ for every new repo.
 
 Finish with the
 [`personal-repo-baseline`](../personal-repo-baseline/SKILL.md) skill. It
-writes `.claude/settings.json` with the agent attribution the plugin can't
-carry, which belongs in the first commit. Its GitHub merge settings wait
+writes the repo's `.claude/settings.json`, which belongs in the first commit. Its GitHub merge settings wait
 until the repo exists on GitHub; it asks before changing them.
 
 Follow the core working agreements throughout: pause after each step,

@@ -225,23 +225,29 @@ def decide(inp):
     command = (inp.get("tool_input") or {}).get("command")
     if not isinstance(command, str):
         return "a Bash call with no command string"
-    deadline()  # a command too slow to analyse is denied, not left to time the hook out
     try:
-        return problem(command)
+        with deadline():  # a command too slow to analyse is denied, not left to time the hook out
+            return problem(command)
     except Timeout:
         return "a command too tangled to analyse in time"
 
 
+def deny_reason(inp):
+    """The permissionDecisionReason for one hook input, or None to let the call through."""
+    why = decide(inp)
+    return (f"personal-plan-orchestrate worker: {why} acts outside your working directory, and only the parent or the "
+            "Owner does that. If the step needs it, return needs_info naming it; if the spec names a dry-run form, run "
+            "that.") if why else None
+
+
 def main():
     try:
-        why = decide(json.load(sys.stdin))
+        reason = deny_reason(json.load(sys.stdin))
     except Exception:  # fail open: this hook sees every Bash call, and orchestrate_gate.py guards the launch itself
         return
-    if why:
+    if reason:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                                 "permissionDecisionReason": f"personal-plan-orchestrate worker: {why} acts outside "
-                                                 "your working directory, and only the parent or the Owner does that. If the step needs "
-                                                 "it, return needs_info naming it; if the spec names a dry-run form, run that."}}))
+                                                 "permissionDecisionReason": reason}}))
 
 
 if __name__ == "__main__":

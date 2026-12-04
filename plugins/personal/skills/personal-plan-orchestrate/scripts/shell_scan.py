@@ -18,6 +18,7 @@ through), and the guards set an alarm besides (see deadline()).
 import re
 import signal
 from collections import namedtuple
+from contextlib import contextmanager
 
 # Words that sit before the command word: wrappers that run what follows, and the shell's keywords and `{` that begin a
 # command (`if make release; then ...`, `for d in a; do git push; done`, `{ git push; }`, `! git push`).
@@ -210,9 +211,18 @@ def _alarm(signum, frame):
     raise Timeout()
 
 
+@contextmanager
 def deadline(seconds=5):
-    """Arm an alarm for the work after it (where the platform has SIGALRM), so a command that is slow to analyse is
-    denied by the guard instead of timing the hook out, which lets the call through."""
-    if hasattr(signal, "SIGALRM"):
-        signal.signal(signal.SIGALRM, _alarm)
+    """Arm an alarm for the work inside (where the platform has SIGALRM), so a command that is slow to analyse is
+    denied by the guard instead of timing the hook out, which lets the call through. Disarmed on the way out, so a
+    caller that goes on running (the tests call the guards in-process) gets no stray alarm."""
+    armed = hasattr(signal, "SIGALRM")
+    if armed:
+        previous = signal.signal(signal.SIGALRM, _alarm)
         signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        if armed:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, signal.SIG_DFL if previous is None else previous)  # None: set outside Python

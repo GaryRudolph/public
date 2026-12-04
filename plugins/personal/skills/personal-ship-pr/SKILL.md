@@ -18,7 +18,7 @@ The loop around a PR, from draft to the Owner's merge. The rules it applies
 live in the standards; this file adds the order, the waits and the exits.
 Read [`review.md`](../personal-standards/standards/review.md) "Agent reviews
 on a PR" for the triage, and [`git.md`](../personal-standards/standards/git.md)
-"Pull Requests" for the description, trailers and tagalongs.
+"Pull Requests" for the description and tagalongs.
 
 The loop has standing approval, however it started: the Owner asking ("ship
 it", "punch it chewie", "make it so"), the work being done, the plugin's
@@ -435,6 +435,15 @@ anything but 🔄 retitles it 🔄 first (outside plan mode), before any other w
 replaces the old subject with the new work's: a title that says "merged"
 while the session drives the next PR misleads the Owner until the turn
 ends.
+
+A title is `<emoji> [<id>] <verb phrase>` (`🔄 m13 Add status column to
+results view`). When the current title or the work's own name carries an
+id (`m13`, `r9.f1`, a queue number and tier prefix), keep it and never
+drop it; when neither does, leave the id out and never invent one. The
+phrase says what is being changed, taken from the PR,
+branch or card title, never a plan section, doc heading or process word
+("plan", "tiers", "execution"): the Owner should know the work from the
+title alone.
 
 | Emoji | Line | When |
 | --- | --- | --- |

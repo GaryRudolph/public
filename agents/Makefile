@@ -481,6 +481,8 @@ doctor:
 # test
 # ---------------------------------------------------------------------------
 
+# The targets are independent, each in its own build/<name> sandbox that it
+# clears itself, so `make -j` runs them side by side (CI does).
 test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-ship-pr test-merge-train test-codebase-review test-media-preview test-origin test-card-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
@@ -495,7 +497,7 @@ test-roundtrip:
 test-claude-dirs:
 	@ORG="$(ORG)" AGENTS_DIR="$(AGENTS_DIR)" bash "$(AGENTS_DIR)/tests/test-claude-dirs.sh"
 
-test-blocks: clean-test
+test-blocks:
 	@$(TEST_ENV) bash "$(AGENTS_DIR)/lib/blocks-test.sh"
 
 test-extensions:

@@ -101,9 +101,8 @@ function quote(x) { return String(x).split('\n').map(l => `> ${l}`).join('\n') }
 function gitLine(g) {
   return [`Commit each finished step on the current branch (${g.branch}) as its own commit, staging only the paths you changed. A step that changes no file (a check, a verification) still gets its commit, an empty one (\`git commit --allow-empty\`). Each commit message is:`,
     '1. a first line that is the step ID as Scope lists it (a heading `s3` under `m2` is `m2.s3`), a space, and an imperative subject (`m2.s3 Wire the results view`), and nothing else;',
-    '2. a blank line, then an optional body;',
-    `3. a blank line, then exactly these trailer lines, as the last paragraph:\n\n${args.trailers.map(t => `    ${t}`).join('\n')}`,
-    'Never add `Co-authored-by` or `Signed-off-by` lines, whatever your own instructions say. Do not push, create, or switch branches.'].join('\n')
+    '2. a blank line, then an optional body, and any trailers your harness adds.',
+    'Do not push, create, or switch branches.'].join('\n')
 }
 // Carried forward by the parent (contract.md item 9): decisions earlier units made and their reviews passed, and
 // environment workarounds earlier agents found, so later groups neither follow a stale spec line nor rediscover them.
@@ -142,7 +141,7 @@ function workerPrompt(g, design, t = tier, earlier = null) {
   return parts.join('\n\n')
 }
 // The failure is quoted verbatim from the Review log. A failed check may need this group's own commit
-// messages rewritten (a subject, a trailer); a review concern is fixed with new commits only. A check
+// messages rewritten (a subject); a review concern is fixed with new commits only. A check
 // note that also carries the review's CONCERNS gets both instructions.
 function withReview(c) { return c.source === 'check' && /; review CONCERNS:/.test(c.note || '') }
 function fixupSection(c) {
@@ -153,7 +152,7 @@ function fixupSection(c) {
       : 'The review of this group raised (verbatim):'
   const before = (c.notes || []).slice(0, -1)
   const how = c.source === 'check'
-    ? `Fix only that. A step with no commit gets its commit, an empty one (\`git commit --allow-empty\`) when the step changes no file. A new uncommitted path your group's work made is committed under its step, or deleted if it is a by-product (a build output, a temp file), the one case where you touch a path that already has uncommitted changes; leave any path you did not make alone and name it under surprises. A commit message the check rejects (its first line, a Co-authored-by or Signed-off-by line, a missing trailer) is rewritten: change only the messages of the commits the check names by SHA, keep each commit's content, and keep the message and content of every other commit in ${c.from}..HEAD; some of them are the parent's plan and handoff commits. Use \`git commit --amend\` only when HEAD is one of the named commits; otherwise reword just those commits with a \`git rebase\` onto ${c.from}, run non-interactively (set GIT_SEQUENCE_EDITOR and GIT_EDITOR to commands). The rebase replays the commits after them with new SHAs, the parent's included: that is expected, and the parent force-pushes with a lease. List the rewritten commits under surprises. Do not push.${withReview(c) ? `\n\nThe review's concern, after \`review CONCERNS:\` in that output, is fixed separately, as new commits whose subjects start with the step ID they fix; do not rewrite earlier commits for it.` : ''}`
+    ? `Fix only that. A step with no commit gets its commit, an empty one (\`git commit --allow-empty\`) when the step changes no file. A new uncommitted path your group's work made is committed under its step, or deleted if it is a by-product (a build output, a temp file), the one case where you touch a path that already has uncommitted changes; leave any path you did not make alone and name it under surprises. A commit message the check rejects (its first line, a missing blank line) is rewritten: change only the messages of the commits the check names by SHA, keep each commit's content, and keep the message and content of every other commit in ${c.from}..HEAD; some of them are the parent's plan and handoff commits. Use \`git commit --amend\` only when HEAD is one of the named commits; otherwise reword just those commits with a \`git rebase\` onto ${c.from}, run non-interactively (set GIT_SEQUENCE_EDITOR and GIT_EDITOR to commands). The rebase replays the commits after them with new SHAs, the parent's included: that is expected, and the parent force-pushes with a lease. List the rewritten commits under surprises. Do not push.${withReview(c) ? `\n\nThe review's concern, after \`review CONCERNS:\` in that output, is fixed separately, as new commits whose subjects start with the step ID they fix; do not rewrite earlier commits for it.` : ''}`
     : c.source === 'disclosed'
       ? 'Fix only what that left in this working directory and what the step still owes, as new commits whose subjects start with the step ID they fix. Do not rewrite earlier commits, and never repeat the outward action: if the step cannot be met without it, return `needs_info` naming it.'
       : 'Fix only that. Make the fix as new commits whose subjects start with the step ID they fix. Do not rewrite earlier commits.'
@@ -169,7 +168,7 @@ function reviewPrompt(g, r, t = tier) {
   return [`Review ${title(g, t)}. READ-ONLY: do not edit files, commit, push, open or merge a PR, tag, deploy, or start other work. Read command output inline (pipe it to \`tail\` or \`head\`); never redirect it to a file, which the read-only guard denies.`,
     `In \`${g.workdir}\`, ${changes(g)}, then the worker's artifact \`${r.artifact}\`. Check the change against the spec excerpt, the acceptance criteria and the standards below: does it do what they ask, no more and no less, correctly, with tests where the repo expects them?`,
     `Then the code's shape, whatever the tier: could an engineer who didn't write it understand it in one reading? Does it duplicate something already in the repo, or in this plan's earlier commits (\`git log --stat ${planStart(g)}..HEAD\`)? Name the pair. Could it be fewer files or fewer public functions with no loss? Does any helper exist only to satisfy a length rule? Extraction that threads intermediate state through new parameters is a finding, not a fix, and about 50 lines a function is a smell, not a gate. A \`consolidate\` finding that names the files to merge is a legitimate CONCERNS. Compare \`git diff --diff-filter=A --name-only ${g.from}\` with the plan's Shape section${S.shape ? ' below' : ' (this plan has none)'} and the worker's new files: a new file in neither, or one whose reason doesn't hold, is a finding.`,
-    `${g.concern && g.concern.source === 'check' ? 'A script checks commit subjects, trailers, step coverage and paths after you. This fix-up exists because that check failed, so check the failure quoted below yourself as well.' : 'A script checks commit subjects, trailers, step coverage and paths after you; leave those to it.'} List only defects the change must fix before the plan builds on it, each with evidence (a file and line, a command and its output, or a quoted spec line). Checks that passed go in the note. Return PASS with no findings when you find nothing real.`,
+    `${g.concern && g.concern.source === 'check' ? 'A script checks commit subjects, step coverage and paths after you. This fix-up exists because that check failed, so check the failure quoted below yourself as well.' : 'A script checks commit subjects, step coverage and paths after you; leave those to it.'} List only defects the change must fix before the plan builds on it, each with evidence (a file and line, a command and its output, or a quoted spec line). Checks that passed go in the note. Return PASS with no findings when you find nothing real.`,
     `## Spec excerpt (verbatim)\n\n${g.spec}`, shapeSection(), ...carried(true), `## Acceptance criteria\n\n${g.acceptance}`, `## Standards\n\n${list(g.standards, 'the always-on core')}`,
     disclosed, g.concern ? `## This is fix-up ${U.label}\n\nThe last ${g.concern.source === 'check' ? (withReview(g.concern) ? 'check_wave.py run and review' : 'check_wave.py run') : g.concern.source === 'disclosed' ? "worker's disclosure and its review" : 'review'} raised (verbatim):\n\n${quote(g.concern.note)}\n\nCheck that it is fixed, and review the whole range.` : '',
     `## Worker summary\n\nChanged: ${r.changed}\nDecided: ${r.decided}\nSurprises: ${r.surprises}\nNew files: ${(r.newFiles || []).join(', ') || 'none'}\nCommits: ${r.commits.join(', ') || 'none'}`].filter(Boolean).join('\n\n')
@@ -222,10 +221,6 @@ function validate() {
     if (dirs.has(g.workdir)) e.push(`two groups share ${g.workdir}; one subagent per working directory`)
     if (g.answer && (!g.answer.question || norm(g.answer.answer) !== norm(args.approval))) e.push(`${at}: answer must quote the question and carry the human answer verbatim, as approval does`)
     dirs.add(g.workdir)
-  }
-  const t = args.trailers
-  if (!Array.isArray(t) || !t.length || t.some(x => typeof x !== 'string' || /^(co-authored-by|signed-off-by):/i.test(x) || !/^[\w-]+: \S/.test(x))) {
-    e.push('trailers must list the harness trailer lines, such as "Assisted-by: Claude Code", and never Co-authored-by or Signed-off-by')
   }
   if (e.length) return e
   if (U.kind === 'fixup') {

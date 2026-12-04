@@ -47,11 +47,23 @@ copilot_tmpl="$here/../templates/copilot-instructions.md"
 if grep -q '^# Code review$' "$copilot_tmpl" && grep -q 'blocking:' "$copilot_tmpl" && grep -q 'nit:' "$copilot_tmpl"; then pass "Copilot instructions have the heading and labels"; else fail "Copilot instructions lack # Code review or the labels"; fi
 
 printf 'merge_settings.py\n'
+# A fixture template with a nested object, so the merge's per-key rules have
+# something to work on; the real template is only $schema.
+mtmpl="$work/template.json"
+cat > "$mtmpl" <<'EOF'
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "outer": {
+    "a": "on",
+    "b": "on"
+  }
+}
+EOF
 t="$work/new/.claude/settings.json"
-expect_ok "missing target: dry run succeeds"     python3 "$merge" "$tmpl" "$t"
+expect_ok "missing target: dry run succeeds"     python3 "$merge" "$mtmpl" "$t"
 expect_eq "  ...writes nothing"                  "$(test -e "$t" && echo exists || echo absent)" absent
-expect_ok "missing target: write"                python3 "$merge" "$tmpl" "$t" --write
-if cmp -s "$tmpl" "$t"; then pass "  ...file equals the template"; else fail "  ...file differs from the template"; fi
+expect_ok "missing target: write"                python3 "$merge" "$mtmpl" "$t" --write
+if cmp -s "$mtmpl" "$t"; then pass "  ...file equals the template"; else fail "  ...file differs from the template"; fi
 
 t="$work/existing.json"
 cat > "$t" <<'EOF'
@@ -61,35 +73,35 @@ cat > "$t" <<'EOF'
 }
 EOF
 snap=$(cat "$t")
-expect_ok "existing file: dry run"               python3 "$merge" "$tmpl" "$t"
+expect_ok "existing file: dry run"               python3 "$merge" "$mtmpl" "$t"
 expect_eq "  ...changes nothing"                 "$(cat "$t")" "$snap"
-expect_ok "existing file: --diff"                python3 "$merge" "$tmpl" "$t" --diff
-expect_grep "  ...diff adds attribution"         out '+  "attribution": {'
+expect_ok "existing file: --diff"                python3 "$merge" "$mtmpl" "$t" --diff
+expect_grep "  ...diff adds outer"         out '+  "outer": {'
 expect_eq "  ...still changes nothing"           "$(cat "$t")" "$snap"
-expect_ok "existing file: write"                 python3 "$merge" "$tmpl" "$t" --write
+expect_ok "existing file: write"                 python3 "$merge" "$mtmpl" "$t" --write
 expect_eq "  ...permissions kept"                "$(jget "$t" permissions)" '{"allow": ["Bash(make test)"], "deny": ["Read(./.env)"]}'
 expect_eq "  ...env kept, non-ASCII intact"      "$(grep -c 'café' "$t")" 1
-expect_eq "  ...attribution.commit added"        "$(jget "$t" attribution.commit)" '"Assisted-by: Claude Code"'
+expect_eq "  ...outer.a added"        "$(jget "$t" outer.a)" '"on"'
 expect_eq "  ...\$schema first"                  "$(first_key "$t")" '$schema'
 expect_eq "  ...2-space indent"                  "$(sed -n 2p "$t")" '  "$schema": "https://json.schemastore.org/claude-code-settings.json",'
 snap=$(cat "$t")
-expect_ok "second write"                         python3 "$merge" "$tmpl" "$t" --write
+expect_ok "second write"                         python3 "$merge" "$mtmpl" "$t" --write
 expect_grep "  ...reports unchanged"             err "unchanged: $t"
 expect_eq "  ...file identical"                  "$(cat "$t")" "$snap"
 
 t="$work/conflict.json"
-printf '{\n  "attribution": {"commit": null, "sessionUrl": true}\n}\n' > "$t"
+printf '{\n  "outer": {"a": null, "extra": true}\n}\n' > "$t"
 chmod 600 "$t"
-expect_ok "conflict: write without --take"       python3 "$merge" "$tmpl" "$t" --write
-expect_grep "  ...lists the kept value"          err 'kept: attribution.commit: null (template: "Assisted-by: Claude Code")'
-expect_eq "  ...kept value untouched"            "$(jget "$t" attribution.commit)" null
-expect_eq "  ...missing sibling added"           "$(jget "$t" attribution.pr)" '"Assisted-by: Claude Code"'
-expect_eq "  ...extra key kept"                  "$(jget "$t" attribution.sessionUrl)" true
+expect_ok "conflict: write without --take"       python3 "$merge" "$mtmpl" "$t" --write
+expect_grep "  ...lists the kept value"          err 'kept: outer.a: null (template: "on")'
+expect_eq "  ...kept value untouched"            "$(jget "$t" outer.a)" null
+expect_eq "  ...missing sibling added"           "$(jget "$t" outer.b)" '"on"'
+expect_eq "  ...extra key kept"                  "$(jget "$t" outer.extra)" true
 expect_eq "  ...file mode kept"                  "$(python3 -c 'import os,sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$t")" 0o600
-expect_ok "conflict: --take attribution.commit"  python3 "$merge" "$tmpl" "$t" --write --take attribution.commit
-expect_eq "  ...template value taken"            "$(jget "$t" attribution.commit)" '"Assisted-by: Claude Code"'
+expect_ok "conflict: --take outer.a"  python3 "$merge" "$mtmpl" "$t" --write --take outer.a
+expect_eq "  ...template value taken"            "$(jget "$t" outer.a)" '"on"'
 snap=$(cat "$t")
-expect_rc "--take with nothing to take fails"    2 python3 "$merge" "$tmpl" "$t" --write --take attribution.nope
+expect_rc "--take with nothing to take fails"    2 python3 "$merge" "$mtmpl" "$t" --write --take outer.nope
 expect_eq "  ...file untouched"                  "$(cat "$t")" "$snap"
 
 t="$work/compliant.json"
@@ -97,32 +109,32 @@ cat > "$t" <<'EOF2'
 {
     "$schema": "https://json.schemastore.org/claude-code-settings.json",
     "permissions": {"allow": ["Bash(make test)"]},
-    "attribution": {
-        "pr": "Assisted-by: Claude Code",
-        "commit": "Assisted-by: Claude Code"
+    "outer": {
+        "b": "on",
+        "a": "on"
     }
 }
 EOF2
 cp "$t" "$work/compliant.orig"
-expect_ok "reformat only: --diff"                python3 "$merge" "$tmpl" "$t" --diff
+expect_ok "reformat only: --diff"                python3 "$merge" "$mtmpl" "$t" --diff
 expect_grep "  ...reports unchanged"             err "unchanged: $t"
 expect_eq "  ...prints no diff"                  "$(cat "$work/out")" ""
-expect_ok "reformat only: write"                 python3 "$merge" "$tmpl" "$t" --write
+expect_ok "reformat only: write"                 python3 "$merge" "$mtmpl" "$t" --write
 expect_grep "  ...reports unchanged"             err "unchanged: $t"
 if cmp -s "$t" "$work/compliant.orig"; then pass "  ...file byte for byte"; else fail "  ...file was rewritten"; fi
 
 t="$work/schema-second.json"
-printf '{"attribution": {"commit": "Assisted-by: Claude Code", "pr": "Assisted-by: Claude Code"}, "$schema": "https://json.schemastore.org/claude-code-settings.json"}\n' > "$t"
-expect_ok "key order only: --diff"               python3 "$merge" "$tmpl" "$t" --diff
+printf '{"outer": {"a": "on", "b": "on"}, "$schema": "https://json.schemastore.org/claude-code-settings.json"}\n' > "$t"
+expect_ok "key order only: --diff"               python3 "$merge" "$mtmpl" "$t" --diff
 expect_grep "  ...\$schema move is a change"     err "would change: $t"
 
 mkdir -p "$work/real" "$work/link/.claude"
 printf '{"env": {"A": "1"}}\n' > "$work/real/settings.json"
 ln -s "$work/real/settings.json" "$work/link/.claude/settings.json"
 t="$work/link/.claude/settings.json"
-expect_ok "symlinked target: write"              python3 "$merge" "$tmpl" "$t" --write
+expect_ok "symlinked target: write"              python3 "$merge" "$mtmpl" "$t" --write
 expect_eq "  ...link kept"                       "$(test -L "$t" && echo link || echo file)" link
-expect_eq "  ...real file updated"               "$(jget "$work/real/settings.json" attribution.pr)" '"Assisted-by: Claude Code"'
+expect_eq "  ...real file updated"               "$(jget "$work/real/settings.json" outer.b)" '"on"'
 expect_eq "  ...real file keeps its keys"        "$(jget "$work/real/settings.json" env.A)" '"1"'
 expect_eq "  ...no temp file left"               "$(find "$work/link/.claude" "$work/real" -name '.merge_settings.*')" ""
 
@@ -131,7 +143,7 @@ for case in 'trailing-comma:{"a": 1,}' 'duplicate-keys:{"a": 1, "a": 2}' 'array:
     t="$work/bad-$name.json"
     printf '%s\n' "${case#*:}" > "$t"
     snap=$(cat "$t")
-    expect_rc "bad input ($name) fails"          1 python3 "$merge" "$tmpl" "$t" --write
+    expect_rc "bad input ($name) fails"          1 python3 "$merge" "$mtmpl" "$t" --write
     expect_eq "  ...file untouched"              "$(cat "$t")" "$snap"
 done
 
@@ -206,7 +218,7 @@ git -C "$repo" config user.email t@example.com
 git -C "$repo" config user.name test
 git -C "$repo" remote add origin https://github.com/acme/widget.git
 printf '{\n  "permissions": {"allow": []}\n}\n' > "$repo/.claude/settings.json"
-printf '{"attribution": {"commit": ""}, "env": {"TOKEN": "s3cr3t-value"}}\n' > "$repo/.claude/settings.local.json"
+printf '{"model": "opus", "env": {"TOKEN": "s3cr3t-value"}}\n' > "$repo/.claude/settings.local.json"
 printf '.claude/settings.local.json\n' > "$repo/.gitignore"
 git -C "$repo" add -A && git -C "$repo" commit -qm init
 snap=$(git -C "$repo" status --porcelain)
@@ -219,7 +231,7 @@ expect_grep "  ...same as HEAD"                  out 'differs from HEAD: no'
 expect_grep "  ...default branch from GitHub"    out 'origin default branch: origin/main (GitHub default_branch)'
 expect_grep "  ...origin/main not fetched"       out 'same as origin/main: unknown (no local origin/main; fetch first)'
 expect_grep "  ...settings.json contents"        out '    |   "permissions": {"allow": []}'
-expect_grep "  ...local attribution value"       out 'attribution: {"commit": ""}'
+expect_grep "  ...local key names"               out 'top-level keys: model, env'
 expect_grep "  ...local file ignored by git"     out 'ignored by git: yes'
 expect_nogrep "  ...local values otherwise hidden" out 's3cr3t-value'
 expect_grep "  ...no PR template"                 out '  present: no'

@@ -74,5 +74,3 @@ Review time: ~N min
 <alternatives ruled out, and why>
 
 </details>
-
-<!-- If an agent helped, end with the trailer paragraph: Assisted-by: <tool> -->
