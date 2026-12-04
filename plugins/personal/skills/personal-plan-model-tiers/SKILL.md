@@ -22,14 +22,11 @@ tag placement, the no-thrash rule, the model picker (Grok Build Desktop + Claude
 thinking levels), the STOP marker template, token lines, expected cost, and
 the Cost table lives in:
 
-> `../personal-standards/standards/plan-execution.md` (the index, review
-> gate and STOP gate semantics), and the files it lists: `plan-waves.md`
-> (grouping, review beat and log), `plan-markers.md` (the STOP and Kickoff
-> templates), `plan-models.md` (next-model rows), `plan-cost.md` and
-> `plan-tokens.md` (the Cost table and token lines), `plan-progress.md`
+> `../personal-standards/standards/plan-execution.md` (gates) and the
+> files it indexes: `plan-waves.md`, `plan-markers.md` (templates),
+> `plan-models.md`, `plan-cost.md`, `plan-tokens.md`, `plan-progress.md`
 
-Read only the section a step needs, when in doubt. This file does not
-duplicate them.
+Read only the section a step needs. This file does not duplicate them.
 
 ## Procedure
 
