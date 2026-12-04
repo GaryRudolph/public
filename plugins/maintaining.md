@@ -72,7 +72,7 @@ plugins/
       personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
       personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template, restack.py + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
-      personal-review-walk/         <- a review's outcomes, one item per turn, in its own card; walk file committed per answer
+      personal-review-walk/         <- a review's outcomes, one item per turn, in its own card; walk file committed per answer; walk_state.py + tests
       personal-plan-tag-tiers/ personal-plan-model-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
