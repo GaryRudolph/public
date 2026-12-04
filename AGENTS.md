@@ -13,7 +13,11 @@ installs. This file only covers the layout of this repo.
   `core.md`; after editing `core.md`, run `make -C agents cursor-core-rule`.
 - The `agents/lib/` scripts take their identity from `ORG`.
 - After changing anything under `plugins/` or `agents/`, run
-  `make -C agents validate test`.
+  `make -C agents -j4 -O validate test` before you push (the targets run
+  side by side; drop `-O` on macOS's make 3.81). While fixing, rerun only
+  the targets that cover what you touched (`make -C agents
+  test-orchestrate`; `make -C agents help` lists them), then the full run
+  once before the push.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
 
