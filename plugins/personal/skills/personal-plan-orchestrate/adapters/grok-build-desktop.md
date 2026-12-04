@@ -1,13 +1,14 @@
-# Cursor adapter
+# Grok Build desktop adapter
 
-How `personal-plan-orchestrate` runs on Cursor, where the dispatch tool is
+How `personal-plan-orchestrate` runs on Grok Build desktop (formerly Cursor),
+where the dispatch tool is
 `Task` with a per-call `model`. [`SKILL.md`](../SKILL.md) is the core and
-[`loop.md`](../loop.md) the loop. This file is the Cursor-specific rest:
+[`loop.md`](../loop.md) the loop. This file is the desktop-specific rest:
 the models and what to check before using them, the dispatch call, the
 boundary rows, the tally, and what the harness can't enforce. Read
 `SKILL.md` first.
 
-The Cursor fixes (the list at the end) are phase 3 of the orchestrate-native
+The desktop fixes (the list at the end) are phase 3 of the orchestrate-native
 plan; until they ship, the parent applies the core by hand: it runs
 `plan_state.py` before every dispatch and applies its stops itself (no hook
 checks them), and reviews `[deep]`, `[exec]` and `[fast]` units inline
@@ -22,15 +23,16 @@ checkpoint (unattended); a one-group unit goes out whole with no gate 5. A worke
 in both modes, from its summary (`loop.md` "When a unit completes"): no
 retry, and its fix-up waits for the Owner.
 
-Contents: [Runner signal](#runner-signal) · [Harness gate: verify before proceeding](#harness-gate-verify-before-proceeding) · [Dispatch](#dispatch) · [Boundaries](#boundaries) · [Cost table and counting header](#cost-table-and-counting-header) · [Tokens](#tokens) · [Mode on Cursor](#mode-on-cursor) · [Phase 3](#phase-3)
+Contents: [Runner signal](#runner-signal) · [Harness gate: verify before proceeding](#harness-gate-verify-before-proceeding) · [Dispatch](#dispatch) · [Boundaries](#boundaries) · [Cost table and counting header](#cost-table-and-counting-header) · [Tokens](#tokens) · [Mode on Grok Build desktop](#mode-on-grok-build-desktop) · [Phase 3](#phase-3)
 
 ## Runner signal
 
-A Cursor cloud agent is recorded as `harness=cursor runner=cloud` and
+A Grok Build desktop cloud agent is recorded as `harness=cursor runner=cloud` and
 proposes unattended (`kickoff.md` "Runner signals"); the Owner may still answer
-gated. The signal is the Cursor Cloud MCP, which Cursor documents as "a
+gated. The signal is the Cloud MCP, which the docs describe as "a
 built-in diagnostics server available during Cloud Agent runs"
-(<https://cursor.com/docs/cloud-agent/capabilities>, checked 2026-10-11):
+(<https://docs.grok.com/build/agents-window/cloud-agent/capabilities>, checked
+2026-10-11, when the docs were Cursor's):
 - **Look** for its `run-info` tool in your tool list (the name may carry a
   server prefix, such as `cursor-cloud-run-info`), and call it once. It is
   read-only and returns the run's identity, metadata and URL.
@@ -42,13 +44,13 @@ built-in diagnostics server available during Cloud Agent runs"
 
 No environment variable marks a cloud agent: the cloud agent and setup
 pages name none, and `CURSOR_AGENT`, the one the terminal page documents
-(<https://cursor.com/docs/agent/tools/terminal>), marks any Cursor agent's
-terminal, local ones included, so it is not a signal.
+(<https://docs.grok.com/build/agents-window/agent/tools/terminal>), marks any
+desktop agent's terminal, local ones included, so it is not a signal.
 
 ## Harness gate: verify before proceeding
 
-This path assumes Cursor's `Task` tool with a per-invocation `model`
-parameter and the Cursor slugs from the standard's model picker:
+This path assumes the desktop's `Task` tool with a per-invocation `model`
+parameter and the desktop slugs from the standard's model picker:
 
 - `[xdeep]`: `claude-fable-5-2[effort=xhigh]`, or
   `claude-opus-5-5[effort=xhigh]` where Fable isn't offered (its Opus
@@ -56,26 +58,26 @@ parameter and the Cursor slugs from the standard's model picker:
   `[effort=max]`
 - `[deep]` and the parent: `claude-opus-5-5[effort=high]`
 - `[exec]`: `grok-4-7[effort=high,fast=false]`, or `claude-sonnet-5-5[effort=high]`
-  once included Cursor-pool usage runs out
+  once the included weekly pool runs out
 - `[fast]`: `claude-haiku-5-5[effort=medium]`
 
 If the standard's model picker and this list disagree, the picker wins.
 
-**Default for Cursor: proceed.** Inspect your tool list. If a `Task` tool's
+**Default for Grok Build desktop: proceed.** Inspect your tool list. If a `Task` tool's
 `model` parameter accepts these slugs, or takes a free-form model string,
 assume it works and continue. The schema is enough evidence; don't ask the Owner
 to confirm, and don't verify that the parameter "actually takes effect"
 beyond the schema.
 
 **Bracket parameters.** The `[effort=...]` and `[fast=false]` forms come
-from Cursor's subagent docs, which don't list the `Task` enum and list only
+from the desktop's subagent docs, which don't list the `Task` enum and list only
 `high` and `max` as Claude efforts, so `xhigh`, `medium` and `low` are
-unverified. A dropped value runs Cursor's default (medium on Opus 5.5). If
+unverified. A dropped value runs the desktop's default (medium on Opus 5.5). If
 the enum offers plain or suffixed IDs instead, dispatch the entry for the
 same model at the same or nearest effort, and tell the Owner to refresh the
 standard's model picker.
 
-**Use the newest version of each family.** Cursor has no version-less
+**Use the newest version of each family.** The desktop has no version-less
 alias, so these slugs go stale. If the enum offers a newer entry of the same
 family at the same effort, dispatch that one and tell the Owner to refresh the
 picker. A missing exact slug is not a reason to stop while a newer entry of
@@ -105,7 +107,7 @@ each with:
   `Wave {n} of {t} [{tier}] {group-id}` (`Wave 2-fix2 of 4 [exec] repo-B m2
   s4`). `{n}` is the unit's label, `{t}` the total wave count (the `N` in
   Status), `{group-id}` the working-directory-scoped id. It is the
-  subagent's title in Cursor's agent list and fixed at spawn: Cursor has no
+  subagent's title in the desktop's agent list and fixed at spawn: it has no
   supported way to rename it.
 - `subagent_type: "generalPurpose"`.
 - `model`: the slug above.
@@ -117,7 +119,7 @@ each with:
 Every `[deep]` wave goes out too, even on one working directory: the
 parent's context never holds a wave's diffs. Groups in distinct working
 directories run in parallel; the Owner opts into in-repo parallelism by creating
-worktrees (Cursor's `/worktree`, or `git worktree add`) before invoking the
+worktrees (the desktop's `/worktree`, or `git worktree add`) before invoking the
 skill.
 
 **Worked example: a 2-repo `[exec]` wave.** The next `[exec]` group has
@@ -167,15 +169,15 @@ gate.
 **Checking.** `check_wave.py check --snapshot <s> --group '<json>'` per
 group (`{"id","workdir","steps","from"}`), where `steps` are the
 IDs `plan_state.py` reports (`m2.s1` for an `s1` heading under `m2`, the
-prefix its commits carry). Cursor has no run record, so there is no `--run`.
+prefix its commits carry). The desktop has no run record, so there is no `--run`.
 
 ## Cost table and counting header
 
-Label the Cost table `**Cost (API-equiv, Cursor models)**`. Estimate each
-wave per the standard's §"Expected cost" at the Cursor slug for its tier,
+Label the Cost table `**Cost (API-equiv, Grok Build desktop models)**`. Estimate each
+wave per the standard's §"Expected cost" at the desktop slug for its tier,
 each `[xdeep]` row including its review subagent.
 
-The counting header at the top of `## Token log` is the Cursor form (the
+The counting header at the top of `## Token log` is the desktop form (the
 standard's §"Token line format", "Counting header"): the token line format
 and row labels, the accumulation heuristic, the price rows of the models
 the plan runs (Opus for this parent, the `[deep]` waves and the `[xdeep]`
@@ -195,7 +197,7 @@ formula and its model's rate row, so the subagents count from that one
 copy, and keep the `(heuristic)` label. The parent can recompute a line's
 dollars from its four counts when a subagent omits or miscomputes them.
 
-**The parent's lines.** Cursor exposes no usage to an agent, so the
+**The parent's lines.** The desktop exposes no usage to an agent, so the
 parent's own lines use the same heuristic, in the standard's form for part
 of a chat: `T0` is the tokens of this chat's earlier lines, and the first
 call after a subagent run or a gate wait that outlasted the 5-minute cache
@@ -206,7 +208,7 @@ previous line in this chat, gates included. Inline review work counts
 there, not as `review-wave-N` lines; only the `[xdeep]` reviewer subagent
 reports its own.
 
-**Pasted usage.** Cursor usage the Owner pastes replaces the lines it covers
+**Pasted usage.** Desktop usage the Owner pastes replaces the lines it covers
 (the standard's §"Token line format", "Token log"). CSV rows that can't
 tell the parent from an Opus subagent become one `(combined: <rows>)` line.
 Never blend the parent's and the subagents' counts into one line: they run
@@ -228,12 +230,12 @@ The RUNNING TOTAL's dollars are the sum of the lines' dollars, not a
 blended rate applied to the summed tokens. It carries `(heuristic)` when any
 line does.
 
-## Mode on Cursor
+## Mode on Grok Build desktop
 
-A Cursor session proposes the mode its runner token says (`kickoff.md`
+A desktop session proposes the mode its runner token says (`kickoff.md`
 "Runner signals"): unattended on a cloud agent the Cloud MCP confirms,
 gated anywhere else. No hook checks an unattended confirmation or the gates
-on Cursor, so the kickoff question says the mode rests on the parent there,
+on the desktop, so the kickoff question says the mode rests on the parent there,
 and the Owner may answer either mode.
 
 Questions are typed answers, read by `kickoff.md` "Reading the answer", unless
@@ -241,7 +243,7 @@ the session offers a multiple-choice tool; then ask the same choices with
 it. A new session is a pasted prompt: print it on its own (the standard's
 §"Printing a prompt in chat").
 
-Cursor shows the parent no count of its own context, so every stop counts
+Grok Build desktop shows the parent no count of its own context, so every stop counts
 as over the threshold (`loop.md` "Stops and the context threshold"): the
 question goes in text with the Kickoff prompt under it, and the Owner picks
 where to answer.

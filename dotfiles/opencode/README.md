@@ -58,7 +58,7 @@ OPENCODE_APPNAME=opencode-ussander opencode auth login
 ```
 
 OAuth (Claude Pro/Max login) is recommended for daily use. Re-run on a new
-machine the same way you re-login Claude Code or Cursor.
+machine the same way you re-login Claude Code or Grok Build desktop.
 
 ## Optional API key fallback
 

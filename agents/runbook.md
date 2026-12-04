@@ -16,7 +16,7 @@ account.
 | Self-hosted runner | Nothing, or an optional fallback file | m4 |
 | Claude Code cloud sessions | Nothing | m5 |
 | Team organization (optional) | Org plugin sync or managed `claudeMd` | m6 |
-| Codex, Cursor, Gemini CLI, Muse Code | Nothing on the Mac; their plugin or extension elsewhere | m7 |
+| Codex, Grok Build desktop, Gemini CLI, Muse Code | Nothing on the Mac; their plugin or extension elsewhere | m7 |
 
 ### m1 - Merge the repo change
 
@@ -354,8 +354,8 @@ and would duplicate the hook. Not recommended while the plugin covers it.
 
 Each tool has two routes. On the Mac, the `make install` symlinks from m3.s5
 already cover it. The plugin route is for other machines and each vendor's
-cloud agents. Use one route per tool on a given machine: Codex and Cursor
-show a skill twice if it arrives both ways.
+cloud agents. Use one route per tool on a given machine: Codex and Grok Build
+desktop show a skill twice if it arrives both ways.
 
 None of these three CLIs was available where this was written, so the
 manifests were checked for agreement (`make -C agents test`) but not loaded
@@ -383,13 +383,13 @@ by the tools. Treat the first install of each as the real validation.
   Whether a Codex *cloud* task loads account plugins is unconfirmed; check
   it with the canary.
 
-#### s2 - Cursor
+#### s2 - Grok Build desktop (formerly Cursor)
 
 - **Mac:** `~/AGENTS.md` plus copied `~/.cursor/skills` (refreshed by a
-  Cursor hook), until you move to the plugin.
-- **Plugin (Cursor Cloud Agents, other machines):** in Cursor, go to
+  desktop hook), until you move to the plugin.
+- **Plugin (cloud agents, other machines):** in the desktop, go to
   **Customize > From GitHub Repository** and enter `GaryRudolph/public`.
-  Cursor reads `.cursor-plugin/marketplace.json`. Then install `personal`.
+  It reads `.cursor-plugin/marketplace.json`. Then install `personal`.
   If you also want the plugin on the Mac, add `CURSOR_MODE := plugin` to
   `agents/local.mk` and run `make install`, which removes the
   `~/AGENTS.md` block, the `~/.cursor/skills` copies, and the refresh hook.
@@ -455,7 +455,7 @@ If import only looks at `~/.claude/skills`, run
 
 Cursor became Grok Build on 2026-11-30. The desktop app is s2 (it still reads
 `~/.cursor`). The terminal app, `grok`, keeps its own `~/.grok`, which appears
-the first time you run it, and reads none of the Cursor permission files or
+the first time you run it, and reads none of the desktop's permission files or
 `.mdc` rules. `make install` gives it:
 
 - `~/.grok/AGENTS.md`: the core, inlined (`GROK_MODE=home`, the default);
@@ -471,8 +471,8 @@ These rest on grok's docs, not a signed-in run. On first use, in a repo:
 grok inspect
 ```
 
-It should list `~/.grok/AGENTS.md`. Then check that `/hooks` shows no Cursor
-deny hook, `/skills` shows each skill once, `git status` runs without a prompt
+It should list `~/.grok/AGENTS.md`. Then check that `/hooks` shows no
+desktop deny hook, `/skills` shows each skill once, `git status` runs without a prompt
 while `git status -s` asks, and `git push --force` is refused. If you put a
 `[permission]` list in `config.toml`, check a deny still holds: the docs don't
 say whether that list replaces the managed one or joins it.
@@ -496,7 +496,7 @@ Ask "What is the personal canary phrase?" in each surface. Expect
 | Chat | `personal-standards` skill (ask it to use the skill) | ☐ |
 | Codex CLI | `~/.codex/AGENTS.md` | ☐ |
 | Gemini CLI | `~/.gemini/GEMINI.md` | ☐ |
-| Cursor (Grok Build desktop) | `~/AGENTS.md` | ☐ |
+| Grok Build desktop | `~/AGENTS.md` | ☐ |
 | Grok Build TUI (`grok`) | `~/.grok/AGENTS.md`, or the `personal` plugin in `GROK_MODE=plugin` | ☐ |
 | Muse Code | The plugin, or project `AGENTS.md` or an imported skill | ☐ |
 
@@ -526,7 +526,7 @@ Ask "What is the personal canary phrase?" in each surface. Expect
 - **Gemini reports a failed SessionStart hook.** Something printed non-JSON
   text. Run `GEMINI_PROJECT_DIR=. plugins/personal/scripts/session-start.sh 1`
   and check that the output is exactly one JSON object.
-- **A skill shows up twice in Codex or Cursor.** Both the plugin and the
+- **A skill shows up twice in Codex or Grok Build desktop.** Both the plugin and the
   `make install` symlinks are active on that machine. Keep one (m7).
 
 ## Rollback

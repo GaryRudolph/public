@@ -4,7 +4,7 @@ description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
   each wave to subagents on the tier's model and pauses only where the
   plan's recorded mode stops (gated or unattended). On Claude Code it uses
-  the Workflow tool, on Cursor `Task` subagents; elsewhere it points to the
+  the Workflow tool, on Grok Build desktop `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
@@ -29,7 +29,7 @@ parent resumed in a fresh session reads this file and `loop.md`, not the
 kickoff. The steps that differ by harness (the dispatch call, its
 arguments, the hooks that check it, the run's result, the token tally) are
 in [`adapters/claude-code.md`](adapters/claude-code.md) and
-[`adapters/cursor.md`](adapters/cursor.md): once detection picks the
+[`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md): once detection picks the
 harness, read that adapter's sections as the loop names them.
 
 Canonical reference for tier definitions, the `[fast]` downgrade and
@@ -79,7 +79,7 @@ commit and push), a timer, or a pasted Kickoff prompt.
 ## The parent
 
 The parent always runs at `[deep]`: `/model opus` at `/effort high` on
-Claude Code, `claude-opus-5-5[effort=high]` on Cursor. Its review of
+Claude Code, `claude-opus-5-5[effort=high]` on Grok Build desktop. Its review of
 cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
 for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
 reviewer.
@@ -108,7 +108,7 @@ Read each file when its phase starts, and not before:
 | `plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up, a check fails, or a worker discloses a breach | [`gates.md`](gates.md): the gate table and its rules |
 | `plan_state.py` has no `next` and the last review passed | [`completion.md`](completion.md) |
 | The dispatch call, its result and the tally | the harness adapter |
-| Writing a worker or reviewer prompt by hand (Cursor, the Agent path) | [`contract.md`](contract.md) |
+| Writing a worker or reviewer prompt by hand (Grok Build desktop, the Agent path) | [`contract.md`](contract.md) |
 
 The Owner's whole next message is the answer, a paste or a non-answer
 confirms nothing, and nothing dispatches while Status reads `BLOCKED`.
@@ -120,8 +120,13 @@ Work down this list and take the first that matches.
 1. **Inside a subagent?** If your instructions say your final message is a
    return value to a caller, or you have no subagent tool, don't
    orchestrate: report gate 0 to the caller.
-2. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
-   Grok Build and Muse Code also have a lowercase `workflow`; requiring
+2. **`grok`: `GROK_AGENT` is `1` in your shell** (`printenv GROK_AGENT`;
+   `grok` exports `GROK_AGENT=1` to every command it runs, while a value a
+   user sets there names a `grok` agent and doesn't count). Go to step 5.
+   Check this before step 4: `grok` 2.x runs Cursor's agent harness, so it
+   can show a `Task` tool like the desktop's.
+3. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
+   `grok` and Muse Code also have a lowercase `workflow`; requiring
    both tools keeps them out.
    - Load both schemas with ToolSearch before checking anything else.
    - If `Agent` has no `model` parameter, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`
@@ -142,13 +147,18 @@ Work down this list and take the first that matches.
      schema, which on the web lists no plugin workflows. If it isn't
      listed, launch it by name anyway; an unknown-workflow error is gate 0,
      and then use the Agent path.
-3. **Cursor: `Task` with a `model` parameter, and no `Agent`** →
-   `adapters/cursor.md`. Cursor imports Claude plugins and may list the
-   `<P>:plan-*` agents with `model: inherit`; never dispatch them there.
-4. **Codex (`spawn_agent`), Grok Build (`spawn_subagent`), Gemini CLI
-   (`invoke_agent`), Muse Code (`subagent_spawn`)**, or nothing that
-   matches: this skill doesn't drive them yet. Recommend
-   `personal-plan-model-tiers`, and stop until the Owner answers.
+4. **Grok Build desktop: `Task` with a `model` parameter, and no `Agent`**
+   → `adapters/grok-build-desktop.md`. The desktop imports Claude plugins
+   and may list the `<P>:plan-*` agents with `model: inherit`; never
+   dispatch them there.
+5. **Codex (`spawn_agent`), `grok` (`spawn_subagent`, or `Task` on its
+   daemon route), Gemini CLI (`invoke_agent`), Muse Code
+   (`subagent_spawn`)**, or nothing that matches: this skill doesn't drive
+   them yet. Recommend `personal-plan-model-tiers`, and stop until the
+   Owner answers. `grok`'s spawn tool takes a `model` but no effort (effort
+   comes only from an agent file, persona or role), and its JavaScript
+   workflows set a `model` per agent, so an adapter is possible; none has
+   been tested yet.
 
 `K` below is the absolute path of this skill's `scripts/` folder (Claude
 Code prints the skill's base directory when it loads it). Shell state
@@ -189,8 +199,8 @@ goes up into `[exec]` or `[deep]` only; `[xdeep]` is a step-up the Owner
 approves at gates 6 and 7, and a stalled `[xdeep]` group goes to the Owner. No tier
 runs at `max`; a launch that asks for it is gate 0. No ultracode in
 orchestrate: an audit-shaped `[xdeep]` wave that needs its fan-out runs on
-the passive driver. Cursor's
-slugs are in `adapters/cursor.md`. If the standard's model picker and this table
+the passive driver. The desktop's
+slugs are in `adapters/grok-build-desktop.md`. If the standard's model picker and this table
 disagree, the picker wins and the kit's consistency check fails.
 
 ## Rules every run keeps
@@ -208,8 +218,8 @@ disagree, the picker wins and the kit's consistency check fails.
   after a `[fast]` unit or a check-only fix-up. It reviews the spec and the
   code's shape (readability, duplication against the plan's earlier
   commits, file and function count, a new file the plan's Shape section
-  lacks). On Cursor, until its phase 3, the parent reviews below `[xdeep]`
-  inline (`adapters/cursor.md`).
+  lacks). On Grok Build desktop, until its phase 3, the parent reviews below `[xdeep]`
+  inline (`adapters/grok-build-desktop.md`).
 - **Task branches only**, on every machine and in both modes: never
   `main`, `master`, `release/*`, the remote's default branch, a detached
   HEAD or the Owner's own branch (`kickoff.md` "Task branches" says how one
@@ -264,7 +274,7 @@ disagree, the picker wins and the kit's consistency check fails.
 ## Subagent context contract
 
 On the Claude Code workflow path, `plan-segment.js` writes every worker
-and reviewer prompt from the group and `args`. On Cursor and the Agent
+and reviewer prompt from the group and `args`. On Grok Build desktop and the Agent
 path you write them: follow [`contract.md`](contract.md), items 1-9.
 
 ## Harness steps
@@ -272,14 +282,14 @@ path you write them: follow [`contract.md`](contract.md), items 1-9.
 - **Claude Code:** [`adapters/claude-code.md`](adapters/claude-code.md), the
   workflow launch and its arguments, the three hooks, the run's result, the
   Agent path, runners and limits, permissions and the token tally.
-- **Cursor:** [`adapters/cursor.md`](adapters/cursor.md), the harness gate,
+- **Grok Build desktop:** [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md), the harness gate,
   the `Task` dispatch, the boundary rows and the heuristic tally.
 
 ## Out of scope
 
 - Plan work in the parent's own context (above).
 - Ultracode in the parent: it orchestrates every task in the session.
-- Codex, Grok Build, Gemini CLI and Muse Code: the passive driver, until
+- Codex, `grok`, Gemini CLI and Muse Code: the passive driver, until
   their adapters ship.
 - Merging with `personal-plan-model-tiers`. The passive-vs-active split is
   intentional; the Owner picks oversight by picking the skill.

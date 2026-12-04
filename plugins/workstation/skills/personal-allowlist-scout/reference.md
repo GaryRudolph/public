@@ -168,7 +168,7 @@ The first-class harness targets and the token format each uses:
 | **Claude Code** | `<repo>/.claude/settings.json` | `permissions.allow` | `"Bash(<cmd>)"`, the exact command; no token for a segment containing `*` |
 | **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
-The legacy Cursor CLI (`agent`, `.cursor/cli.json`) was a target until
+The legacy `agent` CLI (`.cursor/cli.json`) was a target until
 Cursor became Grok Build (2026-12-03); the scout neither reads nor writes it.
 
 **grok rule.** grok's permission patterns are globs (`Bash(git *)` is `git`

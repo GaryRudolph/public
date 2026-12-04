@@ -258,7 +258,7 @@ steps 1-4), measure it:
   $C/projects/<slug>/<S> --context` (the adapter's "Runner signal and
   setup" defines `C`, the slug and `S`): the last call's input, cache read
   and cache write, from this session's transcript.
-- **Cursor:** no count the parent can read: treat every stop as over.
+- **Grok Build desktop:** no count the parent can read: treat every stop as over.
 
 **Under about 150k tokens**, ask as step 5 of "Questions, and saving
 before them" says: a dialog where the answers are a fixed set.

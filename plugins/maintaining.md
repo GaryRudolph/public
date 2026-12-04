@@ -3,8 +3,8 @@
 How the plugins are built and the rules they have to follow. What they do
 for you is in [README.md](README.md).
 
-This repo is a plugin marketplace for Claude, Codex, and Cursor, with two
-plugins that also work as Gemini CLI extensions. Every skill lives in exactly
+This repo is a plugin marketplace for Claude, Codex, and Grok Build desktop
+(formerly Cursor), with two plugins that also work as Gemini CLI extensions. Every skill lives in exactly
 one of them, and every tool reads that one copy: through its plugin system,
 or through the symlinks `make install` creates.
 
@@ -12,7 +12,7 @@ or through the symlinks `make install` creates.
 | --- | --- | --- |
 | Claude (Code, Cowork, chat) | `.claude-plugin/marketplace.json` | `plugins/<name>/.claude-plugin/plugin.json` |
 | Codex / ChatGPT | `.agents/plugins/marketplace.json` | `plugins/<name>/.codex-plugin/plugin.json` |
-| Cursor | `.cursor-plugin/marketplace.json` | `plugins/<name>/.cursor-plugin/plugin.json` |
+| Grok Build desktop | `.cursor-plugin/marketplace.json` | `plugins/<name>/.cursor-plugin/plugin.json` |
 | Gemini CLI | none (installed from a local path) | `plugins/<name>/gemini-extension.json` |
 
 All four use the same `skills/<name>/SKILL.md` layout, so the manifests are
@@ -50,8 +50,8 @@ plugins/
     .cursor-plugin/plugin.json  gemini-extension.json
     hooks/hooks.json                <- SessionStart for Claude, Codex, Gemini
     hooks/claude-hooks.json         <- Claude only: Workflow gate, reviewer and worker Bash guards, PR hooks, card and archive guards
-    hooks/cursor-hooks.json         <- empty; keeps Cursor off hooks.json
-    cursor/rules/personal-core.mdc  <- GENERATED from core.md; Cursor's always-on core
+    hooks/cursor-hooks.json         <- empty; keeps the desktop off hooks.json
+    cursor/rules/personal-core.mdc  <- GENERATED from core.md; the desktop's always-on core
     scripts/session-start.sh        <- prints core.md in parts
     scripts/session-doctor.py       <- on a runner, runs each repo's doctor at session start; elsewhere tells the agent to
     scripts/origin.py               <- parses origin (host class, owner, repo, masked URL); the facts scripts load it
@@ -76,7 +76,7 @@ plugins/
       personal-plan-tag-tiers/ personal-plan-model-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
-        adapters/                   <- claude-code.md, cursor.md
+        adapters/                   <- claude-code.md, grok-build-desktop.md
         claude-agents/              <- 5 worker and reviewer agents (Claude only)
         claude-workflows/           <- plan-segment.js (Claude only)
         scripts/  tests/            <- plan_state, check_wave, gate hook, tally; offline tests
@@ -116,12 +116,12 @@ quietly on some surfaces, so CI runs `make -C agents validate test` on every PR.
   `session-doctor.py` print plain text for Claude and Codex and a single
   JSON object for Gemini, which rejects anything else. No entry sets
   `timeout`: Claude Code and Codex count it in seconds and Gemini in
-  milliseconds, so each script bounds its own run time. Cursor's hook
-  format differs, so its manifest points at the empty
-  `hooks/cursor-hooks.json` instead, and Cursor gets the core
+  milliseconds, so each script bounds its own run time. Grok Build desktop's
+  hook format differs, so its manifest points at the empty
+  `hooks/cursor-hooks.json` instead, and the desktop gets the core
   from `cursor/rules/personal-core.mdc` (`alwaysApply: true`). That rule is
   generated from `core.md`; `make -C agents test` fails when it's stale.
-- **No `version` field** in the Claude, Codex, or Cursor manifests. Without one, the version is the commit SHA, so
+- **No `version` field** in the Claude, Codex, or Grok Build desktop manifests. Without one, the version is the commit SHA, so
   every push to `main` is an update. Pin a version only if you want to hold
   everyone on a release.
 - **Cite files relative to the skill.** Use `../personal-standards/standards/<file>`,
@@ -137,10 +137,10 @@ quietly on some surfaces, so CI runs `make -C agents validate test` on every PR.
 | Cowork | Yes | Hook | claude.ai account |
 | Claude chat | Yes | None (chat ignores hooks) | claude.ai account |
 | Codex CLI / ChatGPT | Yes | Hook, or the `~/.codex/AGENTS.md` block | `codex plugin marketplace add GaryRudolph/public`, or `~/.agents/skills` |
-| Cursor, including Cloud Agents | Yes | The plugin's `personal-core` rule (or `~/AGENTS.md` in home mode) | Customize > From GitHub Repository, or `~/.cursor/skills` |
+| Grok Build desktop, including Cloud Agents | Yes | The plugin's `personal-core` rule (or `~/AGENTS.md` in home mode) | Customize > From GitHub Repository, or `~/.cursor/skills` |
 | Gemini CLI | Yes | Hook, or the `~/.gemini/GEMINI.md` block | `gemini extensions link <path>`, or `~/.agents/skills` |
 
-On the Mac, pick one route per tool. Codex and Cursor don't merge two copies
+On the Mac, pick one route per tool. Codex and Grok Build desktop don't merge two copies
 of a skill with the same name, so installing their plugin on top of the
 `make install` symlinks shows each skill twice. Gemini does: user skills
 (the symlinks) override extension skills.

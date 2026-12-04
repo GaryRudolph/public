@@ -21,8 +21,8 @@ The personal Claude login stays in the default locations (stock `Claude.app`,
 the smart `claude` wrapper in
 [`dotfiles/fish/conf.d/65-aliases.apps.fish`](../dotfiles/fish/conf.d/65-aliases.apps.fish)
 no longer routes anything there. VS Code has no lolay profile, so every context
-except agerpoint and ussander uses the personal default for it. Cursor has no
-wrappers at all: every context uses the personal Cursor.
+except agerpoint and ussander uses the personal default for it. Grok Build has
+no wrappers at all: it has one account, and every context uses it.
 
 If `nowline` or `deskhound` ever gets its own paid account, follow
 [Adding a new profile](#adding-a-new-profile) below — that's the only thing
@@ -229,7 +229,7 @@ Per-profile environment beyond the config dir (gcloud, AWS) belongs in `~/.claud
 
 ### Launch environment
 
-An app started through `open` (including a wrapper) inherits the environment of whatever started it: nothing much from Spotlight or the Dock, but the whole shell environment when you run `open -a` from a terminal. The wrappers therefore set their profile's variables explicitly rather than relying on the caller. The fish `cursor` / `code` functions also launch through `env (_context_clean_env)`, so the calling shell's context markers don't leak into the app either way (see [`dotfiles/fish/README.md`](../dotfiles/fish/README.md)).
+An app started through `open` (including a wrapper) inherits the environment of whatever started it: nothing much from Spotlight or the Dock, but the whole shell environment when you run `open -a` from a terminal. The wrappers therefore set their profile's variables explicitly rather than relying on the caller. The fish `grok-build` / `code` functions also launch through `env (_context_clean_env)`, so the calling shell's context markers don't leak into the app either way (see [`dotfiles/fish/README.md`](../dotfiles/fish/README.md)).
 
 Two Claude Desktop details:
 
