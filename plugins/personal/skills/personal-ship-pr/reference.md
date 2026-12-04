@@ -131,16 +131,17 @@ leave the bypass to them.
 
 **A stacked PR's base PR merged** (any stacked PR, a
   [`personal-merge-train`](../personal-merge-train/SKILL.md) car or not):
-  check the base PR's state at every wake too, since a retained base
-  branch can leave this PR looking `clean`. When it has merged, retarget
-  this PR to the default branch if GitHub didn't (`update_pull_request`
-  with `base`), then restack as git.md "Stacked PRs" says. In a GitHub
+  `pr_state.py`'s `base_pr` says when it has merged (without `gh`, read
+  the base PR with `pull_request_read` at every wake), since a retained
+  base branch can leave this PR looking `clean`. Retarget this PR to the
+  default branch if GitHub didn't (`update_pull_request` with `base`),
+  then restack as git.md "Stacked PRs" says. In a GitHub
   native stack (the PR page shows the stack, or the Owner said they made
   one), GitHub rebases it instead: wait for that rebase to land, `git
   fetch` and reset the local branch to it, and don't run `restack.py`.
   Otherwise: fetch the
-  default branch and `pull/<base PR>/head`, run `restack.py` with the
-  base PR's `merge_commit_sha` and `head.sha`, and tier only what it
+  default branch and `pull/<base PR>/head`, run `restack.py` with
+  `base_pr`'s `merge_commit_sha` and `head_sha`, and tier only what it
   leaves conflicted. Don't merge the default branch in by hand, which
   conflicts wherever this PR edited the base PR's lines again.
 
@@ -194,8 +195,8 @@ Resolution [skip]. Merge once CI is green; no review round needed.`
   Exit 3 (nothing yet): re-arm it. Exit 0: if the PR merged or closed,
   stop and report the final status ("Status", "After the merge"), with a
   notification; if
-  it's `dirty` or `behind`, handle it as above, wait for CI, and report
-  and notify again.
+  it's `dirty` or `behind`, or its base PR merged, handle it as above,
+  wait for CI, and report and notify again.
 - On the web: a `send_later` check-in every two hours that reads
   `mergeable_state` and does the same, for 24 hours at most. Then stop
   parking and say so in the status line; the Owner can say "keep

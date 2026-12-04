@@ -99,8 +99,17 @@ class Fake:
         self.put(f"repos/{REPO}/pulls/7", {"number": 7, "html_url": "https://github.com/acme/orders/pull/7",
                                            "state": "open", "draft": True, "merged": False, "mergeable": True,
                                            "mergeable_state": "clean", "head": {"sha": HEAD, "ref": "feature/x"},
-                                           "base": {"ref": "main"}, "requested_reviewers": [{"login": "Copilot"}]})
+                                           "base": {"ref": "main", "repo": {"default_branch": "main"}},
+                                           "requested_reviewers": [{"login": "Copilot"}]})
         self.checks(pending=True)
+        self.put(f"repos/{REPO}/pulls/7/commits?per_page=100", [
+            {"sha": "h1", "parents": [{"sha": "h0"}], "commit": {"message": "add a.go\n\nbody"}},
+            {"sha": HEAD, "parents": [{"sha": "h1"}], "commit": {"message": "fix b.go"}}])
+        self.put("repos/acme/orders/commits/h1/check-runs?per_page=100",
+                 {"check_runs": [{"name": "test", "status": "completed", "conclusion": "success"}]})
+        self.put("repos/acme/orders/commits/h1/status?per_page=100", {"statuses": []})
+        self.put(f"repos/{REPO}/compare/h1...{HEAD}", {"commits": [{"sha": HEAD}], "files": [
+            {"filename": "b.go", "additions": 2, "deletions": 1}, {"filename": "README.md", "additions": 1}]})
         self.put(f"repos/{REPO}/pulls/7/files?per_page=100", [{"filename": "README.md", "status": "modified"}])
         self.put(f"repos/{REPO}/issues/7/timeline?per_page=100", [
             {"event": "ready_for_review", "created_at": "t1"},
@@ -374,6 +383,97 @@ f = Fake()
 f.put(f"repos/{REPO}/pulls/7", {**pr, "requested_reviewers": []}, n=2)
 rc, s, err = f.run("--wait-until", "change", "--interval", "0", "--timeout", "1")
 check("  ...and so does a reviewer request ending", rc == 0 and s and s["requested_reviewers"] == [], (rc, err))
+
+print("pr_state.py: history since green and since review")
+f = Fake()
+rc, s, err = f.run()
+check("since_green: the newest all-finished, none-failed commit, and the diff from it to head",
+      rc == 0 and s and s["since_green"] == {"sha": "h1", "commits": 1, "additions": 3, "deletions": 1, "files": [
+          {"path": "b.go", "additions": 2, "deletions": 1}, {"path": "README.md", "additions": 1, "deletions": 0}]},
+      (rc, s and s.get("since_green"), err))
+check("since_review: each requested user's latest review and the commits after it; a team has none",
+      s and s["since_review"] == [
+          {"reviewer": "Copilot", "review_sha": "h1",
+           "commits": [{"sha": HEAD, "merge": False, "subject": "fix b.go"}]},
+          {"reviewer": "core", "review_sha": None, "commits": None}], s and s.get("since_review"))
+f = Fake()
+f.put(f"repos/{REPO}/pulls/7/commits?per_page=100", [
+    {"sha": "h1", "parents": [{"sha": "h0"}], "commit": {"message": "add a.go"}},
+    {"sha": "m1", "parents": [{"sha": "h1"}, {"sha": "main9"}], "commit": {"message": "Merge main"}},
+    {"sha": HEAD, "parents": [{"sha": "m1"}], "commit": {"message": "fix b.go"}}])
+f.put("repos/acme/orders/commits/m1/check-runs?per_page=100",
+      {"check_runs": [{"name": "test", "status": "completed", "conclusion": "cancelled"}]})
+f.put("repos/acme/orders/commits/m1/status?per_page=100", {"statuses": []})
+f.put(f"repos/{REPO}/compare/h1...{HEAD}", {"commits": [{"sha": "m1"}, {"sha": HEAD}], "files": []})
+rc, s, err = f.run()
+check("a cancelled run isn't green: since_green reaches back past it", rc == 0 and s and s["since_green"]["sha"] == "h1"
+      and s["since_green"]["commits"] == 2, (rc, s and s.get("since_green"), err))
+check("a merge commit after the review is flagged",
+      s and [c["merge"] for c in s["since_review"][0]["commits"]] == [True, False], s and s.get("since_review"))
+f.checks()
+rc, s, err = f.run()
+check("head green: since_green is the head, with an empty diff",
+      rc == 0 and s and s["since_green"] == {"sha": HEAD, "commits": 0, "files": [], "additions": 0, "deletions": 0},
+      (rc, s and s.get("since_green"), err))
+f = Fake()
+f.put("repos/acme/orders/commits/h1/check-runs?per_page=100", {"check_runs": []})
+rc, s, err = f.run()
+check("no commit with finished checks: since_green.sha is null", rc == 0 and s and s["since_green"] == {"sha": None},
+      (rc, s and s.get("since_green"), err))
+f = Fake()
+f.put(f"repos/{REPO}/pulls/7/commits?per_page=100", [{"sha": HEAD, "parents": [{"sha": "x"}], "commit": {"message": "x"}}])
+rc, s, err = f.run()
+check("a reviewed commit gone from history (force-push): commits is null",
+      rc == 0 and s and s["since_review"][0] == {"reviewer": "Copilot", "review_sha": "h1", "commits": None},
+      (rc, s and s.get("since_review"), err))
+f = Fake()
+os.remove(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7/commits?per_page=100") + ".json"))
+rc, s, err = f.run()
+check("history unreadable: the rest still prints, both null, stderr says why",
+      rc == 0 and s and s["since_green"] is None and s["since_review"] is None and "history unavailable" in err,
+      (rc, err))
+
+print("pr_state.py: a stacked PR's base PR")
+BASE_Q = f"repos/{REPO}/pulls?head=acme:feature/base&state=all&sort=created&direction=desc&per_page=5"
+
+
+def stacked(base_states):
+    """A Fake whose PR targets feature/base; base_states[i] is the base PR on poll i+1 (the last one repeats)."""
+    f = Fake()
+    pr = json.load(open(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7") + ".json")))
+    f.put(f"repos/{REPO}/pulls/7", {**pr, "base": {"ref": "feature/base", "repo": {"default_branch": "main"}}})
+    for i, (state, merged_at) in enumerate(base_states, 1):
+        b = [{"number": 6, "state": state, "merged_at": merged_at, "merge_commit_sha": "sq6" if merged_at else "tmp6",
+              "head": {"sha": "b6"}}]
+        f.put(BASE_Q, b, None if i == len(base_states) else i)
+    return f, pr
+
+
+f, pr = stacked([("open", None)])
+rc, s, err = f.run()
+check("base_pr: the PR whose head is this PR's base, with what a restack needs",
+      rc == 0 and s and s["base_pr"] == {"number": 6, "state": "open", "merged": False, "merge_commit_sha": "tmp6",
+                                         "head_sha": "b6"}, (rc, s and s.get("base_pr"), err))
+f = Fake()
+rc, s, err = f.run()
+check("base_pr is null when the base is the default branch, with no lookup",
+      rc == 0 and s and s["base_pr"] is None and not os.path.exists(os.path.join(f.dir, "." + key(BASE_Q))), (rc, err))
+f, pr = stacked([])
+f.put(BASE_Q, [])
+rc, s, err = f.run()
+check("base_pr is null when no PR heads the base branch", rc == 0 and s and s["base_pr"] is None, (rc, err))
+f, pr = stacked([("open", None), ("closed", "2026-12-04T10:00:00Z")])
+rc, s, err = f.run("--wait-until", "conflict", "--interval", "0")
+check("conflict: ends when the base PR merges",
+      rc == 0 and s and s["base_pr"]["merged"] is True and s["base_pr"]["merge_commit_sha"] == "sq6", (rc, err))
+f, pr = stacked([("open", None)])
+rc, s, err = f.run("--wait-until", "conflict", "--interval", "0", "--timeout", "0")
+check("  ...an open base PR keeps waiting", rc == 3, (rc, err))
+f, pr = stacked([("open", None)])
+f.put(f"repos/{REPO}/pulls/7", {**pr, "base": {"ref": "main", "repo": {"default_branch": "main"}}}, n=2)
+rc, s, err = f.run("--wait-until", "conflict", "--interval", "0")
+check("  ...and when GitHub retargets the PR, which hides the base PR",
+      rc == 0 and s and s["base_ref"] == "main" and s["base_pr"] is None, (rc, err))
 
 print("pr_state.py: errors")
 f = Fake()
