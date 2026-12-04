@@ -68,7 +68,8 @@ text=$(awk -v part="$part" -v max="$max_chars" -v dir="$skill_dir" '
         printf "Gary Rudolph'"'"'s personal standards, part %d of %d, loaded by the personal plugin. The parts may arrive in any order; read them as one document.\n", part, n
         if (part == 1) {
             printf "Wherever they cite ~/Projects/personal/public/standards/<file> and that path\n"
-            printf "does not exist on this machine, read %s/standards/<file> instead.\n", dir
+            printf "does not exist on this machine, read %s/standards/<file> instead;\n", dir
+            printf "a bare standards file name in core.md (git.md, review.md) lives there too.\n"
         }
         # The "." keeps a part that ends on a blank line whole: $(...) strips
         # trailing newlines, so the shell strips the "." instead.
