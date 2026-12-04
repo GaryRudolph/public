@@ -28,8 +28,6 @@
       "Bash(cd)",
       "Bash(claude --help)",
       "Bash(claude --version)",
-      "Bash(cursor --help)",
-      "Bash(cursor --version)",
       "Bash(cut)",
       "Bash(date)",
       "Bash(detekt --version)",

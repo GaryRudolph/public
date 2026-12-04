@@ -1,10 +1,11 @@
 # Multi-account launchers (per-profile).
 # See: macos-launchers/README.md (at repo root, sibling of dotfiles/).
 #
-# Personal = default behavior of bare `cursor`, `code`, and `opencode`. Bare
-# `claude` defaults to the lolay account instead (personal via claude-personal).
-# Each profile gets one alias per app: claude-<slug>, code-<slug>. Cursor has
-# no per-profile wrappers; it's always the personal account.
+# Personal = default behavior of bare `code` and `opencode`. Bare `claude`
+# defaults to the lolay account instead (personal via claude-personal).
+# Each profile gets one alias per app: claude-<slug>, code-<slug>. Grok Build
+# has one account and no per-profile wrappers: `grok-build` opens the desktop
+# app, and the `grok` TUI runs as installed, with no wrapper.
 #
 # code-<slug> requires the matching Visual Studio Code <LABEL>.app, built by
 # `cd macos-launchers && make install` (installs to ~/Applications).
@@ -79,10 +80,10 @@ end
 # (or pwd if no path arg). Agerpoint and ussander have their own accounts;
 # everything else takes the default.
 
-# Cursor has no per-profile app: always the personal one, minus this shell's
-# context markers.
-function cursor --description 'Cursor (personal), without the shell context env'
-    env (_context_clean_env) cursor $argv
+# Grok Build has one account and no per-profile app; launch it without this
+# shell's context markers.
+function grok-build --description 'Grok Build desktop, without the shell context env'
+    env (_context_clean_env) open -a "Grok Build.app" $argv
 end
 
 function code --description 'VS Code, routed to agerpoint/ussander app or personal default'

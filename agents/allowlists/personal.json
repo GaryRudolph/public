@@ -176,8 +176,6 @@
       "direnv --version",
       "direnv status",
 
-      "cursor --version",
-      "cursor --help",
       "claude --version",
       "claude --help"
     ],
