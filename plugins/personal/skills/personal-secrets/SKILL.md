@@ -2,17 +2,14 @@
 name: personal-secrets
 description: >-
   Run SOPS + age secrets under the personal secrets standard, in either
-  strategy: a private repo's own secrets/ folder (set it up from a tested
-  kit, add or edit a secret in cleartext beside its ciphertext, add a person,
-  mint a CI or environment key, give a privileged job such as terraform
-  apply its own scope, sync a service's secrets to Secret Manager at deploy)
-  or the estate's <estate>-secrets repo (grant or revoke a repo in
-  access.map, mint, rotate or retire a (repo, context) key, push
-  SOPS_AGE_KEY, wire a member's CI), plus moving a value to the estate and
-  responding to a leaked key or value. Use for "set up secrets for this
-  repo", "add a secret", "encrypt this .env", "give <repo> access to
-  <file>", "rotate the key", "wire secrets into CI", "SOPS", "age key", or
-  "SOPS_AGE_KEY".
+  strategy: a private repo's own secrets/ folder or the estate's
+  <estate>-secrets repo. Covers setup, adding a secret or a person, minting,
+  rotating or retiring a key, granting a repo access (access.map), giving a
+  privileged job such as terraform apply its own scope, wiring CI, syncing
+  to Secret Manager, moving a value to the estate, and responding to a
+  leaked key or value. Use for "set up secrets for this repo", "add a
+  secret", "encrypt this .env", "give <repo> access to <file>", "rotate the
+  key", "wire secrets into CI", "SOPS", "age key", or "SOPS_AGE_KEY".
 ---
 
 # personal-secrets

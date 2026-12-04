@@ -68,6 +68,8 @@ Tags each step of a plan by how hard it is and recommends how to run the plan.
 
 **Example:** the readout prints the tier sequence, such as `xdeep, deep, exec, exec, fast, fast, deep`, with a one-line reason for each `[deep]` step.
 
+Which model and effort each tier runs, and what each step up buys, is in the [Plan Execution](skills/personal-standards/standards/README.md#plan-execution) entry of the standards README.
+
 **More:** [`SKILL.md`](skills/personal-plan-tag-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
 
 ## personal-plan-model-tiers
@@ -112,7 +114,7 @@ Reviews `main` rather than a diff.
 
 **You say:** "review main", "full review", "review since the last review", "estate review", "is a review due".
 
-**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, and drafts the review PR and a tracking issue. Fixing is a separate job, unless I ask for the fixes too: then `personal-merge-train` runs them once the record is pushed.
+**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, drafts the review PR and a tracking issue, queues a card that walks me through the findings (unless there are none, or I've asked for the fixes unattended), and ends with the order to take them in. Fixing is a separate job, unless I ask for the fixes too: then `personal-merge-train` runs them once the record is pushed.
 
 **Example:** a first full review lands as branch `review/r1-full` with a register such as `specs/reviews/2026-11-04-r1-full-findings.md`.
 
@@ -124,7 +126,7 @@ Goes through a review's findings and decisions with me one at a time.
 
 **You say:** "walk me through the findings", "triage the review", "let's go through issue #45", "where were we".
 
-**You get:** for each item, a paragraph on the problem and one on the fix and its trade-offs, then the choices in a dialog. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and a remediation session per fix group. It never fixes anything itself.
+**You get:** after a codebase review, a `[deep] Walk r{N} findings` card the review queues for me, so the walk runs in its own session. For each item, one message: `3 of 26 · r1.f17 · decision · medium`, the problem, the options and their trade-offs, and a before/after when it helps, then the choices in a dialog, with Later to come back to it. I can attach screenshots as I go. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and a remediation session per fix group. It never fixes anything itself.
 
 **Example:** a walk file entry reads `## r1.f18 No CI runs make test on agent-authored PRs`, `Outcome: decided: required test.yml on Ubuntu with sops and age`.
 

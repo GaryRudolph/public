@@ -13,7 +13,7 @@ plan; until they ship, the parent applies the core by hand: it runs
 checks them), and reviews `[deep]`, `[exec]` and `[fast]` units inline
 (the spec check and `contract.md` item 10's shape questions, the worker's
 `newFiles` against the plan's Shape section included) and `[xdeep]` units
-with a read-only xhigh subagent. It applies the canary itself, by the
+with a read-only Opus xhigh subagent. It applies the canary itself, by the
 standard's rule: on a workstation, until `plan_state.py`'s `canary_passed`
 is true (a group of the plan has a PASS), and on a cloud agent on every
 session's first dispatch, only the first group of a unit with more than
@@ -50,14 +50,14 @@ terminal, local ones included, so it is not a signal.
 This path assumes Cursor's `Task` tool with a per-invocation `model`
 parameter and the Cursor slugs from the standard's model picker:
 
-- `[xdeep]`: `claude-opus-5-5[effort=xhigh]` (alt
-  `claude-fable-5-1[effort=xhigh]` only as a different-model second opinion
-  after Opus xhigh failed the step; `[effort=max]` only where a gain is
-  measured)
+- `[xdeep]`: `claude-fable-5-2[effort=xhigh]`, or
+  `claude-opus-5-5[effort=xhigh]` where Fable isn't offered (its Opus
+  xhigh review is then same-model; say so in the gate-7 question); never
+  `[effort=max]`
 - `[deep]` and the parent: `claude-opus-5-5[effort=high]`
 - `[exec]`: `grok-4-7[effort=high,fast=false]`, or `claude-sonnet-5-5[effort=high]`
   once included Cursor-pool usage runs out
-- `[fast]`: `composer-2.5[fast=false]`
+- `[fast]`: `claude-haiku-5-5[effort=medium]`
 
 If the standard's model picker and this list disagree, the picker wins.
 
@@ -73,10 +73,7 @@ from Cursor's subagent docs, which don't list the `Task` enum and list only
 unverified. A dropped value runs Cursor's default (medium on Opus 5.5). If
 the enum offers plain or suffixed IDs instead, dispatch the entry for the
 same model at the same or nearest effort, and tell the Owner to refresh the
-standard's model picker. If the only Composer entry is Fast, use it, name
-its token lines' model `composer-2.5 Fast`, and price them at the Fast row
-of the Model price table (6x standard on input and output, 2.5x on cache
-reads).
+standard's model picker.
 
 **Use the newest version of each family.** Cursor has no version-less
 alias, so these slugs go stale. If the enum offers a newer entry of the same
@@ -86,12 +83,14 @@ the same family is present.
 
 **Stop and ask the Owner** only when one of these is true:
 - `Task` is absent from your tool list.
-- `Task` has no `model` parameter, or its enum lacks Opus, Composer, or
+- `Task` has no `model` parameter, or its enum lacks Opus, Haiku, or
   both Grok and Sonnet: recommend `personal-plan-model-tiers` and wait. A
-  missing Fable entry only removes the `[xdeep]` alt.
-- No xhigh Opus entry exists, or `model` takes free text so nothing confirms
-  `[effort=xhigh]`: say so in the gate-7 question and dispatch the effort
-  the Owner picks, for the wave and its review.
+  missing Fable entry moves `[xdeep]` to Opus xhigh; say so in the gate-7
+  question.
+- No xhigh entry exists for the `[xdeep]` model or its Opus reviewer, or
+  `model` takes free text so nothing confirms `[effort=xhigh]`: say so in
+  the gate-7 question and dispatch the effort the Owner picks, for the wave
+  and its review.
 
 When you stop, name the specific concern, recommend the fallback, and wait
 for an explicit answer.
@@ -148,19 +147,20 @@ per the mode (`SKILL.md` "Gates"); the parent dispatches only after it.
 |---|---|
 | `[deep]` or `[xdeep]` to `[exec]`, one working directory | one `Task` on the `[exec]` model |
 | the same, several working directories | one `Task` per directory, all on the `[exec]` model |
-| to `[fast]`, three or more contiguous `[fast]` steps | `composer-2.5[fast=false]`, one per directory |
+| to `[fast]`, three or more contiguous `[fast]` steps | `claude-haiku-5-5[effort=medium]`, one per directory |
 | to `[fast]`, fewer than three | the run was folded into the adjacent `[exec]` wave (its `[fast]` tags stay): treat as `[exec]` |
 | `[exec]` to `[fast]` | the same no-thrash split: three or more, a `[fast]` wave; fewer, folded into the `[exec]` wave |
-| a check-only fix-up (the group's latest failure is a `check_wave.py:` note with no `; review CONCERNS:`) | `composer-2.5[fast=false]`, one per directory, labeled `[fast]`, whatever the wave's tier; a fix-up with a review concern keeps the wave's row |
+| a check-only fix-up (the group's latest failure is a `check_wave.py:` note with no `; review CONCERNS:`) | `claude-haiku-5-5[effort=medium]`, one per directory, labeled `[fast]`, whatever the wave's tier; a fix-up with a review concern keeps the wave's row |
 | `[exec]` or `[fast]` to `[deep]` | gate 2 or 3, then `claude-opus-5-5[effort=high]`, one per directory; the parent never runs the group itself |
-| into `[xdeep]` | gate 7 (and 2 or 3 from `[exec]` or `[fast]`), then `claude-opus-5-5[effort=xhigh]`, one per directory; the Fable alt only on a gate-6 step-up after Opus xhigh failed the step |
+| into `[xdeep]` | gate 7 (and 2 or 3 from `[exec]` or `[fast]`), then `claude-fable-5-2[effort=xhigh]`, one per directory |
 | leaving `[xdeep]` | the rows for leaving `[deep]` |
 | `[deep]` to `[deep]` | `claude-opus-5-5[effort=high]`, one per directory; always dispatch, even on a single directory |
 | a milestone boundary mid-walk | gate 4 before the next dispatch |
 
-**Step-up on failure:** composer, then the `[exec]` model at high, then
-Opus high (re-tag `[deep]`), then Opus xhigh (re-tag `[xdeep]`, gates 6 and
-7), then the Fable alt (gates 6 and 7). `[exec]` never goes past high. Quote
+**Step-up on failure:** Haiku, then the `[exec]` model at high, then
+Opus high (re-tag `[deep]`), then Fable xhigh (re-tag `[xdeep]`, gates 6
+and 7), then the Owner. Escalate by model, never by effort: `[exec]` never
+goes past high. Quote
 the re-attempt's expected cost from the standard's §"Expected cost" at the
 gate.
 
@@ -178,9 +178,9 @@ each `[xdeep]` row including its review subagent.
 The counting header at the top of `## Token log` is the Cursor form (the
 standard's §"Token line format", "Counting header"): the token line format
 and row labels, the accumulation heuristic, the price rows of the models
-the plan runs (Opus for this parent, the `[deep]` and `[xdeep]` waves and
-the `[xdeep]` reviews; Grok and the Sonnet alt for `[exec]`; Composer for
-`[fast]`, at its Fast row when only Fast exists), and the one-line formula.
+the plan runs (Opus for this parent, the `[deep]` waves and the `[xdeep]`
+reviews; Fable for `[xdeep]`; Grok and the Sonnet alt for `[exec]`; Haiku
+for `[fast]`), and the one-line formula.
 Contract item 7 quotes from it. On re-entry keep the header, refreshing it
 in place when the plan's models changed; never write a second one.
 

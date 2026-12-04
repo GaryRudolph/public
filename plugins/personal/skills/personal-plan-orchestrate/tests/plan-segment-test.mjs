@@ -121,11 +121,11 @@ test('fast routes to Haiku at medium effort', async () => {
   assert.match(calls[0].prompt, /Mechanical edits/)
 })
 
-test('an approved [xdeep] wave runs Opus xhigh with no fan-out by default', async () => {
+test('an approved [xdeep] wave runs Fable xhigh with an Opus xhigh review and no fan-out by default', async () => {
   const { result, calls } = await harness({ ...base, approval: 'go', approved: [{ gate: 'gate-7', wave: 4 }], state: st(unit(4, 'xdeep', ['m2.s4']), ['gate-7']), groups: [G('/r/a', ['m2.s4'])] })
   assert.equal(result.stop, 'done')
   assert.deepEqual(kinds(calls), ['Wave', 'Review'])
-  assert.deepEqual(calls.map(c => [c.agentType, c.model, c.effort]), [['personal:plan-worker', 'opus', 'xhigh'], ['personal:plan-reviewer', 'opus', 'xhigh']])
+  assert.deepEqual(calls.map(c => [c.agentType, c.model, c.effort]), [['personal:plan-worker', 'fable', 'xhigh'], ['personal:plan-reviewer', 'opus', 'xhigh']])
 })
 
 test('xdeepDrafts 3 adds three drafts and a judge, on the [xdeep] reviewer at xhigh', async () => {
@@ -151,33 +151,26 @@ test('a step-up needs gate 6 on top of the blocked gate 1', async () => {
   assert.match(two.calls[0].label, /^Wave 2 of 4 \[deep\]/)
 })
 
-test('a Fable step-up needs gates 6 and 7 and runs on the [xdeep] worker at xhigh', async () => {
-  const s = st(unit(4, 'xdeep', ['m2.s4'], { start: false }), ['gate-1'], { blocked: 'gate-1' })
-  const one = await harness({ ...base, stepUp: 'fable', approval: 'try fable', approved: [{ gate: 'gate-1', wave: 4 }, { gate: 'gate-6', wave: 4 }], state: s, groups: [G('/r/a', ['m2.s4'])] })
+test('a step-up into [xdeep] needs gates 6 and 7 and runs Fable xhigh with an Opus xhigh review', async () => {
+  const s = st(unit(3, 'deep', ['m2.s1'], { start: false }), ['gate-1'], { blocked: 'gate-1' })
+  const one = await harness({ ...base, stepUp: 'xdeep', approval: 'try fable', approved: [{ gate: 'gate-1', wave: 3 }, { gate: 'gate-6', wave: 3 }], state: s, groups: [G('/r/a', ['m2.s1'])] })
   assert.deepEqual(one.result.gates, ['gate-7'])
-  const two = await harness({ ...base, stepUp: 'fable', approval: 'try fable', approved: ['gate-1', 'gate-6', 'gate-7'].map(gate => ({ gate, wave: 4 })), state: s, groups: [G('/r/a', ['m2.s4'])] })
+  const two = await harness({ ...base, stepUp: 'xdeep', approval: 'try fable', approved: ['gate-1', 'gate-6', 'gate-7'].map(gate => ({ gate, wave: 3 })), state: s, groups: [G('/r/a', ['m2.s1'])] })
   assert.deepEqual([two.calls[0].agentType, two.calls[0].model, two.calls[0].effort], ['personal:plan-worker', 'fable', 'xhigh'])
   assert.deepEqual([two.calls[1].agentType, two.calls[1].model, two.calls[1].effort], ['personal:plan-reviewer', 'opus', 'xhigh'])
 })
 
-test('max runs only an [xdeep] or Fable worker at max, its review stays Opus xhigh, and below [xdeep] it is gate 0', async () => {
+test('nothing steps up past [xdeep], and max is gate 0 at every tier', async () => {
   const s = st(unit(4, 'xdeep', ['m2.s4'], { start: false }), ['gate-1'], { blocked: 'gate-1' })
-  const fable = await harness({ ...base, max: true, stepUp: 'fable', approval: 'try fable at max', approved: ['gate-1', 'gate-6', 'gate-7'].map(gate => ({ gate, wave: 4 })), state: s, groups: [G('/r/a', ['m2.s4'])] })
-  assert.deepEqual(fable.calls.map(c => [c.agentType, c.model, c.effort]), [['personal:plan-worker', 'fable', 'max'], ['personal:plan-reviewer', 'opus', 'xhigh']])
-  const opus = await harness({ ...base, max: true, approval: 'go, at max', approved: [{ gate: 'gate-7', wave: 4 }], state: st(unit(4, 'xdeep', ['m2.s4']), ['gate-7']), groups: [G('/r/a', ['m2.s4'])] })
-  assert.deepEqual(opus.calls.map(c => [c.model, c.effort]), [['opus', 'max'], ['opus', 'xhigh']])
-  const no = await harness({ ...base, max: true, state: st(unit(3, 'deep', ['m2.s1'])), groups: [G('/r/a', ['m2.s1'])] })
-  assert.deepEqual(no.result.gates, ['gate-0'])
-  assert.equal(no.calls.length, 0)
-})
-
-test('unattended: max needs a human gate-7 approval for the wave, as drafts do', async () => {
-  const s = un(unit(4, 'xdeep', ['m2.s4']), [], ['gate-7'])
-  const no = await harness({ ...base, max: true, state: s, groups: [G('/r/a', ['m2.s4'])] })
-  assert.deepEqual(no.result.gates, ['gate-0'])
-  assert.equal(no.calls.length, 0)
-  const yes = await harness({ ...base, max: true, approval: 'yes, at max', approved: [{ gate: 'gate-7', wave: 4 }], state: s, groups: [G('/r/a', ['m2.s4'])] })
-  assert.deepEqual(yes.calls.map(c => c.effort), ['max', 'xhigh'])
+  const past = await harness({ ...base, stepUp: 'fable', approval: 'try fable', approved: ['gate-1', 'gate-6', 'gate-7'].map(gate => ({ gate, wave: 4 })), state: s, groups: [G('/r/a', ['m2.s4'])] })
+  assert.deepEqual(past.result.gates, ['gate-0'])
+  assert.equal(past.calls.length, 0)
+  const xdeep = await harness({ ...base, max: true, approval: 'go, at max', approved: [{ gate: 'gate-7', wave: 4 }], state: st(unit(4, 'xdeep', ['m2.s4']), ['gate-7']), groups: [G('/r/a', ['m2.s4'])] })
+  assert.deepEqual(xdeep.result.gates, ['gate-0'])
+  assert.equal(xdeep.calls.length, 0)
+  const deep = await harness({ ...base, max: true, state: st(unit(3, 'deep', ['m2.s1'])), groups: [G('/r/a', ['m2.s1'])] })
+  assert.deepEqual(deep.result.gates, ['gate-0'])
+  assert.equal(deep.calls.length, 0)
 })
 
 test('a step-up that is not above the wave tier is gate 0', async () => {
@@ -372,8 +365,8 @@ test('the answer to a question rides into the worker prompt only as the verbatim
 })
 
 test('unattended: a human-approved step-up still needs gates 6 and 7, and gets no second automatic retry', async () => {
-  const s = un(unit(4, 'xdeep', ['m2.s4'], { start: false }), ['gate-1'], [], { blocked: 'gate-1' })
-  const one = await harness({ ...base, stepUp: 'fable', approval: 'try fable', approved: [{ gate: 'gate-1', wave: 4 }], state: s, groups: [G('/r/a', ['m2.s4'])] })
+  const s = un(unit(3, 'deep', ['m2.s1'], { start: false }), ['gate-1'], [], { blocked: 'gate-1' })
+  const one = await harness({ ...base, stepUp: 'xdeep', approval: 'try fable', approved: [{ gate: 'gate-1', wave: 3 }], state: s, groups: [G('/r/a', ['m2.s1'])] })
   assert.deepEqual(one.result.gates, ['gate-6', 'gate-7'])
   const s2 = un(unit(2, 'exec', ['m1.s2'], { start: false }), ['gate-1'], [], { blocked: 'gate-1' })
   const two = await harness({ ...base, stepUp: 'deep', approval: 'retry on opus', approved: ['gate-1', 'gate-6'].map(gate => ({ gate, wave: 2 })), state: s2, groups: [G('/r/a', ['m1.s2'])] }, { Wave: () => null })
