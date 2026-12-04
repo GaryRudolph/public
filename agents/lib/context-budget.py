@@ -51,12 +51,16 @@ def description(text):
         if not line.startswith("description:"):
             continue
         value = line[len("description:"):].strip()
-        body = [] if re.fullmatch(r"[>|][-+0-9]*", value) else [value.strip("'\"")]
+        block = re.fullmatch(r"[>|][-+0-9]*", value)
+        body = [] if block else [value]
         for more in lines[i + 1:]:
             if more and not more.startswith((" ", "\t")):
                 break
             body.append(more.strip())
-        return " ".join(part for part in body if part)
+        joined = " ".join(part for part in body if part)
+        if not block and len(joined) > 1 and joined[0] == joined[-1] and joined[0] in "'\"":
+            joined = joined[1:-1].replace("''", "'") if joined[0] == "'" else joined[1:-1]
+        return joined
     return None
 
 
