@@ -66,4 +66,4 @@ Themes distilled from peer recommendations:
 
 ## SEE ALSO
 
-[gary-leadership(1)](leadership.md), [gary-operating(1)](operating.md), [gary-communication(1)](communication.md), [gary-tools(1)](tools.md), [gary-personal(1)](personal.md), [LinkedIn](https://www.linkedin.com/in/garyrudolph/), [Resume](../resume/Gary-Rudolph-Resume-v7.pdf)
+[gary-leadership(1)](leadership.md), [gary-operating(1)](operating.md), [gary-communication(1)](communication.md), [gary-tools(1)](tools.md), [gary-personal(1)](personal.md), [LinkedIn](https://www.linkedin.com/in/garyrudolph/), [Resume](../resume/Gary-Rudolph-Resume-v8.pdf)
