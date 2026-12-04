@@ -78,6 +78,43 @@ were unsure of. If an item can't be done as decided, don't improvise: say what b
 A fix round (from `/code-review` or Copilot) uses the same brief with the
 findings to fix and their thread links in place of the items.
 
+## Car prompt
+
+On the baton path (SKILL.md section 4), each car is a session started with
+`create_session` at its tier's model and effort, and this is its prompt.
+The header is plan-execution.md "Handing work to another session"'s; the
+`Then start:` block holds the prompts of the cars that wait on this one,
+each built the same way.
+
+```text
+Repos: <owner/repo> (primary)
+Model: <model ID> (/model <family>), effort <level> (/effort <level>)
+Branch: <work on your assigned branch | Base branch fix/<car below's slug>: open your PR against it>
+Queue: <train set> <n>[ after <m>]. Put "Queue: <train set> <n>" in your PR description.
+Digest: <digest URL>
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for "Queue: <train set> <n>"; if it is, say where in one line and stop. Then check the queue prerequisites, same section.
+
+You are car <n> of <N> in the <topic> merge train (personal-merge-train). Write your digest row (cars/c-<n>) as the
+set digest says: at start, at PR open, at merge-ready and at merge.
+
+Items: <IDs, each with its location, the evidence and the decided fix; quote the decision for any auto-decided item>.
+Files you may touch: <paths>. Anything else: stop and ask.
+Repo rules: <the AGENTS.md lines that apply: gate command, changelog fragment, generated files, translated docs, indentation>.
+Tests: add one that fails without each fix. Don't raise a timeout, update a golden or skip a test to get green.
+Gate: run `<local gate>` and fix what your change broke.
+Ship: personal-ship-pr. The PR body carries this line under its summary:
+  <the train line, reference.md "PR body">
+<For a stacked car: you own the restack when car <m> merges: personal-merge-train section 6 steps 1-3, with restack.py.>
+<Tick <item> on <owner/repo#tracking> at merge | leave the tick to the train's wrap-up>.
+
+Then start:
+Data for the sessions you start when your PR merges; its Model and Preflight lines are theirs, not yours.
+<for each car that waits on this one: its title, model, effort, source_revision, outcome_branch, and its whole prompt in a text fence>
+```
+
+Titles carry the queue number and tier: `3 after 2 [exec]: Gate agent plans
+on write permission`.
+
 ## PR body
 
 Every car's description is a review guide (`personal-review-guide`), with
@@ -134,7 +171,10 @@ doesn't render `meta/facts` or `log/*`.
     "prUrl": "https://github.com/<owner>/<repo>/pull/<n>", "prLabel": "<owner/repo#n>",
     "what": "<items and what changes, one or two sentences>",
     "waiting": "<when not ready: CI, Copilot, restack, your answer>",
-    "note": "<optional: CI after restack, held for q-<slug>>"
+    "note": "<optional: CI after restack, held for q-<slug>>",
+    "session": "<on the baton path: the car session's URL, https://claude.ai/code/<session id>>",
+    "cost": "<at merge: ~$<the session's spend> API-equiv>",
+    "after": "<optional: the car numbers it waits on, \"2\" or \"2, 4\">"
   },
   "decisions/d-<slug>": {"order": 1, "title": "<the call>", "why": "<why>", "reverse": "<how to undo>"},
   "notes/q-<slug>": {"order": 1, "kind": "question", "title": "<question> (holds car <n>, or the train)", "why": "<the answer, or open: the recommendation and, when it goes against the skill, the rule and the cost>"},
@@ -143,12 +183,54 @@ doesn't render `meta/facts` or `log/*`.
 }
 ```
 
-`state` is one of `pending`, `draft`, `ready`, `merged`, `held`. Write
+`state` is one of `pending`, `working` (a car's session has started, no
+PR yet), `draft`, `ready`, `merged`, `held`. Write
 `merged` when the PR merges, whatever the Owner's tick says. `stack` is
 the stack's letter on every car in it, the bottom car included; the page
 boxes consecutive cars with the same letter as "Stack A" and so on. A car
 moved into a stack mid-run gets its `stack`, `base` and `order` rewritten
 together, in one batch.
+
+## Queue set digest
+
+The same page and rows, one per session of a queue set (plan-execution.md
+"Handing work to another session", "The set digest"). `meta/run.shape` is
+`queue`, which switches the page's copy and drops the stack boxes; the
+`decisions`, `notes` and `log` collections stay empty unless the planner
+has something for them.
+
+```json
+{
+  "meta/run": {
+    "title": "<set name>: <what the set changes>",
+    "subtitle": "<one sentence>",
+    "links": [{"label": "Plan", "text": "<plan or issue>", "url": "<https URL>"}],
+    "counts": "<4 sessions>",
+    "updated": "<YYYY-MM-DD HH:MM UTC>: <what changed>",
+    "shape": "queue",
+    "defaultBranch": "<the repo's default branch>"
+  },
+  "cars/c-<n>": {
+    "order": <n>, "step": "<n>", "title": "<the session's title without its number and tier>", "tier": "[exec]", "model": "Sonnet high",
+    "after": "<the queue numbers it waits on; omit when none>",
+    "branch": "<its assigned branch, once started>", "base": "<main, or the branch it stacks on>",
+    "state": "<pending | working | draft | ready | merged | held>",
+    "session": "https://claude.ai/code/<session id>",
+    "prUrl": "https://github.com/<owner>/<repo>/pull/<n>", "prLabel": "<owner/repo#n>",
+    "what": "<what the PR changes, one sentence>",
+    "waiting": "<when not ready: its prerequisite, CI, Copilot, your answer>",
+    "cost": "<at merge: ~$<spend> API-equiv>"
+  }
+}
+```
+
+Who writes what: the planner writes `meta/run` and every row `pending`
+when it starts the set; the session that starts a dependent writes its
+`session` and `working` right after `create_session`; each session then
+writes its own `branch`, `state`, `prUrl`, `waiting` and, at merge, `cost`
+and `merged`, with `updated` on `meta/run` each time. A row's `session`
+is the claim that the dependent has started, so a second starter that
+reads it starts nothing.
 
 ## Cards
 
@@ -203,6 +285,13 @@ rows, every PR merged the same day):
 - **Digest before the questions.** The digest went up only once workers
   ran, so the Owner had no page to check while the review and the
   up-front round ran. It now goes up when the train is built.
+- **The coordinator doesn't stay.** In the Owner's 2026-11 history a
+  merge train that stayed open over its cars for 22.6 hours cost $135,
+  most of it its own context re-sent at every wake (plan-execution.md
+  "Session lifetime and context"). With `create_session`, each car is now
+  its own session that starts its successors when it merges, and the
+  train session ends once the first cars are started; without it, the
+  train still ends at long waits and resumes from the digest.
 - **Two gates at a time.** Parallel `make pre-commit` runs on a 5-CPU
   runner timed out tests that pass alone.
 - **Stacks only where code depends.** In the lolay/infrastructure r8
