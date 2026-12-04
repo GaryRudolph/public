@@ -56,10 +56,9 @@ latest base branch first, and rerun the checks if that brought anything
 in: this is the last time the branch is rebased (see "Keeping up with
 the base").
 
-Related follow-ons you'd otherwise propose as a new PR go in this one as
-tagalongs, before the draft or in a later round, unless one of git.md's
-split criteria holds ("Creating", "Related work rides along"). Split-out
-work goes to a card.
+Fold related follow-ons in as tagalongs, before the draft or in a later
+round, unless a git.md split criterion holds ("Related work rides along");
+split-out work goes to a card.
 
 Run `personal-review-guide` in `walkthrough` mode, then `pr` mode, with the
 PR opened as a draft. The walkthrough is shown, not a stop: carry on to
@@ -129,10 +128,13 @@ repo asks for.
 
 1. About two minutes after the ready or a push (`pr_state.py --pr <n>
    --wait-until change --timeout 120`; on the web, one `send_later`),
-   read the PR (`pr_state.py`, or `pull_request_read`): its `requested_reviewers` and
-   the reviews on the head. A reviewer there, whether a ruleset added it
-   (Copilot, Claude Code Review) or the Owner did by hand, is a requested
-   review: wait for it on the head commit. When none is there, this step
+   read the PR (`pr_state.py`, or `pull_request_read`): its
+   `requested_reviewers`, the reviews on the head, and `pr_state.py`'s
+   `review_requests` with no `answered_at` (the timeline; a later
+   `review_request_removed` cancels one), since Copilot leaves
+   `requested_reviewers` minutes before its review posts. A reviewer in
+   any of them, added by a ruleset or the Owner, is a requested review:
+   wait for it on the head commit. When none is there, this step
    has nothing to do: go to step 5. A review whose findings are only in
    its body may send no event, so check the PR's reviews rather than
    trusting an event to come. If a requested review doesn't post within
@@ -278,18 +280,9 @@ stacked PR also watches its base PR (a second `pr_state.py --pr <base PR>
 --wait-until change`, or `subscribe_pr_activity` on it), so its merge
 starts the restack:
 
-- With `gh`: `pr_state.py --pr <n> --wait-until conflict --interval 900
-  --timeout 6600` in a background Bash with `timeout` 7200000, so the
-  script's own deadline comes first. It costs no context until it exits.
-  Exit 3 (nothing yet): re-arm it. Exit 0: if the PR merged or closed,
-  stop and report the final status ("Status", "After the merge"), with a
-  notification; if
-  it's `dirty` or `behind`, handle it as above, wait for CI, and report
-  and notify again.
-- On the web: a `send_later` check-in every two hours that reads
-  `mergeable_state` and does the same, for 24 hours at most. Then stop
-  parking and say so in the status line; the Owner can say "keep
-  watching".
+Run the watch as reference.md "Parking" says (with `gh`, a background
+`pr_state.py --wait-until conflict`; on the web, a two-hourly check-in for
+24 hours at most).
 
 Stop parking when the PR merges or closes, or the Owner says stop, and
 cancel the pending check-in (`delete_trigger`) when you do.
@@ -318,7 +311,7 @@ be renamed: reference.md "Status lines and titles".
 | ❓ | ❓ **Question:** \<the question\> | An exit that needs the Owner's answer: a contract, design or security call, a conflict that picks a behavior, findings past the round cap |
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
-| ✅ | ✅ **Merge-ready:** fast lane; CI and review request cancelled, merge or bypass | Step 5 in the fast lane, parked |
+| ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot request cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
 | 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed and the "Archive check" failed: child sessions (`2 child sessions open: <titles>`), a card not started, a step left for the Owner |
 
@@ -336,10 +329,9 @@ put its line in the final report.
 
 ### Child sessions
 
-A session started from this one (or from its card) is a child. A child
-pings its parent once, as the last of its siblings to reach 🏁; a
-parent archives 🏁 children from live state. Details: reference.md
-"Child sessions".
+A child (a session started from this one or its card) pings its parent
+once, as the last sibling to reach 🏁; the parent archives 🏁 children
+from live state (reference.md "Child sessions").
 
 ## Waiting
 
