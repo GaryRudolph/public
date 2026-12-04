@@ -395,6 +395,11 @@ When every car has merged or been held:
 - The final report: the merged PRs in order, the ledger count, the held
   and deferred items with their cards, the spend, and `personal-ship-pr`'s
   "Review due" line where it applies.
+- The close-out: `personal-ship-pr` "Archive check", once every car has
+  merged or been held. A held car is a PR or card still open, a deferred
+  item's card that hasn't started is a card waiting, and a box or apply
+  left to the Owner is a step left: each keeps the train 📌, naming it.
+  A passed check is 🏁; the Owner archives.
 
 ## Exits
 
@@ -422,7 +427,9 @@ line.
 The status line and title follow `personal-ship-pr` "Status", with the
 train's subject: `🔄 Train <topic>: car 3 of 7`, `⏳ Train <topic>: 4 of 7
 merge-ready, waiting on you to merge #321` (waiting on the Owner to merge
-is ⏳, not ❓: nothing is asked), `🏁 Train <topic>: 7 of 7 merged`.
+is ⏳, not ❓: nothing is asked), `🏁 Train <topic>: 7 of 7 merged`, or
+`📌 Train <topic>: 7 of 7 merged` while the archive check still finds a
+card waiting or a step left for the Owner.
 
 ## Don't
 

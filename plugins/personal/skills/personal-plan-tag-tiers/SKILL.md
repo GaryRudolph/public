@@ -195,7 +195,7 @@ After tagging, print a short summary so the Owner can size the work:
     each PR's model with one dialog; elsewhere numbered cards), each
     prompt naming the plan, its PR's steps and that session's own mode,
     dependents in their prerequisites' `Then start:` blocks; then end the
-    turn, 📌 with those sessions as its open children, archiving each as
+    turn, 📌 with those sessions as its open children, closing each as
     it pings `done` (core.md "Say where a session stands").
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,

@@ -377,19 +377,27 @@ When the PR merges, close the session out without waiting on the Owner
    title before anything else, since a timeout may still have started it;
    only when no such session exists, try once more, check again the same
    way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
-   model and effort, its prompt) and name it in the final report, so the
-   handoff survives this session's archive.
-3. Write the final report (below). When "Status" says it's archivable,
-   retitle 🏁 and ping the parent (`child <id> done`); otherwise (a
-   dependent this session started is still open, say) stay 📌 and send no
-   `done` until it is, when a child's `done` ping or the Owner's `recheck`
-   finds nothing left open here.
-4. **Archive** when archivable: the merge is the Owner's acknowledgement.
-   Call `archive_session` on this session's own id as the last call of
-   the turn. Where the tool isn't available, stop at 🏁.
+   model and effort, its prompt) and name it in the final report. The card
+   lives in this session, so it stays 📌 until the card starts ("Archive
+   check").
+3. Run the "Archive check" (below) and write the final report with its
+   line. When it passes, retitle 🏁 and ping the parent (`child <id>
+   done`), and stop there: archiving is the Owner's. Otherwise (a dependent this session started is still open, a
+   card not yet started, a step left for the Owner, say) stay 📌 naming
+   what remains, and send no `done` until a child's `done` ping, the
+   Owner's `recheck` or the Owner saying the step is done finds nothing
+   left, running the check again then.
+4. **Don't archive.** No session archives itself or another (a child at
+   🏁 included) unless the Owner asks; 🏁 and 📌 are how the Owner picks
+   what to archive. An idle 🏁 session costs nothing until something wakes
+   it, and by the check nothing will. When the Owner does ask, run the
+   check again first: the plugin's archive guard denies the first
+   `archive_session` for each session with the check as its reason, and a
+   session's own archive while its tree has unsaved work.
 
-A parent archives a child that pinged `done` once `get_session` shows it
-🏁 and its PR merged, children before their parents.
+A parent treats a child as closed once its `done` ping came and
+`get_session` shows its title starting with 🏁; a 📌 child stays open in
+the parent's list.
 
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
@@ -454,19 +462,52 @@ title alone.
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
 | ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
-| 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed, something else is still open here, such as child sessions (`2 child sessions open: <titles>`) |
+| 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed and the "Archive check" failed: child sessions (`2 child sessions open: <titles>`), a card not started, a step left for the Owner |
 
-Done and archivable means all of these: the PR merged or closed; no
-watch or check-in is left running for it; the tree is clean and nothing
-is unpushed; no question to the Owner is pending; every follow-up is
-queued as a card or written into the PR, not held only in this session;
-and no child session is still open. Archiving a parent orphans its
-children, so archiving goes bottom-up: a session archives itself at merge
-and a parent archives its merged children ("After the merge"); anything
-else waits for the Owner. A card nobody has started is
-not a child yet.
+Done and archivable means everything in the "Archive check" passes.
+Archiving a parent orphans its children, and archiving a session with a
+step left in it buries the step, so 🏁 is a promise that neither happens
+when the Owner archives it. The Owner archives; sessions don't ("After
+the merge" step 4).
 To stop a merge-ready session's parking, say stop before archiving it:
 on the web a check-in already scheduled still fires after an archive.
+
+### Archive check
+
+Run it right before 🏁, and again before any `archive_session` the Owner
+asks for, on live state: tool results from this turn, never a list held in context
+that a compaction may have cut. Each item fails the check:
+
+1. **A PR this session drives is still open**, a car of a train included.
+2. **A child is open.** `list_sessions` with `children: true`, then plain
+   `list_sessions` (`mine: true`, paged back to this session's
+   `created_at`) and `get_session` on each unarchived session created
+   after this one, keeping those whose current parent ("Child sessions")
+   is this session. One is closed only when it's archived, titled 🏁, or
+   detached.
+3. **A card this session queued hasn't started.** It sits in this
+   session, and archiving buries it. Its `started` ping, or a
+   `list_sessions` row with its title, closes it as a card (it's a child
+   from then on), and so does the Owner saying they dismissed it.
+4. **A step is left for the Owner.** Read the final report as the Owner
+   would: a command to run, a workflow to dispatch, a branch or tag to
+   delete, a setting or limit to change, an apply by hand, a manual check,
+   a decision asked for. `Review due` is information, not a step. A step
+   the Owner can't miss elsewhere (a tracking issue's open box, an
+   issue filed for it) passes; one that lives only in this report fails.
+5. **A follow-up has no home.** Every deferred finding, leftover or
+   "needs a card" is on a card (item 3 then applies), in the PR's
+   threads, or on an issue; none is only in this session.
+6. **Something is still running or unsaved.** A check-in or watch for
+   this session (`list_triggers`, `CronList`, a background `pr_state.py`),
+   a question to the Owner, or anything uncommitted or unpushed in any
+   repo this session touched.
+
+The final report carries one line with the result: `Archive check:
+passed (0 children, 0 cards waiting, no steps for you, tree clean, no
+check-ins)`, or the items that failed, which the 📌 line then names
+(`📌 **Done, not archivable:** run the gcloud binding removal above;
+card "[exec] Fix audit" not started`).
 
 ### Child sessions
 
@@ -477,7 +518,7 @@ children. So card-started children announce themselves, and the parent
 keeps the list. Children made with `create_session` or `start_session`
 need no `started` ping, since those tools list them, but they send the
 `done` ping at close-out like any child ("After the merge" step 3), which
-is what wakes a parent that has ended its turn to archive them.
+is what wakes a parent that has ended its turn to re-check them.
 `personal-plan-orchestrate`'s workers are subagents, not sessions, and
 ping no one.
 
@@ -513,7 +554,8 @@ ping no one.
   or it's archived, its title starts with 🏁, or its current parent (as
   above) is no longer this session, which is how a detach in the sidebar
   shows up. The result changes the state only when this session's own
-  work is otherwise done: any still open, a 📌 line naming them; none, 🏁. While
+  work is otherwise done: any still open, a 📌 line naming them; none,
+  the "Archive check" decides between 🏁 and 📌. While
   it's still working or waiting, a ping leaves its state alone and only
   updates the line's `children open` tail.
 

@@ -28,7 +28,10 @@ harness's:
   `create_pull_request`), and a `PostToolUse` hook from `personal-ship-pr`
   that starts its loop once a PR opens, and `scripts/card_guard.py`'s check
   that a session card or cloud `create_session` carries a tier and a
-  `Model:`/`Preflight:` header.
+  `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts
+  `personal-ship-pr`'s archive check in front of the agent before a cloud
+  `archive_session` and holds a session's own archive while its tree has
+  unsaved work.
 - `claude-agents/` and `claude-workflows/` inside `personal-plan-orchestrate`:
   its five plan worker and reviewer agents and the `plan-segment` workflow,
   named in the Claude manifest's `agents` and `workflows` fields.
@@ -46,15 +49,16 @@ plugins/
     .claude-plugin/plugin.json  .codex-plugin/plugin.json
     .cursor-plugin/plugin.json  gemini-extension.json
     hooks/hooks.json                <- SessionStart for Claude, Codex, Gemini
-    hooks/claude-hooks.json         <- Claude only: Workflow gate, reviewer and worker Bash guards, PR hooks, card guard
+    hooks/claude-hooks.json         <- Claude only: Workflow gate, reviewer and worker Bash guards, PR hooks, card and archive guards
     hooks/cursor-hooks.json         <- empty; keeps Cursor off hooks.json
     cursor/rules/personal-core.mdc  <- GENERATED from core.md; Cursor's always-on core
     scripts/session-start.sh        <- prints core.md in parts
     scripts/session-doctor.py       <- on a runner, runs each repo's doctor at session start; elsewhere tells the agent to
     scripts/origin.py               <- parses origin (host class, owner, repo, masked URL); the facts scripts load it
     scripts/card_guard.py           <- Claude only: a session card or create_session needs a tier and a Model/Preflight header
+    scripts/archive_guard.py        <- Claude only: archive_session first gets the archive check; a session's own needs a clean, pushed tree
     scripts/pr_create.py            <- finds `gh pr create` and `gh api …/pulls` runs in a Bash command, outside quotes; the two PR hooks load it
-    tests/                          <- session-doctor and origin tests
+    tests/                          <- session-doctor, origin, card and archive guard tests
     skills/
       personal-standards/
         SKILL.md                    <- index; loads standards on demand

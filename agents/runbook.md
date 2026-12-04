@@ -77,7 +77,12 @@ default for marketplaces added this way.
   A fifth, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
   `Model:` or `Preflight:` line (a Kickoff prompt is exempt from the header);
-  `PERSONAL_CARD_GUARD=0` turns it off.
+  `PERSONAL_CARD_GUARD=0` turns it off. A sixth, `archive_guard.py` on
+  the cloud `archive_session`, denies the first archive of each session
+  with `personal-ship-pr`'s archive check as the reason (no open child, no
+  card waiting, nothing left for the Owner), and denies a session's own
+  archive while its tree has uncommitted or unpushed work;
+  `PERSONAL_ARCHIVE_GUARD=0` turns it off.
 - **Permissions for orchestrate.** An interactive session offers "don't ask
   again" for the plugin workflow. A headless run (`claude -p`, the SDK) has
   no one to ask, so allow `Workflow(personal:plan-segment)` in its settings,
