@@ -84,9 +84,7 @@ reviewer.
 Want a cheaper supervisor on a mechanical plan? Use
 `personal-plan-model-tiers` and drive the swaps yourself.
 
-Its own commits (the plan, the handoff) end with the trailer
-`Assisted-by: Claude Code` (or the harness's equivalent) and never carry a
-`Co-authored-by` line. It quotes every hook deny reason verbatim.
+It quotes every hook deny reason verbatim.
 
 ## Detection: which harness, which path
 
@@ -137,7 +135,7 @@ The scripts are harness-neutral Python 3:
   it, split into `stops` and `checkpoints` by the recorded mode, plus the
   mode record, the cost guard and `errors` (gate 0). It reads only the plan.
 - `check_wave.py snapshot <dir>...` before a launch and `check_wave.py check`
-  after it: commit shape, trailers, step coverage, scope.
+  after it: commit shape, step coverage, scope.
 - `token_tally.py` (Claude Code): token lines from the session's transcripts.
 
 ## Tiers and models

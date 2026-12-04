@@ -352,7 +352,7 @@ means that car), if any:
 
    ```bash
    python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/personal-merge-train/scripts/restack.py" \
-     --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject + trailers>"
+     --squash <k's merge_commit_sha> --base-head <k's head.sha> --message "<subject and body>"
    ```
 
    It writes the merge a rebase onto the squash commit would have produced,

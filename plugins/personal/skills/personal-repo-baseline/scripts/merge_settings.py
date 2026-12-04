@@ -10,7 +10,7 @@ Rules:
   - A key the target lacks is added with the template's value.
   - An object in both is merged key by key, recursively.
   - Any other value in both is left as the target has it, unless --take
-    names its dotted path (for example attribution.commit). Each one left
+    names its dotted path (for example permissions.defaultMode). Each one left
     alone is listed on stderr as "kept".
   - No key is ever removed.
   - "$schema" goes first. Other keys keep their order; new keys follow in

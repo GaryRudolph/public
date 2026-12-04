@@ -18,7 +18,7 @@ The loop around a PR, from draft to the Owner's merge. The rules it applies
 live in the standards; this file adds the order, the waits and the exits.
 Read [`review.md`](../personal-standards/standards/review.md) "Agent reviews
 on a PR" for the triage, and [`git.md`](../personal-standards/standards/git.md)
-"Pull Requests" for the description, trailers and tagalongs.
+"Pull Requests" for the description and tagalongs.
 
 The loop has standing approval, however it started: the Owner asking ("ship
 it", "punch it chewie", "make it so"), the work being done, the plugin's
