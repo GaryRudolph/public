@@ -21,9 +21,11 @@ call's input, cache read and cache write tokens, which a stop compares with the
 ~150k threshold (plan-execution.md "Session lifetime and context").
 
 An agent labeled "Escalate Wave <n> of <t> [<tier>] <group>" is a Sonnet parent's
-Opus escalation (SKILL.md "The parent"): row escalate-wave-<n> <group>, expected on
-Opus. With --run, the top-level subagents/ folder is scanned for them too, since
-the Agent tool writes them there, beside the workflow runs.
+Opus escalation (SKILL.md "The parent"): row escalate-wave-<n> <group> <agent id>,
+expected on Opus. The agent id keeps each escalation its own line, so a later
+session's escalation of the same wave never replaces an earlier one's. With --run,
+the top-level subagents/ folder is scanned for them too, since the Agent tool
+writes them there, beside the workflow runs.
 
 With --check-routing, exit 2 when an agent ran on another model than its
 tier's (an availableModels substitution, or a wrong alias): a worker on its
@@ -195,7 +197,10 @@ def transcripts(session_dir, runs, parent):
     if runs:  # a Sonnet parent's escalations are Agent calls beside the runs; their rows are whole each time, so a re-tally replaces
         paths += [p for p in sorted((session_dir / "subagents").glob("agent-*.jsonl")) if (label_of(p) or "").startswith("Escalate ")]
     for path in paths:
-        yield (*row_for(label_of(path)), records_of(path))
+        row, expect = row_for(label_of(path))
+        if row.startswith("escalate-wave-"):  # one line per escalation: the same wave in another session is another line
+            row += " " + path.stem.removeprefix("agent-")
+        yield row, expect, records_of(path)
 
 
 def label_of(path):

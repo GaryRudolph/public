@@ -66,7 +66,8 @@ ready for review: that's an exit.
 `draft` and the PR's link when the draft opens, `ready` at step 5, and
 `merged` with this session's cost at "After the merge". Each is one
 `ArtifactData` `update` on `cars/c-<n>` (`n` from the header's `Queue:`
-line) plus `meta/run.updated`; a write that fails is retried once, then
+line, or the prompt's `Digest row:` line in a session handed a PR's watch)
+plus `meta/run.updated`; a write that fails is retried once, then
 named in the report, and never holds the loop.
 
 ## 2. Draft round: `/code-review` and CI
@@ -631,7 +632,7 @@ context"): on a runner with `create_session`, start a session with
 `[exec] Ship <owner>/<repo>#<n>`,
 and a prompt with the header and preflight that says to run
 `personal-ship-pr` on that PR from the step this one reached, carrying any
-`Then start:` block and the header's `Queue:` and `Digest:` lines over verbatim, and first subscribing to the PR (a PR's
+`Then start:` block over verbatim and, when this session's header has a `Digest:` line, that line and `Digest row: c-<n>` in the body (not its `Queue:` line, whose done check would find this PR and stop the child), and first subscribing to the PR (a PR's
 events go to one session at a time: if another session still holds it,
 wait a minute and subscribe again). Only once that call succeeds, let go
 of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,

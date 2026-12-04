@@ -193,7 +193,12 @@ branches"), and the git email in each (core.md "Verify git email").
     `This session`, `here` in a typed answer, or any typed answer on a
     runner): print the kickoff summary (waves, expected total, gates, the
     Shape summary and the consolidation decision) and go
-    to `loop.md` "Each unit"; nothing needs copying. Otherwise (`New session`, or a
+    to `loop.md` "Each unit"; nothing needs copying. If this session runs
+    another model than the recorded `parent`, first say the `/model
+    <alias>` and `/effort high` lines to switch to and wait for the
+    Owner's go, as `loop.md` "Resume" step 2 does: the `parent` field
+    decides what escalates, so a loop on the other model would run
+    without its Opus check, or pay Opus for bookkeeping. Otherwise (`New session`, or a
     typed answer on a workstation without `here`): queue the Kickoff prompt
     as a new session where the harness can (the adapter says how), print
     the prompt on its own (standard §"Printing a prompt in chat"), the

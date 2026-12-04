@@ -84,15 +84,19 @@ On the baton path (SKILL.md section 4), each car is a session started with
 `create_session` at its tier's model and effort, and this is its prompt.
 The header is plan-execution.md "Handing work to another session"'s; the
 `Then start:` block holds the prompts of the cars that wait on this one,
-each built the same way.
+each built the same way. A stacked car's base isn't known when the train
+writes its prompt (each car session gets a branch from the harness), so
+its `Branch:` line and its `source_revision` say `{base}`: the car that
+starts it fills in its own pushed branch, the one exception to starting
+a `Then start:` session with its fields as written.
 
 ```text
 Repos: <owner/repo> (primary)
 Model: <model ID> (/model <family>), effort <level> (/effort <level>)
-Branch: <work on your assigned branch | Base branch fix/<car below's slug>: open your PR against it>
+Branch: <work on your assigned branch | Base branch {base}: open your PR against it>
 Queue: <train set> <n>[ after <m>]. Put "Queue: <train set> <n>" in your PR description.
 Digest: <digest URL>
-Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for "Queue: <train set> <n>"; if it is, say where in one line and stop. Then check the queue prerequisites, same section.
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for "Queue: <train set> <n>"; if it is, say where in one line and stop. Then check the cars you wait on: a merged one means go, from the default branch; an open one you stack on is your base once it's out of draft, whatever its tier or readiness (personal-merge-train section 3 waives git.md's other two stacking rules inside a train); anything else, hold as plan-execution.md "Order" says.
 
 You are car <n> of <N> in the <topic> merge train (personal-merge-train). Write your digest row (cars/c-<n>) as the
 set digest says: at start, at PR open, at merge-ready and at merge.

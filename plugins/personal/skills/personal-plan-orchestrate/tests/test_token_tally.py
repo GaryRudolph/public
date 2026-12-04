@@ -165,7 +165,7 @@ def a_sonnet_parents_escalation_is_its_own_opus_row_found_beside_the_runs():
     (top / "agent-o.jsonl").write_text(json.dumps(call("o", S, 70, True)) + "\n")  # another Agent call: not this tally's
     (top / "agent-o.meta.json").write_text(json.dumps({"description": "Explore the repo"}))
     rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
-    assert rc == 0 and "tokens escalate-wave-2 repo-b-m1-s4 (claude-opus-5-5)" in out and "Explore" not in out, (rc, out, err)
+    assert rc == 0 and "tokens escalate-wave-2 repo-b-m1-s4 e (claude-opus-5-5)" in out and "Explore" not in out, (rc, out, err)
     (top / "agent-e.jsonl").write_text(json.dumps(call("e", S, 70, True)) + "\n")
     rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
     assert rc == 2 and "escalate-wave-2 repo-b-m1-s4" in err, (rc, err)

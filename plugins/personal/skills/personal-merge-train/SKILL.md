@@ -282,7 +282,12 @@ here`): this session runs the cars, as below the baton path.
    the set named `train-<topic>`) and `Digest:`, the car brief, the PR
    body's train line, and a `Then start:` block holding every car that
    waits on it (plan-execution.md "Handing work to another session", "The
-   baton pass"). A car stacked on car m waits on m; a car off the default
+   baton pass"). A stacked car's prompt says `{base}` for its base branch
+   and `source_revision`, which the car that starts it fills in with its
+   own branch (reference.md "Car prompt"), and its preflight checks the
+   car below by this train's stacking rules (section 3), not all four of
+   git.md's, so a merge-ready car below is still its base. A car stacked
+   on car m waits on m; a car off the default
    branch that needs car m's code waits on m too and is cut after it
    merges. Cars with no wait start now.
 2. **Start.** Start the cars with no wait (`create_session`, the car's
@@ -363,11 +368,14 @@ Update the digest's rows at each change of a car's state or stack:
 Before any wait likely to outlast the cache (every car merge-ready and
 waiting on the Owner to merge, an up-front answer, a car's `needs_info`),
 a session over about 150k tokens writes the digest's rows and a `log/`
-row, and ends with its question and one resume line, `Read the digest
-<URL> and continue the train <topic> (personal-merge-train).`, as
-plan-execution.md "Session lifetime and context" says. A fresh session
-from that line reads the rows first (section 1) and goes on: a merge it
-finds is section 6 for the car stacked on it.
+row, lets go of every car's PR (cancel its check-ins and watches,
+`unsubscribe_pr_activity`, so their events stop waking this session), and
+ends with its question and one resume line, `Read the digest <URL> and
+continue the train <topic> (personal-merge-train): subscribe to each open
+car's PR first.`, as plan-execution.md "Session lifetime and context"
+says. A fresh session from that line subscribes, reads the rows first
+(section 1) and goes on: a merge it finds is section 6 for the car
+stacked on it.
 
 ## 5. The digest
 

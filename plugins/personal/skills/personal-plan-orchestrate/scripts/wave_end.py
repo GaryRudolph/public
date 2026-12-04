@@ -21,7 +21,8 @@ Inputs the parent supplies (judgment):
         report of a rule it broke or tried to break.
   --passed TEXT        checkpoints passed unattended ("gate 4, gate 2"), logged on each line
   --escalated TEXT     a call a Sonnet parent handed to its Opus subagent this unit ("second CONCERNS
-                       on repo m1 s4: fix-up with a steer"); repeatable, logged on each line
+                       on repo m1 s4: fix-up with a steer"); repeatable, logged once, on the unit's
+                       first line, so plan_state.py's `escalations` counts it once
   --decision TEXT / --env TEXT   carry-forward lines for the handoff (repeatable)
   --creates LINE       a new file the reviewer passed, for the Shape section's Creates list
   --token-line LINE    a token line the tally can't produce (Cursor); repeatable
@@ -365,7 +366,8 @@ def work(a):
         c = checked.get(gid)
         if not c or not c.get("to"):
             raise Refused(f"check_wave.py returned no range for {gid!r}", check=chk)
-        new_lines[gid] = review_line(label, by_id[gid], c["to"], rv, c["problems"], a.passed, today, a.escalated)
+        new_lines[gid] = review_line(label, by_id[gid], c["to"], rv, c["problems"], a.passed, today,
+                                     () if new_lines else a.escalated)  # once per unit, on its first line
 
     if a.session_dir and not Path(a.session_dir).is_dir():
         raise Refused(f"--session-dir {a.session_dir} is not a directory, so the tally would find no usage; "

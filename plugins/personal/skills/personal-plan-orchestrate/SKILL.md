@@ -112,10 +112,13 @@ Give it the facts verbatim: `plan_state.py next`'s JSON, `wave_end.py`'s
 `attention`, the review notes, the worker's question, the plan's section
 and the handoff path. It advises and drafts; it never answers or approves
 a gate, and it can only make the run stop sooner, never later: a stop the
-mode makes still stops. Log each one with `wave_end.py --escalated
-"<reason>"` on the unit it concerns (`; escalated: <reason>` on the Review
-log line; a kickoff's goes in the handoff's **Deviations from plan**). On
-a `parent opus` run the parent makes these calls itself and logs none.
+mode makes still stops. Log each one once: with `wave_end.py --escalated
+"<reason>"` when the unit it concerns gets a Review log line (it lands on
+the unit's first line as `; escalated: <reason>`), else, at the kickoff or
+for a unit with no reviewed group (a lone `needs_info`, a failure), as a
+bullet under the handoff's **Escalations** heading (prose `wave_end.py`
+leaves as written). Completion counts both. On a `parent opus` run the parent makes
+these calls itself and logs none.
 
 It quotes every hook deny reason verbatim.
 

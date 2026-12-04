@@ -425,9 +425,10 @@ instruction: the parent writes every token line from this tally.
 A Sonnet parent's escalation is an `Agent` call labeled `Escalate Wave
 <n> of <t> [<tier>] <group-id>`, written beside the runs in `subagents/`:
 with `--run`, the tally finds those too and prices each on row
-`escalate-wave-<n> <group-id>`, expected on Opus (`--check-routing` flags
-one on another model). The row is whole each time, so a later tally's line
-replaces the earlier one.
+`escalate-wave-<n> <group-id> <agent id>`, expected on Opus
+(`--check-routing` flags one on another model). Each escalation has its own
+row and is whole each time, so a later tally's line replaces only its own
+earlier line, never another session's escalation of the same wave.
 
 `wave_end.py` runs this itself from its `--session-dir`, `--parent-window` and
 `--parent-row`, and appends the lines. To tally by hand after a launch
