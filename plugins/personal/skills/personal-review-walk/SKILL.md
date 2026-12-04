@@ -1,11 +1,12 @@
 ---
 name: personal-review-walk
 description: >-
-  Walks the Owner through a review's outcomes one item per turn in chat,
-  recording each answer in a committed walk file; never fixes. Sources: a
-  codebase review's tracking issue, PR review comments, /code-review
-  output, a plan's open questions. Use for "walk me through the findings",
-  "one by one", "triage the review", "continue the walk", "where were we".
+  Walks the Owner through a review's outcomes one item per turn, recording
+  each answer in a committed walk file; never fixes. Sources: a codebase
+  review's issue, PR review comments, /code-review output, a plan's open
+  questions. Use for "walk me through the findings", "go through the
+  decisions", "go through issue #N", "one by one", "triage the review",
+  "continue the walk", "where were we".
 ---
 
 # personal-review-walk
@@ -18,29 +19,11 @@ the walk's turns don't re-send the review's long context.
 
 ## Where this sits
 
-After a codebase review, in this order (`personal-codebase-review` prints the
-same list as its "Next" block):
-
-1. The review session opens the tracking issue, queues this walk as a
-   `[deep]` card, then opens the draft review PR. It doesn't walk. An
-   estate review queues the card last instead, once every member issue
-   exists, so the card can list them (`personal-codebase-review` "Show
-   it").
-2. The review PR runs its own ship loop. Its review threads are about the
-   record, not the findings; the Owner only merges it when it reports
-   merge-ready. That runs alongside the walk.
-3. The Owner opens the walk card, and this skill takes the items one per
-   turn.
-4. At the end: the tally, one comment on the tracking issue, then the
-   remediation sessions, or a `[deep]` planning session when the fixes are
-   plan-sized.
-
-A walk over a PR's threads, `/code-review` output or a plan's questions
-skips 1 and 2 and starts at 3, in whatever session the Owner asks.
-
-If you're the review session and the Owner asks to walk, queue the card
-(`personal-codebase-review` "Show it") and point at it rather than walking
-here.
+In the review session, don't walk: queue the card instead
+(`personal-codebase-review` "Show it"). A walk over a PR's threads,
+`/code-review` output or a plan's questions runs in whatever session the
+Owner asks. Read reference.md "Where this sits" for the order after a
+codebase review.
 
 ## Start
 
@@ -165,8 +148,8 @@ recommendation wins.
   what's real": when it doesn't happen in real use today and the fix isn't
   trivial, recommend `Accept as is` and put it first.
 - **Before / after**, only when it helps the call: what changes for a
-  contract, a flow, a command's output or a config. Chat forms only
-  (review.md "Before and after"): a short table, or a fenced before block
+  contract, a flow, a command's output or a config. Chat forms only:
+  a short table, or a fenced before block
   and after block. A structure change gets the table, not a diagram; an
   image pair is a link. Before is the code at head; after is the
   recommended fix, and the heading says so when it isn't obvious.
@@ -174,23 +157,22 @@ recommendation wins.
 Keep it to what the choice needs, phone-readable without scrolling much;
 link the register entry for the rest.
 
-**The choices, in a dialog.** One `AskUserQuestion` call, for this item
-only, with the recommended option first and marked `(Recommended)`, and
-`Later` last. For a decision, the real alternatives (up to two), `Defer`
+**The choices, in a dialog** (core.md "Ask fixed choices in a dialog").
+One call, for this item only, `Later` last. For a decision, the real alternatives (up to two), `Defer`
 and `Later`; a third alternative goes in the Options paragraph and can be
 picked under "Other". For a fix, `Queue a fix`, `Accept as is`, `Defer` and
 `Later`, plus a second question, `Group with <id>?`, when a neighbour lands
 in the same files. When the item looks already fixed at head, that option
 goes first and takes `Defer`'s slot (`Defer` stays available under
-"Other"), so the call still has four options. Up to four questions in the
-call, all about this item.
+"Other"), so the call still has four options. Every question in the call is
+about this item.
 The dialog can cover the message, so the question names the item's ID and
 title and the trade-off in a clause. Never put a second item's question in
 the call.
 
-**The answer.** A pick records its outcome. Words under "Other" are the
-Owner's answer: record what they chose, put their words in `Note:`, and
-ask again only if the choice is unclear. A question back is a conversation
+**The answer.** A pick records its outcome. Under "Other", record what
+the Owner chose, put their words in `Note:`, and ask again only if the
+choice is unclear. A question back is a conversation
 turn: answer it and ask again. A dismissed or empty dialog records nothing
 (fail closed): ask again. `Later` (or "skip") records `skipped`, walked
 again in the second pass.
@@ -235,36 +217,10 @@ committed; the `.scratch/` file holds the state.
      Don't tick checkboxes: a tick means a
      remediation PR opened.
    - Hand off the remediation: the `fix` groups and the `decided` items
-     that need work (r1.f18's `test.yml`). For a register source, first
-     judge whether the set is
-     plan-sized (codebase-review.md "Planning the remediation"): more than
-     three groups, an order between groups, a group that spans repos, or
-     a `decided` item that needs design before code. Then ask, the
-     recommended option first:
-     - `Plan the remediation in a new session`, recommended when
-       plan-sized: one `[deep]` session, handed over as core.md "Queue
-       sessions" describes, titled `[deep] Plan r{N} remediation`. Its
-       prompt carries every group and item with its outcome and note, the
-       source and the register, and asks for codebase-review.md's
-       planning session. The planning session queues the fix cards, not
-       this one.
-     - `One session per group`, recommended otherwise: one session per
-       `fix` group and per `decided` item that needs work (each is its own
-       PR), handed over as core.md "Queue sessions" describes (on a runner,
-       started on its tier's model after one dialog; elsewhere a card),
-       each title starting with the fix's tier, numbered with `after`
-       where the source requires an order.
-     - `Not now`.
-
-     Only a register source gets the planning option: the planning
-     session posts to the tracking issue and its cards carry fix claims,
-     which other sources don't have. They get the other two.
-
-     Findings from a register get `personal-codebase-review` "Show it"'s
-     prompt (finding IDs, the tracking issue, fix claims); others cite
-     their PR thread or carry the finding's text. A walk over a PR's own
-     threads skips the question and makes its `fix` items in that PR,
-     after the walk, as review.md's triage does.
+     that need work, in a dialog whose options and prompts are in
+     reference.md "Hand off the remediation" (read it on reaching End),
+     `Not now` among them. A walk over a PR's own threads skips the
+     question and makes its `fix` items in that PR, after the walk.
    - Record a decision that sets a lasting rule as an ADR or a spec edit,
      on the walk's task branch, shipped with `personal-ship-pr`. A walk
      that ran on a workstation's shared branch proposes a task branch
@@ -281,11 +237,7 @@ committed; the `.scratch/` file holds the state.
 ## Don't
 
 - Don't batch items into one dialog, or decide one the Owner skipped.
-- Don't walk a codebase review in the session that ran it: its context is
-  long and every turn re-sends it. Queue the walk card instead.
-- Don't run the walk through a page. A walk on an Artifact page with picks
-  and discuss flags was tried and dropped: no attachments, and every action
-  that needed an agent woke a session anyway.
+- Don't run the walk through a page (reference.md "Don't" says why).
 - Don't fix anything in the walk session, mid-walk or at the end, and
   don't plan the remediation here either. A `fix` outcome queues work; the
   walk keeps going, and the work runs in sessions started for it, each at

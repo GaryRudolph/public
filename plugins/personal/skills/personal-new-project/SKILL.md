@@ -10,13 +10,13 @@ description: >-
 
 # personal-new-project
 
-Run this before pinning anything. Model training data is routinely 6 to 24
-months behind, so every version comes from a registry lookup made during
-this session.
+Run this before pinning anything. Every pinned version comes from a registry
+lookup this session.
 
-The canonical rules are in
+The rules are in
 [`../personal-standards/standards/architecture.md`](../personal-standards/standards/architecture.md)
-under "Starting New Projects". This skill is the procedure for applying them.
+"Starting New Projects" and "Toolchain Floor and Pin" (read those two
+sections, not the whole file). This skill is the procedure for applying them.
 
 ## 1. Confirm it's new
 
@@ -28,11 +28,9 @@ upgrade cadence (`standards/versioning.md`); say so and ask how to proceed.
 
 ## 2. Settle the stack
 
-Prefer boring, proven *stacks* (React, Django, FastAPI, Spring, Rails, Go's
-standard library, Postgres). "Boring" is about the choice, not the version.
-If the request doesn't name the stack, propose one with a sentence of
-reasoning each, and wait for the Owner to confirm: a choice dialog where the
-harness has one (Claude Code's `AskUserQuestion`), `Use this stack
+Pick a boring, proven stack. If the request doesn't name it, propose one
+with a sentence of reasoning each, and wait for the Owner to confirm in a
+dialog (core.md "Ask fixed choices in a dialog"): `Use this stack
 (Recommended)` plus an alternative where one is close, with Other for their
 own pick.
 
@@ -50,32 +48,20 @@ python3 scripts/latest_versions.py \
     maven:org.springframework.boot:spring-boot github:astral-sh/uv brew:node
 ```
 
-| Spec | Registry |
-| --- | --- |
-| `npm:<pkg>` | npm `latest` dist-tag |
-| `pypi:<pkg>` | PyPI current release |
-| `go:<module>` | Go module proxy `@latest` |
-| `crates:<crate>` | crates.io `max_stable_version` |
-| `gem:<gem>` | RubyGems latest |
-| `maven:<group>:<artifact>` | Highest non-pre-release version in `maven-metadata.xml` |
-| `github:<owner>/<repo>` | Latest GitHub release (excludes pre-releases) |
-| `brew:<formula>` | Homebrew stable |
-| `eol:<product>` | endoflife.date: recent release cycles, LTS flag, and EOL dates |
+Specs: `npm:`, `pypi:`, `go:<module>`, `crates:`, `gem:`,
+`maven:<group>:<artifact>`, `github:<owner>/<repo>` (latest release),
+`brew:<formula>`, and `eol:<product>` (endoflife.date cycles, LTS flag and
+EOL dates).
 
-The script reports what each registry says and the URL it asked. It makes
-no recommendation. For anything it can't cover, or when it prints
-`error:`, use WebSearch and the vendor's release notes. Never fill the gap
-from memory.
+For anything the script can't cover, or when it prints `error:`, use
+WebSearch and the vendor's release notes. Never fill the gap from memory.
 
 ## 4. Choose and justify each pin
 
-Using those facts:
+Using those facts, pick each version per architecture.md "Starting New
+Projects", writing down the reason for any pre-release. Also:
 
-- Pin the latest **stable** release, never a pre-release, beta, RC, or
-  nightly, unless there's a documented reason (a required feature,
-  framework lifecycle, ecosystem maturity). Write the reason down.
-- For runtimes and frameworks, avoid a release cycle within about six
-  months of its EOL date. Prefer the current LTS where the product has one.
+- Prefer the current LTS where the product has one.
 - Check that the picks are compatible with each other (framework versus
   runtime, plugin versus build tool). Where a registry lists several
   flavors (for example `-jre` and `-android`), pick the one that fits the
@@ -101,8 +87,8 @@ Load only what the stack needs from `../personal-standards/standards/`:
   version baseline; specs go in `specs/`
 - `versioning.md`: `version.txt`, `CHANGELOG.md` with `.changelog/`
   fragments from the first commit, and the Release and Changelog
-  workflows (the `personal-release` skill's "Set up versioning in a repo"
-  and "Changelog fragments" sections)
+  workflows (the `personal-release` skill's `setup.md`, "Set up
+  versioning in a repo" and "Changelog fragments")
 - `makefile.md`: a self-documenting `Makefile` with the standard target
   vocabulary (the `personal-makefile` skill can audit it afterwards), and
   the `triage.yaml` its `doctor` runs, listing every tool `make ci` needs
@@ -112,26 +98,13 @@ Load only what the stack needs from `../personal-standards/standards/`:
 
 ## 6. Record the baseline
 
-Pin versions where the ecosystem expects them (`package.json`,
-`pyproject.toml`, `go.mod`, `Cargo.toml`, `Gemfile`, `.tool-versions`,
-the `Dockerfile` base image, CI workflow versions) and repeat the list in
-the README's "Requirements" section, so future upgrades have a clear
-starting point.
+Record the version baseline per architecture.md "Starting New Projects",
+CI workflow versions included.
 
-For each runtime, decide the floor and the pin separately
-(`../personal-standards/standards/architecture.md` "Toolchain Floor and
-Pin"). A library or anything else with consumers gets both: the floor
-where the ecosystem enforces it (`engines`, `go.mod`, `requires-python`,
-`rust-version`), the pin in the version manager's file (`.nvmrc`,
-`.go-version`, `.python-version`, `rust-toolchain.toml`). A new project
-starts the pin on the latest stable; the floor is the oldest version
-still supported (not within ~6 months of EOL) that the code actually
-runs on, and CI tests it in one cell. Wire both into `triage.yaml` as
-`version:` (floor) and `recommended_from:` (pin file). A service with no
-consumers can use the pin as the floor.
-
-Don't copy a stack snapshot from an older sibling project. Re-run step 3
-for every new repo.
+Set each runtime's floor and pin per architecture.md "Toolchain Floor and
+Pin"; wire them into `triage.yaml` as `version:` / `recommended_from:`. A
+new project's pin is the latest stable; its floor is the oldest version not
+within ~6 months of EOL that the code actually runs on.
 
 ## 7. Apply the repo baseline
 
@@ -140,7 +113,6 @@ Finish with the
 writes the repo's `.claude/settings.json`, which belongs in the first commit. Its GitHub merge settings wait
 until the repo exists on GitHub; it asks before changing them.
 
-Follow the core working agreements throughout: pause after each step,
-and commit per `core.md`. A brand-new repo starts on `main`, so commits
-wait until the Owner asks; a task branch can follow once `main` has its first
+A brand-new repo starts on `main`, a shared branch, so commits wait until
+the Owner asks (core.md); a task branch can follow once `main` has its first
 commit.

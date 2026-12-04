@@ -32,7 +32,6 @@ SKILL_BYTES_MAX = 20000
 
 # path relative to plugins/ -> ceiling in bytes, until the file is slimmed.
 OVER_BUDGET = {
-    "personal/skills/personal-merge-train/SKILL.md": 30882,
 }
 
 
