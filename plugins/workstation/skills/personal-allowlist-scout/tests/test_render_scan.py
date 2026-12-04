@@ -538,6 +538,15 @@ class GrokRenderThenScan(unittest.TestCase):
         self.assertEqual(scan.grok_prefixes_from_toml(self.cfg), ["git status"])
 
     @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_colon_star_is_not_a_prefix_in_grok(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(make:*)", "Bash(git log *)"]\n')
+        got = scan.grok_prefixes_from_toml(self.cfg)
+        self.assertEqual(got, ["git log"])
+        self.assertFalse(scan.covered_by("make test", got)[0])
+        self.assertTrue(scan.covered_by("git log --oneline", got)[0])
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
     def test_invalid_toml_is_left_alone(self):
         self.cfg.parent.mkdir()
         self.cfg.write_text("[permission\n")

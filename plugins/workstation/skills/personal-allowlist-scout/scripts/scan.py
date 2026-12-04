@@ -387,16 +387,29 @@ def grok_prefixes_from_toml(path):
                 and isinstance(rule.get("pattern"), str)):
             tokens.append("Bash(%s)" % rule["pattern"])
     for tok in tokens:
-        # grok globs on `?` and `[` as well as `*`; Claude Code's reading of
-        # Bash() doesn't, so such a pattern counts for nothing here rather
-        # than as the literal command (the scout then still proposes).
-        m = re.match(r"^Bash\((.*)\)$", tok.strip())
-        if m and re.search(r"[?\[]", m.group(1)):
-            continue
-        p = _unwrap_token(tok)
+        p = _grok_unwrap(tok)
         if p:
             out.append(p)
     return out
+
+
+def _grok_unwrap(tok: str):
+    """Read one grok Bash() rule as the scout's coverage. grok's patterns are
+    globs on `*`, `?` and `[`, and `:` is ordinary text (no Claude-style
+    `cmd:*`): a pattern with no glob is that exact command, one ending in
+    ` *` with no other glob is a prefix, and anything else covers nothing
+    here, so the scout still proposes the exact rule."""
+    m = re.match(r"^Bash\((.*)\)$", tok.strip())
+    if not m:
+        return None
+    pattern = m.group(1).strip()
+    if not pattern:
+        return None
+    if not re.search(r"[*?\[]", pattern):
+        return _Exact(pattern)
+    if pattern.endswith(" *") and not re.search(r"[*?\[]", pattern[:-2]):
+        return pattern[:-2].strip() or None
+    return None
 
 
 def grok_home_prefixes(dirpath):
