@@ -203,7 +203,7 @@ The drivers don't dispatch the review: `personal-plan-orchestrate` never sends i
 
 ### Driver fit
 
-Both drivers cost something before any step runs. Orchestrate cuts a task branch, writes a Kickoff block, a Cost table and a handoff, asks the kickoff question, and adds a parent turn (about $0.90 at Opus high), a review subagent (about $0.54) and a handoff commit (about $0.1) to every wave. The passive driver adds STOP markers, a review beat per wave and a model swap at every boundary. On a small plan that overhead outweighs the work: a review can cost more than the `[fast]` wave it reads ([Expected cost](#expected-cost)). Those per-wave figures are the floor, not the bill: what a parent really costs is the context it carries across waits. The one orchestrate run in the Owner's 2026-11 history cost $61 for three PRs over 25 hours, with a parent near 750k tokens and about 94% of its spend resent context ([Session lifetime and context](#session-lifetime-and-context)).
+Both drivers cost something before any step runs. Orchestrate cuts a task branch, writes a Kickoff block, a Cost table and a handoff, asks the kickoff question, and adds a parent turn (about $0.90 at Opus high), a review subagent (about $0.54) and a handoff commit (about $0.1) to every wave. The passive driver adds STOP markers, a review beat per wave and a model swap at every boundary. On a small plan that overhead outweighs the work: a review can cost more than the `[fast]` wave it reads ([Expected cost](#expected-cost)). Those per-wave figures are the floor, not the bill: what a parent really costs is the context it carries across waits. The one orchestrate run in the Owner's 2026-11 history cost $61 for three PRs over 25 hours, with a parent near 750k tokens and about 94% of its spend resent context ([Session lifetime and context](#session-lifetime-and-context)). So the parent now holds no state worth keeping: past about 150k tokens it ends at every stop with the plan's Kickoff prompt beside its question, so a late answer costs a fresh session's start (the start-up row of the [Orchestrator row](#expected-cost) table) rather than a rebuild of the whole parent, and at completion it opens the draft PR and hands the PR's watch to a Sonnet high session. A resumed parent reads the skill's core and its `loop.md`, not the kickoff or this standard.
 
 A plan is **direct-sized** when all of these hold: one working directory; one wave after the no-thrash grouping, or three executable steps or fewer; no `[xdeep]` step; and the whole plan fits one context. Run a direct-sized plan in the current session, with the usual pause-after-each-step and commit rules (core.md "Workflow"): no Kickoff block, Cost table or handoff, on the [model picker](#model-picker) row of the plan's highest execution tier. Switch to that row before the first step, in either direction: up when the session runs below it, down when it runs above it (an `[exec]`-topped plan runs on Sonnet high, not Opus, which costs about 2.6× a step for nothing the tags ask for). The tags stay, so the plan still shows its shape.
 
@@ -523,7 +523,7 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 | Kickoff: read the skill and plan, tag, write the wave markers, Kickoff and Cost table, seed todos, git checks | 1.5M | $1.0 |
 | Start-up of the orchestrating chat after the new-chat handoff (a workstation; none on a runner) | 0.9M | $0.75 |
 | Each wave: summary review, Review log line, plan bookkeeping, and the handoff refresh, commit and push | 1.1M, plus 0.16M per earlier wave | $0.95, plus $0.11 per earlier wave |
-| Each gate that waits on a human past the 5-minute cache TTL | 0.45M | $0.8 |
+| Each gate that waits on a human past the 5-minute cache TTL | 0.45M | $0.8 (a parent past ~150k tokens: the start-up row, answered in a fresh session) |
 
 The per-wave share grows with the parent's context, by about 16k tokens a wave. A wave outlasts the cache TTL while the parent makes no calls, so each wave starts by re-writing the parent's whole context at the write rate. The waits follow the mode the kickoff proposes. Gated: count the canary gate, which waits when the first unit has more than one group and no group of the plan has passed yet (a one-group first unit has none; on a runner, each session's first multi-group unit waits again), and each gate 2, 3, 4 or 7 the plan crosses; gates asked in one question count as one wait. Unattended: those gates are logged, not asked, so count one wait, the kickoff answer. These figures come from the accumulation heuristic with Claude Code's 50k base context; Grok Build desktop's base is unknown.
 
@@ -863,14 +863,12 @@ Active variant — orchestrate (always `[deep]` / Opus), as written once the kic
         In <owner>/<repo>, read specs/handoffs/plan-<topic>-<word>.md. The plan is already tagged.
         On branch <name> (task branch): subagents commit each finished step.
         Run in <unattended|gated> mode.
-        Run the personal-plan-orchestrate skill from the top: walk to
-        each tier boundary, dispatch subagents per the skill's
-        procedure, and pause only where the recorded mode stops. Do not
-        execute plan work inline. Update plan progress after each wave
-        returns per the skill's procedure. The mode line above is the
-        kickoff answer. If the Status line shows BLOCKED, re-post that
-        question and wait; otherwise record the mode, print the kickoff
-        summary and begin dispatching.
+        Run the personal-plan-orchestrate skill and resume at its loop.md:
+        dispatch subagents per its procedure and pause only where the
+        recorded mode stops. Do not execute plan work inline. The mode line
+        above is the kickoff answer. If the Status line shows BLOCKED,
+        re-post that question and wait; otherwise record the mode, print the
+        kickoff summary and begin dispatching.
 
     ---
 

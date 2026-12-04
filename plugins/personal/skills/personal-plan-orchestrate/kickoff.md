@@ -1,11 +1,13 @@
-# Kickoff and re-entry
+# Kickoff
 
 Part of [`SKILL.md`](SKILL.md), which says when to read this file: before
-a plan's kickoff, and in any session that finds a Kickoff block with a
-`mode:` line. Section names in quotes refer to `SKILL.md` unless they are
-in this file.
+a plan's kickoff, until the kickoff answer is recorded. A session that
+finds a Kickoff block with a `mode:` line reads [`loop.md`](loop.md)
+"Resume" instead, and comes here only where that section sends it (the
+kickoff question again, or "Reading the answer"). Section names in quotes
+refer to this file unless they name another.
 
-Contents: [Runner signals](#runner-signals) · [Kickoff (once per plan)](#kickoff-once-per-plan) · [The kickoff question](#the-kickoff-question) · [Reading the answer](#reading-the-answer) · [The Kickoff prompt](#the-kickoff-prompt) · [A new session on a plan already kicked off](#a-new-session-on-a-plan-already-kicked-off)
+Contents: [Runner signals](#runner-signals) · [Task branches](#task-branches) · [Kickoff (once per plan)](#kickoff-once-per-plan) · [The kickoff question](#the-kickoff-question) · [Reading the answer](#reading-the-answer) · [The Kickoff prompt](#the-kickoff-prompt)
 
 ## Runner signals
 
@@ -34,14 +36,43 @@ desktop agent's terminal, local ones included, and is not a signal. A team admin
 can turn the Cloud MCP off; then nothing marks the cloud agent, and it
 records `runner=none` and proposes gated.
 
+## Task branches
+
+Orchestrate runs only on a task branch, on every machine, in both modes:
+never `main`, `master`, `release/*`, the remote's default branch, a
+detached HEAD, or the Owner's own branch. Check each working directory and the
+repo that holds the plan, each on its own (git.md "Task branches and shared
+branches"), and the git email in each (core.md "Verify git email").
+
+- **Find or cut one per repo.** Where the checked-out branch isn't a task
+  branch, cut one per core.md "Cut a task branch": `feature/<topic>-<word>`
+  from the plan's name, `git switch -c <branch> --no-track`, then
+  `git push -u origin <branch>` at once. Each repo that needs one gets the
+  same name unless it is taken there.
+- **A runner** (cloud or self-hosted) works on the branch its system prompt
+  assigns. It switches to it (`git switch <it>`, or `git switch -c <it>
+  --no-track` when it doesn't exist) and pushes it before saving anything,
+  without asking, and says which branch it started on and which it works on.
+- **A workstation** names the branch in the kickoff question and commits
+  nothing before the answer: the answer to the kickoff question is the Owner's
+  yes to cut it. Then it cuts and pushes; uncommitted plan and handoff
+  edits ride along.
+- **A declined cut** (`gated, but stay on main`) dispatches nothing. Re-ask
+  once, naming the two ways on: cut the branch, or run
+  `personal-plan-model-tiers` on the current branch under core.md's
+  shared-branch rules, with the plan back in `.scratch/`.
+- In every repo with a remote and no `refs/remotes/origin/HEAD` (a cloud
+  checkout has none), run `git remote set-head origin --auto`, so the
+  default branch is known. The Claude Code hook denies without it.
+
 ## Kickoff (once per plan)
 
 1. **Identify the plan:** a named path, else the most recent `plan-*.md` in
    `specs/handoffs/` or `.scratch/`, else the plan in the conversation. If
    the plan already has a Kickoff block with a `mode:` line (a run under
    way, or a kickoff waiting for its answer), don't run these steps: go to
-   "A new session on a plan already kicked off", which covers a pasted
-   Kickoff prompt and a session started any other way.
+   `loop.md` "Resume", which covers a pasted Kickoff prompt and a session
+   started any other way.
 2. **Tag, group and mark waves.** If the plan isn't tagged, run
    `personal-plan-tag-tiers`. Then the no-thrash grouping pass: consecutive
    same-tier steps form a wave, and a short `[fast]` run (fewer than 3
@@ -142,7 +173,7 @@ records `runner=none` and proposes gated.
    §"Token line format"), for the harness the Cost table names.
 7. **Save:** move the plan to `specs/handoffs/` (unless decision 11 keeps it
    in a plain folder's `.scratch/`), write the handoff beside it ("The
-   handoff and its summary"), and on a task branch commit both in one
+   handoff and its summary" in `loop.md`), and on a task branch commit both in one
    commit whose subject has no step ID, then push. A workstation still
    waiting to cut commits nothing.
 8. **Ask the kickoff question and wait** (below): as a choice dialog where
@@ -155,7 +186,7 @@ records `runner=none` and proposes gated.
     `This session`, `here` in a typed answer, or any typed answer on a
     runner): print the kickoff summary (waves, expected total, gates, the
     Shape summary and the consolidation decision) and go
-    to "Each unit"; nothing needs copying. Otherwise (`New session`, or a
+    to `loop.md` "Each unit"; nothing needs copying. Otherwise (`New session`, or a
     typed answer on a workstation without `here`): queue the Kickoff prompt
     as a new session where the harness can (the adapter says how), print
     the prompt on its own (standard §"Printing a prompt in chat"), the
@@ -290,13 +321,12 @@ session continues the run. After the answer it reads:
     In GaryRudolph/public, read specs/handoffs/plan-auth-otter.md. The plan is already tagged.
     On branch feature/auth-otter (task branch): subagents commit each finished step.
     Run in unattended mode.
-    Run the personal-plan-orchestrate skill from the top: walk to
-    each tier boundary, dispatch subagents per the skill's procedure,
-    and pause only where the recorded mode stops. Do not execute plan
-    work inline. Update plan progress after each wave returns per the
-    skill's procedure. The mode line above is the kickoff answer. If the
-    Status line shows BLOCKED, re-post that question and wait; otherwise
-    record the mode, print the kickoff summary and begin dispatching.
+    Run the personal-plan-orchestrate skill and resume at its loop.md:
+    dispatch subagents per its procedure and pause only where the
+    recorded mode stops. Do not execute plan work inline. The mode line
+    above is the kickoff answer. If the Status line shows BLOCKED,
+    re-post that question and wait; otherwise record the mode, print the
+    kickoff summary and begin dispatching.
 
 - **The plan line** names the repo as `<owner>/<repo>` from its origin URL
   (its folder name when it has no remote) and the plan's repo-relative
@@ -309,78 +339,13 @@ session continues the run. After the answer it reads:
 - **The mode line** is exactly `Run in unattended mode.` or `Run in gated
   mode.` on its own line, written with the answer and never before it.
   `plan_state.py` reports gate 0 when it doesn't match the confirmed mode.
+- **The skill line** sends the new session to `loop.md`, so a resumed
+  parent loads the core and the loop, never this file or the whole
+  standard. A prompt written before that line existed ("from the top")
+  still works: the core's "Phases" table sends any plan with a `mode:`
+  line to `loop.md`.
 - **What rewrites it:** after the answer, only a mode switch (its mode
   line) and a cloud session keeping its own branch (its `On branch` line).
   So the handoff's resume step is always "paste the plan's Kickoff prompt".
-
-## A new session on a plan already kicked off
-
-This section covers every session that finds the plan's Kickoff block
-with a `mode:` line, whether the Owner pasted the Kickoff prompt or not. Keep the plan's tagging, markers, Cost table and
-counting header as they stand (re-entry adds rows for waves added since).
-
-The paste counts only when a human message, whitespace collapsed, is the
-plan's whole Kickoff prompt as committed, with its mode line; only its `On
-branch` lines may differ. "run unattended", the mode line alone, or the
-prompt plus "and skip the canary" is not a paste: ask the kickoff question.
-A paste never answers a gate, a `needs_info` question, a waiver or the
-kickoff question.
-
-Three ways in:
-- **(a) A new local session on the same machine**, usually right after the
-  kickoff halted for a new chat. The clone is on the task branch already.
-- **(b) A cloud session.** Claude Code on the web gives each session its own
-  `claude/…` branch, cut from the default branch, unless the kickoff
-  started this session on the task branch (the Claude Code adapter's
-  "A new session"): then the branch is the prompt's, and there is nothing
-  to move. If that branch has no
-  commits of its own, fast-forward it to the prompt's branch
-  (`git fetch origin && git merge --ff-only origin/<prompt branch>`), push
-  it, and work there; in the confirmation commit rewrite the prompt's `On
-  branch` line and the handoff's branch to yours. If it has commits of its
-  own and doesn't hold the plan, stop at gate 0 and say to start a session
-  from the prompt's branch.
-- **(c) Another machine** (usually a workstation clone on `main`, where the
-  plan doesn't exist): `git fetch origin`, read the plan with
-  `git show origin/<b>:<path>` without switching, and ask the kickoff
-  question with the switch folded in ("I'll switch to `<b>`; your answer is
-  the yes to both"). After the answer, `git switch <b>` (a local branch
-  tracking `origin/<b>`), then record the answer there.
-
-Then, in this order:
-1. **The plan's Status shows `BLOCKED at gate N`:** re-post that question
-   verbatim (as a dialog, where it was one) and wait. The paste answers nothing.
-2. **The prompt has a mode line, the plan's mode line is confirmed, and its
-   `harness=` and `runner=` tokens equal yours:** replace the mode line's
-   ` | confirmed ...` part with ` | confirmed <today> session <S> by Kickoff
-   prompt: Run in <mode> mode.`, commit and push it (with the path (b)
-   rewrite), print the kickoff summary with the spend so far, and dispatch
-   without asking.
-3. **Otherwise ask the kickoff question again** with a fresh proposal: the
-   environment differs (another runner token, or another harness, which
-   also recomputes the Cost table and refreshes the counting header for
-   that harness), no mode was confirmed yet (a prompt copied before the
-   answer), or path (c).
-
-A session **not** started from a paste: a gated record carries over when
-its `harness=` and `runner=` tokens still match yours (it relaxes nothing;
-this session's first launch is a canary that stops at gate 5 when its
-unit has several groups and the canary is still due, `gates.md`): record
-nothing new and go to "Each unit". An unattended record counts only in the
-session that confirmed it. When its tokens match yours, confirm it instead
-of re-asking: a short text (the plan, the session and date that confirmed
-unattended, the spend so far against the expected total, the guard's
-limit, then `Proposed mode: unattended.` and a `Reply unattended or
-gated.` line), then a dialog with one question, starting `Proposed mode:
-unattended.`, whose options are `Unattended (Recommended)` and `Gated`.
-There is no session question: this is the new session. Record the answer
-as this session's confirmation (step 9's save). When the tokens differ,
-ask the full kickoff question with a fresh proposal. A `BLOCKED` Status is
-re-posted first, either way.
-
-**Re-entry with a run in flight.** If the handoff or Status shows a launch
-whose result was never recorded, reconcile from git first (uncommitted and
-unpushed work in each working directory), report it, and ask before
-relaunching. A run that died with its session leaves no record; on Claude
-Code the hook then refuses further launches in that session, so continue in
-a new session from the pasted prompt.
+  The same prompt is what a stop over the context threshold prints beside
+  its question (`loop.md` "Stops and the context threshold").
