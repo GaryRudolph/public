@@ -4,7 +4,7 @@ description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
   each wave to subagents on the tier's model and pauses only where the
   plan's recorded mode stops (gated or unattended). On Claude Code it uses
-  the Workflow tool, on Cursor `Task` subagents; elsewhere it points to the
+  the Workflow tool, on Grok Build desktop `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
@@ -27,7 +27,7 @@ mode, the gates, the loop, the handoff, and how to tell which harness you
 are on. The steps that differ by harness (the dispatch call, its arguments,
 the hooks that check it, the run's result, the token tally) are in
 [`adapters/claude-code.md`](adapters/claude-code.md) and
-[`adapters/cursor.md`](adapters/cursor.md). Once detection picks the
+[`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md). Once detection picks the
 harness, read that adapter next: this file and the adapter are one
 procedure, and the adapter says where each of its steps falls in the loop
 below.
@@ -77,7 +77,7 @@ commit and push), a timer, or a pasted Kickoff prompt.
 ## The parent
 
 The parent always runs at `[deep]`: `/model opus` at `/effort high` on
-Claude Code, `claude-opus-5-5[effort=high]` on Cursor. Its review of
+Claude Code, `claude-opus-5-5[effort=high]` on Grok Build desktop. Its review of
 cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
 for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
 reviewer.
@@ -162,8 +162,8 @@ goes up into `[exec]` or `[deep]` only; `[xdeep]` is a step-up the Owner
 approves at gates 6 and 7, and a stalled `[xdeep]` group goes to the Owner. No tier
 runs at `max`; a launch that asks for it is gate 0. No ultracode in
 orchestrate: an audit-shaped `[xdeep]` wave that needs its fan-out runs on
-the passive driver. Cursor's
-slugs are in `adapters/cursor.md`. If the standard's model picker and this table
+the passive driver. The desktop's
+slugs are in `adapters/grok-build-desktop.md`. If the standard's model picker and this table
 disagree, the picker wins and the kit's consistency check fails.
 
 ## Rules every run keeps
@@ -181,8 +181,8 @@ disagree, the picker wins and the kit's consistency check fails.
   after a `[fast]` unit or a check-only fix-up. It reviews the spec and the
   code's shape (readability, duplication against the plan's earlier
   commits, file and function count, a new file the plan's Shape section
-  lacks). On Cursor, until its phase 3, the parent reviews below `[xdeep]`
-  inline (`adapters/cursor.md`).
+  lacks). On Grok Build desktop, until its phase 3, the parent reviews below `[xdeep]`
+  inline (`adapters/grok-build-desktop.md`).
 - **Task branches only** (below). Subagents commit each finished step and
   never push; the parent pushes.
 - **The plan and its handoff are committed and pushed** at kickoff and
@@ -557,7 +557,7 @@ When `plan_state.py` has no `next` and the last review passed:
 ## Subagent context contract
 
 On the Claude Code workflow path, `plan-segment.js` writes every worker
-and reviewer prompt from the group and `args`. On Cursor and the Agent
+and reviewer prompt from the group and `args`. On Grok Build desktop and the Agent
 path you write them: follow [`contract.md`](contract.md), items 1-9.
 
 ## Harness steps
@@ -565,7 +565,7 @@ path you write them: follow [`contract.md`](contract.md), items 1-9.
 - **Claude Code:** [`adapters/claude-code.md`](adapters/claude-code.md), the
   workflow launch and its arguments, the three hooks, the run's result, the
   Agent path, runners and limits, permissions and the token tally.
-- **Cursor:** [`adapters/cursor.md`](adapters/cursor.md), the harness gate,
+- **Grok Build desktop:** [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md), the harness gate,
   the `Task` dispatch, the boundary rows and the heuristic tally.
 
 ## Out of scope
