@@ -335,7 +335,7 @@ The links keep working after the files are removed and after the branch is delet
 
 ### Images on a private page
 
-Where the harness has Artifact pages, publish the pairs on one, or for text output (a plan, CLI output) the full text (private until shared; share it with the reviewers), and link it under the table: `Images: <link>`, or `Output: <link>` for text. Without Artifacts, put them in the object storage the Owner's runner writes to ([media.md](media.md) "Where each one goes") and link that. The description has to make sense without the click, so the table says what the pictures show. Say in the report that the images or the text output were kept off the repo and why.
+Where the harness has Artifact pages, publish the pairs on one, or for text output (a plan, CLI output) the full text (private until shared; share it with the reviewers), and link it under the table: `Images: <link>`, or `Output: <link>` for text. Without Artifacts, put them in the object storage the Owner's runner writes to ([media.md](media.md) "Where each one goes") and link that. The link must need a sign-in the reviewers have, never a public bucket or an unsigned URL. The description has to make sense without the click, so the table says what the pictures show. Say in the report that the images or the text output were kept off the repo and why.
 
 ## Diagrams
 
