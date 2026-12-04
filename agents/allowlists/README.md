@@ -57,7 +57,7 @@ say, so the status rule skips retitling in plan mode.
 | --- | --- | --- | --- | --- | --- |
 | Claude Code (CLI, IDE, cloud) | Managed settings the Owner pastes into each org ([`../org/`](../org/README.md)) | `Bash(<entry>)`, exact | `Bash(<entry>:*)` | `mcp__server__tool` | `WebFetch(domain:)`, `Read()`, `Edit()` denies |
 | Claude Code, local | The managed settings above; the installer writes none. `make install` takes out what earlier versions wrote into each config dir's `settings.json`, keeping your own entries | same | same | same | same |
-| Cursor IDE | The installer, `~/.cursor/permissions.json` | raw prefix | not read by Cursor; the installed hook enforces it | `server:tool` | none |
+| Grok Build desktop (formerly Cursor) | The installer, `~/.cursor/permissions.json` | raw prefix | not read by the desktop; the installed hook enforces it | `server:tool` | none |
 | Grok Build TUI (`grok`) | The installer, `~/.grok/managed_config.toml` | `Bash(<entry>)`, exact; none for an entry holding `*`, `?` or `[` | `Bash(<entry>)` and `Bash(<entry> *)` | `MCPTool(server__tool)` | `Read()`, `Edit()` denies; no web |
 | Gemini CLI | The installer, `~/.gemini/policies/<org>-managed.toml` | `commandRegex`, exact | `commandPrefix` | none | none |
 
@@ -68,10 +68,10 @@ those accounts have, or will have, their own plugins and their own process for
 syncing managed settings into their organizations, so this repo's rules don't
 belong there.
 
-Cursor IDE alone still matches allows as prefixes. `permissions.json` has no
+Grok Build desktop alone still matches allows as prefixes. `permissions.json` has no
 documented exact form, and the Owner's call (2026-11-23, r1.f1 m4) is to keep it that
 way: `git log`, `make test` and `git fetch` keep auto-running there, and
-`enforce-denylist.sh` keeps enforcing the denies the IDE ignores, unchanged,
+`enforce-denylist.sh` keeps enforcing the denies the desktop ignores, unchanged,
 so `hooks.sh` stays the same in every repo that shares it. Gemini stays with
 the installer too, since it can't take allows from an extension (below).
 
@@ -80,13 +80,13 @@ own `config.toml`, so the installer owns it outright: each org renders its
 rules into a sidecar beside it (`.managed_config.<org>-managed.json`) and the
 file is regenerated from all of them. A `managed_config.toml` the installer
 didn't write is left alone and reported. The same file sets
-`[compat.cursor] hooks = false`: grok also scans Cursor's `hooks.json`, and the
+`[compat.cursor] hooks = false`: grok also scans the desktop's `hooks.json`, and the
 desktop's deny hook there fails open under grok, which enforces its own deny
 list in every mode instead. That switch turns off every Cursor-format hook in
 grok, a repo's own `.cursor/hooks.json` included; a hook meant for grok goes in
 `.grok/hooks/`.
 
-The legacy Cursor CLI (`agent`, `~/.cursor/cli-config.json`) was a target
+The legacy `agent` CLI (`~/.cursor/cli-config.json`) was a target
 until Cursor became Grok Build. `make install` now takes out what earlier
 versions wrote there, keeping your own entries and every other key, as it does
 for Claude Code's `settings.json`.
@@ -105,26 +105,26 @@ as separate calls there; no rule form allows the chain without widening.
 
 ## What each harness offers
 
-Checked 2026-11-23 against the vendor docs, and for Gemini its source at
+Checked 2026-12-04 against the vendor docs, and for Gemini its source at
 v0.70.0 (links below, pinned to that tag). "Hook `allow`" is what a hook answering allow does to
 the approval prompt.
 
 | Target | Org or team control | A plugin or extension can carry | Hook `allow` | Exact-match form |
 | --- | --- | --- | --- | --- |
-| Cursor IDE | Team dashboard Run Mode controls (Enterprise) win over `permissions.json` and the IDE list, and users can't add entries; MDM can push `~/.cursor/permissions.json` | Hooks (the `.cursor-plugin` `hooks` key; command hooks only, merged after enterprise, team, project and user hooks). No permission rules | Not documented to skip the prompt; forum reports say it only doesn't block. `deny` blocks in every mode. `ask` prompts for `beforeShellExecution` (3.28, documented for Auto-review), not for `preToolUse` | None documented. Entries are prefixes; `base:argsglob` exists (`npm:install*`), but the docs don't say whether `git:log` is exact |
-| Grok Build TUI (checked 2026-12-03) | Root-owned `/etc/grok/requirements.toml` pins values no user layer can override; `/etc/grok/managed_config.toml` and `~/.grok/managed_config.toml` sit below the user's `config.toml` | Skills, agents, hooks, MCP and LSP servers. It also loads Claude plugins and, unless `[compat.*]` turns them off, Cursor's and Claude's skills, rules, agents, MCP config and hooks. No permission rules | `PreToolUse` blocks only on `{"decision":"deny"}` or exit 2; hooks fail open by default | `Bash(git status)` matches that command; `*` is a glob. Deny wins over ask and allow, even in always-approve mode |
+| Grok Build desktop | Team dashboard Run Mode controls (Enterprise) win over `permissions.json` and the desktop's list, and users can't add entries; MDM can push `~/.cursor/permissions.json` | Hooks (the `.cursor-plugin` `hooks` key; command hooks only, merged after enterprise, team, project and user hooks). No permission rules | Not documented to skip the prompt; forum reports say it only doesn't block. `deny` blocks in every mode. `ask` prompts for `beforeShellExecution` (3.28, documented for Auto-review), not for `preToolUse` | None documented. Entries are prefixes; `base:argsglob` exists (`npm:install*`), but the docs don't say whether `git:log` is exact |
+| Grok Build TUI (checked 2026-12-03) | Root-owned `/etc/grok/requirements.toml` pins values no user layer can override; `/etc/grok/managed_config.toml` and `~/.grok/managed_config.toml` sit below the user's `config.toml` | Skills, agents, hooks, MCP and LSP servers. It also loads Claude plugins and, unless `[compat.*]` turns them off, the desktop's and Claude's skills, rules, agents, MCP config and hooks. No permission rules | `PreToolUse` blocks only on `{"decision":"deny"}` or exit 2; hooks fail open by default | `Bash(git status)` matches that command; `*` is a glob. Deny wins over ask and allow, even in always-approve mode |
 | Gemini CLI | Admin policy tier (5) in a root-owned system dir (`/etc/gemini-cli/policies`, macOS `/Library/Application Support/GeminiCli/policies`) outranks the user tier (4). The Management Console sets strict mode, extensions, MCP and skills, but no command rules | Hooks (`hooks/hooks.json`, which the personal plugin already ships) and `policies/*.toml` at tier 2, where `allow` and yolo rules are dropped | A `BeforeTool` hook runs before the policy check; only its deny or `ask` changes the outcome | `commandRegex`, searched as `\x00"command":"(?:<re>)` in the sorted args, each top-level pair wrapped in `\0`, so a pattern ending in `"` pins the end. RE2. Compound commands are split and each part checked; a redirection turns allow into ask |
 
 What follows from it:
 
 - No harness lets a plugin or extension carry allows, and a hook's `allow`
-  never skips a prompt. Allows stay a local file everywhere, unless a Cursor
-  Enterprise dashboard or a root-installed Gemini admin dir takes them.
-- A plugin hook can carry denies and asks for Cursor IDE, with no install
+  never skips a prompt. Allows stay a local file everywhere, unless a Grok Build
+  desktop Enterprise dashboard or a root-installed Gemini admin dir takes them.
+- A plugin hook can carry denies and asks for Grok Build desktop, with no install
   step.
 - Gemini denies belong in the same user-tier file as the allows. An extension's
   tier 2 deny ranks below any user-tier allow.
-- A repo can widen Cursor. A per-repo `.cursor/permissions.json` is
+- A repo can widen the desktop. A per-repo `.cursor/permissions.json` is
   concatenated with the user's, so a cloned repo can add allows.
 
 The docs leave these open. Each needs a test on a Mac:
@@ -138,10 +138,10 @@ The docs leave these open. Each needs a test on a Mac:
 
 The runbook's m7.s5 has the grok checks.
 
-Sources: Cursor [permissions.json](https://cursor.com/docs/reference/permissions),
-[hooks](https://cursor.com/docs/agent/hooks),
-[plugins](https://cursor.com/docs/reference/plugins),
-[run modes](https://cursor.com/docs/agent/security/run-modes); Grok Build TUI
+Sources: Grok Build desktop [permissions.json](https://docs.grok.com/build/agents-window/reference/permissions),
+[hooks](https://docs.grok.com/build/agents-window/hooks),
+[plugins](https://docs.grok.com/build/agents-window/reference/plugins),
+[run modes](https://docs.grok.com/build/agents-window/agent/security/run-modes); Grok Build TUI
 [settings](https://docs.grok.com/build/settings/reference),
 [permissions](https://docs.grok.com/build/features/permissions),
 [hooks](https://docs.grok.com/build/features/hooks),
