@@ -163,8 +163,8 @@ The first-class harness targets and the token format each uses:
 
 | Harness | File | Array / key | Token format |
 |---|---|---|---|
-| **Grok Build desktop** (formerly Cursor; harness id `cursor_ide`) | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
-| **Grok Build TUI** (`grok`) | `<repo>/.grok/config.toml` | additive `[[permission.rules]]` tables | `action = "allow"`, `tool = "bash"`, `pattern = "<cmd>"`, the exact command; no rule for a segment containing `*`, `?` or `[` |
+| **Grok Build Desktop** (formerly Cursor; harness id `cursor_ide`) | `<repo>/.cursor/permissions.json` | `terminalAllowlist` | Raw prefix string: `"make test"` |
+| **Grok Build CLI** (`grok`) | `<repo>/.grok/config.toml` | additive `[[permission.rules]]` tables | `action = "allow"`, `tool = "bash"`, `pattern = "<cmd>"`, the exact command; no rule for a segment containing `*`, `?` or `[` |
 | **Claude Code** | `<repo>/.claude/settings.json` | `permissions.allow` | `"Bash(<cmd>)"`, the exact command; no token for a segment containing `*` |
 | **Gemini** | `<repo>/.gemini/policies/<name>.toml` | additive `[[rule]]` blocks | `toolName = "run_shell_command"`, `commandRegex = "<exact regex>"`, `decision = "allow"`, `priority = 100` |
 
@@ -284,8 +284,8 @@ created.
 
 | Harness | Global file |
 |---|---|
-| Grok Build desktop | `$CURSOR_DATA_HOME/permissions.json` (default `~/.cursor/permissions.json`) |
-| Grok Build TUI | `$GROK_DATA_HOME/managed_config.toml` and `config.toml` (default `~/.grok`); both apply, so an allow in either covers |
+| Grok Build Desktop | `$CURSOR_DATA_HOME/permissions.json` (default `~/.cursor/permissions.json`) |
+| Grok Build CLI | `$GROK_DATA_HOME/managed_config.toml` and `config.toml` (default `~/.grok`); both apply, so an allow in either covers |
 | Claude Code | `<dir>/settings.json` for each existing dir in `$CLAUDE_CONFIG_DIRS`, plus the session's `$CLAUDE_CONFIG_DIR` (else `~/.claude`), plus managed settings (see below) |
 | Gemini | `$GEMINI_DATA_HOME/policies/*.toml` (default `~/.gemini/policies/*.toml`) |
 
@@ -343,8 +343,8 @@ counts them (the org's base settings don't set it).
 
 | Harness | Per-repo file |
 |---|---|
-| Grok Build desktop | `.cursor/permissions.json` |
-| Grok Build TUI | `.grok/config.toml` |
+| Grok Build Desktop | `.cursor/permissions.json` |
+| Grok Build CLI | `.grok/config.toml` |
 | Claude Code | `.claude/settings.json` |
 | Gemini | `.gemini/policies/*.toml` |
 

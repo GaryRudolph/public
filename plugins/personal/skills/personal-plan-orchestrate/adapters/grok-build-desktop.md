@@ -1,6 +1,6 @@
-# Grok Build desktop adapter
+# Grok Build Desktop adapter
 
-How `personal-plan-orchestrate` runs on Grok Build desktop (formerly Cursor),
+How `personal-plan-orchestrate` runs on Grok Build Desktop (formerly Cursor),
 where the dispatch tool is
 `Task` with a per-call `model`. [`SKILL.md`](../SKILL.md) is the core and
 [`loop.md`](../loop.md) the loop. This file is the desktop-specific rest:
@@ -23,11 +23,11 @@ checkpoint (unattended); a one-group unit goes out whole with no gate 5. A worke
 in both modes, from its summary (`loop.md` "When a unit completes"): no
 retry, and its fix-up waits for the Owner.
 
-Contents: [Runner signal](#runner-signal) · [Harness gate: verify before proceeding](#harness-gate-verify-before-proceeding) · [Dispatch](#dispatch) · [Boundaries](#boundaries) · [Cost table and counting header](#cost-table-and-counting-header) · [Tokens](#tokens) · [Mode on Grok Build desktop](#mode-on-grok-build-desktop) · [Phase 3](#phase-3)
+Contents: [Runner signal](#runner-signal) · [Harness gate: verify before proceeding](#harness-gate-verify-before-proceeding) · [Dispatch](#dispatch) · [Boundaries](#boundaries) · [Cost table and counting header](#cost-table-and-counting-header) · [Tokens](#tokens) · [Mode on Grok Build Desktop](#mode-on-grok-build-desktop) · [Phase 3](#phase-3)
 
 ## Runner signal
 
-A Grok Build desktop cloud agent is recorded as `harness=cursor runner=cloud` and
+A Grok Build Desktop cloud agent is recorded as `harness=cursor runner=cloud` and
 proposes unattended (`kickoff.md` "Runner signals"); the Owner may still answer
 gated. The signal is the Cloud MCP, which the docs describe as "a
 built-in diagnostics server available during Cloud Agent runs"
@@ -63,7 +63,7 @@ parameter and the desktop slugs from the standard's model picker:
 
 If the standard's model picker and this list disagree, the picker wins.
 
-**Default for Grok Build desktop: proceed.** Inspect your tool list. If a `Task` tool's
+**Default for Grok Build Desktop: proceed.** Inspect your tool list. If a `Task` tool's
 `model` parameter accepts these slugs, or takes a free-form model string,
 assume it works and continue. The schema is enough evidence; don't ask the Owner
 to confirm, and don't verify that the parameter "actually takes effect"
@@ -177,7 +177,7 @@ wrote (the desktop has no tally to run, so leave out `--session-dir`).
 
 ## Cost table and counting header
 
-Label the Cost table `**Cost (API-equiv, Grok Build desktop models)**`. Estimate each
+Label the Cost table `**Cost (API-equiv, Grok Build Desktop models)**`. Estimate each
 wave per the standard's §"Expected cost" at the desktop slug for its tier,
 each `[xdeep]` row including its review subagent.
 
@@ -234,7 +234,7 @@ The RUNNING TOTAL's dollars are the sum of the lines' dollars, not a
 blended rate applied to the summed tokens. It carries `(heuristic)` when any
 line does.
 
-## Mode on Grok Build desktop
+## Mode on Grok Build Desktop
 
 A desktop session proposes the mode its runner token says (`kickoff.md`
 "Runner signals"): unattended on a cloud agent the Cloud MCP confirms,
@@ -247,7 +247,7 @@ the session offers a multiple-choice tool; then ask the same choices with
 it. A new session is a pasted prompt: print it on its own (the standard's
 §"Printing a prompt in chat").
 
-Grok Build desktop shows the parent no count of its own context, so every stop counts
+Grok Build Desktop shows the parent no count of its own context, so every stop counts
 as over the threshold (`loop.md` "Stops and the context threshold"): the
 question goes in text with the Kickoff prompt under it, and the Owner picks
 where to answer.

@@ -3,7 +3,7 @@
 My coding standards and the skills that apply them. A short core loads at the
 start of every session; the full standards and the skills load only when the
 task needs them. It runs in Claude Code (on my Mac and in the cloud), Cowork,
-Claude chat, Grok Build desktop (formerly Cursor), Codex and Gemini CLI. The
+Claude chat, Grok Build Desktop (formerly Cursor), Codex and Gemini CLI. The
 overview and install steps are in [`../README.md`](../README.md).
 
 Sections follow the order of the skill table there: shipping, planning,
@@ -90,7 +90,7 @@ Runs a tagged plan automatically: a `[deep]` parent sends each wave to subagents
 
 **You say:** "orchestrate this plan", "run the plan unattended", "delegate exec groups".
 
-**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Grok Build desktop it dispatches subagents.
+**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Grok Build Desktop it dispatches subagents.
 
 **Example:** the plan and handoff land at `specs/handoffs/plan-{topic}-{word}.md` and `specs/handoffs/handoff-{topic}-{word}.md`, so a new session resumes from the plan's Kickoff prompt. A parent past about 150k tokens of context prints that prompt beside every question it stops on, so you can answer hours later in a fresh session instead of paying to rebuild the old one; at the end it opens the draft PR and hands the PR to a Sonnet session to see through review.
 

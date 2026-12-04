@@ -392,7 +392,7 @@ see `dotfiles/fish/functions/xman.fish`)
   - kasik96.swift
   - redhat.vscode-xml
   - redhat.vscode-yaml
-- Grok Build desktop
+- Grok Build Desktop
   - ⌘↩ submits, ↩ new line
     - Open its settings (`⇧⌘J`) → Chat → enable  
     "Submit message with ⌘↩"

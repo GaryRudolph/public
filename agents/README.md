@@ -1,8 +1,8 @@
 # AI Agent Configuration
 
 This directory holds the home-directory installer for tools that read
-personal standards from files on this machine: Grok Build desktop (formerly
-Cursor), the `grok` TUI, Codex CLI, Gemini CLI, Muse Code,
+personal standards from files on this machine: Grok Build Desktop (formerly
+Cursor), the `grok` CLI, Codex CLI, Gemini CLI, Muse Code,
 the Xcode coding assistants, and Claude Code on this workstation. It never writes inside sibling repos.
 
 Claude surfaces that don't run on this machine (Claude Code cloud sessions,
@@ -52,18 +52,18 @@ WSL it copies them to the Windows side as well.
 
 | Home entry | Kind | Windows side (copy via WSL) | Read by |
 | --- | --- | --- | --- |
-| `~/.cursor/skills/<name>` | **copy** + `.personal-managed` marker | `%USERPROFILE%\.cursor\skills\<name>` | Grok Build desktop |
-| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI, the `grok` TUI; Muse Code unconfirmed, see runbook |
+| `~/.cursor/skills/<name>` | **copy** + `.personal-managed` marker | `%USERPROFILE%\.cursor\skills\<name>` | Grok Build Desktop |
+| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI, the `grok` CLI; Muse Code unconfirmed, see runbook |
 | `~/.claude/skills/<name>` | symlink | `%USERPROFILE%\.claude\skills\<name>` | Claude Code, only when `CLAUDE_MODE=home` |
 | `~/.claude/commands/<name>.md` | symlink | `%USERPROFILE%\.claude\commands\<name>.md` | Claude Code; sourced from `agents/commands/` (none today) |
 
-Grok Build desktop gets **copies**: it doesn't reliably follow symlinks when it discovers
+Grok Build Desktop gets **copies**: it doesn't reliably follow symlinks when it discovers
 home-directory skills (confirmed on Linux `cursor-server`; see the Agerpoint
 bok's `specs/cursor-skill-symlink-discovery.md`). A desktop user hook
 refreshes the copies at session start and after edits under `plugins/`.
 Codex, Gemini, and Claude Code follow symlinks, so edits there are live.
 
-### Grok Build desktop hooks
+### Grok Build Desktop hooks
 
 | Hook | Events | When |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ It's a copy of
 a symlink, because it runs `failClosed`. `hooks.json` is merged, never
 overwritten.
 
-The `grok` TUI can also scan the desktop's `hooks.json`, but it sends
+The `grok` CLI can also scan the desktop's `hooks.json`, but it sends
 its own hook input and only honors its own deny answer, so this hook would
 let everything through there. The allowlists' `~/.grok/managed_config.toml`
 turns that scan off (`[compat.cursor] hooks = false`), and grok enforces the
@@ -206,8 +206,8 @@ install is not loaded.
 | Claude Code on the self-hosted runner | A new session on any repo | Same as cloud: synced plugin |
 | Cowork | A new task | Synced plugin (hooks and skills load) |
 | Claude chat (web, desktop, mobile) | A new chat | Synced plugin, skills only (chat ignores hooks); ask it to use `personal-standards` |
-| Grok Build desktop (unix) | Any project under `~` | Plugin mode: the `personal-core` rule and plugin skills. Home mode: inlined block in `~/AGENTS.md`, skills copied under `~/.cursor/skills/` |
-| Grok Build desktop (Windows-native) | Any project, after install from WSL | Inlined block in `%USERPROFILE%\AGENTS.md`; skills copied under `%USERPROFILE%\.cursor\skills\` |
+| Grok Build Desktop (unix) | Any project under `~` | Plugin mode: the `personal-core` rule and plugin skills. Home mode: inlined block in `~/AGENTS.md`, skills copied under `~/.cursor/skills/` |
+| Grok Build Desktop (Windows-native) | Any project, after install from WSL | Inlined block in `%USERPROFILE%\AGENTS.md`; skills copied under `%USERPROFILE%\.cursor\skills\` |
 | Gemini CLI | Anywhere | `~/.gemini/GEMINI.md` block; skills from `~/.agents/skills/` |
 | Codex CLI | Anywhere | Inlined block in `~/.codex/AGENTS.md`; skills from `~/.agents/skills/` |
 | Muse Code | A project | Reads the project `AGENTS.md`; skills via `muse skills import` (unconfirmed, see runbook) |
@@ -231,7 +231,7 @@ inside WSL covers Windows-native tools too.
 What changes mode between the two passes:
 
 - **Blocks (unix-side, `$HOME`):** `@`-import lines that point at the WSL
-  checkout (Claude / Gemini) or fully inlined content (Grok Build desktop, Codex,
+  checkout (Claude / Gemini) or fully inlined content (Grok Build Desktop, Codex,
   Xcode Codex).
 - **Blocks (windows-side, `%USERPROFILE%`):** **always inlined** — Windows-
   native tools like `Cursor.exe` resolve `~` to `C:\Users\<user>\` and can't
@@ -279,7 +279,7 @@ resolves both inside the plugin and through the `~/.agents/skills` symlinks.
 
 ## Undocumented desktop behavior this design relies on
 
-**Ancestor walk for `AGENTS.md`** — when you open a project, Grok Build desktop reads
+**Ancestor walk for `AGENTS.md`** — when you open a project, Grok Build Desktop reads
 `AGENTS.md` files in the project root and every ancestor directory, up
 through `~`. That makes `~/AGENTS.md` work as a global desktop configuration.
 

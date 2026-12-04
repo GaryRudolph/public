@@ -311,7 +311,7 @@ completes" in `loop.md`:
 
 When `Workflow` is missing. No hook and no script: the parent applies
 `plan_state.py`'s stops, the retries, the fix-ups and the per-wave handoff
-by hand, as on Grok Build desktop. Foreground calls keep the turn open, which also
+by hand, as on Grok Build Desktop. Foreground calls keep the turn open, which also
 avoids the runner Stop hook.
 - Per working directory, all in one message: `Agent(subagent_type:
   "<P>:plan-worker", model: <fable|opus|sonnet|haiku>, effort: <level>,

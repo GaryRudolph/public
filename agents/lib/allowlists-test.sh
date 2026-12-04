@@ -1096,7 +1096,7 @@ done
 
 # r1.f4: no shell allow reads a secret or sends data (op read, op run, curl GET forms),
 # in the meta and in each target, in the form that target writes:
-#   Grok Build desktop  terminalAllowlist  the bare entry
+#   Grok Build Desktop  terminalAllowlist  the bare entry
 #   Claude Code permissions.allow  Bash(<entry>), and the old prefix Bash(<entry>:*)
 #               (the managed settings render)
 #   Gemini      policy TOML        a `commandRegex` line, the entry as gemini_allow_regex writes it
@@ -1638,7 +1638,7 @@ in_list "$H53P/.cursor/cli-config.json" allow 'Mcp(notion:*)' && fail "T53: peer
 [ ! -f "$H53P/.cursor/.cli-config.${ORG}-managed.json" ] || fail "T53: our cli-config sidecar is left beside a peer"
 
 # ---------------------------------------------------------------------------
-# T54: the Grok Build TUI target. install writes ~/.grok/managed_config.toml:
+# T54: the Grok Build CLI target. install writes ~/.grok/managed_config.toml:
 # exact Bash() allows (none for a glob), each deny as the command and the
 # command with any arguments, MCPTool(server__tool), Read()/Edit() denies,
 # and [compat.cursor] hooks = false; the file parses as TOML.

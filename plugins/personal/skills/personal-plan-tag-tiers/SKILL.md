@@ -208,7 +208,7 @@ After tagging, print a short summary so the Owner can size the work:
   inserts STOP markers + a passive Kickoff block, and hands each model swap
   off to you.
 - [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) —
-  active driver, on Claude Code and Grok Build desktop. Same wave grouping, but the
+  active driver, on Claude Code and Grok Build Desktop. Same wave grouping, but the
   `[deep]` parent dispatches each wave to subagents on the tier's model and
   pauses only where its recorded mode stops.
 - `../personal-standards/standards/plan-execution.md` §"Model-tier stop

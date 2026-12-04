@@ -17,8 +17,8 @@
 # Home-file locations (Makefile passes its preferred defaults):
 #   CLAUDE_CONFIG_DIRS (colon-separated absolute paths; each gets its own CLAUDE.md),
 #   GEMINI_HOME, CODEX_HOME
-#   CURSOR_GLOBAL_FILE           (Grok Build desktop, formerly Cursor)
-#   GROK_GLOBAL_FILE             (Grok Build TUI, `grok`: its global rules)
+#   CURSOR_GLOBAL_FILE           (Grok Build Desktop, formerly Cursor)
+#   GROK_GLOBAL_FILE             (Grok Build CLI, `grok`: its global rules)
 #   XCODE_CLAUDE_DIR, XCODE_CODEX_DIR
 #
 # Block modes (keep | remove; the Makefile derives them from the tool modes):

@@ -5,7 +5,7 @@ people at it. Two parts are worth a look.
 
 ## The plugin: my standards in every agent session
 
-One plugin that Claude Code, Grok Build desktop (formerly Cursor), Codex and
+One plugin that Claude Code, Grok Build Desktop (formerly Cursor), Codex and
 Gemini all load, so an agent starts every session already knowing how I build
 and ship. What that changes:
 

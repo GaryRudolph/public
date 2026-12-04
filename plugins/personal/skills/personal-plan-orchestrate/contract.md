@@ -2,14 +2,14 @@
 
 Part of [`SKILL.md`](SKILL.md). On the Claude Code workflow path,
 `plan-segment.js` writes every worker and reviewer prompt from the group
-and `args`, so read this on Grok Build desktop and the Agent path, where you write
+and `args`, so read this on Grok Build Desktop and the Agent path, where you write
 them. Section names in quotes refer to `SKILL.md`.
 
 
 Every worker prompt carries items 1-8, and item 9 whenever the handoff has
 anything to carry; every reviewer prompt carries item 10. On Claude Code
 the workflow writes the prompt from the group and `args` you pass; on
-Grok Build desktop you write it.
+Grok Build Desktop you write it.
 
 1. **Spec excerpt:** the plan section, verbatim. Quote, don't paraphrase.
    Then the whole feature: "Read `<plan path>` (read-only) for the steps
@@ -45,7 +45,7 @@ Grok Build desktop you write it.
    "Files a run keeps". The result's status is `done`, `failed`,
    `low_quality` or `needs_info` (with one question); never report partial
    work as `done`.
-7. **Token reporting (Grok Build desktop `Task` subagents only):** see `adapters/grok-build-desktop.md`.
+7. **Token reporting (Grok Build Desktop `Task` subagents only):** see `adapters/grok-build-desktop.md`.
    Claude Code workflow workers get no token instruction; the parent tallies
    their transcripts.
 8. **Git instruction:** "Commit each finished step on the current branch

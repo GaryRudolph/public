@@ -179,7 +179,7 @@ The tier-to-model mapping in `standards/plan-execution.md`, and the slugs in
 `personal-plan-orchestrate` and `personal-plan-model-tiers`, now name Opus 5.5
 and Sonnet 5.5 (`core.md` carries no model names). The Claude Code column uses
 the version-less aliases `opus`, `sonnet`, and `haiku`, which resolve to the
-newest model of each tier, so only the Grok Build desktop column needs future bumps. Thinking
+newest model of each tier, so only the Grok Build Desktop column needs future bumps. Thinking
 is set with `/effort`, since Opus 5.5 and Sonnet 5.5 can't turn thinking off.
 
 The 2026-10-01 refresh added an `[xdeep]` tier above `[deep]`, turned the

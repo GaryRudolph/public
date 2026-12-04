@@ -348,7 +348,7 @@ rather than logic.
 
 ## Harnesses
 
-| Step | Claude Code | Codex | Grok Build desktop | Gemini CLI | GitHub |
+| Step | Claude Code | Codex | Grok Build Desktop | Gemini CLI | GitHub |
 | --- | --- | --- | --- | --- | --- |
 | Range review | `/code-review <level> --max-findings all <from>..<to>` | `codex exec review --base <from>` from a checkout of `<to>`, or `--commit <sha>`, with the level as `-c model_reasoning_effort='"<level>"'` (`low`, `medium`, `high`, `xhigh`) | Agent with the range and the correctness prompt (no level control: say so in the register header) | `/code-review` extension on a branch at `<to>` (no level control: say so in the register header) | Copilot review covers PRs only |
 | Dimension reviewers | `Workflow` tool for a full review (reviewers, then the verifier), or the `Agent` tool where it isn't available; `Agent` tool otherwise | subagents | `Task` | sequential prompts | n/a |

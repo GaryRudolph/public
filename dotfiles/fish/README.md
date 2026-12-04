@@ -258,7 +258,7 @@ VS Code, and `code ~/Projects/agerpoint/bok` from anywhere does the same.
 Grok Build isn't routed: it has one account. `grok-build [path]` runs the
 desktop app's own `grok-build` CLI (from `PATH`, else
 `/Applications/Grok Build.app/Contents/Resources/app/bin/`) without this shell's
-context markers; the `grok` TUI has no wrapper.
+context markers; the `grok` CLI has no wrapper.
 Personal, lolay, nowline, and deskhound all share the personal VS Code/OpenCode
 and the lolay Claude account. The personal Claude login in `~/.claude` is no
 longer routed; force it with `claude-personal`.
