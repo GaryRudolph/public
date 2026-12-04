@@ -31,7 +31,7 @@ When `plan_state.py` has no `next` and the last review passed:
    draft PR. This session knows the change best, so the description is
    written here. A plan whose commits span repos opens one draft PR per
    repo, and each is handed on as below.
-6. **Hand the PR's watch on and end**, as `personal-ship-pr` "Waiting" says
+6. **Hand the PR's watch on and end**, as `personal-ship-pr` reference.md "Handing the watch on" says
    for a session over the threshold, whatever this session's size: by now
    the parent carries the whole run, and everything left is waiting on CI
    and reviews, each wake of which would re-send that context. On a runner
@@ -46,7 +46,7 @@ When `plan_state.py` has no `next` and the last review passed:
    durable to `specs/`) before marking it ready, rounds on any requested review, and
    merge-ready for the Owner. Carry any `Then start:` block over verbatim,
    and the header's `Digest:` line with `Digest row: c-<n>` in the body,
-   never its `Queue:` line (`personal-ship-pr` "Waiting" says why).
+   never its `Queue:` line (`personal-ship-pr` reference.md "Handing the watch on" says why).
    Once the call succeeds, let go of the PR here (cancel any check-in,
    `unsubscribe_pr_activity`), report the new session's id, retitle 📌
    with it as the open child, and end. If the call fails, or the harness

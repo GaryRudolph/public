@@ -195,7 +195,7 @@ After tagging, print a short summary so the Owner can size the work:
     prompt naming the plan, its PR's steps and that session's own mode,
     dependents in their prerequisites' `Then start:` blocks; then end the
     turn, 📌 with those sessions as its open children, archiving them
-    when the last one pings (`personal-ship-pr` "Child sessions").
+    when the last one pings (`personal-ship-pr` reference.md "Child sessions").
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,
   core.md "Wait for approval"); the tags and the section stand.

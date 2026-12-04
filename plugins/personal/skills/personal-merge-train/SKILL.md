@@ -293,7 +293,7 @@ here`): this session runs the cars, as below the baton path.
    model and effort, `permission_mode` this session's, title `<n>
    [<tier>]: <title>`). Write each started car's `session` and `working`
    row right after its call. A call that fails or times out is checked as
-   `personal-ship-pr` "After the merge" step 2 says (title and queue line,
+   `personal-ship-pr` reference.md "After the merge" step 2 says (title and queue line,
    since a timeout may still have started it), tried once more, and
    otherwise becomes a card at the car's tier (its title, a `tldr` that
    starts with its model and effort, its prompt), with the row's `note`
@@ -304,8 +304,7 @@ here`): this session runs the cars, as below the baton path.
 3. **End.** Write `meta/run.updated`, report the train with the digest
    link, retitle 📌 with the started cars as children ("Status"), and end
    the turn. Nothing here waits on a car: the cars' baton starts the rest,
-   and the last car to reach 🏁 pings this session (`personal-ship-pr`
-   "Child sessions"), which wakes it for section 7.
+   and the last car to reach 🏁 pings this session (`personal-ship-pr` reference.md "Child sessions"), which wakes it for section 7.
 
 Each car session builds and ships its own PR under `personal-ship-pr`,
 writes its own digest rows, restacks itself when the car below merges
@@ -442,7 +441,7 @@ means that car), if any:
    as a merge commit, so review threads and the reviewed commit survive.
    Exit 0: push. Exit 3: what's left are real conflicts with other PRs on
    the default branch, not with car k; resolve them, tier the resolution
-   as `personal-ship-pr` "Tier the resolution" says, run `restack.py
+   as `personal-ship-pr` reference.md "Tier the resolution" says, run `restack.py
    --finish`, push. Exit 2: read `result=` and fix the precondition.
 
    When nothing is stacked on car k (it was a stack's top car, or off
@@ -480,7 +479,7 @@ first, since the ping is only the wake-up):
 - The final report: the merged PRs in order, the ledger count, the held
   and deferred items with their cards, the spend, and `personal-ship-pr`'s
   "Review due" line where it applies.
-- The close-out: `personal-ship-pr` "Archive check", once every car has
+- The close-out: `personal-ship-pr` reference.md "Archive check", once every car has
   merged or been held. On the baton path it archives the cars' 🏁
   sessions as "Child sessions" says. A held car is a PR or card still open, a deferred
   item's card that hasn't started is a card waiting, and an apply or box
