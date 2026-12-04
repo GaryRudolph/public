@@ -380,18 +380,22 @@ def grok_prefixes_from_toml(path):
     if not isinstance(perm, dict):
         return []
     out = []
-    for tok in perm.get("allow") or []:
-        if isinstance(tok, str):
-            p = _unwrap_token(tok)
-            if p:
-                out.append(p)
+    tokens = [t for t in perm.get("allow") or [] if isinstance(t, str)]
     for rule in perm.get("rules") or []:
         if (isinstance(rule, dict) and rule.get("action") == "allow"
                 and str(rule.get("tool", "")).lower() == "bash"
                 and isinstance(rule.get("pattern"), str)):
-            p = _unwrap_token("Bash(%s)" % rule["pattern"])
-            if p:
-                out.append(p)
+            tokens.append("Bash(%s)" % rule["pattern"])
+    for tok in tokens:
+        # grok globs on `?` and `[` as well as `*`; Claude Code's reading of
+        # Bash() doesn't, so such a pattern counts for nothing here rather
+        # than as the literal command (the scout then still proposes).
+        m = re.match(r"^Bash\((.*)\)$", tok.strip())
+        if m and re.search(r"[?\[]", m.group(1)):
+            continue
+        p = _unwrap_token(tok)
+        if p:
+            out.append(p)
     return out
 
 

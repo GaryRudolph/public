@@ -518,13 +518,24 @@ class GrokRenderThenScan(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(self.covers("make test"))
 
-    def test_without_tomllib_an_inline_permission_table_is_refused(self):
-        self.assertTrue(render._grok_inline_rules(
-            'permission = { rules = [ { action = "allow", tool = "read" } ] }\n', None))
-        self.assertTrue(render._grok_inline_rules(
-            '[permission]\nrules = []\n', None))
-        self.assertFalse(render._grok_inline_rules(
-            '[mcp_servers.x]\nrules = 1\n[[permission.rules]]\naction = "allow"\n', None))
+    def test_without_tomllib_an_existing_file_is_left_alone(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(git status)"]\n')
+        saved = render._grok_parse
+        render._grok_parse = lambda text: None
+        try:
+            self.assertFalse(render._add_grok(self.cfg, "make test", False))
+            self.assertTrue(render._add_grok(self.repo / "new.toml", "make test", False))
+        finally:
+            render._grok_parse = saved
+        self.assertEqual(self.cfg.read_text(), '[permission]\nallow = ["Bash(git status)"]\n')
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
+    def test_question_mark_and_bracket_patterns_cover_nothing(self):
+        self.cfg.parent.mkdir()
+        self.cfg.write_text('[permission]\nallow = ["Bash(ls ?)", "Bash(ls [ab])", "Bash(git status)"]\n'
+                            '[[permission.rules]]\naction = "allow"\ntool = "bash"\npattern = "make t?st"\n')
+        self.assertEqual(scan.grok_prefixes_from_toml(self.cfg), ["git status"])
 
     @unittest.skipUnless(sys.version_info >= (3, 11), "tomllib")
     def test_invalid_toml_is_left_alone(self):

@@ -180,9 +180,11 @@ the rest of the file as it was. A file whose `[permission]` already holds an
 inline `rules = [...]` can't take that table, so `render.py` stops with an
 error and asks for `Bash(<cmd>)` in `[permission].allow` by hand. `scan.py`
 reads `[permission].allow` entries as Claude Code's `Bash()` forms and allow
-rules with `tool = "bash"` as `Bash(<pattern>)`. Both need Python 3.11+
-(`tomllib`): on an older Python nothing in a grok file counts as covered, and
-`scan.py` warns.
+rules with `tool = "bash"` as `Bash(<pattern>)`; a pattern holding `?` or `[`
+(globs to grok) counts as covering nothing. Both need Python 3.11+
+(`tomllib`): on an older Python nothing in a grok file counts as covered,
+`scan.py` warns, and `render.py` writes only a new `.grok/config.toml`,
+never appending to one it can't parse.
 
 **Claude Code rule.** `render.py` writes `Bash(<cmd>)`, which Claude Code
 matches as that exact command, never the prefix `Bash(<cmd>:*)`: `Bash(git

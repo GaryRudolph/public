@@ -211,27 +211,13 @@ def _grok_allows(data) -> set:
 
 
 def _grok_inline_rules(text: str, data) -> bool:
-    """True when [permission].rules can't take a [[permission.rules]] table.
-    With tomllib, it's an inline array of tables in the parsed file, as opposed
-    to one built from [[permission.rules]] headers. Without it, any `rules =`
-    under a [permission] header, or a `permission =` inline table, counts, so an
-    unparsed file is never appended to blind."""
-    if data is not None:
-        perm = data.get("permission")
-        if not isinstance(perm, dict) or "rules" not in perm:
-            return False
-        return not re.search(r"(?m)^\s*\[\[\s*permission\s*\.\s*rules\s*\]\]", text)
-    if re.search(r"(?m)^\s*permission\s*=", text):
-        return True
-    section = None
-    for line in text.splitlines():
-        header = re.match(r"^\s*\[+\s*([^\]]+?)\s*\]+", line)
-        if header:
-            section = header.group(1)
-            continue
-        if section == "permission" and re.match(r"^\s*rules\s*=", line):
-            return True
-    return False
+    """True when the parsed file's [permission].rules is an inline array of
+    tables (or a `permission = {...}` inline table), which a
+    [[permission.rules]] header can't extend."""
+    perm = data.get("permission") if isinstance(data, dict) else None
+    if not isinstance(perm, dict) or "rules" not in perm:
+        return False
+    return not re.search(r"(?m)^\s*\[\[\s*permission\s*\.\s*rules\s*\]\]", text)
 
 
 def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
@@ -254,16 +240,20 @@ def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
     except ValueError as exc:
         sys.stderr.write("error: grok %s is not valid TOML: %s\n" % (path, exc))
         return False
+    if data is None and text.strip():
+        # No tomllib (Python before 3.11): an existing file can't be checked,
+        # so it's left alone rather than appended to blind.
+        sys.stderr.write(
+            "error: grok %s exists and Python %d.%d has no tomllib (3.11+) to "
+            "check it; not written\n" % ((path,) + tuple(sys.version_info[:2])))
+        return False
     if _grok_inline_rules(text, data):
         sys.stderr.write(
             "error: grok %s has an inline `rules = [...]`; add Bash(%s) to "
             "[permission].allow by hand\n" % (path, segment))
         return False
     block = _grok_rule_block(segment)
-    if data is not None:
-        if segment in _grok_allows(data):
-            return True
-    elif block.strip() in text:
+    if data is not None and segment in _grok_allows(data):
         return True
     new_text = (text.rstrip("\n") + "\n" if text.strip() else "") + block
     if data is not None:
