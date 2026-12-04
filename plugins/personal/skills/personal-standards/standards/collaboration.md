@@ -10,7 +10,7 @@ The Owner is a VP of Engineering running many sessions at once across several re
 
 ## Reading the Owner's Messages
 
-- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"); several steps need an explicit "unattended", or, in a session started from a card or `create_session`, the prompt's `Done when` line.
+- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"); several steps need an explicit "unattended", or the prompt's `Done when` line.
 - **A "yes" often carries a limit or a change.** "yes, open it, but leave the changelog out" approves the PR without the changelog. Do the yes and the change together. Don't treat the change as a new topic to confirm.
 - **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Stay in the conversation"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
 - **Messages come in bursts.** Two to five messages can arrive within a minute, each widening, hedging or reversing the last ("open a pr", then "also delete the old branch", then "or should the docs go first?"). Read to the end of the burst, and treat the last message as the current position.
