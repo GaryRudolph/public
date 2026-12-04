@@ -14,7 +14,8 @@ them in front of the agent at the moment it archives, when a long context has dr
   uncommitted or untracked files, or commits that no remote-tracking branch holds (where the repo has a remote). Those are facts a
   script can read. Other repos the session touched aren't checked.
 
-This session is the one `CLAUDE_CODE_REMOTE_SESSION_ID` names (`cse_<id>`, which `archive_session` takes as
+Without `CLAUDE_CODE_REMOTE_SESSION_ID` the session isn't a remote one and has no self to protect, so every
+target is treated as a child. This session is the one `CLAUDE_CODE_REMOTE_SESSION_ID` names (`cse_<id>`, which `archive_session` takes as
 `session_<id>`: the ids compare without their prefix). Which targets have been seen is kept under the
 system temp directory, by the hook's own `session_id`.
 
@@ -39,12 +40,15 @@ SELF_CHECK = (
     "(1) no PR this session drives is still open; "
     "(2) no child is open: `list_sessions` with `children: true`, then plain `list_sessions` (`mine: true`) "
     "and `get_session` on each unarchived session created after this one, keeping those whose current parent "
-    "is this session; one is closed only when archived, titled 🏁, or detached; "
+    "is this session; one is closed only when archived, detached, or titled 🏁 with a last status line "
+    "(`list_events` with `kinds: [\"assistant\"]`) that isn't a 📌 one, since plan mode can leave a 🏁 title "
+    "on a session that found work left; "
     "(3) no card this session queued is still waiting to start; "
     "(4) nothing is left for the Owner to do: no command to run, workflow to dispatch, branch to delete, "
     "setting to change or check by hand in your report (a `Review due` line doesn't count); "
     "(5) every follow-up and deferred finding has a card or sits in the PR; "
-    "(6) no check-in or watch is left (`list_triggers`), and no question is pending. "
+    "(6) no check-in or watch is left (`list_triggers`), no question is pending, and nothing is uncommitted "
+    "or unpushed in any repo this session touched (this hook reads only the working directory). "
     "If any fails, don't archive: retitle 📌 and name what remains. A session archives itself only "
     "when the Owner asked; then, if all pass, call archive_session again."
 )

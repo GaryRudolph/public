@@ -496,8 +496,10 @@ that a compaction may have cut. Each item fails the check:
    `list_sessions` (`mine: true`, paged back to this session's
    `created_at`) and `get_session` on each unarchived session created
    after this one, keeping those whose current parent ("Child sessions")
-   is this session. One is closed only when it's archived, titled 🏁, or
-   detached.
+   is this session. One is closed only when it's archived, detached, or
+   titled 🏁 with a last status line (`list_events` with `kinds:
+   ["assistant"]`) that isn't a 📌 one: plan mode can leave a 🏁 title on
+   a session that found work left.
 3. **A card this session queued hasn't started.** It sits in this
    session, and archiving buries it. A `list_sessions` row with its
    title closes it as a card (it's a child

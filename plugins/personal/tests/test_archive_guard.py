@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as root:
 
     state = os.path.join(root, "state1")
     check("self, first call: denied with the check", run(archive(f"session_{ME}", work), state), True,
-          ("Archive check", "children: true", "card", "Owner", "📌"))
+          ("Archive check", "children: true", "list_events", "card", "Owner", "📌", "any repo"))
     check("self, second call: allowed", run(archive(f"session_{ME}", work), state), False)
     check("self by cse_ id counts as self", run(archive(f"cse_{ME}", work, "hook-2"), state), True, ("this session",))
 
