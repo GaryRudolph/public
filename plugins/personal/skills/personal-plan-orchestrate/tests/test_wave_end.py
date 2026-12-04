@@ -301,6 +301,27 @@ b3 = {"id": "b m1 s2", "workdir": str(other), "steps": ["m1.s2"], "from": sh(oth
 code, out = wave_end(w, [{**PASS, "id": "a m1 s1"}, {**PASS, "id": "b m1 s2"}], groups=[a3, b3], extra=["--no-push"])
 cases.append(("same-named directories both appear in the handoff's Branch line", code == 0 and "feature/x" in w.handoff.read_text() and f"{other} feature/other" in w.handoff.read_text()))
 
+# 6f. Round three: a canary's record holds one group but `next` still names every launched directory; a partial fix-up is refused.
+w = world("canary", others=["second"])
+step(w.work, "m1.s1", "One", "one.txt")
+ga = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
+gb = {"id": "second m1 s2", "workdir": str(w.extra["second"]), "steps": ["m1.s2"], "from": sh(w.extra["second"], "rev-parse", "--short", "HEAD"), "trailers": [TRAILER]}
+rec = w.root / "run.json"
+rec.write_text(json.dumps({"args": {"trailers": [TRAILER], "groups": [ga, gb]}, "result": {"groups": [ga]}}))
+argv = PY + [str(scripts / "wave_end.py"), "--plan", str(w.plan), "--snapshot", str(w.snap), "--date", "2026-12-03", "--run", str(rec),
+             "--review", json.dumps({**PASS, "id": "work m1 s1"})]
+r = subprocess.run(argv, capture_output=True, text=True)
+out = json.loads(r.stdout)
+cases.append(("after a canary, next still lists every launched directory", r.returncode == 0 and out["next"]["action"]["unit"]["steps"] == ["m1.s2"]
+              and sorted(x["path"] for x in out["next"]["action"]["launch"]["workdirs"]) == sorted([str(w.work), str(w.extra["second"])])
+              and "groups" not in out["next"]["action"]["launch"]["args"]))
+w = good("partial-fix")
+code, out = wave_end(w, [{**PASS, "verdict": "CONCERNS", "note": "skips the note"}])
+step(w.work, "m1.s2", "Fix the note", "two-fix.txt")
+head = sh(w.work, "rev-parse", "HEAD")
+code, out = wave_end(w, [PASS], groups=[{**w.group, "steps": ["m1.s2"]}], extra=["--baseline", str(w.snap)])
+cases.append(("a fix-up that omits a step of its one-group wave is refused", code == 2 and "omits m1.s1" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+
 # 7. Carry-forward: decisions, environment notes and Shape additions go in as the parent gave them, and the next launch quotes them.
 w = good("carry", shape=True)
 code, out = wave_end(w, [PASS], extra=["--decision", "use the ledger API", "--env", "node 22 only", "--creates", "`src/c.py` — extra helper"])
@@ -347,6 +368,8 @@ w = good("misrouted")
 code, out = wave_end(w, [PASS], extra=["--session-dir", str(sess), "--table", str(table)])
 cases.append(("a misrouted agent comes back as attention, with the lines still written", code == 0 and any(x.startswith("MISROUTED") for x in out["attention"])
               and "tokens wave-1" in w.plan.read_text()))
+cases.append(("and next stops at gate 1 instead of offering a launch", out["next"]["action"]["do"] == "ask" and out["next"]["action"]["ask"]["status"] == "BLOCKED at gate 1"
+              and "MISROUTED" in out["next"]["action"]["reason"]))
 
 # 8b. Over budget: the Status line keeps saying so. A session dir that is not there is refused, not tallied as empty.
 w = good("over", cost=True)

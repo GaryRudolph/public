@@ -35,7 +35,7 @@ errors; check_wave.py reports a scope breach (an edit where no group ran, or a
 workstation (they may be the Owner's own edits, so gates.md treats them as a scope
 breach); a review names no group of the run or repeats one; a supplied group's steps
 are not the plan's next unit (it was recorded already), a fix-up has no --baseline or
-starts anywhere but its recorded range, the plan or handoff already has uncommitted
+starts anywhere but its recorded range (or, in a one-group wave, leaves out a step of it), the plan or handoff already has uncommitted
 changes, or the edit would leave the plan unparsable.
 A plan git ignores, in a repo that holds no working directory, is a plain folder's (decision 11):
 the files are written and nothing is committed or pushed.
@@ -268,10 +268,11 @@ def work(a):
     label, tier = before["next"]["label"], before["next"]["tier"]
     parsed = ps.parse(text)
     steps_by_id = {s["id"]: s for s in parsed[4]}
-    groups, run_trailers = [], []
+    groups, run_trailers, launched = [], [], []
     for path in a.run:
         rec = load_json(Path(path).read_text(), path)
         run_trailers = run_trailers or rec.get("args", {}).get("trailers", [])
+        launched += [g["workdir"] for g in rec.get("args", {}).get("groups", []) if g.get("workdir")]  # a canary's result holds only its first group
         groups += rec.get("result", {}).get("groups", [])
     groups += [load_json(g, "--group") for g in a.group]
     workdirs = list(dict.fromkeys(str(Path(g["workdir"]).resolve()) for g in groups))
@@ -316,6 +317,11 @@ def work(a):
         if not a.baseline or not Path(a.baseline).is_file():
             raise Refused("a fix-up needs --baseline, the snapshot from before the wave it fixes (kept until the streak ends), "
                           "or a path the wave left behind could pass unchecked")
+        wave_groups = {r["group"] for r in parsed[5] if r["wave"] == nxt["wave"]}
+        for g in groups:  # one group in the wave: the fix-up must cover all of the wave's steps, not a subset that would pass alone
+            if len(wave_groups) == 1 and set(unit_ids) - set(g["steps"]):
+                raise Refused(f"fix-up group {g['id']!r} omits {', '.join(sorted(set(unit_ids) - set(g['steps'])))} of the wave it repairs: "
+                              "the concern would clear without rechecking them")
         recorded = {c["group"]: c["from"] for c in before["concerns"] if c["wave"] == nxt["wave"]}
         for g in groups:
             rev = lambda r: ps.git_out(g["workdir"], "rev-parse", "--verify", "--quiet", r + "^{commit}")  # noqa: E731
@@ -423,7 +429,15 @@ def work(a):
                         code = 1
                         att.append(f"push failed in {t}: {out['pushed'][t]['error']}; retry: {out['pushed'][t]['retry']}")
     try:
-        out["next"] = ps.next_action(plan, workdirs, canary_done=True, trailers=a.trailer or run_trailers or None)
+        every = list(dict.fromkeys(workdirs + [str(Path(d).resolve()) for d in launched]))
+        out["next"] = ps.next_action(plan, every, canary_done=True, trailers=a.trailer or run_trailers or None)
+        if misrouted:  # SKILL.md makes MISROUTED gate 1; it isn't in the plan, so plan_state can't say so
+            act = out["next"]["action"]
+            act["reason"] = "MISROUTED (gate 1): " + "; ".join(misrouted) + ". " + act["reason"]
+            if act["do"] == "launch":
+                act["do"] = "ask"
+                act["ask"] = {"status": "BLOCKED at gate 1", "gates": [{"gate": "gate-1", "fires": ps.GATE_FIRES["gate-1"]}],
+                              "options": [f"Continue {act['unit']['name']}", "Stop here"]}
     except Exception as e:  # the bookkeeping has landed: say so rather than lose the result
         out["next"] = None
         att.append(f"plan_state.py next failed after the commit ({type(e).__name__}: {one_line(str(e))[:200]}); run it by hand")
