@@ -79,7 +79,7 @@ plugins/
         adapters/                   <- claude-code.md (+ -ref.md), grok-build-desktop.md
         claude-agents/              <- 5 worker and reviewer agents (Claude only)
         claude-workflows/           <- plan-segment.js (Claude only)
-        scripts/  tests/            <- plan_state, check_wave, wave_end, gate hook, tally; offline tests
+        scripts/  tests/            <- plan_state (and its waves grouping), check_wave, wave_end, gate hook, tally, cost_table; offline tests
       personal-makefile/
       personal-media-preview/       <- phone-sized previews of renders, video, stills, 3D; preview.py + tests
   workstation/             <- needs this Mac's files

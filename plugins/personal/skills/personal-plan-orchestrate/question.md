@@ -135,8 +135,9 @@ their words never set them. In the same edit add `Run in <mode> mode.` as the
 Kickoff prompt's mode line and clear `BLOCKED` from Status. Print the
 Kickoff prompt only after this edit: a prompt without its mode line makes
 the next session ask again. If the answer
-picked the other mode or the other parent, recompute the Cost table's
-orchestrator row before any wave runs, and say so. `<S>` is this session's id (Claude Code:
+picked the other mode or the other parent, rerun `scripts/cost_table.py`
+with its `--waits` or `--parent` before any wave runs, replace the
+orchestrator rows and Total, and say so. `<S>` is this session's id (Claude Code:
 `$CLAUDE_CODE_SESSION_ID`; without it, the basename of the newest
 transcript in this project's `projects/<slug>/`, which is wrong when two
 sessions share the folder, so check it is the transcript holding this

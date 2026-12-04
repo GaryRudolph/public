@@ -183,9 +183,10 @@ wrote (the desktop has no tally to run, so leave out `--session-dir`).
 
 ## Cost table and counting header
 
-Label the Cost table `**Cost (API-equiv, Grok Build Desktop models)**`. Estimate each
-wave per the standard's §"Expected cost" at the desktop slug for its tier,
-each `[xdeep]` row including its review subagent.
+Write the Cost table with `scripts/cost_table.py --harness
+grok-build-desktop` (`kickoff.md` step 5): it labels it for this harness,
+prices each wave at the desktop row for its tier and gives only `[xdeep]`
+rows a review subagent, the rest reviewing inline.
 
 The counting header at the top of `## Token log` is the desktop form (the
 standard's §"Token line format", "Counting header"): the token line format

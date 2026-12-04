@@ -183,8 +183,9 @@ open.
 
 `scripts/pr_state.py` prints the facts for this checklist (checks on the
 head, reviews on the head, threads and their replies, `mergeable_state`,
-and leftover handoff files in `branch_files`, which is only a clean
-answer while `branch_files_complete` is true); you judge each bullet.
+the commits since each requested review in `since_review` with merges
+flagged, and leftover handoff files in `branch_files`, which is only a
+clean answer while `branch_files_complete` is true); you judge each bullet.
 Without `gh`, read the same from the GitHub MCP's `pull_request_read`.
 
 Check:
@@ -236,8 +237,7 @@ review-agent.md "Fast lane" says when a change qualifies: `[skim]` or `[skip]`,
 no risk tag, prose that changes what nothing does, about 10 changed
 lines, and CI already green on the PR. Check it for the whole PR at step
 1, and at each later push (a round's fixes, an ask from the Owner, a
-tagalong) for the whole diff since the last commit CI went green on, not
-the push alone: fast-lane pushes cancel their CI, so they add up.
+tagalong) for `pr_state.py`'s `since_green` diff, not the push alone.
 
 The Owner can also call it ("fast lane", "just merge it", "skip
 Copilot", or "ship it fast" when the work is done) on a PR that doesn't
@@ -255,9 +255,9 @@ Other sessions' PRs land while this one waits. Check `mergeable_state`
 (`pr_state.py`, or `pull_request_read`) on every wake and before every
 push; never poll for it.
 
-- **A stacked PR's base PR merged:** check the base PR at every wake
-  too, and restack as reference.md "Restacking" says; never merge the
-  default branch in by hand.
+- **A stacked PR's base PR merged** (`pr_state.py`'s `base_pr`, or a
+  `base_ref` that is now the default branch): restack as reference.md
+  "Restacking" says; never merge the default branch in by hand.
 - `dirty` (it conflicts) otherwise: `git fetch origin <base>`, then `git merge
   origin/<base>`, not a rebase, now that the PR is open: a rebase would
   orphan the review threads and the commit a reviewer reviewed. Resolve, tier
@@ -276,10 +276,10 @@ reference.md "Tier the resolution". `[skip]` and `[check]` buy no
 review round; `[study]` is an exit.
 
 **Parked.** After step 5, watch until the PR merges or closes, so a
-conflict from a later merge gets fixed before the Owner finds it. A
-stacked PR also watches its base PR (a second `pr_state.py --pr <base PR>
---wait-until change`, or `subscribe_pr_activity` on it), so its merge
-starts the restack:
+conflict from a later merge gets fixed before the Owner finds it. For a
+stacked PR the same watch ends when its base PR merges (on the web,
+`subscribe_pr_activity` on the base PR too), so that merge starts the
+restack.
 
 Run the watch as reference.md "Parking" says (with `gh`, a background
 `pr_state.py --wait-until conflict`; on the web, a two-hourly check-in for

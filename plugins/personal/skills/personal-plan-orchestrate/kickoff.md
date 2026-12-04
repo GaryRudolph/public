@@ -75,16 +75,13 @@ branches"), and the git email in each (core.md "Verify git email").
    `resume.md` "Resume", which covers a pasted Kickoff prompt and a session
    started any other way.
 2. **Tag, group and mark waves.** If the plan isn't tagged, run
-   `personal-plan-tag-tiers`. Then the no-thrash grouping pass: consecutive
-   same-tier steps form a wave, and a short `[fast]` run (fewer than 3
-   steps) folds into the adjacent `[exec]` wave **without rewriting any
-   tag**. Check the ≤ constraint (every step's tag ≤ its wave's tier, and
-   an `[xdeep]` wave holds only `[xdeep]` steps); a violation is gate 0:
-   write no markers, ask. Then write `--- WAVE N [tier] ---` before each
-   wave's first heading (skip when markers exist). Fix-up waves are never
+   `personal-plan-tag-tiers`. Then `python3 -I scripts/plan_state.py waves
+   <plan>` groups the steps by the no-thrash rule and checks the ≤
+   constraint, tags untouched; `--write` adds the markers once nothing
+   violates (a violation, exit 2, is gate 0: ask). Fix-up waves are never
    planned; they come from the Review log.
 
-   **Consolidation step.** Before writing markers, apply the standard's
+   **Consolidation step.** Before `--write`, apply the standard's
    §"Consolidation step" criteria (two or more waves change source code;
    the Shape section's Creates lists three or more source files; a wave
    runs in worktrees of one repo). When one fires, append the step with
@@ -94,7 +91,7 @@ branches"), and the git email in each (core.md "Verify git email").
    criterion fired, or why it was skipped (docs-only, all code in one
    wave, disjoint files). The Owner may add or remove it before the kickoff
    question is answered. A plan with no `## Shape` section gets one first
-   (run `personal-plan-tag-tiers` step 4).
+   (run `personal-plan-tag-tiers` step 4). `waves` gives it its own wave.
 
    **Review gate.** The review of `main` is never dispatched to a worker
    (the standard's §"Review gate"): it runs between milestones, in the
@@ -164,19 +161,15 @@ branches"), and the git email in each (core.md "Verify git email").
    instead when the invoking message asked for an Opus parent, and on Grok
    Build desktop (`SKILL.md` "The parent").
 5. **Write the Cost table** below the Kickoff block (standard §"Cost
-   table"), labeled for the harness. Each wave row includes its review
-   subagent: about 0.6× a medium step at Opus high, about 2× that at Opus xhigh
-   after an `[xdeep]` wave. The `orchestrator` row counts the parent: the
-   kickoff, each wave's checks and bookkeeping (about $0.1 a wave for the
-   handoff refresh, commit and push), priced at the parent's model (the
-   standard's §"Expected cost" Orchestrator row), and the gate waits the proposed mode
-   will have (gated: the canary when the first unit has several groups,
-   and every gate 2, 3, 4 and 7 the plan crosses, gates asked together
-   counting once; unattended: one, the kickoff answer), plus a new-chat
-   start-up on a workstation. Under `parent sonnet`, add an `escalations`
-   row above the Total with expected `—`, like a fix-up's: they are
-   unplanned work, summed at completion from the `escalate-wave-*` token
-   lines. Unattended needs the Total row: the guard reads it.
+   table"): paste what `python3 -I scripts/cost_table.py <plan> --driver
+   orchestrate --harness <h> --parent <sonnet|opus> --waits <n>` prints.
+   The judgment is yours: `--size <id>=small|large` per step (medium
+   otherwise), `--reviews <wave>=<n>` for a wave over several working
+   directories, `--workstation` for the new-chat start-up, and `--waits`,
+   the gate waits the proposed mode will have (gated: the canary when the
+   first unit has several groups, and every gate 2, 3, 4 and 7 the plan
+   crosses, gates asked together counting once; unattended: one, the
+   kickoff answer). Unattended needs the Total row: the guard reads it.
 6. **Write the counting header** at the top of `## Token log` (standard
    §"Token line format"), for the harness the Cost table names.
 7. **Save:** move the plan to `specs/handoffs/` (unless decision 11 keeps it

@@ -66,14 +66,11 @@ For a STOP into an `[xdeep]` wave, the extras from the standards'
 ## Cost table and counting header
 
 **Write the Cost table directly below the Kickoff block** (standards
-§"Cost table"). Estimate each wave per standards §"Expected cost": each
-step at the row for the model and effort that run the wave's execution
-tier in this harness (or the harness the user names), with only an
-audit-shaped `[xdeep]` step on the ultracode row, times the step's size
-factor, plus the wave's review beat. Label the table with that harness (e.g.
-`**Cost (API-equiv, Claude Code models)**`), give it one row per wave, a
-`kickoff` row for this chat (standards §"Expected cost", "Kickoff row")
-and a **Total** row, and keep the one-line accuracy note under it. Print
+§"Cost table"): paste what `python3 -I
+../personal-plan-orchestrate/scripts/cost_table.py <plan> --driver
+model-tiers --harness <h>` prints (this harness, or the one the user
+names). The judgment is yours: `--size <id>=small|large` per step (medium
+otherwise) and `--audit <id>` for an audit-shaped `[xdeep]` step. Print
 the Kickoff block and the table in chat. When you replace an existing
 Kickoff, keep the table; recompute its expected columns only when
 re-grouping changed the waves before any wave has run, and say so. After

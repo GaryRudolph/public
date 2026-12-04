@@ -123,9 +123,9 @@ A short human message (10 words or fewer) that names `parent opus` or
 no gate is answered and the mode stays. In the same edit, rewrite the
 Kickoff block's `Next model` rows to the new parent's (the standard's
 "Kickoff template"), so a session started from the plan picks the right
-model. Before any wave has run, also recompute the Cost table's
-orchestrator row and Total at the new parent's rates, as the kickoff
-does; after that the expected values stay as they are (the standard's
+model. Before any wave has run, also rerun `scripts/cost_table.py` with
+the new `--parent` and replace the table's orchestrator, escalations and
+Total rows; after that the expected values stay as they are (the standard's
 "Cost table", Idempotence), and the guard follows the Token log's
 actuals, which already price each line at its own model. Write it, refresh
 the handoff, commit and push, and say the switch takes hold when the
