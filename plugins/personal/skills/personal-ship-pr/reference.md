@@ -131,7 +131,8 @@ leave the bypass to them.
 
 **A stacked PR's base PR merged** (any stacked PR, a
   [`personal-merge-train`](../personal-merge-train/SKILL.md) car or not):
-  `pr_state.py`'s `base_pr` says when it has merged, since a retained
+  `pr_state.py`'s `base_pr` says when it has merged (without `gh`, read
+  the base PR with `pull_request_read` at every wake), since a retained
   base branch can leave this PR looking `clean`. Retarget this PR to the
   default branch if GitHub didn't (`update_pull_request` with `base`),
   then restack as git.md "Stacked PRs" says. In a GitHub

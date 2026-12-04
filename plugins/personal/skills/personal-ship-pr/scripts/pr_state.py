@@ -59,7 +59,8 @@ the printed snapshot, not every poll:
   failed or cancelled (`sha`, null when none has), and the diff from it to
   the head: `commits`, `additions`, `deletions` and per-file `files`. A
   fast-lane push cancels its own CI, so this is the diff the fast lane
-  judges.
+  judges. A base merge in that range counts its lines too: `since_review`
+  flags merges.
 - `since_review`: for each reviewer the timeline shows requested (a user,
   matched by login prefix as in `review_requests`; a team can't be), their
   latest submitted review's commit (`review_sha`, null when none) and the
@@ -245,11 +246,9 @@ def history(repo, state):
     commits = api_list(f"repos/{repo}/pulls/{number}/commits?per_page={PER_PAGE}")
     shas = [c["sha"] for c in commits]
 
-    last = None
-    for sha in reversed(shas):
-        if green(state["checks"]["all"] if sha == head else checks_of(repo, sha)):
-            last = sha
-            break
+    # The head first, from the checks already read: a PR past 250 commits has it missing from `shas`.
+    last = head if green(state["checks"]["all"]) else next(
+        (sha for sha in reversed(shas) if sha != head and green(checks_of(repo, sha))), None)
     since_green = {"sha": last}
     if last:
         diff = api(f"repos/{repo}/compare/{last}...{head}") if last != head else {}
