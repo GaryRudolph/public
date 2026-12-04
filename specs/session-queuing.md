@@ -1,6 +1,6 @@
 # Session queuing: task cards and create_session
 
-How a session that hands work to another session should do it: a suggested-task card the Owner clicks, or a session it starts itself with `mcp__claude-code-remote__create_session`. This is the evaluation and the probe behind the rules now in core.md "Queue sessions" and plan-execution.md "Handing work to another session".
+How a session that hands work to another session should do it: a suggested-task card the Owner clicks, or a session it starts itself with `mcp__claude-code-remote__create_session`. This is the evaluation and the probe behind the rules now in core.md "Queue sessions" and session-handover.md "Handing work to another session".
 
 Status: implemented, 2026-11-06; revised 2026-12-03 after the history review below (children first on a runner, the baton pass, session lifetime). Part 1 of the same work (a runner's assigned branch beats a branch a prompt names) is already in `git.md` "Task branches and shared branches".
 
@@ -61,7 +61,7 @@ A dependent card still has to know when it may start, and it can't know its prer
 
 ## Model choice
 
-`create_session` takes a model id. From the [Model picker](../plugins/personal/skills/personal-standards/standards/plan-execution.md#model-picker), Claude Code row:
+`create_session` takes a model id. From the [Model picker](../plugins/personal/skills/personal-standards/standards/plan-models.md#model-picker), Claude Code row:
 
 | Tier | `model` | Effort the picker wants | Gap on a card |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
        Branch: work on your assigned branch (on a workstation, cut `fix/<slug>` off the default branch)
        Preflight: before anything else, check `git remote get-url origin` against the primary repo and your model (a runner: `get_session`; elsewhere, your system prompt) against the model above. If either is wrong, do no work and recover as the standards say.
 
-   On a mismatch the session does no work. When only the model is wrong and the harness can switch models in a session (Claude Code), it recommends switching in place: one line naming what's wrong, then `/model` and `/effort` to run here before saying go. The session has just started, so a switch is cheaper than a new session. When the repo is wrong, or the harness can't switch, it prints one line naming what's wrong, the prompt in a `text` fence (plan-execution.md "Printing a prompt in chat"), then the repos as a bulleted list with the primary first and marked `(primary)`, the `/model` and the `/effort`, for a new session. Either way the wrong session spends one short turn.
+   On a mismatch the session does no work. When only the model is wrong and the harness can switch models in a session (Claude Code), it recommends switching in place: one line naming what's wrong, then `/model` and `/effort` to run here before saying go. The session has just started, so a switch is cheaper than a new session. When the repo is wrong, or the harness can't switch, it prints one line naming what's wrong, the prompt in a `text` fence (session-handover.md "Printing a prompt in chat"), then the repos as a bulleted list with the primary first and marked `(primary)`, the `/model` and the `/effort`, for a new session. Either way the wrong session spends one short turn.
 
    It used to relaunch itself with `create_session` when the right model cost no more. Dropped 2026-11-13: the wrong session stayed up until the runner's idle release, holding a self-hosted runner's container and its one slot while the relaunched session queued behind it.
 
@@ -162,7 +162,7 @@ One session per PR is the right shape; card sets aren't wrong for being separate
 
 ### Rules it changed
 
-plan-execution.md "Execution recommendation" (`a session per PR`), "Handing work to another session" (sessions first on a runner, the card's `tldr` and Options, the done-or-queued check, the baton pass) and "Session lifetime and context"; core.md "Queue sessions", "Save before you wait" and "Say where a session stands"; `personal-ship-pr` "Waiting" and "After the merge"; the plan skills' fit checks; `card_guard.py`.
+plan-tagging.md "Execution recommendation" (`a session per PR`), "Handing work to another session" (sessions first on a runner, the card's `tldr` and Options, the done-or-queued check, the baton pass) and "Session lifetime and context"; core.md "Queue sessions", "Save before you wait" and "Say where a session stands"; `personal-ship-pr` "Waiting" and "After the merge"; the plan skills' fit checks; `card_guard.py`.
 
 ### What's next
 

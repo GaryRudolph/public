@@ -82,7 +82,7 @@ findings to fix and their thread links in place of the items.
 
 On the baton path (SKILL.md section 4), each car is a session started with
 `create_session` at its tier's model and effort, and this is its prompt.
-The header is plan-execution.md "Handing work to another session"'s; the
+The header is session-handover.md "Handing work to another session"'s; the
 `Then start:` block holds the prompts of the cars that wait on this one,
 each built the same way. A stacked car's base isn't known when the train
 writes its prompt (each car session gets a branch from the harness), so
@@ -96,7 +96,7 @@ Model: <model ID> (/model <family>), effort <level> (/effort <level>)
 Branch: <work on your assigned branch | Base branch {base}: open your PR against it>
 Queue: <train set> <n>[ after <m>]. Put "Queue: <train set> <n>" in your PR description.
 Digest: <digest URL>
-Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for "Queue: <train set> <n>"; if it is, say where in one line and stop. Then check the cars you wait on: a merged one means go, from the default branch; an open one you stack on is your base once it's out of draft, whatever its tier or readiness (personal-merge-train section 3 waives git.md's other two stacking rules inside a train); anything else, hold as plan-execution.md "Order" says.
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for "Queue: <train set> <n>"; if it is, say where in one line and stop. Then check the cars you wait on: a merged one means go, from the default branch; an open one you stack on is your base once it's out of draft, whatever its tier or readiness (personal-merge-train section 3 waives git.md's other two stacking rules inside a train); anything else, hold as session-handover.md "Order" says.
 
 You are car <n> of <N> in the <topic> merge train (personal-merge-train). Write your digest row (cars/c-<n>) as the
 set digest says: at start, at PR open, at merge-ready and at merge.
@@ -197,7 +197,7 @@ together, in one batch.
 
 ## Queue set digest
 
-The same page and rows, one per session of a queue set (plan-execution.md
+The same page and rows, one per session of a queue set (session-handover.md
 "Handing work to another session", "The set digest"). `meta/run.shape` is
 `queue`, which switches the page's copy and drops the stack boxes; the
 `decisions`, `notes` and `log` collections stay empty unless the planner
@@ -246,7 +246,7 @@ another session":
 Repos: <owner/repo> (primary)
 Model: <model ID> (/model <family>), effort <level> (/effort <level>)
 Branch: work on your assigned branch (on a workstation, cut fix/<slug> off the default branch)
-Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as plan-execution.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it.
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it.
 
 <the item, its evidence and recommendation, the tracking issue, the fix-claim and tick instructions>
 ```
@@ -291,7 +291,7 @@ rows, every PR merged the same day):
   up-front round ran. It now goes up when the train is built.
 - **The coordinator doesn't stay.** In the Owner's 2026-11 history a
   merge train that stayed open over its cars for 22.6 hours cost $135,
-  most of it its own context re-sent at every wake (plan-execution.md
+  most of it its own context re-sent at every wake (session-handover.md
   "Session lifetime and context"). With `create_session`, each car is now
   its own session that starts its successors when it merges, and the
   train session ends once the first cars are started; without it, the

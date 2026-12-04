@@ -303,7 +303,7 @@ that pays only its ~100k start:
    session (/model <parent alias>, /effort high) and answer there: cheaper
    after a long gap. Not both.`, with `sonnet` or `opus` from the mode
    line's `parent`, then the plan's Kickoff prompt on its own
-   (plan-execution.md "Printing a prompt in chat").
+   (session-handover.md "Printing a prompt in chat").
 3. End the turn. Don't start the fresh session yourself: it would pay its
    start now and again when the cache lapses before the answer.
 

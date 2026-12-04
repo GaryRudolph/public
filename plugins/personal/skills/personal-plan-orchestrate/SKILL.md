@@ -124,7 +124,7 @@ whose context is over about 150k tokens ends at every stop, with the plan's
 Kickoff prompt printed beside its question, and the Owner may answer in a
 fresh session that pays only the ~100k start (`loop.md` "Stops and the
 context threshold"). At completion it opens the draft PR and hands the
-PR's watch to a Sonnet session (`completion.md`). plan-execution.md
+PR's watch to a Sonnet session (`completion.md`). session-handover.md
 "Session lifetime and context" has the evidence.
 
 ## Phases
@@ -223,7 +223,7 @@ The scripts are harness-neutral Python 3:
 | `[fast]` | `<P>:plan-worker`, Haiku medium | `<P>:plan-reviewer`, Sonnet high |
 | Check-only fix-up, any wave tier | `<P>:plan-worker`, Haiku medium (the `[fast]` row) | `<P>:plan-reviewer`, Sonnet high |
 
-The reviewer column is the standard's review routing (plan-execution.md
+The reviewer column is the standard's review routing (plan-models.md
 "Model picker", the review bullet): Opus over `[exec]` and `[deep]` work,
 Opus xhigh over `[xdeep]` (a different model from its Fable author), Sonnet over a `[fast]` wave or a check-only
 fix-up (one whose only failure was `check_wave.py`: a reword, a missing

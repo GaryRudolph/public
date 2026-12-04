@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for token_tally.py. Usage: test_token_tally.py <scripts-dir> <plan-execution.md>"""
+"""Tests for token_tally.py. Usage: test_token_tally.py <scripts-dir> <plan-models.md>"""
 
 import json
 import subprocess

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for wave_end.py against throwaway repos with a bare origin.
-Usage: test_wave_end.py <scripts-dir> <plan-execution.md>"""
+Usage: test_wave_end.py <scripts-dir> <plan-models.md>"""
 
 import json
 import os

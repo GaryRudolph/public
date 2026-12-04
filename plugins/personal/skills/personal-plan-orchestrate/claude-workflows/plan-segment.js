@@ -24,7 +24,7 @@ export const meta = {
 // gate 1 stops. It never decides to continue: the parent records the result,
 // runs check_wave.py, commits the plan and handoff, and launches the next run.
 
-// Tier routing. Must match plan-execution.md's Claude Code picker row
+// Tier routing. Must match plan-models.md's Claude Code picker row
 // (orchestrate_check.py checks it). Every agent() call passes model and effort.
 const ROUTE = {
   fast: { model: 'haiku', effort: 'medium' },
@@ -75,7 +75,7 @@ const P = args && args.plugin
 const unattended = !!(S && S.mode && S.mode.value === 'unattended')
 const NEVER_APPROVED = ['gate-0', 'gate-mode']  // cleared only by fixing the plan or recording the kickoff answer
 // No effort step-ups: a stalled step moves up a tier, to the next model (stepUp, or the unattended retry below),
-// and no tier runs at max (plan-execution.md "Model picker").
+// and no tier runs at max (plan-models.md "Model picker").
 function worker(t = tier) { return { agentType: `${P}:plan-worker`, ...ROUTE[t] } }
 function reader(t = tier) { return { agentType: `${P}:plan-reviewer`, ...REVIEWER[t] } }
 function norm(x) { return String(x || '').replace(/\s+/g, ' ').trim() }
@@ -91,7 +91,7 @@ function stepsLabel(steps) {
   return steps.join(',')
 }
 function groupId(g) { return `${base(g.workdir)} ${stepsLabel(g.steps)}` }
-// A fix-up wave is N-fix, then N-fix2, N-fix3, wherever its number appears (plan-execution.md "Fix-up waves").
+// A fix-up wave is N-fix, then N-fix2, N-fix3, wherever its number appears (plan-waves.md "Fix-up waves").
 function unitTitle(t = tier) { return `Wave ${U.label || U.wave} of ${S.t} [${t}]` }
 function title(g, t = tier) { return `${unitTitle(t)} ${g.id}` }
 function list(xs, none) { return xs.length ? xs.map(x => `- ${x}`).join('\n') : `- ${none}` }
@@ -114,7 +114,7 @@ function carried(forReview) {
 }
 const OUTWARD = 'Never run a command that acts outside this working directory: a push, opening or merging a PR, creating or uploading a release, pushing a tag, deleting a remote branch, deploying, publishing a package, posting anywhere, or the repo\'s own publish, release or deploy scripts. When the spec names a dry-run form (`DRY_RUN=1 scripts/publish.sh`), run exactly that form and nothing wider. If a step needs an outward action, return `needs_info` naming it.'
 function artifactPath(g) { return `${g.workdir}/.scratch/orchestrate-${args.plan.name}-${U.label || U.wave}-${g.id.replace(/[^\w.-]+/g, '-')}.md` }
-// The plan's Shape section (plan-execution.md "Shape") and the commit its work began at, both from plan_state.py.
+// The plan's Shape section (plan-tagging.md "Shape") and the commit its work began at, both from plan_state.py.
 function planStart(g) { return S.plan_start || g.from }
 function shapeSection() { return S.shape ? `## Shape (from the plan)\n\n${S.shape}` : '' }
 
@@ -197,7 +197,7 @@ function validate() {
   if (e.length || !U) return e
   if (!ROUTE[U.tier]) e.push(`unknown tier ${U.tier}`)
   if (args.stepUp && !(CHAIN.indexOf(args.stepUp) > CHAIN.indexOf(U.tier))) e.push(`stepUp ${args.stepUp} is not above [${U.tier}]`)
-  if ('max' in args) e.push('max is not offered: no tier runs at max (plan-execution.md "Model picker")')
+  if ('max' in args) e.push('max is not offered: no tier runs at max (plan-models.md "Model picker")')
   const d = args.xdeepDrafts || 0
   if (d && (!PREMIUM[tier] || d < 2 || d > ANGLES.length)) e.push(`xdeepDrafts ${d}: only 2..${ANGLES.length}, and only on an [xdeep] dispatch`)
   const gate7 = (args.approved || []).some(a => a && a.gate === 'gate-7' && a.wave === U.wave)

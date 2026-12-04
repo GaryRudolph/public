@@ -43,7 +43,7 @@ COST = "\n**Cost (API-equiv, Claude Code models)**\n\n| wave | expected tokens |
 
 
 def kickoff_prompt(mode):
-    """The Kickoff prompt to paste into the next chat, carrying the confirmed mode (plan-execution.md "Kickoff template")."""
+    """The Kickoff prompt to paste into the next chat, carrying the confirmed mode (plan-markers.md "Kickoff template")."""
     return ["In example/repo, read specs/handoffs/plan-x.md. The plan is already tagged.",
             "On branch feature/x (task branch): subagents commit each finished step.",
             f"Run in {mode} mode.",

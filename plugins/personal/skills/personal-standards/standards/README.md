@@ -105,9 +105,9 @@ What to document, and who each doc is for.
 
 ### [Plan Execution](plan-execution.md)
 
-How multi-step plans run across models of different cost: tier tags, waves, STOP gates, progress tracking.
+How multi-step plans run across models of different cost: tier tags, waves, STOP gates, progress tracking. `plan-execution.md` holds the STOP gate and review gate rules and indexes the rest, split by reader so an agent reads only what its step needs: [tagging](plan-tagging.md), [models and prices](plan-models.md), [waves](plan-waves.md), [STOP and Kickoff templates](plan-markers.md), [progress](plan-progress.md), [tokens](plan-tokens.md), [cost](plan-cost.md), and [handing work to another session](session-handover.md).
 
-Each tier runs one model at one effort, and a step that stalls moves up a tier rather than up in effort ([Model picker](plan-execution.md#model-picker)). In Claude Code, measured on CursorBench 4.1 (as of 2026-12-03):
+Each tier runs one model at one effort, and a step that stalls moves up a tier rather than up in effort ([Model picker](plan-models.md#model-picker)). In Claude Code, measured on CursorBench 4.1 (as of 2026-12-03):
 
 | Tier | For | Model (effort) | Score | $/task | Over the tier below | Over Sonnet high |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@ Each tier runs one model at one effort, and a step that stalls moves up a tier r
 
 No Claude tier runs at `max`: it buys 1 to 3 points for about twice the cost.
 
-- When a step could be `[exec]` or `[deep]`, it is tagged `[exec]`: review catches a miss, and an unneeded `[deep]` tag costs 2.6 times as much on every such step ([Tiers](plan-execution.md#tiers)).
+- When a step could be `[exec]` or `[deep]`, it is tagged `[exec]`: review catches a miss, and an unneeded `[deep]` tag costs 2.6 times as much on every such step ([Tiers](plan-tagging.md#tiers)).
 - A STOP gate needs an explicit yes. A timeout, an empty reply or a background-task notification is never approval ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
 
 ### [Code Style](code-style.md)

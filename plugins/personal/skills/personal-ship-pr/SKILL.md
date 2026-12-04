@@ -58,7 +58,7 @@ ready for review: that's an exit.
 
 **The set digest.** When this session's prompt header carries a
 `Digest: <URL>` line, its row there is this session's to keep
-(plan-execution.md "Handing work to another session", "The set digest"):
+(session-handover.md "Handing work to another session", "The set digest"):
 `draft` and the PR's link when the draft opens, `ready` at step 5, and
 `merged` with this session's cost at "After the merge". Each is one
 `ArtifactData` `update` on `cars/c-<n>` (`n` from the header's `Queue:`
@@ -390,7 +390,7 @@ cancel the pending check-in (`delete_trigger`) when you do.
 ## After the merge
 
 When the PR merges, close the session out without waiting on the Owner
-(plan-execution.md "Session lifetime and context"), in this order:
+(session-handover.md "Session lifetime and context"), in this order:
 
 1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
    from the PR (`unsubscribe_pr_activity`). Set this session's digest row
