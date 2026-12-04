@@ -13,8 +13,10 @@ description: >-
 Runs the procedure in
 [`../personal-standards/standards/review.md`](../personal-standards/standards/review.md),
 which says what a good guide looks like: the tiers and their checklists,
-the description layout, the before and after, evidence, diagrams, the
-plan-time preview, review surfaces, and the draft. Read it first; this file doesn't repeat it.
+the description layout, the before and after, evidence, diagrams and the
+draft. Read it first; this file doesn't repeat it. For a visual change, a
+plan's preview or a repo's review surface, also read
+[`review-visuals.md`](../personal-standards/standards/review-visuals.md).
 [`reference.md`](reference.md) has the bucket table, the diagram recipe, the
 review time arithmetic, and the shapes of the plan section and the terminal
 summary.

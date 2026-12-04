@@ -11,7 +11,7 @@ description: >-
 # personal-ship-pr
 
 The loop around a PR, from draft to the Owner's merge. This file adds the
-order, the waits and the exits to [`review.md`](../personal-standards/standards/review.md)
+order, the waits and the exits to [`review-agent.md`](../personal-standards/standards/review-agent.md)
 "Agent reviews on a PR" (the triage) and [`git.md`](../personal-standards/standards/git.md)
 "Pull Requests" (the description, tagalongs); read those sections only.
 

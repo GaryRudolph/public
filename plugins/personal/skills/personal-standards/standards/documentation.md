@@ -187,7 +187,7 @@ Reserve plain "step" prose for procedural steps in user-facing docs (onboarding 
 
 Model-tier tagging, the model picker and price table, STOP markers, kickoff and progress conventions, STOP-gate semantics, and subagent delegation are in [plan-execution.md](plan-execution.md).
 
-A plan that changes a contract, a flow, a schema, or a repo's review surface carries a **Shape of the change** section: the areas it touches with their expected review tags, and a before/after preview when one is cheap (else `Preview skipped: <reason>; before/after at completion`). See [review.md](review.md) "Plan-time preview".
+A plan that changes a contract, a flow, a schema, or a repo's review surface carries a **Shape of the change** section: the areas it touches with their expected review tags, and a before/after preview when one is cheap (else `Preview skipped: <reason>; before/after at completion`). See [review-visuals.md](review-visuals.md) "Plan-time preview".
 
 ### Handoffs between milestones
 
