@@ -266,9 +266,12 @@ before them" says: a dialog where the answers are a fixed set.
 **Over it**, end the parent, so the Owner can answer in a fresh session
 that pays only its ~100k start:
 1. Ask in text, never a dialog, so the turn ends and nothing stays pending
-   here. Name the replies the dialog's options would have been (`Reply
+   here, with the short handoff summary. A fixed-choice stop (a gate, the
+   guard) names the replies the dialog's options would have been (`Reply
    "continue wave 3 [deep] m3 s1", "stop here", or "waive: <the
-   concern>"`), with the short handoff summary.
+   concern>"`); an open question (a worker's `needs_info`, missing access,
+   a re-plan) is asked as it stands, verbatim, for the Owner's own answer,
+   which the launch then carries as the group's `answer`.
 2. Under the question, one line, `Answer here, or paste this into a new
    session (/model opus, /effort high) and answer there: cheaper after a
    long gap. Not both.`, then the plan's Kickoff prompt on its own

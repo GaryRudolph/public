@@ -505,7 +505,7 @@ def a_waived_line_ends_the_streak_and_is_listed():
     for mode in (GATED, UNATTENDED):
         s = state(plan(marked(5), log=CHECK1 + again(1) + waive, mode=mode))
         assert s["next"]["kind"] == "wave" and s["next"]["wave"] == 3 and s["concerns"] == [], s["next"]
-        assert s["waivers"] == [{"wave": 2, "group": "repo-b m1 s4", "words": "waive it - the newline doesn't matter"}]
+        assert s["waivers"] == [{"wave": 2, "group": "repo-b m1 s4", "words": "waive it - the newline doesn't matter", "at": 2}], s["waivers"]
     assert state(plan(marked(5), log=C1))["waivers"] == []
 
 

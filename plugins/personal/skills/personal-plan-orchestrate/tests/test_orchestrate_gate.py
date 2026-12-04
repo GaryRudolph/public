@@ -917,6 +917,10 @@ def a_resume_at_gate_1_takes_a_waiver_only_from_a_human_message_here():
     st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=again, status="0/1 groups done | updated 2026-10-08", when=NOW + 700)
     assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 650), runner=True)
     assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("ship it as is"), at=NOW + 650), runner=True) is None
+    # Moving the approved waiver below a later CONCERNS line, same words, is a new waiver too.
+    moved = concerns + concerns + "review wave-1 (repo m1 s1) 1111111..2222222: WAIVED - ship it as is - 2026-10-07\n"
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=moved, status="0/1 groups done | updated 2026-10-09", when=NOW + 760)
+    assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 750), runner=True)
     write_plan()
 
 

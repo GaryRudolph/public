@@ -38,7 +38,8 @@ Every fixed-choice question is an `AskUserQuestion` call; open questions
 turn, so save first ("Questions, and saving before them" in `loop.md`).
 A parent over the context threshold asks a stop's question in text instead,
 with the Kickoff prompt under it (`loop.md` "Stops and the context
-threshold"): the options below become the replies the text names.
+threshold"): a fixed-choice question's options below become the replies
+the text names, and an open question is asked as it stands.
 - **The kickoff question:** the text block first (it keeps its `Reply`
   line, the fallback if the Owner declines the dialog and types), then one call
   with two questions:
