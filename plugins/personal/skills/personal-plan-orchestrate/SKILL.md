@@ -174,9 +174,14 @@ The scripts are harness-neutral Python 3:
 - `plan_state.py <plan>`: the next dispatch unit and every gate in front of
   it, split into `stops` and `checkpoints` by the recorded mode, plus the
   mode record, the cost guard and `errors` (gate 0). It reads only the plan.
+  `plan_state.py next <plan>` adds `action`: what comes next, the snapshot
+  command and the launch arguments built from facts, and the question's
+  options at a stop.
 - `check_wave.py snapshot <dir>...` before a launch and `check_wave.py check`
   after it: commit shape, step coverage, scope.
 - `token_tally.py` (Claude Code): token lines from the session's transcripts.
+- `wave_end.py`: after a unit returns, runs the check and the tally and does
+  the bookkeeping in one call (`loop.md` "When a unit completes").
 
 ## Tiers and models
 

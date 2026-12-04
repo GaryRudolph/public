@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Tests for plan_state.py. Usage: test_plan_state.py <scripts-dir>"""
 
+import json
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
-from plan_state import kickoff_prompt, state  # noqa: E402
+from plan_state import kickoff_prompt, md_section, next_action, state, step_spec  # noqa: E402
 
 KICK = """```
 --- KICKOFF: begin orchestration at [deep] ---
@@ -668,6 +672,175 @@ def wave_markers_follow_the_standards_fix_up_grammar():
         body = marked(5).replace("## m2 - Logic", f"{line}\n#### m1.s6 - [exec] Fix\n\n## m2 - Logic") if label != "2" else marked(0)
         ok = not any("not a wave marker" in e for e in state(plan(body))["errors"])
         assert ok == bool(standard.match(line)), (label, ok)
+
+
+def plan_file(body, handoff=None, **kw):
+    """A plan in a temporary folder that is no git repo, so its working directory is the folder itself."""
+    d = Path(tempfile.mkdtemp()).resolve() / "specs" / "handoffs"  # resolved: macOS temp dirs sit behind a /var symlink
+    d.mkdir(parents=True)
+    (d / "plan-x-owl.md").write_text(plan(body, **kw))
+    if handoff is not None:
+        (d / "handoff-x-owl.md").write_text(handoff)
+    return d / "plan-x-owl.md"
+
+
+@test
+def next_says_complete_when_every_step_is_done():
+    out = next_action(plan_file(marked(8)))
+    assert out["action"]["do"] == "complete" and "launch" not in out["action"] and out["state"]["next"] is None
+
+
+@test
+def next_says_fix_plan_on_a_plan_error():
+    out = next_action(plan_file(marked(0).replace("#### m1.s1 - [fast] One", "#### Phase 1: [fast] One")))
+    assert out["action"]["do"] == "fix_plan" and "Phase 1" in out["action"]["reason"] and "launch" not in out["action"]
+
+
+@test
+def next_asks_at_the_stops_and_still_holds_the_launch_for_an_answer():
+    a = next_action(plan_file(marked(5)))["action"]
+    assert a["do"] == "ask" and a["ask"]["status"] == "BLOCKED at gate 4"
+    assert a["ask"]["options"][:2] == ["Continue wave 3 [deep] m2 s1", "Stop here"], a["ask"]["options"]
+    assert [g["gate"] for g in a["ask"]["gates"]] == ["gate-4", "gate-2"] and all(g["fires"] for g in a["ask"]["gates"])
+    assert a["launch"]["approved_if_answered"] == [{"gate": "gate-4", "wave": 3}, {"gate": "gate-2", "wave": 3}]
+
+
+@test
+def next_never_offers_gate_0_or_gate_mode_for_approval():
+    pending = "  mode: pending | proposed gated (harness=claude-code runner=none)"
+    a = next_action(plan_file(marked(5), mode=pending))["action"]
+    assert "gate-mode" in a["reason"] and all(x["gate"] not in ("gate-mode", "gate-0") for x in a["launch"]["approved_if_answered"])
+
+
+@test
+def next_gives_the_snapshot_command_the_spec_and_the_group():
+    f = plan_file(marked(0))
+    a = next_action(f, canary_done=True)["action"]
+    scratch = f.parent / ".scratch"
+    assert a["do"] == "launch" and a["unit"]["name"] == "m1 s1-s3" and a["unit"]["label"] == "1"
+    assert a["snapshot"]["path"] == str(scratch / "orchestrate-plan-x-owl-1-snapshot.json") and "baseline" not in a["snapshot"]
+    assert a["snapshot"]["command"].startswith(f"mkdir -p {scratch} && python3 ") and a["snapshot"]["command"].endswith(f"> {a['snapshot']['path']}")
+    args = a["launch"]["args"]
+    assert args["plugin"] == "personal", args["plugin"]
+    assert args["canaryDone"] is True and args["approved"] == [] and "approval" not in args and "state" not in args
+    assert "trailers" not in args
+    g = args["groups"][0]
+    assert g["id"] == "handoffs m1 s1-s3" and g["steps"] == ["m1.s1", "m1.s2", "m1.s3"] and g["acceptance"] == "" and g["standards"] == []
+    assert g["spec"].count("#### m1.s") == 3 and g["spec"].startswith("#### m1.s1 - [fast] One")
+    assert list(a["launch"]["step_specs"]) == ["m1.s1", "m1.s2", "m1.s3"]
+    assert "plan_state.py" not in a["after"]["command"] and " --plan " + str(f) in a["after"]["command"] and "--trailer" not in a["after"]["command"]
+
+
+@test
+def next_keeps_a_plain_folders_snapshots_in_the_folders_own_scratch():
+    f = plan_file(marked(0))
+    dst = f.parents[2] / ".scratch"
+    dst.mkdir()
+    (dst / f.name).write_text(f.read_text())
+    a = next_action(dst / f.name)["action"]
+    assert a["snapshot"]["path"] == str(dst / "orchestrate-plan-x-owl-1-snapshot.json"), a["snapshot"]["path"]
+
+
+@test
+def next_state_is_todays_output_verbatim():
+    f = plan_file(marked(2))
+    assert next_action(f)["state"] == state(f.read_text())
+    plain = subprocess.run([sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), str(f)], capture_output=True, text=True)
+    assert json.loads(plain.stdout) == state(f.read_text()) and "action" not in json.loads(plain.stdout)
+
+
+@test
+def next_reads_the_handoffs_two_carry_forward_sections_and_skips_a_placeholder():
+    h = "# Handoff\n\n## Decisions so far\n\n- use the ledger API\n\n## Environment notes\n\n- none yet\n"
+    args = next_action(plan_file(marked(0), handoff=h))["action"]["launch"]["args"]
+    assert args["decisions"] == "- use the ledger API" and "environment" not in args
+
+
+@test
+def next_fixup_gets_the_waves_snapshot_as_baseline_and_the_groups_own_from():
+    log = "review wave-1 (repo-a m1 s1-s3) aaa1111..bbb2222: CONCERNS - s2 skips the note - 2026-10-06\n"
+    a = next_action(plan_file(marked(3), log=log))["action"]
+    assert a["do"] == "launch" and a["unit"]["kind"] == "fixup" and a["unit"]["label"] == "1-fix"
+    assert a["snapshot"]["path"].endswith("orchestrate-plan-x-owl-1-fix-snapshot.json")
+    assert a["snapshot"]["baseline"]["path"].endswith("orchestrate-plan-x-owl-1-snapshot.json") and a["snapshot"]["baseline"]["exists"] is False
+    g = a["launch"]["args"]["groups"][0]
+    assert g["id"] == "repo-a m1 s1-s3" and g["from"] == "aaa1111" and g["steps"] == ["m1.s1", "m1.s2", "m1.s3"]
+
+
+
+@test
+def next_quotes_every_path_and_picks_the_harness_form():
+    import os
+    import re
+    import shlex
+    d = Path(tempfile.mkdtemp()).resolve() / "my dir" / "specs" / "handoffs"
+    d.mkdir(parents=True)
+    f = d / "plan-x-owl.md"
+    f.write_text(plan(marked(0)))
+    old = os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+    try:
+        a = next_action(f)["action"]
+        parts = shlex.split(a["after"]["command"].replace("<", "_").replace(">", "_"))
+        assert parts[parts.index("--plan") + 1] == str(f) and parts[parts.index("--snapshot") + 1].endswith("snapshot.json")
+        assert "--group" in parts and "--token-line" in parts and "--run" not in parts and "--session-dir" not in parts
+        assert a["after"]["placeholders"] == ["the group JSON", "the review verdicts", "the token lines"]
+        sess = Path(tempfile.mkdtemp()).resolve() / "cfg"
+        os.environ.update(CLAUDE_CODE_SESSION_ID="sid-1", CLAUDE_CONFIG_DIR=str(sess))
+        assert "--run" not in next_action(f)["action"]["after"]["command"]  # no such session directory: no Claude form
+        (sess / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()) / "sid-1").mkdir(parents=True)
+        parts = shlex.split(next_action(f)["action"]["after"]["command"].replace("<", "_").replace(">", "_"))
+        assert parts[parts.index("--run") + 1].endswith("/workflows/_runId_.json") and "--group" not in parts
+        assert parts[parts.index("--session-dir") + 1].endswith("sid-1")
+    finally:
+        os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+        if old:
+            os.environ["CLAUDE_CODE_SESSION_ID"] = old
+
+
+@test
+def next_snapshots_the_plans_repo_beside_the_workers_when_they_differ():
+    f = plan_file(marked(0))
+    subprocess.run(["git", "init", "-q", str(f.parents[2])], check=True)
+    worker = Path(tempfile.mkdtemp()).resolve()
+    a = next_action(f, workdirs=[str(worker)])["action"]
+    assert str(worker) in a["snapshot"]["command"] and str(f.parents[2]) in a["snapshot"]["command"]
+    assert [w["path"] for w in a["launch"]["workdirs"]] == [str(worker)]
+    assert str(f.parents[2]) in next_action(f)["action"]["snapshot"]["command"]
+
+@test
+def next_cli_takes_workdirs_and_the_canary_flag():
+    f = plan_file(marked(0))
+    wd = f.parent
+    r = subprocess.run([sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), "next", str(f), "--workdir", str(wd), "--canary-done",
+                        ], capture_output=True, text=True)
+    args = json.loads(r.stdout)["action"]["launch"]["args"]
+    assert r.returncode == 0 and args["canaryDone"] is True and args["groups"][0]["workdir"] == str(wd.resolve())
+    bad = subprocess.run([sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), "next", str(f), "--bogus"], capture_output=True, text=True)
+    assert bad.returncode != 0
+
+
+@test
+def next_does_not_assemble_groups_across_several_workdirs():
+    f = plan_file(marked(0))
+    a = next_action(f, workdirs=[str(f.parent), str(f.parent.parent)])["action"]
+    assert "groups" not in a["launch"]["args"] and a["launch"]["step_specs"] and len(a["launch"]["workdirs"]) == 2
+    assert any("split step_specs" in x for x in a["launch"]["parent_adds"])
+
+
+@test
+def step_spec_stops_at_the_next_heading_or_wave_marker_and_ignores_hashes_in_fences():
+    text = "## m1\n#### s1 - [exec] A\nbody\n```\n# not a heading\n#### nor this\n```\nmore\n\n#### s2 - [exec] B\n\n--- WAVE 2 [exec] ---\n#### s3 - [exec] C\n"
+    lines = text.splitlines()
+    assert step_spec(lines, 2) == "#### s1 - [exec] A\nbody\n```\n# not a heading\n#### nor this\n```\nmore"
+    assert step_spec(lines, 10) == "#### s2 - [exec] B"
+
+
+@test
+def md_section_returns_a_sections_body_and_nothing_for_a_placeholder():
+    t = "# T\n\n## Decisions so far\n\n- a\n- b\n\n## Other\n\nx\n"
+    assert md_section(t, "decisions so far") == "- a\n- b" and md_section(t, "missing") == ""
+    assert md_section("## Environment notes\n\n- none yet\n", "environment notes") == ""
 
 
 failed = 0

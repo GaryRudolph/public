@@ -11,6 +11,7 @@ suite test_plan_state.py python3 -I "$kit/tests/test_plan_state.py" "$kit/script
 suite test_check_wave.py python3 -I "$kit/tests/test_check_wave.py" "$kit/scripts"
 suite test_orchestrate_gate.py python3 -I "$kit/tests/test_orchestrate_gate.py" "$kit/scripts"
 suite test_token_tally.py python3 -I "$kit/tests/test_token_tally.py" "$kit/scripts" "$root/skills/$org-standards/standards/plan-execution.md"
+suite test_wave_end.py python3 -I "$kit/tests/test_wave_end.py" "$kit/scripts" "$root/skills/$org-standards/standards/plan-execution.md"
 if command -v node >/dev/null; then suite plan-segment-test.mjs node "$kit/tests/plan-segment-test.mjs" "$kit/claude-workflows/plan-segment.js"
 else echo "SKIP plan-segment-test.mjs: node not installed"; fi
 if [ "${#failed[@]}" -gt 0 ]; then

@@ -53,10 +53,18 @@ the one the mode was proposed for. An unattended record whose signal doesn't
 parse is gate 0.
 
 Usage: plan_state.py <plan.md>     prints one JSON object
+       plan_state.py next <plan.md> [--workdir D]... [--canary-done]
+           prints {"state": <the object above, verbatim>, "action": {...}}: what the
+           parent does next and the exact commands and launch arguments for it, all
+           derived from the plan, the handoff and git. It states facts and the
+           documented gate table; whether a message answers a stop stays the parent's.
 """
 
 import json
+import os
 import re
+import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -381,10 +389,203 @@ def state(text):
     return out
 
 
+# One line per gate plan_state can report, from SKILL.md's "Gates" table: a question to the Owner quotes it.
+GATE_FIRES = {
+    "gate-mode": "no confirmed kickoff answer",
+    "gate-0": "a plan or launch error",
+    "gate-1": "a failed, repeated or disclosed concern, or a scope breach",
+    "gate-2": "a [deep] or [xdeep] unit right after an [exec] unit",
+    "gate-3": "a [deep] or [xdeep] unit right after a [fast] unit",
+    "gate-4": "a unit in another milestone",
+    "gate-7": "an [xdeep] unit's first launch, or a fix-up of one",
+    "gate-guard": "projected spend passes the cost guard",
+}
+NO_ENTRY_RE = re.compile(r"[-*\s(]*(none( yet)?|n/a)[).\s]*", re.I)  # a handoff section holding only a placeholder
+
+
+def unit_name(milestone, ids):
+    """'m1 s4-s5': a unit's steps without their milestone prefix, the form Status and group ids use."""
+    short = [i[len(milestone) + 1:] if milestone and i.startswith(milestone + ".") else i for i in ids]
+    body = short[0] if len(short) == 1 else f"{short[0]}-{short[-1]}" if short else ""
+    return f"{milestone} {body}".strip() if milestone else body
+
+
+def wave_progress(steps):
+    """(waves done, waves total): a wave is done once every step under its marker is."""
+    waves = {}
+    for s in steps:
+        waves[s["wave"]] = waves.get(s["wave"], True) and s["done"]
+    return sum(waves.values()), len(waves)
+
+
+def unit_summary(st, steps):
+    """The next unit as Status and group ids name it, or None when the plan is complete."""
+    nxt = st["next"]
+    if not nxt:
+        return None
+    u = next((x for x in units_of(steps) if x["label"] == str(nxt["wave"]) and x["milestone"] == nxt["milestone"]), None)
+    ids = nxt["steps"] if nxt["kind"] == "wave" or not u else [s["id"] for s in u["steps"]]
+    name = unit_name(nxt["milestone"], ids)
+    return {"label": nxt["label"], "tier": nxt["tier"], "kind": nxt["kind"], "wave": nxt["wave"], "steps": nxt["steps"],
+            "ids": ids, "milestone": nxt["milestone"], "name": f"{nxt['label']} {name}" if nxt["kind"] == "fixup" else name}
+
+
+def step_spec(lines, line_no):
+    """A step's heading and body verbatim: through the line before the next heading of its level or higher, or the next wave marker."""
+    level = len(re.match(r"#+", lines[line_no - 1]).group(0))
+    out, fence = [lines[line_no - 1]], False
+    for line in lines[line_no:]:
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        elif not fence:
+            m = re.match(r"(#+)\s", line)
+            if (m and len(m.group(1)) <= level) or line.startswith("--- WAVE"):
+                break
+        out.append(line)
+    return "\n".join(out).rstrip()
+
+
+def md_section(text, title):
+    """The body of a '## <title>' section (lowercase title), stripped; empty when absent or only a placeholder."""
+    out, on, fence = [], False, False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        if not fence and line.startswith("## "):
+            on = line[3:].strip().lower() == title
+            continue
+        if on:
+            out.append(line)
+    body = "\n".join(out).strip()
+    return "" if NO_ENTRY_RE.fullmatch(body) else body
+
+
+def handoff_path(plan):
+    return plan.with_name("handoff-" + plan.name[len("plan-"):]) if plan.name.startswith("plan-") else None
+
+
+def git_out(d, *a):
+    r = subprocess.run(["git", "-C", str(d), *a], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def plan_repo(plan, workdirs):
+    """The git repo that holds the plan, or None when it is in none (decision 11): not in a work tree, or ignored by one
+    that holds no working directory, as a plain folder of sibling repos nested in another repo keeps its plan in .scratch/."""
+    top = git_out(plan.parent, "rev-parse", "--show-toplevel")
+    if not top:
+        return None
+    ignored = subprocess.run(["git", "-C", str(plan.parent), "check-ignore", "-q", str(plan)], capture_output=True).returncode == 0
+    return top if not ignored or top in {git_out(d, "rev-parse", "--show-toplevel") for d in workdirs} else None
+
+
+def session_dir():
+    """Claude Code's per-session transcript directory, when the session id is in the environment."""
+    sid = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    if not sid:
+        return None
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    found = config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(Path.cwd())) / sid
+    return str(found) if found.is_dir() else None  # the slug follows the working directory, which may not be the session's
+
+
+def next_action(plan_path, workdirs=None, canary_done=False):
+    """{"state", "action"}: the next action and the exact commands and launch arguments for it (module docstring)."""
+    plan = Path(plan_path).resolve()
+    text = plan.read_text()
+    st = state(text)
+    steps = parse(text)[4]
+    nxt, stops, k = st["next"], st["stops"], Path(__file__).resolve().parent
+    # In no git repo (decision 11) the plan sits in its folder's own .scratch/, which is where its snapshots go too.
+    repo = plan_repo(plan, [str(Path(d).resolve()) for d in workdirs or []])
+    top = repo or str(plan.parent.parent if plan.parent.name == ".scratch" else plan.parent)
+    dirs = [str(Path(d).resolve()) for d in (workdirs or [top])]
+    do = "fix_plan" if st["errors"] else "complete" if not nxt else "ask" if stops else "launch"
+    reason = {"fix_plan": "; ".join(st["errors"][:3]), "complete": "no unfinished steps",
+              "ask": "stops: " + ", ".join(stops), "launch": "no stops" + (", checkpoints: " + ", ".join(st["checkpoints"]) if st["checkpoints"] else "")}[do]
+    act = {"do": do, "reason": reason}
+    unit = unit_summary(st, steps)
+    if unit:
+        act["unit"] = {x: unit[x] for x in ("label", "tier", "kind", "steps", "milestone", "name")}
+    if do not in ("ask", "launch"):
+        return {"state": st, "action": act}
+
+    phrase = f"wave {unit['label']} [{unit['tier']}] {unit['name']}" if unit["kind"] == "wave" else f"wave {unit['name']} [{unit['tier']}]"
+    if do == "ask":
+        options = [f"Continue {phrase}", "Stop here"] + [f"Waive: {c['note']}" for c in st["concerns"] if c["wave"] == unit["wave"]]
+        act["ask"] = {"status": "BLOCKED at gate " + stops[0].removeprefix("gate-"), "options": options,
+                      "gates": [{"gate": g, "fires": GATE_FIRES.get(g)} for g in stops]}
+
+    name, scratch = plan.stem, Path(top) / ".scratch"
+    snap = scratch / f"orchestrate-{name}-{unit['label']}-snapshot.json"
+    watched = dirs + ([top] if top not in dirs and repo else [])  # an edit in the plan's repo is a scope breach only if it was snapshotted
+    command = (f"mkdir -p {shlex.quote(str(scratch))} && python3 {shlex.quote(str(k / 'check_wave.py'))} snapshot "
+               f"{' '.join(map(shlex.quote, watched))} > {shlex.quote(str(snap))}")
+    act["snapshot"] = {"path": str(snap), "command": command}
+    base = None
+    if unit["kind"] == "fixup":  # a fix-up's check re-checks what the wave it fixes left behind
+        base = scratch / f"orchestrate-{name}-{unit['wave']}-snapshot.json"
+        act["snapshot"]["baseline"] = {"path": str(base), "exists": base.exists()}
+
+    lines = text.splitlines()
+    specs = {s["id"]: step_spec(lines, s["line"]) for s in steps if s["id"] in unit["ids"]}
+    heads = [{"path": d, "branch": git_out(d, "symbolic-ref", "--quiet", "--short", "HEAD"),
+              "from": git_out(d, "rev-parse", "--short", "HEAD")} for d in dirs]
+    args = {"plugin": k.parent.name.removesuffix("-plan-orchestrate"), "plan": {"name": name, "path": str(plan)},
+            "canaryDone": canary_done, "approved": []}
+    h = handoff_path(plan)
+    htext = h.read_text() if h and h.exists() else ""
+    for key, title in (("decisions", "decisions so far"), ("environment", "environment notes")):
+        if md_section(htext, title):
+            args[key] = md_section(htext, title)
+    gid = None
+    if len(dirs) == 1 and (unit["kind"] == "wave" or len(nxt["groups"]) == 1):  # one directory, one group: nothing to split
+        c = next((c for c in st["concerns"] if c["wave"] == nxt["wave"] and c["group"] in nxt["groups"]), None)
+        gid = f"{Path(dirs[0]).name} {unit['name']}" if unit["kind"] == "wave" else c["group"]
+        args["groups"] = [{"id": gid, "workdir": dirs[0], "branch": heads[0]["branch"], "steps": unit["ids"],
+                           "spec": "\n\n".join(specs[i] for i in unit["ids"] if i in specs), "acceptance": "", "standards": [],
+                           "from": heads[0]["from"] if unit["kind"] == "wave" else c["from"]}]
+    act["launch"] = {"tool": "Workflow", "name": f"{args['plugin']}:plan-segment", "args": args, "workdirs": heads, "step_specs": specs,
+                     "approved_if_answered": [{"gate": g, "wave": unit["wave"]} for g in stops if g not in ("gate-0", "gate-mode")],
+                     "parent_adds": ["args.state: the top-level state, verbatim",
+                                     "args.approval: the Owner's message verbatim, only in the turn their answer starts",
+                                     "groups[].acceptance and standards" + ("" if "groups" in args else ", and the groups themselves: split step_specs by working directory")]}
+    sd = session_dir()
+    q = shlex.quote
+    row = "orchestrator-wave-%s %s" % (unit["wave"], gid or "<group id>")
+    cmd = [f"python3 {q(str(k / 'wave_end.py'))} --plan {q(str(plan))} --snapshot {q(str(snap))}" + (f" --baseline {q(str(base))}" if base else "")]
+    if sd:  # Claude Code: the workflow run's record lists the groups, and the transcripts feed the tally
+        cmd += [f"--run {q(sd + '/workflows/')}<runId>.json", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
+                f"--session-dir {q(sd)} --parent-window <prevRunId|start>:<runId> --parent-row {q(row)}"]
+    else:  # no run record or transcripts (Cursor, or Claude Code with no session id): the groups and token lines are passed by hand
+        cmd += ["--group '<JSON per group: {\"id\",\"workdir\",\"steps\",\"from\"}>'", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
+                "--token-line '<one per token line the subagents and the parent wrote>'"]
+    act["after"] = {"command": " ".join(cmd), "placeholders": ["<runId>", "<prevRunId|start>", "the review verdicts"] if sd
+                    else ["the group JSON", "the review verdicts", "the token lines"]}
+    return {"state": st, "action": act}
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__.strip().splitlines()[-1])
-    print(json.dumps(state(Path(sys.argv[1]).read_text()), separators=(",", ":")))
+    argv = sys.argv[1:]
+    if argv[:1] == ["next"]:
+        plan, workdirs, canary, i = None, [], False, 1
+        while i < len(argv):
+            if argv[i] == "--workdir" and i + 1 < len(argv):
+                workdirs.append(argv[i + 1])
+                i += 2
+            elif argv[i] == "--canary-done":
+                canary, i = True, i + 1
+            elif plan is None and not argv[i].startswith("--"):
+                plan, i = argv[i], i + 1
+            else:
+                sys.exit(f"unknown or incomplete argument {argv[i]}")
+        if plan is None:
+            sys.exit("next needs a plan path")
+        print(json.dumps(next_action(plan, workdirs, canary), separators=(",", ":")))
+        return
+    if len(argv) != 1:
+        sys.exit("Usage: plan_state.py <plan.md> | plan_state.py next <plan.md> [--workdir D]... [--canary-done]")
+    print(json.dumps(state(Path(argv[0]).read_text()), separators=(",", ":")))
 
 
 if __name__ == "__main__":
