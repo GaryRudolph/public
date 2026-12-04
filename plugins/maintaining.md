@@ -99,7 +99,7 @@ to every session's context, so enable it only on this Mac.
 
 These come from the Claude plugin loader and claude.ai. Breaking one fails
 quietly on some surfaces, so CI runs `make -C agents validate test` on every PR
-that touches `plugins/` or `agents/`.
+except one that touches only content (the skip-list in `ci.yml`'s `changes` job).
 
 - **Nothing outside the plugin folder.** Installed plugins are copied into a
   cache without anything above their root, and symlinks that point outside

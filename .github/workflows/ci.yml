@@ -14,14 +14,14 @@
 # icon). They are known, and `claude plugin validate` exits 0 on them, so the
 # job passes with them.
 #
-# A PR that touches none of the suite's inputs (resume/, user-manual/,
-# howtos/, setup/ and the rest) skips the matrix: the `changes` job decides,
-# and `ci` is the one required check, passing when `test` passed or was
-# skipped. A workflow-level `paths:` filter would leave a required check
-# that never reports, and a matrix skipped by `if:` reports under the
-# unexpanded name `test (${{ matrix.os }})`, hence the aggregator. Pushes to
-# main and merge groups always run the suite. Docs (docs.yml) still checks
-# links on every PR.
+# A PR whose every file is content the suite never reads (resume/,
+# user-manual/, howtos/, setup/, the root README.md) skips the matrix: the
+# `changes` job decides, and `ci` is the one required check, passing when
+# `test` passed or was skipped. A workflow-level `paths:` filter would leave
+# a required check that never reports, and a matrix skipped by `if:` reports
+# under the unexpanded name `test (${{ matrix.os }})`, hence the aggregator.
+# Pushes to main and merge groups always run the suite. Docs (docs.yml) still
+# checks links on every PR.
 name: CI
 
 # merge_group: no merge queue is on, but a required check that never reports
@@ -40,10 +40,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The suite's inputs: plugins/, agents/, the root triage.yaml (test-doctor.sh)
-  # and this file. The root `standards` symlink points into plugins/, so only
-  # a change to the link itself shows under its own name. A test that starts
-  # reading another path adds it to the pattern below.
+  # A skip-list, not a list of the suite's inputs, so a new input runs the
+  # suite by default: the inputs reach past plugins/ and agents/ to the root
+  # marketplace manifests, triage.yaml, .github/ and specs/. Add a path here
+  # only once nothing under agents/ or plugins/ reads it. --no-renames lists
+  # a moved file's old path too.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -65,13 +66,13 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
           printf '%s\n' "$changed"
-          if printf '%s\n' "$changed" | grep -qE '^(plugins/|agents/|standards$|triage\.yaml$|\.github/workflows/ci\.yml$)'; then
+          if printf '%s\n' "$changed" | grep -qvE '^(resume/|user-manual/|howtos/|setup/|README\.md$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No suite inputs changed; skipping the test matrix."
+            echo "::notice::Only content paths changed; skipping the test matrix."
           fi
 
   test:
