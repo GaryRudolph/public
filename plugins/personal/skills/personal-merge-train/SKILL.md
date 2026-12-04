@@ -3,9 +3,9 @@ name: personal-merge-train
 description: >-
   Runs a set of fixes unattended as a merge train: decides each item by
   the standards, groups them into stacked PRs, drives each to merge-ready,
-  and keeps a digest page of order and decisions. Use for "merge train",
-  "fix them unattended", "make everything merge ready", "chain the
-  branches", "keep a digest".
+  and keeps a digest of order and decisions. Use for "merge train", "fix
+  them unattended", "decide for me and keep a digest", "make everything
+  merge ready", "chain the branches".
 ---
 
 # 🚂 personal-merge-train

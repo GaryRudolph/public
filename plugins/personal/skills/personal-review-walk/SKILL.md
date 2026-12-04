@@ -1,12 +1,12 @@
 ---
 name: personal-review-walk
 description: >-
-  Walks the Owner through a review's outcomes one item per turn in chat,
-  recording each answer in a committed walk file; never fixes. Sources: a
-  codebase review's tracking issue, PR review comments, /code-review
-  output, a plan's open questions. Use for "walk me through the findings",
-  "go through the decisions", "go through issue #N", "one by one", "triage
-  the review", "continue the walk".
+  Walks the Owner through a review's outcomes one item per turn, recording
+  each answer in a committed walk file; never fixes. Sources: a codebase
+  review's issue, PR review comments, /code-review output, a plan's open
+  questions. Use for "walk me through the findings", "go through the
+  decisions", "go through issue #N", "one by one", "triage the review",
+  "continue the walk", "where were we".
 ---
 
 # personal-review-walk
