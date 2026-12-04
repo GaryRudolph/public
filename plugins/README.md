@@ -14,7 +14,7 @@ files.
 
 | I say | The agent |
 | --- | --- |
-| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, tiers each of Copilot's comments before working it in rounds, and stops at merge-ready with a tally. I merge. "ship it fast" skips the reviews and stops once CI is green. |
+| "ship it" | Opens a draft PR whose description is a review guide, runs code review at the depth the risk calls for, fixes CI, tiers each comment from any review the repo's rulesets request (Copilot's, say) before working it in rounds, and stops at merge-ready with a tally. I merge. "ship it fast" skips the reviews and stops once CI is green. |
 | "start a new project" | Looks up the latest stable version of every dependency from its registry (its training data is months stale), records them, and lays the repo out to the standards. |
 | "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
 | "what's next?" | Checks the live state first (what merged, what another session already did), then answers with a numbered list: who acts, what can run in parallel, and every prompt ready to paste. |
@@ -61,7 +61,7 @@ from what you say; you rarely name one.
 
 | Skill | What it does |
 | --- | --- |
-| [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, Copilot rounds. Never merges |
+| [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, rounds on requested reviews. Never merges |
 | [personal-merge-train](personal/README.md#personal-merge-train) | Fix a set of findings unattended as PRs off `main` in merge order, stacked only where one needs another's code, with a digest to merge from |
 | [personal-review-guide](personal/README.md#personal-review-guide) | A PR description a reviewer can read on a phone in two minutes |
 | [personal-release](personal/README.md#personal-release) | Cut a SemVer release or hotfix and tag it |

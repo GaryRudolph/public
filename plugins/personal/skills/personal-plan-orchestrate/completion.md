@@ -43,7 +43,7 @@ When `plan_state.py` has no `next` and the last review passed:
    "Handing work to another session") and says to subscribe to the PR,
    then run `personal-ship-pr` on it from step 2: `/code-review` at the
    PR's tier, CI, removing the plan and the handoff (or promoting what's
-   durable to `specs/`) before marking it ready, Copilot's rounds, and
+   durable to `specs/`) before marking it ready, rounds on any requested review, and
    merge-ready for the Owner. Carry any `Then start:` block over verbatim,
    and the header's `Digest:` line with `Digest row: c-<n>` in the body,
    never its `Queue:` line (`personal-ship-pr` "Waiting" says why).

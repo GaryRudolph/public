@@ -353,7 +353,7 @@ side by side.
    train line (reference.md "PR body"), then run
    `personal-ship-pr`. Pass `/code-review` the PR number, never a branch:
    a branch review reads this session's checkout. Fixes from `/code-review`
-   and Copilot go back to a worker at the car's tier in the car's clone;
+   and requested reviews go back to a worker at the car's tier in the car's clone;
    this session triages, and doesn't edit car code itself. Where the
    Owner kept a repo's confirmation at a gated step (pushing the branch,
    opening a PR on a non-default base, a `gh` write), take it before that
@@ -459,7 +459,7 @@ means that car), if any:
    now from the fetched default branch and run it through section 4
    like any car; it stays `pending` until then.
 3. **Gate.** Run the local gate, wait for CI. The restack counts as a base
-   merge for `personal-ship-pr`: no new `/code-review`, no Copilot round.
+   merge for `personal-ship-pr`: no new `/code-review`, no review round.
 4. **Report.** Set car k `merged` and car k+1 `ready` (or why not: a car
    cut only now is `pending` until section 4 ships it) in the
    digest's rows, tick the tracking issue (or, where section 1

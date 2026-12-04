@@ -12,7 +12,7 @@ and ship. What that changes:
 - **"Ship it" ends at merge-ready, not at "PR opened".** The agent opens a
   draft PR whose description tells a reviewer what to study and what to skim,
   runs code review at the depth the change's risk calls for, fixes CI, works
-  through Copilot's comments, and stops with a tally. I merge.
+  through any review the repo's rulesets request, and stops with a tally. I merge.
 - **APIs come out right on the first draft.** Writes send `If-Match` and a
   stale one gets `412`, a write that changes nothing makes no new revision,
   and IDs are random UUIDv4, never time-ordered. Nobody has to remember to

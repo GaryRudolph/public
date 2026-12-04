@@ -174,7 +174,7 @@ doesn't render `meta/facts` or `log/*`.
     "branch": "fix/<slug>", "base": "main", "stack": "<A, B, ...; omit for a car off the default branch>", "state": "ready",
     "prUrl": "https://github.com/<owner>/<repo>/pull/<n>", "prLabel": "<owner/repo#n>",
     "what": "<items and what changes, one or two sentences>",
-    "waiting": "<when not ready: CI, Copilot, restack, your answer>",
+    "waiting": "<when not ready: CI, a requested review, restack, your answer>",
     "note": "<optional: CI after restack, held for q-<slug>>",
     "session": "<on the baton path: the car session's URL, https://claude.ai/code/<session id>>",
     "cost": "<at merge: ~$<the session's spend> API-equiv>",
@@ -222,7 +222,7 @@ has something for them.
     "session": "https://claude.ai/code/<session id>",
     "prUrl": "https://github.com/<owner>/<repo>/pull/<n>", "prLabel": "<owner/repo#n>",
     "what": "<what the PR changes, one sentence>",
-    "waiting": "<when not ready: its prerequisite, CI, Copilot, your answer>",
+    "waiting": "<when not ready: its prerequisite, CI, a requested review, your answer>",
     "cost": "<at merge: ~$<spend> API-equiv>"
   }
 }

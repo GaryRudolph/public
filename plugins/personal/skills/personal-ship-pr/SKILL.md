@@ -2,7 +2,8 @@
 name: personal-ship-pr
 description: >-
   Take a finished change from draft PR to merge-ready with the review guide,
-  /code-review, CI and Copilot rounds, then stop for the Owner to merge
+  /code-review, CI and rounds on any review the repo requests (never
+  requesting one itself), then stop for the Owner to merge
   (never merges). A trivial prose change takes the fast lane ("ship it fast"
   asks for it). Triggers: "open a PR", "PR this", "ship it", "punch it
   chewie", "make it so" (as the whole message, not "make it so that ..."),
@@ -72,8 +73,9 @@ named in the report, and never holds the loop.
 
 ## 2. Draft round: `/code-review` and CI
 
-The point: a fresh-context review catches what Copilot would, before a push
-can buy a Copilot round.
+The point: a fresh-context review catches problems before the PR is ready.
+It's the only review this loop starts: it never requests Copilot or any
+other reviewer (step 4).
 
 - **The review:** the harness's own, at the level review.md "Review
   levels" sets from the PR's tier and risk tags: on Claude Code
@@ -86,7 +88,9 @@ can buy a Copilot round.
 - **`[security]`:** also the harness's security review where it has one
   (Claude Code's `/security-review`).
 - Tier each finding, then triage it, as review.md says ("Tier each
-  finding first"). These findings have no threads: each is counted in the
+  finding first", "Fix what's real"): fix what happens in real use of
+  this code, and decline the rest in one line naming the missing trigger
+  (a security finding still goes to the Owner). These findings have no threads: each is counted in the
   tally by tier and outcome, with the why for a decline.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
@@ -103,8 +107,8 @@ review level or added a risk tag (then at the new level, plus
 On a runner, or after a `personal-plan-orchestrate` run on any machine,
 the push before ready removes the `specs/handoffs/` files, the
 `*-review/` image folders included (git.md "Merging"; the description's
-image links are pinned to a commit, so they keep working), so Copilot
-reviews the change that will merge. On any
+image links are pinned to a commit, so they keep working), so a review
+the ready triggers sees the change that will merge. On any
 machine, it also removes a `personal-review-walk` file
 (`specs/handoffs/walk-*.md`) whose walk has ended, and any
 `specs/handoffs/*-review/` image folder. From here
@@ -118,24 +122,38 @@ default branch has no checks to wait for: its local gate stands in, and
 CI runs once it's moved onto the default branch
 ([`personal-merge-train`](../personal-merge-train/SKILL.md) step 4).
 
-## 4. Copilot rounds
+## 4. Requested reviews
 
-1. Wait for Copilot's review of the head commit, and for any other review
-   the repo requests (Claude Code Review, a reviewer a ruleset adds).
-   Where the ruleset doesn't request it (Copilot isn't a requested
-   reviewer a few minutes after the ready or the push), request it with
-   `request_copilot_review`. A review whose findings are only in its body
-   may send no event, so check the PR's reviews rather than trusting an
-   event to come. If nothing posts within about 30 minutes, go to step 5,
-   where the missing review is reported as waiting on the Owner.
+Which agent reviews a ready PR is the GitHub organization's call, set in
+its rulesets, not this skill's: never request a review (no
+`request_copilot_review`, no reviewer added). Work only the reviews the
+repo asks for.
+
+1. About two minutes after the ready or a push (`pr_state.py --pr <n>
+   --wait-until change --timeout 120`; on the web, one `send_later`),
+   read the PR (`pr_state.py`, or `pull_request_read`): its
+   `requested_reviewers`, the reviews on the head, and `pr_state.py`'s
+   `review_requests` that have no `answered_at` yet (from the PR's
+   timeline; a later `review_request_removed` for it cancels one): Copilot leaves `requested_reviewers` once it starts work,
+   minutes before its review posts. A reviewer in any of them, whether a ruleset added it
+   (Copilot, Claude Code Review) or the Owner did by hand, is a requested
+   review: wait for it on the head commit. When none is there, this step
+   has nothing to do: go to step 5. A review whose findings are only in
+   its body may send no event, so check the PR's reviews rather than
+   trusting an event to come. If a requested review doesn't post within
+   about 30 minutes, go to step 5, where the missing review is reported
+   as waiting on the Owner.
 2. Collect every finding from each of them: the inline threads and the
-   review body, where Copilot lists findings it has no thread for (such
-   as "previously missed" ones). Tier each one before deciding anything
+   review body, where a reviewer like Copilot lists findings it has no
+   thread for (such as "previously missed" ones). Tier each one before deciding anything
    (review.md "Tier each finding first"): the area's tag from the PR's
    guide, raised or lowered by what the finding and its fix touch. The
    tier sets how hard you verify it and whether it's yours to decide or
    the Owner's.
-3. Triage each (review.md). A finding that repeats one already declined
+3. Triage each (review.md), "Fix what's real" first: a finding that
+   needs an input, caller or state the code's intent rules out is
+   declined, however small its fix (a security finding still goes to the
+   Owner). A finding that repeats one already declined
    gets no change, and a reply linking the earlier one (a body-only one,
    a tally line saying so). A fix the size of
    a tagalong is made here, not deferred. Re-tag the guide in this round,
@@ -156,9 +174,9 @@ CI runs once it's moved onto the default branch
 A round whose push is fast lane (a typo or wording fix for a `nit:`, say)
 ends the loop: no new round, its runs cancelled, step 5.
 
-Stop after three rounds that each needed a fix: once Copilot has reviewed
-the third fix push, go to step 5 and report what's still open. Copilot
-can find something new on every push forever.
+Stop after three rounds that each needed a fix: once the requested review
+has covered the third fix push, go to step 5 and report what's still
+open. An agent reviewer can find something new on every push forever.
 
 The loop is done when every finding has an outcome and a reply (or a tally
 line), not when every finding was fixed. A decline or a deferral is an
@@ -179,8 +197,8 @@ Check:
 - The required checks are green on the head commit, or the PR is in the
   fast lane and they were green on an earlier commit (a new fast-lane PR:
   on its first run).
-- Copilot's latest review covers the head commit, or the PR is in the
-  fast lane, or the head's only
+- Each requested review's latest covers the head commit, or none was
+  requested (step 4), or the PR is in the fast lane, or the head's only
   change since it is a base merge or a `[skip]` or `[check]` resolution,
   or the report says why not (it never posted, or the round cap was hit),
   and no other requested review is pending (one requested only by a base
@@ -195,10 +213,10 @@ Check:
 If the branch is behind and the repo requires it to be up to date, update
 it (`update_pull_request_branch`) as the last push, then `git pull
 --ff-only` so the checkout has GitHub's merge commit before any later
-commit. Wait for CI, and don't request another Copilot review for it. In
+commit. Wait for CI, and don't request a review for it. In
 the fast lane, skip this update and leave a behind branch to the Owner's
 bypass or GitHub's update button. A conflict goes through "Keeping up with the base". A head whose only change
-since Copilot's last review is that base merge, or a `[skip]` or `[check]`
+since the last requested review is that base merge, or a `[skip]` or `[check]`
 resolution, counts as reviewed: if a ruleset requests a review on that
 push, don't hold the report for it, and triage it as one more round only
 if it posts findings before the Owner merges.
@@ -206,7 +224,8 @@ if it posts findings before the Owner merges.
 Then report: the PR link, the tier, CI status, the tally grouped by
 finding tier, deepest first (`/code-review: [check] 2 fixed. Copilot:
 [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why),
-1 deferred (card)`, or `/code-review: skipped ([skim], no risk tags)`),
+1 deferred (card)`, or `/code-review: skipped ([skim], no risk tags)`;
+a reviewer's part only when the repo requested it),
 any tagalongs, follow-on
 work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
@@ -303,7 +322,7 @@ or a review, and before every push.
   conflicts wherever this PR edited the base PR's lines again.
 - `dirty` (it conflicts) otherwise: `git fetch origin <base>`, then `git merge
   origin/<base>`, not a rebase, now that the PR is open: a rebase would
-  orphan the review threads and the commit Copilot reviewed. Resolve, tier
+  orphan the review threads and the commit a reviewer reviewed. Resolve, tier
   the resolution (below), rerun the repo's checks, and push it with this
   round's fixes, or alone.
 - `behind` (GitHub reports it only where the repo requires an
@@ -338,7 +357,7 @@ least `[check]`:
   other, or lands in a `[study]` area. That's an exit: say which files and
   what each side wanted.
 
-A `[skip]` or `[check]` resolution buys no Copilot round and no new
+A `[skip]` or `[check]` resolution buys no review round and no new
 `/code-review`, and doesn't count against the round cap: don't request a
 review for it, and if one arrives anyway, don't hold the report for it.
 Pushed with a round's fixes, the round happens for the fixes, as usual.
@@ -352,7 +371,7 @@ auto-merge so it lands on green without the Owner coming back (turning it
 on is the Owner's "merge it"). `[check]`: the same, with the remerge-diff
 hunks pasted in a fenced block so the Owner can read them on a phone. For
 example: `Fixed the conflict in i18n/en.json: kept both sides' new keys.
-Resolution [skip]. Merge once CI is green; no Copilot round needed.`
+Resolution [skip]. Merge once CI is green; no review round needed.`
 
 **Parked.** After step 5, watch until the PR merges or closes, so a
 conflict from a later merge gets fixed before the Owner finds it. A
@@ -513,11 +532,11 @@ title alone.
 | Emoji | Line | When |
 | --- | --- | --- |
 | 🔄 | 🔄 **Working:** \<what\> | Mid-loop: reviewing, fixing, pushing |
-| ⏳ | ⏳ **Waiting:** \<on CI, Copilot's review\>; nothing needed from you | The loop is waiting on something other than the Owner |
+| ⏳ | ⏳ **Waiting:** \<on CI, a requested review\>; nothing needed from you | The loop is waiting on something other than the Owner |
 | ❓ | ❓ **Question:** \<the question\> | An exit that needs the Owner's answer: a contract, design or security call, a conflict that picks a behavior, findings past the round cap |
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
-| ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot cancelled, merge or bypass | Step 5 in the fast lane, parked |
+| ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot request cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** archivable | See below |
 | 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed and the "Archive check" failed: child sessions (`2 child sessions open: <titles>`), a card not started, a step left for the Owner |
 
@@ -669,8 +688,8 @@ way the harness offers:
   (`run_in_background`, `timeout` up to 7200000), which wakes the session
   when it exits:
   `python3 -I <skill>/scripts/pr_state.py --pr <n> --wait-until checks-done`,
-  or `--wait-until review-on-head --timeout 1800` for Copilot (step 4's
-  30 minutes; `--reviewer any` for another reviewer; several `--reviewer`
+  or `--wait-until review-on-head --timeout 1800` for a requested Copilot
+  review (step 4's 30 minutes; `--reviewer any` for another reviewer; several `--reviewer`
   flags end on the first of them, so wait once per reviewer to wait for
   all), `--wait-until conflict` while parked, or `--wait-until change`
   for anything. Exit 0 means
@@ -686,7 +705,7 @@ way the harness offers:
   tools and carry on. Cancel it (`delete_trigger`) when an event wakes you
   first or the loop ends.
 - **Any other harness** with no way to wake itself: say what you're
-  waiting for (CI, Copilot's review) and end the turn. Pick the loop up at
+  waiting for (CI, a requested review) and end the turn. Pick the loop up at
   that step when the Owner says it has landed.
 
 ## The hook

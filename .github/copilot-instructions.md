@@ -6,8 +6,11 @@ When reviewing a pull request:
   merge), `suggestion:` (better, not required), `nit:` (style, naming,
   wording) or `question:`.
 - A `blocking:` comment names the trigger, the inputs or state that happen
-  in real use of this code today, and what breaks. A scenario no caller
-  reaches yet ("if a future change sets it") is a `suggestion:` at most.
+  in real use of this code today, and what breaks.
+- Review against what the code is for: the PR's intent paragraph and the
+  callers that exist. Don't comment on an edge case that intent rules out,
+  an input no caller passes, or a scenario no caller reaches yet ("if a
+  future change sets it"); a guard for it is code to maintain for nothing.
 - Skip findings that need a hostile caller of an internal tool, a malformed
   file the code itself writes, or concurrency a single-user tool doesn't
   have, unless they're security issues.

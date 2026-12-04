@@ -9,7 +9,7 @@ own commits. When the car before squash-merges, main gets one new commit S
 with the same changes, and a plain `git merge main` conflicts wherever this
 car edited lines the car before also touched. This writes the merge that a
 rebase onto S would have produced, without rewriting history (the PR's review
-threads and the commit Copilot reviewed stay valid):
+threads and the commit a reviewer reviewed stay valid):
 
 1. base = merge-base(HEAD, T), where T is the merged PR's last head commit
    (fetch `pull/<n>/head` if its branch is gone). The car's own changes

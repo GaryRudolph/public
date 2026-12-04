@@ -43,7 +43,7 @@ Contents:
 
 A review is **due** when 20 or more commits have landed on the default branch since the anchor, or more than about 8,000 changed lines (one big squash-merged PR is one commit), or when a trigger above fired and no review covers it. Commits, not days: a quiet repo doesn't need one, a busy one needs it sooner. `status` reports the facts (days, commits, changed lines since the anchor) and says whether one is due; on a schedule, it does nothing when none is.
 
-Outside a plan, nothing starts a review on its own except a schedule the Owner set up. When a PR merges in a repo with a `specs/reviews/` log, the `personal-ship-pr` session's final report adds `Review due: <count> commits, <lines> changed lines on <default> since r<id>` once one is due, and the Owner decides whether to start one. A risky PR doesn't trigger one: its own draft round and Copilot review covered the diff, and a review of `main` is about what accumulates.
+Outside a plan, nothing starts a review on its own except a schedule the Owner set up. When a PR merges in a repo with a `specs/reviews/` log, the `personal-ship-pr` session's final report adds `Review due: <count> commits, <lines> changed lines on <default> since r<id>` once one is due, and the Owner decides whether to start one. A risky PR doesn't trigger one: its own draft round and any requested review covered the diff, and a review of `main` is about what accumulates.
 
 ### Large ranges
 
@@ -155,7 +155,7 @@ A review produces three things (the tracking issue opens just before the review 
 
 Low and info findings stay in the register and don't get checklist items.
 
-**The order after a review.** The review session queues a walk card (`[deep] Walk r{N} findings`, the `personal-review-walk` skill) without asking, just before it opens the review PR (an estate queues it last, once every member issue exists; a review with nothing to walk, or one whose fixes run unattended under `personal-merge-train`, queues none), and ends its report with a numbered "Next" block: the Owner opens the walk card; the review PR runs its own ship loop alongside (its Copilot threads are about the record, so the Owner only merges it); the walk ends with one outcomes comment on the tracking issue and the remediation hand-off below. The review session doesn't walk: its context is long and every turn re-sends it.
+**The order after a review.** The review session queues a walk card (`[deep] Walk r{N} findings`, the `personal-review-walk` skill) without asking, just before it opens the review PR (an estate queues it last, once every member issue exists; a review with nothing to walk, or one whose fixes run unattended under `personal-merge-train`, queues none), and ends its report with a numbered "Next" block: the Owner opens the walk card; the review PR runs its own ship loop alongside (its review threads are about the record, so the Owner only merges it); the walk ends with one outcomes comment on the tracking issue and the remediation hand-off below. The review session doesn't walk: its context is long and every turn re-sends it.
 
 **Who writes the fixes.** A remediation PR is written in a session started for it, at the tier its fix needs, never in the session that reviewed or walked the findings: that context is long, every call re-sends it, and its model was picked for reviewing, not for the fix.
 

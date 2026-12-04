@@ -140,7 +140,7 @@ The organization's targets:
 - **Base permission none, and members can't create repos.** A repo is born as an entry in the repos map; a scheduled check opens an issue for any repo created outside it.
 - **Access through teams, not direct grants.** Two organization owners, the Owner and a second person for break-glass, and nobody else who doesn't need to be. An outside collaborator is a listed exception.
 - **Two-factor required** for every member.
-- **Organization rulesets on every repo**: the default branch can't be deleted or force-pushed; release tags (`v*.*.*`, and `*/v*.*.*` for a monorepo's components) can't move or be deleted, so a release stays what it was ([versioning.md](versioning.md)); Copilot reviews a PR when it's marked ready. Organization admins bypass, so nothing locks the Owner out.
+- **Organization rulesets on every repo**: the default branch can't be deleted or force-pushed; release tags (`v*.*.*`, and `*/v*.*.*` for a monorepo's components) can't move or be deleted, so a release stays what it was ([versioning.md](versioning.md)); whether Copilot reviews a PR when it's marked ready is the organization's choice, made here (the skills wait for a review a ruleset requests and never request one). Organization admins bypass, so nothing locks the Owner out.
 - **Actions, tight**: the default `GITHUB_TOKEN` is read-only and each workflow asks for what it needs in `permissions:`; Actions can't approve pull requests; allowed actions are narrowed to GitHub's, verified creators and a list; actions are pinned to a full commit SHA.
 - **Security on for new repos**: dependency graph, Dependabot alerts and security updates, secret scanning with push protection, where the plan includes them.
 

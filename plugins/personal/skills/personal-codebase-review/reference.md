@@ -171,7 +171,7 @@ Review record: <link to the summary on the review PR's branch, then on main>
 
 Next: walk these in the "[deep] Walk r7 findings" session (one item per
 turn), and merge the review PR (branch review/r7-incremental) when its
-ship loop reports merge-ready; its Copilot threads are about the record,
+ship loop reports merge-ready; its review threads are about the record,
 not these findings. The walk posts its
 outcomes here and queues the fixes.
 
@@ -229,7 +229,7 @@ PR: #<n> (draft), issue: #<n>
 Next
 1. You: open the card "[deep] Walk r7 findings" (queued). One item per
    turn; Later skips one to the end.
-2. Agent: PR #<n> is in its ship loop. Its Copilot threads are about the
+2. Agent: PR #<n> is in its ship loop. Its review threads are about the
    record, not the findings; skip them. Merge it when it reports
    merge-ready. Runs alongside 1.
 3. Walk card, at its end: outcomes posted to issue #<n>, then the fix sessions
