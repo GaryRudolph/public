@@ -93,8 +93,12 @@ Work down this list and take the first that matches.
 1. **Inside a subagent?** If your instructions say your final message is a
    return value to a caller, or you have no subagent tool, don't
    orchestrate: report gate 0 to the caller.
-2. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
-   Grok Build and Muse Code also have a lowercase `workflow`; requiring
+2. **`grok`: `GROK_AGENT` is set in your shell** (`printenv GROK_AGENT`;
+   `grok` exports it to every command it runs). Go to step 4. Check this
+   before step 3: `grok` 2.x runs Cursor's agent harness, so it can show a
+   `Task` tool like the desktop's.
+3. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
+   `grok` and Muse Code also have a lowercase `workflow`; requiring
    both tools keeps them out.
    - Load both schemas with ToolSearch before checking anything else.
    - If `Agent` has no `model` parameter, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`
@@ -115,13 +119,18 @@ Work down this list and take the first that matches.
      schema, which on the web lists no plugin workflows. If it isn't
      listed, launch it by name anyway; an unknown-workflow error is gate 0,
      and then use the Agent path.
-3. **Cursor: `Task` with a `model` parameter, and no `Agent`** →
-   `adapters/cursor.md`. Cursor imports Claude plugins and may list the
-   `<P>:plan-*` agents with `model: inherit`; never dispatch them there.
-4. **Codex (`spawn_agent`), Grok Build (`spawn_subagent`), Gemini CLI
-   (`invoke_agent`), Muse Code (`subagent_spawn`)**, or nothing that
-   matches: this skill doesn't drive them yet. Recommend
-   `personal-plan-model-tiers`, and stop until the Owner answers.
+4. **Grok Build desktop: `Task` with a `model` parameter, and no `Agent`**
+   → `adapters/grok-build-desktop.md`. The desktop imports Claude plugins
+   and may list the `<P>:plan-*` agents with `model: inherit`; never
+   dispatch them there.
+5. **Codex (`spawn_agent`), `grok` (`spawn_subagent`, or `Task` on its
+   daemon route), Gemini CLI (`invoke_agent`), Muse Code
+   (`subagent_spawn`)**, or nothing that matches: this skill doesn't drive
+   them yet. Recommend `personal-plan-model-tiers`, and stop until the
+   Owner answers. `grok`'s spawn tool takes a `model` but no effort (effort
+   comes only from an agent file, persona or role), and its JavaScript
+   workflows set a `model` per agent, so an adapter is possible; none has
+   been tested yet.
 
 `K` below is the absolute path of this skill's `scripts/` folder (Claude
 Code prints the skill's base directory when it loads it). Shell state
@@ -572,7 +581,7 @@ path you write them: follow [`contract.md`](contract.md), items 1-9.
 
 - Plan work in the parent's own context (above).
 - Ultracode in the parent: it orchestrates every task in the session.
-- Codex, Grok Build, Gemini CLI and Muse Code: the passive driver, until
+- Codex, `grok`, Gemini CLI and Muse Code: the passive driver, until
   their adapters ship.
 - Merging with `personal-plan-model-tiers`. The passive-vs-active split is
   intentional; the Owner picks oversight by picking the skill.

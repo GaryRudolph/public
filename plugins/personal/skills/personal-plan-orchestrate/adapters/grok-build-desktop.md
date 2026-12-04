@@ -58,7 +58,7 @@ parameter and the desktop slugs from the standard's model picker:
   `[effort=max]`
 - `[deep]` and the parent: `claude-opus-5-5[effort=high]`
 - `[exec]`: `grok-4-7[effort=high,fast=false]`, or `claude-sonnet-5-5[effort=high]`
-  once included desktop-pool usage runs out
+  once the included weekly pool runs out
 - `[fast]`: `claude-haiku-5-5[effort=medium]`
 
 If the standard's model picker and this list disagree, the picker wins.
