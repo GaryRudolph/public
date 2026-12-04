@@ -381,10 +381,11 @@ When the PR merges, close the session out without waiting on the Owner
    lives in this session, so it stays 📌 until the card starts ("Archive
    check").
 3. Run the "Archive check" (below) and write the final report with its
-   line. When it passes, retitle 🏁 and ping the parent (`child <id>
-   done`), and stop there: a session never archives itself. Otherwise (a dependent this session started is still open, a
-   card not yet started, a step left for the Owner, say) stay 📌 naming
-   what remains, and send no `done` until a child's `done` ping, the
+   line. When it passes, retitle 🏁, ping the parent if this is the last
+   of its siblings ("Child sessions"), and stop there: a session never
+   archives itself. Otherwise (a dependent this session started is still
+   open, a card not yet started, a step left for the Owner, say) stay 📌
+   naming what remains, and ping no one until its children's ping, the
    Owner's `recheck` or the Owner saying the step is done finds nothing
    left, running the check again then.
 4. **Don't archive yourself.** A session with a parent is archived by
@@ -394,9 +395,9 @@ When the PR merges, close the session out without waiting on the Owner
 
 A parent treats a child as closed once its `done` ping came and, where
 the child can be renamed, `get_session` shows its title starting with 🏁
-(a local child has no prefix: its ping is enough); a 📌 child stays open
-in the parent's list. A parent archives each child it closed this way that
-`archive_session` can reach, children before their parents: it reruns the
+(a local child has no prefix: its ping is enough); a 📌 child stays open.
+On the last child's ping ("Child sessions"), a parent archives each 🏁
+child that `archive_session` can reach, children before their parents: it reruns the
 child-side items of the check from live state first (its title still 🏁,
 its PR merged or closed, no unarchived session naming it as
 `parent_session_id`). The plugin's archive guard denies the first
@@ -429,7 +430,11 @@ state changes, so the line and the session list match. In plan mode,
 leave the title as it is: plan mode prompts before any tool that isn't
 read-only, whatever the allowlist says. Retitle on the first turn after
 plan mode ends (the plan-mode reminder is gone, or `ExitPlanMode` was
-approved). Only a question or a block needs the Owner.
+approved). A session still titled 🏁 that finds work left while plan
+mode blocks the retitle says so in its line (`📌 **Done, not
+archivable:** ...; title still 🏁, plan mode blocks the retitle`), so the
+Owner doesn't archive from the sidebar. Only a question or a block needs
+the Owner.
 
 Write the line when the state changes, and at the end of a turn that
 answers the Owner. A wake that changes nothing (an event for an older
@@ -491,8 +496,8 @@ that a compaction may have cut. Each item fails the check:
    is this session. One is closed only when it's archived, titled 🏁, or
    detached.
 3. **A card this session queued hasn't started.** It sits in this
-   session, and archiving buries it. Its `started` ping, or a
-   `list_sessions` row with its title, closes it as a card (it's a child
+   session, and archiving buries it. A `list_sessions` row with its
+   title closes it as a card (it's a child
    from then on), and so does the Owner saying they dismissed it.
 4. **A step is left for the Owner.** Read the final report as the Owner
    would: a command to run, a workflow to dispatch, a branch or tag to
@@ -516,62 +521,50 @@ card "[exec] Fix audit" not started`).
 
 ### Child sessions
 
-A session started from a card this session queued is its child, but no
-list tool returns it: `list_sessions` with `children: true` and the
-desktop's `list_sessions` cover only `create_session` and `start_session`
-children. So card-started children announce themselves, and the parent
-keeps the list. Children made with `create_session` or `start_session`
-need no `started` ping, since those tools list them, but they send the
-`done` ping at close-out like any child ("After the merge" step 3), which
-is what wakes a parent that has ended its turn to re-check them.
+A child is a session started with `create_session` or `start_session`
+from this one, or from a card this one queued. Every wake of the parent
+re-sends its whole context (a parent at 500k tokens pays dollars a
+wake), so children wake it once, when the last of them is done, and the
+parent finds them from live state rather than from pings it kept.
 `personal-plan-orchestrate`'s workers are subagents, not sessions, and
 ping no one.
 
 - **Child: find the parent.** `get_session` with no id returns
   `client_metadata`. The current parent is `displayParentSessionId` when
   that key is present (empty means detached: no parent), else
-  `suggestedFromSessionId`; with neither key, the session isn't a card's
-  child and doesn't ping. Read it fresh before each ping; a detached
-  child pings no one, and neither does a child whose parent
-  `get_session` shows archived: archiving the parent already left the
-  child on its own, so there's nothing left to orphan, and the ping would
-  only wake a session the Owner put away.
-- **Child: ping.** `send_message` to the parent, one line, at three
-  moments: on starting (`child <id> started`), on reaching 🏁
-  (`child <id> done`, after the retitle), and on leaving 🏁 for new work
-  (`child <id> resumed`).
-- **Parent: keep the list.** A `started` or `resumed` ping marks the
-  child open; a `done` ping marks it closed, whatever its title says yet
-  (a local child has no title prefix to read). Keep the list in the plan
-  or handoff where the session has one; otherwise every status line,
-  whatever its state, ends with the open children by id and title
-  (`; children open: <id> <title>`) while any are open, so the list
-  survives a compaction. If the list is lost anyway, rebuild it: call
-  `get_session` on each of the Owner's unarchived sessions created after
-  this one and keep those whose current parent (as above) is this
-  session. List them with plain `list_sessions` (`mine: true`), which
-  returns every session, card-started ones included; `children: true`
-  is the filter that leaves them out.
-- **Parent: re-check.** On a child's ping, on any other wake, and when
-  the Owner says `recheck`, call `get_session` on each child still open,
-  and on those listed by `create_session` or `start_session`. One is
-  closed when a `done` ping came after its last `started` or `resumed`,
-  or it's archived, its title starts with 🏁, or its current parent (as
-  above) is no longer this session, which is how a detach in the sidebar
-  shows up. The result changes the state only when this session's own
-  work is otherwise done: any still open, a 📌 line naming them; none,
-  the "Archive check" decides between 🏁 and 📌. While
-  it's still working or waiting, a ping leaves its state alone and only
-  updates the line's `children open` tail.
+  `suggestedFromSessionId`, else the `parent_session_id` that
+  `list_sessions` shows for this session; with none, there's no parent.
+  A detached child pings no one, and neither does one whose parent
+  `get_session` shows archived.
+- **Child: ping once, last.** On reaching 🏁 (after the retitle, so a
+  sibling finishing at the same moment sees it), find the siblings: plain
+  `list_sessions` (`mine: true`, paged back to the parent's
+  `created_at`), then `get_session` on each unarchived session created
+  after the parent, keeping those whose current parent is the same. If
+  none is open (open means not archived, not titled 🏁, not detached),
+  `send_message` the parent one line: `children of <parent id> done (last:
+  <id>)`. Otherwise send nothing: the last sibling will. No ping on
+  starting, and none on leaving 🏁: the parent's check reads titles.
+- **Parent: wake, check, archive.** On that ping, or when the Owner says
+  `recheck`, run the "Archive check". Archive each child it finds at 🏁
+  (where the child can be renamed; a local child's ping is its 🏁),
+  children before their parents, then set this session's own state: 🏁
+  if the check passes, else 📌 naming what's left. A ping that lands while
+  this session is still working changes nothing until its own work ends,
+  when it runs the check anyway.
+- **Parent: no list to keep.** The check rebuilds the children from live
+  state, so a compaction loses nothing. The 📌 line names the open
+  children and unstarted cards (`; children open: <title>; cards not
+  started: <title>`) for the Owner, not as the record.
 
-The child names and the `children open` tail belong to the status line in
-chat, never the title: the title takes only the state's emoji in front of
-the session's own subject (`📌 Ship #122: ...`), so the sidebar still says
+The child names and the tails belong to the status line in chat, never
+the title: the title takes only the state's emoji in front of the
+session's own subject (`📌 Ship #122: ...`), so the sidebar still says
 what the session is about.
 
 Never poll for this: no check-in or watch exists only to re-check
-children. A detach wakes no one, so when the Owner detaches the last open
-child, the parent stays 📌 until it's nudged with `recheck`.
+children. A detach, a dismissed card, or a child that stays 📌 wakes no
+one, so the parent stays 📌 until the Owner says `recheck`.
 
 ## Exits
 
@@ -604,7 +597,7 @@ and a prompt with the header and preflight that says to run
 events go to one session at a time: if another session still holds it,
 wait a minute and subscribe again). Only once that call succeeds, let go
 of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,
-and end, 📌 with that session as its open child until its `done` ping
+and end, 📌 with that session as its open child until its ping
 ("Child sessions"). If it fails, keep the loop here. Keep it here too when
 this session's mode isn't one the child can run the loop in unattended
 (`auto`, `acceptEdits` or `bypassPermissions`), or when `create_session`
