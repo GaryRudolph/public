@@ -93,10 +93,11 @@ Work down this list and take the first that matches.
 1. **Inside a subagent?** If your instructions say your final message is a
    return value to a caller, or you have no subagent tool, don't
    orchestrate: report gate 0 to the caller.
-2. **`grok`: `GROK_AGENT` is set in your shell** (`printenv GROK_AGENT`;
-   `grok` exports it to every command it runs). Go to step 4. Check this
-   before step 3: `grok` 2.x runs Cursor's agent harness, so it can show a
-   `Task` tool like the desktop's.
+2. **`grok`: `GROK_AGENT` is `1` in your shell** (`printenv GROK_AGENT`;
+   `grok` exports `GROK_AGENT=1` to every command it runs, while a value a
+   user sets there names a `grok` agent and doesn't count). Go to step 5.
+   Check this before step 4: `grok` 2.x runs Cursor's agent harness, so it
+   can show a `Task` tool like the desktop's.
 3. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
    `grok` and Muse Code also have a lowercase `workflow`; requiring
    both tools keeps them out.
