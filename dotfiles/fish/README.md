@@ -197,7 +197,7 @@ Mechanism (public side, [`conf.d/80-context.fish`](conf.d/80-context.fish)):
 - [`functions/context.fish`](functions/context.fish) — `context` CLI:
   `context [current|show <name>|reload|list]`
 - [`functions/_context_from_argv.fish`](functions/_context_from_argv.fish) —
-  shared helper used by the smart `cursor` / `code` / `claude` wrappers below
+  shared helper used by the smart `code` / `claude` / `opencode` wrappers below
 
 Registry (private side, `fish-private/conf.d/context-registry.fish`) declares
 what each context wants. Each `context_register` call takes two kinds of values:
@@ -241,9 +241,9 @@ what each context wants. Each `context_register` call takes two kinds of values:
   as `export FIREBASE_TOKEN=...`, then `context reload` (or open a new shell).
 - **AWS**: add one `[profile <ctx>]` stanza per context to `~/.aws/credentials`.
 
-## Smart `cursor` / `code` / `claude` / `opencode`
+## Smart `code` / `claude` / `opencode`, and `grok-build`
 
-Bare `cursor .` / `code .` / `claude .` / `opencode` are path-aware wrappers (see
+Bare `code .` / `claude .` / `opencode` are path-aware wrappers (see
 [`conf.d/65-aliases.apps.fish`](conf.d/65-aliases.apps.fish)). They derive a
 context from the first path-like argument — or pwd if none — via
 `_context_from_argv`, and route:
@@ -255,14 +255,16 @@ context from the first path-like argument — or pwd if none — via
 
 This means `cd ~/Projects/agerpoint/bok && code .` opens the agerpoint
 VS Code, and `code ~/Projects/agerpoint/bok` from anywhere does the same.
-Cursor isn't routed: bare `cursor` is always the personal Cursor, launched
-without this shell's context markers.
+Grok Build isn't routed: it has one account. `grok-build [path]` runs the
+desktop app's own `grok-build` CLI (from `PATH`, else
+`/Applications/Grok Build.app/Contents/Resources/app/bin/`) without this shell's
+context markers; the `grok` TUI has no wrapper.
 Personal, lolay, nowline, and deskhound all share the personal VS Code/OpenCode
 and the lolay Claude account. The personal Claude login in `~/.claude` is no
 longer routed; force it with `claude-personal`.
 
 Editors always launch through `env (_context_clean_env)`: `open` and the editor
-CLIs hand this shell's environment to the app, so without it a personal Cursor
+CLIs hand this shell's environment to the app, so without it Grok Build
 started from an agerpoint pwd would pick up agerpoint's gcloud, AWS and Claude
 markers (and an AP app started from a nowline pwd, nowline's). The profile wrappers
 set the profile's own `CLAUDE_CONFIG_DIR` and extensions dir themselves, so an

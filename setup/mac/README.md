@@ -164,7 +164,9 @@ create Symbolic Links
   - Zoom
   - Claude
   - ChatGPT
-  - Cursor
+  - Grok Build (the desktop app, `/Applications/Grok Build.app`; fish's
+  `grok-build` runs its bundled CLI). A `Cursor.app` that updated itself also shows as
+  "Grok Build": delete `/Applications/Cursor.app` so only one copy is left
   - Jabra Direct
   - Parallels
   - Adobe Reader, Illustrator, Photoshop
@@ -390,9 +392,9 @@ see `dotfiles/fish/functions/xman.fish`)
   - kasik96.swift
   - redhat.vscode-xml
   - redhat.vscode-yaml
-- Cursor
+- Grok Build desktop
   - ⌘↩ submits, ↩ new line
-    - Open Cursor Settings (`⇧⌘J`) → Chat → enable  
+    - Open its settings (`⇧⌘J`) → Chat → enable  
     "Submit message with ⌘↩"
   - Optional keybindings overrides (User → `keybindings.json`):
     - `cmd+i` (⌘I) → `composerMode.agent` (open agent composer)

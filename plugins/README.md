@@ -4,7 +4,8 @@ The `personal` plugin is how my coding agents learn my standards. A short
 core loads at the start of every session: how to branch and commit, when to
 stop and ask, how to report where things stand. The full standards and a set
 of skills load only when the task needs them. It runs in Claude Code (on my
-Mac and in the cloud), Cowork, Claude chat, Cursor, Codex and Gemini CLI.
+Mac and in the cloud), Cowork, Claude chat, Grok Build desktop (formerly
+Cursor), Codex and Gemini CLI.
 
 A second plugin, `workstation`, holds the one skill that needs my Mac's
 files.
@@ -110,7 +111,7 @@ claude plugin install personal@personal
 ```
 
 Codex: `codex plugin marketplace add GaryRudolph/public`, then install
-`personal` from its plugin browser. Cursor: Customize > From GitHub
+`personal` from its plugin browser. Grok Build desktop: Customize > From GitHub
 Repository. Gemini CLI: `gemini extensions link <clone>/plugins/personal`.
 
 How the plugins are built, the rules each one has to follow, and how to add
