@@ -1,9 +1,10 @@
 ---
 name: personal-plan-orchestrate
 description: >-
-  Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
-  each wave to subagents on the tier's model and pauses only where the
-  plan's recorded mode stops (gated or unattended). On Claude Code it uses
+  Actively orchestrate a tiered plan: a Sonnet parent (Opus on request)
+  dispatches each wave to subagents on the tier's model, hands gate calls
+  and re-plans to an Opus subagent, and pauses only where the plan's
+  recorded mode stops (gated or unattended). On Claude Code it uses
   the Workflow tool, on Grok Build Desktop `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
@@ -78,13 +79,43 @@ commit and push), a timer, or a pasted Kickoff prompt.
 
 ## The parent
 
-The parent always runs at `[deep]`: `/model opus` at `/effort high` on
-Claude Code, `claude-opus-5-5[effort=high]` on Grok Build Desktop. Its review of
-cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
-for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
-reviewer.
-Want a cheaper supervisor on a mechanical plan? Use
-`personal-plan-model-tiers` and drive the swaps yourself.
+The parent runs at Sonnet high by default: `/model sonnet` at `/effort
+high` on Claude Code, the picker's `[exec]` row. Its own work is
+bookkeeping: `plan_state.py next`, the launch, `wave_end.py`, the save and
+the question, and the scripts carry the facts. The judgment over each wave
+is the reviewers', on Opus ("Tiers and models"). The mode line's `parent`
+field records the choice (`parent sonnet`, or `parent opus` for Opus high,
+the picker's `[deep]` row); the Owner sets it at the kickoff question or
+with a short message mid-run (`loop.md` "Parent switch"), and
+`plan_state.py` reads it into `parent` and `action.parent`. On Grok Build
+desktop the kickoff writes `parent opus` until its phase 3, since its
+parent reviews below `[xdeep]` inline. Want no parent at all on a
+mechanical plan? Use `personal-plan-model-tiers` and drive the swaps
+yourself.
+
+**A Sonnet parent escalates every call past bookkeeping** to an Opus high
+subagent: on Claude Code an `Agent` call to `<P>:plan-reviewer` (read-only)
+with `model: opus`, `effort: high` and the description `Escalate Wave <n>
+of <t> [<tier>] <group-id>` (`kickoff` as the group before any wave), so
+`token_tally.py` prices it on its own row; on Grok Build Desktop a `Task`
+on `claude-opus-5-5[effort=high]`. The calls:
+
+| Call | What the subagent returns |
+|---|---|
+| Gate 0 (`action.escalate` names it) | The plan error's cause and the fix: an edit the parent applies, or the question for the Owner |
+| A re-plan | The new waves, tags and markers, as text the parent writes into the plan |
+| A step-up (gate 6) | Whether to step up, and to which tier, with the reason |
+| A second CONCERNS on a group (`action.escalate` names it) | `fixup` with a one-line steer, passed to `wave_end.py` as a `--decision`, or `ask`: gate 1 now, with the question |
+| An ambiguous `needs_info` | The question for the Owner, its options and a recommendation |
+
+Give it the facts verbatim: `plan_state.py next`'s JSON, `wave_end.py`'s
+`attention`, the review notes, the worker's question, the plan's section
+and the handoff path. It advises and drafts; it never answers or approves
+a gate, and it can only make the run stop sooner, never later: a stop the
+mode makes still stops. Log each one with `wave_end.py --escalated
+"<reason>"` on the unit it concerns (`; escalated: <reason>` on the Review
+log line; a kickoff's goes in the handoff's **Deviations from plan**). On
+a `parent opus` run the parent makes these calls itself and logs none.
 
 It quotes every hook deny reason verbatim.
 

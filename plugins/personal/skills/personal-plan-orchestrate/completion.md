@@ -19,7 +19,11 @@ When `plan_state.py` has no `next` and the last review passed:
    (cost-state, session <id>): ~$<costUSD>, covering <rows>.`, and leave
    the lines and the actual columns as they are.
 3. Append the Completion summary (plan-execution.md "Final completion"), with every
-   checkpoint, retry and fix-up under **Deviations from plan**.
+   checkpoint, retry and fix-up under **Deviations from plan**, and its
+   `Parent:` line: the parent's model, the escalations (`plan_state.py`'s
+   `escalations`, with the kickoff's from the handoff: a count and each
+   reason), the fix-ups (count and labels), and the spend against expected
+   with the `escalations` row's share.
 4. Write the final handoff, with the parent's last stretch in the Token
    log (`loop.md` "Token tally"); commit; push.
 5. Print the completed Cost table and the Completion summary, then run

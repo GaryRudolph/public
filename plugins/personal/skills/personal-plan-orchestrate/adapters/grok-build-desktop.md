@@ -56,7 +56,13 @@ parameter and the desktop slugs from the standard's model picker:
   `claude-opus-5-5[effort=xhigh]` where Fable isn't offered (its Opus
   xhigh review is then same-model; say so in the gate-7 question); never
   `[effort=max]`
-- `[deep]` and the parent: `claude-opus-5-5[effort=high]`
+- `[deep]` and the parent: `claude-opus-5-5[effort=high]`. The kickoff
+  writes `parent opus` here (`SKILL.md` "The parent"): until phase 3 the
+  parent reviews `[deep]`, `[exec]` and `[fast]` units inline, so a Sonnet
+  parent would also be a Sonnet reviewer. An Owner who sets `parent
+  sonnet` anyway gets `claude-sonnet-5-5[effort=high]` with its
+  escalations as `Task` calls on `claude-opus-5-5[effort=high]`; say in
+  the kickoff summary that its inline reviews run on Sonnet then.
 - `[exec]`: `grok-4-7[effort=high,fast=false]`, or `claude-sonnet-5-5[effort=high]`
   once the included weekly pool runs out
 - `[fast]`: `claude-haiku-5-5[effort=medium]`

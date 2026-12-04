@@ -86,7 +86,7 @@ Runs a tagged plan with a stop at every model change, so I swap the model by han
 
 ## personal-plan-orchestrate
 
-Runs a tagged plan automatically: a `[deep]` parent sends each wave to subagents on the tier's model.
+Runs a tagged plan automatically: a Sonnet parent sends each wave to subagents on the tier's model, and hands gate calls and re-plans to an Opus subagent. Say `parent opus` for an Opus parent.
 
 **You say:** "orchestrate this plan", "run the plan unattended", "delegate exec groups".
 
