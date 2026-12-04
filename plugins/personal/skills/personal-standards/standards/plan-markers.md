@@ -207,7 +207,7 @@ Active variant — orchestrate (a Sonnet parent by default), as written once the
         In <owner>/<repo>, read specs/handoffs/plan-<topic>-<word>.md. The plan is already tagged.
         On branch <name> (task branch): subagents commit each finished step.
         Run in <unattended|gated> mode.
-        Run the personal-plan-orchestrate skill and resume at its loop.md:
+        Run the personal-plan-orchestrate skill and resume at its resume.md:
         dispatch subagents per its procedure and pause only where the
         recorded mode stops. Do not execute plan work inline. The mode line
         above is the kickoff answer. If the Status line shows BLOCKED,
