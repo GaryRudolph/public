@@ -38,7 +38,7 @@ CONTEXT = (
     "call (a conditional, a failed or a help-only command may not have opened one, and an existing PR doesn't "
     "count). If it did, and unless the Owner said \"draft only\" or \"hold\" for it, load the personal-ship-pr skill (if it isn't already running) and carry its loop on from step 2 now, in this "
     "turn: /code-review at the level the tier sets, or say \"Skipping /code-review: <reason>\"; fix CI; mark the "
-    "PR ready; work the Copilot rounds. The loop has standing approval, so don't stop between its steps to ask; "
+    "PR ready; work the rounds on any review the repo requested (never request one yourself). The loop has standing approval, so don't stop between its steps to ask; "
     "wait on CI and reviews as the skill's \"Waiting\" section says. Never merge."
 )
 

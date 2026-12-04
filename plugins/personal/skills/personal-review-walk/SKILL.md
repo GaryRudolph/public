@@ -33,7 +33,7 @@ same list as its "Next" block):
    estate review queues the card last instead, once every member issue
    exists, so the card can list them (`personal-codebase-review` "Show
    it").
-2. The review PR runs its own ship loop. Its Copilot threads are about the
+2. The review PR runs its own ship loop. Its review threads are about the
    record, not the findings; the Owner only merges it when it reports
    merge-ready. That runs alongside the walk.
 3. The Owner opens the walk card, and this skill takes the items one per

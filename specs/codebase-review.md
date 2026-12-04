@@ -97,7 +97,7 @@ the next incremental knows where to start.
   files leave the branch before its PR merges. The milestone handoff marks
   it pending, and a numbered task card can queue it ahead of `m{N+1}`.
 - **Outside a plan, the Owner decides.** A risky PR doesn't queue a review
-  of `main`: its own draft round and Copilot rounds covered the diff, and
+  of `main`: its own draft round and review rounds covered the diff, and
   what a review of `main` catches accumulates across PRs. So a shipped PR's
   final report says `Review due` once 20 commits or about 8,000 changed
   lines have landed since the last review, counted in commits rather than

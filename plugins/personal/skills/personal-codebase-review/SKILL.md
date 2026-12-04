@@ -197,7 +197,7 @@ session, and print the prompt.
 
 End the report with the "Next" block (reference.md "Terminal summary"), so
 the Owner knows the order: the walk card, the review PR's ship loop (its
-Copilot threads are the agent's; the Owner only merges), then what the walk
+review threads are the agent's; the Owner only merges), then what the walk
 hands off.
 
 Remediation isn't part of this run, and no fix is written in this session,
