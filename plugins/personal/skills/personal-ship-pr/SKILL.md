@@ -393,7 +393,10 @@ When the PR merges, close the session out without waiting on the Owner
    names a session, or `list_sessions` (`mine: true`) shows a session with
    its title whose first prompt (`list_events`, `kinds: ["user"]`, the
    oldest page) carries its own `Queue: <set> <n>` line; a same-titled
-   session without that line is another set's and doesn't count. Right
+   session without that line is another set's and doesn't count, and so
+   does a claimed session that `get_session` shows failed, or archived or
+   detached with no PR carrying its queue line: it died before its work,
+   so start the dependent again. Right
    after the call, write the dependent's digest row (`session`,
    `working`). The row is the Owner's view, not a lock: exactly one
    session is ever eligible to start a dependent (the last of its

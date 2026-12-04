@@ -134,7 +134,9 @@ function stackOf(c) {
 }
 
 function nextCar() {
-  return data.cars.slice().sort(byOrder).find((c) => c.state !== "merged" && !checks[c.id]);
+  const open = data.cars.slice().sort(byOrder).filter((c) => c.state !== "merged" && !checks[c.id]);
+  // A queue set has no merge order: point at a PR that's ready, never at a session still working or waiting.
+  return isQueue() ? open.find((c) => c.state === "ready") : open[0];
 }
 
 function makeRow(id, build, extraClass) {
@@ -180,8 +182,13 @@ function renderNext() {
   box.replaceChildren();
   if (!data.cars.length) { box.hidden = true; return; }
   box.hidden = false;
-  if (!car) { box.append(el("b", null, isQueue() ? "Every PR in the set is merged." : "Every PR in the train is merged.")); return; }
-  box.append(el("b", null, "Next to merge: " + car.step + ". " + car.title + " "));
+  if (!car && isQueue()) {
+    const left = data.cars.some((c) => c.state !== "merged" && !checks[c.id]);
+    box.append(el("b", null, left ? "Nothing is merge-ready yet." : "Every PR in the set is merged."));
+    return;
+  }
+  if (!car) { box.append(el("b", null, "Every PR in the train is merged.")); return; }
+  box.append(el("b", null, (isQueue() ? "Ready to merge: " : "Next to merge: ") + car.step + ". " + car.title + " "));
   if (car.prUrl) box.append(safeLink(car.prUrl, car.prLabel || car.prUrl));
   const why = car.state === "ready" ? " is ready." : car.state === "merged" ? "" : " is " + (STATE_LABEL[car.state] || car.state) + (car.waiting ? ": " + car.waiting : "") + ".";
   box.append(document.createTextNode(why));
