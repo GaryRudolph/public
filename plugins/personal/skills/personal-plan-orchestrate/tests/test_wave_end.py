@@ -326,6 +326,28 @@ head = sh(w.work, "rev-parse", "HEAD")
 code, out = wave_end(w, [PASS], groups=[{**w.group, "steps": ["m1.s2"]}], extra=["--baseline", str(w.snap)])
 cases.append(("a fix-up that omits a step of its one-group wave is refused", code == 2 and "omits m1.s1" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
 
+# 6g. Round four: a canary's omitted repo counts for the plan-repo rule, and a baseline must cover every fix-up directory.
+w = world("canary-home", others=["second"])
+home = w.extra["second"]  # a canary's record omits this repo, but it was launched, so the plan rule must count it
+(home / ".scratch").mkdir()
+pp = home / ".scratch" / "plan-demo-owl.md"
+pp.write_text("x")
+sys.path.insert(0, str(scripts))
+import plan_state as ps  # noqa: E402
+cases.append(("a plan ignored in an omitted canary repo is that repo's once every launched directory counts",
+              ps.plan_repo(pp, [str(w.work)]) is None and ps.plan_repo(pp, [str(w.work), str(home)]) == str(home)))
+w = good("baseline-dirs")
+code, out = wave_end(w, [{**PASS, "verdict": "CONCERNS", "note": "skips the note"}])
+step(w.work, "m1.s2", "Fix the note", "two-fix.txt")
+head = sh(w.work, "rev-parse", "HEAD")
+other_snap = w.root / "other-snap.json"
+other_snap.write_text(json.dumps({"dirs": {str(w.root / "elsewhere"): {"head": "x", "dirty": []}}}))
+code, out = wave_end(w, [PASS], extra=["--baseline", str(other_snap)])
+cases.append(("a baseline that lacks a fix-up group's directory is refused", code == 2 and "lacks" in out["refused"] and sh(w.work, "rev-parse", "HEAD") == head))
+junk = w.root / "junk.json"
+junk.write_text("[1]")
+code, out = wave_end(w, [PASS], extra=["--baseline", str(junk)])
+cases.append(("a baseline that is not a snapshot is refused", code == 2 and "not a check_wave.py snapshot" in out["refused"]))
 # 7. Carry-forward: decisions, environment notes and Shape additions go in as the parent gave them, and the next launch quotes them.
 w = good("carry", shape=True)
 code, out = wave_end(w, [PASS], extra=["--decision", "use the ledger API", "--env", "node 22 only", "--creates", "`src/c.py` — extra helper"])
@@ -382,6 +404,20 @@ cases.append(("Status carries the over-expected note once the Token log passes t
 w = good("nosess")
 code, out = wave_end(w, [PASS], extra=["--session-dir", str(tmp / "nowhere")])
 cases.append(("a --session-dir that is not a directory is refused", code == 2 and "not a directory" in out["refused"]))
+
+# 8c. Round four: the synthesized gate 1 for a misrouted agent leads a stop the plan already has.
+w = world("mis-stop", mode=GATED_NONE)
+step(w.work, "m1.s1", "One", "one.txt")
+step(w.work, "m1.s2", "Two", "two.txt")
+w.plan.write_text(w.plan.read_text().replace("--- WAVE 2 [exec] ---", "--- WAVE 2 [deep] ---").replace("#### ⬜ s3 - [exec] Three", "#### ⬜ s3 - [deep] Three"))
+sh(w.work, "add", "-A")
+sh(w.work, "commit", "-q", "-m", "retag wave 2")
+code, out = wave_end(w, [PASS], extra=["--session-dir", str(sess), "--table", str(table)])
+act = out["next"]["action"]
+cases.append(("gate 1 leads an existing stop and needs its own approval", act["do"] == "ask" and act["ask"]["status"] == "BLOCKED at gate 1"
+              and [g["gate"] for g in act["ask"]["gates"]][0] == "gate-1" and len(act["ask"]["gates"]) > 1
+              and act["launch"]["approved_if_answered"][0] == {"gate": "gate-1", "wave": 2}
+              and {"gate": "gate-2", "wave": 2} in act["launch"]["approved_if_answered"]))
 
 # 9. Completion: no next unit, Status says so, the handoff says so, and next is complete.
 w = good("done", waves=1)

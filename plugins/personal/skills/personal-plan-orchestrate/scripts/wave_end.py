@@ -276,7 +276,8 @@ def work(a):
         groups += rec.get("result", {}).get("groups", [])
     groups += [load_json(g, "--group") for g in a.group]
     workdirs = list(dict.fromkeys(str(Path(g["workdir"]).resolve()) for g in groups))
-    top = ps.plan_repo(plan, workdirs)
+    every = list(dict.fromkeys(workdirs + [str(Path(d).resolve()) for d in launched]))  # a canary's record holds only its first group
+    top = ps.plan_repo(plan, every)
     hpath = ps.handoff_path(plan)
     if hpath is None:
         raise Refused("the plan is not named plan-{topic}-{word}.md, so it has no session handoff")
@@ -322,6 +323,13 @@ def work(a):
             if len(wave_groups) == 1 and set(unit_ids) - set(g["steps"]):
                 raise Refused(f"fix-up group {g['id']!r} omits {', '.join(sorted(set(unit_ids) - set(g['steps'])))} of the wave it repairs: "
                               "the concern would clear without rechecking them")
+        try:
+            held = json.loads(Path(a.baseline).read_text())["dirs"]
+        except (ValueError, KeyError, TypeError):
+            raise Refused(f"--baseline {a.baseline} is not a check_wave.py snapshot") from None
+        missing = [g["workdir"] for g in groups if str(Path(g["workdir"]).resolve()) not in held]
+        if missing:  # check_wave.py would fall back to the fresh snapshot for these, and a path the wave left behind would pass
+            raise Refused("the --baseline snapshot lacks " + ", ".join(missing) + ": it is not from before the wave this fix-up repairs")
         recorded = {c["group"]: c["from"] for c in before["concerns"] if c["wave"] == nxt["wave"]}
         for g in groups:
             start, want = (ps.git_out(g["workdir"], "rev-parse", "--verify", "--quiet", r + "^{commit}") for r in (g["from"], recorded[g["id"]]))
@@ -428,15 +436,19 @@ def work(a):
                         code = 1
                         att.append(f"push failed in {t}: {out['pushed'][t]['error']}; retry: {out['pushed'][t]['retry']}")
     try:
-        every = list(dict.fromkeys(workdirs + [str(Path(d).resolve()) for d in launched]))
         out["next"] = ps.next_action(plan, every, canary_done=True)
         if misrouted:  # SKILL.md makes MISROUTED gate 1; it isn't in the plan, so plan_state can't say so
             act = out["next"]["action"]
             act["reason"] = "MISROUTED (gate 1): " + "; ".join(misrouted) + ". " + act["reason"]
-            if act["do"] == "launch":
+            if act["do"] in ("ask", "launch"):  # gate 1 leads whatever stop the plan already has, and needs its own approval
+                ask = act.setdefault("ask", {"options": [f"Continue {act['unit']['name']}", "Stop here"], "gates": []})
+                ask["gates"] = [g for g in ask["gates"] if g["gate"] != "gate-1"]
+                ask["gates"].insert(0, {"gate": "gate-1", "fires": ps.GATE_FIRES["gate-1"]})
+                ask["status"] = "BLOCKED at gate 1"
+                approvals = act["launch"]["approved_if_answered"]
+                if not any(x["gate"] == "gate-1" for x in approvals):
+                    approvals.insert(0, {"gate": "gate-1", "wave": out["next"]["state"]["next"]["wave"]})
                 act["do"] = "ask"
-                act["ask"] = {"status": "BLOCKED at gate 1", "gates": [{"gate": "gate-1", "fires": ps.GATE_FIRES["gate-1"]}],
-                              "options": [f"Continue {act['unit']['name']}", "Stop here"]}
     except Exception as e:  # the bookkeeping has landed: say so rather than lose the result
         out["next"] = None
         att.append(f"plan_state.py next failed after the commit ({type(e).__name__}: {one_line(str(e))[:200]}); run it by hand")
