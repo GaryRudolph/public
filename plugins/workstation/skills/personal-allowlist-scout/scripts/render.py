@@ -12,11 +12,11 @@ writes a deny rule, never touches a harness that already covers the command.
 Supported targets
 -----------------
   cursor_ide  <repo>/.cursor/permissions.json  ->  terminalAllowlist  (raw prefix strings;
-                                                  the Grok Build desktop app, formerly Cursor)
+                                                  the Grok Build Desktop app, formerly Cursor)
   grok        <repo>/.grok/config.toml         ->  additive [[permission.rules]] tables
                   action = "allow"
                   tool = "bash"
-                  pattern = "<the exact command>"     (Grok Build TUI; none for a glob)
+                  pattern = "<the exact command>"     (Grok Build CLI; none for a glob)
   claude      <repo>/.claude/settings.json     ->  permissions.allow  (exact Bash(<cmd>) tokens)
   gemini      <repo>/.gemini/policies/<name>.toml  additive [[rule]] blocks
                   toolName = "run_shell_command"

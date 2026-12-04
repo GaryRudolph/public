@@ -44,7 +44,7 @@ When `plan_state.py` has no `next` and the last review passed:
    Once the call succeeds, let go of the PR here (cancel any check-in,
    `unsubscribe_pr_activity`), report the new session's id, retitle 📌
    with it as the open child, and end. If the call fails, or the harness
-   has no `create_session` (a workstation, Grok Build desktop), keep the loop here, as
+   has no `create_session` (a workstation, Grok Build Desktop), keep the loop here, as
    `personal-ship-pr` says. Keep it here too when this session's mode
    isn't one a session can run the loop in unattended (`auto`,
    `acceptEdits` or `bypassPermissions`): a child in `default` waits on a

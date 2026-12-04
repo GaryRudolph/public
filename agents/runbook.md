@@ -16,7 +16,7 @@ account.
 | Self-hosted runner | Nothing, or an optional fallback file | m4 |
 | Claude Code cloud sessions | Nothing | m5 |
 | Team organization (optional) | Org plugin sync or managed `claudeMd` | m6 |
-| Codex, Grok Build desktop, Gemini CLI, Muse Code | Nothing on the Mac; their plugin or extension elsewhere | m7 |
+| Codex, Grok Build Desktop, Gemini CLI, Muse Code | Nothing on the Mac; their plugin or extension elsewhere | m7 |
 
 ### m1 - Merge the repo change
 
@@ -383,7 +383,7 @@ by the tools. Treat the first install of each as the real validation.
   Whether a Codex *cloud* task loads account plugins is unconfirmed; check
   it with the canary.
 
-#### s2 - Grok Build desktop (formerly Cursor)
+#### s2 - Grok Build Desktop (formerly Cursor)
 
 - **Mac:** `~/AGENTS.md` plus copied `~/.cursor/skills` (refreshed by a
   desktop hook), until you move to the plugin.
@@ -451,7 +451,7 @@ If import only looks at `~/.claude/skills`, run
 `make install CLAUDE_MODE=home` first, import, then `make install` again. Muse's user-level config is reported to live in
 `~/.config/muse/`; where it reads global instructions is still unconfirmed.
 
-#### s5 - Grok Build TUI (`grok`)
+#### s5 - Grok Build CLI (`grok`)
 
 Cursor became Grok Build on 2026-11-30. The desktop app is s2 (it still reads
 `~/.cursor`). The terminal app, `grok`, keeps its own `~/.grok`, which appears
@@ -496,8 +496,8 @@ Ask "What is the personal canary phrase?" in each surface. Expect
 | Chat | `personal-standards` skill (ask it to use the skill) | ☐ |
 | Codex CLI | `~/.codex/AGENTS.md` | ☐ |
 | Gemini CLI | `~/.gemini/GEMINI.md` | ☐ |
-| Grok Build desktop | `~/AGENTS.md` | ☐ |
-| Grok Build TUI (`grok`) | `~/.grok/AGENTS.md`, or the `personal` plugin in `GROK_MODE=plugin` | ☐ |
+| Grok Build Desktop | `~/AGENTS.md` | ☐ |
+| Grok Build CLI (`grok`) | `~/.grok/AGENTS.md`, or the `personal` plugin in `GROK_MODE=plugin` | ☐ |
 | Muse Code | The plugin, or project `AGENTS.md` or an imported skill | ☐ |
 
 ## Troubleshooting
@@ -526,7 +526,7 @@ Ask "What is the personal canary phrase?" in each surface. Expect
 - **Gemini reports a failed SessionStart hook.** Something printed non-JSON
   text. Run `GEMINI_PROJECT_DIR=. plugins/personal/scripts/session-start.sh 1`
   and check that the output is exactly one JSON object.
-- **A skill shows up twice in Codex or Grok Build desktop.** Both the plugin and the
+- **A skill shows up twice in Codex or Grok Build Desktop.** Both the plugin and the
   `make install` symlinks are active on that machine. Keep one (m7).
 
 ## Rollback

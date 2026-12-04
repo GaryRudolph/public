@@ -4,9 +4,9 @@
 Renders one tool-agnostic meta-source JSON into tool-specific config files
 for these harnesses:
 
-  ~/.cursor/permissions.json             (Grok Build desktop, formerly Cursor;
+  ~/.cursor/permissions.json             (Grok Build Desktop, formerly Cursor;
                                           it still reads ~/.cursor)
-  ~/.grok/managed_config.toml            (Grok Build TUI, `grok`)
+  ~/.grok/managed_config.toml            (Grok Build CLI, `grok`)
   ~/.gemini/policies/<org>-managed.toml  (Gemini CLI Policy Engine)
 
 Claude Code gets the same rules as org managed settings, rendered by
@@ -29,11 +29,11 @@ writes, .history/ rotation, the WSL dual-pass, and full subcommand parity
 
 Shell entries reach each target in the form that target reads (the meta holds
 plain command prefixes, `git status`, `rm -rf /`):
-  Grok Build desktop  terminalAllowlist / terminalDenylist: the entry as
+  Grok Build Desktop  terminalAllowlist / terminalDenylist: the entry as
                written. The desktop matches allows as prefixes and ignores
                terminalDenylist; agents/cursor/hooks/enforce-denylist.sh
                enforces the denies.
-  Grok TUI     allow: the exact command, `Bash(<entry>)`. deny: `Bash(<entry>)`
+  Grok CLI     allow: the exact command, `Bash(<entry>)`. deny: `Bash(<entry>)`
                and `Bash(<entry> *)` (grok_rules in allowlist.jq). grok
                enforces its own denies in every mode, so it needs no hook.
   Gemini       allow: the exact command, a `commandRegex` (see gemini_allow_regex
@@ -2291,7 +2291,7 @@ class Installer:
             live, source, label, lambda: self.rotate_gemini_history(directory)
         )
 
-    # -- Grok Build TUI (`grok`): ~/.grok/managed_config.toml --------------
+    # -- Grok Build CLI (`grok`): ~/.grok/managed_config.toml --------------
     # grok reads ~/.grok/managed_config.toml as the per-user managed layer,
     # below the user's own config.toml, which this installer never touches.
     # The managed file is ours outright (it starts with GROK_HEADER), rendered

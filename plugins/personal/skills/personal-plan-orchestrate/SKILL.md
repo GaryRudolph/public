@@ -4,7 +4,7 @@ description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
   each wave to subagents on the tier's model and pauses only where the
   plan's recorded mode stops (gated or unattended). On Claude Code it uses
-  the Workflow tool, on Grok Build desktop `Task` subagents; elsewhere it points to the
+  the Workflow tool, on Grok Build Desktop `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
@@ -79,7 +79,7 @@ commit and push), a timer, or a pasted Kickoff prompt.
 ## The parent
 
 The parent always runs at `[deep]`: `/model opus` at `/effort high` on
-Claude Code, `claude-opus-5-5[effort=high]` on Grok Build desktop. Its review of
+Claude Code, `claude-opus-5-5[effort=high]` on Grok Build Desktop. Its review of
 cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
 for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
 reviewer.
@@ -108,7 +108,7 @@ Read each file when its phase starts, and not before:
 | `plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up, a check fails, or a worker discloses a breach | [`gates.md`](gates.md): the gate table and its rules |
 | `plan_state.py` has no `next` and the last review passed | [`completion.md`](completion.md) |
 | The dispatch call, its result and the tally | the harness adapter |
-| Writing a worker or reviewer prompt by hand (Grok Build desktop, the Agent path) | [`contract.md`](contract.md) |
+| Writing a worker or reviewer prompt by hand (Grok Build Desktop, the Agent path) | [`contract.md`](contract.md) |
 
 The Owner's whole next message is the answer, a paste or a non-answer
 confirms nothing, and nothing dispatches while Status reads `BLOCKED`.
@@ -147,7 +147,7 @@ Work down this list and take the first that matches.
      schema, which on the web lists no plugin workflows. If it isn't
      listed, launch it by name anyway; an unknown-workflow error is gate 0,
      and then use the Agent path.
-4. **Grok Build desktop: `Task` with a `model` parameter, and no `Agent`**
+4. **Grok Build Desktop: `Task` with a `model` parameter, and no `Agent`**
    → `adapters/grok-build-desktop.md`. The desktop imports Claude plugins
    and may list the `<P>:plan-*` agents with `model: inherit`; never
    dispatch them there.
@@ -226,7 +226,7 @@ disagree, the picker wins and the kit's consistency check fails.
   after a `[fast]` unit or a check-only fix-up. It reviews the spec and the
   code's shape (readability, duplication against the plan's earlier
   commits, file and function count, a new file the plan's Shape section
-  lacks). On Grok Build desktop, until its phase 3, the parent reviews below `[xdeep]`
+  lacks). On Grok Build Desktop, until its phase 3, the parent reviews below `[xdeep]`
   inline (`adapters/grok-build-desktop.md`).
 - **Task branches only**, on every machine and in both modes: never
   `main`, `master`, `release/*`, the remote's default branch, a detached
@@ -282,7 +282,7 @@ disagree, the picker wins and the kit's consistency check fails.
 ## Subagent context contract
 
 On the Claude Code workflow path, `plan-segment.js` writes every worker
-and reviewer prompt from the group and `args`. On Grok Build desktop and the Agent
+and reviewer prompt from the group and `args`. On Grok Build Desktop and the Agent
 path you write them: follow [`contract.md`](contract.md), items 1-9.
 
 ## Harness steps
@@ -290,7 +290,7 @@ path you write them: follow [`contract.md`](contract.md), items 1-9.
 - **Claude Code:** [`adapters/claude-code.md`](adapters/claude-code.md), the
   workflow launch and its arguments, the three hooks, the run's result, the
   Agent path, runners and limits, permissions and the token tally.
-- **Grok Build desktop:** [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md), the harness gate,
+- **Grok Build Desktop:** [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md), the harness gate,
   the `Task` dispatch, the boundary rows and the heuristic tally.
 
 ## Out of scope

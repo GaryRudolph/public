@@ -8,7 +8,7 @@
 # variable expansion, bash -c, eval. Known false positives: the split ignores
 # quotes, so `git commit -m "(sudo) ..."` is denied; reword the command.
 #
-# Cursor removed auto-run denylists in v1.3, and the Grok Build desktop app
+# Cursor removed auto-run denylists in v1.3, and the Grok Build Desktop app
 # (Cursor's new name since 2026-11-30, still reading ~/.cursor) keeps it that
 # way: permissions.json only honors mcpAllowlist / terminalAllowlist /
 # autoRun, and silently drops everything else. The allowlist installer

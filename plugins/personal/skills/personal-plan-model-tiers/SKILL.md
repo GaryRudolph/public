@@ -3,7 +3,7 @@ name: personal-plan-model-tiers
 description: >-
   Passive STOP-and-swap driver for a tiered plan: group the tagged steps into
   waves (no-thrash), insert a STOP marker at every tier boundary with the next
-  model for Grok Build desktop and Claude Code and a copy-pasteable handoff prompt, and
+  model for Grok Build Desktop and Claude Code and a copy-pasteable handoff prompt, and
   leave each model swap to the Owner. Tags via personal-plan-tag-tiers when the
   plan isn't tagged. Use when the user asks to "split a plan by model tier",
   "stop when the model should change", "STOP-and-swap", "run this with
@@ -21,7 +21,7 @@ the shared [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md)
 skill, which this skill invokes automatically when a plan is not tagged yet.
 
 The canonical reference for tier definitions, the `[fast]` downgrade checklist,
-tag placement, the no-thrash rule, the model picker (Grok Build desktop + Claude Code +
+tag placement, the no-thrash rule, the model picker (Grok Build Desktop + Claude Code +
 thinking levels), the STOP marker template, token lines, expected cost, and
 the Cost table lives in:
 
@@ -200,12 +200,12 @@ include:
    chat cannot set its own title, so the user pastes it as the new chat's
    name if their harness supports it. Emit it even though there is no
    guarantee it will be used. See the standards §"Wave title format".
-3. The next model + thinking level for **both** Grok Build desktop and Claude Code
+3. The next model + thinking level for **both** Grok Build Desktop and Claude Code
    (look up from the model picker in standards). Name the level on every
    row, even a model's default: Claude Code saves a typed `/effort` level
    as that model's default for later chats. When the plan runs in
-   Codex, Gemini CLI, Muse Code, or the `grok` TUI, use that harness's row in
-   place of Grok Build desktop's.
+   Codex, Gemini CLI, Muse Code, or the `grok` CLI, use that harness's row in
+   place of Grok Build Desktop's.
 4. A copy-pasteable prompt that names the next group using whatever
    identifiers the plan uses (IDs like `m2 s1-s4` if present, or exact
    title text if not), references the resolved plan path from step 1, carries
@@ -233,7 +233,7 @@ include:
    that turn runs under ultracode (for a wave that may take more than one
    turn, run `/effort ultracode` in that chat instead); otherwise the wave
    runs Fable at xhigh with no ultracode. Add one line naming the `[xdeep]`
-   upgrade checklist condition each step met. Grok Build desktop has no ultracode
+   upgrade checklist condition each step met. Grok Build Desktop has no ultracode
    equivalent; its `[xdeep]` row is Fable at xhigh alone. Never name max.
 
 Use `->` ASCII arrows in the marker so it stays safe in terminals and grep.
@@ -254,7 +254,7 @@ after the no-thrash folding pass. Add a `review: every-wave` line
   even though those headings keep their `[fast]` tags. Higher-level grouping
   headings (milestones, phases) are untagged and ignored.
 - The "Next model" rows come from the model picker in the same standards
-  section. Include both Grok Build desktop and Claude Code rows.
+  section. Include both Grok Build Desktop and Claude Code rows.
 - The prompt body references the resolved plan path from step 1 and
   uses the matching body for the tier (the `[fast]` body adds the
   "mechanical edits, do not refactor" reminder; `[deep]` and `[exec]`
@@ -299,7 +299,7 @@ a wave has run, a re-plan adds rows with expected `—` instead.
 §"Token line format", "Counting header"), creating the section at the
 bottom of the plan. For the harness the Cost table names, it carries the
 token line format and row labels, that harness's usage source and how to
-normalize it (the accumulation heuristic on Grok Build desktop and Muse Code), the
+normalize it (the accumulation heuristic on Grok Build Desktop and Muse Code), the
 price rows of the models this plan's waves and reviews run (alts the Next
 model rows name included), and the one-line formula: everything a pasted
 wave or review chat needs to write its lines without reading the
@@ -468,9 +468,9 @@ Take the counts from the **source precedence** in the same standards file
   counts from its own transcript, with output estimated for the calls the
   standards table names, so that model's line carries `(output est.)` and
   ends with `session <id>`.
-- **Codex, Gemini CLI, the `grok` TUI**: that harness's usage, normalized per
+- **Codex, Gemini CLI, the `grok` CLI**: that harness's usage, normalized per
   the standards table.
-- **Grok Build desktop**: usage the user pastes, else the accumulation heuristic,
+- **Grok Build Desktop**: usage the user pastes, else the accumulation heuristic,
   labeled `(heuristic)`.
 - **Muse Code**: the accumulation heuristic, labeled `(heuristic)`.
 
@@ -534,9 +534,9 @@ Options.
   directly first when you only want to see a plan's complexity before
   choosing a driver.
 - [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) —
-  active counterpart, on Claude Code and Grok Build desktop. Same tagging and model
+  active counterpart, on Claude Code and Grok Build Desktop. Same tagging and model
   picks, but the parent delegates each wave to subagents on the tier's model
-  (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build desktop) and
+  (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build Desktop) and
   continues automatically, pausing only where its recorded mode stops (every
   STOP gate when gated, or only questions, failures, premium work and the
   cost guard when unattended). Use it when you want the cascade run for you

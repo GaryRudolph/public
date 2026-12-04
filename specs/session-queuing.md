@@ -72,7 +72,7 @@ A dependent card still has to know when it may start, and it can't know its prer
 
 Effort is the gap on the card path: a card can't set it. There the prompt's header names the effort, and the child's first report repeats it so the Owner can run `/effort` if it's wrong. `create_session` now takes an `effort` field (the tool gained it after the 2026-11-06 probe), so the spawner passes the tier's effort there. Whether a child inherits the parent's saved effort when none is passed is still open.
 
-Without `create_session` (a workstation, Grok Build desktop, Codex, Gemini): cards where `spawn_task` exists, else printed prompts, both with the header below.
+Without `create_session` (a workstation, Grok Build Desktop, Codex, Gemini): cards where `spawn_task` exists, else printed prompts, both with the header below.
 
 ## Multi-repo
 
@@ -101,7 +101,7 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
 |---|---|
 | Claude Code cloud runner (has `create_session` and `spawn_task`) | Start sessions: one dialog, "Start N sessions now" (listing the dependents the baton will start) vs "Queue cards", failing closed to cards. Cards only for out-of-scope follow-ups or when the Owner asks. Plan waves and orchestrate's next session: `create_session` with `source_revision` and `outcome_branch` the task branch, so the run keeps one branch. |
 | Claude desktop or CLI on a workstation (`spawn_task`, no `create_session`) | Cards with the title tier, the model at the start of the `tldr` (the Owner sets it under Options), header and preflight; printed prompt as fallback. |
-| Grok Build desktop, Codex, Gemini, Muse, `grok` | Printed prompt with the same header. |
+| Grok Build Desktop, Codex, Gemini, Muse, `grok` | Printed prompt with the same header. |
 
 ## Rule changes (implemented)
 

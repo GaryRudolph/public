@@ -80,7 +80,7 @@ def claude_permissions:
         }
     };
 
-# Grok Build TUI (`grok`, ~/.grok). Its [permission] rules are Tool(pattern)
+# Grok Build CLI (`grok`, ~/.grok). Its [permission] rules are Tool(pattern)
 # globs: Bash(git status) matches that command only, Bash(git *) git with any
 # arguments. A shell allow is the exact command; one holding a glob
 # character (* ? [) gets no rule, since it would approve more than the entry.

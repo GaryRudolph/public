@@ -5,7 +5,7 @@
 # defaults to the lolay account instead (personal via claude-personal).
 # Each profile gets one alias per app: claude-<slug>, code-<slug>. Grok Build
 # has one account and no per-profile wrappers: `grok-build` runs the desktop
-# app's CLI, and the `grok` TUI runs as installed, with no wrapper.
+# app's CLI, and the `grok` CLI runs as installed, with no wrapper.
 #
 # code-<slug> requires the matching Visual Studio Code <LABEL>.app, built by
 # `cd macos-launchers && make install` (installs to ~/Applications).
@@ -83,7 +83,7 @@ end
 # Grok Build has one account and no per-profile app; launch it through the
 # bundle's own grok-build CLI, without this shell's context markers. env runs
 # the binary, never this function; the bundle path covers a CLI not on PATH.
-function grok-build --description 'Grok Build desktop, without the shell context env'
+function grok-build --description 'Grok Build Desktop, without the shell context env'
     set -l bin (command -v grok-build)
     or set bin "/Applications/Grok Build.app/Contents/Resources/app/bin/grok-build"
     env (_context_clean_env) $bin $argv

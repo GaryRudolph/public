@@ -96,7 +96,7 @@ GEMINI_BLOCK       := $(call block_for,$(GEMINI_MODE))
 # Cursor's plugin carries the core as the personal-core rule, so plugin mode
 # drops ~/AGENTS.md too.
 CURSOR_BLOCK       := $(call block_for,$(CURSOR_MODE))
-# grok (the Grok Build TUI) can't read the Cursor plugin's .mdc rule. home
+# grok (the Grok Build CLI) can't read the Cursor plugin's .mdc rule. home
 # writes the core into ~/.grok/AGENTS.md; plugin leaves it to the Claude
 # plugin, which grok loads through its Claude compatibility.
 GROK_BLOCK         := $(call block_for,$(GROK_MODE))
@@ -251,8 +251,8 @@ MARKETPLACE_ENV = \
     PLUGINS="$(PLUGINS)"
 
 # ---------------------------------------------------------------------------
-# Allowlists pass — tool-agnostic meta-source → Grok Build desktop
-#                   (~/.cursor) and TUI (~/.grok) + Gemini CLI Policy Engine
+# Allowlists pass — tool-agnostic meta-source → Grok Build Desktop
+#                   (~/.cursor) and CLI (~/.grok) + Gemini CLI Policy Engine
 #                   (Claude Code: org managed settings, org/)
 # ---------------------------------------------------------------------------
 
