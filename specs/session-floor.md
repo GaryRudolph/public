@@ -144,7 +144,7 @@ Expected savings are per session, taken from the cache-write half.
 |---|---|---|---|---|
 | 1 | Take Roboflow, QuickBooks and Resend out of Claude Code sessions (names and instructions) | Owner. See [Turning connectors off](#turning-connectors-off) | ~10.9k | none |
 | 2 | Slim core.md as above | Owner decides; then one `[deep]` PR that moves "Facts in script" to `plugins/maintaining.md` first | ~6k | low, with every destination checked |
-| 3 | Turn the `engineering` plugin off where it isn't used (10 skills, 7 MCP servers that need sign-in or fail) | Owner: `enabledPlugins` set to `false` in user settings, or per repo in `.claude/settings.json` | ~1.7k | none |
+| 3 | Turn the `engineering` plugin off where it isn't used (10 skills, 7 MCP servers that need sign-in or fail) | Owner: turn it off in the claude.ai account or organization plugin settings (sure); or `"engineering@<marketplace>": false` in a repo's `.claude/settings.json` (documented for synced plugins, untested on a runner) | ~1.7k | none |
 | 4 | Halve the runner image's CLAUDE.md "This machine" block | a card on lolay/agent-images | ~0.8k | none |
 | 5 | Trim 11 personal skill descriptions | landed in GaryRudolph/public#153 after this measurement | ~1.6k | none (merged) |
 | 6 | Artifact schema (~13k), `claude-code-remote` environment tools (~10k), the runner block (~4k) | harness and runner feedback, no action here | cached | n/a |
@@ -169,7 +169,7 @@ Facts from Claude Code's docs (the MCP, Settings, Permissions and Plugin loading
 - **Locally,** a claude.ai connector can be turned off for Claude Code alone, and chat keeps it. The ways: the `/mcp` toggle per project, `"disableClaudeAiConnectors": true` in any settings scope, `ENABLE_CLAUDEAI_MCP_SERVERS=false` for one shell, or `deniedMcpServers` naming the connector (for example `"claude.ai Roboflow"`).
 - **In a cloud session,** the cloud host passes connectors in, and `disableClaudeAiConnectors` and `ENABLE_CLAUDEAI_MCP_SERVERS` don't act there. A cloud session does read the repo's committed `.claude/settings.json`, so a `deniedMcpServers` entry there is the documented per-repo route. The docs don't say whether it filters connectors the host passes in, so it needs one test. It covers only repos that carry it; no account-wide cloud-only switch is documented.
 - A bare-name `permissions.deny` on a tool "removes the tool from Claude's context". The docs don't say whether a deny on `mcp__server__*` also drops the server's names from the deferred list.
-- A plugin set to `false` in `enabledPlugins` in a repo's committed `.claude/settings.json` stays off in that repo, and cloud sessions read that file.
+- Plugins: the Plugin loading page says a synced plugin set to `false` in a repo's committed `.claude/settings.json` stays out of that repo "in every environment". This repo's own evidence cuts the other way for enabling: cloud sessions read that file but don't load the plugins it turns on (`agent-distribution.md`, option D). So turning one off per repo needs the same one-session test, and user settings don't help, since cloud sessions don't read `~/.claude`. The sure route is the claude.ai account or organization plugin setting.
 
 So proposal 1 has two routes. The per-repo route: commit `deniedMcpServers` (and, if names linger, a `permissions.deny` on `mcp__Roboflow__*`) to a repo's `.claude/settings.json`, start one cloud session, and re-measure with the appendix recipe; if the names are gone, add it to each repo's baseline (`personal-repo-baseline`). The account route: disconnect the three connectors in claude.ai, which covers every session at once but chat loses them too.
 
@@ -177,7 +177,7 @@ So proposal 1 has two routes. The per-repo route: commit `deniedMcpServers` (and
 
 1. Proposal 1: test the per-repo `deniedMcpServers` route in one cloud session first, or disconnect the three connectors in claude.ai?
 2. Proposal 2: slim core.md as laid out? It would be one `[deep]` PR, run in its own session.
-3. Proposal 3: turn the `engineering` plugin off everywhere, or per repo?
+3. Proposal 3: turn the `engineering` plugin off in the account or organization plugin settings, or test the per-repo `false` first?
 4. The 150k handover point in "Session lifetime and context" was set against a floor of about 100k. Should it stay a fixed number, or become "the floor plus about 50k" so it moves with the floor? This is a rule question, so it isn't part of this proposal.
 
 ## Appendix: re-measuring
