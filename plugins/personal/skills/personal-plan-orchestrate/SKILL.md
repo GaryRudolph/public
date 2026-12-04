@@ -124,7 +124,7 @@ Work down this list and take the first that matches.
    `grok` exports `GROK_AGENT=1` to every command it runs, while a value a
    user sets there names a `grok` agent and doesn't count). Go to step 5.
    Check this before step 4: `grok` 2.x runs Cursor's agent harness, so it
-   can show a `Task` tool like the desktop's.
+   shows a `Task` tool with a `model` parameter like the desktop's.
 3. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
    `grok` and Muse Code also have a lowercase `workflow`; requiring
    both tools keeps them out.
@@ -155,10 +155,13 @@ Work down this list and take the first that matches.
    daemon route), Gemini CLI (`invoke_agent`), Muse Code
    (`subagent_spawn`)**, or nothing that matches: this skill doesn't drive
    them yet. Recommend `personal-plan-model-tiers`, and stop until the
-   Owner answers. `grok`'s spawn tool takes a `model` but no effort (effort
-   comes only from an agent file, persona or role), and its JavaScript
-   workflows set a `model` per agent, so an adapter is possible; none has
-   been tested yet.
+   Owner answers. `grok` 2.0.9, tested signed in on 2026-12-03, can't set
+   a tier per dispatch on its Free plan: its `Task` takes a `model` only
+   from a closed list of effort slugs (`grok-4.7-low` to `grok-4.7-xhigh`),
+   Free refused `grok-4.7-low` and both `host.agent` models a workflow
+   tried ("fixed settings"), and only a spawn with no `model` ran. Its
+   `subagent_type` list is Cursor's own, so no plugin agent fixes a
+   worker's model or tools.
 
 `K` below is the absolute path of this skill's `scripts/` folder (Claude
 Code prints the skill's base directory when it loads it). Shell state
