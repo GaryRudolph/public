@@ -67,8 +67,8 @@ step 2 in the same turn. It also sets the PR tier, which decides step 2. If
 the repo can't take a draft (the API refuses one), ask before opening it
 ready for review: that's an exit.
 
-**The set digest.** With a `Digest: <URL>` line in the prompt header,
-keep this session's row: reference.md "The set digest".
+**The set digest.** With a `Digest:` line in the prompt header, keep
+this session's row: reference.md "The set digest".
 
 ## 2. Draft round: `/code-review` and CI
 
