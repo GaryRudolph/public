@@ -397,9 +397,10 @@ When every car has merged or been held:
   "Review due" line where it applies.
 - The close-out: `personal-ship-pr` "Archive check", once every car has
   merged or been held. A held car is a PR or card still open, a deferred
-  item's card that hasn't started is a card waiting, and a box or apply
-  left to the Owner is a step left: each keeps the train 📌, naming it.
-  A passed check is 🏁; the Owner archives.
+  item's card that hasn't started is a card waiting, and an apply or box
+  left to the Owner that only the report names is a step left: each keeps the train 📌, naming it.
+  A passed check is 🏁; the train never archives itself (its parent, or
+  the Owner, does).
 
 ## Exits
 

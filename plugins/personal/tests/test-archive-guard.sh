@@ -17,7 +17,7 @@ assert len(mine) == 1 and len(mine[0]["hooks"]) == 1, "one entry, one hook"
 m = re.compile(mine[0]["matcher"])
 assert m.fullmatch("mcp__claude-code-remote__archive_session"), "covers archive_session"
 assert not m.fullmatch("Bash") and not m.fullmatch("mcp__claude-code-remote__unarchive_session"), "leaves other tools alone"
-assert mine[0]["hooks"][0]["timeout"] == 15
+assert mine[0]["hooks"][0]["timeout"] == 20
 PY
 then pass "claude-hooks.json registers the guard"; else fail "claude-hooks.json registration"; fi
 

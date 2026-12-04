@@ -382,22 +382,27 @@ When the PR merges, close the session out without waiting on the Owner
    check").
 3. Run the "Archive check" (below) and write the final report with its
    line. When it passes, retitle 🏁 and ping the parent (`child <id>
-   done`), and stop there: archiving is the Owner's. Otherwise (a dependent this session started is still open, a
+   done`), and stop there: a session never archives itself. Otherwise (a dependent this session started is still open, a
    card not yet started, a step left for the Owner, say) stay 📌 naming
    what remains, and send no `done` until a child's `done` ping, the
    Owner's `recheck` or the Owner saying the step is done finds nothing
    left, running the check again then.
-4. **Don't archive.** No session archives itself or another (a child at
-   🏁 included) unless the Owner asks; 🏁 and 📌 are how the Owner picks
-   what to archive. An idle 🏁 session costs nothing until something wakes
-   it, and by the check nothing will. When the Owner does ask, run the
-   check again first: the plugin's archive guard denies the first
-   `archive_session` for each session with the check as its reason, and a
-   session's own archive while its tree has unsaved work.
+4. **Don't archive yourself.** A session with a parent is archived by
+   that parent; one with no parent stays at 🏁 for the Owner. An idle 🏁
+   session costs nothing until something wakes it, and by the check
+   nothing will.
 
-A parent treats a child as closed once its `done` ping came and
-`get_session` shows its title starting with 🏁; a 📌 child stays open in
-the parent's list.
+A parent treats a child as closed once its `done` ping came and, where
+the child can be renamed, `get_session` shows its title starting with 🏁
+(a local child has no prefix: its ping is enough); a 📌 child stays open
+in the parent's list. A parent archives each child it closed this way that
+`archive_session` can reach, children before their parents: it reruns the
+child-side items of the check from live state first (its title still 🏁,
+its PR merged or closed, no unarchived session naming it as
+`parent_session_id`). The plugin's archive guard denies the first
+`archive_session` for each target with those items as its reason, and a
+session's own archive while its tree has unsaved work. The parent itself
+then waits for its own parent, or the Owner.
 
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
@@ -467,15 +472,15 @@ title alone.
 Done and archivable means everything in the "Archive check" passes.
 Archiving a parent orphans its children, and archiving a session with a
 step left in it buries the step, so 🏁 is a promise that neither happens
-when the Owner archives it. The Owner archives; sessions don't ("After
-the merge" step 4).
+when it's archived. Parents archive their 🏁 children; a session never
+archives itself, so one with no parent waits for the Owner ("After the
+merge" step 4).
 To stop a merge-ready session's parking, say stop before archiving it:
 on the web a check-in already scheduled still fires after an archive.
 
 ### Archive check
 
-Run it right before 🏁, and again before any `archive_session` the Owner
-asks for, on live state: tool results from this turn, never a list held in context
+Run it right before 🏁 on live state: tool results from this turn, never a list held in context
 that a compaction may have cut. Each item fails the check:
 
 1. **A PR this session drives is still open**, a car of a train included.

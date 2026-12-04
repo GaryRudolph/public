@@ -96,6 +96,14 @@ with tempfile.TemporaryDirectory() as root:
 
     state = os.path.join(root, "state4")
     check("not a git repo: the check only", run(archive(f"session_{ME}", plain), state), True, ("Archive check",))
+    local = os.path.join(root, "local")
+    subprocess.run(["git", "init", "-q", local], check=True)
+    with open(os.path.join(local, "a.txt"), "w") as f:
+        f.write("a\n")
+    git(local, "add", "a.txt")
+    git(local, "commit", "-q", "-m", "a")
+    check("no remote: commits aren't unpushed", run(archive(f"session_{ME}", local, "hook-6"), state), True,
+          ("Archive check",))
     check("other tool: allowed", run(archive(f"session_{ME}", work, tool="mcp__claude-code-remote__get_session"),
                                      state), False)
     check("no target: allowed", run({"tool_name": TOOL, "tool_input": {}}, state), False)
