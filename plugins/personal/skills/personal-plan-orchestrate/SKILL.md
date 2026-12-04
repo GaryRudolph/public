@@ -22,8 +22,8 @@ says to stop.
 This file is the harness-neutral core, loaded with the skill every time:
 what a run is, the parent, detection, the tiers, the rules every run keeps
 and its files. The rest loads only in its phase ("Phases" below), so a
-parent resumed in a fresh session reads this file and `loop.md`, not the
-kickoff. The steps that differ by harness (the dispatch call, its
+parent resumed in a fresh session reads this file, `resume.md` and
+`loop.md`, not the kickoff. The steps that differ by harness (the dispatch call, its
 arguments, the hooks that check it, the run's result, the token tally) are
 in [`adapters/claude-code.md`](adapters/claude-code.md) and
 [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md): once detection picks the
@@ -44,14 +44,12 @@ that holds it and read from there to the next heading. Where the kit and the sta
 orchestrate run works (the kickoff question, unattended mode, the per-wave
 handoff, fix-up numbering), the kit wins.
 
-**Read the plugin's own copy.** Every standards file this skill cites
-(`plan-execution.md`, `core.md`, `git.md`, and those you pass to workers) is
-read at its path relative to this skill's base directory, inside the plugin
-that ships this skill, never from `~/Projects/personal/public/standards/` or
-another checkout. The kit and its standards are versioned together, so a
-plugin installed from a branch or a frozen copy runs against the standards it
-was tested with. This beats core.md's "read the `~/Projects/...` path first"
-rule for this skill's run. Pass workers absolute paths into the same copy.
+**Read the plugin's own copy.** Read every standards file this skill
+cites (the plan files, `core.md`, `git.md`, those you pass to workers)
+relative to this skill's base directory, in the plugin that ships it,
+never `~/Projects/...` or another checkout: the kit and its standards are
+versioned together. This beats core.md's path rule for the run. Pass
+workers absolute paths into the same copy.
 
 ## Anti-pattern: read this before you start
 
@@ -83,7 +81,7 @@ the question, and the scripts carry the facts. The judgment over each wave
 is the reviewers', on Opus ("Tiers and models"). The mode line's `parent`
 field records the choice (`parent sonnet`, or `parent opus` for Opus high,
 the picker's `[deep]` row); the Owner sets it at the kickoff question or
-with a short message mid-run (`loop.md` "Parent switch"), and
+with a short message mid-run (`resume.md` "Parent switch"), and
 `plan_state.py` reads it into `parent` and `action.parent`. On Grok Build
 desktop the kickoff writes `parent opus` until its phase 3, since its
 parent reviews below `[xdeep]` inline. Want no parent at all on a
@@ -135,7 +133,8 @@ Read each file when its phase starts, and not before:
 | Phase | Read |
 |---|---|
 | A plan with no Kickoff block, or one whose `mode:` line is still `pending` from this session's own kickoff | [`kickoff.md`](kickoff.md): runner signals, task branches, the kickoff steps and question, the Kickoff prompt |
-| A plan whose Kickoff block has a `mode:` line (a pasted Kickoff prompt, a new session, a resume), every unit, every stop and every answer | [`loop.md`](loop.md): resume, each unit, stops and the context threshold, saving before a question, the handoff, the token tally |
+| A session that didn't run the kickoff finds a Kickoff block with a `mode:` line (a pasted Kickoff prompt, a new session, a resume), or the Owner switches the mode or the parent mid-run | [`resume.md`](resume.md): resume, mode switch, parent switch |
+| Every unit, every stop and every answer | [`loop.md`](loop.md): each unit, stops and the context threshold, saving before a question, the handoff, the token tally |
 | `plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up, a check fails, or a worker discloses a breach | [`gates.md`](gates.md): the gate table and its rules |
 | `plan_state.py` has no `next` and the last review passed | [`completion.md`](completion.md) |
 | The dispatch call, its result and the tally | the harness adapter |
@@ -168,7 +167,7 @@ Work down this list and take the first that matches.
      copy of the plugin works unchanged. If `<P>:plan-worker` isn't among
      `Agent`'s subagent types, the plugin's agents aren't loaded: go passive.
    - If `Workflow` is missing (disabled, or Pro without the `/config`
-     opt-in), use the **Agent path** (`adapters/claude-code.md`). It sets
+     opt-in), use the **Agent path** (`adapters/claude-code-ref.md`). It sets
      each tier's effort per call, so if `Agent` has no `effort` parameter
      (Claude Code before v2.1.292), go passive.
    - Otherwise use the **workflow path**: you will **call the Workflow

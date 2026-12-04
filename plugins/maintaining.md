@@ -76,7 +76,7 @@ plugins/
       personal-plan-tag-tiers/ personal-plan-model-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
-        adapters/                   <- claude-code.md, grok-build-desktop.md
+        adapters/                   <- claude-code.md (+ -ref.md), grok-build-desktop.md
         claude-agents/              <- 5 worker and reviewer agents (Claude only)
         claude-workflows/           <- plan-segment.js (Claude only)
         scripts/  tests/            <- plan_state, check_wave, wave_end, gate hook, tally; offline tests

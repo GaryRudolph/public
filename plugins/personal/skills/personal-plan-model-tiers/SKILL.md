@@ -11,23 +11,41 @@ description: >-
 
 # personal-plan-model-tiers
 
-Passive execution driver. This skill owns the **execution** layer — grouping
-tagged steps into waves (the no-thrash rule), inserting STOP markers, writing
-the passive Kickoff block, and handing each model swap off to you. It does
-**not** own tagging: the honest `[xdeep]` / `[deep]` / `[exec]` / `[fast]` tags come from
-the shared [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md)
-skill, which this skill invokes automatically when a plan is not tagged yet.
+Passive execution driver: groups tagged steps into waves, writes STOP and
+REVIEW markers and the passive Kickoff block, and hands each model swap to
+the Owner. Tags come from
+[`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md), run
+automatically when the plan isn't tagged.
 
-The canonical reference for tier definitions, the `[fast]` downgrade checklist,
-tag placement, the no-thrash rule, the model picker (Grok Build Desktop + Claude Code +
-thinking levels), the STOP marker template, token lines, expected cost, and
-the Cost table lives in:
+The rules live in `../personal-standards/standards/plan-execution.md`
+(gates) and the files it indexes: `plan-waves.md`, `plan-markers.md`
+(templates), `plan-models.md`, `plan-cost.md`, `plan-tokens.md`,
+`plan-progress.md`. Read only the section a step needs; this file doesn't
+repeat them.
 
-> `../personal-standards/standards/plan-execution.md` (gates) and the
-> files it indexes: `plan-waves.md`, `plan-markers.md` (templates),
-> `plan-models.md`, `plan-cost.md`, `plan-tokens.md`, `plan-progress.md`
+## Gates (fail-closed)
 
-Read only the section a step needs. This file does not duplicate them.
+**Review gate (fail-closed).** Before starting wave N+1 (via a STOP or
+Kickoff prompt), verify wave N's review verdict is `PASS` — either
+`last review: wave-N PASS` on the Status line or a matching `PASS` line
+in `## Review log`. If the verdict is `CONCERNS` or missing when
+required, set `Status:` to
+`BLOCKED at gate review-wave-N` (with `last review: wave-N CONCERNS` when
+applicable), re-post the concern, and end the turn. The next wave does
+not start until a human resolves the block. A fix-up wave added to resolve
+it is numbered `N-fix` (`N-fix2` if that fix-up draws another
+`CONCERNS`, then `N-fix3`) and gets its own Cost table row with expected
+`—` (standards §"Cost table").
+
+**At every STOP marker, these gates are fail-closed.** A missed,
+timed-out, dismissed, or ambiguous response to a STOP-marker question
+never authorizes continuing past that marker. If no explicit
+affirmative answer is received, record `BLOCKED at gate <identifier>`
+in the Kickoff `Status:` line (e.g.
+`Status: 2/5 groups done | BLOCKED at gate [exec]->[deep] | updated 2026-05-28`),
+re-post the STOP-marker question, and end the turn. The next session
+re-derives state from the `Status:` line and ` (done)` markers —
+a `BLOCKED at gate` status means re-post and wait, never assume approval.
 
 ## Procedure
 
@@ -67,9 +85,8 @@ Check whether the plan's executable headings already carry tiers (regex
   (doubt resolves down, to `[exec]`), but do not churn tags. A plan with
   no `## Shape` section gets one from the tagging skill's step 4.
 
-Tags reflect honest complexity and stay as-is from here on. This skill never
-rewrites a tag for thrash reasons — that happens only at the wave-grouping
-step below, and it changes the *execution wave*, not the tag.
+Never rewrite a tag to avoid a model swap: grouping (step 3) changes the
+wave, not the tag.
 
 ### 3. Group tagged steps into execution waves (no-thrash) and write wave markers
 
@@ -95,10 +112,8 @@ the step tag). Format and placement rules live in the standards section
 §"Wave annotation format". Skip this write if wave markers already exist
 (re-entry into a partially-executed plan).
 
-This is an execution-grouping decision only: a folded wave's execution tier
-(the model it runs on) can differ from a step's tag (its honest complexity).
-STOP markers and the Kickoff key off the execution tier. See the standards
-section §"Wave annotation format" and §"No-thrash rule" for the full rules.
+STOP markers and the Kickoff key off a wave's execution tier, which a fold
+can set above a step's tag (plan-waves.md "No-thrash rule").
 
 **Append the consolidation step when a criterion fires.** After grouping
 and before any marker is written, apply the standards' §"Consolidation
@@ -125,41 +140,9 @@ pair for each wave — `<group-id>` is the same identifier used in the
 Wave title format (e.g. `m1-s1-s5`). Default cadence is `review:
 every-wave` (see step 5).
 
-**Fit check.** If the plan has no Kickoff block yet, read its
-`## Execution` section; a tagged plan without one gets it first from the
-tagging skill's step 5 (standard §"Execution recommendation"). A `Chosen:` line naming
-this skill skips this. A recommendation of it skips the question too: the
-Owner invoking this driver is the pick, so append `Chosen:
-personal-plan-model-tiers, the waves' own models (<date>)` and go on.
-Otherwise ask before
-writing anything else, as a choice dialog where the harness has one, else
-in text: name the waves, step count and tiers and the rule that matched,
-with the recommended mode first, marked `(Recommended)`, then
-`STOP-and-swap anyway`, then each other mode that applies, never
-repeating the recommended one (`This session`, `This session with
-subagents`, and `personal-plan-orchestrate` on a harness it drives; when
-the plan lands as more than one PR, `A session per PR` in place of `This
-session with subagents`, so the dialog keeps to four options), each
-option's description naming its model and effort. Append `Chosen: <mode>, <model>
-(<date>)` to `## Execution` on the answer, with that mode's own model and,
-for subagents picked against the recommendation, its per-step lines
-(standard §"Execution recommendation").
-- **`This session`** or **`This session with subagents`:** keep the tags
-  and wave markers, write no REVIEW or STOP markers and no Kickoff block,
-  and work the plan in this session under core.md's rules, delegating as
-  the `Chosen:` line lists. If this session isn't on the model `Chosen:`
-  names, first say which `/model` and `/effort` to switch to, in either
-  direction (standard §"Driver fit"), and wait for the Owner's go. This
-  skill ends there.
-- **`A session per PR`:** hand the PRs over as `personal-plan-tag-tiers`
-  step 7 says for that mode; a PR whose own steps cross tiers on a
-  harness that can't set a subagent's model runs this skill in its own
-  session. This one ends.
-- **`STOP-and-swap anyway`:** go on to step 4.
-- **`personal-plan-orchestrate`:** run that skill on this plan; this one
-  ends.
-
-Any other answer, or none, re-asks.
+**Fit check.** When the plan has no Kickoff block yet, run reference.md
+"Fit check" before writing anything else: it may end this skill (another
+mode chosen) or go on to step 4. Any answer but a mode re-asks.
 
 ### 4. Insert STOP and REVIEW markers with handoff blocks
 
@@ -195,10 +178,8 @@ include:
    (`Wave {n} of {t} [{tier}] {group-id}`, e.g. `Wave 2 of 3 [exec] m2 s1-s3`)
    — the same title `personal-plan-orchestrate` uses for its
    subagents. `{n}` is the wave this STOP launches (the next wave), `{t}`
-   the total wave count from the Status line. This is advisory: a foreground
-   chat cannot set its own title, so the user pastes it as the new chat's
-   name if their harness supports it. Emit it even though there is no
-   guarantee it will be used. See the standards §"Wave title format".
+   the total wave count from the Status line. Always emit it, though a
+   foreground chat can't set its own title (the Owner may paste it).
 3. The next model + thinking level for **both** Grok Build Desktop and Claude Code
    (look up from the model picker in standards). Name the level on every
    row, even a model's default: Claude Code saves a typed `/effort` level
@@ -219,28 +200,20 @@ include:
    **token-line reminder** inline (append one line per model to `## Token
    log`, labeled `wave-<n> <group-id>`, with the format quoted, counted
    and priced per the log's counting header from step 5), and ends
-   with "Stop at the next STOP marker and report back" so the cascade is
-   preserved. There is no orchestrator in this flow, and the pasted chat
-   usually does not re-load this skill, so those inline reminders are the
-   only thing that tells the wave to update plan state and log its tokens —
-   never omit them, and do not move them into a separate checklist block in
-   the plan.
-5. For a STOP into an `[xdeep]` wave, the extras from the standards'
-   `[xdeep]` escalation note: for an audit-shaped wave (a whole-codebase or
-   cross-repo audit, or a broad sweep over many files), name Opus at xhigh
-   in place of Fable and start the prompt with the keyword `ultracode` so
-   that turn runs under ultracode (for a wave that may take more than one
-   turn, run `/effort ultracode` in that chat instead); otherwise the wave
-   runs Fable at xhigh with no ultracode. Add one line naming the `[xdeep]`
-   upgrade checklist condition each step met. Grok Build Desktop has no ultracode
-   equivalent; its `[xdeep]` row is Fable at xhigh alone. Never name max.
+   with "Stop at the next STOP marker and report back". Keep both
+   reminders inline in every prompt, never as a checklist in the plan: the
+   pasted chat won't load this skill, so they're all that tells the wave to
+   update plan state and log its tokens.
+5. For a STOP into an `[xdeep]` wave, the extras in reference.md
+   "`[xdeep]` STOP extras" (ultracode only for an audit-shaped wave; never
+   max).
 
 Use `->` ASCII arrows in the marker so it stays safe in terminals and grep.
 
 ### 5. Write the Kickoff block to the top of the plan file
 
 Use the **passive** variant of the Kickoff template from the standards
-section (`§"Model-tier stop points" → "Kickoff template"`). Fill in the
+(plan-markers.md "Kickoff template"). Fill in the
 `Status:` line with `0/N groups done | last review: — | current: <first
 group> <tier> | updated <today>` where `N` is the total number of waves
 after the no-thrash folding pass. Add a `review: every-wave` line
@@ -262,11 +235,8 @@ after the no-thrash folding pass. Add a `review: every-wave` line
   audit-shaped wave and the checklist line).
 - On a task branch, the prompt body carries the same `On branch <name>
   (task branch)` line as the STOP prompts (step 4).
-- Include a `Suggested chat title:` line in the Wave title format for the
-  first wave (`Wave 1 of N [<tier>] <first group>`) — the same advisory
-  title as the STOP markers (step 4). Emit it even though a foreground chat
-  cannot set its own title; the user pastes it as the new chat's name if
-  their harness supports it.
+- A `Suggested chat title:` line for the first wave (`Wave 1 of N
+  [<tier>] <first group>`), as in step 4.
 
 Write the resulting block at the top of the plan file, above the first
 heading, inside a fenced code block. The Kickoff block is **idempotent**:
@@ -274,43 +244,17 @@ if a Kickoff block already exists at the top of the file (any line
 matching `--- KICKOFF: ... ---`), replace it with the appropriate
 variant rather than appending. A plan never carries more than one
 Kickoff block. Apart from the Cost table and the counting header below,
-do not modify any other content in the plan. Do **not** write any
-separate progress checklist block into the plan — the progress-update
-and token-line reminders live inline in the Kickoff/STOP prompt bodies
-(see step 4), which is the only surface a fresh pasted chat reliably
-reads.
+do not modify any other content in the plan. No separate progress checklist block: the reminders live inline in the
+prompts (step 4).
 
-**Write the Cost table directly below the Kickoff block** (standards
-§"Cost table"). Estimate each wave per standards §"Expected cost": each
-step at the row for the model and effort that run the wave's execution
-tier in this harness (or the harness the user names), with only an
-audit-shaped `[xdeep]` step on the ultracode row, times the step's size
-factor, plus the wave's review beat. Label the table with that harness (e.g.
-`**Cost (API-equiv, Claude Code models)**`), give it one row per wave, a
-`kickoff` row for this chat (standards §"Expected cost", "Kickoff row")
-and a **Total** row, and keep the one-line accuracy note under it. Print
-the Kickoff block and the table in chat. When you replace an existing
-Kickoff, keep the table; recompute its expected columns only when
-re-grouping changed the waves before any wave has run, and say so. After
-a wave has run, a re-plan adds rows with expected `—` instead.
-
-**Write the counting header at the top of `## Token log`** (standards
-§"Token line format", "Counting header"), creating the section at the
-bottom of the plan. For the harness the Cost table names, it carries the
-token line format and row labels, that harness's usage source and how to
-normalize it (the accumulation heuristic on Grok Build Desktop and Muse Code), the
-price rows of the models this plan's waves and reviews run (alts the Next
-model rows name included), and the one-line formula: everything a pasted
-wave or review chat needs to write its lines without reading the
-standard. When you replace an existing Kickoff or re-enter the plan, keep
-the header, refreshing it in place when the waves will now run in another
-harness or on other models; never write a second one.
+**Write the Cost table below the Kickoff block and the counting header at
+the top of `## Token log`** as reference.md "Cost table and counting
+header" says; print the Kickoff block and the table in chat.
 
 After writing the Kickoff block, **seed the native todo list**: create
 one todo per group (in order), with the first group as `in_progress` and
 all others as `pending`. Use the group identifier (e.g. `m1 s1-s3 [exec]`)
-as the todo content. See `§"Model-tier stop points" → "Progress tracking"`
-in the standards for the full convention.
+as the todo content. See plan-progress.md for the convention.
 
 ### 6. Ask the user where to execute
 
@@ -324,23 +268,18 @@ ask it there: one question, options `New session (Recommended)` (its
 description names the first wave and its model) and `This session`. On a
 Claude Code cloud runner with `create_session`, the first splits in two:
 `Start a new session now (Recommended)` (repo, the first wave's model,
-the task branch) and `Queue a card`. Elsewhere ask in text. Wait for the
-user's answer. Treat any non-affirmative reply (silence, dismissal,
+the task branch) and `Queue a card`. Elsewhere ask in text. Treat any non-affirmative reply (silence, dismissal,
 ambiguous answer, or failure to respond) as **new chat**, and on such a
 runner as a card: nothing starts spending without a yes.
 
-This question is fail-closed: a missed or ambiguous answer defaults to
-new chat (the safer path) and never authorizes continuing execution in
-this chat. See `standards/plan-execution.md` §"STOP gate semantics (fail
-closed)" for the canonical rules — approval is per-gate, a prior
-one-time "continue" in another context is not a standing waiver here,
-and the only way to authorize multiple unattended steps is an explicit
-"run unattended" / "auto-approve the next N steps" instruction.
+Fail closed: anything but an explicit "this session" means new chat, and
+an earlier "continue" elsewhere is no waiver, and only "run unattended"
+authorizes several steps (plan-execution.md "STOP gate semantics").
 
 ### 7. Branch on the answer
 
 - **New chat (default).** Append this chat's `kickoff` token line to
-  `## Token log` (see "Token tally on report-back" below). Print a short
+  `## Token log` (reference.md "Token tally on report-back"). Print a short
   summary (the waves with their tiers, the Cost table, the Shape section
   for the Owner to trim, the plan path),
   then hand over the Kickoff prompt as standards §"Handing work to
@@ -378,14 +317,13 @@ In whichever chat executes a group, **before halting at the STOP marker**:
    count, set `current:` to the next group's identifier, and refresh
    the date.
 4. Append this chat's token lines to `## Token log`, as the prompt's
-   token-line reminder says (see "Token tally on report-back").
+   token-line reminder says (reference.md "Token tally on report-back").
 5. On a task branch, commit; a runner also pushes (core.md "Save before
    you wait"). The STOP question is then only about the next wave and
    names the commit range. On a shared branch, offer the commit as its
-   own choice (standards §"STOP gate semantics"); a workstation asks once,
-   at its first pause (end of the first step), before anything is
-   committed, whether to cut a task branch (core.md "Cut a task branch off
-   a shared branch"). A chat that cuts one adds its `On branch` line to the
+   own choice (standards §"STOP gate semantics"); a workstation asks at its first
+   pause whether to cut a task branch (core.md "Cut a task branch off a
+   shared branch"). A chat that cuts one adds its `On branch` line to the
    remaining STOP prompts (and REVIEW prompts, when the plan is tracked)
    with its first commit.
 
@@ -407,136 +345,15 @@ append one line to `## Review log` per standards §"Review log" and its
 the Kickoff `Status:` line (`wave-N PASS` or `wave-N CONCERNS`), and
 report back. Do **not** fix or start the next wave.
 
-**Review gate (fail-closed).** Before starting wave N+1 (via a STOP or
-Kickoff prompt), verify wave N's review verdict is `PASS` — either
-`last review: wave-N PASS` on the Status line or a matching `PASS` line
-in `## Review log`. If the verdict is `CONCERNS` or missing when
-required, set `Status:` to
-`BLOCKED at gate review-wave-N` (with `last review: wave-N CONCERNS` when
-applicable), re-post the concern, and end the turn. The next wave does
-not start until a human resolves the block. A fix-up wave added to resolve
-it is numbered `N-fix` (`N-fix2` if that fix-up draws another
-`CONCERNS`, then `N-fix3`) and gets its own Cost table row with expected
-`—` (standards §"Cost table").
-
-**At every STOP marker, these gates are fail-closed.** A missed,
-timed-out, dismissed, or ambiguous response to a STOP-marker question
-never authorizes continuing past that marker. If no explicit
-affirmative answer is received, record `BLOCKED at gate <identifier>`
-in the Kickoff `Status:` line (e.g.
-`Status: 2/5 groups done | BLOCKED at gate [exec]->[deep] | updated 2026-05-28`),
-re-post the STOP-marker question, and end the turn. The next session
-re-derives state from the `Status:` line and ` (done)` markers —
-a `BLOCKED at gate` status means re-post and wait, never assume approval.
-
 When the **last group finishes**, its chat updates progress and logs its
 tokens like any other wave and stops. The final-completion steps from
-`§"Model-tier stop points" → "Progress tracking" → "Final completion"`
-in the standards run in the last wave's review beat, on `PASS`, as its
+plan-progress.md "Final completion" run in the last wave's review beat, on `PASS`, as its
 REVIEW prompt says (in the last wave's own chat when `review:` is off):
 replace the Kickoff marker with `--- KICKOFF: plan complete ---`, add the
-actual columns to the Cost table (see "Token tally on report-back"
-below), and append the Completion summary at the bottom of the plan
+actual columns to the Cost table (reference.md "Token tally on report-back"), and append the Completion summary at the bottom of the plan
 file.
 
-## Token tally on report-back
+## Reference
 
-This chat ends its report-back with one token line per model it ran, in
-the canonical format of `../personal-standards/standards/plan-tokens.md`
-§"Token line format":
-
-- **Kickoff** (both branches of step 7): `kickoff <plan-name>`, for the
-  work through writing the Kickoff block, the Cost table and the counting
-  header.
-- **Wave 1** (current-chat branch only): `wave-1 <group-id>`, for the work
-  since the kickoff line: only those calls when the harness has real
-  usage, or the heuristic's form for part of a chat (`T0` is the kickoff's
-  tokens).
-
-`<group-id>` is the group identifier from the plan with hyphens (e.g.
-`m1-s1-s3`). Later wave chats and review-beat chats write their own
-`wave-N` and `review-wave-N` lines, from the token-line reminder in the
-prompts they paste (step 4), counted and priced per the counting header
-step 5 writes, so they read the plan, not the standard.
-
-Take the counts from the **source precedence** in the same standards file
-(§"Token accounting — source precedence"):
-
-- **Claude Code**: this chat's session transcript, deduped by `message.id`
-  (exact). A subagent this chat delegated to adds the exact input-side
-  counts from its own transcript, with output estimated for the calls the
-  standards table names, so that model's line carries `(output est.)` and
-  ends with `session <id>`.
-- **Codex, Gemini CLI, the `grok` CLI**: that harness's usage, normalized per
-  the standards table.
-- **Grok Build Desktop**: usage the user pastes, else the accumulation heuristic,
-  labeled `(heuristic)`.
-- **Muse Code**: the accumulation heuristic, labeled `(heuristic)`.
-
-Accuracy follows the source, as the standards section states. Price each
-line with the cache-aware formula and its model's list rates (§"Model price
-table"): API-equivalent, whatever the harness bills. The counting header
-(step 5) carries these rules cut to the harness the Cost table names, with
-the rates of the models the plan's waves and reviews run.
-
-**Also write the lines to the plan file.** Append them to the `## Token log`
-section at the bottom of the plan file, below its counting header (step 5
-creates both). This persists the lines across separate chats, and the Cost
-table's actual columns come from it.
-
-At final completion (the last wave's review beat, step 7), the actual
-tokens and actual $ columns come from the `## Token log` (standards §"Cost
-table": each wave row sums its `wave-N` and `review-wave-N` lines across
-models, and the `kickoff` row its `kickoff` lines), and the completed table
-prints alongside the Completion summary. The Token log keeps the per-model
-detail.
-
-## Delegating to subagents
-
-This is the in-chat form of the standard's `this session with subagents`
-mode, applied inside a wave's chat. When a `[deep]` parent reaches an
-`[exec]` or `[fast]` group, prefer delegating to a subagent on the cheaper
-model from the picker rather than burning the deep context on mechanical
-work, when the brief costs less than the work. Pass: the spec section, the
-exact files to touch, acceptance criteria, and a hard scope limit naming
-the exact steps to implement and instructing the subagent to stop and report
-back after completing them. Spell out the git instruction too: on a task
-branch, commit each finished step and don't push or switch branches; on a
-shared branch, don't commit. The deep parent reviews the subagent output
-before moving to the next STOP marker, and only the parent pushes. Count
-the subagent's tokens in the wave's token lines, one line per model. See the
-standards section "Delegating execution to subagents" for the full
-guidance.
-
-## On a runner
-
-This driver has no unattended mode. Each STOP is a model swap, and only a
-human can make one: `/model` in the session, or a new session started from
-the STOP prompt. On a runner (a cloud or self-hosted session) it saves at
-each STOP (the plan, the handoff with the pending question, a commit and a
-push, per core.md "Save before you wait") and stops, as it does anywhere,
-and the Owner starts the next wave on the model the marker names. On Claude Code
-with the plugin loaded, say in one line that
-[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) can run
-the plan instead, since it sets the model per subagent. Don't run every
-wave on the session's model to remove the stops: it spends `[deep]` rates on
-`[fast]` work. Each wave's chat ending at its STOP is what the standard's
-§"Session lifetime and context" asks for: the next wave starts small. On a
-runner, start it with `create_session` (step 7), which lands on the wave's
-model; a card lands on this session's model unless the Owner sets it under
-Options.
-
-## See also
-
-- [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md) — the
-  shared tagging skill this one invokes when a plan isn't tagged. Run it
-  directly first when you only want to see a plan's complexity before
-  choosing a driver.
-- [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) —
-  active counterpart, on Claude Code and Grok Build Desktop. Same tagging and model
-  picks, but the parent delegates each wave to subagents on the tier's model
-  (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build Desktop) and
-  continues automatically, pausing only where its recorded mode stops (every
-  STOP gate when gated, or only questions, failures, premium work and the
-  cost guard when unattended). Use it when you want the cascade run for you
-  instead of stopping at every tier boundary.
+reference.md: "Token tally on report-back" (each chat's token lines),
+"Delegating to subagents", "On a runner".

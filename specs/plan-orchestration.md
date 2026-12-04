@@ -87,7 +87,7 @@ The parent records it as `mode: <mode> | proposed ... | guard 3x min $50 | fixup
 
 **The Kickoff prompt** (`kickoff.md` "The Kickoff prompt") is how a new session continues the run. It names the repo as `<owner>/<repo>` and the plan's repo-relative path (`In GaryRudolph/public, read specs/handoffs/plan-auth-otter.md.`; `Read <absolute path>.` only for a plan in no git repo, which then works only on that machine), always an `On branch` line (one entry per repo when names differ), and after the answer a mode line, exactly `Run in unattended mode.` or `Run in gated mode.`. After the answer only two things rewrite it: a mode switch (its mode line) and a cloud session keeping its own branch (its `On branch` line). So the handoff's resume step is always "paste the plan's Kickoff prompt".
 
-**A new session on a plan already kicked off** (`loop.md` "Resume" has the order):
+**A new session on a plan already kicked off** (`resume.md` "Resume" has the order):
 - **A paste counts** only when a human message, whitespace collapsed, is the plan's whole Kickoff prompt as committed, with its mode line; only its `On branch` lines may differ. "run unattended", the mode line alone, or the prompt plus extra words is not a paste. A paste never answers a gate, a `needs_info` question, a waiver or the kickoff question, so a plan `BLOCKED` at a gate gets that question re-posted, after the paste's confirmation is recorded for the new session (the hook takes an unattended mode only from one that names the session).
 - **When the paste counts and the record's `harness=` and `runner=` tokens equal the session's,** it records `confirmed <date> session <new id> by Kickoff prompt: Run in <mode> mode.`, commits and pushes, and then, when Status shows `BLOCKED`, re-posts that question and waits for the Owner's answer; otherwise it prints the kickoff summary with the spend so far and dispatches without asking. It asks the kickoff question again when the environment differs (another runner token or harness; another harness also recomputes the Cost table and refreshes the counting header), when no mode was confirmed yet, or on another machine (path c).
 - **(a) Same machine:** the clone is on the task branch already.
@@ -188,7 +188,7 @@ Both guards set heredoc bodies and quoted strings aside first, and each acts onl
 
 `<P>` is the plugin's name, read from the skill's own name without `-plan-orchestrate`. The skill folder, the manifest's `name` and `args.plugin` always agree, so a renamed copy of the plugin (the phase 0 spike's `orch-spike`, or another org's) works unchanged.
 
-**The gate hook's rules** for a launch of any `*:plan-segment` (numbered as in `orchestrate_gate.py`; `adapters/claude-code.md` has the deny-to-fix table):
+**The gate hook's rules** for a launch of any `*:plan-segment` (numbered as in `orchestrate_gate.py`; `adapters/claude-code-ref.md` "The hooks" has the deny-to-fix table):
 1. `args.state` equals `plan_state.py` run now from disk.
 2. Approvals ride only on a launch in a turn a human message started or joined mid-turn, and `approval` is that human's latest message verbatim. An approval, a group's `answer`, a waiver or a mode answer that is the Kickoff prompt or holds its mode line is denied: a paste answers nothing.
 3. `canaryDone` is true only after an earlier canary launch in this session: one with `canaryDone` false, whether its unit split off a canary group or ran whole with one group.

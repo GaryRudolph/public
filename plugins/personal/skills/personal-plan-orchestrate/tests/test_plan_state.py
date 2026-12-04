@@ -615,7 +615,7 @@ def a_kickoff_prompt_must_name_the_plans_repo_and_path():
 
 
 
-# ---- loop.md "Resume": a fresh session answers the stop the last one saved ----
+# ---- resume.md "Resume": a fresh session answers the stop the last one saved ----
 
 @test
 def a_resume_re_records_the_mode_and_keeps_every_kind_of_stop():

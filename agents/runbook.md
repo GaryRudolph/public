@@ -88,8 +88,8 @@ default for marketplaces added this way.
   no one to ask, so allow `Workflow(personal:plan-segment)` in its settings,
   with `git add`, `git commit`, `git push` and the repo's test commands, and
   leave `gh pr`, tag and deploy commands out. The orchestrate adapter,
-  `plugins/personal/skills/personal-plan-orchestrate/adapters/claude-code.md`,
-  has the rest.
+  `plugins/personal/skills/personal-plan-orchestrate/adapters/claude-code-ref.md`
+  "Permissions", has the rest.
 - Leave **`workstation`** off the account and install it locally in m3.s4,
   so cloud and runner sessions don't carry a Mac-only skill description.
   The whisper skills Cowork runs live in the notes repo (see their
