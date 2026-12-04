@@ -69,6 +69,10 @@ check("problems: missing reason, no revisit trigger, unknown group, no outcome, 
       and any("decided needs its choice" in p for p in s["problems"])
       and any("fix takes no text" in p for p in s["problems"]), s["problems"])
 
+rc, s, err, _ = run(walk(("a", "fix"), ("b", "pendng"), ("c", None)))
+check("a misspelled or missing outcome isn't recorded: it's next, so it gets asked",
+      s["recorded"] == 1 and s["next"]["id"] == "b" and s["phase"] == "first pass" and s["counts"]["unknown"] == 2, s)
+
 text = walk(("a", "fix"), ("b", "pending"))
 rc, s, err, after = run(text, "--write-status")
 check("--write-status rewrites only the Status line",

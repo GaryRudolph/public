@@ -3,17 +3,18 @@
 
     walk_state.py <walk-file.md> [--write-status]
 
-Each `## <id> <title>` section is one item, in walk order, with its `Kind:`,
+Each `## <id> <title>` section is one item (every `## ` heading is), in walk order, with its `Kind:`,
 `Outcome:` and `Note:` lines. It prints:
 
 - `total` and `counts`: items by outcome, each outcome keyed by its first
   word (`decided`, `fix`, `accepted`, `deferred`, `pending`, `skipped`,
-  `skipped twice`), and `recorded`: every item with a final outcome, which
-  is all but `pending` and `skipped`.
+  `skipped twice`; `unknown` for none or one outside the table), and
+  `recorded`: every item with a final outcome from the table.
 - `phase`: `first pass` while any item is `pending`, then `second pass`
   while any is `skipped` (each is walked once more; a second skip records
   `skipped twice`, never asked again), then `end`.
-- `next`: the item to ask now, the first `pending` one, else the first
+- `next`: the item to ask now, the first `pending` one (or with no
+  outcome the table knows), else the first
   `skipped` one, with its `position` (n of `total`, counting every item, so
   a resumed walk shows its real place), `id`, `title`, `kind` and line;
   null at `end`.
@@ -125,8 +126,8 @@ def state(text):
     counts = {}
     for k in kinds:
         counts[k or "unknown"] = counts.get(k or "unknown", 0) + 1
-    recorded = sum(1 for k in kinds if k not in FINAL_EXCLUDED)
-    pending = [n for n, k in enumerate(kinds) if k == "pending"]
+    recorded = sum(1 for k in kinds if k is not None and k not in FINAL_EXCLUDED)
+    pending = [n for n, k in enumerate(kinds) if k in ("pending", None)]  # no outcome, or one outside the table: ask it
     skipped = [n for n, k in enumerate(kinds) if k == "skipped"]
     phase = "first pass" if pending else "second pass" if skipped else "end"
     at = (pending or skipped or [None])[0]
