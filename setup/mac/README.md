@@ -165,7 +165,7 @@ create Symbolic Links
   - Claude
   - ChatGPT
   - Grok Build (the desktop app, `/Applications/Grok Build.app`; fish's
-  `grok-build` opens it). A `Cursor.app` that updated itself also shows as
+  `grok-build` runs its bundled CLI). A `Cursor.app` that updated itself also shows as
   "Grok Build": delete `/Applications/Cursor.app` so only one copy is left
   - Jabra Direct
   - Parallels

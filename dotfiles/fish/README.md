@@ -255,9 +255,10 @@ context from the first path-like argument — or pwd if none — via
 
 This means `cd ~/Projects/agerpoint/bok && code .` opens the agerpoint
 VS Code, and `code ~/Projects/agerpoint/bok` from anywhere does the same.
-Grok Build isn't routed: it has one account. `grok-build [path]` opens the
-Grok Build desktop app (`open -a "Grok Build.app"`) without this shell's context
-markers; the `grok` TUI has no wrapper.
+Grok Build isn't routed: it has one account. `grok-build [path]` runs the
+desktop app's own `grok-build` CLI (from `PATH`, else
+`/Applications/Grok Build.app/Contents/Resources/app/bin/`) without this shell's
+context markers; the `grok` TUI has no wrapper.
 Personal, lolay, nowline, and deskhound all share the personal VS Code/OpenCode
 and the lolay Claude account. The personal Claude login in `~/.claude` is no
 longer routed; force it with `claude-personal`.

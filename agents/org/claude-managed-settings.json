@@ -83,6 +83,8 @@
       "Bash(gradle tasks)",
       "Bash(gradle test)",
       "Bash(grep)",
+      "Bash(grok-build --help)",
+      "Bash(grok-build --version)",
       "Bash(head)",
       "Bash(helm diff)",
       "Bash(helm lint)",
