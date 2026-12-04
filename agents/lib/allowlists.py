@@ -326,7 +326,11 @@ def _os_error(error: OSError) -> None:
 JSON_WHITESPACE = " \t\n\r"
 
 
-def _nan_is_null(_name: str) -> None:
+def _nan_is_null(name: str) -> None:
+    # jq reads NaN as null. Infinity it turns into a double, which this port
+    # doesn't print the way jq does, so a file holding one is refused.
+    if name != "NaN":
+        raise ValueError(f"{name} is not supported")
     return None
 
 
@@ -339,7 +343,7 @@ _DECODER = json.JSONDecoder(
 
 def parse_stream(text: str) -> list[Json]:
     """Every JSON value in text, as jq reads a file: values back to back."""
-    if text.startswith("﻿"):
+    if text.startswith("\ufeff"):
         text = text[1:]
     values = []
     index = 0
@@ -365,10 +369,29 @@ def read_values(path: str) -> list[Json]:
     data = read_bytes(path)
     if data is None:
         raise JqError(f"Could not open {path}", path)
+    text = data.decode("utf-8", "replace")
     try:
-        return parse_stream(data.decode("utf-8", "replace"))
+        values = parse_stream(text)
     except (ValueError, RecursionError) as error:
         raise JqError(f"{path}: {error}", path) from error
+    # A lone surrogate escape decodes here but not in jq, and can't be
+    # written back as UTF-8: refuse the file, as jq did.
+    if _SURROGATE_ESCAPE.search(text) and _has_surrogate(values):
+        raise JqError(f"{path}: a \\u escape is a lone surrogate", path)
+    return values
+
+
+_SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
+
+
+def _has_surrogate(value: Json) -> bool:
+    if isinstance(value, str):
+        return any("\ud800" <= char <= "\udfff" for char in value)
+    if isinstance(value, dict):
+        return any(_has_surrogate(k) or _has_surrogate(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_has_surrogate(item) for item in value)
+    return False
 
 
 def jq_type(value: Json) -> str:
@@ -433,7 +456,7 @@ def _equality_key(value: Json) -> tuple | None:
     if kind == "string":
         return ("string", value)
     if kind == "number":
-        return ("number", Decimal(value).normalize())
+        return ("number", Decimal(value))  # Decimal hashes equal values alike
     if kind in ("null", "boolean"):
         return (kind, value)
     return None
@@ -528,7 +551,7 @@ def jq_length(value: Json) -> Json:
     if kind == "boolean":
         raise JqError(f"{_describe(value)} has no length")
     if kind == "number":
-        return abs(Decimal(value))
+        return Decimal(value).copy_abs()  # exact, whatever the exponent
     return len(value)
 
 
@@ -956,7 +979,9 @@ class MetaRenders:
         has_jq_failed = done.returncode != 0
         values: dict[str, list[Json]] = {stage.name: [] for stage in STAGES}
         failed = {stage.name: has_jq_failed for stage in STAGES}
-        for line in done.stdout.decode("utf-8", "replace").splitlines():
+        # One value per line. Not splitlines(), which also breaks on U+2028
+        # and U+0085, which jq prints raw inside strings.
+        for line in done.stdout.decode("utf-8", "replace").split("\n"):
             if not line.strip():
                 continue
             record = json.loads(line)
