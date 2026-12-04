@@ -1,14 +1,12 @@
 ---
 name: personal-plan-model-tiers
 description: >-
-  Passive STOP-and-swap driver for a tiered plan: group the tagged steps into
-  waves (no-thrash), insert a STOP marker at every tier boundary with the next
-  model for Grok Build Desktop and Claude Code and a copy-pasteable handoff prompt, and
-  leave each model swap to the Owner. Tags via personal-plan-tag-tiers when the
-  plan isn't tagged. Use when the user asks to "split a plan by model tier",
-  "stop when the model should change", "STOP-and-swap", "run this with
-  personal-plan-model-tiers", when a plan's ## Execution section recommends
-  it, or when the harness can't set a model per subagent.
+  Passive STOP-and-swap driver for a tiered plan: groups tagged steps into
+  waves and writes a STOP marker with the next model and a handoff prompt
+  at each tier boundary; the Owner swaps models. Use for "split a plan by
+  model tier", "STOP-and-swap", "stop when the model should change", when
+  a plan's ## Execution recommends it, or when the harness can't set a
+  model per subagent.
 ---
 
 # personal-plan-model-tiers

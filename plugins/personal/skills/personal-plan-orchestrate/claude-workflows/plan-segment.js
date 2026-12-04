@@ -1,7 +1,7 @@
 export const meta = {
   name: 'plan-segment',
-  description: 'Run one dispatch unit of a tagged plan for personal-plan-orchestrate: one wave, every working directory executed and then reviewed',
-  whenToUse: 'Only when the personal-plan-orchestrate skill launches it with plan_state.py output and the contracts for that unit',
+  description: 'Runs one wave of a tagged plan for personal-plan-orchestrate: each working directory executed, then reviewed',
+  whenToUse: 'Only when personal-plan-orchestrate launches it',
   // Draft is left out on purpose: only a premium unit with xdeepDrafts uses it, and an
   // undeclared phase still gets its own group, so other runs don't show an empty one.
   phases: [

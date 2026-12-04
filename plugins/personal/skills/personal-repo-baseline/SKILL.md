@@ -1,15 +1,11 @@
 ---
 name: personal-repo-baseline
 description: >-
-  Audit and apply the per-repo agent baseline, the settings the personal
-  plugin can't carry: .claude/settings.json ($schema), GitHub squash-merge
-  settings, a review-guide PR template, Copilot review instructions, CI on
-  draft PRs, and the docs map in AGENTS.md with a CI link check. Dry-run
-  first; apply repo by repo with confirmation. personal-new-project runs it
-  last. Triggers: "repo baseline", "set up this repo for agents", "add
-  .claude/settings.json", "squash merge settings", "CI doesn't run on
-  drafts", "add a docs map", "check doc links in CI", "update this repo to
-  the baseline", "personal-repo-baseline".
+  Audits and applies the per-repo agent baseline the plugin can't carry:
+  .claude/settings.json, squash-merge settings, the review-guide PR
+  template, Copilot instructions, CI on drafts, and the AGENTS.md docs
+  map. Use for "repo baseline", "set up this repo for agents", "squash
+  merge settings", "CI doesn't run on drafts", "add a docs map".
 ---
 
 # Repo Baseline Skill

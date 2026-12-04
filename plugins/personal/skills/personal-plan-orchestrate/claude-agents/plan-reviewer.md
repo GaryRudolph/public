@@ -1,6 +1,6 @@
 ---
 name: plan-reviewer
-description: Claude Code only. Read-only review, drafting and judging for a personal-plan-orchestrate unit at any tier; the caller sets the model and effort. Never use it proactively or for any other task.
+description: Read-only reviewer, drafter and judge that personal-plan-orchestrate dispatches. The caller sets its model and effort. Never use it proactively or for any other task.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash

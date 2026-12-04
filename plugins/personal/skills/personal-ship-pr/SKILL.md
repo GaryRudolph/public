@@ -1,16 +1,12 @@
 ---
 name: personal-ship-pr
 description: >-
-  Take a finished change from draft PR to merge-ready with the review guide,
-  /code-review, CI and rounds on any review the repo requests (never
-  requesting one itself), then stop for the Owner to merge
-  (never merges). A trivial prose change takes the fast lane ("ship it fast"
-  asks for it). Triggers: "open a PR", "PR this", "ship it", "punch it
-  chewie", "make it so" (as the whole message, not "make it so that ..."),
-  "get this ready to merge", the work on a task branch is done, a PR was
-  just opened (the plugin's hook says so), and a personal-plan-orchestrate
-  run completes. "Fix the conflict" or "resolve conflicts" on an open PR
-  enters at "Keeping up with the base", not step 1.
+  Takes a finished change from draft PR to merge-ready (review guide,
+  /code-review, CI, requested reviews), then stops for the Owner to merge.
+  Use for "open a PR", "PR this", "ship it", "ship it fast", "punch it
+  chewie", "make it so" (as the whole message), "get this ready to merge",
+  when task-branch work is done or a PR just opened, and for "fix the
+  conflict" on an open PR.
 ---
 
 # personal-ship-pr

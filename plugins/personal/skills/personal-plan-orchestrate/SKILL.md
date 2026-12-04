@@ -1,15 +1,11 @@
 ---
 name: personal-plan-orchestrate
 description: >-
-  Actively orchestrate a tiered plan: a Sonnet parent (Opus on request)
-  dispatches each wave to subagents on the tier's model, hands gate calls
-  and re-plans to an Opus subagent, and pauses only where the plan's
-  recorded mode stops (gated or unattended). On Claude Code it uses
-  the Workflow tool, on Grok Build Desktop `Task` subagents; elsewhere it points to the
-  passive driver. Use when the user asks to "orchestrate this plan",
-  "delegate exec groups", "run the plan unattended", "run plan in parallel
-  where possible across repos / worktrees", or wants the cascade run
-  automatically rather than stopping at each handoff.
+  Actively runs a tiered plan: a parent dispatches each wave to subagents
+  on the tier's model and pauses only where the plan's gated or unattended
+  mode stops. Use for "orchestrate this plan", "run the plan unattended",
+  "delegate exec groups", "run in parallel across repos", or to run the
+  cascade without stopping at each handoff.
 ---
 
 # personal-plan-orchestrate

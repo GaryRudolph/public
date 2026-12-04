@@ -1,13 +1,10 @@
 ---
 name: personal-makefile
-description: >
-  Audit and align project Makefiles to the personal Makefile standard: target
-  vocabulary, self-documenting help, workspace/polyrepo delegation, danger
-  guards, and Makefile.md companions. Detects layout (single repo, workspace
-  + repos.mk, submodule estate, plain folder of sibling repos). Dry-run first;
-  apply repo-by-repo with explicit confirmation. Never bootstraps a missing
-  workspace. Triggers: "align makefiles", "audit make targets", "fix makefile
-  conventions", "standardize makefile", "makefile audit", "personal-makefile".
+description: >-
+  Audits and aligns Makefiles to the personal Makefile standard (target
+  names, self-documenting help, workspace delegation, danger guards,
+  Makefile.md), single repo or workspace. Use for "align makefiles",
+  "audit make targets", "standardize makefile", "makefile audit".
 ---
 
 # Makefile Align Skill

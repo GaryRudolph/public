@@ -1,13 +1,11 @@
 ---
 name: personal-plan-tag-tiers
 description: >-
-  Tag every executable step in a plan as [xdeep], [deep], [exec], or [fast],
-  then recommend how to run it, with model and effort, in the plan's ##
-  Execution section. Writes no wave markers, STOP markers or Kickoff blocks
-  and runs no step. Use when the user asks to "tag the tiers", "tag xdeep /
-  deep / exec / fast", "show how complex this plan is", "how should I run
-  this plan", "which driver", or wants the readout before choosing how to
-  run it. The driver skills call it when a plan isn't tagged yet.
+  Tags every executable step of a plan [xdeep], [deep], [exec] or [fast]
+  and recommends how to run it (driver, model, effort) in the plan's ##
+  Execution section, without running anything. Use for "tag the tiers",
+  "tag xdeep / deep / exec / fast", "how complex is this plan", "how
+  should I run this plan", "which driver".
 ---
 
 # personal-plan-tag-tiers

@@ -128,6 +128,37 @@ quietly on some surfaces, so CI runs `make -C agents validate test` on every PR.
   not `~/Projects/...`, so the path works in the plugin cache and through
   `~/.agents/skills` symlinks.
 
+## Writing for context
+
+What a skill costs is what it puts in context, and when.
+[specs/context-budget.md](../specs/context-budget.md) has the measurements
+and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
+
+- **The description routes; it holds no rules.** Third person, what the
+  skill does, then the phrases that should trigger it, key use case first,
+  at most 400 characters. It loads into every session, and Claude Code
+  drops the least-used descriptions when the listing overflows. A rule
+  belongs in the body.
+- **The hot path fits in 20,000 bytes.** After compaction Claude Code keeps
+  only a skill's first 5,000 tokens. Put the order, the gates and the exits
+  first; move rare branches to a `reference.md` (or a named file) that
+  `SKILL.md` links one level deep with a "read when …" line, headings kept
+  so citations still land. A file in `OVER_BUDGET` may shrink but not grow.
+- **A rule that must hold every time is a hook.** Prose can be skipped or
+  compacted away; the PR, card, archive and Workflow guards can't.
+- **Cite the smallest thing that holds the rule.** Name the file and the
+  section, and keep cited files under about 25 KB; split a standard by
+  reader rather than citing one section of a large file. A reference file
+  over 100 lines starts with a contents list.
+- **Say it once.** A rule lives in core.md, one standard, or one skill;
+  everywhere else cites it. Don't restate what a script prints or what
+  core.md already says.
+- **Directive, one clause of why.** An imperative, plus the reason only
+  when it changes how the rule is applied. History and evidence go to
+  `specs/`.
+- **Time-sensitive facts in one place.** Model names, prices and benchmark
+  scores live in one file with an as-of date; templates point at it.
+
 ## Surfaces and what they load
 
 | Surface | Skills | Always-on core | How it gets the plugin |
@@ -148,7 +179,7 @@ of a skill with the same name, so installing their plugin on top of the
 ## Adding a skill
 
 1. Create `plugins/personal/skills/personal-<name>/SKILL.md` with `name` and
-   `description` frontmatter. The name is lowercase with hyphens and starts
+   `description` frontmatter, sized per "Writing for context". The name is lowercase with hyphens and starts
    with `personal-`. Use `workstation` instead if the skill needs
    local files. A skill that only makes sense inside one repo belongs in
    that repo's `.agents/skills/` instead, with no prefix: the prefix only

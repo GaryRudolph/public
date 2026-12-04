@@ -1,16 +1,12 @@
 ---
 name: personal-standards
 description: >-
-  Gary Rudolph's personal engineering standards: core working agreements
-  (commit and push freely on a task branch, only when asked on main or
-  another shared branch; stay on the current branch; pause after each
-  step), plus code style, architecture, testing, documentation, git,
-  versioning, security, secrets, Makefile, and plan-execution
-  standards, with Python, Swift, Kotlin, Go, and GCP/Firebase specifics.
-  Use whenever writing, reviewing, refactoring, planning, or documenting
-  code, specs, commits, or PRs, whenever another personal-* skill
-  cites a standards file, and whenever asked for the personal canary
-  phrase.
+  Gary Rudolph's engineering standards: the core working agreements plus
+  code style, architecture, testing, docs, git, versioning, review,
+  security, secrets, Makefile and plan execution, with Python, Swift,
+  Kotlin, Go and GCP/Firebase specifics. Use when writing, reviewing,
+  planning or documenting code, when a personal-* skill cites a standard,
+  or for the personal canary phrase.
 ---
 
 # Personal standards
