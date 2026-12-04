@@ -2,7 +2,7 @@
 
 Source: GaryRudolph/public#152 (head b98d03a), the four unresolved `[security]` Copilot threads
 Order: the declined one first (highest severity), then the three fixed ones in thread order
-Status: 2 of 4 recorded; next t3
+Status: 3 of 4 recorded; next t4
 
 ## t1 Object-storage fallback never requires access control
 Kind: decision
@@ -17,14 +17,14 @@ Kind: confirm fix
 Thread: https://github.com/GaryRudolph/public/pull/152#discussion_r4792591436 (blocking, medium)
 Location: review.md:282 and :338
 Fixed in 2b25ff2, widened to all text output in b98d03a
-Outcome: accepted: fixed at head; resolve the thread
+Outcome: decided: fixed at head; resolve the thread
 
 ## t3 Public summary must not carry identifiers
 Kind: confirm fix
 Thread: https://github.com/GaryRudolph/public/pull/152#discussion_r4792591493 (blocking, medium)
 Location: review.md:282
 Fixed in 2b25ff2: types and counts only on a public repo
-Outcome: pending
+Outcome: decided: fixed at head; resolve the thread
 
 ## t4 Private repos still never get customer data, secrets or personal data
 Kind: confirm fix
