@@ -2,14 +2,15 @@
 
 Source: GaryRudolph/public#152 (head b98d03a), the four unresolved `[security]` Copilot threads
 Order: the declined one first (highest severity), then the three fixed ones in thread order
-Status: 0 of 4 recorded; next t1
+Status: 1 of 4 recorded; next t2
 
 ## t1 Object-storage fallback never requires access control
 Kind: decision
 Thread: https://github.com/GaryRudolph/public/pull/152#discussion_r4792669632 (blocking, high)
 Location: plugins/personal/skills/personal-standards/standards/review.md:338 ("Images on a private page")
 Claimed in the PR: declined, already how images reach a reviewer before this PR
-Outcome: pending
+Outcome: fix: add one clause to review.md "Images on a private page": the no-Artifact link must need a sign-in the reviewers have, never a public bucket or an unsigned URL
+Note: lands in #152 after the walk
 
 ## t2 Text-only plan needs a private destination
 Kind: confirm fix
