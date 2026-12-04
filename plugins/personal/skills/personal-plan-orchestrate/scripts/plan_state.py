@@ -47,6 +47,13 @@ doesn't match the confirmed mode is gate 0, and so is one with no line that
 names the plan's repo and path ("In <owner>/<repo>, read specs/handoffs/...",
 or "Read /<absolute path>." for a plan in no git repo).
 
+The mode line's head also names the parent, "parent sonnet" (the default when
+the field is absent) or "parent opus" (SKILL.md "The parent"). Any other value
+is gate 0. A Sonnet parent hands gate 0 and a second CONCERNS on a group to an
+Opus subagent, so `next` lists those under `action.escalate`; the parent logs
+each with wave_end.py --escalated, and `escalations` reads them back from the
+Review log notes ("; escalated: <reason>").
+
 The proposal's signal is fixed tokens, "harness=<h> runner=<r>", optionally
 followed by "; <note>", so a new session can compare its own environment with
 the one the mode was proposed for. An unattended record whose signal doesn't
@@ -84,7 +91,7 @@ REVIEW_RE = re.compile(
     r"^\s*(?:[-*]\s+)?`?review wave-(\d+)(?:" + FIX + r")? \((.+?)\) (\S+)\.\.(\S+): (PASS|CONCERNS|WAIVED) - (.*) - (\d{4}-\d\d-\d\d)`?\s*$")
 REVIEW_START_RE = re.compile(r"^\s*(?:[-*]\s+)?`?review wave-")
 # Kickoff mode line. The Owner's words come last, verbatim, so they may hold any character:
-#   mode: unattended | proposed unattended (harness=claude-code runner=cloud) | guard 3x min $50 | fixups 2 | confirmed 2026-10-06 session <id>: <words>
+#   mode: unattended | proposed unattended (harness=claude-code runner=cloud) | guard 3x min $50 | fixups 2 | parent sonnet | confirmed 2026-10-06 session <id>: <words>
 # A new session that the Owner started by pasting the Kickoff prompt records the prompt's mode line as the words:
 #   ... | confirmed 2026-10-07 session <id> by Kickoff prompt: Run in unattended mode.
 MODE_RE = re.compile(r"^mode:\s*(gated|unattended|pending)\b(.*)$")
@@ -98,6 +105,12 @@ SIGNAL_RE = re.compile(r"^harness=(claude-code|codex|cursor|grok|gemini|muse) ru
 PROMPT_PLAN_RE = re.compile(r"^(?:In (\S+), read (specs/handoffs/plan-[\w.-]+\.md)|Read (/\S+\.md))\.(?:\s|$)")
 GUARD_RE = re.compile(r"\|\s*guard (\d+(?:\.\d+)?)x(?: min \$(\d+(?:\.\d+)?))?(?=\s|\||$)")
 FIXUPS_RE = re.compile(r"\|\s*fixups (\d+)\b")
+PARENT_RE = re.compile(r"\|\s*parent (\S+?)(?=\s|\||$)")
+# The parent's model and effort per the mode line's parent field (SKILL.md "The parent"); the picker's [exec] and [deep] rows.
+PARENTS = {"sonnet": {"model": "claude-sonnet-5-5", "alias": "sonnet", "effort": "high"},
+           "opus": {"model": "claude-opus-5-5", "alias": "opus", "effort": "high"}}
+DEFAULT_PARENT = "sonnet"
+ESCALATED_RE = re.compile(r";\s*escalated: ([^;]+?)\s*(?=;|$)")  # a Review log note's escalation, logged by wave_end.py --escalated
 COST_ROW_RE = re.compile(r"^\|\s*(\d+(?:" + FIX + r")?) \[(?:xdeep|deep|exec|fast)\][^|]*\|[^|]*\|\s*(~?\$([\d.]+)|\u2014|-)\s*\|")
 COST_TOTAL_RE = re.compile(r"^\|\s*\*\*Total\*\*\s*\|[^|]*\|\s*~?\$([\d.]+)\s*\|")
 TOKEN_RE = re.compile(r"^\s*(?:[-*]\s+)?`?tokens \S+ .*\|\s*(?:~\$([\d.]+)|n/a) API-equiv")
@@ -129,12 +142,13 @@ def mode_of(line):
         return None
     rest, c = m.group(2), CONFIRMED_RE.search(m.group(2))
     head = rest[:c.start()] if c else rest  # the words after "confirmed" are the Owner's, never fields
-    p, g, f = PROPOSED_RE.search(head), GUARD_RE.search(head), FIXUPS_RE.search(head)
+    p, g, f, par = PROPOSED_RE.search(head), GUARD_RE.search(head), FIXUPS_RE.search(head), PARENT_RE.search(head)
     sig = SIGNAL_RE.match((p and p.group(2) or "").strip())
     return {"value": m.group(1) if c else "pending", "proposed": p and p.group(1), "signal": p and p.group(2),
             "harness": sig and sig.group(1), "runner": sig and sig.group(2),
             "guard": float(g.group(1)) if g else DEFAULT_GUARD,
             "guard_min": float(g.group(2)) if g and g.group(2) else DEFAULT_GUARD_MIN, "fixups": int(f.group(1)) if f else DEFAULT_FIXUPS,
+            "parent": par.group(1) if par else DEFAULT_PARENT,
             "date": c and c.group(1), "session": c and c.group(2), "via": c and ("prompt" if c.group(3) else "answer"),
             "words": c and c.group(4).strip()}
 
@@ -272,6 +286,9 @@ def state(text):
            "status": status, "mode": mode, "blocked": None, "concerns": [], "prev": None, "next": None, "gates": [],
            "stops": [], "checkpoints": [], "waivers": [], "cost": None, "milestones": any(s["milestone"] for s in steps),
            "prompt_mode": None, "prompt_plan": None, "shape": shape,
+           "parent": (mode or {}).get("parent", DEFAULT_PARENT),
+           "escalations": [{"wave": r["wave"], "group": r["group"], "reason": e.group(1)}
+                           for r in reviews for e in ESCALATED_RE.finditer(r["note"])],
            "plan_start": reviews[0]["from"] if reviews else None,
            "canary_passed": any(r["verdict"] == "PASS" for r in reviews), "errors": errors}
     if prompt is not None:  # the prompt carries the confirmed mode, and nothing before it is confirmed
@@ -287,6 +304,8 @@ def state(text):
         else:
             errors.append("the Kickoff prompt names no repo and plan: start it \"In <owner>/<repo>, read specs/handoffs/plan-<topic>-<word>.md.\" "
                           "(\"Read /<absolute path>.\" for a plan in no git repo)")
+    if out["parent"] not in PARENTS:
+        errors.append(f"parent {out['parent']} on the mode line: it is sonnet or opus")
     if mode and mode["value"] == "unattended" and not mode["runner"]:
         errors.append(f"the mode line's proposed ({mode['signal']}) signal must read harness=<h> runner=<cloud|self-hosted|ci|none>, "
                       "so a new session can tell whether its environment matches")
@@ -503,7 +522,13 @@ def next_action(plan_path, workdirs=None, canary_done=False):
     do = "fix_plan" if st["errors"] else "complete" if not nxt else "ask" if stops else "launch"
     reason = {"fix_plan": "; ".join(st["errors"][:3]), "complete": "no unfinished steps",
               "ask": "stops: " + ", ".join(stops), "launch": "no stops" + (", checkpoints: " + ", ".join(st["checkpoints"]) if st["checkpoints"] else "")}[do]
-    act = {"do": do, "reason": reason}
+    act = {"do": do, "reason": reason, "parent": PARENTS.get(st["parent"])}
+    # A Sonnet parent hands these calls to an Opus subagent (SKILL.md "The parent"); the others come from a unit's result.
+    if st["parent"] == "sonnet":
+        esc = (["gate 0: " + "; ".join(st["errors"][:3])] if st["errors"] else []) + \
+              [f"second CONCERNS on {g} (fix-up {nxt['fix']})" for g in (nxt or {}).get("groups", []) if nxt["fix"] >= 2]
+        if esc:
+            act["escalate"] = esc
     unit = unit_summary(st, steps)
     if unit:
         act["unit"] = {x: unit[x] for x in ("label", "tier", "kind", "steps", "milestone", "name")}

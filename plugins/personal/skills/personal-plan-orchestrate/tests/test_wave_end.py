@@ -186,6 +186,13 @@ cases.append(("a disclosed breach is a CONCERNS line that starts worker disclose
               "CONCERNS - worker disclosed: ran git push, blocked; review PASS: fine; passed unattended: gate 4 - 2026-12-03" in line
               and any("worker disclosed" in x for x in out["attention"]) and "| passed unattended: gate 4" in w.plan.read_text()))
 
+w = good("escalated")
+code, out = wave_end(w, [PASS], extra=["--passed", "gate 4", "--escalated", "step-up to [exec]; Opus agreed", "--escalated", "gate 2 question drafted"])
+line = out["groups"][0]["line"]
+cases.append(("--escalated is logged after the checkpoints, once per call, and plan_state reads it back",
+              line.endswith("; passed unattended: gate 4; escalated: step-up to [exec], Opus agreed; escalated: gate 2 question drafted - 2026-12-03")
+              and [e["reason"] for e in out["next"]["state"]["escalations"]] == ["step-up to [exec], Opus agreed", "gate 2 question drafted"]))
+
 # 5. A group with no review keeps its steps open and gets no line (two repos, one group reviewed).
 w = world("multi", others=["other"])
 step(w.work, "m1.s1", "One", "one.txt")

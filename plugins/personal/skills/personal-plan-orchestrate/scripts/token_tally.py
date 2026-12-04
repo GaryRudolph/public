@@ -20,6 +20,11 @@ With --context, print only the parent's context now: the last main-transcript
 call's input, cache read and cache write tokens, which a stop compares with the
 ~150k threshold (plan-execution.md "Session lifetime and context").
 
+An agent labeled "Escalate Wave <n> of <t> [<tier>] <group>" is a Sonnet parent's
+Opus escalation (SKILL.md "The parent"): row escalate-wave-<n> <group>, expected on
+Opus. With --run, the top-level subagents/ folder is scanned for them too, since
+the Agent tool writes them there, beside the workflow runs.
+
 With --check-routing, exit 2 when an agent ran on another model than its
 tier's (an availableModels substitution, or a wrong alias): a worker on its
 tier's alias, a review on Sonnet after a [fast] unit and Opus otherwise.
@@ -37,7 +42,7 @@ ORG = _SKILL.name.removesuffix("-plan-orchestrate")
 DEFAULT_TABLE = _SKILL.parent / f"{ORG}-standards/standards/plan-execution.md"
 ROW_RE = re.compile(r"^\|\s*`([^`]+)`(?:\s*/\s*`[^`]+`)?(?:\s*\(([^)]*)\))?\s*\|[^|]*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|")
 # A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-execution.md "Fix-up waves"); never N-fix1 or N-fix02.
-LABEL_RE = re.compile(r"^(?:(Review|Draft|Judge)\b[^W]*)?Wave (\d+(?:-fix(?:[2-9]|[1-9]\d+)?)?) of \d+ \[(\w+)\] (.+?)(?: \(retry\))?$")
+LABEL_RE = re.compile(r"^(?:(Review|Draft|Judge|Escalate)\b[^W]*)?Wave (\d+(?:-fix(?:[2-9]|[1-9]\d+)?)?) of \d+ \[(\w+)\] (.+?)(?: \(retry\))?$")
 OUTPUT_EST = 1_000  # tokens per call without a stop_reason line (plan-execution.md)
 DATE_SUFFIX = re.compile(r"-\d{8}$")  # claude-haiku-4-5-20251001 prints as claude-haiku-4-5
 
@@ -82,9 +87,10 @@ def row_for(label):
     if not m:
         return label or "unlabelled", None
     kind, wave, tier, group = m.groups()
-    prefix = "review-wave" if kind == "Review" else "wave"
+    prefix = {"Review": "review-wave", "Escalate": "escalate-wave"}.get(kind, "wave")
     # Workers run on their tier's model. Reviews run Sonnet after a [fast] unit (a check-only fix-up is
-    # labeled [fast] too) and Opus otherwise; drafts and judges run Opus (plan-segment.js REVIEWER).
+    # labeled [fast] too) and Opus otherwise; drafts and judges run Opus (plan-segment.js REVIEWER), and so does a
+    # Sonnet parent's escalation (SKILL.md "The parent").
     expect = tier if kind is None else "exec" if kind == "Review" and tier == "fast" else "deep"
     return f"{prefix}-{wave} {re.sub(r'[^A-Za-z0-9.]+', '-', group).strip('-')}", expect
 
@@ -185,11 +191,16 @@ def transcripts(session_dir, runs, parent):
         start, _, end = parent["window"].partition(":")
         yield parent["row"], None, window(session_dir.with_suffix(".jsonl"), start, end or "end")
     roots = [session_dir / "subagents" / "workflows" / r for r in runs] if runs else [session_dir / "subagents"]
-    for root in roots:
-        for path in sorted(root.rglob("agent-*.jsonl")):
-            meta = path.with_name(path.name.replace(".jsonl", ".meta.json"))
-            label = json.loads(meta.read_text()).get("description") if meta.exists() else None
-            yield (*row_for(label), records_of(path))
+    paths = [p for root in roots for p in sorted(root.rglob("agent-*.jsonl"))]
+    if runs:  # a Sonnet parent's escalations are Agent calls beside the runs; their rows are whole each time, so a re-tally replaces
+        paths += [p for p in sorted((session_dir / "subagents").glob("agent-*.jsonl")) if (label_of(p) or "").startswith("Escalate ")]
+    for path in paths:
+        yield (*row_for(label_of(path)), records_of(path))
+
+
+def label_of(path):
+    meta = path.with_name(path.name.replace(".jsonl", ".meta.json"))
+    return json.loads(meta.read_text()).get("description") if meta.exists() else None
 
 
 def main():

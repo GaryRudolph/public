@@ -278,10 +278,30 @@ def a_plan_with_no_confirmed_mode_dispatches_nothing():
 def the_mode_line_keeps_the_words_verbatim():
     m = state(plan(marked(0), mode="  mode: unattended | proposed gated (harness=claude-code runner=none; CLAUDE_CODE_REMOTE unset) | guard 3x | confirmed 2026-10-06 session ab-12: unattended | no stops, thanks"))["mode"]
     assert m == {"value": "unattended", "proposed": "gated", "signal": "harness=claude-code runner=none; CLAUDE_CODE_REMOTE unset",
-                 "harness": "claude-code", "runner": "none", "guard": 3.0, "guard_min": 50.0, "fixups": 2,
+                 "harness": "claude-code", "runner": "none", "guard": 3.0, "guard_min": 50.0, "fixups": 2, "parent": "sonnet",
                  "date": "2026-10-06", "session": "ab-12", "via": "answer", "words": "unattended | no stops, thanks"}
     m = state(plan(marked(0), mode="  mode: gated | guard 2x | fixups 3 | confirmed 2026-10-06 session s1: gated, guard 9x, fixups 9"))["mode"]
     assert (m["guard"], m["fixups"]) == (2.0, 3)  # fields come only from before "confirmed"
+
+
+@test
+def the_parent_defaults_to_sonnet_and_comes_only_from_before_confirmed():
+    assert state(plan(marked(0)))["parent"] == "sonnet"
+    s = state(plan(marked(0), mode=GATED.replace("| confirmed", "| parent opus | confirmed")))
+    assert s["parent"] == "opus" and s["mode"]["parent"] == "opus" and not s["errors"]
+    s = state(plan(marked(0), mode=GATED.replace(": gated", ": gated, parent opus")))
+    assert s["parent"] == "sonnet"  # the Owner's words never set a field
+    s = state(plan(marked(0), mode=GATED.replace("| confirmed", "| parent haiku | confirmed")))
+    assert "gate-0" in s["gates"] and any("parent haiku" in e for e in s["errors"])
+
+
+@test
+def escalations_are_read_back_from_review_log_notes():
+    log = ("review wave-1 (repo m1 s1-s3) a1..b2: CONCERNS - s2 misses the guard; escalated: second CONCERNS, fix-up with a steer - 2026-10-06\n"
+           "review wave-1 (repo m1 s1-s3) b2..c3: PASS - fixed; passed unattended: gate 1 (fix-up 1 of 2); escalated: step-up to [exec] - 2026-10-06\n")
+    s = state(plan(marked(3), log=log))
+    assert s["escalations"] == [{"wave": 1, "group": "repo m1 s1-s3", "reason": "second CONCERNS, fix-up with a steer"},
+                                {"wave": 1, "group": "repo m1 s1-s3", "reason": "step-up to [exec]"}]
 
 
 @test
@@ -766,6 +786,20 @@ def next_fixup_gets_the_waves_snapshot_as_baseline_and_the_groups_own_from():
     g = a["launch"]["args"]["groups"][0]
     assert g["id"] == "repo-a m1 s1-s3" and g["from"] == "aaa1111" and g["steps"] == ["m1.s1", "m1.s2", "m1.s3"]
 
+
+
+@test
+def next_names_the_parent_and_what_a_sonnet_parent_escalates():
+    a = next_action(plan_file(marked(0)))["action"]
+    assert a["parent"] == {"model": "claude-sonnet-5-5", "alias": "sonnet", "effort": "high"} and "escalate" not in a
+    a = next_action(plan_file(marked(0).replace("#### m1.s1 - [fast] One", "#### Phase 1: [fast] One")))["action"]
+    assert a["escalate"][0].startswith("gate 0: ") and "Phase 1" in a["escalate"][0]
+    log = ("review wave-1 (repo-a m1 s1-s3) aaa1111..bbb2222: CONCERNS - s2 skips the note - 2026-10-06\n"
+           "review wave-1 (repo-a m1 s1-s3) aaa1111..ccc3333: CONCERNS - s2 still skips it - 2026-10-06\n")
+    a = next_action(plan_file(marked(3), log=log))["action"]
+    assert a["escalate"] == ["second CONCERNS on repo-a m1 s1-s3 (fix-up 2)"], a.get("escalate")
+    a = next_action(plan_file(marked(3), log=log, mode=GATED.replace("| confirmed", "| parent opus | confirmed")))["action"]
+    assert a["parent"]["model"] == "claude-opus-5-5" and "escalate" not in a  # an Opus parent decides inline
 
 
 @test
