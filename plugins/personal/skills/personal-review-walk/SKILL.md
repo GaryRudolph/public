@@ -27,11 +27,17 @@ codebase review.
 
 ## Start
 
+`scripts/walk_state.py <walk file>` prints where a walk stands: counts by
+outcome, the `phase` (first pass, second pass over `skipped` items, end),
+the `next` item with its `n of N` position, the `fix_groups`, the Status
+line the file should carry, and `problems` (an outcome the table below
+doesn't allow, a missing reason). Facts only; the calls stay yours.
+
 1. **Find a walk already under way.** Look for `specs/handoffs/walk-*.md`
    and `.scratch/walk-*.md` whose `Source:`
-   matches. If one exists, this is a resume: skip to "Each item" at its
-   first `Outcome: pending` item, or to "End" when none is pending (its
-   `skipped` items still get their second pass). Trust the file, not the conversation: a
+   matches. If one exists, this is a resume: run `walk_state.py` and go to
+   "Each item" at its `next`, or to "End" at phase `end`. Trust the file,
+   not the conversation: a
    respawned or summarized session may remember answers the file never got,
    and the file wins.
 2. **Collect the items.** From a tracking issue, its checkboxes, with each
@@ -133,8 +139,8 @@ recommendation wins.
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
 ```
 
-- **The header**: position (`n of N`, counting every item, so a resumed walk
-  shows its real place), ID, kind, severity, title; then the location, and
+- **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
+  kind, severity, title; then the location, and
   `At head:` when the code moved since the review.
 - **Problem**: where and how bad, in a short paragraph.
 - **Options**: for a plain fix with no real alternative, what the fix
@@ -180,7 +186,9 @@ outcomes comment is what lasts.
 
 After each answer and before the next item's message:
 
-1. Update the item's `Outcome:` and `Note:` lines and the `Status:` line.
+1. Update the item's `Outcome:` and `Note:` lines, then run
+   `walk_state.py <walk file> --write-status`, which sets the `Status:`
+   line, and fix anything it lists under `problems`.
 2. On a task branch (always, on a runner), commit only the walk file:
    `record r1.f18 outcome: decided` (72-character subject).
 3. On a runner, push. A rejected push gets the usual retries; if it still
@@ -193,9 +201,9 @@ committed; the `.scratch/` file holds the state.
 
 ## End
 
-1. **Skipped items.** Walk each `skipped` item once more. A second skip
-   records `skipped twice`, listed in the tally.
-2. **Tally.** Counts by outcome and the `fix` groups, as one short block.
+1. **Skipped items.** In `walk_state.py`'s second pass, walk each
+   `skipped` item once more. A second skip records `skipped twice`.
+2. **Tally.** Its `counts` and `fix_groups`, as one short block.
 3. **One choice dialog** for what happens next, each a separate question.
    Record the answers, and each action as it's done with its link (the
    comment, the cards), on an `End:` line under `Status:`, committed (on a
