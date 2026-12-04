@@ -11,3 +11,7 @@ Prior to Granular, Gary led technology at Premise Data, overseeing all product, 
 He holds two patents. The first is a data analytics model and process to evaluate the quality, productivity and complexity of software produced by engineers, directly from code repositories. The second established an engine and publishing system for a mobile, event-based decision tree combined with video content.
 
 Gary holds a BS in Electrical Engineering from Rensselaer Polytechnic Institute and an MS in Systems Architecture from USC.
+
+---
+
+Also available: the [short bio](short-bio.md).
