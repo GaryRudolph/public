@@ -3,8 +3,8 @@
 My coding standards and the skills that apply them. A short core loads at the
 start of every session; the full standards and the skills load only when the
 task needs them. It runs in Claude Code (on my Mac and in the cloud), Cowork,
-Claude chat, Cursor, Codex and Gemini CLI. The overview and install steps are
-in [`../README.md`](../README.md).
+Claude chat, Grok Build desktop (formerly Cursor), Codex and Gemini CLI. The
+overview and install steps are in [`../README.md`](../README.md).
 
 Sections follow the order of the skill table there: shipping, planning,
 reviewing, setting up repos, everything else. You rarely name a skill; the
@@ -40,7 +40,7 @@ Writes the PR description so a reviewer understands the change in about two minu
 
 **You say:** "walk me through it", "write the PR description", "what should I review".
 
-**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. A visual that fits is shown in the description (Mermaid for a diagram, before and after images for a screen or render); one that would make it excessively long keeps the key pair and links the rest. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
+**You get:** each area of the change tagged `[study]`, `[check]`, `[skim]` or `[skip]`, a tier for the whole PR, the blast radius and review time, and a before and after drawn from the code at the base commit and at head. A visual that fits is shown in the description (Mermaid for a diagram, before and after images for a screen or render); one that would make it excessively long keeps the key pair and links the rest. Text output such as an infrastructure plan follows the same visibility check: on a public repo only a summary of types and counts goes in the description, and the full output goes on a private page. It works in three modes: a preview at plan time, a walkthrough before the draft PR opens, and the published description.
 
 **Example:** the terminal summary opens with `Review tier: [study], GET /v1/orders/{id} gains a field`, then `Blast radius: every orders client; additive, revert is safe` and `Review time: ~12 min`.
 
@@ -90,9 +90,9 @@ Runs a tagged plan automatically: a `[deep]` parent sends each wave to subagents
 
 **You say:** "orchestrate this plan", "run the plan unattended", "delegate exec groups".
 
-**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Cursor it dispatches subagents.
+**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Grok Build desktop it dispatches subagents.
 
-**Example:** the plan and handoff land at `specs/handoffs/plan-{topic}-{word}.md` and `specs/handoffs/handoff-{topic}-{word}.md`, so a new session resumes from the plan's Kickoff prompt.
+**Example:** the plan and handoff land at `specs/handoffs/plan-{topic}-{word}.md` and `specs/handoffs/handoff-{topic}-{word}.md`, so a new session resumes from the plan's Kickoff prompt. A parent past about 150k tokens of context prints that prompt beside every question it stops on, so you can answer hours later in a fresh session instead of paying to rebuild the old one; at the end it opens the draft PR and hands the PR to a Sonnet session to see through review.
 
 **More:** [`SKILL.md`](skills/personal-plan-orchestrate/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
 

@@ -219,7 +219,7 @@ def handoff_block(after, new_text, label, tier, ids, today, repos):
     return "\n".join([BEGIN, f"Updated: {today}, after wave {label} [{tier}] ({', '.join(ids)}).",
                       "Branch: " + "; ".join(f"{n} {b}" for n, b in repos.items()) + ".", f"Mode: {mode}.",
                       f"Progress: {wd}/{wt} waves done, {sum(s['done'] for s in steps)}/{len(steps)} steps.", f"Spend: {spend}.",
-                      f"Next: {nxt_line}.", "Resume: paste the plan's Kickoff prompt.", "", "Review log, copied from the plan:"]
+                      f"Next: {nxt_line}.", "Resume: paste the plan's Kickoff prompt into a new session; it resumes at the skill's loop.md.", "", "Review log, copied from the plan:"]
                      + [f"- {ln}" for ln in log] + [END])
 
 

@@ -176,8 +176,8 @@
       "direnv --version",
       "direnv status",
 
-      "cursor --version",
-      "cursor --help",
+      "grok-build --version",
+      "grok-build --help",
       "claude --version",
       "claude --help"
     ],

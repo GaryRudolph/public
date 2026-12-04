@@ -47,7 +47,7 @@ This section is the canonical reference for the convention. The work splits into
 - **Tagging** — assigning each executable step its honest `[xdeep]` / `[deep]` / `[exec]` / `[fast]` tier. This is owned by `personal-plan-tag-tiers`, a small shared skill. Tags reflect true complexity and are **never** rewritten for thrash reasons, so a tagged plan always shows how hard the work actually is. Run it first when you just want to see the complexity of a plan before deciding how to execute it.
 - **Execution** — grouping the tagged steps into waves (the no-thrash rule), then either emitting STOP markers for a human-driven model swap or dispatching subagents. This is owned by the two driver skills, which call `personal-plan-tag-tiers` automatically when a plan is not tagged yet.
 
-`personal-plan-model-tiers` is the passive driver (any harness that supports skills — Cursor, Claude Code — stopping at each tier boundary for a human model swap); `personal-plan-orchestrate` is the active counterpart: the `[deep]` parent delegates each wave to subagents on the tier's model (a plugin workflow on Claude Code, `Task(model=...)` on Cursor) and stops only where the mode recorded at its kickoff says to.
+`personal-plan-model-tiers` is the passive driver (any harness that supports skills — Grok Build desktop, Claude Code — stopping at each tier boundary for a human model swap); `personal-plan-orchestrate` is the active counterpart: the `[deep]` parent delegates each wave to subagents on the tier's model (a plugin workflow on Claude Code, `Task(model=...)` on Grok Build desktop) and stops only where the mode recorded at its kickoff says to.
 
 ### Tiers
 
@@ -203,7 +203,7 @@ The drivers don't dispatch the review: `personal-plan-orchestrate` never sends i
 
 ### Driver fit
 
-Both drivers cost something before any step runs. Orchestrate cuts a task branch, writes a Kickoff block, a Cost table and a handoff, asks the kickoff question, and adds a parent turn (about $0.90 at Opus high), a review subagent (about $0.54) and a handoff commit (about $0.1) to every wave. The passive driver adds STOP markers, a review beat per wave and a model swap at every boundary. On a small plan that overhead outweighs the work: a review can cost more than the `[fast]` wave it reads ([Expected cost](#expected-cost)). Those per-wave figures are the floor, not the bill: what a parent really costs is the context it carries across waits. The one orchestrate run in the Owner's 2026-11 history cost $61 for three PRs over 25 hours, with a parent near 750k tokens and about 94% of its spend resent context ([Session lifetime and context](#session-lifetime-and-context)).
+Both drivers cost something before any step runs. Orchestrate cuts a task branch, writes a Kickoff block, a Cost table and a handoff, asks the kickoff question, and adds a parent turn (about $0.90 at Opus high), a review subagent (about $0.54) and a handoff commit (about $0.1) to every wave. The passive driver adds STOP markers, a review beat per wave and a model swap at every boundary. On a small plan that overhead outweighs the work: a review can cost more than the `[fast]` wave it reads ([Expected cost](#expected-cost)). Those per-wave figures are the floor, not the bill: what a parent really costs is the context it carries across waits. The one orchestrate run in the Owner's 2026-11 history cost $61 for three PRs over 25 hours, with a parent near 750k tokens and about 94% of its spend resent context ([Session lifetime and context](#session-lifetime-and-context)). So the parent now holds no state worth keeping: past about 150k tokens it ends at every stop with the plan's Kickoff prompt beside its question, so a late answer costs a fresh session's start (the start-up row of the [Orchestrator row](#expected-cost) table) rather than a rebuild of the whole parent, and at completion it opens the draft PR and hands the PR's watch to a Sonnet high session. A resumed parent reads the skill's core and its `loop.md`, not the kickoff or this standard.
 
 A plan is **direct-sized** when all of these hold: one working directory; one wave after the no-thrash grouping, or three executable steps or fewer; no `[xdeep]` step; and the whole plan fits one context. Run a direct-sized plan in the current session, with the usual pause-after-each-step and commit rules (core.md "Workflow"): no Kickoff block, Cost table or handoff, on the [model picker](#model-picker) row of the plan's highest execution tier. Switch to that row before the first step, in either direction: up when the session runs below it, down when it runs above it (an `[exec]`-topped plan runs on Sonnet high, not Opus, which costs about 2.6× a step for nothing the tags ask for). The tags stay, so the plan still shows its shape.
 
@@ -226,8 +226,8 @@ The tagger picks one by the first rule that matches, counting prospective waves 
 1. Direct-sized ([Driver fit](#driver-fit)) → `this session`. It needs no subagent, so the harness doesn't matter.
 2. The plan lands as more than one PR (its milestones merge separately, a repo rule wants a merge or an apply between them, a PR would pass about 400 changed lines, or its fixes are independent) → `a session per PR`, then this ladder again on each PR's steps for that session's own mode. Split by PR, never by step: a step that only updates the plan, a spec's markers or a Done line rides in its work PR, and steps that share files or a design stay in one PR's session.
 3. An audit-shaped `[xdeep]` step → `personal-plan-model-tiers`, the only driver that runs ultracode.
-4. More than one execution tier, and a harness that can't set a model per subagent (Codex, Antigravity CLI, Gemini CLI, Grok Build, Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
-5. The work spans working directories, needs unattended hours, or has independent chains → `personal-plan-orchestrate` on Claude Code or Cursor; on any other harness, `personal-plan-model-tiers`, since orchestrate doesn't drive it.
+4. More than one execution tier, and a harness that can't set a model and effort per subagent (Codex, Antigravity CLI, Gemini CLI, `grok` (a model, but no effort), Muse Code, or a Claude Code `Agent` tool with no `model` parameter) → `personal-plan-model-tiers`.
+5. The work spans working directories, needs unattended hours, or has independent chains → `personal-plan-orchestrate` on Claude Code or Grok Build desktop; on any other harness, `personal-plan-model-tiers`, since orchestrate doesn't drive it.
 6. At least one step below the highest tier is worth delegating → `this session with subagents`. A step is worth it when its brief costs less than its work and it needs nothing only this session holds: a self-contained new file modeled on an existing one goes; three wording edits that apply evidence this session gathered stay.
 7. Otherwise → `this session`.
 
@@ -243,7 +243,7 @@ The Owner wanting to drive each swap overrides to `personal-plan-model-tiers`. A
     - s3 -> Haiku medium subagent: fixture renames.
     Runner-up: this session, Opus high, if the s2 brief ends up longer than the client.
 
-- `Recommended:` names the mode, the model and effort (the current harness's row: Sonnet high is `[exec]` in Claude Code, not in Cursor or Codex), why that model, the counts, and the rule that matched. For `this session with subagents`, one line per delegated step with its model and why it travels, and the steps that stay. For `a session per PR`, one line per PR: its number and `after` waits as the queue titles will carry them, its steps, its session's model and effort, and that session's own mode (`- 2 after 1 [exec] m1 s3-s5: Sonnet high, this session`).
+- `Recommended:` names the mode, the model and effort (the current harness's row: Sonnet high is `[exec]` in Claude Code, not in Grok Build desktop or Codex), why that model, the counts, and the rule that matched. For `this session with subagents`, one line per delegated step with its model and why it travels, and the steps that stay. For `a session per PR`, one line per PR: its number and `after` waits as the queue titles will carry them, its steps, its session's model and effort, and that session's own mode (`- 2 after 1 [exec] m1 s3-s5: Sonnet high, this session`).
 - `Runner-up:` names the next mode and what would flip it.
 - Whoever runs the plan appends `Chosen: <mode>, <model> (<date>)` once the Owner picks (for `a session per PR`, `Chosen: a session per PR (<date>)`, with the per-PR lines carrying each session's model): the tagger when invoked directly, a driver at its fit check. When the pick isn't the recommended mode, work out that mode's own model by the rules above (`this session` runs on the plan's highest tier, whatever the recommendation named), and for `this session with subagents` write its per-step lines under `Chosen:` when the recommendation had none. A re-tag refreshes `Recommended:` and `Runner-up:` and never touches a `Chosen:` line or the lines under it.
 - A driver that finds a tagged plan with no `## Execution` section (tagged before the section existed, or by hand) gets one first from `personal-plan-tag-tiers` step 5, as it does for a missing `## Shape`.
@@ -290,16 +290,16 @@ The folded-step case (`[fast]` steps inside an `[exec]` wave) always satisfies t
 
 ### Model picker
 
-*As of 2026-12-03.* One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code or Cursor. Cursor was renamed Grok Build on 2026-11-30; its row keeps the Cursor name here, and the `grok` CLI row is Grok Build's own models. Gemini 4 runs only in Antigravity CLI (`agy`), which replaced Gemini CLI for everyone but Code Assist Enterprise.
+*As of 2026-12-04.* One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code or the Grok Build desktop. Cursor became Grok Build on 2026-11-30: the Grok Build desktop row is the app formerly called Cursor, and the `grok` row is the Grok Build TUI on Grok Build's own models. Gemini 4 runs only in Antigravity CLI (`agy`), which replaced Gemini CLI for everyone but Code Assist Enterprise.
 
 | Harness | `[xdeep]` | `[deep]` | `[exec]` | `[fast]` |
 |---|---|---|---|---|
 | Claude Code | `/model fable` (xhigh); audit-shaped under the passive driver: `/model opus` (xhigh) plus ultracode | `/model opus` (high) | `/model sonnet` (high) | `/model haiku` (medium) |
-| Cursor | `claude-fable-5-2[effort=xhigh]` | `claude-opus-5-5[effort=high]` | `grok-4-7[effort=high,fast=false]` (alt: `claude-sonnet-5-5[effort=high]`) | `claude-haiku-5-5[effort=medium]` |
+| Grok Build desktop | `claude-fable-5-2[effort=xhigh]` | `claude-opus-5-5[effort=high]` | `grok-4-7[effort=high,fast=false]` (alt: `claude-sonnet-5-5[effort=high]`) | `claude-haiku-5-5[effort=medium]` |
 | Codex | switch harness | `gpt-6.2-sol` (max) | `gpt-6.2-sol` (medium) | `gpt-6-luna` (low) |
 | Antigravity CLI | `gemini-4-neon` (xhigh) | `gemini-4-neon` (medium) | `gemini-4-hydrogen` (medium) | `gemini-4-hydrogen` (low) |
 | Muse Code | switch harness | `muse-wonder-1.0` (xhigh) | `muse-spark-1.3` (max) | `muse-ember-1.0` (low) |
-| Grok Build | switch harness | `grok-4.7` (xhigh) | `grok-4.6` (xhigh) | `grok-4.6` (low) |
+| `grok` | switch harness | `grok-4.7` (xhigh) | `grok-4.6` (xhigh) | `grok-4.6` (low) |
 
 The rubric, five rules:
 
@@ -335,34 +335,34 @@ The runners-up, and why they lost:
 One to watch, no change: Haiku 5.5 at xhigh (45.2%, $0.56) edges Sonnet high on CursorBench 4.1, but Sonnet high beats Haiku at max on Terminal-Bench 4.0 (43.0% against 39.2%).
 
 Notes:
-- **Ultracode** is Claude Code's multi-agent orchestration mode: Claude writes and runs workflow scripts that fan the work out to many subagents in parallel, keeping intermediate results in script variables instead of its context. Turn it on for one prompt with the keyword `ultracode`, for a session with `/effort ultracode` (it keeps the session's level, so xhigh after `/effort xhigh`), or launch with `claude --effort ultracode` (xhigh with ultracode on), and off with `/effort ultracode off`. It opts into large runs (no 25-agent warning, no approval prompts in auto mode, up to 1,000 agents a run), so keep it off by default and use it only on audit-shaped `[xdeep]` steps ([upgrade checklist](#xdeep-upgrade-checklist)): don't leave `"ultracode": true` on in settings. Ultracode's agents run on the session's model unless the script names one, which is why an audit-shaped step runs on Opus rather than Fable: on Opus it costs about 22× a solo xhigh step ([Expected cost](#expected-cost)). Anthropic measured fan-out saving money only on work larger than one context or split into independent pieces with workers on a cheaper model; when the work is one dependent chain, or fits in one context, the solo model came out ahead in every case measured. So a cross-repo plan, one dependent chain, runs without it. It fans out inside one wave, so the plan's wave boundaries still hold. Cursor has no ultracode equivalent. `personal-plan-orchestrate` never uses ultracode: its Claude Code workers don't spawn subagents, and ultracode in its parent is rejected, so an orchestrated `[xdeep]` wave is Fable at xhigh alone, audit-shaped steps included, and a plan whose audit needs the fan-out runs that wave on the passive driver. Orchestrate's opt-in extra is `xdeepDrafts`: 2 to 4 drafts and a judge for one `[xdeep]` wave, approved at gate 7 in every mode.
+- **Ultracode** is Claude Code's multi-agent orchestration mode: Claude writes and runs workflow scripts that fan the work out to many subagents in parallel, keeping intermediate results in script variables instead of its context. Turn it on for one prompt with the keyword `ultracode`, for a session with `/effort ultracode` (it keeps the session's level, so xhigh after `/effort xhigh`), or launch with `claude --effort ultracode` (xhigh with ultracode on), and off with `/effort ultracode off`. It opts into large runs (no 25-agent warning, no approval prompts in auto mode, up to 1,000 agents a run), so keep it off by default and use it only on audit-shaped `[xdeep]` steps ([upgrade checklist](#xdeep-upgrade-checklist)): don't leave `"ultracode": true` on in settings. Ultracode's agents run on the session's model unless the script names one, which is why an audit-shaped step runs on Opus rather than Fable: on Opus it costs about 22× a solo xhigh step ([Expected cost](#expected-cost)). Anthropic measured fan-out saving money only on work larger than one context or split into independent pieces with workers on a cheaper model; when the work is one dependent chain, or fits in one context, the solo model came out ahead in every case measured. So a cross-repo plan, one dependent chain, runs without it. It fans out inside one wave, so the plan's wave boundaries still hold. The Grok Build desktop has no ultracode equivalent. `personal-plan-orchestrate` never uses ultracode: its Claude Code workers don't spawn subagents, and ultracode in its parent is rejected, so an orchestrated `[xdeep]` wave is Fable at xhigh alone, audit-shaped steps included, and a plan whose audit needs the fan-out runs that wave on the passive driver. Orchestrate's opt-in extra is `xdeepDrafts`: 2 to 4 drafts and a judge for one `[xdeep]` wave, approved at gate 7 in every mode.
 - **Claude Code uses version-less aliases.** `fable`, `opus`, `sonnet`, and `haiku` resolve to the newest model of each family (Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5 today), so the row never needs a version bump. Set effort with `/effort <level>`. A level typed after `/effort`, or confirmed with `Enter` in its slider, is saved as that model's default and carries into its next chat, so every Next model row names its level, even a model's default; `s` in the slider (v2.1.257+) keeps a level to the session. On Pro, Max, and Team plans Fable bills to usage credits and asks for consent first.
-- **Cursor billing has two pools, and Auto no longer protects the expensive one.** "Cursor Models" (Grok, Composer) carries much more included usage. "Other Models" (Anthropic, OpenAI, Google) bills at provider list price. Every Auto request bills the routed model's list price from that model's pool, and a subagent that names a third-party model bills Other Models even under an Auto or Grok parent. Teams and Enterprise add $0.25/Mtok on third-party models; Cursor's own models are exempt. Pin the model at every tier.
-- **In Cursor, prefer the Cursor pool when it's close.** Take Grok over a third-party model when it scores within about 5 points on CursorBench. That puts `[exec]` on Grok 4.7 at high: 46.0% on CursorBench 4.1, ahead of the Sonnet alt at high (43.8%). The pool is the saving, not the per-task price: at list, Grok 4.7 high costs $6.88 a task against Sonnet high's $1.41. `[deep]` stays on Opus 5.5 (Grok 4.7 at xhigh is 48.6%). Once included Cursor usage runs out and on-demand billing starts, move `[exec]` to the Sonnet alt. This decides the model only; cost figures still use list rates ([Model price table](#model-price-table)).
-- **Cursor `[fast]` is Haiku 5.5 at medium**, as in Claude Code: 34.2% at $0.17 a task on CursorBench 4.1. Composer 2.5, the old pick from the Cursor pool, has no CursorBench 4.1 result and no successor, so it left the picker.
-- **Cursor slugs** use the bracket parameters from Cursor's subagent docs (`[effort=...]`, `[fast=false]`). Cursor publishes no full ID list, so confirm with `agent --list-models`. Every slug names its effort, since Cursor's defaults differ from Claude Code's. Fable in Cursor needs the data-retention opt-in under Privacy Mode, and Cursor reroutes guardrail-tripped Fable requests to Opus; where Fable isn't offered, `[xdeep]` runs `claude-opus-5-5[effort=xhigh]`.
-- **Review routing.** A [review beat](#review-beat) or orchestrate's review subagent reads the wave's diff and emits a short verdict. Its cost is mostly input (cache reads and writes are about 70% of it), about 0.6× a [medium step](#expected-cost) at the reviewer's model. The reviewer is pinned per tier of the unit it reads, never left to Auto: **Sonnet at `high`** after a `[fast]` wave or a check-only fix-up, where an Opus review would cost several times the wave it reads; **Opus at `high`** after an `[exec]` or `[deep]` wave; **Opus at `xhigh`** after an `[xdeep]` wave, a different model from its Fable author. A check-only fix-up (one whose only failure was `check_wave.py`: a reword, a missing commit, a stray path) runs its worker on the `[fast]` row too, since the script is the real check. In Cursor the Sonnet review is `claude-sonnet-5-5[effort=high]`; orchestrate on Cursor reviews inline until its phase 3. Point every review at the diff and the plan rather than the whole repo, since its cost scales with calls × context.
+- **Grok Build billing: one included pool, and third-party models at list price.** On The X Subscription, one weekly pool covers Grok Build's own models (Grok 4.7, 4.6 and 4.5, Composer 2.5) in the desktop and `grok` alike. Third-party models (Anthropic, OpenAI, Google) bill at provider list price from prepaid credit, and only on Premium and above: Plus and Free have none, so there the Claude slugs aren't offered and the desktop runs the `grok` row's models. Legacy Cursor plans keep two monthly pools, Included Models and Other Models. A subagent that names a third-party model bills as third-party usage even under an Auto or Grok parent. Auto's Cost mode draws from the pool whatever model serves it; on Teams and Enterprise its Balance and Intelligence modes bill the routed model. Teams and Enterprise add the Grok Build Token Rate, $0.25/Mtok, on third-party models; Grok Build's own models are exempt. Pin the model at every tier.
+- **In the desktop, prefer the included pool when it's close.** Take Grok over a third-party model when it scores within about 5 points on CursorBench. That puts `[exec]` on Grok 4.7 at high: 46.0% on CursorBench 4.1, ahead of the Sonnet alt at high (43.8%). The pool is the saving, not the per-task price: at list, Grok 4.7 high costs $6.88 a task against Sonnet high's $1.41. `[deep]` stays on Opus 5.5 (Grok 4.7 at xhigh is 48.6%). Once the weekly pool runs out and more use bills from credit, move `[exec]` to the Sonnet alt. This decides the model only; cost figures still use list rates ([Model price table](#model-price-table)).
+- **Desktop `[fast]` is Haiku 5.5 at medium**, as in Claude Code: 34.2% at $0.17 a task on CursorBench 4.1. Composer 2.5, the old pick from the included pool, has no CursorBench 4.1 result and no successor, so it left the picker.
+- **Desktop slugs** use the bracket parameters from the desktop's [subagent docs](https://docs.grok.com/build/agents-window/subagents#model-configuration) (`[effort=...]`, `[fast=false]`). Grok Build publishes no full ID list, and the legacy `agent --list-models` is gone with its CLI: confirm an ID in the desktop's model picker. `grok models` lists what the same account offers, under `grok`'s own spellings (`grok-4.7`, not `grok-4-7`). Every slug names its effort, since the desktop's defaults differ from Claude Code's. Fable in the desktop needs the data-retention opt-in under Privacy Mode, and the desktop reroutes guardrail-tripped Fable requests to Opus; where Fable isn't offered, `[xdeep]` runs `claude-opus-5-5[effort=xhigh]`.
+- **Review routing.** A [review beat](#review-beat) or orchestrate's review subagent reads the wave's diff and emits a short verdict. Its cost is mostly input (cache reads and writes are about 70% of it), about 0.6× a [medium step](#expected-cost) at the reviewer's model. The reviewer is pinned per tier of the unit it reads, never left to Auto: **Sonnet at `high`** after a `[fast]` wave or a check-only fix-up, where an Opus review would cost several times the wave it reads; **Opus at `high`** after an `[exec]` or `[deep]` wave; **Opus at `xhigh`** after an `[xdeep]` wave, a different model from its Fable author. A check-only fix-up (one whose only failure was `check_wave.py`: a reword, a missing commit, a stray path) runs its worker on the `[fast]` row too, since the script is the real check. In the desktop the Sonnet review is `claude-sonnet-5-5[effort=high]`; orchestrate on the desktop reviews inline until its phase 3. Point every review at the diff and the plan rather than the whole repo, since its cost scales with calls × context.
 - **Codex** runs the GPT-6.2 family (2026-11-17). Set effort with `/model` → "More reasoning…", `model_reasoning_effort` in `config.toml` (`low` through `max`), or `-c model_reasoning_effort='"max"'`. Skip `ultra`: it hands delegation to the model, and these plans do their own delegation. `[xdeep]` switches harness: on FrontierCode 2.0, GPT-6.2 Astra at max (44.2%, $5.97) is no better than Sol at max (43.8%, $1.29), and both trail Opus 5.5 (47.3%) and Fable 5.2 (50.2%). Sol at max is the cheapest strong row in the picker.
 - **Antigravity CLI** (`agy`) sets effort with `--effort`, `/effort` or `/model` ("Extra" is `xhigh`); only Neon and Hydrogen take `xhigh`. Confirm the plain model IDs with `agy models`: Google documents only `gemini-4-neon-xhigh`. Neon and Carbon need a Pro, Ultra or Enterprise plan. On CursorBench 4.1 Gemini 4 Neon leads every model (xhigh 65.4% at $10.67; medium 57.7% at $3.07, above Opus 5.5 high), but on FrontierCode 2.0 Neon at high (46.2%) trails Opus 5.5 and Fable 5.2, so the Claude rows stay. Hydrogen at low is weak (23.9%); use it only for steps that pass the [`[fast]` checklist](#fast-downgrade-checklist). Gemini CLI says it isn't tuned for Gemini 4.
 - **Muse Code** runs Meta's Muse family: Wonder 1.0 (2026-10-12) for `[deep]` (FrontierCode 2.0 25.3% at $3.79, far below the Claude rows), Spark 1.3 for `[exec]` (CursorBench 4.1 41.9% at max), Ember 1.0 (2026-11-09) for `[fast]`, unbenchmarked at low. Meta documents no effort control for Muse Code; confirm `--reasoning-effort` or `/effort` still work. Don't use the `-contributor` models on private code: they cost a tenth as much because Meta trains on your data.
-- **Grok Build** (`grok`) sets effort with `grok --effort <level>` or `[models] default_reasoning_effort` in `~/.grok/config.toml`. On CursorBench 4.1 Grok 4.6 beats 4.7 below xhigh: 44.3% at $5.26 at xhigh against 4.7 medium's 42.5%, and 33.1% at $1.76 at low against 4.7 low's 31.5%. `grok-build-0.1` is gone from xAI's models page.
-- **`[xdeep]` outside Claude Code and Cursor.** Only Antigravity CLI has a model clearly above its own `[deep]` pick. Codex, Muse Code and Grok Build switch harness for `[xdeep]` waves.
+- **`grok`** (the Grok Build TUI, 2.x) sets effort with `/model <id> <effort>`, `/effort`, `grok --effort <level>`, or `[models] default_reasoning_effort` in `~/.grok/config.toml`; `grok models` lists the IDs. On CursorBench 4.1 Grok 4.6 beats 4.7 below xhigh: 44.3% at $5.26 at xhigh against 4.7 medium's 42.5%, and 33.1% at $1.76 at low against 4.7 low's 31.5%. The `grok-build-0.1` model is gone; `grok-build` in `config.toml` now names `grok`'s default agent, not a model. Since 2.0, `/model` also lists third-party models on Premium and above; where `grok models` shows the Claude IDs, the desktop row's Claude models run in `grok` too, at the same list rates.
+- **`[xdeep]` outside Claude Code and the Grok Build desktop.** Only Antigravity CLI has a model clearly above its own `[deep]` pick. Codex, Muse Code and `grok` on its own models switch harness for `[xdeep]` waves.
 
 ### Model price table
 
-Standard list rates in USD per million tokens for every model in the picker. Cursor charges provider list price with no markup, apart from the Teams and Enterprise surcharge above. Effort and bracket parameters don't change the rate; Fast variants do.
+Standard list rates in USD per million tokens for every model in the picker. Grok Build charges provider list price for third-party models with no markup, apart from the Teams and Enterprise token rate above. Effort and bracket parameters don't change the rate; Fast variants do.
 
-**Agent costs are API-equivalent.** Every agent cost a standard or skill computes (expected costs, [token lines](#token-line-format), the [Cost table](#cost-table)) prices tokens at these provider API list rates, cache tiers included, whatever the harness actually bills. Included usage, subscriptions, credits, Cursor's pools and harness surcharges don't change the figure. That keeps costs comparable across harnesses and over time, and measures what a plan consumed rather than what a billing plan absorbed. Label the figures `API-equiv`. Pools and plan limits only inform which model runs a wave (the Cursor bullets above). A model with no published API rate shows `n/a` and stays out of totals.
+**Agent costs are API-equivalent.** Every agent cost a standard or skill computes (expected costs, [token lines](#token-line-format), the [Cost table](#cost-table)) prices tokens at these provider API list rates, cache tiers included, whatever the harness actually bills. Included usage, subscriptions, credits, Grok Build's pools and harness surcharges don't change the figure. That keeps costs comparable across harnesses and over time, and measures what a plan consumed rather than what a billing plan absorbed. Label the figures `API-equiv`. Pools and plan limits only inform which model runs a wave (the Grok Build desktop bullets above). A model with no published API rate shows `n/a` and stays out of totals.
 
 | Model | Used by | Input | Cached input | Output |
 |---|---|---|---|---|
-| `claude-fable-5-2` | `[xdeep]`: Claude Code `fable`, Cursor | $8.00 | $0.20 | $40.00 |
-| `claude-opus-5-5` | `[deep]`, reviews, audit-shaped `[xdeep]`: Claude Code `opus`, Cursor | $4.00 | $0.20 | $20.00 |
-| `claude-sonnet-5-5` | `[exec]`, `[fast]` reviews: Claude Code `sonnet`, Cursor alt | $2.00 | $0.10 | $10.00 |
+| `claude-fable-5-2` | `[xdeep]`: Claude Code `fable`, Grok Build desktop | $8.00 | $0.20 | $40.00 |
+| `claude-opus-5-5` | `[deep]`, reviews, audit-shaped `[xdeep]`: Claude Code `opus`, Grok Build desktop | $4.00 | $0.20 | $20.00 |
+| `claude-sonnet-5-5` | `[exec]`, `[fast]` reviews: Claude Code `sonnet`, Grok Build desktop alt | $2.00 | $0.10 | $10.00 |
 | `claude-haiku-5-5` | `[fast]`: Claude Code `haiku` (prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above) | $0.10 | $0.01 | $0.50 |
 | `claude-haiku-4-5` | older token lines | $1.00 | $0.10 | $5.00 |
-| `grok-4-7` / `grok-4.7` | Cursor, Grok Build | $2.00 | $0.50 | $6.00 |
-| `grok-4.6` | Grok Build | $2.00 | $0.50 | $6.00 |
+| `grok-4-7` / `grok-4.7` | Grok Build desktop, `grok` | $2.00 | $0.50 | $6.00 |
+| `grok-4.6` | `grok` | $2.00 | $0.50 | $6.00 |
 | `gpt-6.2-sol` | Codex | $2.00 | $0.10 | $10.00 |
 | `gpt-6-luna` | Codex | $0.10 | $0.01 | $0.50 |
 | `gemini-4-neon` | Antigravity CLI | $3.00 | $0.15 | $15.00 |
@@ -371,9 +371,9 @@ Standard list rates in USD per million tokens for every model in the picker. Cur
 | `muse-spark-1.3` | Muse Code | $1.25 | $0.15 | $4.25 |
 | `muse-ember-1.0` | Muse Code | $0.10 | $0.004 | $0.50 |
 
-Long-context surcharges: Grok 4.7 doubles every rate above 256k input in Cursor (200k on xAI's API). GPT-6.2 Sol is $4.00 / $0.20 / $15.00 above 272k. Claude Haiku 5.5 is $0.50 / $0.05 / $2.50 for a call whose prompt (input plus cache reads and writes) is over 100k; the other Anthropic models have none. Muse Ember 1.0's rates hold to 200k.
+Long-context surcharges: Grok 4.7 past 256k input runs as Grok 4.7 500k in Grok Build, at double every rate (past 200k on xAI's API). GPT-6.2 Sol is $4.00 / $0.20 / $15.00 above 272k. Claude Haiku 5.5 is $0.50 / $0.05 / $2.50 for a call whose prompt (input plus cache reads and writes) is over 100k; the other Anthropic models have none. Muse Ember 1.0's rates hold to 200k.
 
-*As of 2026-10-01 (Claude rates: 2026-10-19). Sources: [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Cursor models and pricing](https://cursor.com/docs/models-and-pricing), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits), [xAI pricing](https://docs.x.ai/developers/pricing).*
+*As of 2026-10-01 (Claude rates: 2026-10-19; Grok Build: 2026-12-04). Sources: [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Grok Build models and pricing](https://docs.grok.com/build/agents-window/models-and-pricing), [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [Meta pricing](https://dev.meta.ai/docs/pricing-rate-limits), [xAI pricing](https://docs.x.ai/developers/pricing).*
 
 On Claude Code, price by the model the alias resolved to (read it from `message.model`).
 
@@ -398,8 +398,8 @@ Take token counts from the most accurate source available, in this order. Each s
 | Claude Code | `~/.claude/projects/<slug>/<session-id>.jsonl`, where `<slug>` is the working directory with every character other than a letter or digit turned into `-` (`/Users/gary/src/github.com/x` is `-Users-gary-src-github-com-x`; a slug over 200 characters is cut there and gets a hash suffix, so match it by prefix) and the id is `$CLAUDE_CODE_SESSION_ID` (without it, the newest `.jsonl` there). Subagents and workflow agents: `<session-id>/subagents/**/agent-*.jsonl` | `message.usage` on assistant lines: `input_tokens` (uncached), `cache_read_input_tokens`, `cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`, `output_tokens` (thinking included). Price by `message.model` | One call spans several lines that repeat its usage, so dedupe by `message.id`; summing lines counts about 2×. Take a call's usage from its line with `stop_reason`, which carries the final counts; main-session lines always have one. A call without one (almost every Opus call in a subagent file) logs a streaming placeholder (1-24) as `output_tokens`: keep its exact input-side counts, estimate its output at about 1,000 tokens, and label the line `(output est.)` |
 | Codex | `$CODEX_HOME/sessions/**/rollout-*-<thread-id>.jsonl` (default `~/.codex`; the id is `$CODEX_THREAD_ID`) | `token_count` events, `info.total_token_usage`: `input_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, `output_tokens`, `reasoning_output_tokens` | `input_tokens` includes cached tokens: input = `input_tokens` - cached - cache write. `output_tokens` already includes reasoning. Subagents write their own rollout files, linked by `session_id` and `parent_thread_id`; the parent's totals exclude them, so add them |
 | Gemini CLI | The newest `~/.gemini/tmp/<project>/chats/*.jsonl` (the shell carries no session id). Subagents: `chats/<parentSessionId>/` | Per-message `tokens`: `input`, `cached`, `output`, `thoughts` | `input` is the whole prompt, cached included: input = `input` - `cached`. `thoughts` sits outside `output` but bills as output: output = `output` + `thoughts`. There is no cache-write field (implicit caching has no write charge), so cache write is 0 |
-| Grok Build | `grok usage "$GROK_SESSION_ID"` | `session`: `inputTokens`, `cachedReadTokens`, `cacheCreationTokens`, `outputTokens`, and `modelUsage` per model | `inputTokens` includes cached tokens: input = `inputTokens` - cache read - cache write. `outputTokens` includes reasoning. Finished subagents are included; `grok usage <subagent_id>` shows one |
-| Cursor, Muse Code, Antigravity CLI | Nothing: their transcripts carry no usage (Antigravity CLI: none documented as of 2026-12-03) | | Cursor: source 2, else 3. Muse Code and Antigravity CLI: source 3 |
+| `grok` | `grok usage <session-id>`, the id from the newest row of `grok sessions list` in the working directory (`$GROK_SESSION_ID` is set only for hooks; the agent's shell gets `GROK_AGENT=1`). A headless `grok -p --output-format json` run carries the counts in its result | `grok usage`: `session`: `inputTokens`, `cachedReadTokens`, `cacheCreationTokens`, `outputTokens`, and `modelUsage` per model. Headless: `usage`: `inputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `outputTokens`, and `modelUsage` | `grok usage`: `inputTokens` includes cached tokens: input = `inputTokens` - cache read - cache write. Headless `usage.inputTokens` is already uncached. `outputTokens` includes reasoning in both. Finished subagents are included; `grok usage <subagent_id>` shows one |
+| Grok Build desktop, Muse Code, Antigravity CLI | Nothing: their transcripts carry no usage (Antigravity CLI: none documented as of 2026-12-03) | | Grok Build desktop: source 2, else 3. Muse Code and Antigravity CLI: source 3 |
 
 A wave run in its own chat is that session's total plus its subagents'. When one chat ran more than one wave, take only that wave's calls, or the difference between the cumulative totals at its start and end. The in-progress final turn isn't flushed yet: a small tail, ignore it.
 
@@ -408,9 +408,9 @@ A wave run in its own chat is that session's total plus its subagents'. When one
 
 Real usage is exact. An `(output est.)` line is good to about ±20% on dollars: output is about 30% of an agent's cost, and real calls average about 600-1,200 output tokens.
 
-**2. Usage the Owner pastes.** On Cursor, that is the dashboard's usage CSV export (the rows for the wave's model and time span) or the `result.usage` of `agent -p --output-format json`. In the CSV, `Input (w/o Cache Write)` is input and `Input (w/ Cache Write)` is cache write, next to `Cache Read` and `Output Tokens`; check that the four sum to `Total Tokens`. In `result.usage`, `inputTokens` is already uncached, next to `cacheReadTokens`, `cacheWriteTokens` and `outputTokens`; whether it covers `Task` subagents is unverified, so use it only for a run that dispatched none, and take subagent usage from CSV rows. Price with the formula above, not the CSV's `Cost` column. Pasted usage is exact.
+**2. Usage the Owner pastes.** On the Grok Build desktop, that is the [usage dashboard](https://grok.com/dashboard/usage)'s CSV export (the rows for the wave's models and time span; a subagent's usage shows on its model's row). In the CSV, `Input (w/o Cache Write)` is input and `Input (w/ Cache Write)` is cache write, next to `Cache Read` and `Output Tokens`; check that the four sum to `Total Tokens` (the columns are as Cursor's export had them; recheck them on the first export). The legacy `agent -p --output-format json` is gone with its CLI. Price with the formula above, not the CSV's `Cost` column. Pasted usage is exact.
 
-**3. Accumulation heuristic.** For Cursor, Muse Code and any other harness without readable usage. Over the stretch of a chat the line covers, count the model calls `N` (about one per tool-call round, plus the final reply), the characters read (prompts, file reads, tool outputs) and the characters written (chat text, tool-call arguments, file writes):
+**3. Accumulation heuristic.** For the Grok Build desktop, Muse Code and any other harness without readable usage. Over the stretch of a chat the line covers, count the model calls `N` (about one per tool-call round, plus the final reply), the characters read (prompts, file reads, tool outputs) and the characters written (chat text, tool-call arguments, file writes):
 
     S            = 50_000                                          base context sent with every call
     T0           = transcript tokens before the stretch            0 for a chat's first line
@@ -426,7 +426,7 @@ Real usage is exact. An `(output est.)` line is good to about ±20% on dollars: 
 
 Every call re-sends the whole context, so billed input grows with calls × context, almost all of it cache reads. The 500 tokens per call cover hidden thinking and tool-call framing, and Claude's tokenizer averages about 2.4 characters per token. A single count of the characters seen misses all of that and understates dollars about 7×. Label the line `(heuristic)`.
 
-Fitted on whole Claude Code agents running Opus 5.5 at xhigh on research, review and markdown editing, the heuristic lands within ±25% of real dollars there (median real/predicted 0.94; 91% of agents within 1.25×). App-code steps that run builds and tests have bigger tool outputs and different call counts, so expect a wider spread on them. Off Claude Code its constants are uncalibrated: GPT and Gemini tokenizers run nearer 4 characters per token, and Cursor's base prompt size is unknown, so a line there can be off by 2× or more.
+Fitted on whole Claude Code agents running Opus 5.5 at xhigh on research, review and markdown editing, the heuristic lands within ±25% of real dollars there (median real/predicted 0.94; 91% of agents within 1.25×). App-code steps that run builds and tests have bigger tool outputs and different call counts, so expect a wider spread on them. Off Claude Code its constants are uncalibrated: GPT and Gemini tokenizers run nearer 4 characters per token, and the Grok Build desktop's base prompt size is unknown, so a line there can be off by 2× or more.
 
 The Model price table covers every harness in the picker; use its row for the model the wave ran on. Every figure is API-equivalent at list rates ([Model price table](#model-price-table)), not the bill.
 
@@ -442,22 +442,22 @@ For example:
 
 - `<row>` names what spent the tokens: `wave-N` for a wave's work (its chat, or a subagent; `wave-N-fix`, `wave-N-fix2`, ... for a [fix-up wave](#wave-annotation-format)), `review-wave-N` for a [review beat](#review-beat) or orchestrate's review subagent, `kickoff` for the passive driver's kickoff chat, and `orchestrator-kickoff` (the session that kicked off), `orchestrator-resume` (a later session's start) or `orchestrator-wave-N` for orchestrate's parent; each session's last stretch is logged before it waits or ends. A step-up retry keeps its wave's `wave-N`.
 - `<group-id>` is the wave's group identifier with hyphens (`m2-s1-s3`, orchestrate's `{task-id}`). A `kickoff`, `orchestrator-kickoff` or `orchestrator-resume` line uses the plan's base name.
-- `<model>` is the slug the tokens ran on, without Cursor's bracket parameters or a date suffix (`claude-haiku-4-5-20251001` is `claude-haiku-4-5`), so it names one [price table](#model-price-table) row. A wave that ran two models has two lines.
+- `<model>` is the slug the tokens ran on, without Grok Build desktop's bracket parameters or a date suffix (`claude-haiku-4-5-20251001` is `claude-haiku-4-5`), so it names one [price table](#model-price-table) row. A wave that ran two models has two lines.
 - `input` is uncached input. A plain `cache write` count is 5-minute writes, or the provider's only kind. Mark 1-hour writes `1h`, and show both kinds when both occur: `cache write ~40k 5m + ~8k 1h`. [Source precedence](#token-accounting--source-precedence) says how to normalize each harness's counts to these four terms.
 - Round counts to two significant figures with `k` or `M`. The dollars are the [cache-aware formula](#model-price-table) over the four counts at the model's rates, so the line alone reproduces them. A model with no published rate shows `n/a API-equiv`.
 - **Billed tokens** are input + cache read + cache write + output. Every token total, the [Cost table](#cost-table)'s included, is billed tokens.
 - Append `(heuristic)` only when the line came from the accumulation heuristic, and `(output est.)` when only output was estimated (Claude Code calls without a `stop_reason` line). A line with neither label is real usage. An `(output est.)` line ends with `session <id>`, the Claude Code session whose transcript it came from, so a later chat can replace it from that session's `cost-state` record.
 - A total sums its lines' counts. Its dollars are the sum of the lines' dollars, each at its own model's rates, never a blended rate applied to the summed tokens.
 
-**Token log.** Both drivers append every token line to a `## Token log` section at the bottom of the plan file, below its counting header, as each row's work finishes, so the lines survive across chats. The kickoff creates the section. The [Cost table](#cost-table)'s actual columns are summed from it. A line from a better source (usage the Owner pastes, or a `cost-state` record) replaces the lines it covers: the same row, group and model over the same span. Usage that can't be split by row (Cursor's CSV can't tell the Opus parent from an Opus `[deep]` subagent in the same minutes) replaces every line for that model in its span with one line, under the row that did most of the work, ending `(combined: <rows>)`.
+**Token log.** Both drivers append every token line to a `## Token log` section at the bottom of the plan file, below its counting header, as each row's work finishes, so the lines survive across chats. The kickoff creates the section. The [Cost table](#cost-table)'s actual columns are summed from it. A line from a better source (usage the Owner pastes, or a `cost-state` record) replaces the lines it covers: the same row, group and model over the same span. Usage that can't be split by row (Grok Build desktop's CSV can't tell the Opus parent from an Opus `[deep]` subagent in the same minutes) replaces every line for that model in its span with one line, under the row that did most of the work, ending `(combined: <rows>)`.
 
 **Counting header.** The kickoff that writes the Kickoff and the Cost table also writes a counting header directly under the `## Token log` heading, above every token line. It holds what a chat needs to write its own lines for this plan in the harness the waves are expected to run in (at kickoff, the one the Cost table's label names), so a pasted wave or review chat counts and prices from the plan alone, outside the cases the header's last line names. It is a bold label line naming that harness and a short list, about 1-2 KB:
 
 - The line format, in backticks so no header line starts with `tokens`, with the row labels a pasted chat writes (`wave-N`, `review-wave-N`, and `wave-N-fix` and `review-wave-N-fix` for a fix-up wave), the group id with hyphens, the model as its price row names it, and the rounding rule.
-- Where that harness keeps usage and how to normalize it: its row of the [source precedence](#token-accounting--source-precedence) table, which on Claude Code includes the dedupe by `message.id` and the `(output est.)` rule. On Cursor, Muse Code and Antigravity CLI, the accumulation heuristic instead, in its form for a chat covered by one line (`T0` = 0), with what it counts, its constants, the cold start after each pause past the cache TTL and the `(heuristic)` label.
+- Where that harness keeps usage and how to normalize it: its row of the [source precedence](#token-accounting--source-precedence) table, which on Claude Code includes the dedupe by `message.id` and the `(output est.)` rule. On Grok Build desktop, Muse Code and Antigravity CLI, the accumulation heuristic instead, in its form for a chat covered by one line (`T0` = 0), with what it counts, its constants, the cold start after each pause past the cache TTL and the `(heuristic)` label.
 - One [price table](#model-price-table) row for each model this plan's waves and reviews run in that harness, alts the Next model rows name included, with any long-context surcharge.
 - The cache-aware formula in one line, with the cache-write multipliers of those models.
-- One line naming the cases that read this standard instead: a chat in another harness (its source-precedence row), a model the header doesn't list (the price table) and, on Cursor, usage the Owner pastes (source 2).
+- One line naming the cases that read this standard instead: a chat in another harness (its source-precedence row), a model the header doesn't list (the price table) and, on Grok Build desktop, usage the Owner pastes (source 2).
 
 A plan carries one counting header. On Claude Code's orchestrate workflow path it isn't used to count, since the parent writes every token line from `token_tally.py` (see [Who updates progress, and how](#who-updates-progress-and-how)); the plan still carries it for a pasted or passive chat. Replacing the Kickoff or re-entering the plan keeps it, and refreshes it in place when the waves will now run in another harness or on other models (a re-grouping that adds a tier, a [Model picker](#model-picker) change); a plan without one gets one. Never add a second header, and leave the token lines below it as they are. For a Claude Code plan whose waves run Sonnet, Opus and Haiku:
 
@@ -478,12 +478,12 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 | Model (effort) | Used at | ~Tokens / step | ~$ / step (API-equiv) | Basis |
 |---|---|---|---|---|
 | Opus 5.5 (xhigh) + ultracode | Claude Code `[xdeep]`, audit-shaped steps | ~100M | ~$42 | The 9 Opus xhigh workflows of 5 or more agents in this standards repo: median $37, plus $5.8 for the parent's share. Range $15-55. Assumes one workflow per step |
-| Fable 5.2 (xhigh) | `[xdeep]` (Claude Code, Cursor) | ~4M | ~$5 | est.: the Opus 5.5 (xhigh) row ×2.7 for dollars (CursorBench 4.1's Fable 5.2 xhigh / Opus 5.5 xhigh cost per task, $17.84 / $6.54) and ×1.4 for tokens (that ratio over the 2× list-price ratio). No FrontierCode v1.1 run yet |
-| Opus 5.5 (xhigh) | `[xdeep]` review beats; Cursor `[xdeep]` where Fable isn't offered | 3.1M | $1.9 | FrontierCode ($1.86, 49k output) |
-| Opus 5.5 (high) | `[deep]` (Claude Code, Cursor); review beats; orchestrate parent | 1.7M | $0.90 | FrontierCode ($0.90, 21k output) |
-| Sonnet 5.5 (high) | Claude Code `[exec]`; Cursor `[exec]` alt | 1.0M | $0.35 | FrontierCode ($0.35, 11k output) |
+| Fable 5.2 (xhigh) | `[xdeep]` (Claude Code, Grok Build desktop) | ~4M | ~$5 | est.: the Opus 5.5 (xhigh) row ×2.7 for dollars (CursorBench 4.1's Fable 5.2 xhigh / Opus 5.5 xhigh cost per task, $17.84 / $6.54) and ×1.4 for tokens (that ratio over the 2× list-price ratio). No FrontierCode v1.1 run yet |
+| Opus 5.5 (xhigh) | `[xdeep]` review beats; Grok Build desktop `[xdeep]` where Fable isn't offered | 3.1M | $1.9 | FrontierCode ($1.86, 49k output) |
+| Opus 5.5 (high) | `[deep]` (Claude Code, Grok Build desktop); review beats; orchestrate parent | 1.7M | $0.90 | FrontierCode ($0.90, 21k output) |
+| Sonnet 5.5 (high) | Claude Code `[exec]`; Grok Build desktop `[exec]` alt | 1.0M | $0.35 | FrontierCode ($0.35, 11k output) |
 | Haiku 5.5 (medium) | Claude Code `[fast]` | ~2.6M | ~$0.05 | est.: CursorBench 4.1 puts Haiku 5.5 medium at 0.12× Sonnet 5.5 high's cost per task ($0.17 / $1.41), which gives $0.04 on the Sonnet row; tokens are Sonnet 5.5 high's volume ×1.8 (the Haiku 4.5 / Sonnet 4.5 input ratio on SWE-bench Verified) ×1.3 for Haiku 5.5's tokenizer. About 5× the dollars where calls pass 100k. No FrontierCode run yet |
-| Grok 4.7 (high), Cursor | Cursor `[exec]` | ~2.7M | ~$1.7 | est.: the Sonnet 5.5 (high) row ×4.9, CursorBench 4.1's Grok 4.7 high / Sonnet 5.5 high cost per task ($6.88 / $1.41) |
+| Grok 4.7 (high), Grok Build desktop | Grok Build desktop `[exec]` | ~2.7M | ~$1.7 | est.: the Sonnet 5.5 (high) row ×4.9, CursorBench 4.1's Grok 4.7 high / Sonnet 5.5 high cost per task ($6.88 / $1.41) |
 | GPT-6.2 Sol (max) | Codex `[deep]` | ~2.0M | ~$0.53 | est.: FrontierCode 2.0's $1.29 over Opus 5.5 max's $12.82, applied to Opus 5.5 max's FrontierCode v1.1 step ($5.28) |
 | GPT-6.2 Sol (medium) | Codex `[exec]` | ~1.3M | ~$0.33 | est.: the max row ×0.63, GPT-6.1 Sol's medium/xhigh ratio on FrontierCode v1.1 |
 | GPT-6 Luna (low) | Codex `[fast]` | 1.2M | $0.018 | FrontierCode |
@@ -494,9 +494,9 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 | Muse Wonder 1.0 (xhigh) | Muse Code `[deep]` | ~2.9M | ~$1.6 | est.: FrontierCode 2.0's $3.79 over Opus 5.5 max's $12.82, applied to Opus 5.5 max's v1.1 step ($5.28) |
 | Muse Spark 1.3 (max) | Muse Code `[exec]` | ~4M | ~$0.67 | est.: the Opus 5.5 (high) row ×0.75, CursorBench 4.1's Spark max / Opus 5.5 high cost per task |
 | Muse Ember 1.0 (low) | Muse Code `[fast]` | ~2.6M | ~$0.05 | est., unmeasured: priced like Haiku 5.5 (medium), whose list rates it shares |
-| Grok 4.7 (xhigh) | Grok Build `[deep]` | 11M | $7.0 | FrontierCode (Grok Build) |
-| Grok 4.6 (xhigh), Grok Build | Grok Build `[exec]` | ~5.7M | ~$3.6 | est.: the Grok 4.7 (xhigh) row ×0.52, CursorBench 4.1's Grok 4.6 xhigh / Grok 4.7 xhigh cost per task |
-| Grok 4.6 (low), Grok Build | Grok Build `[fast]` | ~1.9M | ~$1.2 | est.: the Grok 4.7 (xhigh) row ×0.17, the same ratio at low |
+| Grok 4.7 (xhigh) | `grok` `[deep]` | 11M | $7.0 | FrontierCode (Grok Build) |
+| Grok 4.6 (xhigh), `grok` | `grok` `[exec]` | ~5.7M | ~$3.6 | est.: the Grok 4.7 (xhigh) row ×0.52, CursorBench 4.1's Grok 4.6 xhigh / Grok 4.7 xhigh cost per task |
+| Grok 4.6 (low), `grok` | `grok` `[fast]` | ~1.9M | ~$1.2 | est.: the Grok 4.7 (xhigh) row ×0.17, the same ratio at low |
 
 **Size factors** multiply both tokens and dollars:
 
@@ -516,16 +516,16 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 
 **Kickoff row** (passive driver). The kickoff chat reads the skill and plan, tags, and writes the markers, the Kickoff and the Cost table, the same work as the orchestrator's kickoff part below: about 1.5M and $1.0 on Opus 5.5 (high).
 
-**Orchestrator row** (orchestrate only). The parent runs Opus 5.5 (high). Where its review is inline (Cursor, until its phase 3) the review is part of its wave share below; where it is a subagent, the wave's row carries it:
+**Orchestrator row** (orchestrate only). The parent runs Opus 5.5 (high). Where its review is inline (Grok Build desktop, until its phase 3) the review is part of its wave share below; where it is a subagent, the wave's row carries it:
 
 | Part | ~Tokens | ~$ |
 |---|---|---|
 | Kickoff: read the skill and plan, tag, write the wave markers, Kickoff and Cost table, seed todos, git checks | 1.5M | $1.0 |
 | Start-up of the orchestrating chat after the new-chat handoff (a workstation; none on a runner) | 0.9M | $0.75 |
 | Each wave: summary review, Review log line, plan bookkeeping, and the handoff refresh, commit and push | 1.1M, plus 0.16M per earlier wave | $0.95, plus $0.11 per earlier wave |
-| Each gate that waits on a human past the 5-minute cache TTL | 0.45M | $0.8 |
+| Each gate that waits on a human past the 5-minute cache TTL | 0.45M | $0.8 (a parent past ~150k tokens: the start-up row, answered in a fresh session) |
 
-The per-wave share grows with the parent's context, by about 16k tokens a wave. A wave outlasts the cache TTL while the parent makes no calls, so each wave starts by re-writing the parent's whole context at the write rate. The waits follow the mode the kickoff proposes. Gated: count the canary gate, which waits when the first unit has more than one group and no group of the plan has passed yet (a one-group first unit has none; on a runner, each session's first multi-group unit waits again), and each gate 2, 3, 4 or 7 the plan crosses; gates asked in one question count as one wait. Unattended: those gates are logged, not asked, so count one wait, the kickoff answer. These figures come from the accumulation heuristic with Claude Code's 50k base context; Cursor's base is unknown.
+The per-wave share grows with the parent's context, by about 16k tokens a wave. A wave outlasts the cache TTL while the parent makes no calls, so each wave starts by re-writing the parent's whole context at the write rate. The waits follow the mode the kickoff proposes. Gated: count the canary gate, which waits when the first unit has more than one group and no group of the plan has passed yet (a one-group first unit has none; on a runner, each session's first multi-group unit waits again), and each gate 2, 3, 4 or 7 the plan crosses; gates asked in one question count as one wait. Unattended: those gates are logged, not asked, so count one wait, the kickoff answer. These figures come from the accumulation heuristic with Claude Code's 50k base context; Grok Build desktop's base is unknown.
 
 **Example** (Claude Code, passive driver; the [Cost table](#cost-table) shows the result):
 
@@ -556,12 +556,12 @@ For example, `Wave 2 of 3 [exec] repo-A m2 s1-s3`. Fill it in as:
 
 Where the title surfaces:
 
-- `personal-plan-orchestrate` passes it as the subagent's `description` (Cursor `Task`, Claude Code's `Agent` path) or label (Claude Code's workflow), so it becomes the subagent's name in the agents list; on Claude Code `token_tally.py` reads it back to label the token lines. It is fixed at spawn — Cursor exposes no supported way to update it later.
+- `personal-plan-orchestrate` passes it as the subagent's `description` (Grok Build desktop `Task`, Claude Code's `Agent` path) or label (Claude Code's workflow), so it becomes the subagent's name in the agents list; on Claude Code `token_tally.py` reads it back to label the token lines. It is fixed at spawn — Grok Build desktop exposes no supported way to update it later.
 - `personal-plan-model-tiers` emits it as a `Suggested chat title:` line in every STOP marker and the Kickoff block, so the user can paste it as the new chat's name. There is no API for a foreground chat to set its own title, so this is **advisory** — emit it even though there is no guarantee the harness will use it.
 
 ### STOP marker template
 
-Each STOP marker carries four things, formatted so the user can paste them straight into a new chat: a `Suggested chat title:` line ([Wave title format](#wave-title-format)), the tier transition direction, the next model + thinking level for **both** Cursor and Claude Code, and a copy-pasteable prompt that names the next group, references the plan file by its absolute path, and includes a hard scope limit so the next agent halts at the next STOP.
+Each STOP marker carries four things, formatted so the user can paste them straight into a new chat: a `Suggested chat title:` line ([Wave title format](#wave-title-format)), the tier transition direction, the next model + thinking level for **both** Grok Build desktop and Claude Code, and a copy-pasteable prompt that names the next group, references the plan file by its absolute path, and includes a hard scope limit so the next agent halts at the next STOP.
 
 Template (a `[deep] -> [exec]` transition):
 
@@ -570,8 +570,8 @@ Template (a `[deep] -> [exec]` transition):
       Suggested chat title: Wave <n> of <t> [exec] <next group>
 
       Next model
-        Cursor:      grok-4-7[effort=high,fast=false]   (or claude-sonnet-5-5[effort=high])
-        Claude Code: /model sonnet              (/effort high)
+        Grok Build desktop: grok-4-7[effort=high,fast=false]   (or claude-sonnet-5-5[effort=high])
+        Claude Code:        /model sonnet              (/effort high)
 
       Prompt to paste into the next chat:
         Wave <n> of <t> [exec] <next group>
@@ -594,8 +594,8 @@ For an `[exec] -> [fast]` transition, the prompt should also remind the model no
       Suggested chat title: Wave <n> of <t> [fast] <next group>
 
       Next model
-        Cursor:      claude-haiku-5-5[effort=medium]
-        Claude Code: /model haiku               (/effort medium)
+        Grok Build desktop: claude-haiku-5-5[effort=medium]
+        Claude Code:        /model haiku               (/effort medium)
 
       Prompt to paste into the next chat:
         Wave <n> of <t> [fast] <next group>
@@ -619,8 +619,8 @@ For an escalation back to `[deep]` (after `[exec]` or `[fast]`):
       Suggested chat title: Wave <n> of <t> [deep] <next group>
 
       Next model
-        Cursor:      claude-opus-5-5[effort=high]
-        Claude Code: /model opus                (/effort high)
+        Grok Build desktop: claude-opus-5-5[effort=high]
+        Claude Code:        /model opus                (/effort high)
 
       Prompt to paste into the next chat:
         Wave <n> of <t> [deep] <next group>
@@ -640,15 +640,15 @@ For an escalation back to `[deep]` (after `[exec]` or `[fast]`):
 For an escalation to `[xdeep]` (from any tier), use the `[deep]` escalation body above with the `[xdeep]` model row from the [Model picker](#model-picker):
 
       Next model
-        Cursor:      claude-fable-5-2[effort=xhigh]
-        Claude Code: /model fable               (/effort xhigh)
+        Grok Build desktop: claude-fable-5-2[effort=xhigh]
+        Claude Code:        /model fable               (/effort xhigh)
 
-For an audit-shaped wave ([upgrade checklist](#xdeep-upgrade-checklist)), use `/model opus` (`/effort xhigh`) instead and start the prompt with the keyword `ultracode` so that turn runs under ultracode; for one that may take more than one turn, run `/effort ultracode` in that chat instead. Cursor has no ultracode, so its audit-shaped wave stays on Fable alone. Add one line naming the [upgrade checklist](#xdeep-upgrade-checklist) condition each step met. Never name max ([Model picker](#model-picker)).
+For an audit-shaped wave ([upgrade checklist](#xdeep-upgrade-checklist)), use `/model opus` (`/effort xhigh`) instead and start the prompt with the keyword `ultracode` so that turn runs under ultracode; for one that may take more than one turn, run `/effort ultracode` in that chat instead. Grok Build desktop has no ultracode, so its audit-shaped wave stays on Fable alone. Add one line naming the [upgrade checklist](#xdeep-upgrade-checklist) condition each step met. Never name max ([Model picker](#model-picker)).
 
 Rules for filling in the template:
 
 - `<absolute path to the plan file>` is the **fully-qualified absolute path** to the plan file, resolved when the plan was identified — for example: `/Users/gary/Projects/personal/public/.scratch/plan-topic-word.md`. Never emit a bare filename or a repo-relative path — the next chat may start from a different working directory. The one exception is a plan tracked in `specs/handoffs/` on a runner: give its repo-relative path, because the branch (named on the `On branch` line) is reopened on another machine where the container's absolute path means nothing.
-- The `Next model` block names Cursor and Claude Code. When the plan runs in Codex, Antigravity CLI, Muse Code, or Grok Build, replace the Cursor row with that harness's row from the [Model picker](#model-picker).
+- The `Next model` block names Grok Build desktop and Claude Code. When the plan runs in Codex, Antigravity CLI, Muse Code, or the `grok` TUI, replace the Grok Build desktop row with that harness's row from the [Model picker](#model-picker).
 - Name the next group using whatever identifiers the plan uses: if headings
   carry IDs, use those (e.g. `m2 s1-s4`); if not, use exact title text
   (e.g. `the "Wire Redis client" through "Write integration tests" steps`).
@@ -666,7 +666,7 @@ A **review beat** is a dedicated, read-only pass over the work a wave just produ
 
 Whatever its tier, a review asks the code-shape questions as well as the spec ones: could an engineer who didn't write it understand it in one reading; does it duplicate something already in the repo or in this plan's earlier commits (name the pair); could it be fewer files or fewer public functions with no loss; does any helper exist only to satisfy a length rule (extraction that threads intermediate state through new parameters is a finding, not a fix). About 50 lines a function is a smell test, not a gate (code-style.md). A `consolidate` finding that names the files to merge is a legitimate `CONCERNS`, and a new file that the plan's [Shape](#shape) section lacks and the worker didn't explain is one too.
 
-Cadence is recorded in the Kickoff block as a `review:` line. The default is `review: every-wave` — a beat follows every wave, including same-tier `[exec] -> [exec]` boundaries. (Contrast `personal-plan-orchestrate`, whose review is a read-only subagent per working directory after each wave, at the author's tier (on Cursor, until its phase 3, the parent reviews inline), with the parent writing the same verdict to the [Review log](#review-log). It participates **log-only** and adds no human review gate beyond the gates of its recorded mode; see [Who updates progress, and how](#who-updates-progress-and-how).)
+Cadence is recorded in the Kickoff block as a `review:` line. The default is `review: every-wave` — a beat follows every wave, including same-tier `[exec] -> [exec]` boundaries. (Contrast `personal-plan-orchestrate`, whose review is a read-only subagent per working directory after each wave, at the author's tier (on Grok Build desktop, until its phase 3, the parent reviews inline), with the parent writing the same verdict to the [Review log](#review-log). It participates **log-only** and adds no human review gate beyond the gates of its recorded mode; see [Who updates progress, and how](#who-updates-progress-and-how).)
 
 A review beat is **read-only and fail-closed**:
 
@@ -684,8 +684,8 @@ Template:
       Suggested chat title: Review wave <n> of <t> [deep] <just-finished group>
 
       Next model
-        Cursor:      claude-opus-5-5[effort=high]
-        Claude Code: /model opus                (/effort high)
+        Grok Build desktop: claude-opus-5-5[effort=high]
+        Claude Code:        /model opus                (/effort high)
 
       Prompt to paste into the next chat:
         Review wave <n> of <t> [deep] <just-finished group>
@@ -726,16 +726,16 @@ On a plan that runs `review:` off, the last wave's own prompt carries the same i
 For a wave that ran at `[xdeep]`, change `[deep]` to `[xdeep]` in the marker, the chat title, and the prompt's first line, and use these rows:
 
       Next model
-        Cursor:      claude-opus-5-5[effort=xhigh]
-        Claude Code: /model opus                (/effort xhigh)
+        Grok Build desktop: claude-opus-5-5[effort=xhigh]
+        Claude Code:        /model opus                (/effort xhigh)
 
 Leave ultracode off for the review, in Claude Code too: a review is one read-only verdict, and fan-out would multiply its tokens. The reviewer is Opus 5.5 at xhigh after every `[xdeep]` wave, a different model from the Fable that wrote it.
 
 For a wave that ran at `[fast]`, the marker is `--- REVIEW: wave-N [exec] ---`, the chat title and the prompt's first line say `[exec]`, and the rows are:
 
       Next model
-        Cursor:      claude-sonnet-5-5[effort=high]
-        Claude Code: /model sonnet              (/effort high)
+        Grok Build desktop: claude-sonnet-5-5[effort=high]
+        Claude Code:        /model sonnet              (/effort high)
 
 ### Review log
 
@@ -797,8 +797,8 @@ Passive variant — `[exec]` first wave (the most common shape):
       Suggested chat title: Wave 1 of N [exec] <first group>
 
       Next model
-        Cursor:      grok-4-7[effort=high,fast=false]   (or claude-sonnet-5-5[effort=high])
-        Claude Code: /model sonnet              (/effort high)
+        Grok Build desktop: grok-4-7[effort=high,fast=false]   (or claude-sonnet-5-5[effort=high])
+        Claude Code:        /model sonnet              (/effort high)
 
       Prompt to paste into the next chat:
         Read <absolute path to the plan file>. Begin execution at the top
@@ -825,8 +825,8 @@ Passive variant — `[fast]` first wave (prompt body adds the "no refactor" remi
       Suggested chat title: Wave 1 of N [fast] <first group>
 
       Next model
-        Cursor:      claude-haiku-5-5[effort=medium]
-        Claude Code: /model haiku               (/effort medium)
+        Grok Build desktop: claude-haiku-5-5[effort=medium]
+        Claude Code:        /model haiku               (/effort medium)
 
       Prompt to paste into the next chat:
         Read <absolute path to the plan file>. Begin execution at the top
@@ -856,21 +856,19 @@ Active variant — orchestrate (always `[deep]` / Opus), as written once the kic
       review: every-wave (log-only)
 
       Next model
-        Cursor:      claude-opus-5-5[effort=high]
-        Claude Code: /model opus                (/effort high)
+        Grok Build desktop: claude-opus-5-5[effort=high]
+        Claude Code:        /model opus                (/effort high)
 
       Prompt to paste into the next chat:
         In <owner>/<repo>, read specs/handoffs/plan-<topic>-<word>.md. The plan is already tagged.
         On branch <name> (task branch): subagents commit each finished step.
         Run in <unattended|gated> mode.
-        Run the personal-plan-orchestrate skill from the top: walk to
-        each tier boundary, dispatch subagents per the skill's
-        procedure, and pause only where the recorded mode stops. Do not
-        execute plan work inline. Update plan progress after each wave
-        returns per the skill's procedure. The mode line above is the
-        kickoff answer. If the Status line shows BLOCKED, re-post that
-        question and wait; otherwise record the mode, print the kickoff
-        summary and begin dispatching.
+        Run the personal-plan-orchestrate skill and resume at its loop.md:
+        dispatch subagents per its procedure and pause only where the
+        recorded mode stops. Do not execute plan work inline. The mode line
+        above is the kickoff answer. If the Status line shows BLOCKED,
+        re-post that question and wait; otherwise record the mode, print the
+        kickoff summary and begin dispatching.
 
     ---
 
@@ -886,14 +884,14 @@ Rules for filling in the template:
 - Fill in the `Status:` line with the total group count (`N`), the first group's identifier, and today's date. Update it as execution progresses (see [Progress tracking](#progress-tracking) below).
 - For the passive variants, include the `Suggested chat title:` line in the [Wave title format](#wave-title-format) for the first wave (`Wave 1 of N [<tier>] <first group>`). It is advisory — a foreground chat cannot set its own title, so emit it for the user to paste even though the harness may ignore it. The active orchestrate variant has no such line: its per-wave titles are its dispatches' descriptions.
 - For the passive variants, always keep the **progress-update reminder** spelled out inline in the prompt body (append ` (done)` to finished headings and flip ⬜ to ✅, update the Status line, flip the matching todos). A fresh chat that pastes this prompt usually does **not** re-load the driver skill, so this line is the only way the [Progress tracking](#progress-tracking) convention reaches the worker — it is the single most common reason a wave finishes without being marked done, so never drop it. Keep the token-line reminder too, filled in per the [STOP fill-in rules](#stop-marker-template). (The active orchestrate variant re-loads the skill, so its parent applies the updates per the skill procedure instead; see [Who updates progress, and how](#who-updates-progress-and-how).)
-- For both variants, write the Token log's [counting header](#token-line-format) for the harness the Cost table names. The passive prompts send every pasted chat to it, and the orchestrate parent on Cursor quotes it into each dispatch prompt (Claude Code's workflow path needs no quote: the parent writes the token lines).
+- For both variants, write the Token log's [counting header](#token-line-format) for the harness the Cost table names. The passive prompts send every pasted chat to it, and the orchestrate parent on Grok Build desktop quotes it into each dispatch prompt (Claude Code's workflow path needs no quote: the parent writes the token lines).
 
 ### Printing a prompt in chat
 
 The Kickoff block and each STOP marker live in the plan, where the prompt is one part of a larger fenced block. When a driver hands the Owner a prompt to start a new session, it prints the prompt **on its own**, so a copy button copies exactly the prompt:
 
 - A ```` ```text ```` fence at the left margin, never inside a list item or a quote, holding only the prompt's lines with their indentation removed: no marker, `Status:`, `mode:` line, `Next model` rows or `Prompt to paste into the next chat:` header.
-- The chat title and the model to pick (`/model opus`, `/effort high`; Cursor's slug) go as prose above the fence.
+- The chat title and the model to pick (`/model opus`, `/effort high`; Grok Build desktop's slug) go as prose above the fence.
 - The prompt never holds a ```` ``` ```` line, which would end the fence early and break the rendering.
 - Orchestrate prints its Kickoff prompt only once the prompt has its mode line (after the kickoff answer); an earlier copy confirms nothing and makes the next session ask again.
 - Where the harness can queue or start the session itself (Claude's suggested-task card, or `create_session` on a Claude Code runner), hand it over as [Handing work to another session](#handing-work-to-another-session) says, with the same prompt behind the header, and still print it for when the card is dismissed or the session fails to start. The header goes inside the fence too, so a paste carries its preflight; orchestrate's Kickoff prompt is the exception (below).
@@ -910,7 +908,7 @@ Any session that hands work to a new one (a driver's Kickoff, STOP or REVIEW pro
 
 1. **On a Claude Code runner with `create_session`, start sessions.** A child started with the tier's `model` and `effort` lands right; a card starts on this session's model. In the Owner's 2026-11 history 8 of 11 sampled cards started on the wrong model (one `[fast]` fix ran wholly on Opus, at about 31× its Haiku cost) and all 5 sampled children started right (`specs/session-queuing.md` "History review, 2026-12"). Ask once with `AskUserQuestion`: `Start N sessions now (Recommended)`, its description listing each session's repos, model, branch and title, and, when the set has waits, adding `and each dependent as its prerequisites are ready` with the dependents listed too; and `Queue cards`. A yes covers every session and dependent it listed, and nothing else: it is the standing yes the baton pass under **Order** runs on, so the set needs no further click. Anything else (declined, dismissed, timed out, typed words that aren't a yes) queues cards, which still wait for a click. A session in plan mode queues cards: a child in plan mode stalls at plan approval.
 2. **A card** (Claude's suggested-task card, `spawn_task`) for an out-of-scope follow-up (the use Anthropic documents for cards), on a surface without `create_session` (a workstation's desktop app or CLI), or when the Owner asks to queue. A card's session takes this session's repo and starts on this session's current model unless the Owner changes it first: the card's **Options** button sets model, environment, worktree and permissions before Start (Claude desktop docs, "Start a task that Claude suggests"). So the title carries the tier, the `tldr` starts with the model and effort to pick (`Sonnet high: backfill the status column`), and the preflight catches a card started as it came. Read the card tool's schema when you load it and set every field it offers for repos, model, effort or branch; today it has `title`, `tldr` and `prompt`. When the tool grows those fields, this rule sets them with no change here.
-3. **Neither tool** (Cursor, Codex, Gemini, Muse, Grok): print the prompt ([Printing a prompt in chat](#printing-a-prompt-in-chat)).
+3. **Neither tool** (Grok Build desktop, Codex, Gemini, Muse, `grok`): print the prompt ([Printing a prompt in chat](#printing-a-prompt-in-chat)).
 
 Print every prompt as well, for when a card is dismissed or a session fails to start.
 
@@ -1028,12 +1026,12 @@ Completed, with a fix-up wave after wave 1's review:
 
 The two tracking surfaces — the in-harness todo list and the durable plan markdown file (both defined under [Progress tracking](#progress-tracking) below) — are kept in sync differently by each driver, because only one flow has a coordinator:
 
-- `personal-plan-orchestrate` **has an orchestrator-parent**. After each unit's subagents return and their commits are checked, the parent applies the [Progress tracking](#progress-tracking) updates itself (mark ` (done)`, update the `Status:` line, flip todos), writes the Review log line, then refreshes the session handoff and commits and pushes the plan and the handoff in one commit, before it launches or asks anything. A unit is one wave, the part of a wave inside one milestone, or one fix-up, and each dispatch carries exactly one. Subagents do mechanical work in their own working directory and never touch the plan file. This is handled by the skill procedure, so it does not need to ride in any prompt. The git instruction does ride in every dispatch prompt (see [Delegating execution to subagents](#delegating-execution-to-subagents)): subagents commit each finished step on the task branch, and only the parent pushes, after its review, except that at a stop the parent also pushes worker commits not yet reviewed, labeled `UNREVIEWED` in the Status line, the handoff and the question (decision 12). The token-reporting instruction rides in the prompt too, quoted from the Token log's [counting header](#token-line-format), since subagents never read the plan, except on Claude Code's workflow path: there the workers get no token instruction, and the parent writes every token line from the session's transcripts with `token_tally.py`. The review is a read-only subagent per working directory, at the author's tier (on Cursor, until its phase 3, the parent's inline review); the parent writes its verdict to the [Review log](#review-log) (`review wave-N (<group-id>) <from>..<to>: PASS|CONCERNS - … - <date>`). This is the orchestrate **log-only** participation in the [review beat](#review-beat) convention. It adds **no human review gate** beyond the gates its recorded mode stops at ([STOP gate semantics](#stop-gate-semantics-fail-closed)), and the every-wave review beat that the passive driver runs as a separate human-driven chat is, in orchestrate, that review subagent plus the log write.
+- `personal-plan-orchestrate` **has an orchestrator-parent**. After each unit's subagents return and their commits are checked, the parent applies the [Progress tracking](#progress-tracking) updates itself (mark ` (done)`, update the `Status:` line, flip todos), writes the Review log line, then refreshes the session handoff and commits and pushes the plan and the handoff in one commit, before it launches or asks anything. A unit is one wave, the part of a wave inside one milestone, or one fix-up, and each dispatch carries exactly one. Subagents do mechanical work in their own working directory and never touch the plan file. This is handled by the skill procedure, so it does not need to ride in any prompt. The git instruction does ride in every dispatch prompt (see [Delegating execution to subagents](#delegating-execution-to-subagents)): subagents commit each finished step on the task branch, and only the parent pushes, after its review, except that at a stop the parent also pushes worker commits not yet reviewed, labeled `UNREVIEWED` in the Status line, the handoff and the question (decision 12). The token-reporting instruction rides in the prompt too, quoted from the Token log's [counting header](#token-line-format), since subagents never read the plan, except on Claude Code's workflow path: there the workers get no token instruction, and the parent writes every token line from the session's transcripts with `token_tally.py`. The review is a read-only subagent per working directory, at the author's tier (on Grok Build desktop, until its phase 3, the parent's inline review); the parent writes its verdict to the [Review log](#review-log) (`review wave-N (<group-id>) <from>..<to>: PASS|CONCERNS - … - <date>`). This is the orchestrate **log-only** participation in the [review beat](#review-beat) convention. It adds **no human review gate** beyond the gates its recorded mode stops at ([STOP gate semantics](#stop-gate-semantics-fail-closed)), and the every-wave review beat that the passive driver runs as a separate human-driven chat is, in orchestrate, that review subagent plus the log write.
 - `personal-plan-model-tiers` **has no orchestrator**. Each wave runs in its own pasted chat, and that chat usually does **not** re-load the driver skill — it just reads the plan, executes, and stops. So the progress-update instruction is **baked inline into every Kickoff/STOP prompt body** (see the templates above), and so is the token-line reminder, which the REVIEW prompts carry too. The reminder sends the chat to the [counting header](#token-line-format) the kickoff wrote at the top of the plan's `## Token log`, which holds the line format, usage source, rates and formula for this plan, so a pasted chat reads the plan, not this standard. The pasted prompt is the only place the convention can reach a fresh chat, which is why the reminder is spelled out in full there rather than referenced. Do **not** add a separate checklist block to the plan file to carry this — it is noise for the human and burns context; the inline prompt reminder is the mechanism, and the counting header only holds the data it points to.
 
 ## Progress tracking
 
-Plans span multiple chat sessions, which means native harness todos (Cursor Plan-mode checkboxes, `TodoWrite`) disappear on each handoff. The `.scratch/plan-*.md` file is the durable source of truth. The convention below keeps both surfaces in sync throughout execution. Who applies it differs by driver — see [Who updates progress, and how](#who-updates-progress-and-how) above.
+Plans span multiple chat sessions, which means native harness todos (Grok Build desktop Plan-mode checkboxes, `TodoWrite`) disappear on each handoff. The `.scratch/plan-*.md` file is the durable source of truth. The convention below keeps both surfaces in sync throughout execution. Who applies it differs by driver — see [Who updates progress, and how](#who-updates-progress-and-how) above.
 
 ### Two surfaces
 
@@ -1130,7 +1128,7 @@ Under orchestrate, final completion also lists every unattended checkpoint, auto
 
 When a `[deep]` agent finishes a deep step and the next step is `[exec]` or `[fast]`, prefer delegating the next group to a subagent on a smaller model rather than burning the deep context on mechanical work.
 
-- Use the harness's subagent/Task tool (Cursor `Task` with `subagent_type` and optional `model`; Claude Code `Agent`, called `Task` before 2.1.63 and still accepted under that name; other harnesses use the equivalent). `personal-plan-orchestrate` on Claude Code launches its plugin workflow instead, one unit per launch.
+- Use the harness's subagent/Task tool (Grok Build desktop `Task` with `subagent_type` and optional `model`; Claude Code `Agent`, called `Task` before 2.1.63 and still accepted under that name; other harnesses use the equivalent). `personal-plan-orchestrate` on Claude Code launches its plugin workflow instead, one unit per launch.
 - Pass the cheapest model that can plausibly complete the step (see the model picker in "Model-tier stop points" above). Step up only if the subagent fails or returns low-quality output.
 - Give the subagent: the spec section, the exact files to touch, acceptance criteria, and a hard scope limit. Subagents do not see the parent conversation, so be explicit. Give it the whole feature too: the plan read-only (the steps before and after its own, and the [Shape](#shape) section) and `git log --stat <plan start>..HEAD`, so it knows what earlier steps built and where. The scope limit reads "do not implement later steps; prefer extending a file an earlier step created over adding a new one", and a new file the Shape section lacks is reported with one line on why.
 - Check the branch and the git email first, in each working directory the subagents will touch (git.md "Task branches and shared branches", core.md "Verify git email"), since they commit there. A runner on any branch that isn't a task branch cuts one; a workstation on a shared branch asks whether to cut one before the first dispatch, and without a yes the subagents don't commit.

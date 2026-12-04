@@ -1,9 +1,9 @@
 # AI Agent Configuration
 
 This directory holds the home-directory installer for tools that read
-personal standards from files on this machine: Cursor, Codex CLI, Gemini
-CLI, Muse Code, the Xcode coding assistants, and Claude Code on this
-workstation. It never writes inside sibling repos.
+personal standards from files on this machine: Grok Build desktop (formerly
+Cursor), the `grok` TUI, Codex CLI, Gemini CLI, Muse Code,
+the Xcode coding assistants, and Claude Code on this workstation. It never writes inside sibling repos.
 
 Claude surfaces that don't run on this machine (Claude Code cloud sessions,
 the self-hosted runner, Cowork, and claude.ai chat) get the same standards
@@ -39,7 +39,8 @@ operation. The Makefile is unaware of any other installer, by design.
 | ---------------------------------- | --------------------------------------------------------------- |
 | `~/.claude/CLAUDE.md`              | `@~/Projects/personal/public/agents/AGENTS.md`                  |
 | `~/.gemini/GEMINI.md`              | `@~/Projects/personal/public/agents/AGENTS.md`                  |
-| `~/AGENTS.md`                      | Inlined copy of `agents/AGENTS.md` (Cursor ancestor walk; Cursor doesn't expand `@`-imports) |
+| `~/AGENTS.md`                      | Inlined copy of `agents/AGENTS.md` (desktop ancestor walk; the desktop doesn't expand `@`-imports) |
+| `~/.grok/AGENTS.md`                | Inlined copy of `agents/AGENTS.md` (grok's global rules; it loads no `.mdc` rules and doesn't walk above the repo root) |
 | `~/.codex/AGENTS.md`               | Inlined copy of `agents/AGENTS.md`                              |
 | Xcode pair (when Xcode is present) | Same pattern (Claude=`@`-import, Codex=inlined)                 |
 
@@ -51,27 +52,27 @@ WSL it copies them to the Windows side as well.
 
 | Home entry | Kind | Windows side (copy via WSL) | Read by |
 | --- | --- | --- | --- |
-| `~/.cursor/skills/<name>` | **copy** + `.personal-managed` marker | `%USERPROFILE%\.cursor\skills\<name>` | Cursor |
-| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI; Muse Code unconfirmed, see runbook |
+| `~/.cursor/skills/<name>` | **copy** + `.personal-managed` marker | `%USERPROFILE%\.cursor\skills\<name>` | Grok Build desktop |
+| `~/.agents/skills/<name>` | symlink | `%USERPROFILE%\.agents\skills\<name>` | Codex CLI, Gemini CLI, Copilot CLI, the `grok` TUI; Muse Code unconfirmed, see runbook |
 | `~/.claude/skills/<name>` | symlink | `%USERPROFILE%\.claude\skills\<name>` | Claude Code, only when `CLAUDE_MODE=home` |
 | `~/.claude/commands/<name>.md` | symlink | `%USERPROFILE%\.claude\commands\<name>.md` | Claude Code; sourced from `agents/commands/` (none today) |
 
-Cursor gets **copies**: it doesn't reliably follow symlinks when it discovers
+Grok Build desktop gets **copies**: it doesn't reliably follow symlinks when it discovers
 home-directory skills (confirmed on Linux `cursor-server`; see the Agerpoint
-bok's `specs/cursor-skill-symlink-discovery.md`). A Cursor user hook
+bok's `specs/cursor-skill-symlink-discovery.md`). A desktop user hook
 refreshes the copies at session start and after edits under `plugins/`.
 Codex, Gemini, and Claude Code follow symlinks, so edits there are live.
 
-### Cursor hooks
+### Grok Build desktop hooks
 
 | Hook | Events | When |
 | --- | --- | --- |
 | `~/.cursor/hooks/personal-enforce-denylist.sh` | `beforeShellExecution` (`failClosed`), `preToolUse` | Every mode |
 | `~/.cursor/hooks/personal-refresh-skills.sh` | `sessionStart`, `afterFileEdit` | `CURSOR_MODE=home` |
 
-The Cursor IDE ignores `terminalDenylist` in `permissions.json`, so without
+The desktop ignores `terminalDenylist` in `permissions.json`, so without
 this hook the denies the allowlists render (`sudo`, `rm -rf`, `dd`, `mkfs`,
-…) do nothing in the IDE. The hook is a seatbelt, not enforcement: it splits
+…) do nothing in the desktop. The hook is a seatbelt, not enforcement: it splits
 the command on shell operators and prefix-matches each segment, so quoting,
 `bash -c`, `eval` and wrapped or path-qualified commands (`/bin/rm`,
 `env rm`) get past it, and a quoted `(sudo)` can trip it. A segment that
@@ -81,6 +82,12 @@ It's a copy of
 [`cursor/hooks/enforce-denylist.sh`](cursor/hooks/enforce-denylist.sh), not
 a symlink, because it runs `failClosed`. `hooks.json` is merged, never
 overwritten.
+
+The `grok` TUI can also scan the desktop's `hooks.json`, but it sends
+its own hook input and only honors its own deny answer, so this hook would
+let everything through there. The allowlists' `~/.grok/managed_config.toml`
+turns that scan off (`[compat.cursor] hooks = false`), and grok enforces the
+deny list from that file itself, in every mode.
 
 ### Tool modes
 
@@ -95,10 +102,11 @@ leaves content outside the block and entries it didn't make alone.
 | `CLAUDE_MODE` | `plugin` | `~/.claude/CLAUDE.md` block, `~/.claude/skills` and `~/.claude/commands` links |
 | `CODEX_MODE` | `home` | `~/.codex/AGENTS.md` block |
 | `GEMINI_MODE` | `home` | `~/.gemini/GEMINI.md` block |
-| `CURSOR_MODE` | `home` | `~/AGENTS.md` block, `~/.cursor/skills` copies, the refresh hook. Cursor's plugin carries the core as the always-apply `personal-core` rule |
+| `CURSOR_MODE` | `home` | `~/AGENTS.md` block, `~/.cursor/skills` copies, the refresh hook. The desktop's plugin carries the core as the always-apply `personal-core` rule |
+| `GROK_MODE` | `home` | `~/.grok/AGENTS.md` block. `plugin` relies on the Claude `personal` plugin, which grok loads through its Claude compatibility; check the canary before switching |
 
-`~/.agents/skills` is shared by Codex and Gemini, so its links go only when
-both are `plugin`. The Xcode blocks, the denylist hook, and the allowlists
+`~/.agents/skills` is shared by Codex, Gemini and grok, so its links go only
+when all three are `plugin`. The Xcode blocks, the denylist hook, and the allowlists
 are kept in every mode. Windows-side copies follow the same modes.
 
 Put per-machine choices in `agents/local.mk` (git ignores it), such as
@@ -132,7 +140,7 @@ current or former source.
 ### `make uninstall`
 
 Removes everything the installer ever wrote, whatever the modes: every
-block, skill link and copy (both sides), the Cursor hooks and their
+block, skill link and copy (both sides), the desktop hooks and their
 `hooks.json` entries, the allowlist sidecars (a live permission file that
 held only our entries is removed), the local marketplace if it points at
 this checkout, and directories it created that are now empty. It then
@@ -150,6 +158,9 @@ cycle leaves a sandboxed `$HOME` unchanged.
 - **Full details**: see [`../plugins/maintaining.md`](../plugins/maintaining.md).
 
 ## Setup
+
+`make install` needs python3 3.9 or later and jq 1.6 or later; `make doctor`
+checks both.
 
 ```bash
 cd ~/Projects/personal/public/agents
@@ -195,8 +206,8 @@ install is not loaded.
 | Claude Code on the self-hosted runner | A new session on any repo | Same as cloud: synced plugin |
 | Cowork | A new task | Synced plugin (hooks and skills load) |
 | Claude chat (web, desktop, mobile) | A new chat | Synced plugin, skills only (chat ignores hooks); ask it to use `personal-standards` |
-| Cursor (unix) | Any project under `~` | Plugin mode: the `personal-core` rule and plugin skills. Home mode: inlined block in `~/AGENTS.md`, skills copied under `~/.cursor/skills/` |
-| Cursor (Windows-native) | Any project, after install from WSL | Inlined block in `%USERPROFILE%\AGENTS.md`; skills copied under `%USERPROFILE%\.cursor\skills\` |
+| Grok Build desktop (unix) | Any project under `~` | Plugin mode: the `personal-core` rule and plugin skills. Home mode: inlined block in `~/AGENTS.md`, skills copied under `~/.cursor/skills/` |
+| Grok Build desktop (Windows-native) | Any project, after install from WSL | Inlined block in `%USERPROFILE%\AGENTS.md`; skills copied under `%USERPROFILE%\.cursor\skills\` |
 | Gemini CLI | Anywhere | `~/.gemini/GEMINI.md` block; skills from `~/.agents/skills/` |
 | Codex CLI | Anywhere | Inlined block in `~/.codex/AGENTS.md`; skills from `~/.agents/skills/` |
 | Muse Code | A project | Reads the project `AGENTS.md`; skills via `muse skills import` (unconfirmed, see runbook) |
@@ -220,7 +231,7 @@ inside WSL covers Windows-native tools too.
 What changes mode between the two passes:
 
 - **Blocks (unix-side, `$HOME`):** `@`-import lines that point at the WSL
-  checkout (Claude / Gemini) or fully inlined content (Cursor, Codex,
+  checkout (Claude / Gemini) or fully inlined content (Grok Build desktop, Codex,
   Xcode Codex).
 - **Blocks (windows-side, `%USERPROFILE%`):** **always inlined** — Windows-
   native tools like `Cursor.exe` resolve `~` to `C:\Users\<user>\` and can't
@@ -235,7 +246,7 @@ What changes mode between the two passes:
 
 Both the inlined Windows-side blocks and the copied Windows-side extensions
 are stale until you re-run `make install` from WSL. The canary phrase
-makes block drift visible — ask the canary in a Windows-native Cursor
+makes block drift visible — ask the canary in a Windows-native desktop
 session; if it returns an old value, re-install from WSL. For extension
 drift, the symptom is the skill simply not picking up your edits on the
 Windows side; re-install resolves it.
@@ -257,8 +268,8 @@ own block and never reads, writes, or comments on any other content.
 `core.md` references standards using absolute `~/`-paths
 (e.g., `~/Projects/personal/public/standards/code-style.md`). On this machine
 those resolve through the `standards` symlink at the repo root, whichever
-install pathway loaded them: `@`-import (Claude, Gemini) or inlined (Cursor,
-Codex, Xcode Codex, Windows host).
+install pathway loaded them: `@`-import (Claude, Gemini) or inlined (Grok Build
+desktop, Codex, Xcode Codex, Windows host).
 
 Everywhere else the `~` path doesn't exist. The plugin's SessionStart hook
 and the `personal-standards` skill both tell the agent to read the same file
@@ -266,13 +277,13 @@ from the skill's own `standards/` directory instead. Skills cite standards
 relative to themselves (`../personal-standards/standards/<file>`), which
 resolves both inside the plugin and through the `~/.agents/skills` symlinks.
 
-## Undocumented Cursor behavior this design relies on
+## Undocumented desktop behavior this design relies on
 
-**Ancestor walk for `AGENTS.md`** — when you open a project, Cursor reads
+**Ancestor walk for `AGENTS.md`** — when you open a project, Grok Build desktop reads
 `AGENTS.md` files in the project root and every ancestor directory, up
-through `~`. That makes `~/AGENTS.md` work as a global Cursor configuration.
+through `~`. That makes `~/AGENTS.md` work as a global desktop configuration.
 
-Cursor does **not** expand `@`-imports inside `AGENTS.md`; the file is plain
+The desktop does **not** expand `@`-imports inside `AGENTS.md`; the file is plain
 markdown, so a one-line `@~/...` stub reaches the agent as text and the core
 never loads. The installer inlines the core into `~/AGENTS.md`, the same way
 it does for Codex. (The Agerpoint bok's `specs/cursor-agents-md-import.md`

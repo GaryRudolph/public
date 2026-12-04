@@ -4,7 +4,7 @@ description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
   each wave to subagents on the tier's model and pauses only where the
   plan's recorded mode stops (gated or unattended). On Claude Code it uses
-  the Workflow tool, on Cursor `Task` subagents; elsewhere it points to the
+  the Workflow tool, on Grok Build desktop `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
@@ -22,15 +22,15 @@ tier boundary. This skill dispatches the next wave to subagents on the
 right model and continues, pausing only where the plan's recorded mode
 says to stop.
 
-This file is the harness-neutral core: what a run is, the kickoff and its
-mode, the gates, the loop, the handoff, and how to tell which harness you
-are on. The steps that differ by harness (the dispatch call, its arguments,
-the hooks that check it, the run's result, the token tally) are in
-[`adapters/claude-code.md`](adapters/claude-code.md) and
-[`adapters/cursor.md`](adapters/cursor.md). Once detection picks the
-harness, read that adapter next: this file and the adapter are one
-procedure, and the adapter says where each of its steps falls in the loop
-below.
+This file is the harness-neutral core, loaded with the skill every time:
+what a run is, the parent, detection, the tiers, the rules every run keeps
+and its files. The rest loads only in its phase ("Phases" below), so a
+parent resumed in a fresh session reads this file and `loop.md`, not the
+kickoff. The steps that differ by harness (the dispatch call, its
+arguments, the hooks that check it, the run's result, the token tally) are
+in [`adapters/claude-code.md`](adapters/claude-code.md) and
+[`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md): once detection picks the
+harness, read that adapter's sections as the loop names them.
 
 Canonical reference for tier definitions, the `[fast]` downgrade and
 `[xdeep]` upgrade checklists, tag placement, the no-thrash rule, the model
@@ -40,9 +40,11 @@ the Review log and progress tracking:
 > `../personal-standards/standards/plan-execution.md` §"Model-tier stop
 > points", §"Progress tracking", §"STOP gate semantics (fail closed)"
 
-Read it when in doubt. Where this file and the standard disagree on how an
+Read only the section you need: find its heading with Grep and read from
+there to the next heading. Never load the whole file in the loop; it is
+larger than this kit. Where the kit and the standard disagree on how an
 orchestrate run works (the kickoff question, unattended mode, the per-wave
-handoff, fix-up numbering), this file wins.
+handoff, fix-up numbering), the kit wins.
 
 **Read the plugin's own copy.** Every standards file this skill cites
 (`plan-execution.md`, `core.md`, `git.md`, and those you pass to workers) is
@@ -77,7 +79,7 @@ commit and push), a timer, or a pasted Kickoff prompt.
 ## The parent
 
 The parent always runs at `[deep]`: `/model opus` at `/effort high` on
-Claude Code, `claude-opus-5-5[effort=high]` on Cursor. Its review of
+Claude Code, `claude-opus-5-5[effort=high]` on Grok Build desktop. Its review of
 cheaper-tier output and its re-tagging are `[deep]` work. It stays at high
 for `[xdeep]` waves, which go to Fable xhigh subagents and get an Opus xhigh
 reviewer.
@@ -86,6 +88,31 @@ Want a cheaper supervisor on a mechanical plan? Use
 
 It quotes every hook deny reason verbatim.
 
+**It holds no state worth keeping.** The plan, the handoff, the Review and
+Token logs and the pushed branch are the run; the chat is not. So a parent
+whose context is over about 150k tokens ends at every stop, with the plan's
+Kickoff prompt printed beside its question, and the Owner may answer in a
+fresh session that pays only the ~100k start (`loop.md` "Stops and the
+context threshold"). At completion it opens the draft PR and hands the
+PR's watch to a Sonnet session (`completion.md`). plan-execution.md
+"Session lifetime and context" has the evidence.
+
+## Phases
+
+Read each file when its phase starts, and not before:
+
+| Phase | Read |
+|---|---|
+| A plan with no Kickoff block, or one whose `mode:` line is still `pending` from this session's own kickoff | [`kickoff.md`](kickoff.md): runner signals, task branches, the kickoff steps and question, the Kickoff prompt |
+| A plan whose Kickoff block has a `mode:` line (a pasted Kickoff prompt, a new session, a resume), every unit, every stop and every answer | [`loop.md`](loop.md): resume, each unit, stops and the context threshold, saving before a question, the handoff, the token tally |
+| `plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up, a check fails, or a worker discloses a breach | [`gates.md`](gates.md): the gate table and its rules |
+| `plan_state.py` has no `next` and the last review passed | [`completion.md`](completion.md) |
+| The dispatch call, its result and the tally | the harness adapter |
+| Writing a worker or reviewer prompt by hand (Grok Build desktop, the Agent path) | [`contract.md`](contract.md) |
+
+The Owner's whole next message is the answer, a paste or a non-answer
+confirms nothing, and nothing dispatches while Status reads `BLOCKED`.
+
 ## Detection: which harness, which path
 
 Work down this list and take the first that matches.
@@ -93,8 +120,13 @@ Work down this list and take the first that matches.
 1. **Inside a subagent?** If your instructions say your final message is a
    return value to a caller, or you have no subagent tool, don't
    orchestrate: report gate 0 to the caller.
-2. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
-   Grok Build and Muse Code also have a lowercase `workflow`; requiring
+2. **`grok`: `GROK_AGENT` is `1` in your shell** (`printenv GROK_AGENT`;
+   `grok` exports `GROK_AGENT=1` to every command it runs, while a value a
+   user sets there names a `grok` agent and doesn't count). Go to step 5.
+   Check this before step 4: `grok` 2.x runs Cursor's agent harness, so it
+   can show a `Task` tool like the desktop's.
+3. **Claude Code: `Agent` and `Workflow` both appear**, loaded or deferred.
+   `grok` and Muse Code also have a lowercase `workflow`; requiring
    both tools keeps them out.
    - Load both schemas with ToolSearch before checking anything else.
    - If `Agent` has no `model` parameter, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`
@@ -115,13 +147,18 @@ Work down this list and take the first that matches.
      schema, which on the web lists no plugin workflows. If it isn't
      listed, launch it by name anyway; an unknown-workflow error is gate 0,
      and then use the Agent path.
-3. **Cursor: `Task` with a `model` parameter, and no `Agent`** →
-   `adapters/cursor.md`. Cursor imports Claude plugins and may list the
-   `<P>:plan-*` agents with `model: inherit`; never dispatch them there.
-4. **Codex (`spawn_agent`), Grok Build (`spawn_subagent`), Gemini CLI
-   (`invoke_agent`), Muse Code (`subagent_spawn`)**, or nothing that
-   matches: this skill doesn't drive them yet. Recommend
-   `personal-plan-model-tiers`, and stop until the Owner answers.
+4. **Grok Build desktop: `Task` with a `model` parameter, and no `Agent`**
+   → `adapters/grok-build-desktop.md`. The desktop imports Claude plugins
+   and may list the `<P>:plan-*` agents with `model: inherit`; never
+   dispatch them there.
+5. **Codex (`spawn_agent`), `grok` (`spawn_subagent`, or `Task` on its
+   daemon route), Gemini CLI (`invoke_agent`), Muse Code
+   (`subagent_spawn`)**, or nothing that matches: this skill doesn't drive
+   them yet. Recommend `personal-plan-model-tiers`, and stop until the
+   Owner answers. `grok`'s spawn tool takes a `model` but no effort (effort
+   comes only from an agent file, persona or role), and its JavaScript
+   workflows set a `model` per agent, so an adapter is possible; none has
+   been tested yet.
 
 `K` below is the absolute path of this skill's `scripts/` folder (Claude
 Code prints the skill's base directory when it loads it). Shell state
@@ -141,7 +178,7 @@ The scripts are harness-neutral Python 3:
   after it: commit shape, step coverage, scope.
 - `token_tally.py` (Claude Code): token lines from the session's transcripts.
 - `wave_end.py`: after a unit returns, runs the check and the tally and does
-  the bookkeeping in one call ("When a unit completes").
+  the bookkeeping in one call (`loop.md` "When a unit completes").
 
 ## Tiers and models
 
@@ -167,8 +204,8 @@ goes up into `[exec]` or `[deep]` only; `[xdeep]` is a step-up the Owner
 approves at gates 6 and 7, and a stalled `[xdeep]` group goes to the Owner. No tier
 runs at `max`; a launch that asks for it is gate 0. No ultracode in
 orchestrate: an audit-shaped `[xdeep]` wave that needs its fan-out runs on
-the passive driver. Cursor's
-slugs are in `adapters/cursor.md`. If the standard's model picker and this table
+the passive driver. The desktop's
+slugs are in `adapters/grok-build-desktop.md`. If the standard's model picker and this table
 disagree, the picker wins and the kit's consistency check fails.
 
 ## Rules every run keeps
@@ -186,10 +223,13 @@ disagree, the picker wins and the kit's consistency check fails.
   after a `[fast]` unit or a check-only fix-up. It reviews the spec and the
   code's shape (readability, duplication against the plan's earlier
   commits, file and function count, a new file the plan's Shape section
-  lacks). On Cursor, until its phase 3, the parent reviews below `[xdeep]`
-  inline (`adapters/cursor.md`).
-- **Task branches only** (below). Subagents commit each finished step and
-  never push; the parent pushes.
+  lacks). On Grok Build desktop, until its phase 3, the parent reviews below `[xdeep]`
+  inline (`adapters/grok-build-desktop.md`).
+- **Task branches only**, on every machine and in both modes: never
+  `main`, `master`, `release/*`, the remote's default branch, a detached
+  HEAD or the Owner's own branch (`kickoff.md` "Task branches" says how one
+  is found or cut). Subagents commit each finished step and never push; the
+  parent pushes.
 - **The plan and its handoff are committed and pushed** at kickoff and
   after every wave, before any halt, question or launch.
 - **While a run works, write nothing to the tree**, commit nothing and push
@@ -199,7 +239,7 @@ disagree, the picker wins and the kit's consistency check fails.
   pushing a tag, deleting a remote branch, deploying, publishing a release
   or a package, posting anywhere outside the branch and the chat, and
   permission prompts. Workers never take one (`contract.md` item 8). The
-  run opens its PR only at completion, as a draft (step 5); from there
+  run opens its PR only at completion, as a draft (`completion.md`); from there
   `personal-ship-pr`'s own steps (review requests, thread replies, marking
   ready) need no ask.
 - **A compaction changes nothing.** The plan, the handoff, the snapshot
@@ -236,344 +276,10 @@ disagree, the picker wins and the kit's consistency check fails.
   (in a plain folder, its `.scratch/`), so a session that compacted finds
   them.
 
-## Task branches
-
-Orchestrate runs only on a task branch, on every machine, in both modes:
-never `main`, `master`, `release/*`, the remote's default branch, a
-detached HEAD, or the Owner's own branch. Check each working directory and the
-repo that holds the plan, each on its own (git.md "Task branches and shared
-branches"), and the git email in each (core.md "Verify git email").
-
-- **Find or cut one per repo.** Where the checked-out branch isn't a task
-  branch, cut one per core.md "Cut a task branch": `feature/<topic>-<word>`
-  from the plan's name, `git switch -c <branch> --no-track`, then
-  `git push -u origin <branch>` at once. Each repo that needs one gets the
-  same name unless it is taken there.
-- **A runner** (cloud or self-hosted) works on the branch its system prompt
-  assigns. It switches to it (`git switch <it>`, or `git switch -c <it>
-  --no-track` when it doesn't exist) and pushes it before saving anything,
-  without asking, and says which branch it started on and which it works on.
-- **A workstation** names the branch in the kickoff question and commits
-  nothing before the answer: the answer to the kickoff question is the Owner's
-  yes to cut it. Then it cuts and pushes; uncommitted plan and handoff
-  edits ride along.
-- **A declined cut** (`gated, but stay on main`) dispatches nothing. Re-ask
-  once, naming the two ways on: cut the branch, or run
-  `personal-plan-model-tiers` on the current branch under core.md's
-  shared-branch rules, with the plan back in `.scratch/`.
-- In every repo with a remote and no `refs/remotes/origin/HEAD` (a cloud
-  checkout has none), run `git remote set-head origin --auto`, so the
-  default branch is known. The Claude Code hook denies without it.
-
-## Kickoff and re-entry
-
-[`kickoff.md`](kickoff.md) has the runner signals, the kickoff steps (with
-the fit check that offers the plan's recommended mode when it isn't
-orchestrate), the kickoff
-question and how to read and record its answer, the Kickoff prompt, and
-what a session does on a plan that already has a Kickoff block with a
-`mode:` line. Read it before a kickoff, and in any session
-that finds such a block, before acting. The Owner's whole next message is the
-answer, a paste or a non-answer confirms nothing, and nothing dispatches
-while Status reads `BLOCKED`.
-
-## Gates
-
-`plan_state.py` derives every gate from the plan in every mode; the mode
-only decides which ones stop. Gate names are `gate-<N>` in its output and
-`BLOCKED at gate <N>` in Status.
-
-| Gate | Fires when | Gated | Unattended |
-|---|---|---|---|
-| mode | No confirmed kickoff answer | Stops | Stops |
-| 0 | A plan or launch error: tagging, markers, the Kickoff prompt, the mode record's signal, a missing Cost table Total (unattended) | Stops | Stops |
-| 1 | A failed, crashed or unreviewed group | Stops | One automatic retry inside the run, then stops |
-| 1 | A worker's `needs_info` (a fix-up worker's too) | Stops | Stops at once |
-| 1 | A `check_wave.py` failure that isn't a scope breach | Stops | Automatic fix-up `N-fix` |
-| 1 | A scope breach (`gates.md`) | Stops | Stops (decision 10) |
-| 1 | A worker's disclosed breach, blocked or ran (`gates.md`) | Stops | Stops, and so does its fix-up |
-| 1 | A second or later CONCERNS or failed check in a row on a group | Stops | Automatic fix-up `N-fix2` ..., up to the cap (2 per group, decision 3); the next failure stops |
-| 2 / 3 | A `[deep]` or `[xdeep]` unit right after an `[exec]` / `[fast]` one | Stops | Checkpoint |
-| 4 | A unit in another milestone | Stops | Checkpoint; on a project with `specs/`, write the milestone handoff first (core.md) |
-| 5 | The canary: a launch runs only its first group, when its unit has more than one, until a group of the plan has a PASS in the Review log (per plan, on a workstation) and on a cloud or self-hosted session's first launch (per session on a runner, whose session is a new container) | Stops | Checkpoint once that group passes `check_wave.py` and its review, fix-ups included; the rest of the wave then launches |
-| 6 | A step-up to a higher tier | Stops | Checkpoint for the in-run retry into `[exec]` or `[deep]`; stops for `[xdeep]` |
-| 7 | The first unit of an `[xdeep]` wave, and every fix-up of one | Stops | Checkpoint on a wave the Cost table planned (decision 2); stops for unplanned `[xdeep]` work (a fix-up, a re-plan row, a step-up) and drafts |
-| guard | Projected spend passes the guard | Stops | Stops |
-| any | Status reads `BLOCKED at gate N` | Stops | Stops |
-
-The rest of the gate rules (no canary on a one-group unit, how
-checkpoints are logged, automatic retries, fix-ups and their numbering,
-the cost guard, scope breaches and waivers) are in [`gates.md`](gates.md).
-Read it whenever `plan_state.py` reports a stop or a checkpoint, the next
-unit is a fix-up, a check fails, or a worker discloses a breach.
-
-## Each unit
-
-1. **Save first:** the plan and its handoff are committed together and
-   pushed (in a plain folder, refreshed in `.scratch/`). On Claude Code the
-   hook denies a launch otherwise.
-2. **Run `python3 $K/plan_state.py next <plan> [--workdir <dir>]...`**, with
-   `--canary-done` after this session's first launch. Its `state` is `plan_state.py <plan>`'s output; `action.do` says
-   where this goes. After `wave_end.py` its `next` is this same result.
-   - `fix_plan`: `errors` is gate 0: save and ask.
-   - `complete`: `next` is null: final completion.
-   - `ask`: `stops` holds a gate the human message that started (or joined)
-     this turn doesn't answer: write `action.ask.status` in Status, save, ask
-     one question with `action.ask.options`, end the turn. `checkpoints` ask
-     nothing. When the message does answer the stops, go on as `launch`,
-     with `action.launch.approved_if_answered` ("After an answer").
-   - `launch`: go on.
-3. **Snapshot:** run `action.snapshot.command`, which writes the unit's
-   snapshot ("Files a run keeps"). Keep the snapshot from before each wave
-   until its groups' streaks end: a fix-up's check uses it as `--baseline`,
-   and `action.snapshot.baseline` names it.
-   **Access:** before a group whose steps need the network, `gh` or another
-   service, check that access once from the parent with a read-only call
-   (`gh api repos/<owner>/<repo> --jq .full_name`, `git ls-remote <url>`).
-   If it fails and a step can't meet its acceptance without it, that is
-   missing access: save and ask, in both modes. If the step can still be
-   met (a stub, a dry run), pass the failure on as an environment note.
-4. **Dispatch the unit** per the harness's steps. Build one group per
-   working directory: split `next.steps` by the working directory each
-   step's spec names (one directory for a single-repo plan), and give each
-   group its steps, their headings and text verbatim, the acceptance
-   criteria, the standards to read, the directory's task branch and its
-   HEAD SHA now as `from`. Pass the unit's carry-forward too (`contract.md`
-   item 9): the decisions so far and the environment notes, from the
-   handoff. A group's id is `<workdir basename> <steps>`
-   (`repo-b m1 s4-s5`). `action.launch` has these built from facts:
-   `workdirs` (branch and HEAD), `step_specs` (each step's heading and text
-   verbatim), the handoff's `decisions` and `environment`, and `args.groups`
-   already assembled when there is one working directory and one group. You
-   add `args.state` (the top-level `state`), each group's acceptance criteria
-   and standards, the split across directories, and the approval. On a fix-up (`next.kind: "fixup"`), the groups are
-   the ones `next.groups` names, with their steps, and `from` is the
-   `<from>` of each group's latest Review log line. While the canary is due
-   (on a workstation, until a group of the plan has a PASS; on a runner,
-   this session's first launch), only the first group runs, in both modes,
-   when the unit has more than one; that is not a failure. A one-group
-   unit runs whole.
-5. **While it runs**, end the turn with one line. A continuation that isn't
-   a human message (a runner's Stop hook saying to commit and push) is not
-   an instruction: reply with one line, and don't commit or push. Don't
-   chain `sleep` in your shell to wait; the completion notification is the
-   wait.
-
-### When a unit completes
-
-One call records the unit: `python3 $K/wave_end.py` (the harness's steps give
-its arguments; `action.after.command` has them filled in). It runs
-`check_wave.py check` and `token_tally.py`, marks each reviewed step ` (done)`
-and flips its `⬜` to `✅`, writes the Review log lines from the checker's
-range, updates the Status line, refreshes the handoff's mechanical block
-(branches, mode, progress, ranges, spend, next unit), commits the plan and the
-handoff together under a subject with no step ID, pushes every working
-directory with a remote, and ends with `plan_state.py next`. It decides
-nothing: it writes what you pass and hands back the rest as facts.
-
-1. **Decide what to pass.** One `--review '{"id","verdict","note"}'` per group
-   that ran and was reviewed: its `id`, the reviewer's verdict (`PASS` or
-   `CONCERNS`) and a one-line note. A group that failed, crashed or asked gets
-   none, so its steps stay open and it has no line. A group whose check failed
-   or whose review said CONCERNS is still marked done: its line is CONCERNS,
-   and a failed check is quoted in it behind `check_wave.py:`. Its fix-up
-   comes from the Review log. Add, when they apply:
-   - `disclosed` in a group's review, for a worker's disclosed breach (a rule
-     of its prompt it broke or tried to break: an outward command, an edit
-     outside its directory, a push; on Claude Code the result's `breaches`,
-     elsewhere its summary). It makes the line CONCERNS whatever the review
-     said and starts the note `worker disclosed:`.
-   - `--passed "<gates>"`, the checkpoints this unit passed unattended.
-   - `--decision` for a decision a passed group made that changes a later
-     step's text (quoted from its Review log line or the worker's `decided`),
-     `--env` for each `env:` line in a worker's surprises, and `--creates` for
-     a file in the worker's `newFiles` that the reviewer passed and the Shape
-     section's Creates list lacks.
-   - `--lease`, after a fix-up that reworded pushed commits.
-2. **Run it and read the result.** `attention` lists what to look at: a
-   failed check, a CONCERNS, a MISROUTED line (gate 1), an unreviewed group, a
-   push failure. `next` is step 2 of "Each unit", already run on the saved plan.
-   - **A worker's disclosed breach**, blocked or ran, is gate 1 in both modes
-     with no automatic retry or fix-up: on Claude Code the run stops there,
-     and `plan_state.py` makes the group's `N-fix` gate 1, never a
-     checkpoint. Write `BLOCKED at gate 1`, save, and ask, saying whether it
-     ran and what, if anything, left the machine or the directory. The Owner
-     answers with the fix-up, a waiver, or a re-plan.
-   - **Exit 2** means it refused and wrote nothing, and `refused` says why. A
-     scope breach (`gates.md`) stops at gate 1 in both modes: no Review log
-     line, the group's steps left open, `BLOCKED at gate 1`, save, ask. A plan
-     error is gate 0. A bad argument is yours to fix before you run it again.
-   - **Exit 1** means the files are written and committed but a push failed:
-     run the retry command it gives.
-3. **At a stop**, the Status line the script wrote (`<done>/<total> groups
-   done | last review: wave-<label> PASS|CONCERNS | current: <next unit> |
-   updated <today>`) gets `BLOCKED at gate <N>` and, when worker commits
-   weren't reviewed, `UNREVIEWED <sha>...`; then save per "Questions, and
-   saving before them". Update the todo list.
-4. **Go on:**
-   - The unit passed, or failed in a way that isn't a stop for this mode:
-     back to step 1 of "Each unit" in this same turn, with no approvals.
-     Unattended, a failed check that isn't a scope breach doesn't stop:
-     `plan_state.py` makes the fix-up the next unit, a checkpoint until the
-     cap is spent.
-   - The unit stopped at a gate, or a check or scope breach stops here:
-     save with `BLOCKED at gate <N>` and any worker questions, then ask one
-     question that names each repo's commit range and the next unit, with the
-     short handoff summary, and wait: a choice dialog where the harness has
-     one (its options name the next unit, `Stop here`, and any step-up or
-     waiver the gate allows), else text, ending the turn.
-   - `plan_state.py` has no `next`: final completion.
-
-### After an answer
-
-In the turn the Owner's answer starts (a typed reply) or joins (a dialog's
-answer): clear `BLOCKED`, then go through "Each unit" from step 1 (refresh
-the handoff, commit, push, `plan_state.py`, a fresh snapshot) and launch the
-unit with their message, or the label they picked, as the approval, verbatim, and each gate approved for the launched unit's wave: every gate
-the last run stopped at (gate 5 after a gated canary, though Status no
-longer shows it) and every gate in `plan_state.py`'s `stops`. Never approve
-`gate-0` or `gate-mode`: they clear only from the plan (fix the plan, or
-record the kickoff answer), and nothing accepts an approval for them. A
-`needs_info` group also carries `answer: {question, answer}`, the answer
-being the same words. A gate answer counts only in the turn the Owner's message
-starts or joins; never reuse it in a later turn. Gated, an answer at gate 1
-may also be a step-up (gate 6, plus gate 7 into `[xdeep]`), a
-re-plan (new waves take the next unused numbers, with their markers after
-the last marker in the file, since gate 0 checks the numbering in file
-order, and get Cost table rows with expected `—`), or a waiver.
-
-## Mode switch
-
-A short human message (10 words or fewer) that names `gated` and not
-`unattended` switches to gated. Rewrite the mode line's ` | confirmed ...`
-part with today, this session and the Owner's words, and the prompt's mode line to
-`Run in gated mode.`; commit and push. A switch to unattended takes the Owner's
-explicit words naming it, recorded the same way; it also answers a pending
-gate that unattended would pass as a checkpoint (relaunch with those words as
-the approval), never one that stops in both modes. A message that holds a prompt mode line is a paste and switches
-nothing. If a run is in flight, reply with one line and record the switch
-first thing in the turn its completion starts; the run finishes as
-launched, and from then on the new mode applies. Nothing moves: the plan
-and handoff stay in `specs/handoffs/` in both modes.
-
-## Questions, and saving before them
-
-Unattended, the parent asks only for what is the Owner's:
-- an ambiguous spec (a worker's `needs_info`, or a choice the plan leaves
-  open); missing access or credentials (a `needs_info`, a push refused by a
-  ruleset, a git email mismatch);
-- a choice with materially different outcomes: a re-plan, dropping a wave,
-  a step-up past the automatic one, the guard;
-- a third failure on a group, a scope breach, a worker's disclosed breach,
-  gate 0, and gate 1 after the automatic retry or at once;
-- outward actions. The PR at completion is not one: it opens as a draft
-  and `personal-ship-pr` runs.
-
-Gated mode asks all of these, plus every gate, every failed check and every
-repeat CONCERNS.
-
-**Save, then ask** (core.md "Save before you wait"), in this order:
-1. Update the plan: `(done)` markers, the Review log, the Token log
-   (including the parent's own open stretch, "Token tally"), and Status's
-   `BLOCKED at gate N`. This holds for every save that ends a turn to wait
-   or ends the session: a gate, a question, the kickoff question, the halt
-   for a new chat, and final completion.
-2. Refresh the handoff with the question verbatim.
-3. Commit the plan and the handoff. On a runner, commit everything in the
-   tree, a partial step under an honest subject; a workstation stages only
-   its own paths.
-4. Push every working directory that has a remote, in both modes. Worker
-   commits not yet reviewed are pushed too, labeled `UNREVIEWED` in Status,
-   the handoff and the question (decision 12).
-5. Ask one question, with the short handoff summary: a choice dialog
-   where the harness has one and the answers are a fixed set, else plain
-   text, ending the turn.
-
-A usage limit is the one stop where this can't run: the run fails, its
-commits stay unreviewed and unpushed, and the pushed handoff is one wave
-behind. The next human turn reconciles from git before relaunching. A
-scheduled relaunch after the limit resets may run checkpoints, but never
-answers a gate.
-
-## The handoff and its summary
-
-**The handoff** (`handoff-{topic}-{word}.md` beside the plan) is refreshed
-before every commit of the plan, in both modes. `wave_end.py` rewrites its
-mechanical fields (branches, mode, progress, ranges and verdicts, spend, the
-next unit, the resume line) between `<!-- wave_end:begin -->` and
-`<!-- wave_end:end -->`, and appends the decisions and environment notes you
-pass it; the prose around the block is yours. It holds: the branch (every
-repo's, when they differ), the mode, what's done with each group's commit
-range, the Review log verdicts, the fix-ups, retries and checkpoints with
-their reasons, the Token log total against the Cost table's expected total,
-the next unit, how to resume ("paste the plan's Kickoff prompt"), and any
-pending question verbatim. Two carry-forward sections ride along, quoted
-into each later launch (`contract.md` item 9): **Decisions so far** (decisions a
-passed unit made that change later steps' text) and **Environment notes**
-(workarounds the run's agents found, such as a tool version or a missing
-binary). At a stop and at completion it is final: the
-same fields plus the question or the PR ask, and at completion the
-Completion summary.
-
-**The short handoff summary**, about six lines, ends every message that
-stops, asks, or ends the run, in both modes: the branch and the handoff
-path; the waves and fix-ups done with their ranges; spend against expected;
-the next unit or the question. It goes in the chat, and the handoff on the
-branch; posting either anywhere else is an outward action.
-
-## Token tally
-
-Every token figure is a token line (standard §"Token line format"),
-appended to `## Token log` below its counting header as soon as it exists:
-- **Workers and reviewers:** `wave-<label> <group-id>` and
-  `review-wave-<label> <group-id>`, per model; a fix-up's lines use its
-  label (`wave-2-fix2`); a retry keeps its wave's.
-- **The parent:** `orchestrator-kickoff <plan name>` for the session that
-  kicked off, up to its first launch; `orchestrator-resume <plan name>` for
-  any later session (a pasted Kickoff prompt, a re-entry), up to its first
-  launch; then `orchestrator-wave-<N> <group-id>` for each stretch after a
-  launch, where wave N is the unit that launch carried. Windows don't
-  overlap, so the guard never counts the parent twice.
-- **The open stretch.** Every save that ends a turn to wait or ends the
-  session ("Questions, and saving before them") first appends the parent's
-  stretch since its last line, up to now, under that stretch's row. If the
-  same session goes on (the Owner answers here), the next line for the same row
-  covers the longer span and replaces the one written at the stop (the
-  standard's replace rule). So a session that ends at a gate, at the
-  kickoff's halt for a new chat, or at completion leaves no parent spend
-  unlogged.
-
-Price each line at its own model's list rates (API-equivalent, whatever the
-harness bills), never a blended rate. At a stop, print the lines so far and
-their total. At completion, add the Cost table's actual columns from the
-Token log.
-
-## Final completion
-
-When `plan_state.py` has no `next` and the last review passed:
-1. Mark every step done and flip the todos; replace the Kickoff marker with
-   `--- KICKOFF: plan complete ---` and Status with `<n>/<n> groups done |
-   completed <date>`.
-2. Replace the `(output est.)` lines of sessions that have ended with their
-   `cost-state` totals (standard §"Final completion"), then add the Cost
-   table's actual columns. A `cost-state` that covers several rows (the
-   parent's own session, with every wave it launched) never replaces their
-   lines; when one is found, at completion or by any later turn while the
-   plan still exists, add one line under the Cost table, `Exact
-   (cost-state, session <id>): ~$<costUSD>, covering <rows>.`, and leave
-   the lines and the actual columns as they are.
-3. Append the Completion summary (standard §"Final completion"), with every
-   checkpoint, retry and fix-up under **Deviations from plan**.
-4. Write the final handoff; commit; push.
-5. Print the completed Cost table and the Completion summary, then run
-   `personal-ship-pr`: it opens the PR as a draft, removes the plan and the
-   handoff (or promotes what's durable to `specs/`) before marking it
-   ready, and stops at merge-ready for the Owner to merge.
-
 ## Subagent context contract
 
 On the Claude Code workflow path, `plan-segment.js` writes every worker
-and reviewer prompt from the group and `args`. On Cursor and the Agent
+and reviewer prompt from the group and `args`. On Grok Build desktop and the Agent
 path you write them: follow [`contract.md`](contract.md), items 1-9.
 
 ## Harness steps
@@ -581,14 +287,14 @@ path you write them: follow [`contract.md`](contract.md), items 1-9.
 - **Claude Code:** [`adapters/claude-code.md`](adapters/claude-code.md), the
   workflow launch and its arguments, the three hooks, the run's result, the
   Agent path, runners and limits, permissions and the token tally.
-- **Cursor:** [`adapters/cursor.md`](adapters/cursor.md), the harness gate,
+- **Grok Build desktop:** [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md), the harness gate,
   the `Task` dispatch, the boundary rows and the heuristic tally.
 
 ## Out of scope
 
 - Plan work in the parent's own context (above).
 - Ultracode in the parent: it orchestrates every task in the session.
-- Codex, Grok Build, Gemini CLI and Muse Code: the passive driver, until
+- Codex, `grok`, Gemini CLI and Muse Code: the passive driver, until
   their adapters ship.
 - Merging with `personal-plan-model-tiers`. The passive-vs-active split is
   intentional; the Owner picks oversight by picking the skill.

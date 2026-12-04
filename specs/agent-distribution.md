@@ -1,8 +1,8 @@
 # Agent standards and skills distribution
 
 How personal standards and skills reach every agent the Owner uses: Claude Code
-(Mac, cloud, self-hosted runner), Cowork, Claude chat, Codex/ChatGPT, Cursor,
-Gemini CLI, and Muse Code. Setup steps live in
+(Mac, cloud, self-hosted runner), Cowork, Claude chat, Codex/ChatGPT, Grok Build
+desktop (formerly Cursor), Gemini CLI, and Muse Code. Setup steps live in
 [`../agents/runbook.md`](../agents/runbook.md).
 
 Status: m1, m3, m5, and m6 implemented on branch
@@ -60,7 +60,7 @@ absolute `~/Projects/personal/public/standards/...` paths.
 - **Organization plugin sync** (Organization settings > Plugins & skills)
   requires a private marketplace repo. `GaryRudolph/public` is public, so it
   can only be added personally, through Customize > Plugins.
-- **Agent Skills is a shared format.** Codex, Gemini CLI, Cursor, and Muse
+- **Agent Skills is a shared format.** Codex, Gemini CLI, the desktop, and Muse
   Code all read `SKILL.md` folders. Claude Code reads `AGENTS.md` natively.
 
 ## Options considered
@@ -69,7 +69,7 @@ absolute `~/Projects/personal/public/standards/...` paths.
 | --- | --- | --- | --- |
 | A. Keep the installer; upload skill zips to claude.ai by hand | Chat, Cowork, synced sessions | Manual re-upload after every edit; drifts | Rejected |
 | B. Server-managed `claudeMd` plus an org-synced plugin | All Claude Code, org-wide | Needs a private marketplace repo; applies to every Team member | Optional (runbook m6) |
-| C. **Repo as plugin marketplace, added to the Owner's claude.ai account; installer kept for other tools** | Every Claude surface, plus local Codex/Gemini/Cursor/Muse | One-time account setup; push to update | **Chosen** |
+| C. **Repo as plugin marketplace, added to the Owner's claude.ai account; installer kept for other tools** | Every Claude surface, plus local Codex/Gemini/desktop/Muse | One-time account setup; push to update | **Chosen** |
 | D. Commit `.claude/settings.json` plugin config to each repo | Local Claude Code only | Per repo; ignored by cloud sessions | Rejected |
 
 ## Design
@@ -84,8 +84,8 @@ absolute `~/Projects/personal/public/standards/...` paths.
    +-------+--------+---------+---------+       +------+-------+----------+
    chat  Cowork  Claude Code  cloud   runner    ~/.agents  ~/.cursor  home-file
                (Mac, synced   session session   /skills    /skills    blocks
-                or local                        Codex,     Cursor     Claude, Codex,
-                marketplace)                    Gemini                Gemini, Cursor,
+                or local                        Codex,     Desktop    Claude, Codex,
+                marketplace)                    Gemini                Gemini, Desktop,
                                                                       Xcode
 ```
 
@@ -149,7 +149,7 @@ chat, Cowork, Claude Code on the Mac, a cloud session, and a runner session.
 
 Each plugin carries `.codex-plugin/plugin.json`,
 `.cursor-plugin/plugin.json`, and `gemini-extension.json` next to
-`.claude-plugin/`. Codex and Cursor marketplaces sit at
+`.claude-plugin/`. Codex and desktop marketplaces sit at
 `.agents/plugins/marketplace.json` and `.cursor-plugin/marketplace.json`.
 `agents/lib/manifests-check.py` (part of `make test`) fails when names,
 descriptions, or marketplace listings drift apart.
@@ -160,12 +160,12 @@ descriptions, or marketplace listings drift apart.
   `${extensionPath}` substitution. The script prints JSON for Gemini, which
   rejects plain stdout, and plain text for the others. Each tool stays
   silent when its own home file already has the `personal` block.
-- **Cursor stays off the Claude-format hook file.** Its manifest points at
+- **The desktop stays off the Claude-format hook file.** Its manifest points at
   an empty `hooks/cursor-hooks.json`.
 - **Per-tool route switches.** `CLAUDE_MODE`, `CODEX_MODE`, `GEMINI_MODE`,
   and `CURSOR_MODE` (`home` | `plugin`) let one machine use a tool's plugin
   without also getting the old block and symlinks; see m6.
-- **Not verified in the tools themselves.** None of the Codex, Cursor, or
+- **Not verified in the tools themselves.** None of the Codex, desktop, or
   Gemini CLIs were available to load the manifests, so the first install of
   each is the real test. The runbook (m7) says what to check.
 - **Gemini installs from a local path only.** It installs from GitHub only
@@ -179,7 +179,7 @@ The tier-to-model mapping in `standards/plan-execution.md`, and the slugs in
 `personal-plan-orchestrate` and `personal-plan-model-tiers`, now name Opus 5.5
 and Sonnet 5.5 (`core.md` carries no model names). The Claude Code column uses
 the version-less aliases `opus`, `sonnet`, and `haiku`, which resolve to the
-newest model of each tier, so only the Cursor column needs future bumps. Thinking
+newest model of each tier, so only the Grok Build desktop column needs future bumps. Thinking
 is set with `/effort`, since Opus 5.5 and Sonnet 5.5 can't turn thinking off.
 
 The 2026-10-01 refresh added an `[xdeep]` tier above `[deep]`, turned the
@@ -263,13 +263,13 @@ tool before:
 | `CODEX_MODE` and `GEMINI_MODE` both `plugin` | `~/.agents/skills` links, which the two share |
 
 The Xcode blocks are always kept, because no plugin carries the core to
-them. (The Cursor block used to be kept too; since the Cursor plugin ships
+them. (The desktop block used to be kept too; since the desktop plugin ships
 the core as the generated `personal-core` rule, `CURSOR_MODE=plugin`
 removes it.) Removal leaves content outside
 the block and links the installer didn't make, and a second run is a no-op
 (covered by `blocks-test.sh` test 8, `extensions-test.sh` test 12, and
 `roundtrip-test.sh`). The installer libs take their identity from `ORG`;
-they also provide Cursor copy mode, the managed denylist hook, and a full
+they also provide desktop copy mode, the managed denylist hook, and a full
 `make uninstall`.
 Per-machine choices go in the gitignored `agents/local.mk`. `make uninstall`
 ignores the modes and removes everything, including links to the old
@@ -320,7 +320,7 @@ gather facts ("facts in script, judgment in agent").
 | `personal-release` | `standards/versioning.md`: promote-to-release and hotfix flows, plus 12k characters of per-platform surfaces | "Cut a release" or "ship a hotfix" is a trigger. A script can detect which platform surfaces a repo has, so the agent loads only those sections | Medium |
 | `personal-new-project` | `core.md` "latest stable versions" bullet, plus `architecture.md` "Starting New Projects" | Scaffolding is a trigger, and the version lookups (`npm view`, `pip index versions`, GitHub releases) are exactly the facts a script should gather. Also takes about 1k characters out of the always-on core | Medium |
 | `personal-spec` | `documentation.md`: spec structure, spec authoring workflow, milestones and steps | "Write a spec" is a trigger with a structure to follow. Lower value because the rules are short and already in `core.md` | Low |
-| `personal-pr` | `git.md`: commit rules, PR body template | Claude Code, Codex, and Cursor all have their own commit and PR flows. A skill adds little beyond the template, which the standard already holds | Low; skip. Superseded by `personal-review-guide` (built), which isn't a body template: it reads the base and head, tags what to review, and draws before/after, per `review.md` |
+| `personal-pr` | `git.md`: commit rules, PR body template | Claude Code, Codex, and the desktop all have their own commit and PR flows. A skill adds little beyond the template, which the standard already holds | Low; skip. Superseded by `personal-review-guide` (built), which isn't a body template: it reads the base and head, tags what to review, and draws before/after, per `review.md` |
 | `personal-security-review` | `security.md` pre-deployment checklist plus the language security files | A real trigger, but it overlaps with each tool's built-in security review. Worth it only if the built-in reviews miss your checklist | Low |
 
 Keep as reference only: `code-style`, `architecture` (apart from new

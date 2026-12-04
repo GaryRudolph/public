@@ -154,6 +154,23 @@ def one_model_forced_on_every_workflow_agent_is_misrouted_on_each_other_tier():
         assert sorted(r for r, _ in json.loads(out)["misrouted"]) == sorted(run[i][1] for i in flagged), (forced, out)
 
 
+
+@test
+def context_is_the_parents_last_call_and_skips_subagent_records():
+    at = tmp / "ctx-1"
+    side = {**call("s1", S, 5, True, inp=1, read=900_000, write=0), "isSidechain": True}
+    at.with_suffix(".jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
+        call("p1", O, 300, True, inp=10, read=50_000, write=5_000), launch("wf_1"),
+        call("p2", O, 400, True, inp=20, read=160_000, write=2_000), side]))
+    rc, out, err = tally("--context", "--json", at=at)
+    assert rc == 0 and json.loads(out) == {"context_tokens": 162_020}, (rc, out, err)
+    rc, out, _ = tally("--context", at=at)
+    assert out.startswith("context: ~160k tokens"), out
+    empty = tmp / "ctx-2"
+    empty.with_suffix(".jsonl").write_text("")
+    rc, out, _ = tally("--context", "--json", at=empty)
+    assert json.loads(out) == {"context_tokens": 0}, out
+
 failed = 0
 for fn in tests:
     try:

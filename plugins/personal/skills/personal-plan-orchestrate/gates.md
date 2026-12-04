@@ -1,10 +1,41 @@
-# Gate details
+# Gates
 
-Part of [`SKILL.md`](SKILL.md), whose "Gates" table says which gate fires
-and whether it stops in each mode. This file is the rest: read it when
-`plan_state.py` reports a stop or a checkpoint, the next unit is a fix-up,
-a check fails, or a worker discloses a breach. Section names in quotes
-refer to `SKILL.md`.
+Part of [`SKILL.md`](SKILL.md): read it when `plan_state.py` reports a stop
+or a checkpoint, the next unit is a fix-up, a check fails, or a worker
+discloses a breach. The table says which gate fires and whether it stops in
+each mode; "Gate details" is the rest. How a stop asks, and where the
+Owner may answer it, is `loop.md` "Stops and the context threshold".
+Section names in quotes refer to `loop.md` unless they name another file.
+
+## The gate table
+
+`plan_state.py` derives every gate from the plan in every mode; the mode
+only decides which ones stop. Gate names are `gate-<N>` in its output and
+`BLOCKED at gate <N>` in Status.
+
+| Gate | Fires when | Gated | Unattended |
+|---|---|---|---|
+| mode | No confirmed kickoff answer | Stops | Stops |
+| 0 | A plan or launch error: tagging, markers, the Kickoff prompt, the mode record's signal, a missing Cost table Total (unattended) | Stops | Stops |
+| 1 | A failed, crashed or unreviewed group | Stops | One automatic retry inside the run, then stops |
+| 1 | A worker's `needs_info` (a fix-up worker's too) | Stops | Stops at once |
+| 1 | A `check_wave.py` failure that isn't a scope breach | Stops | Automatic fix-up `N-fix` |
+| 1 | A scope breach (`gates.md`) | Stops | Stops (decision 10) |
+| 1 | A worker's disclosed breach, blocked or ran (`gates.md`) | Stops | Stops, and so does its fix-up |
+| 1 | A second or later CONCERNS or failed check in a row on a group | Stops | Automatic fix-up `N-fix2` ..., up to the cap (2 per group, decision 3); the next failure stops |
+| 2 / 3 | A `[deep]` or `[xdeep]` unit right after an `[exec]` / `[fast]` one | Stops | Checkpoint |
+| 4 | A unit in another milestone | Stops | Checkpoint; on a project with `specs/`, write the milestone handoff first (core.md) |
+| 5 | The canary: a launch runs only its first group, when its unit has more than one, until a group of the plan has a PASS in the Review log (per plan, on a workstation) and on a cloud or self-hosted session's first launch (per session on a runner, whose session is a new container) | Stops | Checkpoint once that group passes `check_wave.py` and its review, fix-ups included; the rest of the wave then launches |
+| 6 | A step-up to a higher tier | Stops | Checkpoint for the in-run retry into `[exec]` or `[deep]`; stops for `[xdeep]` |
+| 7 | The first unit of an `[xdeep]` wave, and every fix-up of one | Stops | Checkpoint on a wave the Cost table planned (decision 2); stops for unplanned `[xdeep]` work (a fix-up, a re-plan row, a step-up) and drafts |
+| guard | Projected spend passes the guard | Stops | Stops |
+| any | Status reads `BLOCKED at gate N` | Stops | Stops |
+
+The rest of the gate rules (no canary on a one-group unit, how
+checkpoints are logged, automatic retries, fix-ups and their numbering,
+the cost guard, scope breaches and waivers) follow.
+
+## Gate details
 
 Contents: no gate 5 on a one-group unit · checkpoints · automatic retries · fix-ups · the cost guard · over expected · scope breaches · a waiver
 

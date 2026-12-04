@@ -1,7 +1,7 @@
 # Definitions shared by every render of the canonical allowlist file
 # (agents/allowlists/<org>.json; agents/allowlists/README.md has the format).
 # Definitions only: callers prepend this text to their own jq program, so
-# lib/allowlists.sh (the local installer) and agents/org/render.sh (Claude
+# lib/allowlists.py (the local installer) and agents/org/render.sh (Claude
 # Code managed settings) render Claude Code rules from one definition.
 
 # Stop on anything outside the format, so a typo in a key can't silently
@@ -78,4 +78,40 @@ def claude_permissions:
                 ) | unique
             )
         }
+    };
+
+# Grok Build TUI (`grok`, ~/.grok). Its [permission] rules are Tool(pattern)
+# globs: Bash(git status) matches that command only, Bash(git *) git with any
+# arguments. A shell allow is the exact command; one holding a glob
+# character (* ? [) gets no rule, since it would approve more than the entry.
+# A shell deny is two rules, the command and the command with any arguments,
+# so `sudo` blocks `sudo rm` without also blocking `sudoedit`; a deny that
+# already ends in * is written as it is. MCP entries are MCPTool(server__tool).
+def grok_allow: if test("[*?\\[]") then empty else "Bash(" + . + ")" end;
+def grok_deny:
+    if endswith("*") then "Bash(" + . + ")"
+    else ("Bash(" + . + ")", "Bash(" + . + " *)")
+    end;
+def grok_mcp:
+    if test("^[^:]+:.+$")
+    then index(":") as $i | "MCPTool(" + .[:$i] + "__" + .[$i+1:] + ")"
+    else error("bad mcp entry: " + .)
+    end;
+
+# The allow and deny lists grok reads, from the canonical file. webfetch has
+# no documented grok form yet, so it is left out.
+def grok_rules:
+    {
+        allow: (
+            (((.shell.allow // []) | map(shell_norm | grok_allow)) +
+             ((.mcp.allow   // []) | map(grok_mcp))
+            ) | unique
+        ),
+        deny: (
+            (((.shell.deny // []) | map(shell_norm | grok_deny)) +
+             ((.mcp.deny   // []) | map(grok_mcp)) +
+             ((.read.deny  // []) | map("Read(" + . + ")")) +
+             ((.write.deny // []) | map("Edit(" + . + ")"))
+            ) | unique
+        )
     };

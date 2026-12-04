@@ -11,8 +11,12 @@ writes a deny rule, never touches a harness that already covers the command.
 
 Supported targets
 -----------------
-  cursor_ide  <repo>/.cursor/permissions.json  ->  terminalAllowlist  (raw prefix strings)
-  cursor_cli  <repo>/.cursor/cli.json          ->  permissions.allow  (exact Shell(<base>:<args>) tokens; none for one word)
+  cursor_ide  <repo>/.cursor/permissions.json  ->  terminalAllowlist  (raw prefix strings;
+                                                  the Grok Build desktop app, formerly Cursor)
+  grok        <repo>/.grok/config.toml         ->  additive [[permission.rules]] tables
+                  action = "allow"
+                  tool = "bash"
+                  pattern = "<the exact command>"     (Grok Build TUI; none for a glob)
   claude      <repo>/.claude/settings.json     ->  permissions.allow  (exact Bash(<cmd>) tokens)
   gemini      <repo>/.gemini/policies/<name>.toml  additive [[rule]] blocks
                   toolName = "run_shell_command"
@@ -29,7 +33,7 @@ CLI interface
       "repo": "/path/to/repo",
       "commands": [
         {"segment": "make test", "harnesses": ["cursor_ide", "claude"]},
-        {"segment": "swift build", "harnesses": ["cursor_cli", "gemini"]}
+        {"segment": "swift build", "harnesses": ["claude", "gemini"]}
       ],
       "gemini_policy_name": "project"   // optional; default "project"
     }
@@ -125,65 +129,6 @@ def _add_cursor_ide(path: Path, segment: str, dry_run: bool) -> bool:
         return False
 
 
-_GLOB_CHARS = set("*?")
-
-
-def _shell_token(segment: str):
-    """Return the Cursor CLI token that allows exactly *segment*, or None when
-    no such token exists.
-
-    A bare word gets no token: Cursor reads Shell(<word>) as the command
-    with any arguments (reference.md section 3), so Shell(rg) would also
-    allow `rg --pre <prog>`. A multi-word segment is
-    Shell(<base>:<args>), the command:args form with a glob-free args part,
-    so Shell(make:test) allows `make test` and not `make release`. Never
-    Shell(<base>:*) for a multi-word segment: that grants every subcommand.
-    A segment containing a glob character, or whose first word contains a
-    colon, can't be written exactly either, so it gets no token and the caller
-    skips cursor_cli."""
-    parts = segment.strip().split(None, 1)
-    if not parts:
-        return None
-    if any(c in _GLOB_CHARS for c in segment) or ":" in parts[0]:
-        return None
-    if len(parts) == 1:
-        return None
-    # Keep the args substring as written: whitespace inside a quoted
-    # argument is part of the command, so collapsing it would allow a
-    # different one.
-    return "Shell(%s:%s)" % (parts[0], parts[1])
-
-
-def _add_cursor_cli(path: Path, segment: str, dry_run: bool) -> bool:
-    """Add Shell(...) token to .cursor/cli.json permissions.allow. Returns
-    True on success or when already present, False on a write error, and
-    None when the segment has no exact Cursor CLI form (skipped)."""
-    token = _shell_token(segment)
-    if token is None:
-        sys.stderr.write(
-            "skip:   cursor_cli has no exact form for %r (one word, which "
-            "Cursor reads as any arguments, a glob character, or a colon in "
-            "the command); not written\n" % segment)
-        return None
-
-    data = _load_json(path) or {}
-    perms = data.setdefault("permissions", {})
-    arr   = perms.setdefault("allow", [])
-    if not isinstance(arr, list):
-        arr = []
-        perms["allow"] = arr
-
-    if token in arr:
-        return True
-    arr.append(token)
-    try:
-        _write_json(path, data, dry_run)
-        return True
-    except OSError as exc:
-        sys.stderr.write("error: cursor_cli %s: %s\n" % (path, exc))
-        return False
-
-
 def _bash_token(segment: str):
     """Return the Claude Code token that allows exactly *segment*,
     Bash(<segment>), or None when it holds a `*`, which Claude Code reads as
@@ -222,6 +167,110 @@ def _add_claude(path: Path, segment: str, dry_run: bool) -> bool:
         return True
     except OSError as exc:
         sys.stderr.write("error: claude %s: %s\n" % (path, exc))
+        return False
+
+
+_GROK_GLOBS = set("*?[")
+
+
+def _grok_rule_block(segment: str) -> str:
+    """The [[permission.rules]] table that allows exactly *segment* in grok:
+    tool bash, the command itself as the pattern (no glob)."""
+    return ('\n[[permission.rules]]\naction = "allow"\ntool = "bash"\n'
+            'pattern = %s\n' % json.dumps(segment))
+
+
+def _grok_parse(text: str):
+    """Parse TOML with tomllib (Python 3.11+). Returns the dict, None when
+    tomllib isn't available, or raises ValueError when the text isn't TOML."""
+    try:
+        import tomllib
+    except ImportError:
+        return None
+    return tomllib.loads(text)
+
+
+def _grok_allows(data) -> set:
+    """The exact bash allows in a parsed grok config: [permission].allow
+    Bash(<cmd>) entries and allow rules with tool bash and a pattern."""
+    out = set()
+    perm = data.get("permission") if isinstance(data, dict) else None
+    if not isinstance(perm, dict):
+        return out
+    for tok in perm.get("allow") or []:
+        if isinstance(tok, str):
+            m = re.match(r"^Bash\((.*)\)$", tok.strip())
+            if m:
+                out.add(m.group(1).strip())
+    for rule in perm.get("rules") or []:
+        if (isinstance(rule, dict) and rule.get("action") == "allow"
+                and str(rule.get("tool", "")).lower() == "bash"
+                and isinstance(rule.get("pattern"), str)):
+            out.add(rule["pattern"].strip())
+    return out
+
+
+def _grok_inline_rules(text: str, data) -> bool:
+    """True when the parsed file's [permission].rules is an inline array of
+    tables (or a `permission = {...}` inline table), which a
+    [[permission.rules]] header can't extend."""
+    perm = data.get("permission") if isinstance(data, dict) else None
+    if not isinstance(perm, dict) or "rules" not in perm:
+        return False
+    return not re.search(r"(?m)^\s*\[\[\s*permission\s*\.\s*rules\s*\]\]", text)
+
+
+def _add_grok(path: Path, segment: str, dry_run: bool) -> bool:
+    """Append an allow rule for *segment* to <repo>/.grok/config.toml as a
+    [[permission.rules]] table (additive, like the Gemini [[rule]] blocks;
+    nothing else in the file is touched). Returns True on success or when
+    already allowed, False on an error, None when the segment holds a glob
+    character and so has no exact form. A file whose [permission] holds an
+    inline `rules = [...]` can't take a [[permission.rules]] table; it is left
+    alone with an error."""
+    segment = segment.strip()
+    if not segment or any(c in _GROK_GLOBS for c in segment):
+        sys.stderr.write(
+            "skip:   grok has no exact form for %r (glob character); "
+            "not written\n" % segment)
+        return None
+    text = _read_text(path)
+    try:
+        data = _grok_parse(text)
+    except ValueError as exc:
+        sys.stderr.write("error: grok %s is not valid TOML: %s\n" % (path, exc))
+        return False
+    if data is None and text.strip():
+        # No tomllib (Python before 3.11): an existing file can't be checked,
+        # so it's left alone rather than appended to blind.
+        sys.stderr.write(
+            "error: grok %s exists and Python %d.%d has no tomllib (3.11+) to "
+            "check it; not written\n" % ((path,) + tuple(sys.version_info[:2])))
+        return False
+    if _grok_inline_rules(text, data):
+        sys.stderr.write(
+            "error: grok %s has an inline `rules = [...]`; add Bash(%s) to "
+            "[permission].allow by hand\n" % (path, segment))
+        return False
+    block = _grok_rule_block(segment)
+    if data is not None and segment in _grok_allows(data):
+        return True
+    new_text = (text.rstrip("\n") + "\n" if text.strip() else "") + block
+    if data is not None:
+        try:
+            _grok_parse(new_text)
+        except ValueError as exc:
+            sys.stderr.write("error: grok %s would not parse after the "
+                             "append: %s\n" % (path, exc))
+            return False
+    if dry_run:
+        sys.stderr.write("[dry-run] would write %s\n" % path)
+        return True
+    try:
+        _atomic_write(path, new_text)
+        return True
+    except OSError as exc:
+        sys.stderr.write("error: grok %s: %s\n" % (path, exc))
         return False
 
 
@@ -339,7 +388,7 @@ def _add_gemini(policies_dir: Path, segment: str, policy_name: str,
 # ---------------------------------------------------------------------------
 
 HARNESS_WRITERS = {
-    "cursor_ide", "cursor_cli", "claude", "gemini",
+    "cursor_ide", "grok", "claude", "gemini",
 }
 
 
@@ -356,9 +405,8 @@ def write_entry(repo: Path, segment: str, harness: str,
         path = repo / ".cursor" / "permissions.json"
         return _add_cursor_ide(path, segment, dry_run)
 
-    if harness == "cursor_cli":
-        path = repo / ".cursor" / "cli.json"
-        return _add_cursor_cli(path, segment, dry_run)
+    if harness == "grok":
+        return _add_grok(repo / ".grok" / "config.toml", segment, dry_run)
 
     if harness == "claude":
         path = repo / ".claude" / "settings.json"

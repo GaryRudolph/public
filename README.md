@@ -5,9 +5,9 @@ people at it. Two parts are worth a look.
 
 ## The plugin: my standards in every agent session
 
-One plugin that Claude Code, Cursor, Codex and Gemini all load, so an agent
-starts every session already knowing how I build and ship. What that
-changes:
+One plugin that Claude Code, Grok Build desktop (formerly Cursor), Codex and
+Gemini all load, so an agent starts every session already knowing how I build
+and ship. What that changes:
 
 - **"Ship it" ends at merge-ready, not at "PR opened".** The agent opens a
   draft PR whose description tells a reviewer what to study and what to skim,

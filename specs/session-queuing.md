@@ -72,7 +72,7 @@ A dependent card still has to know when it may start, and it can't know its prer
 
 Effort is the gap on the card path: a card can't set it. There the prompt's header names the effort, and the child's first report repeats it so the Owner can run `/effort` if it's wrong. `create_session` now takes an `effort` field (the tool gained it after the 2026-11-06 probe), so the spawner passes the tier's effort there. Whether a child inherits the parent's saved effort when none is passed is still open.
 
-Without `create_session` (a workstation, Cursor, Codex, Gemini): cards where `spawn_task` exists, else printed prompts, both with the header below.
+Without `create_session` (a workstation, Grok Build desktop, Codex, Gemini): cards where `spawn_task` exists, else printed prompts, both with the header below.
 
 ## Multi-repo
 
@@ -101,7 +101,7 @@ Cards are the easiest path and keep the Owner's click, so they stay the default 
 |---|---|
 | Claude Code cloud runner (has `create_session` and `spawn_task`) | Start sessions: one dialog, "Start N sessions now" (listing the dependents the baton will start) vs "Queue cards", failing closed to cards. Cards only for out-of-scope follow-ups or when the Owner asks. Plan waves and orchestrate's next session: `create_session` with `source_revision` and `outcome_branch` the task branch, so the run keeps one branch. |
 | Claude desktop or CLI on a workstation (`spawn_task`, no `create_session`) | Cards with the title tier, the model at the start of the `tldr` (the Owner sets it under Options), header and preflight; printed prompt as fallback. |
-| Cursor, Codex, Gemini, Muse, Grok | Printed prompt with the same header. |
+| Grok Build desktop, Codex, Gemini, Muse, `grok` | Printed prompt with the same header. |
 
 ## Rule changes (implemented)
 
@@ -166,5 +166,5 @@ plan-execution.md "Execution recommendation" (`a session per PR`), "Handing work
 
 ### What's next
 
-For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait.
+For the orchestrate parent, in this order: end the parent at every wait and give a resumed parent a small entry point (one PR; done, `Queue: session-handoff-heron 1`: `loop.md`, the ~150k stop rule, the completion handoff to a Sonnet session), then fewer, larger parent calls (`plan_state.py next` and one wave-end script), then a Sonnet parent with Opus kept for gate decisions, re-plans and step-ups, behind a `parent` setting the Owner can raise, and judged after five runs. The same lifetime rule then reaches the merge-train coordinator, with a digest artifact as the set's state instead of a session. Separately: measure what the new-session floor holds and defer what can wait ([session-floor.md](session-floor.md) has the measurement and a proposal).
 

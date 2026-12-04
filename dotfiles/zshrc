@@ -224,7 +224,7 @@ esac
 # Multi-account launchers (per-profile).
 # Each profile = one alias per app. See macos-launchers/README.md to add more.
 # code-<slug> requires the matching Visual Studio Code <LABEL>.app, built by
-# `cd macos-launchers && make install`. Cursor has no per-profile wrappers.
+# `cd macos-launchers && make install`. Grok Build has no per-profile wrappers.
 alias claude-agerpoint='CLAUDE_CONFIG_DIR="$HOME/.claude-agerpoint" claude'
 alias code-agerpoint='open -a "Visual Studio Code AP"'
 alias claude-ussander='CLAUDE_CONFIG_DIR="$HOME/.claude-ussander" claude'

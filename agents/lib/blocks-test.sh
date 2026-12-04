@@ -120,6 +120,7 @@ run_blocks() {
     GEMINI_HOME="$home/.gemini" \
     CODEX_HOME="$home/.codex" \
     CURSOR_GLOBAL_FILE="$home/AGENTS.md" \
+    GROK_GLOBAL_FILE="$home/.grok/AGENTS.md" \
     XCODE_CLAUDE_DIR="$home/xcode-claude" \
     XCODE_CODEX_DIR="$home/xcode-codex" \
     PROJECTS_DIR="$FAKE_PROJECTS" \
@@ -194,6 +195,10 @@ assert_grep "@" "$FAKE_HOME/.gemini/GEMINI.md"
 assert_grep "$CANARY_PHRASE" "$FAKE_HOME/.codex/AGENTS.md"
 assert_grep "$CANARY_PHRASE" "$FAKE_HOME/AGENTS.md"
 assert_not_grep "@$FAKE_SOURCE" "$FAKE_HOME/AGENTS.md"
+# grok's global rules: the core inlined, no @-import.
+assert_file_exists "$FAKE_HOME/.grok/AGENTS.md"
+assert_grep "$CANARY_PHRASE" "$FAKE_HOME/.grok/AGENTS.md"
+assert_not_grep "@$FAKE_SOURCE" "$FAKE_HOME/.grok/AGENTS.md"
 
 # Preservation: the someothertenant block survives.
 assert_grep "$OTHER_ORG_MARK_OPEN"   "$FAKE_HOME/.claude/CLAUDE.md"
@@ -283,6 +288,8 @@ assert_file_exists "$FAKE_WIN_HOME/.claude/CLAUDE.md"
 assert_file_exists "$FAKE_WIN_HOME/.gemini/GEMINI.md"
 assert_file_exists "$FAKE_WIN_HOME/AGENTS.md"
 assert_file_exists "$FAKE_WIN_HOME/.codex/AGENTS.md"
+assert_file_exists "$FAKE_WIN_HOME/.grok/AGENTS.md"
+assert_grep "$CANARY_PHRASE" "$FAKE_WIN_HOME/.grok/AGENTS.md"
 # Windows side: claude/gemini/cursor should be inlined (NOT @-imports).
 assert_grep "$CANARY_PHRASE" "$FAKE_WIN_HOME/.claude/CLAUDE.md"
 assert_grep "$CANARY_PHRASE" "$FAKE_WIN_HOME/.gemini/GEMINI.md"
@@ -311,6 +318,10 @@ assert_file_missing "$FAKE_WIN_HOME/.claude/CLAUDE.md"
 assert_file_missing "$FAKE_WIN_HOME/.gemini/GEMINI.md"
 assert_file_missing "$FAKE_WIN_HOME/AGENTS.md"
 assert_file_missing "$FAKE_WIN_HOME/.codex/AGENTS.md"
+assert_file_missing "$FAKE_HOME/.grok/AGENTS.md"
+assert_file_missing "$FAKE_WIN_HOME/.grok/AGENTS.md"
+# A ~/.grok that only held our block goes too.
+assert_file_missing "$FAKE_HOME/.grok"
 
 # Files that ALSO had the someothertenant block must survive, with their
 # foreign block intact and our block gone.
@@ -348,11 +359,11 @@ PM_WIN="$TEST_DIR/plugin-mode-win"
 mkdir -p "$PM_HOME/.claude" "$PM_WIN"
 printf 'user notes above\n' > "$PM_HOME/.claude/CLAUDE.md"
 run_blocks install "$PM_HOME" "$PM_WIN" > /dev/null
-for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md AGENTS.md; do
+for f in .claude/CLAUDE.md .codex/AGENTS.md .gemini/GEMINI.md AGENTS.md .grok/AGENTS.md; do
     grep -qF "# >>> $ORG >>>" "$PM_HOME/$f" || fail "setup: home mode should write a block in $f"
 done
 
-CLAUDE_BLOCK=remove CODEX_BLOCK=remove CURSOR_BLOCK=remove \
+CLAUDE_BLOCK=remove CODEX_BLOCK=remove CURSOR_BLOCK=remove GROK_BLOCK=remove \
     run_blocks install "$PM_HOME" "$PM_WIN" > "$TEST_DIR/plugin-mode.out"
 assert_not_grep "# >>> $ORG >>>" "$PM_HOME/.claude/CLAUDE.md"
 assert_grep "user notes above" "$PM_HOME/.claude/CLAUDE.md"
@@ -360,10 +371,12 @@ assert_grep "user notes above" "$PM_HOME/.claude/CLAUDE.md"
     || fail "CODEX_BLOCK=remove should delete a file that only held the block"
 [ ! -e "$PM_HOME/AGENTS.md" ] \
     || fail "CURSOR_BLOCK=remove should delete a file that only held the block"
+[ ! -e "$PM_HOME/.grok/AGENTS.md" ] \
+    || fail "GROK_BLOCK=remove should delete a file that only held the block"
 grep -qF "# >>> $ORG >>>" "$PM_HOME/.gemini/GEMINI.md" || fail "GEMINI_BLOCK=keep lost its block"
 
 # Idempotent: a second plugin-mode install changes nothing.
-CLAUDE_BLOCK=remove CODEX_BLOCK=remove CURSOR_BLOCK=remove \
+CLAUDE_BLOCK=remove CODEX_BLOCK=remove CURSOR_BLOCK=remove GROK_BLOCK=remove \
     run_blocks install "$PM_HOME" "$PM_WIN" > "$TEST_DIR/plugin-mode-2.out"
 if grep -qE ' (\+|~|-) ' "$TEST_DIR/plugin-mode-2.out"; then
     fail "second plugin-mode install was not a no-op"

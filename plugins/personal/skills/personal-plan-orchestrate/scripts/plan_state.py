@@ -303,7 +303,9 @@ def state(text):
     out["concerns"] = [{"wave": k[0], "group": k[1], "count": len(notes), "note": last[k]["note"], "notes": notes,
                         "source": source_of(last[k]["note"]),
                         "from": last[k]["from"], "to": last[k]["to"]} for k, notes in streak.items() if notes]
-    out["waivers"] = [{"wave": r["wave"], "group": r["group"], "words": r["note"]} for r in reviews if r["verdict"] == "WAIVED"]
+    # "at" is the line's place in the Review log, so a waiver moved after a later CONCERNS line reads as a new one.
+    out["waivers"] = [{"wave": r["wave"], "group": r["group"], "words": r["note"], "at": i}
+                      for i, r in enumerate(reviews) if r["verdict"] == "WAIVED"]
     cap = mode["fixups"] if mode else DEFAULT_FIXUPS
     if cap < 1:
         errors.append(f"fixups {cap} on the mode line: the cap counts the first fix-up, so it is 1 or more")
