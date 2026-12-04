@@ -2,10 +2,11 @@
 name: personal-secrets
 description: >-
   Runs SOPS + age secrets, in a repo's own secrets/ folder or the estate's
-  secrets repo: setup, adding secrets or people, key rotation, access
-  grants, CI wiring, Secret Manager sync, and leak response. Use for "set
-  up secrets", "add a secret", "encrypt this .env", "rotate the key",
-  "wire secrets into CI", "SOPS", "age key".
+  secrets repo: setup, adding secrets or people, key rotation, granting a
+  repo access (access.map), CI wiring, Secret Manager sync, and leak
+  response. Use for "set up secrets", "add a secret", "encrypt this .env",
+  "give a repo access", "rotate the key", "SOPS", "age key",
+  "SOPS_AGE_KEY".
 ---
 
 # personal-secrets

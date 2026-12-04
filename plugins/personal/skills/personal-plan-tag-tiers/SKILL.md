@@ -4,8 +4,8 @@ description: >-
   Tags every executable step of a plan [xdeep], [deep], [exec] or [fast]
   and recommends how to run it (driver, model, effort) in the plan's ##
   Execution section, without running anything. Use for "tag the tiers",
-  "how complex is this plan", "how should I run this plan", "which
-  driver".
+  "tag xdeep / deep / exec / fast", "how complex is this plan", "how
+  should I run this plan", "which driver".
 ---
 
 # personal-plan-tag-tiers

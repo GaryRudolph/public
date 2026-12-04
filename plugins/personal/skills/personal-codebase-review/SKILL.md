@@ -4,8 +4,9 @@ description: >-
   Reviews the default branch, not a diff: incremental since the last
   logged review, full, or estate across coordinating repos, with a
   findings register in specs/reviews/. Use for "review main", "codebase
-  review", "full review", "incremental review", "estate review", "is a
-  review due", or a milestone's review gate.
+  review", "full review", "incremental review", "review since the last
+  review", "estate review", "review across repos", "is a review due", or a
+  milestone's review gate.
 ---
 
 # personal-codebase-review

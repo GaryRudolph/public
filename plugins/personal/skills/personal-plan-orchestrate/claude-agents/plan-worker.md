@@ -1,6 +1,6 @@
 ---
 name: plan-worker
-description: Runs one unit that personal-plan-orchestrate dispatches. Never use it proactively or for any other task.
+description: Runs one unit that personal-plan-orchestrate dispatches. The caller sets its model and effort. Never use it proactively or for any other task.
 model: inherit
 color: blue
 ---

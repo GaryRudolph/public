@@ -2,11 +2,11 @@
 name: personal-standards
 description: >-
   Gary Rudolph's engineering standards: the core working agreements plus
-  code style, architecture, testing, docs, git, review, security, secrets,
-  Makefile and plan execution, with Python, Swift, Kotlin, Go and GCP
-  specifics. Use when writing, reviewing, planning or documenting code,
-  when a personal-* skill cites a standard, or for the personal canary
-  phrase.
+  code style, architecture, testing, docs, git, versioning, review,
+  security, secrets, Makefile and plan execution, with Python, Swift,
+  Kotlin, Go and GCP/Firebase specifics. Use when writing, reviewing,
+  planning or documenting code, when a personal-* skill cites a standard,
+  or for the personal canary phrase.
 ---
 
 # Personal standards

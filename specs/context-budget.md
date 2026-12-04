@@ -6,7 +6,7 @@ What the personal plugin puts in an agent's context beyond `core.md`, what each 
 
 Three costs, in order of how often they're paid:
 
-1. **Descriptions, every session.** The 17 `personal` skill descriptions ran 10,152 characters. Claude Code fits all skills' descriptions into a listing of about 1% of the context window and drops the least-used ones' descriptions when it overflows, so on a 200k model most of them didn't fit. About half of each was behaviour rules ("never merges", "dry-run first") that the body already holds. They're now 5,369, routing only, and `make test` holds them there.
+1. **Descriptions, every session.** The 17 `personal` skill descriptions ran 10,152 characters. Claude Code fits all skills' descriptions into a listing of about 1% of the context window and drops the least-used ones' descriptions when it overflows, so on a 200k model most of them didn't fit. About half of each was behaviour rules ("never merges", "dry-run first") that the body already holds. They're now 5,560, routing only, and `make test` holds them there, with the plugin agents' descriptions counted too.
 2. **Skill bodies, every turn after invocation.** A skill stays in context for the rest of the session, and after compaction Claude Code keeps only its first 5,000 tokens (about 20,000 bytes). Four skills are past that: `personal-ship-pr` (42 KB), `personal-plan-model-tiers` (31 KB), `personal-merge-train` (31 KB) and `personal-repo-baseline` (21 KB). In two of them that is a correctness bug, not only cost: model-tiers' fail-closed review gate starts at byte 23,632, and ship-pr's Exits and Waiting sections sit past byte 38,000. A long session loses them.
 3. **Standards cited by section, read whole.** Agents read files whole. `plan-execution.md` is 161 KB (about 40k tokens), and one H2 ("Model-tier stop points") spans 145 KB of it, so citing that heading cites the file. Core.md and six skills cite it for one paragraph ("Handing work to another session", 17 KB). A normal PR session reads ship-pr, review-guide, `review.md` (46 KB) and `git.md` (32 KB): about 137 KB, of which it needs under half.
 
@@ -17,7 +17,7 @@ The fix for each: descriptions say what and when, nothing else; a skill's hot pa
 | Layer | When it loads | Today | After the stack |
 | --- | --- | --- | --- |
 | `core.md` (hook) | every session | 19.4 KB | unchanged here ([session-floor.md](session-floor.md)) |
-| Skill and agent descriptions | every session | 11.3 KB, both plugins | 5.7 KB |
+| Skill and agent descriptions | every session | 11.3 KB, both plugins | 6.2 KB |
 | `SKILL.md` body | from invocation to the session's end; first ~20 KB after compaction | up to 42 KB | under 20 KB each |
 | `reference.md`, standards | when the agent reads one, whole | up to 161 KB per read | 25 KB or less per cited section |
 

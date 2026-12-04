@@ -1,6 +1,6 @@
 ---
 name: plan-reviewer
-description: Read-only reviewer, drafter and judge that personal-plan-orchestrate dispatches. Never use it proactively or for any other task.
+description: Read-only reviewer, drafter and judge that personal-plan-orchestrate dispatches. The caller sets its model and effort. Never use it proactively or for any other task.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash

@@ -2,9 +2,10 @@
 """Check the plugins' context budget: the text every session pays for, and
 the text a skill puts in context when it loads.
 
-- A skill's `description` loads into every session. Claude Code fits all
-  descriptions into a listing budget of about 1% of the context window and
-  drops the least-used skills' descriptions first, so each one is capped.
+- A skill's or plugin agent's `description` loads into every session.
+  Claude Code fits all descriptions into a listing budget of about 1% of
+  the context window and drops the least-used skills' descriptions first,
+  so each one is capped.
 - A SKILL.md stays in context for the rest of the session once invoked, and
   after compaction Claude Code keeps only its first 5,000 tokens (about
   20,000 bytes). Past that, the end of the skill is lost.
@@ -39,7 +40,9 @@ OVER_BUDGET = {
 
 
 def description(text):
-    """The frontmatter description, folded the way YAML `>-` folds it."""
+    """The frontmatter description as the listing shows it: a block scalar
+    (`>`, `|`, with any chomping or indent indicator) or a plain value,
+    continuation lines joined with spaces."""
     match = re.match(r"---\n(.*?)\n---\n", text, re.S)
     if not match:
         return None
@@ -48,9 +51,7 @@ def description(text):
         if not line.startswith("description:"):
             continue
         value = line[len("description:"):].strip()
-        if value not in (">-", ">", "|", "|-"):
-            return value.strip("'\"")
-        body = []
+        body = [] if re.fullmatch(r"[>|][-+0-9]*", value) else [value.strip("'\"")]
         for more in lines[i + 1:]:
             if more and not more.startswith((" ", "\t")):
                 break
@@ -61,7 +62,9 @@ def description(text):
 
 def main():
     errors, totals = [], {}
-    for skill in sorted(PLUGINS.glob("*/skills/*/SKILL.md")):
+    # Plugin agents' descriptions load into every Claude Code session's agent list too.
+    described = sorted(PLUGINS.glob("*/skills/*/SKILL.md")) + sorted(PLUGINS.glob("*/skills/*/claude-agents/*.md"))
+    for skill in described:
         rel = skill.relative_to(PLUGINS).as_posix()
         plugin = rel.split("/", 1)[0]
         text = skill.read_text()
@@ -72,6 +75,8 @@ def main():
         totals[plugin] = totals.get(plugin, 0) + len(desc)
         if len(desc) > DESCRIPTION_MAX:
             errors.append(f"{rel}: description is {len(desc)} chars, over {DESCRIPTION_MAX}")
+        if skill.name != "SKILL.md":
+            continue
         size = len(text.encode())
         ceiling = OVER_BUDGET.get(rel)
         if ceiling is None and size > SKILL_BYTES_MAX:

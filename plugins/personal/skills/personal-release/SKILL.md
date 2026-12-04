@@ -3,9 +3,10 @@ name: personal-release
 description: >-
   Cuts releases to the personal versioning standard: picks the SemVer
   bump, updates version.txt, packages and CHANGELOG, tags, runs hotfixes
-  from release branches, computes build strings, and sets up versioning.
-  Use for "cut a release", "bump the version", "tag v…", "ship a hotfix",
-  "what version is this build", "set up versioning".
+  from release branches, computes build strings, sets up versioning and
+  .changelog/ fragment files. Use for "cut a release", "release this",
+  "bump the version", "tag v…", "ship a hotfix", "what version is this
+  build", "changelog fragments".
 ---
 
 # personal-release
