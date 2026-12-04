@@ -43,42 +43,24 @@ shipped PR's report is for the Owner to act on, not a trigger.
 python3 -I "${CLAUDE_PLUGIN_ROOT:-<plugin root>}/skills/personal-codebase-review/scripts/review_log_facts.py" [--members <list|glob>] [<repo>]
 ```
 
-It fetches the default branch (unshallowing a shallow clone, so anchors and
-hotspots are real) and reads the log and registers from it, not from the
-checked-out branch. It prints, per repo: the default branch and
-its head SHA, the log's rows, the last anchor and whether it's still on the
-default branch, days and changed lines since it by bucket, hotspots, the
-open, accepted and oddly-statused findings in earlier registers, the fix
-claims not yet read, the findings delegated from an estate, unmerged
-`review/r*` branches, the last estate's members, and the next `r{N}` (past
-any unmerged review). Across an estate it ends with the `estate rollup`:
-each home finding's `Contained:` names and their status in each member. A `found=outside local history` anchor means the fetch
-couldn't deepen: fix that, don't fall back to a full review. From a workspace it reads `repos.mk` and looks
-for each member inside the workspace, then beside it (how a runner clones
-repos), and says which matched; with `--members`
-it matches names or a glob against the folders beside the repo (for a
-workspace, inside it and then beside it) and, with
-`gh`, the owner's GitHub repos; a `github: error` line means `gh` couldn't
-list them (a runner bound to its own repos), so use the harness's repo
-listing (`list_repos`) or ask. It decides nothing.
+It fetches the default branch and prints the facts the steps below read;
+it decides nothing. A `found=outside local history` anchor means the fetch
+couldn't deepen: fix that, don't fall back to a full review. A
+`github: error` line means `gh` couldn't list the owner's repos (a runner
+bound to its own repos): use the harness's repo listing (`list_repos`) or
+ask.
+
+In `estate` mode, read reference.md "Estate" now: it adds to steps 2, 5, 6
+and 7.
 
 ### 2. Choose
 
 Apply the standard's "When" table to the facts. Say which kind and why in
 one line. `status` stops here. Switch to `full` only when there's no log or
 the anchor isn't reachable from the default branch. A large range stays
-incremental: over about 8,000 changed lines, propose path slices from the
-facts' `since_anchor_by_dir` (each under the cap, related paths together,
-generated and vendored paths left out), show them with their line counts,
-and wait for a yes (the standard's "Large ranges").
-
-For `estate`, settle members and home before anything else: `repos.mk`,
-else the last estate's members, else ask the Owner for a list or wildcard (a
-plain question, since the answer is open) and re-run the facts with
-`--members`. Show the resolved list (cloned, on GitHub only) and the home
-repo, and wait for a yes in the choice dialog. Members that aren't cloned
-are cloned read-only into `.scratch/estate/` for the review, or, on a
-runner, attached first (`add_repo`) when the harness allows it.
+incremental, split into path slices from the facts' `since_anchor_by_dir`
+(the standard's "Large ranges"; reference.md "Slices"): show them and wait
+for a yes.
 
 ### 3. Branch
 
@@ -98,14 +80,14 @@ repo's specs and ADRs, the accepted findings (id, location, reason) as
 known and not to be raised again unless the code there changed, and the
 severity floor.
 
-- `incremental`: correctness is the harness's range review, at the level
-  review.md "Review levels" sets from the highest `Review tier:` line and
-  risk tags among the range's commits. On Claude Code, run
+- `incremental`: correctness is the harness's range review. Its level
+  comes from the range's commits: the highest `Review tier:` sets it
+  (`[skim]`/`[skip]` low, `[check]` medium, `[study]` high), any risk tag
+  adds one, up to `xhigh`; a commit with no `Review tier:` line counts as
+  `[check]`. On Claude Code, run
   `/code-review <level> --max-findings all <from>..<to>`; elsewhere,
-  reference.md "Harnesses". A split range
-  gets one correctness review per slice, limited to the slice's paths
-  (reference.md "Slices"). Then the drift, tests and duplication reviewers
-  on the whole range.
+  reference.md "Harnesses". A split range: reference.md "Slices". Then the
+  drift, tests and duplication reviewers on the whole range.
 - `full`: architecture, contracts, boundaries, test strategy, dependencies
   and security posture over the whole tree at `<to>`, then hotspots: the
   facts' top files split across at most two fresh correctness reviewers,
@@ -127,17 +109,10 @@ Then one verifier, also fresh, tries to disprove each finding (reference.md
 
 For every open finding in the facts, read its fix claims (the facts'
 `fix_claims`, with the commit that added each), its issue and any PR citing
-its ID, and the code at its location at `<to>`. Set the new status per the
-standard and write it back in this review's PR: the `Status:` and
-`Resolution:` lines in the earlier register, and the Outcome cell of each
-earlier review touched. `git rm` every claim you read, borne out or not; a
-claim the code doesn't bear out goes in the `Resolution:` line. Report `other_status_findings` too, and normalize
-their status while you're there.
-
-In an estate, set each home finding with a `Contained:` line from the
-facts' `estate rollup`: `fixed` once every finding it names is fixed in its
-member, else still `open` with what's left in `Resolution:`. Don't edit
-member registers from here; each member's own reviews set those.
+its ID, and the code at its location at `<to>`. Set the new status, write
+it back in this review's PR and `git rm` every claim you read, as
+codebase-review.md "Closing the loop" says. Report `other_status_findings`
+too, and normalize their status while you're there.
 
 ### 6. Write the register, then the summary
 
@@ -147,14 +122,10 @@ follows review.md's layout and the standard's sections, with the
 decisions as before/after and a recommendation each, diagrams only where
 structure changed (before at `<from>`, after at `<to>`, review.md
 "Diagrams"), and "Previously accepted" last. Add the log row; create
-`specs/reviews/README.md` from reference.md "Log" if it's missing. In an
-estate, delegate each finding that needs work in a member: write it into
-that member's own register under the member's next `r{N}` (reference.md
-"Register"), add its `Contained:` line in the home, and write each member's
-`estate` row.
+`specs/reviews/README.md` from reference.md "Log" if it's missing.
 
-Name findings that recur (twice across reviews, or three times in this one)
-and propose the rule in "Rules changed". Write rules only to the repo under
+Propose a rule for findings that recur, in "Rules changed"
+(codebase-review.md "Closing the loop"). Write rules only to the repo under
 review, and only as part of this PR when they're a line in its `AGENTS.md`
 or `REVIEW.md`; anything else is a decision.
 
@@ -171,13 +142,8 @@ the PR's loop runs; and only then open the review PR as a draft and run
 starts the ship loop, so every commit the record needs lands before it.
 The PR body is the summary, with its `Review tier: [skim]` line. The PR body guard
 needs both the `## Review guide` heading and the `Review tier:` line; the
-summary template has them. In an estate, the home issue and PR first, then
-one PR per member, each with its log row and delegated register, a body
-from reference.md "Member PR", and the member's own issue for its
-delegated findings. Delegated findings get their remediation in their
-member, like any finding there. An estate queues the walk card last, once
-every member issue exists, since the card lists them; not before the home
-PR.
+summary template has them. An estate changes this order: reference.md
+"Estate".
 
 The walk, queued without asking: one card,
 `[deep] Walk r{N} findings`, that runs
@@ -197,31 +163,12 @@ the Owner knows the order: the walk card, the review PR's ship loop (its
 review threads are the agent's; the Owner only merges), then what the walk
 hands off.
 
-Remediation isn't part of this run, and no fix is written in this session,
-unless the Owner asked for the fixes too ("fix them unattended", "make
-everything merge ready"): then run
+No fixes here. If the Owner asked for them too ("fix them unattended",
+"make everything merge ready"), run
 [`personal-merge-train`](../personal-merge-train/SKILL.md) once the record
 is pushed, with the register and the tracking issue as its source, and
-queue no walk card (the train asks its own questions once).
-Otherwise the walk card hands off the remediation at its end, as separate
-PRs that cite finding IDs: when the fixes are
-plan-sized, one `[deep]` planning session first, as codebase-review.md
-"Planning the remediation" says: its prompt names the register, the
-tracking issue and the finding IDs, and asks for that planning session,
-which queues the per-group prompts below. Otherwise one card or session per group of
-findings that land together, handed over as session-handover.md "Handing work to another
-session" says, each prompt behind its header (the repo the findings land
-in, the model for the fix's tier). Without a planning session,
-a group waits only where the source requires an order, numbered with
-`after` (session-handover.md "Handing work to another session", "Order"); the rest are unnumbered and can start at
-once. Each prompt names
-its finding IDs and the tracking issue, and says: cite both in the PR
-description (`Fixes r7.f1`, `Part of #<issue>`, no closing keyword); add a
-fix claim per finding at `specs/reviews/r{N}/f{K}.md` (reference.md "Fix
-claim"), and touch nothing else in `specs/reviews/`; when the PR opens,
-tick those findings' boxes in the issue and append the PR link. A remediation prompt names no branch to cut: "work on your assigned branch (on a
-workstation, cut `fix/<slug>` off the default branch)" (git.md "Task
-branches and shared branches").
+queue no walk card; otherwise the walk hands off remediation
+(codebase-review.md "Outputs").
 
 ## Don't
 

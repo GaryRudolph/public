@@ -25,8 +25,8 @@ same list as its "Next" block):
 1. The review session opens the tracking issue, queues this walk as a
    `[deep]` card, then opens the draft review PR. It doesn't walk. An
    estate review queues the card last instead, once every member issue
-   exists, so the card can list them (`personal-codebase-review` "Show
-   it").
+   exists, so the card can list them (`personal-codebase-review`
+   reference.md "Estate").
 2. The review PR runs its own ship loop. Its review threads are about the
    record, not the findings; the Owner only merges it when it reports
    merge-ready. That runs alongside the walk.
@@ -253,8 +253,9 @@ committed; the `.scratch/` file holds the state.
      session posts to the tracking issue and its cards carry fix claims,
      which other sources don't have. They get the other two.
 
-     Findings from a register get `personal-codebase-review` "Show it"'s
-     prompt (finding IDs, the tracking issue, fix claims); others cite
+     Findings from a register get the remediation prompt
+     codebase-review.md "Outputs" describes (finding IDs, the tracking
+     issue, fix claims); others cite
      their PR thread or carry the finding's text. A walk over a PR's own
      threads skips the question and makes its `fix` items in that PR,
      after the walk, as review.md's triage does.
