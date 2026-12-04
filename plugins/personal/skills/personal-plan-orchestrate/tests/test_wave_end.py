@@ -298,6 +298,7 @@ other = init(w.root / "sub", "work")
 sh(other, "add", "-A")
 sh(other, "commit", "-q", "-m", "init")
 sh(other, "switch", "-q", "-c", "feature/other", "--no-track")
+w.snap.write_text(subprocess.run(PY + [str(scripts / "check_wave.py"), "snapshot", str(w.work), str(other)], capture_output=True, text=True).stdout)
 step(w.work, "m1.s1", "One", "one.txt")
 step(other, "m1.s2", "Two", "two.txt")
 a3 = {**w.group, "id": "a m1 s1", "steps": ["m1.s1"]}
@@ -348,6 +349,21 @@ junk = w.root / "junk.json"
 junk.write_text("[1]")
 code, out = wave_end(w, [PASS], extra=["--baseline", str(junk)])
 cases.append(("a baseline that is not a snapshot is refused", code == 2 and "not a check_wave.py snapshot" in out["refused"]))
+# 6h. Round five: a snapshot taken with problems, or without a group's directory, is refused before anything is written.
+w = good("snap-problems")
+head = sh(w.work, "rev-parse", "HEAD")
+good_snap = json.loads(w.snap.read_text())
+w.snap.write_text(json.dumps({**good_snap, "problems": [f"{w.work}: .scratch/ is not gitignored, so worker artifacts would show as untracked"]}))
+code, out = wave_end(w, [PASS])
+cases.append(("a snapshot taken with problems is refused", code == 2 and ".scratch/ is not gitignored" in out["refused"] and out["problems"]
+              and sh(w.work, "rev-parse", "HEAD") == head and "(done)" not in w.plan.read_text()))
+w.snap.write_text(json.dumps({"dirs": {str(w.root / "elsewhere"): {"head": "x", "dirty": []}}, "problems": []}))
+code, out = wave_end(w, [PASS])
+cases.append(("a snapshot that lacks a group's directory is refused", code == 2 and "lacks" in out["refused"]))
+w.snap.write_text("[1]")
+code, out = wave_end(w, [PASS])
+cases.append(("a snapshot that is not a snapshot is refused", code == 2 and "not a check_wave.py snapshot" in out["refused"]))
+
 # 7. Carry-forward: decisions, environment notes and Shape additions go in as the parent gave them, and the next launch quotes them.
 w = good("carry", shape=True)
 code, out = wave_end(w, [PASS], extra=["--decision", "use the ledger API", "--env", "node 22 only", "--creates", "`src/c.py` — extra helper"])
@@ -418,6 +434,14 @@ cases.append(("gate 1 leads an existing stop and needs its own approval", act["d
               and [g["gate"] for g in act["ask"]["gates"]][0] == "gate-1" and len(act["ask"]["gates"]) > 1
               and act["launch"]["approved_if_answered"][0] == {"gate": "gate-1", "wave": 2}
               and {"gate": "gate-2", "wave": 2} in act["launch"]["approved_if_answered"]))
+
+# 8d. Round five: a misrouted final wave stops at gate 1 instead of reporting completion.
+w = good("mis-final", waves=1)
+code, out = wave_end(w, [PASS], extra=["--session-dir", str(sess), "--table", str(table)])
+act = out["next"]["action"]
+cases.append(("a misrouted final wave is ask at gate 1, not complete", code == 0 and out["next"]["state"]["next"] is None and act["do"] == "ask"
+              and act["ask"]["status"] == "BLOCKED at gate 1" and act["ask"]["recorded_wave"] == "1" and "MISROUTED" in act["reason"]
+              and "launch" not in act))
 
 # 9. Completion: no next unit, Status says so, the handoff says so, and next is complete.
 w = good("done", waves=1)

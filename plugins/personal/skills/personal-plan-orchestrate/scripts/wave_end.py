@@ -37,7 +37,8 @@ workstation (they may be the Owner's own edits, so gates.md treats them as a sco
 breach); a review names no group of the run or repeats one; a supplied group's steps
 are not the plan's next unit (it was recorded already), a fix-up has no --baseline or
 starts anywhere but its recorded range (or, in a one-group wave, leaves out a step of it), the plan or handoff already has uncommitted
-changes, or the edit would leave the plan unparsable.
+changes, the --snapshot has problems or lacks a group's directory, or the edit would
+leave the plan unparsable.
 A plan git ignores, in a repo that holds no working directory, is a plain folder's (decision 11):
 the files are written and nothing is committed or pushed.
 Exit 1: the files are written but the commit or a push failed (the result says
@@ -312,8 +313,17 @@ def work(a):
         if stray or (nxt["kind"] == "fixup" and g["id"] not in nxt["groups"]):
             raise Refused(f"group {g['id']!r} is not part of the next unit, wave {label} ({', '.join(nxt['steps'] or nxt['groups'])}): "
                           "its steps are done already or the plan's own steps differ, so this unit looks recorded", stray=stray)
-    if not Path(a.snapshot).is_file():
-        raise Refused(f"--snapshot {a.snapshot} is not a file")
+    try:
+        snap = json.loads(Path(a.snapshot).read_text())
+        snap_dirs, snap_problems = snap["dirs"], snap.get("problems", [])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise Refused(f"--snapshot {a.snapshot} is not a check_wave.py snapshot") from None
+    if snap_problems:  # check_wave.py snapshot writes the file and exits 1 for these, and `check` reads only `dirs`
+        raise Refused("the --snapshot was taken with problems, so this run started from an unsafe setup: " + "; ".join(snap_problems),
+                      problems=snap_problems)
+    unsnapshotted = [g["workdir"] for g in groups if str(Path(g["workdir"]).resolve()) not in snap_dirs]
+    if unsnapshotted:
+        raise Refused("the --snapshot lacks " + ", ".join(unsnapshotted) + ": it is not the one taken before this unit launched")
     if nxt["kind"] == "fixup":  # a fix-up repairs a recorded range and what its wave left behind
         if not a.baseline or not Path(a.baseline).is_file():
             raise Refused("a fix-up needs --baseline, the snapshot from before the wave it fixes (kept until the streak ends), "
@@ -440,7 +450,11 @@ def work(a):
         if misrouted:  # SKILL.md makes MISROUTED gate 1; it isn't in the plan, so plan_state can't say so
             act = out["next"]["action"]
             act["reason"] = "MISROUTED (gate 1): " + "; ".join(misrouted) + ". " + act["reason"]
-            if act["do"] in ("ask", "launch"):  # gate 1 leads whatever stop the plan already has, and needs its own approval
+            if act["do"] == "complete":  # the last wave: there is no next unit, but completion still waits for gate 1
+                act["do"] = "ask"
+                act["ask"] = {"status": "BLOCKED at gate 1", "gates": [{"gate": "gate-1", "fires": ps.GATE_FIRES["gate-1"]}],
+                              "options": [f"Complete the run after wave {label}", "Stop here"], "recorded_wave": label}
+            elif act["do"] in ("ask", "launch"):  # gate 1 leads whatever stop the plan already has, and needs its own approval
                 ask = act.setdefault("ask", {"options": [f"Continue {act['unit']['name']}", "Stop here"], "gates": []})
                 ask["gates"] = [g for g in ask["gates"] if g["gate"] != "gate-1"]
                 ask["gates"].insert(0, {"gate": "gate-1", "fires": ps.GATE_FIRES["gate-1"]})
