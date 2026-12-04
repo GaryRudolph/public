@@ -11,8 +11,8 @@ It does exactly what SKILL.md "Fast lane" prescribes before the report:
   Other reviewers stay requested.
 - Cancel the push's CI runs, unless --no-cancel-runs (a new PR's first run
   must not be cancelled): every run on the head commit and PR branch (any
-  event, all pages) that is `queued` or `in_progress` with `run_attempt` 1
-  gets `POST .../actions/runs/<id>/cancel`. A higher attempt is a re-run
+  event, all pages) that hasn't completed (`queued`, `in_progress`, or held
+  as `pending`, `waiting` or `requested`) with `run_attempt` 1 gets `POST .../actions/runs/<id>/cancel`. A higher attempt is a re-run
   someone started by hand and is left alone, as is a run that's already
   completed.
 
@@ -47,7 +47,6 @@ def load_pr_state():
 
 
 ps = load_pr_state()
-CANCELLABLE = ("queued", "in_progress")
 
 
 def attempt(run):
@@ -111,9 +110,8 @@ def main():
             runs = []
         for r in runs:
             info = {"id": r["id"], "name": r.get("name"), "event": r.get("event")}
-            if r.get("status") not in CANCELLABLE:
-                out["runs_left_alone"].append({**info, "reason": f"already {r.get('status')}"
-                                               if r.get("status") != "completed" else "already completed"})
+            if r.get("status") == "completed":
+                out["runs_left_alone"].append({**info, "reason": "already completed"})
             elif attempt(r) > 1:
                 out["runs_left_alone"].append({**info, "reason": f"run_attempt {attempt(r)} > 1"})
             elif a.dry_run:

@@ -160,6 +160,7 @@ f.put(f"repos/{REPO}/pulls/7/files?per_page=100", [
     {"filename": H + "handoff-x-fern.md", "status": "added"},
     {"filename": H + "handoff-m2-x.md", "status": "added"},
     {"filename": H + "walk-x.md", "status": "added"},
+    {"filename": H + "x-fern-review.md", "status": "added"},
     {"filename": H + "codebase-review/finding-1.png", "status": "added"},
     {"filename": H + "gone-review/notes.md", "status": "removed"},
     {"filename": H + "plan-old.md", "status": "removed"},
@@ -168,7 +169,8 @@ f.put(f"repos/{REPO}/pulls/7/files?per_page=100", [
 rc, s, err = f.run()
 check("branch_files lists plan, handoff, walk and review-folder paths; not milestone handoffs, removed or other paths",
       rc == 0 and s and s["branch_files"] == sorted([H + "codebase-review/finding-1.png", H + "handoff-x-fern.md",
-                                                     H + "plan-x-fern.md", H + "walk-x.md"]), (rc, s and s["branch_files"], err))
+                                                     H + "plan-x-fern.md", H + "walk-x.md",
+                                                     H + "x-fern-review.md"]), (rc, s and s["branch_files"], err))
 
 print("fast_lane.py")
 RUNS = f"repos/{REPO}/actions/runs?head_sha={HEAD}&branch=feature/x&per_page=100"
@@ -183,7 +185,8 @@ def lane_fake(reviewers=({"login": "Copilot"}, {"login": "gary"})):
         {"id": 1, "name": "ci", "event": "pull_request", "status": "in_progress", "run_attempt": 1},
         {"id": 2, "name": "ci", "event": "push", "status": "queued", "run_attempt": 1},
         {"id": 3, "name": "lint", "event": "pull_request", "status": "completed", "run_attempt": 1},
-        {"id": 4, "name": "ci", "event": "pull_request", "status": "in_progress", "run_attempt": 2}]})
+        {"id": 4, "name": "ci", "event": "pull_request", "status": "in_progress", "run_attempt": 2},
+        {"id": 5, "name": "deploy", "event": "push", "status": "waiting", "run_attempt": 1}]})
     return f
 
 
@@ -193,9 +196,10 @@ check("exits 0", rc == 0 and s, err)
 check("removes only the Copilot request",
       f.calls()[0] == ["DELETE", f"repos/{REPO}/pulls/7/requested_reviewers", ["reviewers[]=Copilot"]]
       and s["reviewers_removed"] == ["Copilot"] and s["reviewers_still_requested"] == ["gary"], (f.calls(), s))
-check("cancels only attempt-1 queued/in_progress runs",
-      [c[1] for c in f.calls()[1:]] == [f"repos/{REPO}/actions/runs/1/cancel", f"repos/{REPO}/actions/runs/2/cancel"]
-      and all(c[0] == "POST" for c in f.calls()[1:]) and [r["id"] for r in s["runs_cancelled"]] == [1, 2], f.calls())
+check("cancels only unfinished attempt-1 runs, a waiting one included",
+      [c[1] for c in f.calls()[1:]] == [f"repos/{REPO}/actions/runs/1/cancel", f"repos/{REPO}/actions/runs/2/cancel",
+                                     f"repos/{REPO}/actions/runs/5/cancel"]
+      and all(c[0] == "POST" for c in f.calls()[1:]) and [r["id"] for r in s["runs_cancelled"]] == [1, 2, 5], f.calls())
 check("reports run name and event", s["runs_cancelled"][1] == {"id": 2, "name": "ci", "event": "push"}, s["runs_cancelled"])
 check("leaves a re-run and a completed run alone, with why",
       {r["id"]: r["reason"] for r in s["runs_left_alone"]} == {3: "already completed", 4: "run_attempt 2 > 1"},
@@ -212,12 +216,12 @@ f = lane_fake()
 rc, s, err = f.run("--dry-run", script=FAST)
 check("--dry-run: changes nothing, says what it would do",
       rc == 0 and f.calls() == [] and s["would_remove_reviewers"] == ["Copilot"]
-      and [r["id"] for r in s["would_cancel_runs"]] == [1, 2] and s["runs_cancelled"] == []
+      and [r["id"] for r in s["would_cancel_runs"]] == [1, 2, 5] and s["runs_cancelled"] == []
       and s["reviewers_removed"] == [], (f.calls(), s))
 
 f = lane_fake(reviewers=[{"login": "gary"}])
 rc, s, err = f.run(script=FAST)
-check("no Copilot request: no DELETE", rc == 0 and [c[0] for c in f.calls()] == ["POST", "POST"], f.calls())
+check("no Copilot request: no DELETE", rc == 0 and [c[0] for c in f.calls()] == ["POST", "POST", "POST"], f.calls())
 
 f = lane_fake()
 open(os.path.join(f.dir, DELETE + ".fail"), "w").write("gh: Resource not accessible (HTTP 403)")
@@ -225,13 +229,13 @@ rc, s, err = f.run(script=FAST)
 check("a refused DELETE is recorded, not fatal, and the runs are still cancelled",
       rc == 0 and s["reviewers_removed"] == [] and "Copilot" in s["reviewers_still_requested"]
       and len(s["refusals"]) == 1 and s["refusals"][0]["reviewer"] == "Copilot"
-      and "HTTP 403" in s["refusals"][0]["error"] and len(s["runs_cancelled"]) == 2, (rc, s))
+      and "HTTP 403" in s["refusals"][0]["error"] and len(s["runs_cancelled"]) == 3, (rc, s))
 
 f = lane_fake()
 open(os.path.join(f.dir, f"POST_{key(f'repos/{REPO}/actions/runs/1/cancel')}.fail"), "w").write("gh: HTTP 409")
 rc, s, err = f.run(script=FAST)
 check("a refused cancel is recorded, not retried",
-      rc == 0 and [r["id"] for r in s["runs_cancelled"]] == [2] and s["refusals"][0]["run_id"] == 1
+      rc == 0 and [r["id"] for r in s["runs_cancelled"]] == [2, 5] and s["refusals"][0]["run_id"] == 1
       and len([c for c in f.calls() if c[1].endswith("runs/1/cancel")]) == 1, (rc, s))
 
 f = Fake()

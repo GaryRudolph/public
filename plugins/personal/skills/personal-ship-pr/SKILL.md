@@ -244,8 +244,8 @@ Either way, before the report:
 
 - Run `python3 -I <skill>/scripts/fast_lane.py --pr <n>` (add
   `--no-cancel-runs` for a new PR's first run) and read its JSON: it
-  removes Copilot's pending review request and cancels the push's `queued`
-  or `in_progress` first-attempt CI runs (a re-run someone started by hand
+  removes Copilot's pending review request and cancels the push's unfinished
+  first-attempt CI runs (a re-run someone started by hand
   is left alone), and lists what it removed, cancelled, left alone and was
   refused. If Copilot already started, there's nothing to stop: just don't
   wait for it. Without `gh` (the web), cancel the same runs with the
@@ -579,7 +579,8 @@ way the harness offers:
   for anything. Exit 0 means
   the condition holds; exit 3 means `--timeout` (default an hour) passed.
   Then read its JSON and decide. It prints facts only (check states, which
-  reviews cover the head, threads and their replies); what failed and why
+  reviews cover the head, threads and their replies, mergeable state,
+  leftover handoff files in `branch_files`); what failed and why
   is your call. Without `--wait-until` it prints the state once.
 - **Claude Code on the web** (no `gh`): `subscribe_pr_activity` delivers
   CI and review events. Before ending a turn to wait, also schedule one

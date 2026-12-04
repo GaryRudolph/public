@@ -32,7 +32,8 @@ the PR adds or changes (its files, via `pulls/N/files`, skipping removed
 ones; not the head tree, which truncates on large repos) that step 5 says
 must be gone, i.e. under `specs/handoffs/` a plan (`plan-*.md`), session
 handoff (`handoff-*.md`, but not a milestone handoff `handoff-m<N>-*.md`),
-walk (`walk-*.md`) or anything inside a `*-review/` folder.
+walk (`walk-*.md`), review-guide draft (`*-review.md`) or anything inside a
+`*-review/` folder.
 
 It reports facts and emits no verdicts: which failure the change caused,
 what a finding means and what to do next are the agent's calls
@@ -70,7 +71,7 @@ PER_PAGE = 100
 
 
 HANDOFFS = "specs/handoffs/"
-LEFTOVER = re.compile(r"(plan-.*|walk-.*|handoff-(?!m\d+-).*)\.md")
+LEFTOVER = re.compile(r"(plan-.*|walk-.*|handoff-(?!m\d+-).*|.*-review)\.md")
 
 
 def leftover(path):
