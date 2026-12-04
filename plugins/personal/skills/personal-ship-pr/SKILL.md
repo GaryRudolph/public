@@ -218,7 +218,9 @@ If this session's prompt carries a `Then start:` block, a dependent whose
 only prerequisite is this PR and that will stack on it can start now, out
 of draft and stackable as it is (git.md "Stacked PRs"), with
 `create_session` and the fields as written, unless it has started already
-(the check in "After the merge" step 2). The rest wait for the merge.
+(the check in "After the merge" step 2), then writes its digest row
+(`session`, `working`), with the same failure handling as there. The rest
+wait for the merge.
 
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
@@ -393,7 +395,10 @@ When the PR merges, close the session out without waiting on the Owner
    oldest page) carries its own `Queue: <set> <n>` line; a same-titled
    session without that line is another set's and doesn't count. Right
    after the call, write the dependent's digest row (`session`,
-   `working`). A dependent with
+   `working`). The row is the Owner's view, not a lock: exactly one
+   session is ever eligible to start a dependent (the last of its
+   prerequisites to merge, or its single stack prerequisite, whose own
+   turns run one at a time), so two starters never race for it. A dependent with
    other prerequisites still open is theirs to start. A dependent that
    stacks on this PR alone may already have started at step 5. If
    `create_session` fails or times out, check for it the same way (title

@@ -289,12 +289,21 @@ here`): this session runs the cars, as below the baton path.
    git.md's, so a merge-ready car below is still its base. A car stacked
    on car m waits on m; a car off the default
    branch that needs car m's code waits on m too and is cut after it
-   merges. Cars with no wait start now.
+   merges. Cars with no wait start now, up to two to five open at once;
+   past that, each further car with no wait gets one, written into its
+   queue line (`after <m>`) and its row's `after`: m is a car started now,
+   spread across them, and the car sits in m's `Then start:` block, so m
+   starts it when m merges.
 2. **Start.** Start the cars with no wait (`create_session`, the car's
    model and effort, `permission_mode` this session's, title `<n>
-   [<tier>]: <title>`), up to two to five open at once; past that, the
-   rest wait as dependents of the last ones started. Write each started
-   car's `session` and `working` row right after its call. A car stacked
+   [<tier>]: <title>`). Write each started car's `session` and `working`
+   row right after its call. A call that fails or times out is checked as
+   `personal-ship-pr` "After the merge" step 2 says (title and queue line,
+   since a timeout may still have started it), tried once more, and
+   otherwise becomes a card at the car's tier (its title, a `tldr` that
+   starts with its model and effort, its prompt), with the row's `note`
+   saying `card, not started` and the report naming it; the train then
+   ends 📌 with that card waiting. A car stacked
    on another starts once that one is out of draft and stackable (the
    early start in "The baton pass"), from its branch, as `source_revision`.
 3. **End.** Write `meta/run.updated`, report the train with the digest
