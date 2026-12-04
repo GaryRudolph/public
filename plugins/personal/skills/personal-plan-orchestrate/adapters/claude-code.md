@@ -42,7 +42,7 @@ threshold"): a fixed-choice question's options below become the replies
 the text names, and an open question is asked as it stands.
 - **The kickoff question:** the text block first (it keeps its `Reply`
   line, the fallback if the Owner declines the dialog and types), then one call
-  with three questions (four with Shape, `kickoff.md`):
+  with three questions (four with Shape, `question.md`):
 
   ```json
   { "questions": [

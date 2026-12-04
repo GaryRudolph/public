@@ -256,7 +256,7 @@ committed; the `.scratch/` file holds the state.
      prompt (finding IDs, the tracking issue, fix claims); others cite
      their PR thread or carry the finding's text. A walk over a PR's own
      threads skips the question and makes its `fix` items in that PR,
-     after the walk, as review.md's triage does.
+     after the walk, as review-agent.md's triage does.
    - Record a decision that sets a lasting rule as an ADR or a spec edit,
      on the walk's task branch, shipped with `personal-ship-pr`. A walk
      that ran on a workstation's shared branch proposes a task branch

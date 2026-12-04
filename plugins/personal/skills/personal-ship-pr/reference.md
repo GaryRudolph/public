@@ -122,7 +122,7 @@ Report merge-ready with what was cancelled, so the Owner knows the merge
 needs a bypass: `Fast lane: [skim] 2 lines. Cancelled 2 CI runs on
 a1b2c3d (green on 9f8e7d6) and the Copilot request; merge or bypass.` A
 review that posts anyway isn't waited for; act only on a real `blocking:`
-finding (review.md "Fast lane"). When the Owner says "merge it", merge
+finding (review-agent.md "Fast lane"). When the Owner says "merge it", merge
 through the API as git.md "Merging" says, without waiting or arguing; if
 GitHub refuses on a pending or cancelled check, say so in one line and
 leave the bypass to them.

@@ -99,7 +99,7 @@ known and not to be raised again unless the code there changed, and the
 severity floor.
 
 - `incremental`: correctness is the harness's range review, at the level
-  review.md "Review levels" sets from the highest `Review tier:` line and
+  review-agent.md "Review levels" sets from the highest `Review tier:` line and
   risk tags among the range's commits. On Claude Code, run
   `/code-review <level> --max-findings all <from>..<to>`; elsewhere,
   reference.md "Harnesses". A split range

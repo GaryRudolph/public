@@ -44,7 +44,7 @@ Acting on stale state draws the Owner's sharpest corrections, usually some form 
 
 - **Start with the simplest thing that works**, and add structure when a real need shows up. "We can always get fancy later" is the default.
 - **Defer what isn't needed yet**, and say what would trigger it ("when there's an ops portal", "if a second region comes"). One worked example beats a framework.
-- **Skip review findings that can't happen in real use.** Recommend leaving them unfixed with the reason; don't fix them to make a reviewer quiet ([review.md](review.md) "Fix what's real").
+- **Skip review findings that can't happen in real use.** Recommend leaving them unfixed with the reason; don't fix them to make a reviewer quiet ([review-agent.md](review-agent.md) "Fix what's real").
 - **Conventions over machinery**: a naming rule over cross-repo links, a list over a service.
 - **Inside the approved work, cheap and harmless: just do it.** A small fix in the step already approved needs no extra ask; scope restraint is about cost and complexity. Work outside the approved step still waits (core.md "Wait for approval").
 - **Fix rather than file.** Offered "issue or PR", the Owner usually wants the fix.

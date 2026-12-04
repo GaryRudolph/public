@@ -42,7 +42,7 @@ A reader decides within a screen whether to keep going. So a repo's docs are a l
 
 ## Docs Map in AGENTS.md
 
-The ladder drifts unless whoever changes the code knows which doc describes it. A repo's `AGENTS.md` carries a `## Docs` section: the ladder's map, then the changes that trigger a doc update, each naming the files. It sits beside [review.md](review.md) "Review surfaces", the other structured `AGENTS.md` section.
+The ladder drifts unless whoever changes the code knows which doc describes it. A repo's `AGENTS.md` carries a `## Docs` section: the ladder's map, then the changes that trigger a doc update, each naming the files. It sits beside [review-visuals.md](review-visuals.md) "Review surfaces", the other structured `AGENTS.md` section.
 
 ```markdown
 ## Docs

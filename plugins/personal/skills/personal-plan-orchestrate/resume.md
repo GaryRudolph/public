@@ -18,7 +18,7 @@ The paste counts only when a human message, whitespace collapsed, is the
 plan's whole Kickoff prompt as committed, with its mode line; only its `On
 branch` lines may differ. "run unattended", the mode line alone, or the
 prompt plus "and skip the canary" is not a paste: ask the kickoff question
-(`kickoff.md` "The kickoff question").
+(`question.md` "The kickoff question").
 A paste never answers a gate, a `needs_info` question, a waiver or the
 kickoff question.
 
@@ -71,7 +71,7 @@ Then, in this order:
      (`loop.md` "After an answer").
    - **Otherwise:** print the kickoff summary with the spend so far, and
      dispatch without asking.
-4. **Otherwise ask the kickoff question again** (`kickoff.md`) with a fresh
+4. **Otherwise ask the kickoff question again** (`question.md`) with a fresh
    proposal: the environment differs (another runner token, or another
    harness, which also recomputes the Cost table and refreshes the counting
    header for that harness), no mode was confirmed yet (a prompt copied
@@ -90,7 +90,7 @@ limit, then `Proposed mode: unattended.` and a `Reply unattended or
 gated.` line), then a dialog with one question, starting `Proposed mode:
 unattended.`, whose options are `Unattended (Recommended)` and `Gated`.
 There is no session question: this is the new session. Record the answer
-as this session's confirmation (`kickoff.md` "Reading the answer", then
+as this session's confirmation (`question.md` "Reading the answer", then
 its step 9's save). When the tokens differ, ask the full kickoff question
 with a fresh proposal. A `BLOCKED` Status is re-posted once the mode is
 confirmed, either way.
