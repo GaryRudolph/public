@@ -5,10 +5,10 @@ Reads the transcripts Claude Code writes under a session directory
 (~/.claude/projects/<project-slug>/<session-id>/), groups usage by plan row
 (wave-N, wave-N-fix, wave-N-fix2, ..., the matching review-wave rows, and
 with --parent-window an orchestrator row) and resolved model, and prices it at the
-list rates in plan-execution.md's Model price table, so the table stays the
+list rates in plan-models.md's Model price table, so the table stays the
 single source of rates.
 
-Usage follows plan-execution.md "Token accounting - source precedence": one
+Usage follows plan-tokens.md "Token accounting - source precedence": one
 call per message.id, from its line with stop_reason, which carries the final
 counts. A call with no such line (almost every Opus call in a subagent file)
 logs a streaming placeholder (1-24) as output_tokens: its input-side counts
@@ -18,7 +18,7 @@ trailing -YYYYMMDD; pricing and --check-routing use the raw id.
 
 With --context, print only the parent's context now: the last main-transcript
 call's input, cache read and cache write tokens, which a stop compares with the
-~150k threshold (plan-execution.md "Session lifetime and context").
+~150k threshold (session-handover.md "Session lifetime and context").
 
 An agent labeled "Escalate Wave <n> of <t> [<tier>] <group>" is a Sonnet parent's
 Opus escalation (SKILL.md "The parent"): row escalate-wave-<n> <group> <agent id>,
@@ -41,26 +41,29 @@ from pathlib import Path
 
 _SKILL = Path(__file__).resolve().parents[1]
 ORG = _SKILL.name.removesuffix("-plan-orchestrate")
-DEFAULT_TABLE = _SKILL.parent / f"{ORG}-standards/standards/plan-execution.md"
+DEFAULT_TABLE = _SKILL.parent / f"{ORG}-standards/standards/plan-models.md"
 ROW_RE = re.compile(r"^\|\s*`([^`]+)`(?:\s*/\s*`[^`]+`)?(?:\s*\(([^)]*)\))?\s*\|[^|]*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|")
-# A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-execution.md "Fix-up waves"); never N-fix1 or N-fix02.
+# A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-waves.md "Fix-up waves"); never N-fix1 or N-fix02.
 LABEL_RE = re.compile(r"^(?:(Review|Draft|Judge|Escalate)\b[^W]*)?Wave (\d+(?:-fix(?:[2-9]|[1-9]\d+)?)?) of \d+ \[(\w+)\] (.+?)(?: \(retry\))?$")
-OUTPUT_EST = 1_000  # tokens per call without a stop_reason line (plan-execution.md)
+OUTPUT_EST = 1_000  # tokens per call without a stop_reason line (plan-tokens.md)
 DATE_SUFFIX = re.compile(r"-\d{8}$")  # claude-haiku-4-5-20251001 prints as claude-haiku-4-5
 
 
 def slug(model):
-    """The model as a token line names it: no date suffix (plan-execution.md "Token line format")."""
+    """The model as a token line names it: no date suffix (plan-tokens.md "Token line format")."""
     return DATE_SUFFIX.sub("", model)
 
 
 def load_rates(table_path):
     rates = {}
     in_table = False
+    # The table's section runs to the next heading at its own level or above, whatever level it sits at.
+    level = None
     for line in Path(table_path).read_text().splitlines():
-        if line.startswith("### Model price table"):
-            in_table = True
-        elif in_table and line.startswith("### "):
+        heading = re.match(r"(#+) ", line)
+        if heading and line[heading.end():].startswith("Model price table"):
+            in_table, level = True, len(heading.group(1))
+        elif in_table and heading and len(heading.group(1)) <= level:
             break
         elif in_table:
             m = ROW_RE.match(line)
@@ -172,7 +175,7 @@ def add(acc, usage, estimated):
 
 
 def sig(n):
-    """Two significant figures with k or M, as plan-execution.md's token line format asks."""
+    """Two significant figures with k or M, as plan-tokens.md's token line format asks."""
     for div, unit in ((1_000_000, "M"), (1_000, "k")):
         if n >= div:
             v = float(f"{n / div:.2g}")
@@ -216,7 +219,7 @@ def main():
                     help="also tally the parent between two launches: run ids, or start / end")
     ap.add_argument("--parent-row", default="orchestrator", metavar="ROW",
                     help='row and group for the parent line, e.g. "orchestrator-wave-2 m1-s4"')
-    ap.add_argument("--table", type=Path, default=DEFAULT_TABLE, help="plan-execution.md with the Model price table")
+    ap.add_argument("--table", type=Path, default=DEFAULT_TABLE, help="plan-models.md, with the Model price table")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--check-routing", action="store_true", help="exit 2 if an agent ran on another model than its tier's")
     ap.add_argument("--context", action="store_true", help="print only the parent's context at its last call")

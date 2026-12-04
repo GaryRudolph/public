@@ -3,22 +3,22 @@
 Part of [`SKILL.md`](SKILL.md): read it when `plan_state.py` has no `next`
 and the last review passed. The parent closes the plan, opens the draft PR,
 hands the PR's watch to a small session, and ends. The rules it cites from
-`plan-execution.md` are in its "Final completion (all groups done)"
-section; read that section alone.
+the plan standard are in `plan-progress.md` "Final completion (all groups
+done)"; read that section alone.
 
 When `plan_state.py` has no `next` and the last review passed:
 1. Mark every step done and flip the todos; replace the Kickoff marker with
    `--- KICKOFF: plan complete ---` and Status with `<n>/<n> groups done |
    completed <date>`.
 2. Replace the `(output est.)` lines of sessions that have ended with their
-   `cost-state` totals (plan-execution.md "Final completion"), then add the Cost
+   `cost-state` totals (plan-progress.md "Final completion"), then add the Cost
    table's actual columns. A `cost-state` that covers several rows (the
    parent's own session, with every wave it launched) never replaces their
    lines; when one is found, at completion or by any later turn while the
    plan still exists, add one line under the Cost table, `Exact
    (cost-state, session <id>): ~$<costUSD>, covering <rows>.`, and leave
    the lines and the actual columns as they are.
-3. Append the Completion summary (plan-execution.md "Final completion"), with every
+3. Append the Completion summary (plan-progress.md "Final completion"), with every
    checkpoint, retry and fix-up under **Deviations from plan**, and its
    `Parent:` line: the parent's model, the escalations (`plan_state.py`'s
    `escalations`, plus the bullets under the handoff's **Escalations**
@@ -39,7 +39,7 @@ When `plan_state.py` has no `next` and the last review passed:
    `source_revision` and `outcome_branch` the task branch, `model`
    `claude-sonnet-5-5`, `effort` `high`, `permission_mode` this session's
    (`get_session` with no id), title `[exec] Ship <owner>/<repo>#<n>`, and
-   a prompt that opens with the header and preflight (plan-execution.md
+   a prompt that opens with the header and preflight (session-handover.md
    "Handing work to another session") and says to subscribe to the PR,
    then run `personal-ship-pr` on it from step 2: `/code-review` at the
    PR's tier, CI, removing the plan and the handoff (or promoting what's

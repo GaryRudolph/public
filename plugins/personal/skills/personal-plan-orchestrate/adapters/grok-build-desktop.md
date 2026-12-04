@@ -109,7 +109,7 @@ Issue real `Task` tool calls, never text for the Owner to run, and never a code
 block of calls: one per working directory, all in one assistant message,
 each with:
 - `description`: the wave title in the standard's [Wave title
-  format](../../personal-standards/standards/plan-execution.md#wave-title-format),
+  format](../../personal-standards/standards/plan-waves.md#wave-title-format),
   `Wave {n} of {t} [{tier}] {group-id}` (`Wave 2-fix2 of 4 [exec] repo-B m2
   s4`). `{n}` is the unit's label, `{t}` the total wave count (the `N` in
   Status), `{group-id}` the working-directory-scoped id. It is the

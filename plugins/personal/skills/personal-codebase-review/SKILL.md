@@ -209,11 +209,11 @@ plan-sized, one `[deep]` planning session first, as codebase-review.md
 "Planning the remediation" says: its prompt names the register, the
 tracking issue and the finding IDs, and asks for that planning session,
 which queues the per-group prompts below. Otherwise one card or session per group of
-findings that land together, handed over as plan-execution.md "Handing work to another
+findings that land together, handed over as session-handover.md "Handing work to another
 session" says, each prompt behind its header (the repo the findings land
 in, the model for the fix's tier). Without a planning session,
 a group waits only where the source requires an order, numbered with
-`after` (plan-execution.md "Handing work to another session", "Order"); the rest are unnumbered and can start at
+`after` (session-handover.md "Handing work to another session", "Order"); the rest are unnumbered and can start at
 once. Each prompt names
 its finding IDs and the tracking issue, and says: cite both in the PR
 description (`Fixes r7.f1`, `Part of #<issue>`, no closing keyword); add a

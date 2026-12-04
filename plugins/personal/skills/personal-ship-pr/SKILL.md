@@ -59,7 +59,7 @@ ready for review: that's an exit.
 
 **The set digest.** When this session's prompt header carries a
 `Digest: <URL>` line, its row there is this session's to keep
-(plan-execution.md "Handing work to another session", "The set digest"):
+(session-handover.md "Handing work to another session", "The set digest"):
 `draft` and the PR's link when the draft opens, `ready` at step 5, and
 `merged` with this session's cost at "After the merge". Each is one
 `ArtifactData` `update` on `cars/c-<n>` (`n` from the header's `Queue:`
@@ -394,7 +394,7 @@ cancel the pending check-in (`delete_trigger`) when you do.
 ## After the merge
 
 When the PR merges, close the session out without waiting on the Owner
-(plan-execution.md "Session lifetime and context"), in this order:
+(session-handover.md "Session lifetime and context"), in this order:
 
 1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
    from the PR (`unsubscribe_pr_activity`). Set this session's digest row
@@ -403,7 +403,7 @@ When the PR merges, close the session out without waiting on the Owner
    block, start each dependent listed there for which this PR is the last
    of its prerequisites to merge (latest `merged_at`, a tie to the lowest
    queue number) and that hasn't started yet, with `create_session` and
-   the fields as written (plan-execution.md "Handing work to another
+   the fields as written (session-handover.md "Handing work to another
    session", "The baton pass"). Started means the set digest's row for it
    names a session, or `list_sessions` (`mine: true`) shows a session with
    its title whose first prompt (`list_events`, `kinds: ["user"]`, the
@@ -660,7 +660,7 @@ over.
 Waiting on CI or a review never ends the loop on the Owner. Every wake
 re-reads this session's whole context, so a session over about 150k
 tokens (`get_session` with no id shows `context_usage`) hands the loop to
-a small one before its first wait (plan-execution.md "Session lifetime and
+a small one before its first wait (session-handover.md "Session lifetime and
 context"): on a runner with `create_session`, start a session with
 `source_revision` and `outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
 `high`, `permission_mode` this session's (`get_session` with no id), title

@@ -330,10 +330,10 @@ Also settled: API list rates for every cost; automatic fix-ups unattended; a com
 
 A review of about 110 runs of the Agerpoint bok's copy of this kit (2026-10-28) found the process over-decomposing code (workers that see one step's excerpt, reviewers enforcing the 50-line rule mechanically, no view of the plan's shape before a line is written), the canary cancelling parallelism in every resumed session, Opus spent on reviews and fix-ups a cheaper model or a script could do, and plans tagged up to `[deep]` by default. What this kit took from it, with the Owner's decisions of the same day:
 
-- **Shape** (plan-execution.md "Shape"): the tagger writes the files a plan will create and modify; the Owner trims it at the kickoff; workers report `newFiles`; reviewers treat an unexplained new file as a finding.
+- **Shape** (plan-tagging.md "Shape"): the tagger writes the files a plan will create and modify; the Owner trims it at the kickoff; workers report `newFiles`; reviewers treat an unexplained new file as a finding.
 - **Workers see the whole feature:** the plan read-only, the Shape section and `git log --stat <plan start>..HEAD`; the scope rule prefers extending an earlier step's file over adding one.
 - **Reviewers ask code-shape questions** (`contract.md` item 10), and the 50-line rule is a smell test (code-style.md).
-- **A consolidation step** (plan-execution.md "Consolidation step"), appended at grouping by criteria, in its own `[deep]` wave.
+- **A consolidation step** (plan-waves.md "Consolidation step"), appended at grouping by criteria, in its own `[deep]` wave.
 - **Review routing by tier** (decision 7 amended) and check-only fix-ups on the `[fast]` row.
 - **The canary per plan on a workstation, per session on a runner** (decision 4 amended).
 - **No default-up bias** in tagging; a reason per `[deep]` tag; the tagger proposes splitting a build step whose only deep part is one design choice.

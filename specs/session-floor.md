@@ -10,11 +10,11 @@ The biggest cut touches no rule. Three connectors that coding sessions never cal
 
 ## Why it matters
 
-`session-queuing.md` finding 6 measured the floor at 100k to 136k tokens. Every card, child session and resume pays it, and plan-execution.md "Session lifetime and context" relies on a fresh session being cheap compared with a large one waking up. Its handover point is about 150k tokens. With a 120k floor, a session gets only about 30k tokens of real work before the rule tells it to save and hand over at the next long wait.
+`session-queuing.md` finding 6 measured the floor at 100k to 136k tokens. Every card, child session and resume pays it, and session-handover.md "Session lifetime and context" relies on a fresh session being cheap compared with a large one waking up. Its handover point is about 150k tokens. With a 120k floor, a session gets only about 30k tokens of real work before the rule tells it to save and hand over at the next long wait.
 
 ## Method
 
-The session that wrote this spec read its own transcript (`~/.claude/projects/<slug>/<session-id>.jsonl`, the source plan-execution.md "Token accounting" names) on 2026-12-03:
+The session that wrote this spec read its own transcript (`~/.claude/projects/<slug>/<session-id>.jsonl`, the source plan-tokens.md "Token accounting" names) on 2026-12-03:
 
 - **Real usage:** the first assistant line's `message.usage`.
 - **Parts:** the attachments logged before that line. These are the SessionStart hook output, the skills list, the deferred tool names, the MCP server instructions, CLAUDE.md and AGENTS.md, and the agent list.
@@ -111,7 +111,7 @@ Also kept: the approval gates (Pause after each step, Wait for approval, Wait fo
 
 | Bullet | Chars | Full rule already in | One line keeps |
 |---|---|---|---|
-| Queue sessions | 2,744 | plan-execution.md "Handing work to another session" | tier every handed-over unit first; the PR is the unit of handoff |
+| Queue sessions | 2,744 | session-handover.md "Handing work to another session" | tier every handed-over unit first; the PR is the unit of handoff |
 | Take a finished change from draft PR to merge-ready | 1,680 | `personal-ship-pr`, review.md "Agent reviews on a PR", "Fast lane" | open the draft unasked; never merge; the loop is pre-approved |
 | AI attribution (footer mechanics) | 1,239 | git.md "AI Agent Behavior" | the `Assisted-by: Claude Code` trailer, no agent `Co-authored-by`, the `---` footer on GitHub posts |
 | Hand over a review guide, not a diff | 1,074 | review.md, `personal-review-guide` | the PR description is a review guide |
@@ -151,7 +151,7 @@ Expected savings are per session, taken from the cache-write half.
 
 **Total under the Owner's control, PR #153 included (already merged): about 21k tokens, so the floor goes from about 120k to about 100k.**
 
-What that saves, at the plan-execution.md "Model price table" list rates (API-equivalent):
+What that saves, at the plan-models.md "Model price table" list rates (API-equivalent):
 
 | | Opus 5.5 | Sonnet 5.5 |
 |---|---|---|

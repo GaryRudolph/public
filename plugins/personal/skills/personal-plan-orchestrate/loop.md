@@ -7,9 +7,9 @@ parent needs and nothing more: how a new session takes the run over, each
 unit, what a stop does, saving before a question, the handoff and the token
 tally. Section names in quotes refer to this file unless they name another.
 
-Two reading rules keep it small. When a step needs a rule of
-`plan-execution.md`, find that section's heading with Grep and read it
-alone, never the whole file. Read the harness adapter's sections as the
+Two reading rules keep it small. When a step needs a rule of the
+plan standard, find that section's heading with Grep in the file
+`plan-execution.md`'s table names and read it alone. Read the harness adapter's sections as the
 steps name them (Claude Code: "The launch" at step 4, "The result" and
 "Tokens" when a unit completes, "Asking the Owner" at a stop); `kickoff.md`
 only when this file sends you there, `gates.md` at a stop or a checkpoint,
@@ -62,7 +62,7 @@ Then, in this order:
    (below). Compare this session's model (on a runner, `get_session` with
    no id; elsewhere, your system prompt) with the mode line's `parent`
    (`plan_state.py next`'s `action.parent`). On another model, dispatch
-   nothing and reply as plan-execution.md "Handing work to another
+   nothing and reply as session-handover.md "Handing work to another
    session" says for a wrong model with the right repo: switch in place
    with `/model <alias>` and `/effort high`, then go. A planning session
    on Opus that pasted the prompt for a Sonnet parent is the usual case.
@@ -303,7 +303,7 @@ that pays only its ~100k start:
    session (/model <parent alias>, /effort high) and answer there: cheaper
    after a long gap. Not both.`, with `sonnet` or `opus` from the mode
    line's `parent`, then the plan's Kickoff prompt on its own
-   (plan-execution.md "Printing a prompt in chat").
+   (session-handover.md "Printing a prompt in chat").
 3. End the turn. Don't start the fresh session yourself: it would pay its
    start now and again when the cache lapses before the answer.
 
@@ -425,7 +425,7 @@ branch; posting either anywhere else is an outward action.
 
 ## Token tally
 
-Every token figure is a token line (plan-execution.md "Token line
+Every token figure is a token line (plan-tokens.md "Token line
 format"; `token_tally.py` prints them ready to append),
 appended to `## Token log` below its counting header as soon as it exists:
 - **Workers and reviewers:** `wave-<label> <group-id>` and

@@ -108,7 +108,7 @@ let db = null;
 
 const STATE_LABEL = { pending: "not started", working: "in progress", draft: "draft", ready: "merge-ready", merged: "merged", held: "held" };
 
-// A queue set's digest: one row per session in the set (plan-execution.md "Handing work to another session").
+// A queue set's digest: one row per session in the set (session-handover.md "Handing work to another session").
 function isQueue() { return data.meta.shape === "queue"; }
 
 function el(tag, cls, text) {

@@ -71,17 +71,20 @@ Rules that look droppable and aren't, kept through every move: "make it so" coun
 
 ## Cross-referencing
 
-**Split `plan-execution.md` by reader.** The file stays as a short index with the rules every reader needs (the tiers in a line each, the review gate, STOP gate semantics, delegating), and stub headings for the three section names that live plans and prompts already carry ("Handing work to another session", "Token accounting", "Final completion"), each pointing at its new file.
+**Split `plan-execution.md` by reader.** Done in the second PR of the stack:
 
-| New file | Takes | ≈ KB | Read by |
+| New file | Takes | KB | Read by |
 | --- | --- | --- | --- |
-| `plan-tagging.md` | Tiers, checklists, Tag placement, Shape, Driver fit, Execution recommendation | 16 | tag-tiers, core.md, both drivers' fit check |
-| `plan-models.md` | Model picker, price table (the one time-sensitive file, with an as-of date) | 13 | tagger, drivers, `token_tally.py` |
-| `plan-cost.md` | Token accounting, Token line format, Expected cost, Cost table | 24 | drivers at kickoff and completion |
-| `plan-waves.md` | No-thrash, Consolidation, wave annotation and title, Review beat rules, Review log, progress tracking, Final completion | 22 | both drivers |
-| `plan-markers.md` | STOP marker, Review beat and Kickoff templates (passive) | 19 | model-tiers |
-| `session-handover.md` | Handing work to another session, Printing a prompt in chat, Session lifetime and context | 12 | core.md, ship-pr, merge-train, codebase-review, orchestrate, `card_guard.py` |
-| `session-queue.md` | Order, the set digest, the baton pass | 7 | merge-train, ship-pr, codebase-review, tag-tiers |
+| `plan-tagging.md` | Tiers, checklists, Tag placement, Shape, Driver fit, Execution recommendation | 20 | tag-tiers, core.md, both drivers' fit check |
+| `plan-models.md` | Model picker, price table (the one time-sensitive file, dated) | 18 | tagger, drivers, `token_tally.py` |
+| `plan-waves.md` | No-thrash, Consolidation, wave annotation and title, Review beat, Review log | 20 | both drivers |
+| `plan-markers.md` | STOP marker and Kickoff templates | 24 | model-tiers, `orchestrate_check.py` |
+| `plan-progress.md` | Who updates progress, marking steps done, Status line, Final completion | 11 | both drivers, orchestrate completion |
+| `plan-tokens.md` | Token accounting, Token line format, Token log, counting header | 17 | drivers, `token_tally.py` docs |
+| `plan-cost.md` | Expected cost, Cost table | 17 | drivers at kickoff and completion |
+| `session-handover.md` | Handing work to another session (with Order, the set digest, the baton pass), Printing a prompt in chat, Session lifetime and context | 23 | core.md, ship-pr, merge-train, codebase-review, orchestrate, `card_guard.py` |
+
+The index keeps the Model-tier stop points intro, the review gate, STOP gate semantics and delegating (19 KB), and a "Where each section went" table, so a citation of the old file and section still resolves in one hop. The split moves text verbatim; trimming what's cold inside the new files (history, benchmarks, orchestrate-only rules that belong in the kit) is later work.
 
 Code that reads the file or a heading moves with it: `token_tally.py` (`DEFAULT_TABLE`, the `### Model price table` heading, the first `| Claude Code |` row), `tests/orchestrate_check.py`, `tests/test-orchestrate.sh`, and `test_card_guard.py`'s "Handing work to another session" substring. lychee checks anchors in CI; quoted section names need a grep pass.
 

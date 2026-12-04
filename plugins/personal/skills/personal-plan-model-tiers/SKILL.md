@@ -23,10 +23,11 @@ tag placement, the no-thrash rule, the model picker (Grok Build Desktop + Claude
 thinking levels), the STOP marker template, token lines, expected cost, and
 the Cost table lives in:
 
-> `../personal-standards/standards/plan-execution.md` §"Model-tier stop
-> points"
+> `../personal-standards/standards/plan-execution.md` (gates) and the
+> files it indexes: `plan-waves.md`, `plan-markers.md` (templates),
+> `plan-models.md`, `plan-cost.md`, `plan-tokens.md`, `plan-progress.md`
 
-Read that section first when in doubt. This file does not duplicate it.
+Read only the section a step needs. This file does not duplicate them.
 
 ## Procedure
 
@@ -44,7 +45,7 @@ its **fully-qualified absolute path** — every STOP handoff prompt must
 reference it by absolute path, never a bare filename or repo-relative path.
 The one exception is a plan tracked in `specs/handoffs/` on a runner: use
 its repo-relative path, since the branch (the prompt's `On branch` line) is
-reopened on another machine (plan-execution.md, template fill-in rules).
+reopened on another machine (plan-markers.md, template fill-in rules).
 
 If the plan file already has a Kickoff block with a `Status:` line and
 ` (done)` markers on some headings, this is a re-entry into a partially-
@@ -117,7 +118,7 @@ When the plan is one milestone of several, say so in chat at grouping;
 final completion lists the post-merge review under Follow-ups.
 
 **Compute a review point for every wave.** After grouping, each wave N
-(1-based, through the total wave count) gets a [review beat](../personal-standards/standards/plan-execution.md)
+(1-based, through the total wave count) gets a [review beat](../personal-standards/standards/plan-waves.md#review-beat)
 when that wave finishes and before wave N+1 starts (including after the
 final wave, before plan completion). Record the `(wave-N, <group-id>)`
 pair for each wave — `<group-id>` is the same identifier used in the
@@ -441,7 +442,7 @@ file.
 ## Token tally on report-back
 
 This chat ends its report-back with one token line per model it ran, in
-the canonical format of `../personal-standards/standards/plan-execution.md`
+the canonical format of `../personal-standards/standards/plan-tokens.md`
 §"Token line format":
 
 - **Kickoff** (both branches of step 7): `kickoff <plan-name>`, for the

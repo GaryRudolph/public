@@ -18,7 +18,7 @@ slug. An ID is one token: a prefix with whitespace ("#### Phase 1: ...") can
 never lead a commit subject, so it is gate 0.
 
 Three plan facts ride along for the launch: `shape`, the body of the plan's
-"## Shape" section without its heading (plan-execution.md "Shape"); `plan_start`, the <from> of
+"## Shape" section without its heading (plan-tagging.md "Shape"); `plan_start`, the <from> of
 the first Review log line, the commit the plan's work began at; and
 `canary_passed`, true once any Review log line is a PASS, after which a
 workstation session launches whole waves (the canary fires per plan there,
@@ -32,7 +32,7 @@ become checkpoints (logged, not asked), and the rest stop. The cost guard
 
 Fix-ups come from the Review log. The k-th CONCERNS line in a row for a group
 of wave N makes the next unit its fix-up, labeled N-fix for k = 1 and N-fix<k>
-after (plan-execution.md "Fix-up waves"). A check_wave.py failure is logged as
+after (plan-waves.md "Fix-up waves"). A check_wave.py failure is logged as
 a CONCERNS line whose note starts "check_wave.py:", so it starts or extends
 the same streak, and it is gate 1. A worker's disclosed breach is logged as a
 CONCERNS line whose note starts "worker disclosed:", and its fix-up is gate 1
@@ -76,7 +76,7 @@ import sys
 from pathlib import Path
 
 ORDER = {"fast": 0, "exec": 1, "deep": 2, "xdeep": 3}
-# A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-execution.md "Fix-up waves"); never N-fix1 or N-fix02.
+# A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-waves.md "Fix-up waves"); never N-fix1 or N-fix02.
 FIX = r"-fix(?:[2-9]|[1-9]\d+)?"
 WAVE_RE = re.compile(r"^--- WAVE (\d+)(" + FIX + r")? \[(xdeep|deep|exec|fast)\] ---\s*$")
 HEADING_RE = re.compile(r"^(#+)\s+(?:[\u2b1c\u2705]\ufe0f?\s*)?(.*?)\s*$")  # a leading \u2b1c/\u2705 is the status emoji, not part of the ID or title

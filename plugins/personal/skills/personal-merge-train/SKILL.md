@@ -54,7 +54,7 @@ and fix them") is the Owner's approval, recorded in the digest's `meta/facts` ro
   apply inside the train. It stops only at "Exits".
 
 Starting car sessions is asked separately, in the up-front round
-(section 2), as plan-execution.md "Handing work to another session" asks
+(section 2), as session-handover.md "Handing work to another session" asks
 any set: `Start the cars as sessions (Recommended)` or `Run them here`.
 That yes is the standing yes the cars' baton runs on.
 
@@ -225,7 +225,7 @@ same way, without stopping the other cars.
   write the name into each car's `stack` row so the digest groups them.
   A train can hold several stacks. A car that needs cars in two different
   stacks waits until one stack has merged and the other's branch already
-  holds it (the ancestry check in plan-execution.md "Order": the merged
+  holds it (the ancestry check in session-handover.md "Order": the merged
   car's `head.sha` or `merge_commit_sha` is an ancestor of the remaining
   stack's top branch); until then the remaining stack's restack brings it
   in, or the car waits for that stack to merge too. Of git.md's four
@@ -276,7 +276,7 @@ here`): this session runs the cars, as below the baton path.
    the header with its queue line (`Queue: <train set> <n>[ after <m>]`,
    the set named `train-<topic>`) and `Digest:`, the car brief, the PR
    body's train line, and a `Then start:` block holding every car that
-   waits on it (plan-execution.md "Handing work to another session", "The
+   waits on it (session-handover.md "Handing work to another session", "The
    baton pass"). A stacked car's prompt says `{base}` for its base branch
    and `source_revision`, which the car that starts it fills in with its
    own branch (reference.md "Car prompt"), and its preflight checks the
@@ -376,7 +376,7 @@ row, lets go of every car's PR (cancel its check-ins and watches,
 `unsubscribe_pr_activity`, so their events stop waking this session), and
 ends with its question and one resume line, `Read the digest <URL> and
 continue the train <topic> (personal-merge-train): subscribe to each open
-car's PR first.`, as plan-execution.md "Session lifetime and context"
+car's PR first.`, as session-handover.md "Session lifetime and context"
 says. A fresh session from that line subscribes, reads the rows first
 (section 1) and goes on: a merge it finds is section 6 for the car
 stacked on it.
