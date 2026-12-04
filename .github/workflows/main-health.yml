@@ -4,16 +4,19 @@
 # One open issue per workflow, labelled ci-failure. A failure while one is
 # open adds a comment instead, so a red streak is one issue. Slack's GitHub
 # app follows the label, so a channel hears the open and the close but not
-# each comment:
+# each comment. The base subscription also turns on pulls, commits, releases
+# and deployments, which the label doesn't filter, so turn those off:
 #
 #   /github subscribe GaryRudolph/public issues +label:"ci-failure"
+#   /github unsubscribe GaryRudolph/public pulls commits releases deployments
 #
 # workflow_run rather than a job in each workflow: it fires once per completed
 # run, so CI's two matrix legs make one issue, and CI and Docs share this file.
 #
 # It acts on main's state, not the event: the newest push run on main that
-# passed or failed. A cancelled run (CI cancels a superseded push) or an older
-# run finishing late can't close an issue a newer failure opened, and a run
+# wasn't cancelled or skipped. A cancelled run (CI cancels a superseded push)
+# or an older run finishing late can't close an issue a newer failure opened,
+# a run still going (a re-run included) decides when it completes, and a run
 # that GitHub drops from the concurrency queue is covered by the next one.
 name: Main health
 
@@ -26,9 +29,10 @@ on:
 permissions: {}
 
 # One run per workflow at a time, so two quick failures can't both find no
-# open issue and both file one.
+# open issue and both file one. The event is in the key so a skipped run (a
+# fork PR from a branch named main) can't displace a pending push run.
 concurrency:
-  group: main-health-${{ github.event.workflow_run.workflow_id }}
+  group: main-health-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.event }}
   cancel-in-progress: false
 
 jobs:
@@ -52,24 +56,37 @@ jobs:
           label=ci-failure
           title="main: $WORKFLOW is failing"
 
-          # Newest push run on main that passed or failed. Cancelled, skipped
-          # and in-progress runs say nothing about main's health.
+          # Newest push run on main that wasn't cancelled or skipped: those say
+          # nothing about main's health. One still running (a re-run of a
+          # failure, say) decides when it completes, not an older run now.
           latest=$(gh run list --workflow "$WORKFLOW_ID" --branch main --event push \
-            --limit 20 --json status,conclusion,headSha,url \
-            --jq '[.[] | select(.status == "completed" and (.conclusion
-              | IN("success", "failure", "timed_out", "startup_failure")))][0] // empty')
+            --limit 100 --json status,conclusion,headSha,url \
+            --jq '[.[] | select(.conclusion | IN("cancelled", "skipped") | not)][0] // empty')
           if [ -z "$latest" ]; then
-            echo "No passed or failed push run of $WORKFLOW on main in the last 20."
+            echo "No push run of $WORKFLOW on main in the last 100 that ran."
             exit 0
           fi
+          status=$(jq -r .status <<<"$latest")
           conclusion=$(jq -r .conclusion <<<"$latest")
           sha=$(jq -r '.headSha[:7]' <<<"$latest")
           url=$(jq -r .url <<<"$latest")
+          if [ "$status" != completed ]; then
+            echo "$WORKFLOW's newest run on main ($sha) is $status; it decides when it completes."
+            exit 0
+          fi
+          case "$conclusion" in
+            success | failure | timed_out | startup_failure) ;;
+            *)
+              echo "$WORKFLOW's newest run on main ($sha) ended $conclusion; leaving the issue as is."
+              exit 0
+              ;;
+          esac
 
-          # gh issue list, not --search: the search index can lag a fresh issue.
-          issue=$(gh issue list --label "$label" --state open --limit 100 \
-            --json number,title |
-            jq -r --arg t "$title" 'map(select(.title == $t))[0].number // empty')
+          # The REST issues list, not gh issue list: with --label, gh goes
+          # through the search API, whose index can lag a fresh issue.
+          issue=$(gh api "repos/$GH_REPO/issues?labels=$label&state=open&per_page=100" |
+            jq -r --arg t "$title" \
+              'map(select(.pull_request == null and .title == $t))[0].number // empty')
 
           if [ "$conclusion" = success ]; then
             if [ -n "$issue" ]; then
@@ -92,9 +109,12 @@ jobs:
           fi
 
           # Another event can land on the same failed run (a cancelled run
-          # completing after it, say); comment on each failed run once.
-          if gh issue view "$issue" --json body,comments \
-            --jq '[.body, .comments[].body] | join("\n")' | grep -qF "$url"; then
+          # completing after it, say); comment on each failed run once. Read
+          # the text first: grep -q quitting early would SIGPIPE gh under
+          # pipefail and post the comment again.
+          text=$(gh issue view "$issue" --json body,comments \
+            --jq '[.body, .comments[].body] | join("\n")')
+          if grep -qF "$url" <<<"$text"; then
             echo "Issue #$issue already has $url."
           else
             gh issue comment "$issue" --body "Still failing ($conclusion) at $sha: $url"
