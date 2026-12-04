@@ -60,6 +60,15 @@ step 2 in the same turn. It also sets the PR tier, which decides step 2. If
 the repo can't take a draft (the API refuses one), ask before opening it
 ready for review: that's an exit.
 
+**The set digest.** When this session's prompt header carries a
+`Digest: <URL>` line, its row there is this session's to keep
+(plan-execution.md "Handing work to another session", "The set digest"):
+`draft` and the PR's link when the draft opens, `ready` at step 5, and
+`merged` with this session's cost at "After the merge". Each is one
+`ArtifactData` `update` on `cars/c-<n>` (`n` from the header's `Queue:`
+line) plus `meta/run.updated`; a write that fails is retried once, then
+named in the report, and never holds the loop.
+
 ## 2. Draft round: `/code-review` and CI
 
 The point: a fresh-context review catches what Copilot would, before a push
@@ -202,10 +211,13 @@ work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
 
+Set this session's digest row `ready` ("The set digest", step 1).
+
 If this session's prompt carries a `Then start:` block, a dependent whose
 only prerequisite is this PR and that will stack on it can start now, out
 of draft and stackable as it is (git.md "Stacked PRs"), with
-`create_session` and the fields as written. The rest wait for the merge.
+`create_session` and the fields as written, unless it has started already
+(the check in "After the merge" step 2). The rest wait for the merge.
 
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
@@ -367,17 +379,24 @@ When the PR merges, close the session out without waiting on the Owner
 (plan-execution.md "Session lifetime and context"), in this order:
 
 1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
-   from the PR (`unsubscribe_pr_activity`).
+   from the PR (`unsubscribe_pr_activity`). Set this session's digest row
+   `merged` with its cost ("The set digest", step 1).
 2. **Pass the baton.** If this session's prompt carries a `Then start:`
    block, start each dependent listed there for which this PR is the last
    of its prerequisites to merge (latest `merged_at`, a tie to the lowest
-   queue number) and that `list_sessions` (`mine: true`) doesn't show
-   yet, with `create_session` and the fields as written (plan-execution.md
-   "Handing work to another session", "The baton pass"). A dependent with
+   queue number) and that hasn't started yet, with `create_session` and
+   the fields as written (plan-execution.md "Handing work to another
+   session", "The baton pass"). Started means the set digest's row for it
+   names a session, or `list_sessions` (`mine: true`) shows a session with
+   its title whose first prompt (`list_events`, `kinds: ["user"]`, the
+   oldest page) carries its own `Queue: <set> <n>` line; a same-titled
+   session without that line is another set's and doesn't count. Right
+   after the call, write the dependent's digest row (`session`,
+   `working`). A dependent with
    other prerequisites still open is theirs to start. A dependent that
    stacks on this PR alone may already have started at step 5. If
-   `create_session` fails or times out, check `list_sessions` for the
-   title before anything else, since a timeout may still have started it;
+   `create_session` fails or times out, check for it the same way (title
+   and queue line) before anything else, since a timeout may still have started it;
    only when no such session exists, try once more, check again the same
    way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
    model and effort, its prompt) and name it in the final report. The card
@@ -612,7 +631,7 @@ context"): on a runner with `create_session`, start a session with
 `[exec] Ship <owner>/<repo>#<n>`,
 and a prompt with the header and preflight that says to run
 `personal-ship-pr` on that PR from the step this one reached, carrying any
-`Then start:` block over verbatim, and first subscribing to the PR (a PR's
+`Then start:` block and the header's `Queue:` and `Digest:` lines over verbatim, and first subscribing to the PR (a PR's
 events go to one session at a time: if another session still holds it,
 wait a minute and subscribe again). Only once that call succeeds, let go
 of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,

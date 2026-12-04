@@ -44,7 +44,8 @@ When `plan_state.py` has no `next` and the last review passed:
    then run `personal-ship-pr` on it from step 2: `/code-review` at the
    PR's tier, CI, removing the plan and the handoff (or promoting what's
    durable to `specs/`) before marking it ready, Copilot's rounds, and
-   merge-ready for the Owner. Carry any `Then start:` block over verbatim.
+   merge-ready for the Owner. Carry any `Then start:` block, and the
+   header's `Queue:` and `Digest:` lines, over verbatim.
    Once the call succeeds, let go of the PR here (cancel any check-in,
    `unsubscribe_pr_activity`), report the new session's id, retitle 📌
    with it as the open child, and end. If the call fails, or the harness
