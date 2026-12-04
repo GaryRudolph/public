@@ -62,7 +62,7 @@ that carries a review concern keeps the wave's tier and an Opus review:
 - a failed check is fixed at its cause: a missing step commit is made (an
   empty one when the step changes no file), a by-product path is deleted or
   a path the group made is committed, and a rejected message (first line,
-  `Co-authored-by`, missing trailer) is reworded on just the commits the
+  missing blank line) is reworded on just the commits the
   check names by SHA: `git commit --amend` when HEAD is one of them,
   otherwise a non-interactive `git rebase` onto `<from>` (`GIT_SEQUENCE_EDITOR`
   and `GIT_EDITOR` set to commands) that keeps every other commit's message

@@ -2,16 +2,9 @@
 name: personal-plan-orchestrate
 description: >-
   Actively orchestrate a tiered plan: the `[deep]` Opus parent dispatches
-  each wave to subagents on the tier's model and keeps control, pausing
-  only where the plan's recorded mode stops (gated: every STOP gate;
-  unattended: only questions, failures, premium work and the cost guard).
-  Same `[xdeep]` / `[deep]` / `[exec]` / `[fast]` tagging and no-thrash
-  rule as `personal-plan-model-tiers`. Runs on a task branch and commits
-  and pushes the plan and a handoff after every wave. On Claude Code it
-  calls the Workflow tool to launch the plugin's plan-segment workflow,
-  with hooks that check each launch, keep reviewers read-only and keep
-  workers from outward commands; on
-  Cursor it dispatches `Task` subagents; elsewhere it points to the
+  each wave to subagents on the tier's model and pauses only where the
+  plan's recorded mode stops (gated or unattended). On Claude Code it uses
+  the Workflow tool, on Cursor `Task` subagents; elsewhere it points to the
   passive driver. Use when the user asks to "orchestrate this plan",
   "delegate exec groups", "run the plan unattended", "run plan in parallel
   where possible across repos / worktrees", or wants the cascade run
@@ -91,9 +84,7 @@ reviewer.
 Want a cheaper supervisor on a mechanical plan? Use
 `personal-plan-model-tiers` and drive the swaps yourself.
 
-Its own commits (the plan, the handoff) end with the trailer
-`Assisted-by: Claude Code` (or the harness's equivalent) and never carry a
-`Co-authored-by` line. It quotes every hook deny reason verbatim.
+It quotes every hook deny reason verbatim.
 
 ## Detection: which harness, which path
 
@@ -147,7 +138,7 @@ The scripts are harness-neutral Python 3:
   command and the launch arguments built from facts, and the question's
   options at a stop.
 - `check_wave.py snapshot <dir>...` before a launch and `check_wave.py check`
-  after it: commit shape, trailers, step coverage, scope.
+  after it: commit shape, step coverage, scope.
 - `token_tally.py` (Claude Code): token lines from the session's transcripts.
 - `wave_end.py`: after a unit returns, runs the check and the tally and does
   the bookkeeping in one call ("When a unit completes").
@@ -322,8 +313,7 @@ unit is a fix-up, a check fails, or a worker discloses a breach.
    pushed (in a plain folder, refreshed in `.scratch/`). On Claude Code the
    hook denies a launch otherwise.
 2. **Run `python3 $K/plan_state.py next <plan> [--workdir <dir>]...`**, with
-   `--canary-done` after this session's first launch and a `--trailer` per
-   trailer. Its `state` is `plan_state.py <plan>`'s output; `action.do` says
+   `--canary-done` after this session's first launch. Its `state` is `plan_state.py <plan>`'s output; `action.do` says
    where this goes. After `wave_end.py` its `next` is this same result.
    - `fix_plan`: `errors` is gate 0: save and ask.
    - `complete`: `next` is null: final completion.

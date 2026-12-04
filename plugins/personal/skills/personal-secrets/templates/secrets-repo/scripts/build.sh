@@ -48,7 +48,7 @@ done <<< "$entries"
 
 # Drop published files that access.map no longer lists.
 find dist -type f -name '*.sops' 2>/dev/null | sort | while read -r f; do
-    if ! printf '%s\n' "$mapped" | grep -qxF "$f"; then
+    if ! has_line "$mapped" "$f"; then
         rm -f "$f"
         printf 'removed %s (no longer in %s)\n' "$f" "$ACCESS_MAP"
     fi

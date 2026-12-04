@@ -20,7 +20,7 @@ os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", WAVE_EN
 PY = [sys.executable, "-I"]
 GATED_NONE = "  mode: gated | proposed gated (harness=claude-code runner=none) | guard 2x | confirmed 2026-10-06 session s1: gated"
 GATED_CLOUD = GATED_NONE.replace("runner=none", "runner=cloud")
-TRAILER = "Assisted-by: Claude Code"
+TRAILER = "Reviewed-by: Someone"  # a trailer the parent may ask for; the script adds none by itself
 SHAPE = "## Shape\n\nCreates:\n- `src/a.py` — no module owns it\nModifies:\n- `src/b.py`\n\n"
 
 
@@ -73,7 +73,7 @@ def world(name, mode=GATED_NONE, waves=2, shape=False, remote=True, tokens="", o
     snap = subprocess.run(PY + [str(scripts / "check_wave.py"), "snapshot", str(work), *map(str, extra.values())], capture_output=True, text=True)
     (root / "snap.json").write_text(snap.stdout)
     base = sh(work, "rev-parse", "--short", "HEAD")
-    group = {"id": "work m1 s1-s2", "workdir": str(work), "steps": ["m1.s1", "m1.s2"], "from": base, "trailers": [TRAILER]}
+    group = {"id": "work m1 s1-s2", "workdir": str(work), "steps": ["m1.s1", "m1.s2"], "from": base, }
     return SimpleNamespace(root=root, work=work, plan=plan, handoff=hd / "handoff-demo-owl.md", origin=origin, snap=root / "snap.json",
                            base=base, group=group, extra=extra)
 
@@ -85,7 +85,7 @@ def commit(d, path, msg):
 
 
 def step(d, sid, title, path):
-    commit(d, path, f"{sid} {title}\n\nBody.\n\n{TRAILER}")
+    commit(d, path, f"{sid} {title}\n\nBody.")
 
 
 def wave_end(w, reviews, groups=None, extra=()):
@@ -124,10 +124,10 @@ cases.append(("the Status line counts waves and names the next unit",
 cases.append(("the handoff gets the mechanical block and keeps its prose", "<!-- wave_end:begin" in handoff and "Progress: 1/2 waves done, 2/3 steps." in handoff
               and "Next: m1 s3 [exec]." in handoff and f"{w.base}..{to}: PASS" in handoff and "Branch: work (plan) feature/x." in handoff
               and "## Decisions so far" in handoff and handoff.startswith("# Handoff: demo-owl\n")))
-cases.append(("one commit holds the plan and the handoff only, with no step ID and the trailer",
+cases.append(("one commit holds the plan and the handoff only, with no step ID and no trailer of its own",
               files == sorted(["specs/handoffs/plan-demo-owl.md", "specs/handoffs/handoff-demo-owl.md"])
               and sh(w.work, "log", "-1", "--format=%s") == "plan: wave 1 reviewed (PASS)"
-              and sh(w.work, "log", "-1", "--format=%B").rstrip().endswith(TRAILER)))
+              and "-by:" not in sh(w.work, "log", "-1", "--format=%B")))
 cases.append(("it is pushed, and the gate hook finds the handoff fresh",
               out["pushed"][str(w.work)]["ok"] and sh(w.origin, "rev-parse", "feature/x") == sh(w.work, "rev-parse", "HEAD")
               and handoff_problem(str(w.plan)) is None))
@@ -174,6 +174,10 @@ cases.append(("a PASS ends the streak: the next unit is wave 2, and the fix-up m
               out["next"]["action"]["unit"]["label"] == "2" and out["groups"][0]["marked"] == [] and plan.count("(done)") == 2
               and "Status: 1/2 groups done | last review: wave-1-fix PASS" in plan))
 
+w = good("trailer")
+code, out = wave_end(w, [PASS], extra=["--trailer", TRAILER])
+cases.append(("--trailer ends the bookkeeping commit's message", sh(w.work, "log", "-1", "--format=%B").rstrip().endswith(TRAILER)))
+
 # 4. A worker's disclosed breach prefixes the note and is returned as attention.
 w = good("disclosed")
 code, out = wave_end(w, [{**PASS, "disclosed": "ran git push, blocked", "note": "fine"}], extra=["--passed", "gate 4"])
@@ -186,7 +190,7 @@ cases.append(("a disclosed breach is a CONCERNS line that starts worker disclose
 w = world("multi", others=["other"])
 step(w.work, "m1.s1", "One", "one.txt")
 a = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
-b = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD"), "trailers": [TRAILER]}
+b = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD"), }
 code, out = wave_end(w, [{**PASS, "id": "work m1 s1"}], groups=[a, b])
 plan = w.plan.read_text()
 cases.append(("an unreviewed group stays open with no line", code == 0 and out["unreviewed"] == ["other m1 s2"] and "✅ s1" in plan and "⬜ s2" in plan
@@ -198,7 +202,7 @@ w = world("multi2", others=["other"])
 step(w.work, "m1.s1", "One", "one.txt")
 step(w.extra["other"], "m1.s2", "Two", "two.txt")
 a2 = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
-b2 = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD~1"), "trailers": [TRAILER]}
+b2 = {"id": "other m1 s2", "workdir": str(w.extra["other"]), "steps": ["m1.s2"], "from": sh(w.extra["other"], "rev-parse", "--short", "HEAD~1"), }
 code, out = wave_end(w, [{**PASS, "id": "work m1 s1"}], groups=[a2, b2])
 cases.append(("an unreviewed group's moved HEAD is marked UNREVIEWED on Status", f"| UNREVIEWED {sh(w.extra['other'], 'rev-parse', '--short', 'HEAD')}\n" in w.plan.read_text()))
 
@@ -297,7 +301,7 @@ sh(other, "switch", "-q", "-c", "feature/other", "--no-track")
 step(w.work, "m1.s1", "One", "one.txt")
 step(other, "m1.s2", "Two", "two.txt")
 a3 = {**w.group, "id": "a m1 s1", "steps": ["m1.s1"]}
-b3 = {"id": "b m1 s2", "workdir": str(other), "steps": ["m1.s2"], "from": sh(other, "rev-parse", "--short", "HEAD~1"), "trailers": [TRAILER]}
+b3 = {"id": "b m1 s2", "workdir": str(other), "steps": ["m1.s2"], "from": sh(other, "rev-parse", "--short", "HEAD~1"), }
 code, out = wave_end(w, [{**PASS, "id": "a m1 s1"}, {**PASS, "id": "b m1 s2"}], groups=[a3, b3], extra=["--no-push"])
 cases.append(("same-named directories both appear in the handoff's Branch line", code == 0 and "feature/x" in w.handoff.read_text() and f"{other} feature/other" in w.handoff.read_text()))
 
@@ -305,9 +309,9 @@ cases.append(("same-named directories both appear in the handoff's Branch line",
 w = world("canary", others=["second"])
 step(w.work, "m1.s1", "One", "one.txt")
 ga = {**w.group, "id": "work m1 s1", "steps": ["m1.s1"]}
-gb = {"id": "second m1 s2", "workdir": str(w.extra["second"]), "steps": ["m1.s2"], "from": sh(w.extra["second"], "rev-parse", "--short", "HEAD"), "trailers": [TRAILER]}
+gb = {"id": "second m1 s2", "workdir": str(w.extra["second"]), "steps": ["m1.s2"], "from": sh(w.extra["second"], "rev-parse", "--short", "HEAD"), }
 rec = w.root / "run.json"
-rec.write_text(json.dumps({"args": {"trailers": [TRAILER], "groups": [ga, gb]}, "result": {"groups": [ga]}}))
+rec.write_text(json.dumps({"args": {"groups": [ga, gb]}, "result": {"groups": [ga]}}))
 argv = PY + [str(scripts / "wave_end.py"), "--plan", str(w.plan), "--snapshot", str(w.snap), "--date", "2026-12-03", "--run", str(rec),
              "--review", json.dumps({**PASS, "id": "work m1 s1"})]
 r = subprocess.run(argv, capture_output=True, text=True)

@@ -26,7 +26,8 @@ Inputs the parent supplies (judgment):
 Mechanical inputs: --run / --group (as check_wave.py takes them), --snapshot,
 --baseline, --session-dir with --parent-window and --parent-row and --table (as
 token_tally.py takes them; each --run record's name is its run id), --trailer
-(default: the record's, else Assisted-by: Claude Code), --lease (push with
+(a trailer line for the bookkeeping commit; default none, since attribution is
+the harness's and a script's commit gets none from it), --lease (push with
 --force-with-lease --force-if-includes after a reword fix-up), --date, --no-push.
 
 It refuses, writing and committing nothing, and exits 2, when: the plan has
@@ -268,10 +269,9 @@ def work(a):
     label, tier = before["next"]["label"], before["next"]["tier"]
     parsed = ps.parse(text)
     steps_by_id = {s["id"]: s for s in parsed[4]}
-    groups, run_trailers, launched = [], [], []
+    groups, launched = [], []
     for path in a.run:
         rec = load_json(Path(path).read_text(), path)
-        run_trailers = run_trailers or rec.get("args", {}).get("trailers", [])
         launched += [g["workdir"] for g in rec.get("args", {}).get("groups", []) if g.get("workdir")]  # a canary's result holds only its first group
         groups += rec.get("result", {}).get("groups", [])
     groups += [load_json(g, "--group") for g in a.group]
@@ -412,9 +412,8 @@ def work(a):
     if not top:
         att.append("the plan is in no git repo: written, not committed or pushed (decision 11)")
     else:
-        trailers = a.trailer or run_trailers or ["Assisted-by: Claude Code"]
         paths = [str(plan), str(hpath)]
-        msg = f"plan: wave {label} reviewed ({verdict})\n\n" + "\n".join(new_lines.values()) + "\n\n" + "\n".join(trailers) + "\n"
+        msg = f"plan: wave {label} reviewed ({verdict})\n\n" + "\n".join(new_lines.values()) + ("\n\n" + "\n".join(a.trailer) if a.trailer else "") + "\n"
         add = run(["git", "-C", top, "add", "--"] + paths)
         com = run(["git", "-C", top, "commit", "-q", "-F", "-", "--"] + paths, input=msg) if add.returncode == 0 else add
         if com.returncode:
@@ -430,7 +429,7 @@ def work(a):
                         att.append(f"push failed in {t}: {out['pushed'][t]['error']}; retry: {out['pushed'][t]['retry']}")
     try:
         every = list(dict.fromkeys(workdirs + [str(Path(d).resolve()) for d in launched]))
-        out["next"] = ps.next_action(plan, every, canary_done=True, trailers=a.trailer or run_trailers or None)
+        out["next"] = ps.next_action(plan, every, canary_done=True)
         if misrouted:  # SKILL.md makes MISROUTED gate 1; it isn't in the plan, so plan_state can't say so
             act = out["next"]["action"]
             act["reason"] = "MISROUTED (gate 1): " + "; ".join(misrouted) + ". " + act["reason"]

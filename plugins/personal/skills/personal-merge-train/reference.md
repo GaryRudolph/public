@@ -70,8 +70,7 @@ Tests: add one that fails without each fix. Don't raise a timeout, update a gold
 a timeout under load is environmental, so rerun it.
 Gate: run `<local gate>` and fix what your change broke. If it fails for a reason your change didn't cause, report it.
 
-When done: commit with an imperative subject (<= 72 chars), a body saying why, and these trailers:
-<the session's attribution trailers>
+When done: commit with an imperative subject (<= 72 chars) and a body saying why.
 Then reply with: the commit SHAs, a three-line summary, the files changed, the gate result, and anything you
 were unsure of. If an item can't be done as decided, don't improvise: say what blocks it.
 ```

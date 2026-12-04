@@ -427,7 +427,7 @@ def concerns_twice_unattended_is_fix_up_2():
 
 @test
 def a_check_failure_after_a_concerns_extends_the_streak():
-    log = C1 + "review wave-2-fix (repo-b m1 s4) 846932b..9abcdef: CONCERNS - check_wave.py: repo-b: 9abcdef has a Co-authored-by line - 2026-10-06\n"
+    log = C1 + "review wave-2-fix (repo-b m1 s4) 846932b..9abcdef: CONCERNS - check_wave.py: repo-b: 9abcdef: no blank line after the subject - 2026-10-06\n"
     s = state(plan(marked(5), log=log, mode=UNATTENDED))
     assert s["next"]["label"] == "2-fix2" and s["checkpoints"] == ["gate-1"] and s["concerns"][0]["source"] == "check"
 
@@ -691,7 +691,7 @@ def next_never_offers_gate_0_or_gate_mode_for_approval():
 @test
 def next_gives_the_snapshot_command_the_spec_and_the_group():
     f = plan_file(marked(0))
-    a = next_action(f, trailers=["Assisted-by: Claude Code", "Claude-Session: https://example.com/s"], canary_done=True)["action"]
+    a = next_action(f, canary_done=True)["action"]
     scratch = f.parent / ".scratch"
     assert a["do"] == "launch" and a["unit"]["name"] == "m1 s1-s3" and a["unit"]["label"] == "1"
     assert a["snapshot"]["path"] == str(scratch / "orchestrate-plan-x-owl-1-snapshot.json") and "baseline" not in a["snapshot"]
@@ -699,12 +699,12 @@ def next_gives_the_snapshot_command_the_spec_and_the_group():
     args = a["launch"]["args"]
     assert args["plugin"] == "personal", args["plugin"]
     assert args["canaryDone"] is True and args["approved"] == [] and "approval" not in args and "state" not in args
-    assert args["trailers"] == ["Assisted-by: Claude Code", "Claude-Session: https://example.com/s"]
+    assert "trailers" not in args
     g = args["groups"][0]
     assert g["id"] == "handoffs m1 s1-s3" and g["steps"] == ["m1.s1", "m1.s2", "m1.s3"] and g["acceptance"] == "" and g["standards"] == []
     assert g["spec"].count("#### m1.s") == 3 and g["spec"].startswith("#### m1.s1 - [fast] One")
     assert list(a["launch"]["step_specs"]) == ["m1.s1", "m1.s2", "m1.s3"]
-    assert "plan_state.py" not in a["after"]["command"] and " --plan " + str(f) in a["after"]["command"] and "--trailer 'Assisted-by: Claude Code'" in a["after"]["command"]
+    assert "plan_state.py" not in a["after"]["command"] and " --plan " + str(f) in a["after"]["command"] and "--trailer" not in a["after"]["command"]
 
 
 @test
@@ -785,13 +785,13 @@ def next_snapshots_the_plans_repo_beside_the_workers_when_they_differ():
     assert str(f.parents[2]) in next_action(f)["action"]["snapshot"]["command"]
 
 @test
-def next_cli_takes_workdirs_trailers_and_the_canary_flag():
+def next_cli_takes_workdirs_and_the_canary_flag():
     f = plan_file(marked(0))
     wd = f.parent
     r = subprocess.run([sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), "next", str(f), "--workdir", str(wd), "--canary-done",
-                        "--trailer", "T: 1"], capture_output=True, text=True)
+                        ], capture_output=True, text=True)
     args = json.loads(r.stdout)["action"]["launch"]["args"]
-    assert r.returncode == 0 and args["canaryDone"] is True and args["trailers"] == ["T: 1"] and args["groups"][0]["workdir"] == str(wd.resolve())
+    assert r.returncode == 0 and args["canaryDone"] is True and args["groups"][0]["workdir"] == str(wd.resolve())
     bad = subprocess.run([sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), "next", str(f), "--bogus"], capture_output=True, text=True)
     assert bad.returncode != 0
 

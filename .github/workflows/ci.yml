@@ -113,12 +113,20 @@ jobs:
           npm ls --global gltfpack | grep gltfpack
           triage --version
 
+      # The test targets run side by side, one per core. macOS's make 3.81 has
+      # no --output-sync, so there the targets' lines interleave; make's
+      # "*** [target] Error" line still names the one that failed.
       - name: Validate and test
-        run: make -C agents validate test 2>&1 | tee "$RUNNER_TEMP/ci.log"
+        run: |
+          sync=
+          if make --output-sync=target --version >/dev/null 2>&1; then sync=--output-sync=target; fi
+          make -C agents -j"$(getconf _NPROCESSORS_ONLN)" $sync validate test 2>&1 | tee "$RUNNER_TEMP/ci.log"
 
       - name: Fail if a test skipped for a missing tool
         run: |
-          if grep -n '^SKIP:' "$RUNNER_TEMP/ci.log"; then
+          # Unanchored: on macOS a SKIP line can land after another target's
+          # half-flushed line (see "Validate and test").
+          if grep -n 'SKIP:' "$RUNNER_TEMP/ci.log"; then
             echo "::error::A test skipped for a missing tool, so it proved nothing."
             exit 1
           fi

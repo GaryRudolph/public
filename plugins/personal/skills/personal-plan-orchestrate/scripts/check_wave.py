@@ -4,7 +4,7 @@
   check_wave.py snapshot DIR...                 before the launch: HEAD and dirty paths per working directory
   check_wave.py check --snapshot S --run R      after it, from a Claude Code workflow run record
   check_wave.py check --snapshot S --group J    after it, one JSON group per flag (any harness):
-      {"id","workdir","steps","from","trailers"}
+      {"id","workdir","steps","from"}
   check options:
       --plan P       the plan file (default: the run record's args.plan.path)
       --baseline B   for a fix-up: the snapshot taken before the wave it fixes, kept until the
@@ -12,9 +12,8 @@
 
 check verifies, per group (orchestrate runs only on a task branch): `from` is
 an ancestor of HEAD; every commit in from..HEAD has a first line
-`<step-id> <subject>` for one of the group's steps, a blank second line, no
-Co-authored-by or Signed-off-by line, and the required trailers in its last
-paragraph; every step has a commit; no new dirty paths (new since the
+`<step-id> <subject>` for one of the group's steps and a blank second line;
+every step has a commit; no new dirty paths (new since the
 baseline too, when one is given); and every snapshotted directory without a
 group is unchanged. A commit that touches only the plan and its session
 handoff (handoff-{topic}-{word}.md beside plan-{topic}-{word}.md), under a
@@ -38,7 +37,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-BANNED = re.compile(r"\b(co-authored-by|signed-off-by):", re.I)
 STEP_ID = re.compile(r"^(?:m\d+\.)?s\d+ ")  # a step commit's subject, never a bookkeeping commit's
 
 
@@ -61,12 +59,6 @@ def snapshot(dirs):
         snap[d] = {"head": git(d, "rev-parse", "HEAD").stdout.strip(), "dirty": dirty(d)}
         if git(d, "check-ignore", "-q", ".scratch/x", check=False).returncode:
             problems.append(f"{d}: .scratch/ is not gitignored, so worker artifacts would show as untracked")
-        settings = Path(d, ".claude/settings.json")
-        try:
-            attribution = json.loads(settings.read_text()).get("attribution", {}).get("commit")
-        except (OSError, ValueError):
-            attribution = None
-        snap[d]["attribution"] = attribution
     return {"dirs": snap, "problems": problems}
 
 
@@ -106,12 +98,6 @@ def check_group(g, base, plan=None, baseline=None):
             covered.add(m.group(1))
         if len(lines) > 1 and lines[1].strip():
             problems.append(f"{short}: no blank line after the subject")
-        if BANNED.search(msg):
-            problems.append(f"{short}: carries a Co-authored-by or Signed-off-by line")
-        last = msg.split("\n\n")[-1].split("\n")
-        missing = [t for t in g.get("trailers", []) if t not in last]
-        if missing or len(msg.split("\n\n")) < 2:
-            problems.append(f"{short}: last paragraph lacks {', '.join(missing) or 'the trailers'}")
     for s in g["steps"]:
         if s not in covered:
             problems.append(f"step {s} has no commit")
@@ -155,9 +141,8 @@ def main():
             plan = a[i + 1]
         elif a[i] == "--run":
             rec = json.loads(Path(a[i + 1]).read_text())
-            trailers = rec["args"].get("trailers", [])
             plan = plan or (rec["args"].get("plan") or {}).get("path")
-            groups += [{**g, "trailers": trailers} for g in rec.get("result", {}).get("groups", [])]
+            groups += rec.get("result", {}).get("groups", [])
         elif a[i] == "--group":
             groups.append(json.loads(a[i + 1]))
         else:

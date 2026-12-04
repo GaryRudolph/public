@@ -1,20 +1,15 @@
 ---
 name: personal-repo-baseline
-description: >
-  Audit and apply the per-repo agent baseline: the settings the personal
-  plugin can't carry. Today that's the repo's .claude/settings.json ($schema,
-  and attribution set to "Assisted-by: Claude Code" for commits and PRs),
-  GitHub's merge settings (squash only, PR title and description as the
-  commit message, head branches deleted on merge), a PR template laid
-  out as a review guide, Copilot review instructions that label feedback
-  and skip findings that don't happen in real use, CI that runs on
-  draft PRs, and the docs map in AGENTS.md with a CI link check. Dry-run first;
-  apply repo by repo with confirmation; re-run any time to bring a repo up to the
-  current baseline. personal-new-project runs it last. Triggers: "repo
-  baseline", "set up this repo for agents", "add .claude/settings.json",
-  "fix commit attribution", "Claude shows up as co-author", "squash merge
-  settings", "CI doesn't run on drafts", "add a docs map", "check doc links in CI",
-  "update this repo to the baseline", "personal-repo-baseline".
+description: >-
+  Audit and apply the per-repo agent baseline, the settings the personal
+  plugin can't carry: .claude/settings.json ($schema), GitHub squash-merge
+  settings, a review-guide PR template, Copilot review instructions, CI on
+  draft PRs, and the docs map in AGENTS.md with a CI link check. Dry-run
+  first; apply repo by repo with confirmation. personal-new-project runs it
+  last. Triggers: "repo baseline", "set up this repo for agents", "add
+  .claude/settings.json", "squash merge settings", "CI doesn't run on
+  drafts", "add a docs map", "check doc links in CI", "update this repo to
+  the baseline", "personal-repo-baseline".
 ---
 
 # Repo Baseline Skill
@@ -24,37 +19,23 @@ can't: they live in the repo or on GitHub, so each repo needs them once, and
 again whenever the baseline grows. This skill audits them and applies what's
 missing, and it's safe to re-run.
 
-Load `../personal-standards/standards/git.md` ("AI attribution" under AI Agent
-Behavior, and Merging) for the rules these settings serve.
+Load `../personal-standards/standards/git.md` (Merging) for the rules these
+settings serve.
 
 ## The baseline
 
 | Item | Lives in | Target | Why it's per repo |
 |------|----------|--------|-------------------|
-| **Agent attribution** | `.claude/settings.json` | [`templates/claude-settings.json`](templates/claude-settings.json): `$schema`, and `attribution.commit` and `attribution.pr` set to `Assisted-by: Claude Code` | Unset, Claude Code adds `Co-authored-by: Claude`. A plugin's settings carry only `agent` and `subagentStatusLine`, and cloud sessions read the repo's `.claude/settings.json`, never `~/.claude/settings.json` |
-| **Merge settings** | GitHub repo settings, or the organization's infrastructure repo when it manages them | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted | Squash makes the PR opener the author on `main` and the description, with its `Assisted-by` trailer, the commit message. GitHub still appends a `Co-authored-by` for a runner's branch commits, which git.md accepts. GitHub's defaults (`COMMIT_OR_PR_TITLE` and `COMMIT_MESSAGES`, merge commits and rebase on) copy every branch trailer onto `main`, and a rebase merge puts the agent there as author |
+| **Claude settings** | `.claude/settings.json` | [`templates/claude-settings.json`](templates/claude-settings.json): `$schema` | A plugin's settings carry only `agent` and `subagentStatusLine`, and cloud sessions read the repo's `.claude/settings.json`, never `~/.claude/settings.json` |
+| **Merge settings** | GitHub repo settings, or the organization's infrastructure repo when it manages them | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted | Squash makes the PR opener the author on `main` and the description the commit message. GitHub's defaults (`COMMIT_OR_PR_TITLE` and `COMMIT_MESSAGES`, merge commits and rebase on) copy every branch commit message onto `main`, and a rebase merge puts the agent there as author |
 | **PR template** | `.github/pull_request_template.md` (or another name GitHub reads) | [`templates/pull_request_template.md`](templates/pull_request_template.md): a review guide (`standards/review.md`), with the today and change paragraphs, `## Before and after`, `## Review guide` and a `Review tier:` line | Agents get the layout from the plugin and the `personal-review-guide` skill; people opening a PR on GitHub, and tools the plugin doesn't reach, get it only from the repo |
 | **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, security always blocking (review.md "Giving feedback") | Copilot's code review reads the repo's instructions, never the plugin; without them it rates every finding by its own scale and flags scenarios nobody runs |
 | **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") | `personal-ship-pr` fixes CI while the PR is a draft; a workflow that skips drafts reports nothing then, and without `ready_for_review` it doesn't run on that commit when the PR goes ready either, so a required check waits for the next push |
 | **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown | The docs map is the repo's own ladder: only the agent that reads the repo's docs can draft it, and the plugin carries the rule, not the repo's file names. The plugin can't run CI in a repo, so the link check has to live in one |
-- **Leave `attribution.sessionUrl` unset** (default `true`) so branch
-  commits keep `Claude-Session:`, as git.md wants; `false` drops the link. In
-  a PR description the link goes above the trailer paragraph (git.md, PR
-  Body), whatever the harness's placement.
-- **`includeCoAuthoredBy` is deprecated** — `attribution` replaces it. Propose
-  removing a leftover one.
-- **Multi-repo cloud sessions don't apply it** — a session with several
-  repositories reads only `enabledPlugins` and `extraKnownMarketplaces` from
-  each repo's file (Claude Code settings docs, "Settings in cloud sessions"),
-  and the plugins those name don't load in the cloud either. `core.md`'s
-  attribution rule still holds there: the harness writes its default
-  `Generated with Claude Code` line into a new PR's description, and the
-  description edit right after opening removes it (git.md, PR Body).
 - **A PR template that exists stays the repo's** — when it has no `## Review
   guide`, propose a hand edit that adds the Before and after, Review guide,
   Validation and Rollback sections after its summary and the per-tier
-  `<details>` after those, keeping its own sections and leaving any AI
-  assistance or trailer section last. When it has the guide but no
+  `<details>` after those, keeping its own sections. When it has the guide but no
   `## Before and after`, propose adding that section before the guide, and
   a prompt for what's true today if its summary has none; a repo's own
   before/after section (screenshots, renders) is renamed, not doubled. Never replace it wholesale. A repo with a template folder
@@ -68,8 +49,8 @@ Behavior, and Merging) for the rules these settings serve.
   `.github/copilot-instructions.md` has no "Code review" section, propose
   adding the template's as a hand edit. Never replace the file: it also
   steers Copilot's chat and coding agent.
-- **`.claude/settings.local.json` wins on its machine** — report a local
-  `attribution` that differs; don't edit it (it's personal and untracked).
+- **`.claude/settings.local.json` wins on its machine** — don't edit it (it's
+  personal and untracked).
 
 - **An `AGENTS.md` that exists stays the repo's** — when it has no `## Docs`
   heading, propose the section as a hand edit, placed after its other
@@ -104,8 +85,7 @@ Per repo (default: the current directory) it prints:
   default branch and whether the file matches it there (local refs, as of
   the last fetch), whether it parses, any duplicate keys, and its contents
   verbatim
-- for `.claude/settings.local.json`: key names and its `attribution` value
-  only
+- for `.claude/settings.local.json`: key names only
 - for the PR template: each file GitHub reads (any case of
   `pull_request_template.md` at the root, in `.github/` or in `docs/`, and a
   `.github/PULL_REQUEST_TEMPLATE/` folder), whether it has `## Review
@@ -148,12 +128,9 @@ the Owner confirms the repo. Call out:
 
 - a `.claude/settings.json` that doesn't parse or has duplicate keys (it needs
   a hand fix first; the merge refuses it)
-- an existing `attribution` value that differs from the template,
-  `sessionUrl: false`, or a leftover `includeCoAuthoredBy`
 - a `.claude/settings.json` git doesn't track, that differs from `HEAD`, or
   that isn't the same on origin's default branch: cloud sessions see it once
   it's on the branch they start from, usually after merge
-- a local `attribution` override
 - GitHub values that differ, and whether `permissions.admin` allows the change
 - whether an organization infrastructure repo manages this repo's settings
   (below, "Managed by an infrastructure repo"); then the merge settings item
@@ -215,7 +192,7 @@ repos in one call):
 the Owner approved:
 
 ```
-python3 <skill-dir>/scripts/merge_settings.py <skill-dir>/templates/claude-settings.json <repo>/.claude/settings.json --write [--take attribution.commit ...]
+python3 <skill-dir>/scripts/merge_settings.py <skill-dir>/templates/claude-settings.json <repo>/.claude/settings.json --write [--take <key> ...]
 ```
 
 It adds missing keys, merges objects key by key, and leaves every other
@@ -223,8 +200,7 @@ existing value alone unless `--take <dotted.path>` names it. It never removes a
 key, puts `$schema` first, writes 2-space JSON, and refuses a file that isn't
 a JSON object or has duplicate keys. A file that already matches, whatever
 its formatting, is left as it is, and a symlinked file is written through
-the link. Removing a key, such as
-`includeCoAuthoredBy`, is a hand edit after a yes. The file is an ordinary
+the link. Removing a key is a hand edit after a yes. The file is an ordinary
 change: commit it per `core.md`.
 
 **PR template.** No template: copy
@@ -344,7 +320,7 @@ the first push. On a runner, hand the Owner the command instead (Step 4).
 5. **Only what the plugin can't carry** — the standards reach sessions through
    the plugin; don't copy them into repos.
 6. **Standards precedence** — a project or org rule (another merge policy, an
-   org-managed `attribution`) wins; note it in the report and skip that item.
+   org-managed setting) wins; note it in the report and skip that item.
 7. **Managed settings change at their home** — when an infrastructure repo
    manages a repo's GitHub settings, they change there, never by PATCH here.
 

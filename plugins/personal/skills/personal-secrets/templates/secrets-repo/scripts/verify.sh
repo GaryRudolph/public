@@ -49,7 +49,7 @@ while read -r file ids; do
     want=$(sops -d --input-type "$t" --output-type "$t" "src/$file.sops" | shasum -a 256) \
         || die "cannot decrypt src/$file.sops"
     for id in $ids; do
-        printf '%s\n' "$identities" | grep -qxF "$id" || fail "$file grants $id, which has no keypair (make mint)"
+        has_line "$identities" "$id" || fail "$file grants $id, which has no keypair (make mint)"
     done
     for id in $identities; do
         priv=$(registry_field "$reg" "$id" private)

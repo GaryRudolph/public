@@ -53,7 +53,7 @@ the one the mode was proposed for. An unattended record whose signal doesn't
 parse is gate 0.
 
 Usage: plan_state.py <plan.md>     prints one JSON object
-       plan_state.py next <plan.md> [--workdir D]... [--canary-done] [--trailer T]...
+       plan_state.py next <plan.md> [--workdir D]... [--canary-done]
            prints {"state": <the object above, verbatim>, "action": {...}}: what the
            parent does next and the exact commands and launch arguments for it, all
            derived from the plan, the handoff and git. It states facts and the
@@ -487,7 +487,7 @@ def session_dir():
     return str(found) if found.is_dir() else None  # the slug follows the working directory, which may not be the session's
 
 
-def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
+def next_action(plan_path, workdirs=None, canary_done=False):
     """{"state", "action"}: the next action and the exact commands and launch arguments for it (module docstring)."""
     plan = Path(plan_path).resolve()
     text = plan.read_text()
@@ -530,7 +530,7 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
     heads = [{"path": d, "branch": git_out(d, "symbolic-ref", "--quiet", "--short", "HEAD"),
               "from": git_out(d, "rev-parse", "--short", "HEAD")} for d in dirs]
     args = {"plugin": k.parent.name.removesuffix("-plan-orchestrate"), "plan": {"name": name, "path": str(plan)},
-            "canaryDone": canary_done, "approved": [], "trailers": trailers or ["Assisted-by: Claude Code"]}
+            "canaryDone": canary_done, "approved": []}
     h = handoff_path(plan)
     htext = h.read_text() if h and h.exists() else ""
     for key, title in (("decisions", "decisions so far"), ("environment", "environment notes")):
@@ -556,9 +556,8 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
         cmd += [f"--run {q(sd + '/workflows/')}<runId>.json", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
                 f"--session-dir {q(sd)} --parent-window <prevRunId|start>:<runId> --parent-row {q(row)}"]
     else:  # no run record or transcripts (Cursor, or Claude Code with no session id): the groups and token lines are passed by hand
-        cmd += ["--group '<JSON per group: {\"id\",\"workdir\",\"steps\",\"from\",\"trailers\"}>'", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
+        cmd += ["--group '<JSON per group: {\"id\",\"workdir\",\"steps\",\"from\"}>'", "--review '<JSON per group: {\"id\",\"verdict\",\"note\"}>'",
                 "--token-line '<one per token line the subagents and the parent wrote>'"]
-    cmd += [f"--trailer {shlex.quote(t)}" for t in args["trailers"]]
     act["after"] = {"command": " ".join(cmd), "placeholders": ["<runId>", "<prevRunId|start>", "the review verdicts"] if sd
                     else ["the group JSON", "the review verdicts", "the token lines"]}
     return {"state": st, "action": act}
@@ -567,10 +566,10 @@ def next_action(plan_path, workdirs=None, canary_done=False, trailers=None):
 def main():
     argv = sys.argv[1:]
     if argv[:1] == ["next"]:
-        plan, workdirs, trailers, canary, i = None, [], [], False, 1
+        plan, workdirs, canary, i = None, [], False, 1
         while i < len(argv):
-            if argv[i] in ("--workdir", "--trailer") and i + 1 < len(argv):
-                (workdirs if argv[i] == "--workdir" else trailers).append(argv[i + 1])
+            if argv[i] == "--workdir" and i + 1 < len(argv):
+                workdirs.append(argv[i + 1])
                 i += 2
             elif argv[i] == "--canary-done":
                 canary, i = True, i + 1
@@ -580,10 +579,10 @@ def main():
                 sys.exit(f"unknown or incomplete argument {argv[i]}")
         if plan is None:
             sys.exit("next needs a plan path")
-        print(json.dumps(next_action(plan, workdirs, canary, trailers), separators=(",", ":")))
+        print(json.dumps(next_action(plan, workdirs, canary), separators=(",", ":")))
         return
     if len(argv) != 1:
-        sys.exit("Usage: plan_state.py <plan.md> | plan_state.py next <plan.md> [--workdir D]... [--canary-done] [--trailer T]...")
+        sys.exit("Usage: plan_state.py <plan.md> | plan_state.py next <plan.md> [--workdir D]... [--canary-done]")
     print(json.dumps(state(Path(argv[0]).read_text()), separators=(",", ":")))
 
 
