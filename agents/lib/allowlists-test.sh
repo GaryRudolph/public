@@ -1748,6 +1748,12 @@ rc=0
 run_al "$H57B" "$META" install >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] || fail "T57: install exited 0 with a broken grok sidecar"
 [ ! -e "$H57B/.grok/managed_config.toml" ] && [ ! -e "$H57B/.cursor/permissions.json" ] || fail "T57: a file was written despite the broken sidecar"
+# restore never writes over a managed_config.toml this installer didn't write.
+printf '[permission]\nallow = ["Bash(admin)"]\n' > "$H57/.grok/managed_config.toml"
+cp "$H57/.grok/managed_config.toml" "$TEST_DIR/t57.foreign"
+out57r=$(RESTORE_N=1 RESTORE_FILE=managed_config.toml run_al "$H57" "$META_ALT" restore 2>&1) || fail "T57: restore failed on a foreign file"
+cmp -s "$TEST_DIR/t57.foreign" "$H57/.grok/managed_config.toml" || fail "T57: restore wrote over a foreign managed_config.toml"
+case "$out57r" in *conflicts*"not restored over"*) ;; *) fail "T57: restore does not report the foreign file: $out57r" ;; esac
 
 # ---------------------------------------------------------------------------
 # T52: the allowlist scout's render.py writes the same Gemini commandRegex as

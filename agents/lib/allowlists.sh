@@ -1900,6 +1900,10 @@ restore_grok_target() {
     pretty=$(pretty_path "$live")
     label=$(side_label "$dir")
     src="$(history_dir_of "$dir")/$GROK_STEM.toml.$n"
+    if grok_is_foreign "$dir"; then
+        CONFLICTS+=("$pretty was not written by this installer; not restored over$label")
+        return 0
+    fi
     if [ ! -f "$src" ]; then
         printf '%-50s ! .history/%s.toml.%s not found; skipping%s\n' "$pretty" "$GROK_STEM" "$n" "$label"
         return 0
@@ -2188,6 +2192,7 @@ cmd_restore() {
             restore_grok_target "$gdir" "$RESTORE_N"
         done < <(grok_dirs)
     fi
+    print_conflicts
 }
 
 cmd_clean() {
