@@ -132,7 +132,8 @@ steps, a change past about 400 lines, independent fixes. More than one
 PR is rule 2, `a session per PR`, unless rule 1 already kept a
 direct-sized plan in `this session`: group the steps into PRs (split by PR,
 never by step; a bookkeeping-only step rides in its work PR), number them
-with their `after` waits as core.md "Queue sessions" titles them, and run
+with their `after` waits as plan-execution.md "Handing work to another
+session" ("Order") titles them, and run
 the ladder again on each PR's steps for that session's own mode and
 model.
 
@@ -196,7 +197,7 @@ After tagging, print a short summary so the Owner can size the work:
     prompt naming the plan, its PR's steps and that session's own mode,
     dependents in their prerequisites' `Then start:` blocks; then end the
     turn, 📌 with those sessions as its open children, archiving them
-    when the last one pings (core.md "Say where a session stands").
+    when the last one pings (`personal-ship-pr` "Child sessions").
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,
   core.md "Wait for approval"); the tags and the section stand.

@@ -156,7 +156,15 @@ Code cloud and self-hosted sessions, CI; `task doctor` or `triage` where
 there's no Makefile target), in repos whose GitHub origin it trusts, and
 reports the result. Anywhere else it runs nothing and tells the agent to run
 the doctor itself, so the run goes through Claude Code's folder trust and
-permissions.
+permissions. Grok Build Desktop runs plugin hooks, but the personal plugin
+carries none for it, so a report there comes only if the desktop imported
+the Claude plugin's hooks. A repo the hook skipped says why in the report.
+
+When the report shows a missing or wrong-version tool, the agent names it in
+its first report and doesn't trust a failing build or test until the tool is
+fixed or it has shown the failure doesn't come from it. Where no report
+appeared and the repo has a doctor, the agent runs it before the first build
+or test (core.md "Read the doctor before trusting a build").
 
 A repo with a triage config ignores `.triage/`, its log directory (git.md
 ".gitignore Essentials"). The project does that in its own `.gitignore`;

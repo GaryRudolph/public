@@ -135,6 +135,8 @@ My interactive shell is fish, so a command written for me to paste (chat, handof
 | `export PATH="$HOME/bin:$PATH"` | `fish_add_path $HOME/bin` |
 | `` `cmd` `` or `$(cmd)` | `(cmd)` |
 | `$?` | `$status` |
+| `cmd1 && cmd2`, `cmd1 \|\| cmd2` | same, or `cmd1; and cmd2`, `cmd1; or cmd2` |
+| `{ cmd1; cmd2; }` | `begin; cmd1; cmd2; end` |
 | `source .venv/bin/activate` | `source .venv/bin/activate.fish` |
 | `eval "$(tool init bash)"` | `tool init fish \| source` |
 | `if [ -f x ]; then ...; fi` | `if test -f x; ...; end` |

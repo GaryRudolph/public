@@ -155,6 +155,16 @@ of a skill with the same name, so installing their plugin on top of the
    keeps home-directory installs apart from other installers. The notes
    repo's MacWhisper skills work this way.
 2. Keep everything the skill reads inside its own folder or its plugin.
+   Its scripts follow core.md "Facts in script, judgment in agent": they
+   gather mechanical facts (inventories, parsing, layout detection, presence
+   checks) and emit no verdicts, classifications or findings, and the agent
+   applies the standard and reasons about meaning, reading the actual file
+   contents where meaning matters. Script-emitted judgments get trusted
+   unreasoned, encode context-blind rules and go stale. The exception is
+   sorting by a fixed table the skill documents, such as the allowlist
+   scout's access classes in its `reference.md`: the script applies the
+   table, and the agent shows the result for review before anything is
+   written.
 3. Run `make -C agents validate test install`. A new plugin also needs an
    entry in all three marketplaces and all four manifests.
 4. Give it a section in its plugin's `README.md` and a row in

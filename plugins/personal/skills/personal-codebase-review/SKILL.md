@@ -216,7 +216,7 @@ findings that land together, handed over as plan-execution.md "Handing work to a
 session" says, each prompt behind its header (the repo the findings land
 in, the model for the fix's tier). Without a planning session,
 a group waits only where the source requires an order, numbered with
-`after` (core.md "Queue sessions"); the rest are unnumbered and can start at
+`after` (plan-execution.md "Handing work to another session", "Order"); the rest are unnumbered and can start at
 once. Each prompt names
 its finding IDs and the tracking issue, and says: cite both in the PR
 description (`Fixes r7.f1`, `Part of #<issue>`, no closing keyword); add a
