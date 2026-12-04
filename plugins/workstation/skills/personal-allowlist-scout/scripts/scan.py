@@ -43,8 +43,12 @@ this testable without touching the real home):
 
   cursor_ide  global $CURSOR_DATA_HOME/permissions.json  (terminalAllowlist)
               repo   <repo>/.cursor/permissions.json      (terminalAllowlist)
-  cursor_cli  global $CURSOR_DATA_HOME/cli-config.json    (permissions.allow)
-              repo   <repo>/.cursor/cli.json              (permissions.allow)
+  grok        global $GROK_DATA_HOME/managed_config.toml  ([permission].allow and
+                     plus $GROK_DATA_HOME/config.toml     allow rules; both apply,
+                                                          so either covers)
+              repo   <repo>/.grok/config.toml             (same; needs Python 3.11+
+                                                          for tomllib, else nothing
+                                                          counts as covered)
   claude      global <dir>/settings.json for each existing (permissions.allow)
                      dir in $CLAUDE_CONFIG_DIRS (colon-
                      separated absolute paths), plus the
@@ -95,7 +99,7 @@ UNCLASSIFIED = "Unclassified"
 PROPOSE_CLASSES = {INSPECT, BUILD}
 NEVER_CLASSES = {REMOTE, SENSITIVE, DESTRUCTIVE, LONG}
 
-HARNESSES = ["cursor_ide", "cursor_cli", "claude", "gemini"]
+HARNESSES = ["cursor_ide", "grok", "claude", "gemini"]
 
 # Words for the transient summary filename (no meaning; just a stable handle).
 SUMMARY_WORDS = [
@@ -295,53 +299,37 @@ def load_json_lenient(path):
 # ---------------------------------------------------------------------------
 
 class _Exact(str):
-    """An allow entry that covers only this exact command (a Cursor CLI
-    Shell(cmd:args) rule), never a longer one. covered_by honors it."""
+    """An allow entry that covers only this exact command (a Bash(cmd) rule
+    or a Gemini commandRegex), never a longer one. covered_by honors it."""
 
 
 def _unwrap_token(tok: str):
     """Normalize one permissions.allow token to a shell prefix.
-    Handles Cursor CLI Shell(...) and Claude Bash(...) wrappers.
+    Handles the Bash(...) wrapper Claude Code uses.
 
-    Bash(cmd:*), Bash(cmd *) and Shell(cmd:*) are prefixes; Bash(cmd) with no
-    wildcard covers only `cmd` (an _Exact entry), as Claude Code reads it, and
-    any other Bash glob covers nothing. Shell(cmd:args) with a literal
-    args part covers only `cmd args`, so it returns an _Exact entry; with a
-    glob in args it returns None (covers nothing here, so the scan keeps
-    proposing the narrower command). Returns None for non-shell tokens
-    (Mcp(...), mcp__..., WebFetch(...)) and for a bare, unwrapped string:
-    neither Cursor CLI nor Claude Code reads one (the installer wrote them
-    before r1.f1), so it covers nothing and the scout proposes the wrapped
-    rule."""
+    Bash(cmd:*) and Bash(cmd *) are prefixes; Bash(cmd) with no wildcard
+    covers only `cmd` (an _Exact entry), as Claude Code reads it, and any
+    other Bash glob covers nothing. Returns None for non-shell tokens
+    (mcp__..., WebFetch(...)) and for a bare, unwrapped string: Claude Code
+    doesn't read one (the installer wrote them before r1.f1), so it covers
+    nothing and the scout proposes the wrapped rule."""
     tok = tok.strip()
     if not tok:
         return None
-    m = re.match(r"^(?:(Shell)|Bash)\((.*)\)$", tok)
+    m = re.match(r"^Bash\((.*)\)$", tok)
     if not m:
         return None
-    inner = m.group(2).strip()
+    inner = m.group(1).strip()
     if inner.endswith(":*"):
         inner = inner[:-2].strip()
         return inner or None
-    if m.group(1) and ":" in inner:
-        base, args = inner.split(":", 1)
-        base, args = base.strip(), args.strip()
-        if not base:
-            return None
-        if not args:
-            return base
-        if any(c in args for c in "*?"):
-            return None
-        return _Exact("%s %s" % (base, args))
-    if not m.group(1):
-        # Claude Code: `Bash(cmd *)` is a prefix like `Bash(cmd:*)`; any other
-        # glob covers nothing here; `Bash(cmd)` with none matches only `cmd`.
-        if inner.endswith(" *") and "*" not in inner[:-2]:
-            return inner[:-2].strip() or None
-        if "*" in inner:
-            return None
-        return _Exact(inner) if inner else None
-    return inner or None
+    # `Bash(cmd *)` is a prefix like `Bash(cmd:*)`; any other glob covers
+    # nothing here; `Bash(cmd)` with none matches only `cmd`.
+    if inner.endswith(" *") and "*" not in inner[:-2]:
+        return inner[:-2].strip() or None
+    if "*" in inner:
+        return None
+    return _Exact(inner) if inner else None
 
 
 def cursor_ide_prefixes(path):
@@ -367,6 +355,68 @@ def permissions_allow_prefixes(path):
             if p:
                 out.append(p)
     return out
+
+
+def load_toml(path):
+    """Parse a TOML file with tomllib (Python 3.11+). None when the file is
+    missing or unreadable, isn't TOML, or tomllib isn't available."""
+    try:
+        import tomllib
+    except ImportError:
+        return None
+    try:
+        with open(path, "rb") as fh:
+            return tomllib.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def grok_prefixes_from_toml(path):
+    """The shell commands a grok config allows: [permission].allow Bash(...)
+    tokens, read as Claude Code's (Bash(cmd) exact, Bash(cmd *) a prefix), and
+    allow rules with tool bash and a pattern, read as Bash(<pattern>)."""
+    data = load_toml(path)
+    perm = data.get("permission") if isinstance(data, dict) else None
+    if not isinstance(perm, dict):
+        return []
+    out = []
+    tokens = [t for t in perm.get("allow") or [] if isinstance(t, str)]
+    for rule in perm.get("rules") or []:
+        if (isinstance(rule, dict) and rule.get("action") == "allow"
+                and str(rule.get("tool", "")).lower() == "bash"
+                and isinstance(rule.get("pattern"), str)):
+            tokens.append("Bash(%s)" % rule["pattern"])
+    for tok in tokens:
+        p = _grok_unwrap(tok)
+        if p:
+            out.append(p)
+    return out
+
+
+def _grok_unwrap(tok: str):
+    """Read one grok Bash() rule as the scout's coverage. grok's patterns are
+    globs on `*`, `?` and `[`, and `:` is ordinary text (no Claude-style
+    `cmd:*`): a pattern with no glob is that exact command, one ending in
+    ` *` with no other glob is a prefix, and anything else covers nothing
+    here, so the scout still proposes the exact rule."""
+    m = re.match(r"^Bash\((.*)\)$", tok.strip())
+    if not m:
+        return None
+    pattern = m.group(1).strip()
+    if not pattern:
+        return None
+    if not re.search(r"[*?\[]", pattern):
+        return _Exact(pattern)
+    if pattern.endswith(" *") and not re.search(r"[*?\[]", pattern[:-2]):
+        return pattern[:-2].strip() or None
+    return None
+
+
+def grok_home_prefixes(dirpath):
+    """Both of grok's user-level layers apply, so either one's allow covers."""
+    d = Path(dirpath)
+    return (grok_prefixes_from_toml(d / "managed_config.toml")
+            + grok_prefixes_from_toml(d / "config.toml"))
 
 
 def _toml_strings(value: str):
@@ -1213,7 +1263,7 @@ COLLECTORS = [
 def repo_per_harness_files(repo: Path):
     return {
         "cursor_ide": repo / ".cursor" / "permissions.json",
-        "cursor_cli": repo / ".cursor" / "cli.json",
+        "grok": repo / ".grok" / "config.toml",
         "claude": repo / ".claude" / "settings.json",
         "gemini": repo / ".gemini" / "policies",
     }
@@ -1223,7 +1273,7 @@ def repo_prefixes(repo: Path):
     f = repo_per_harness_files(repo)
     return {
         "cursor_ide": cursor_ide_prefixes(f["cursor_ide"]),
-        "cursor_cli": permissions_allow_prefixes(f["cursor_cli"]),
+        "grok": grok_prefixes_from_toml(f["grok"]),
         "claude": permissions_allow_prefixes(f["claude"]),
         "gemini": gemini_prefixes_from_dir(f["gemini"]),
     }
@@ -1445,6 +1495,13 @@ def main(argv=None):
     home = Path.home()
     cursor_home = Path(os.environ.get("CURSOR_DATA_HOME", str(home / ".cursor")))
     gemini_home = Path(os.environ.get("GEMINI_DATA_HOME", str(home / ".gemini")))
+    grok_home = Path(os.environ.get("GROK_DATA_HOME", str(home / ".grok")))
+    try:
+        import tomllib  # noqa: F401
+    except ImportError:
+        if grok_home.is_dir():
+            sys.stderr.write("warn: Python %d.%d has no tomllib (3.11+); no "
+                             "grok allow counts as covered\n" % sys.version_info[:2])
     claude_source, claude_listed, claude_session = claude_config_dirs(os.environ, home)
     claude_dirs, claude_missing = claude_baseline_dirs(claude_listed, claude_session)
     for d in claude_missing:
@@ -1466,13 +1523,13 @@ def main(argv=None):
     # every file in its harness's list covers it.
     global_files = {
         "cursor_ide": [cursor_home / "permissions.json"],
-        "cursor_cli": [cursor_home / "cli-config.json"],
+        "grok": [grok_home],
         "claude": [d / "settings.json" for d in claude_dirs],
         "gemini": [gemini_home / "policies"],
     }
     readers = {
         "cursor_ide": cursor_ide_prefixes,
-        "cursor_cli": permissions_allow_prefixes,
+        "grok": grok_home_prefixes,
         "claude": permissions_allow_prefixes,
         "gemini": gemini_prefixes_from_dir,
     }

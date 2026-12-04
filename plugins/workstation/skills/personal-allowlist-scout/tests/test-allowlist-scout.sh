@@ -41,7 +41,7 @@ run_scan() {  # extra env assignments...
     env -u CLAUDE_CONFIG_DIRS -u CLAUDE_CONFIG_DIR -u CLAUDE_DATA_HOME \
         -u CLAUDE_MANAGED_SETTINGS CLAUDE_MANAGED_SETTINGS_DIR="$tmp/os-none" \
         HOME="$tmp/home" CURSOR_DATA_HOME="$tmp/home/.cursor" \
-        GEMINI_DATA_HOME="$tmp/home/.gemini" "$@" \
+        GEMINI_DATA_HOME="$tmp/home/.gemini" GROK_DATA_HOME="$tmp/home/.grok" "$@" \
         python3 -I "$scan" --no-summary "$tmp/ws"
 }
 

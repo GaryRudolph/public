@@ -8,16 +8,16 @@
 # variable expansion, bash -c, eval. Known false positives: the split ignores
 # quotes, so `git commit -m "(sudo) ..."` is denied; reword the command.
 #
-# Cursor removed auto-run denylists in v1.3; permissions.json only honors
-# mcpAllowlist / terminalAllowlist / autoRun, and silently drops everything
-# else. The allowlist installer (agents/lib/allowlists.sh) still renders
-# terminalDenylist into permissions.json as plain strings, which the IDE
-# ignores. The same deny entries are also rendered into
-# ~/.cursor/cli-config.json (Cursor CLI) as prefix rules,
-# Shell(<base>:<args>*), which that tool reads. Claude Code gets its denies
-# only through org managed settings (agents/org/), per org; the installer
-# writes nothing for it. The IDE is the one harness where the denies do
-# nothing without this hook, which narrows that gap.
+# Cursor removed auto-run denylists in v1.3, and the Grok Build desktop app
+# (Cursor's new name since 2026-11-30, still reading ~/.cursor) keeps it that
+# way: permissions.json only honors mcpAllowlist / terminalAllowlist /
+# autoRun, and silently drops everything else. The allowlist installer
+# (agents/lib/allowlists.sh) still renders terminalDenylist into
+# permissions.json as plain strings, which the desktop ignores and this hook
+# reads. Claude Code gets its denies only through org managed settings
+# (agents/org/), per org; the installer writes nothing for it. The desktop is
+# the one harness where the denies do nothing without this hook, which
+# narrows that gap.
 #
 # Live path: ~/.cursor/hooks/enforce-denylist.sh (copy preferred over a
 # symlink into a git worktree). Wired from ~/.cursor/hooks.json as

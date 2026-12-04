@@ -17,11 +17,12 @@
 # Home-file locations (Makefile passes its preferred defaults):
 #   CLAUDE_CONFIG_DIRS (colon-separated absolute paths; each gets its own CLAUDE.md),
 #   GEMINI_HOME, CODEX_HOME
-#   CURSOR_GLOBAL_FILE
+#   CURSOR_GLOBAL_FILE           (Grok Build desktop, formerly Cursor)
+#   GROK_GLOBAL_FILE             (Grok Build TUI, `grok`: its global rules)
 #   XCODE_CLAUDE_DIR, XCODE_CODEX_DIR
 #
 # Block modes (keep | remove; the Makefile derives them from the tool modes):
-#   CLAUDE_BLOCK, GEMINI_BLOCK, CODEX_BLOCK, CURSOR_BLOCK
+#   CLAUDE_BLOCK, GEMINI_BLOCK, CODEX_BLOCK, CURSOR_BLOCK, GROK_BLOCK
 #
 # Cursor extras:
 #   CURSOR_EXTRA_SOURCES         colon list of .mdc rules whose bodies are
@@ -63,6 +64,7 @@ set -euo pipefail
 : "${GEMINI_HOME:=$HOME/.gemini}"
 : "${CODEX_HOME:=$HOME/.codex}"
 : "${CURSOR_GLOBAL_FILE:=$HOME/AGENTS.md}"
+: "${GROK_GLOBAL_FILE:=$HOME/.grok/AGENTS.md}"
 : "${XCODE_CLAUDE_DIR:=$HOME/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig}"
 : "${XCODE_CODEX_DIR:=$HOME/Library/Developer/Xcode/CodingAssistant/codex}"
 
@@ -76,9 +78,10 @@ set -euo pipefail
 : "${GEMINI_BLOCK:=keep}"
 : "${CODEX_BLOCK:=keep}"
 : "${CURSOR_BLOCK:=keep}"
+: "${GROK_BLOCK:=keep}"
 : "${CURSOR_EXTRA_SOURCES:=}"
 
-for block_var in CLAUDE_BLOCK GEMINI_BLOCK CODEX_BLOCK CURSOR_BLOCK; do
+for block_var in CLAUDE_BLOCK GEMINI_BLOCK CODEX_BLOCK CURSOR_BLOCK GROK_BLOCK; do
     case "${!block_var}" in
         keep|remove) ;;
         *) printf '%s must be keep or remove (got %s)\n' "$block_var" "${!block_var}" >&2; exit 2 ;;
@@ -297,6 +300,7 @@ block_mode_for() {
         */.claude/CLAUDE.md)                          printf '%s' "$CLAUDE_BLOCK" ;;
         "$CODEX_HOME/AGENTS.md"|*/.codex/AGENTS.md)   printf '%s' "$CODEX_BLOCK" ;;
         "$GEMINI_HOME/GEMINI.md"|*/.gemini/GEMINI.md) printf '%s' "$GEMINI_BLOCK" ;;
+        "$GROK_GLOBAL_FILE"|*/.grok/AGENTS.md)        printf '%s' "$GROK_BLOCK" ;;
         "$CURSOR_GLOBAL_FILE"|*/AGENTS.md)            printf '%s' "$CURSOR_BLOCK" ;;
         *) printf 'keep' ;;
     esac
@@ -479,8 +483,9 @@ run_pass() {
     local claude_files=("$home_base/.claude/CLAUDE.md") claude_file claude_dir
     local gemini_file="$home_base/.gemini/GEMINI.md"
 
-    # Files that are always inlined (Cursor, Codex, Xcode Codex).
+    # Files that are always inlined (Cursor, grok, Codex, Xcode Codex).
     local cursor_file="$home_base/AGENTS.md"
+    local grok_file="$home_base/.grok/AGENTS.md"
     local codex_file="$home_base/.codex/AGENTS.md"
     local xcode_claude_file="$home_base/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig/CLAUDE.md"
     local xcode_codex_file="$home_base/Library/Developer/Xcode/CodingAssistant/codex/AGENTS.md"
@@ -494,6 +499,7 @@ run_pass() {
         done < <(claude_dirs)
         gemini_file="$GEMINI_HOME/GEMINI.md"
         cursor_file="$CURSOR_GLOBAL_FILE"
+        grok_file="$GROK_GLOBAL_FILE"
         codex_file="$CODEX_HOME/AGENTS.md"
         xcode_claude_file="$XCODE_CLAUDE_DIR/CLAUDE.md"
         xcode_codex_file="$XCODE_CODEX_DIR/AGENTS.md"
@@ -508,6 +514,7 @@ run_pass() {
         done
         remove_block_from "$gemini_file"
         remove_block_from "$cursor_file"
+        remove_block_from "$grok_file"
         remove_block_from "$codex_file"
         if [ "$has_xcode" = "1" ]; then
             remove_block_from "$xcode_claude_file"
@@ -541,6 +548,10 @@ run_pass() {
 
     # Cursor's AGENTS.md does not support @-imports; always inline.
     keep_or_remove "$CURSOR_BLOCK" "$cursor_file" "$cursor_content" "$source_label"
+
+    # grok reads AGENTS.md as plain markdown from ~/.grok, its global rules
+    # dir (it doesn't load Cursor's .mdc rules); always inline, core only.
+    keep_or_remove "$GROK_BLOCK" "$grok_file" "$inline_content" "$source_label"
 
     # Codex never supports @-imports; always inline.
     keep_or_remove "$CODEX_BLOCK" "$codex_file" "$inline_content" "$source_label"
@@ -727,6 +738,7 @@ cmd_status() {
     files+=(
         "$GEMINI_HOME/GEMINI.md"
         "$CURSOR_GLOBAL_FILE"
+        "$GROK_GLOBAL_FILE"
         "$CODEX_HOME/AGENTS.md"
     )
     [ -d "$XCODE_CLAUDE_DIR" ] || [ -d "$HOME/Library/Developer/Xcode/CodingAssistant" ] && \
