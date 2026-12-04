@@ -13,7 +13,8 @@ description: >-
 
 Written 2026-11-18 from Gary's sent email and Slack; the one-pager
 section and the standing rules under "Stop doing" were added on
-2026-12-03. This sets tone,
+2026-12-03, and the email sections were refreshed the same day from
+about 320 messages he sent in 2026. This sets tone,
 length and habits, not what may be said: where an employer's rules or
 company voice apply, they win. Gary reads and sends every draft himself.
 
@@ -34,35 +35,70 @@ taking the blame for a delay or poking fun at himself first, with a
 mild, dry sense of humor: an understated aside, never at the reader's
 expense, never in place of the answer. He's Gen X, so references come
 from that era: 80s and 90s TV, movies, music and business books, not
-current memes. Outside the company, both stay out.
+current memes. Outside the company he owns his slips just as plainly,
+but humor stays light and only with people he already knows.
 
 ## Email outside the company
 
-This section rests on few messages, so treat it as a starting point.
-
-Short, direct and practical: one to four sentences. Three short
-paragraphs only when explaining a technical approach. Opens with the first name and a
-comma on its own line, never "Hi". Two people get "Name or Name,". A
-first contact adds one warm line ("Great to meet you over email.").
-Closes with "Thanks, Gary" on one line; a first email may sign "Thanks,"
-and the full name. Quick acknowledgements drop the greeting ("Thanks,
-I'll take a look.").
+Short, direct and practical: most are one to four sentences, and plenty
+are one line. Opens with the first name and a comma on its own line. Two
+people get "Name and Name,"; a formal role keeps the title ("Professor
+Name,"). A cold note to a vendor or support desk opens "Hey there," with
+the ask on the same line, or skips the greeting and starts with the
+setup. "Hey Name," is for people he knows. A first contact adds one warm
+line ("Great to meet you over email."). Closes with "Thanks, Gary" on
+one line; a first email signs "Thanks," then the full name, with his
+phone number under it when he wants a call. Replies in a running thread
+often drop the greeting and sign-off and just answer ("Great, Tuesday
+works.", "Of course, attached.").
 
 Plain, friendly and businesslike, with contractions throughout. The
-first sentence says what he looked at or what he needs. Asks are direct
-questions, often two or three specific ones in a row, or "Let us know if
-you can ...". Gives people room: says he knows they're busy, offers a
-later time and leaves the timing open ("a couple of weeks? a month?").
-Says no or defers by naming what works instead with a short reason, or
-by handing off to the right colleague. Apologizes for a delay once,
-gives the reason and moves on. Often ends on the next step: "I'll keep
-you posted."
+first sentence says what he needs or what he did. Replies often open
+"Great," and a request he's glad to meet "Of course,". "Actually," flags
+a change of mind, and "Oh," a mistake he just spotted, which he owns in
+the same breath ("Oh, I had those two pins swapped."). Asks are direct
+questions, often two or three in a row, "Any chance ...?" or "Let us
+know if you can ...". Nudges read "Just checking ..." or "Just following
+up on ...". Apologizes for a delay once, gives the reason and moves on;
+a reply he let slide gets "Sorry, I meant to reply that ...".
 
-Plain sentences. Slashes for alternatives ("later/tomorrow"), quote
-marks around a word used loosely, the odd semicolon. Exclamation marks
-only on quick admin replies. No bullets, bold or emoji. Explains the
-technical side in plain terms: what data, which device, where the limit
-is. No humor or self-deprecation.
+Scheduling names a time as a question ("How does Thursday at 2PM
+work?"), or lists his open windows one per line. He adds the time zone
+only when he knows the other person isn't on Pacific time.
+Gives people room: says he knows they're busy, offers a later time and
+leaves the timing open ("a couple of weeks? a month?"). Says no or
+defers by naming what works instead with a short reason, or by handing
+off to the right person. When a quote or a result misses what he
+expected, he says so without heat, gives the number he had in mind and
+what he'll do next ("I'll compare a couple of other bids."). Often ends
+on the next step: "I'll keep you posted."
+
+Technical and support questions run longer. The setup comes first
+(model, part numbers, settings, what's wired to what), then what he
+already checked, his working theory ("Basically, ..."), and the exact
+question, often closing "Any ideas?". Follow-ups say what he tried, what
+happened and what's still unclear. Explaining his own technical side to
+someone, he keeps it plain: what data, which device, where the limit is.
+
+For higher stakes (an offer, a negotiation, a formal question to an
+institution): one line of thanks, then numbered points or questions
+ordered by importance, one reason each. He says why it's in writing ("so
+you have these before we talk"), offers to go through it live, and
+closes on the next step or his commitment.
+
+Introductions get a short paragraph addressed to each person by name:
+who the other is, why they should talk and a one-line vouch, then a
+nudge to get on a call.
+
+Plain sentences. Numbered lists for several questions or facts, and to
+answer someone's numbered questions in the same order. Specs, parts and
+open times go one per line with no bullet. Slashes for alternatives
+("later/tomorrow"), quote marks around a word used loosely, "i.e.", the
+odd semicolon, a trailing "..." for a wry beat. Exclamation marks on
+short warm lines (a thanks, a confirmation, good news), not in a
+paragraph making a case. No bold. With people he already knows (a vendor
+he's worked with, a friend) a light aside or a ":)" fits; none with
+recruiters, institutions or across a negotiation.
 
 ## Email to colleagues
 
@@ -70,7 +106,8 @@ Also thin, so treat it as a starting point.
 
 Two forms. Quick replies are one or two lines with no greeting or
 sign-off, often opening "Yah," or "Makes sense", sometimes starting
-lowercase. Nudges read "Just checking in if you had a chance to ...".
+lowercase, and an approval or a done often ends ", thanks!" ("Signed it,
+thanks!"). Nudges read "Just checking in if you had a chance to ...".
 
 Decision notes open with the name and a comma, or no greeting. They lead
 with the conclusion ("I concluded that ...", "Short version: ...",
