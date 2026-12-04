@@ -893,6 +893,11 @@ def a_resume_at_the_guard_checks_a_raise_against_the_plan_before_the_session():
     git("push", "-q", "-f", "origin", "feature/x")
     amended = state(plan.read_text())
     assert "cost guard rose" in hook(seg(args(state=amended, groups=TASK)), fresh(paste(), at=NOW + 850), runner=True)
+    # Git keeps whole seconds: a commit in the session's first second counts as the session's own.
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status="BLOCKED at gate guard | 0/1 groups done", when=NOW + 950)
+    same = write_plan(PROMPTED.replace("guard 2x", "guard 5x"), prompt=kickoff_prompt("unattended"),
+                      status="0/1 groups done | updated 2026-10-09", when=int(NOW) + 1000)
+    assert "cost guard rose" in hook(seg(args(state=same, groups=TASK)), fresh(paste(), at=int(NOW) + 1000.5), runner=True)
     write_plan()
 
 

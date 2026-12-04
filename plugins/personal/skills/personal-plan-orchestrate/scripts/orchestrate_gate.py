@@ -454,9 +454,10 @@ def committed_before(plan_path, start, state):
     log = git(d, "log", "--format=%H %ct", "--", p.name)
     if log.returncode:
         raise RuntimeError(f"git log in {d}: {log.stderr.strip()[:200]}")
-    # (time, -position): on a tie within one second, the commit git log lists first, the newer one, wins.
+    # Git keeps whole seconds, so a commit in the session's first second counts as the session's own (the
+    # stricter side). (time, -position): on a tie, the commit git log lists first, the newer one, wins.
     before = [(int(ct), -i, h) for i, (h, ct) in enumerate(l.split() for l in log.stdout.splitlines() if l.strip())
-              if int(ct) < start]
+              if int(ct) < int(start)]
     if not before:
         return None
     sha = max(before)[2]
