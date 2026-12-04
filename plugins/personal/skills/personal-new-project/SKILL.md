@@ -101,8 +101,8 @@ Load only what the stack needs from `../personal-standards/standards/`:
   version baseline; specs go in `specs/`
 - `versioning.md`: `version.txt`, `CHANGELOG.md` with `.changelog/`
   fragments from the first commit, and the Release and Changelog
-  workflows (the `personal-release` skill's "Set up versioning in a repo"
-  and "Changelog fragments" sections)
+  workflows (the `personal-release` skill's `setup.md`, "Set up
+  versioning in a repo" and "Changelog fragments")
 - `makefile.md`: a self-documenting `Makefile` with the standard target
   vocabulary (the `personal-makefile` skill can audit it afterwards), and
   the `triage.yaml` its `doctor` runs, listing every tool `make ci` needs
