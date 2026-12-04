@@ -192,7 +192,7 @@ When the PR merges, close the session out without waiting on the Owner
 
 1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
    from the PR (`unsubscribe_pr_activity`). Set this session's digest row
-   `merged` with its cost ("The set digest", step 1).
+   `merged` with its cost ("The set digest" above).
 2. **Pass the baton.** If this session's prompt carries a `Then start:`
    block, start each dependent listed there for which this PR is the last
    of its prerequisites to merge (latest `merged_at`, a tie to the lowest
@@ -207,7 +207,7 @@ When the PR merges, close the session out without waiting on the Owner
    detached with no PR carrying its queue line: it died before its work,
    so start the dependent again. When that PR exists, don't restart (the
    new session would find the PR, call the work done and stop): if the PR
-   is open, hand it to a ship session as "Waiting" describes
+   is open, hand it to a ship session as "Handing the watch on" (below) describes
    (`create_session` on the PR's branch, Sonnet high, a prompt that runs
    `personal-ship-pr` on that PR from the step it reached, carrying the
    dead session's `Then start:` block, the set digest's `Digest:` line
@@ -371,7 +371,6 @@ one, so the parent stays 📌 until the Owner says `recheck`.
 ## Handing the watch on
 
 Every wake
-re-reads this session's whole contextEvery wake
 re-reads this session's whole context, so a session over about 150k
 tokens (`get_session` with no id shows `context_usage`) hands the loop to
 a small one before its first wait (session-handover.md "Session lifetime and

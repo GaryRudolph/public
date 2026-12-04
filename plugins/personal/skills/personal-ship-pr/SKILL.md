@@ -42,7 +42,8 @@ one, a ruleset
 that reserves a step for the Owner, a draft the repo refuses, or the round
 cap. At every exit and at step 5, report as step 5 says and send one push
 notification where the harness has one (Claude Code's `PushNotification`):
-the PR, then the state or what's needed, in a line (`acme/orders#124 blocked, needs you: CI red on main too`). At an exit, cancel
+the PR, then the state or what's needed, in a line (`acme/orders#124 merge-ready: 3 fixed, 1 declined`, `acme/orders#124
+blocked, needs you: CI red on main too`). At an exit, cancel
 any check-in or watch you started for this PR; at step 5, parking takes
 over.
 
@@ -107,7 +108,8 @@ the push before ready removes the `specs/handoffs/` files, the
 image links are pinned to a commit, so they keep working), so a review
 the ready triggers sees the change that will merge. On any
 machine, it also removes a `personal-review-walk` file
-(`specs/handoffs/walk-*.md`) whose walk has ended. From here
+(`specs/handoffs/walk-*.md`) whose walk has ended, and any
+`specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the
 handoff step in "Save before you wait".
 
@@ -217,7 +219,7 @@ work queued as cards with the criterion that split each one out, whether
 an approval stands, and what waits on the Owner. Don't merge. The Owner
 merges, or says "merge it", and then git.md "Merging" applies.
 
-Set this session's digest row `ready` ("The set digest", step 1).
+Set this session's digest row `ready` (reference.md "The set digest").
 
 With a `Then start:` block, a dependent stacking on this PR alone may
 start now: reference.md "Starting a dependent at step 5".
@@ -246,10 +248,9 @@ When it applies, run it as reference.md "Running the fast lane" says
 
 ## Keeping up with the base
 
-Other sessions' PRs land while this one waits. Don't poll for that.
-Check the PR's `mergeable_state` (from `pr_state.py`, or the GitHub MCP
-`pull_request_read`) at times the loop is already awake: every wake for CI
-or a review, and before every push.
+Other sessions' PRs land while this one waits. Check `mergeable_state`
+(`pr_state.py`, or `pull_request_read`) on every wake and before every
+push; never poll for it.
 
 - **A stacked PR's base PR merged:** check the base PR at every wake
   too, and restack as reference.md "Restacking" says; never merge the
