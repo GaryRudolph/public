@@ -413,7 +413,9 @@ When the PR merges, close the session out without waiting on the Owner
    other prerequisites still open is theirs to start. A dependent that
    stacks on this PR alone may already have started at step 5. If
    `create_session` fails or times out, check for it the same way (title
-   and queue line) before anything else, since a timeout may still have started it;
+   and queue line; for a ship session, its `[exec] Ship` title and
+   `Digest row: c-<n>` line, since it has no queue line) before anything
+   else, since a timeout may still have started it;
    only when no such session exists, try once more, check again the same
    way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
    model and effort, its prompt) and name it in the final report. The card
