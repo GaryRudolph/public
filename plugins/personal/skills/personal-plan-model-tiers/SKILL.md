@@ -4,8 +4,9 @@ description: >-
   Passive STOP-and-swap driver for a tiered plan: groups tagged steps into
   waves and writes a STOP marker with the next model and a handoff prompt
   at each tier boundary; the Owner swaps models. Use for "split a plan by
-  model tier", "STOP-and-swap", "stop when the model should change", or
-  when the harness can't set a model per subagent.
+  model tier", "STOP-and-swap", "stop when the model should change", when
+  a plan's ## Execution recommends it, or when the harness can't set a
+  model per subagent.
 ---
 
 # personal-plan-model-tiers
