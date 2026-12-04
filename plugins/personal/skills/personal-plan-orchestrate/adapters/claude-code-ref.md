@@ -159,7 +159,7 @@ avoids the runner Stop hook.
 - **A cloud session** gets its own `claude/…` branch from the default
   branch: `resume.md` "Resume", path (b), fast-forwards it to the prompt's
   branch. One the kickoff starts
-  with `create_session` ("A new session" above) is assigned the task
+  with `create_session` (`claude-code.md` "Asking the Owner", "A new session") is assigned the task
   branch itself.
 - **No resume.** Claude Code reruns a failed agent, and every agent that
   started after it, even completed ones. So the parent starts a new run

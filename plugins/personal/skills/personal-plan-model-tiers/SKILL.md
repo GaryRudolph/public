@@ -24,8 +24,6 @@ repeat them.
 
 ## Gates (fail-closed)
 
-These hold in every chat that runs a wave or a review of this plan.
-
 **Review gate (fail-closed).** Before starting wave N+1 (via a STOP or
 Kickoff prompt), verify wave N's review verdict is `PASS` — either
 `last review: wave-N PASS` on the Status line or a matching `PASS` line
@@ -274,8 +272,8 @@ ambiguous answer, or failure to respond) as **new chat**, and on such a
 runner as a card: nothing starts spending without a yes.
 
 Fail closed: anything but an explicit "this session" means new chat, and
-an earlier "continue" elsewhere is no waiver (plan-execution.md "STOP gate
-semantics (fail closed)").
+an earlier "continue" elsewhere is no waiver, and only "run unattended"
+authorizes several steps (plan-execution.md "STOP gate semantics").
 
 ### 7. Branch on the answer
 
