@@ -117,8 +117,9 @@ Pick one mode by the ladder in the standard's §"Execution recommendation"
 (first match wins): `this session`, `this session with subagents`,
 [`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md),
 [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) or
-`a session per PR`. Count prospective waves with the no-thrash rule in
-memory for the direct-sized test; write no markers. Name the harness
+`a session per PR`. Count prospective waves for the direct-sized test with
+`python3 -I ../personal-plan-orchestrate/scripts/plan_state.py waves
+<plan>`, never `--write`. Name the harness
 you're on for rules 3 and 4.
 
 The PR is the unit of handoff. Read the plan for how it lands: its

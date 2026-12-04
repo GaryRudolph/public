@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
-from plan_state import kickoff_prompt, md_section, next_action, state, step_spec  # noqa: E402
+from plan_state import kickoff_prompt, md_section, next_action, state, step_spec, waves, write_markers  # noqa: E402
 
 KICK = """```
 --- KICKOFF: begin orchestration at [deep] ---
@@ -875,6 +875,88 @@ def md_section_returns_a_sections_body_and_nothing_for_a_placeholder():
     t = "# T\n\n## Decisions so far\n\n- a\n- b\n\n## Other\n\nx\n"
     assert md_section(t, "decisions so far") == "- a\n- b" and md_section(t, "missing") == ""
     assert md_section("## Environment notes\n\n- none yet\n", "environment notes") == ""
+
+
+def tags(*steps):
+    """An unmarked plan: one '## mN' heading per milestone, then '#### sK - [tag] title' steps."""
+    out, ms = ["# P", ""], None
+    for sid, tag, *title in steps:
+        m, k = sid.split(".")
+        if m != ms:
+            out += [f"## {m} - M", ""]
+            ms = m
+        out.append(f"#### {k} - [{tag}] {title[0] if title else 'step ' + sid}")
+    return "\n".join(out) + "\n"
+
+
+def grouped(text):
+    return [(w["tier"], w["steps"], w["folded"]) for w in waves(text)["waves"]]
+
+
+@test
+def waves_fold_a_short_fast_run_into_the_adjacent_exec_wave_and_keep_its_tag():
+    t = tags(("m1.s1", "fast"), ("m1.s2", "exec"), ("m1.s3", "fast"), ("m1.s4", "fast"), ("m1.s5", "deep"))
+    assert grouped(t) == [("exec", ["m1.s1", "m1.s2", "m1.s3", "m1.s4"], ["m1.s1", "m1.s3", "m1.s4"]),
+                          ("deep", ["m1.s5"], [])], grouped(t)
+
+
+@test
+def waves_keep_three_or_more_fast_steps_as_their_own_wave():
+    t = tags(("m1.s1", "exec"), ("m1.s2", "fast"), ("m1.s3", "fast"), ("m1.s4", "fast"))
+    assert grouped(t) == [("exec", ["m1.s1"], []), ("fast", ["m1.s2", "m1.s3", "m1.s4"], [])], grouped(t)
+
+
+@test
+def waves_never_fold_fast_into_deep_or_xdeep():
+    t = tags(("m1.s1", "deep"), ("m1.s2", "fast"), ("m1.s3", "xdeep"), ("m1.s4", "xdeep"))
+    assert grouped(t) == [("deep", ["m1.s1"], []), ("fast", ["m1.s2"], []), ("xdeep", ["m1.s3", "m1.s4"], [])], grouped(t)
+
+
+@test
+def waves_cross_milestones_and_name_each_part():
+    w = waves(tags(("m1.s1", "exec"), ("m1.s2", "exec"), ("m2.s1", "exec")))["waves"]
+    assert len(w) == 1 and w[0]["name"] == "m1 s1-s2, m2 s1", w
+
+
+@test
+def the_consolidation_step_gets_its_own_wave_even_after_a_deep_one():
+    t = tags(("m1.s1", "deep"), ("m1.s2", "deep", "Consolidate the plan's code"))
+    assert grouped(t) == [("deep", ["m1.s1"], []), ("deep", ["m1.s2"], [])], grouped(t)
+
+
+@test
+def write_markers_puts_each_marker_above_its_first_heading():
+    t = tags(("m1.s1", "fast"), ("m1.s2", "exec"), ("m1.s3", "deep"))
+    out = write_markers(t, waves(t))
+    assert "\n\n--- WAVE 1 [exec] ---\n#### s1 - [fast]" in out and "#### s2 - [exec] step m1.s2\n\n--- WAVE 2 [deep] ---\n#### s3" in out, out
+    again = waves(out)
+    assert again["markers_present"] and not again["violations"] and not again["waves"], again
+
+
+@test
+def marked_plans_are_checked_not_regrouped():
+    t = "# P\n\n--- WAVE 1 [exec] ---\n#### s1 - [deep] Too deep\n#### s2 - [fast] ok\n\n--- WAVE 2 [xdeep] ---\n#### s3 - [deep] Not xdeep\n"
+    w = waves(t)
+    assert w["markers_present"] and w["waves"] == [] and len(w["violations"]) == 2, w
+    assert "[deep] step s1 (line 4) is inside an [exec] wave" in w["violations"][0], w
+    assert "holds only [xdeep] steps" in w["violations"][1], w
+
+
+@test
+def waves_cli_writes_once_and_exits_2_on_a_violation():
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "plan.md"
+        p.write_text(tags(("m1.s1", "exec"), ("m1.s2", "deep")))
+        cli = [sys.executable, "-I", str(Path(sys.argv[1]) / "plan_state.py"), "waves", str(p), "--write"]
+        r = subprocess.run(cli, capture_output=True, text=True)
+        assert r.returncode == 0 and json.loads(r.stdout)["wrote"] is True, r
+        assert p.read_text().count("--- WAVE") == 2
+        r = subprocess.run(cli, capture_output=True, text=True)
+        assert r.returncode == 0 and json.loads(r.stdout)["wrote"] is False and p.read_text().count("--- WAVE") == 2, r
+        p.write_text("--- WAVE 1 [fast] ---\n#### s1 - [exec] x\n")
+        before = p.read_text()
+        r = subprocess.run(cli, capture_output=True, text=True)
+        assert r.returncode == 2 and json.loads(r.stdout)["violations"] and p.read_text() == before, r
 
 
 failed = 0
