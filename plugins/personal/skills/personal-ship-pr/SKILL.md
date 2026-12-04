@@ -160,7 +160,8 @@ open.
 
 `scripts/pr_state.py` prints the facts for this checklist (checks on the
 head, reviews on the head, threads and their replies, `mergeable_state`,
-and leftover handoff files in `branch_files`); you judge each bullet.
+and leftover handoff files in `branch_files`, which is only a clean
+answer while `branch_files_complete` is true); you judge each bullet.
 Without `gh`, read the same from the GitHub MCP's `pull_request_read`.
 
 Check:

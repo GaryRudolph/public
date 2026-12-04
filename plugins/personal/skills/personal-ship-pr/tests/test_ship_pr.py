@@ -153,6 +153,13 @@ check("no verdict fields", s and not {"verdict", "ready", "ok"} & set(s), s and 
 print("pr_state.py: merge-ready facts")
 check("mergeable facts", s and s["mergeable"] is True and s["mergeable_state"] == "clean", s)
 check("no leftover files on a clean PR", s and s["branch_files"] == [], s and s["branch_files"])
+check("file list is complete when GitHub listed every changed file", s and s["branch_files_complete"] is True, s)
+f = Fake()
+pr = json.load(open(os.path.join(f.dir, key(f"repos/{REPO}/pulls/7") + ".json")))
+f.put(f"repos/{REPO}/pulls/7", {**pr, "changed_files": 3001})
+rc, s, err = f.run()
+check("file list is flagged incomplete when the PR changed more files than GitHub listed",
+      rc == 0 and s and s["branch_files_complete"] is False, (rc, s and s.get("branch_files_complete"), err))
 f = Fake()
 H = "specs/handoffs/"
 f.put(f"repos/{REPO}/pulls/7/files?per_page=100", [

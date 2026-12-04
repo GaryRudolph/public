@@ -33,7 +33,9 @@ ones; not the head tree, which truncates on large repos) that step 5 says
 must be gone, i.e. under `specs/handoffs/` a plan (`plan-*.md`), session
 handoff (`handoff-*.md`, but not a milestone handoff `handoff-m<N>-*.md`),
 walk (`walk-*.md`), review-guide draft (`*-review.md`) or anything inside a
-`*-review/` folder.
+`*-review/` folder. `branch_files_complete` is false when GitHub lists fewer
+files than the PR changed (it stops at 3,000), so `branch_files` may miss
+some and the agent can't call the tree clean from it.
 
 It reports facts and emits no verdicts: which failure the change caused,
 what a finding means and what to do next are the agent's calls
@@ -175,6 +177,7 @@ def snapshot(repo, number):
         "threads": list(threads.values()),
         "branch_files": sorted(f["filename"] for f in files
                                if f.get("status") != "removed" and leftover(f["filename"])),
+        "branch_files_complete": len(files) >= pr.get("changed_files", len(files)),
     }
 
 
