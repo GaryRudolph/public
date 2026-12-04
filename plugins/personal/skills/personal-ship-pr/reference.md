@@ -11,6 +11,7 @@ Contents:
 - Running the fast lane
 - Restacking
 - Tier the resolution
+- Parking
 - After the merge
 - Archive check
 - Child sessions
@@ -184,6 +185,21 @@ on is the Owner's "merge it"). `[check]`: the same, with the remerge-diff
 hunks pasted in a fenced block so the Owner can read them on a phone. For
 example: `Fixed the conflict in i18n/en.json: kept both sides' new keys.
 Resolution [skip]. Merge once CI is green; no review round needed.`
+
+## Parking
+
+- With `gh`: `pr_state.py --pr <n> --wait-until conflict --interval 900
+  --timeout 6600` in a background Bash with `timeout` 7200000, so the
+  script's own deadline comes first. It costs no context until it exits.
+  Exit 3 (nothing yet): re-arm it. Exit 0: if the PR merged or closed,
+  stop and report the final status ("Status", "After the merge"), with a
+  notification; if
+  it's `dirty` or `behind`, handle it as above, wait for CI, and report
+  and notify again.
+- On the web: a `send_later` check-in every two hours that reads
+  `mergeable_state` and does the same, for 24 hours at most. Then stop
+  parking and say so in the status line; the Owner can say "keep
+  watching".
 
 ## After the merge
 
