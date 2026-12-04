@@ -71,7 +71,7 @@ details ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size
 
   <section style="display:grid;gap:12px">
     <div>
-      <h2>Merge order</h2>
+      <h2 id="order-head">Merge order</h2>
       <p class="sub" id="howto"></p>
     </div>
     <ol class="ladder" id="ladder"></ol>
@@ -192,6 +192,7 @@ function renderHowto() {
   const main = data.meta.defaultBranch || "main";
   const code = () => el("code", null, main);
   const t = (s) => document.createTextNode(s);
+  document.getElementById("order-head").textContent = isQueue() ? "Sessions" : "Merge order";
   if (isQueue()) {
     p.replaceChildren(t("One row per session, in queue order. A row that waits names the sessions it comes after; it starts once they merge, or once the one it stacks on is out of draft. Each session writes its own row when it starts, opens its PR and merges. Merge a PR when it's merge-ready, and tick its row once you have."));
     return;
