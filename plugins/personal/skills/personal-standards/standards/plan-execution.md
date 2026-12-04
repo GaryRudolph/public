@@ -68,6 +68,10 @@ A plan, prompt or older doc that cites `plan-execution.md "<section>"` finds it 
 | Printing a prompt in chat | [session-handover.md](session-handover.md#printing-a-prompt-in-chat) |
 | Handing work to another session | [session-handover.md](session-handover.md#handing-work-to-another-session) |
 | Session lifetime and context | [session-handover.md](session-handover.md#session-lifetime-and-context) |
+| Token log, Counting header | [plan-tokens.md](plan-tokens.md#token-line-format) |
+| Fix-up waves | [plan-waves.md](plan-waves.md#wave-annotation-format) |
+| How the tiers compare | [plan-models.md](plan-models.md#how-the-tiers-compare) |
+| Order, The set digest, The baton pass | [session-handover.md](session-handover.md#handing-work-to-another-session) |
 | Cost table | [plan-cost.md](plan-cost.md#cost-table) |
 | Who updates progress, and how | [plan-progress.md](plan-progress.md#who-updates-progress-and-how) |
 | Progress tracking | [plan-progress.md](plan-progress.md#progress-tracking) |

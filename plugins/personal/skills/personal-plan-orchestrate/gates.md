@@ -135,7 +135,7 @@ The hook compares the limit itself with the previous launch's
 needs `gate-guard` approved for the wave being launched, so editing the Cost table's Total row to lift the trip
 point is a raise too. A fall in `cost.actual` needs the same approval: the Token
 log grows, but a better-source line replaces the lines it covers
-(`plan-execution.md` "Token log") and can lower the total, so the human says so.
+(`plan-tokens.md` "Token log") and can lower the total, so the human says so.
 
 **Over expected, a note.** Once `plan_state.py`'s `cost.actual` passes
 `cost.expected_total`, add `| over expected: ~$<actual> of ~$<total>` to

@@ -34,12 +34,13 @@ Canonical reference for tier definitions, the `[fast]` downgrade and
 picker, the Kickoff template, token lines, expected cost, the Cost table,
 the Review log and progress tracking:
 
-> `../personal-standards/standards/plan-execution.md` §"Model-tier stop
-> points", §"Progress tracking", §"STOP gate semantics (fail closed)"
+> `../personal-standards/standards/plan-execution.md` (STOP gate
+> semantics, review gate) and the files it indexes: `plan-waves.md`,
+> `plan-progress.md`, `plan-models.md`, `plan-cost.md`, `plan-tokens.md`,
+> `session-handover.md`
 
-Read only the section you need: find its heading with Grep and read from
-there to the next heading. Never load the whole file in the loop; it is
-larger than this kit. Where the kit and the standard disagree on how an
+Read only the section you need: find its heading with Grep in the file
+that holds it and read from there to the next heading. Where the kit and the standard disagree on how an
 orchestrate run works (the kickoff question, unattended mode, the per-wave
 handoff, fix-up numbering), the kit wins.
 

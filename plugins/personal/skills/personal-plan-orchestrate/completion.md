@@ -3,8 +3,8 @@
 Part of [`SKILL.md`](SKILL.md): read it when `plan_state.py` has no `next`
 and the last review passed. The parent closes the plan, opens the draft PR,
 hands the PR's watch to a small session, and ends. The rules it cites from
-`plan-execution.md` are in its "Final completion (all groups done)"
-section; read that section alone.
+the plan standard are in `plan-progress.md` "Final completion (all groups
+done)"; read that section alone.
 
 When `plan_state.py` has no `next` and the last review passed:
 1. Mark every step done and flip the todos; replace the Kickoff marker with

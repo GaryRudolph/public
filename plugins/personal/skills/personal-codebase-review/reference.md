@@ -245,7 +245,7 @@ asked for the fixes unattended.
 
 Titled `[deep] Walk r{N} findings`, queued as core.md "Queue sessions" says
 (its `tldr` starting with the `[deep]` row's model and effort), with this
-prompt behind the header and preflight (plan-execution.md "Handing work to
+prompt behind the header and preflight (session-handover.md "Handing work to
 another session"):
 
 ```markdown

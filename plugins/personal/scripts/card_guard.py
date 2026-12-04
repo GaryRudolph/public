@@ -8,7 +8,7 @@ more: which tier is right is the author's call.
 
 A title carries a tier when it holds a bracketed tier token, `[xdeep]`, `[deep]`, `[exec]` or `[fast]`,
 anywhere: core.md "Queue sessions" puts it first (`[fast] ...`, `2 after 1 [exec]: ...`), and a driver's wave
-title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-execution.md). A header line starts `Model:` or `Preflight:`, leading whitespace allowed.
+title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-waves.md). A header line starts `Model:` or `Preflight:`, leading whitespace allowed.
 `create_session`'s prompt is optional: a session with no prompt has no header to check, but its title still
 needs a tier. A card's prompt is its whole hand-over, so an empty or missing one fails the header check.
 

@@ -239,7 +239,7 @@ reads it starts nothing.
 ## Cards
 
 Deferred and held items, queued as core.md "Queue sessions" says. Each
-prompt opens with the header from plan-execution.md "Handing work to
+prompt opens with the header from session-handover.md "Handing work to
 another session":
 
 ```text

@@ -14,12 +14,12 @@ Shared tagging layer for tiered plans. The canonical reference for tier
 definitions, the `[fast]` downgrade checklist, the `[xdeep]` upgrade
 checklist, tag placement, the Shape section and the execution modes lives in:
 
-> `../personal-standards/standards/plan-execution.md` §"Model-tier stop
-> points"
+> `../personal-standards/standards/plan-tagging.md`
 
-Read that section's "Tiers", "`[fast]` downgrade checklist", "`[xdeep]`
-upgrade checklist", "Tag placement", "Shape" and "Execution recommendation"
-subsections first when in doubt. This file does not duplicate them.
+Read its "Tiers", "`[fast]` downgrade checklist", "`[xdeep]` upgrade
+checklist", "Tag placement", "Shape" and "Execution recommendation"
+sections when in doubt, and `plan-models.md` "Model picker" for the model
+and effort. This file does not duplicate them.
 
 ## What this skill does — and does not do
 
@@ -130,7 +130,7 @@ steps, a change past about 400 lines, independent fixes. More than one
 PR is rule 2, `a session per PR`, unless rule 1 already kept a
 direct-sized plan in `this session`: group the steps into PRs (split by PR,
 never by step; a bookkeeping-only step rides in its work PR), number them
-with their `after` waits as plan-execution.md "Handing work to another
+with their `after` waits as session-handover.md "Handing work to another
 session" ("Order") titles them, and run
 the ladder again on each PR's steps for that session's own mode and
 model.
@@ -210,7 +210,6 @@ After tagging, print a short summary so the Owner can size the work:
   active driver, on Claude Code and Grok Build Desktop. Same wave grouping, but the
   `[deep]` parent dispatches each wave to subagents on the tier's model and
   pauses only where its recorded mode stops.
-- `../personal-standards/standards/plan-execution.md` §"Model-tier stop
-  points" — canonical reference for tiers, the downgrade checklist, tag
-  placement, the Shape section, and the execution modes and their ladder
-  (§"Execution recommendation").
+- `../personal-standards/standards/plan-tagging.md` — canonical reference
+  for tiers, the downgrade checklist, tag placement, the Shape section,
+  and the execution modes and their ladder ("Execution recommendation").
