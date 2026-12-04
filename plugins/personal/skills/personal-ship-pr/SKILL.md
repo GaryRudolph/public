@@ -133,8 +133,8 @@ repo asks for.
    --wait-until change --timeout 120`; on the web, one `send_later`),
    read the PR (`pr_state.py`, or `pull_request_read`): its
    `requested_reviewers`, the reviews on the head, and `pr_state.py`'s
-   `review_requests` since the last `ready_for_review` or push (the PR's
-   timeline): Copilot leaves `requested_reviewers` once it starts work,
+   `review_requests` that have no `answered_at` yet (from the PR's
+   timeline; a later `review_request_removed` for it cancels one): Copilot leaves `requested_reviewers` once it starts work,
    minutes before its review posts. A reviewer in any of them, whether a ruleset added it
    (Copilot, Claude Code Review) or the Owner did by hand, is a requested
    review: wait for it on the head commit. When none is there, this step

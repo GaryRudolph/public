@@ -28,8 +28,10 @@ read across every page.
 
 `review_requests` lists the PR timeline's `ready_for_review`,
 `review_requested` and `review_request_removed` events in order, with a
-user's login or a team's slug: Copilot leaves `requested_reviewers` once it
-starts work, minutes before its review posts, so step 4 reads this too.
+user's login or a team's slug, and for each request `answered_at`: the
+first review after it by that reviewer, or null. Copilot leaves
+`requested_reviewers` once it starts work, minutes before its review
+posts, so step 4 reads this too.
 
 The snapshot also carries what personal-ship-pr step 5 checks by hand:
 `draft`, `mergeable` and `mergeable_state`, and `branch_files`: the paths
@@ -175,11 +177,7 @@ def snapshot(repo, number):
         "mergeable": pr.get("mergeable"), "mergeable_state": pr.get("mergeable_state"),
         "head_sha": head, "head_ref": pr["head"]["ref"], "base_ref": pr["base"]["ref"],
         "requested_reviewers": [u["login"] for u in pr.get("requested_reviewers", [])],
-        "review_requests": [{"event": e["event"], "at": e.get("created_at"),
-                             "reviewer": (e.get("requested_reviewer") or {}).get("login")
-                             or (e.get("requested_team") or {}).get("slug")}
-                            for e in timeline
-                            if e.get("event") in ("ready_for_review", "review_requested", "review_request_removed")],
+        "review_requests": review_requests(timeline, reviews),
         "checks": {"total": len(checks), "pending": pending, "failed": failed, "all": checks},
         "reviews": [{"id": r["id"], "author": r["user"]["login"], "state": r["state"],
                      "commit_id": r.get("commit_id"), "on_head": r.get("commit_id") == head,
@@ -190,6 +188,24 @@ def snapshot(repo, number):
                                if f.get("status") != "removed" and leftover(f["filename"])),
         "branch_files_complete": len(files) >= pr.get("changed_files", len(files)),
     }
+
+
+def review_requests(timeline, reviews):
+    """The timeline's ready and review-request events in order. A request's `answered_at` is the first review
+    submitted after it by a login starting with the requested name (`Copilot` posts as `copilot-pull-request-reviewer`)."""
+    out = []
+    for e in timeline:
+        if e.get("event") not in ("ready_for_review", "review_requested", "review_request_removed"):
+            continue
+        who = (e.get("requested_reviewer") or {}).get("login") or (e.get("requested_team") or {}).get("slug")
+        item = {"event": e["event"], "at": e.get("created_at"), "reviewer": who}
+        if e["event"] == "review_requested":
+            after = sorted(r["submitted_at"] for r in reviews
+                           if who and r.get("submitted_at") and r["submitted_at"] > (e.get("created_at") or "")
+                           and r["user"]["login"].lower().startswith(who.lower()))
+            item["answered_at"] = after[0] if after else None
+        out.append(item)
+    return out
 
 
 def fingerprint(s):
