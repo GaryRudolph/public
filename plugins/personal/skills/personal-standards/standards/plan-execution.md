@@ -290,7 +290,7 @@ The folded-step case (`[fast]` steps inside an `[exec]` wave) always satisfies t
 
 ### Model picker
 
-*As of 2026-12-04.* One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code or the Grok Build Desktop. Cursor became Grok Build on 2026-11-30: the Grok Build Desktop row is the app formerly called Cursor, and the `grok` row is the Grok Build CLI on Grok Build's own models. Gemini 4 runs only in Antigravity CLI (`agy`), which replaced Gemini CLI for everyone but Code Assist Enterprise.
+*As of 2026-12-04.* One row per harness, one column per tier, effort in parentheses. "Switch harness" means the harness has nothing at that tier: run that wave in Claude Code or the Grok Build Desktop. Cursor became Grok Build on 2026-11-30: the Grok Build Desktop row is the app formerly called Cursor, and the `grok` row is the Grok Build CLI (the `grok` command) on Grok Build's own models. Gemini 4 runs only in Antigravity CLI (`agy`), which replaced Gemini CLI for everyone but Code Assist Enterprise.
 
 | Harness | `[xdeep]` | `[deep]` | `[exec]` | `[fast]` |
 |---|---|---|---|---|
@@ -650,7 +650,7 @@ For an audit-shaped wave ([upgrade checklist](#xdeep-upgrade-checklist)), use `/
 Rules for filling in the template:
 
 - `<absolute path to the plan file>` is the **fully-qualified absolute path** to the plan file, resolved when the plan was identified — for example: `/Users/gary/Projects/personal/public/.scratch/plan-topic-word.md`. Never emit a bare filename or a repo-relative path — the next chat may start from a different working directory. The one exception is a plan tracked in `specs/handoffs/` on a runner: give its repo-relative path, because the branch (named on the `On branch` line) is reopened on another machine where the container's absolute path means nothing.
-- The `Next model` block names Grok Build Desktop and Claude Code. When the plan runs in Codex, Antigravity CLI, Muse Code, or the `grok` TUI, replace the Grok Build Desktop row with that harness's row from the [Model picker](#model-picker).
+- The `Next model` block names Grok Build Desktop and Claude Code. When the plan runs in Codex, Antigravity CLI, Muse Code, or the `grok` CLI, replace the Grok Build Desktop row with that harness's row from the [Model picker](#model-picker).
 - Name the next group using whatever identifiers the plan uses: if headings
   carry IDs, use those (e.g. `m2 s1-s4`); if not, use exact title text
   (e.g. `the "Wire Redis client" through "Write integration tests" steps`).
