@@ -2,7 +2,8 @@
 
 Source: GaryRudolph/public#152 (head b98d03a), the four unresolved `[security]` Copilot threads
 Order: the declined one first (highest severity), then the three fixed ones in thread order
-Status: 4 of 4 recorded; end pending
+Status: 4 of 4 recorded; end in progress
+End: Owner chose: reply on all four threads and resolve t2-t4; make the t1 fix in #152 now with the walk file removed in the same push, then resolve t1
 
 ## t1 Object-storage fallback never requires access control
 Kind: decision
