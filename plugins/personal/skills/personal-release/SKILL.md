@@ -81,7 +81,8 @@ The flow is versioning.md "Hotfix flow"; the skill's part:
    merged, get the same fix onto `main` (the backport workflow, or a
    cherry-pick PR).
 3. Release from the line branch ("Cut a release" step 4, with `--ref` or
-   `--line`): `level=patch`, or `level=minor` on a `release/vX` line.
+   `--line`): `level=patch`, or `level=minor` on a `release/vX` line. The
+   hotfix tag doesn't need to be on `main`.
 4. **Android Play:** override `BUILD_CODE` for the upload
    (versioning.md "Android Play caveat for hotfixes"), and note the override
    in the release notes. iOS needs nothing.
