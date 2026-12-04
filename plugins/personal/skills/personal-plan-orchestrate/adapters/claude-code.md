@@ -207,14 +207,17 @@ deny reads `PreToolUse:Workflow hook error: personal-plan-orchestrate gate:
 8. A raised guard carries an approval of `gate-guard`, and a raised fix-up
    cap one of `gate-1`. Raised since this session's last launch, or, in a
    session with no launch of the plan yet (a fresh session answering a
-   stop), since the plan as committed before the session began: the newest
-   commit of it authored before the transcript's first timestamp.
+   stop), since the plan as committed before the session began: the commit
+   of it with the latest committer time before the transcript's first
+   timestamp (committer time, since an amend made in this session keeps the
+   old author time).
 9. Every group's directory and the plan's repo are on a task branch with
    `origin/HEAD` known, the branch being the group's; the plan and a
    refreshed handoff are committed and pushed, and so is every working
    directory of the last run.
-10. A new `WAIVED` line (new against rule 8's baseline) is the Owner's
-   message verbatim, typed in this session.
+10. A new `WAIVED` line (new against rule 8's baseline, counted line by
+   line, so the same words waived again are new) is the Owner's message
+   verbatim, typed in this session.
 
 The numbers are `orchestrate_gate.py`'s.
 

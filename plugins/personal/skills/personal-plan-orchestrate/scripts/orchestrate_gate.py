@@ -37,10 +37,12 @@ true, from disk and from the transcript, and fails closed:
    human approval of gate-guard, and a raised fix-up cap one of gate-1
    (rule 2 then checks the words). In a session with no launch of this plan
    yet (a fresh session the Owner answers a stop in), the baseline is the plan
-   as committed before the session began: the newest commit of it authored
-   before the transcript's first timestamp (author time, which a reword
-   fix-up's rebase keeps). With no such commit (the kickoff session) there
-   is no baseline.
+   as committed before the session began: of the commits that touch it, the
+   one with the latest committer time before the transcript's first
+   timestamp (committer time, since an amend or rebase made in this session
+   keeps the old author time). With no such commit (the kickoff session)
+   there is no baseline. Waivers are counted line by line, so a second
+   WAIVED line with the same words is new.
 9. Orchestrate runs only on a task branch, in both modes and on every
    machine. Every group's working directory has its group's branch checked
    out, and neither it nor the branch of the repo that holds the plan is
@@ -97,6 +99,7 @@ import re
 import signal
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -438,20 +441,25 @@ def started_at(transcript_path):
 
 
 def committed_before(plan_path, start, state):
-    """plan_state of the plan as committed before this session began (the newest commit of it authored before
-    start), or None: no start time, a plan in no git repo, or no such commit (the kickoff session wrote it)."""
+    """plan_state of the plan as committed before this session began (of the commits that touch it, the one with the
+    latest committer time before start), or None: no start time, a plan in no git repo, or no such commit (the
+    kickoff session wrote it). Committer time, since an amend or rebase made in this session keeps the old author
+    time; the latest by time, since log order is not time order."""
     if start is None:
         return None
     p = Path(plan_path).resolve()
     d = str(p.parent)
     if remote_of(d) is None:
         return None
-    log = git(d, "log", "--format=%H %at", "--", p.name)
+    log = git(d, "log", "--format=%H %ct", "--", p.name)
     if log.returncode:
         raise RuntimeError(f"git log in {d}: {log.stderr.strip()[:200]}")
-    sha = next((h for h, at in (l.split() for l in log.stdout.splitlines() if l.strip()) if int(at) < start), None)
-    if sha is None:
+    # (time, -position): on a tie within one second, the commit git log lists first, the newer one, wins.
+    before = [(int(ct), -i, h) for i, (h, ct) in enumerate(l.split() for l in log.stdout.splitlines() if l.strip())
+              if int(ct) < start]
+    if not before:
         return None
+    sha = max(before)[2]
     shown = git(d, "show", f"{sha}:./{p.name}")
     if shown.returncode:
         raise RuntimeError(f"git show {sha} in {d}: {shown.stderr.strip()[:200]}")
@@ -568,9 +576,14 @@ def check(inp):
         if not_an_answer(w.get("words"), prompt):
             deny(f"the WAIVED line for wave {w.get('wave')} ({w.get('group')}) records the Kickoff prompt or its mode line; a paste waives nothing")
     if segs or base is not None:
-        had = prior_state.get("waivers") or []
+        # Count lines, not distinct ones: a second WAIVED line with the same words is a new waiver too.
+        had = Counter(json.dumps(w, sort_keys=True) for w in prior_state.get("waivers") or [])
         for w in fresh.get("waivers") or []:
-            if w not in had and not any(t["human"] and norm(t["text"]) == norm(w.get("words")) for t in turns):
+            key = json.dumps(w, sort_keys=True)
+            if had[key]:
+                had[key] -= 1
+                continue
+            if not any(t["human"] and norm(t["text"]) == norm(w.get("words")) for t in turns):
                 deny(f"the WAIVED line for wave {w.get('wave')} ({w.get('group')}) is not a human message of this session, verbatim; a waiver records the Owner's answer")
     answers = [(g.get("answer") or {}).get("answer") for g in groups if isinstance(g.get("answer"), dict)]
     if args.get("approved") or answers:

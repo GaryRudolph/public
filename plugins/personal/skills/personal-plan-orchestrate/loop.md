@@ -219,10 +219,15 @@ a new session from the pasted prompt.
 ### After an answer
 
 In the turn the Owner's answer starts (a typed reply) or joins (a dialog's
-answer), first check that no other session took it: `git fetch origin
-<task branch>`, and if `origin/<task branch>` moved past this session's
-last push (the save at its stop, or in a resumed session its confirmation
-commit), another session took the run over. Say so in one line, naming it
+answer), first check that no other session took it. Where the plan's
+repo has a remote, `git fetch origin <task branch>`: if `origin/<task
+branch>` moved past this session's last push (the save at its stop, or in
+a resumed session its confirmation commit), another session took the run
+over. With no remote (a gated plan on a workstation, `SKILL.md` "Files a
+run keeps"), compare the branch's `HEAD` with this session's last commit
+instead, since a session on the same machine commits to the same
+checkout; a plan in no git repo has nothing to compare, so skip the
+check. Say so in one line, naming it
 where `list_sessions` shows it (`<branch> moved on to <sha> in <session>;
 answer there, this one stops here`), and end, writing nothing. Otherwise clear `BLOCKED`, then go through "Each unit" from step 1 (refresh
 the handoff, commit, push, `plan_state.py`, a fresh snapshot) and launch the

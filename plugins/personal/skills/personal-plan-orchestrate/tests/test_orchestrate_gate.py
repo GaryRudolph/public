@@ -54,7 +54,7 @@ def write_plan(mode="gated | proposed gated (harness=claude-code runner=none) | 
                save=True, log="", prompt=None, status="0/1 groups done | updated 2026-10-06", cost=None, tokens="",
                complete=False, when=None):
     """Write the plan and its handoff; with save, commit both in one commit and push, as each wave's bookkeeping does.
-    complete writes a finished plan; when is the commit's author time, in epoch seconds (default: now)."""
+    complete writes a finished plan; when is the commit's time, author and committer, in epoch seconds (default: now)."""
     paste = "".join(f"      {line}\n" for line in prompt) if prompt else ""
     marker = "plan complete" if complete else "begin orchestration at [deep]"
     plan.write_text(f"```\n--- KICKOFF: {marker} ---\n  Status: {status}\n"
@@ -68,11 +68,12 @@ def write_plan(mode="gated | proposed gated (harness=claude-code runner=none) | 
         git("add", str(plan), str(handoff))
         if git("status", "--porcelain"):
             if when is not None:
-                os.environ["GIT_AUTHOR_DATE"] = f"@{int(when)} +0000"
+                os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = f"@{int(when)} +0000"
             try:
                 git("commit", "-q", "-m", "update plan-x and its handoff")
             finally:
                 os.environ.pop("GIT_AUTHOR_DATE", None)
+                os.environ.pop("GIT_COMMITTER_DATE", None)
         git("push", "-q", "-u", "origin", "feature/x")
     return state(plan.read_text())
 
@@ -879,6 +880,19 @@ def a_resume_at_the_guard_checks_a_raise_against_the_plan_before_the_session():
     # The fix-up cap follows the same baseline.
     capped = write_plan(PROMPTED.replace("fixups 2", "fixups 3"), prompt=kickoff_prompt("unattended"), when=NOW + 700)
     assert "fix-up cap rose" in hook(seg(args(state=capped, groups=TASK)), fresh(paste(), at=NOW + 650), runner=True)
+    # An amend after the session began keeps the old author time; the committer time says it is this session's.
+    write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), status="BLOCKED at gate guard | 0/1 groups done", when=NOW + 800)
+    plan.write_text(plan.read_text().replace("guard 2x", "guard 4x"))
+    handoff.write_text(handoff.read_text().replace("guard 2x", "guard 4x"))
+    git("add", str(plan), str(handoff))
+    os.environ["GIT_COMMITTER_DATE"] = f"@{int(NOW + 900)} +0000"
+    try:
+        git("commit", "-q", "--amend", "--no-edit")
+    finally:
+        os.environ.pop("GIT_COMMITTER_DATE", None)
+    git("push", "-q", "-f", "origin", "feature/x")
+    amended = state(plan.read_text())
+    assert "cost guard rose" in hook(seg(args(state=amended, groups=TASK)), fresh(paste(), at=NOW + 850), runner=True)
     write_plan()
 
 
@@ -893,6 +907,11 @@ def a_resume_at_gate_1_takes_a_waiver_only_from_a_human_message_here():
     assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("ship it as is")), runner=True) is None
     # A waiver an earlier session recorded is not re-checked here.
     assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 600), runner=True) is None
+    # The same words waived again after another CONCERNS is a new line: it needs a human message here too.
+    again = waived + concerns + "review wave-1 (repo m1 s1) 1111111..2222222: WAIVED - ship it as is - 2026-10-08\n"
+    st = write_plan(PROMPTED, prompt=kickoff_prompt("unattended"), log=again, status="0/1 groups done | updated 2026-10-08", when=NOW + 700)
+    assert "not a human message of this session" in hook(seg(args(state=st, groups=TASK)), fresh(paste(), at=NOW + 650), runner=True)
+    assert hook(seg(args(state=st, groups=TASK)), fresh(paste(), asked, human("ship it as is"), at=NOW + 650), runner=True) is None
     write_plan()
 
 
