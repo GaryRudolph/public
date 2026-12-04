@@ -9,12 +9,13 @@ description: >-
 
 # Makefile Align Skill
 
-Read `reference.md` (in this skill's directory) before starting — it holds the
-`repos.mk` contract, per-stack recipe expectations, known-defect checks, rename
-guidance, and template usage notes referenced throughout this workflow.
-
 Load `../personal-standards/standards/makefile.md` for the canonical target
-vocabulary and delegation rules.
+vocabulary and delegation rules. Project or org Makefile conventions override
+it when documented; note the override in the report.
+
+`reference.md` (in this skill's directory) holds the `repos.mk` contract,
+per-stack recipe expectations, known-defect checks, rename guidance and
+template notes. Read the sections each step names, when it names them.
 
 ## Workflow
 
@@ -32,21 +33,23 @@ For each root the user names (or CWD if none), classify:
 Record layout in the audit report. A missing workspace when multiple repos exist
 is an **observation only**, not a defect.
 
+For a workspace or submodule estate, read reference.md "repos.mk contract",
+"Workspace doctor modes", "Workspace gh-runs fan-out", "Allowlist .gitignore
+(workspace)" and (submodules) "Submodule init fragment".
+
 ### Step 2 — Audit (dry-run, always)
 
-**Facts in script, judgment in agent.** The inventory script gathers mechanical
-facts only (targets, descriptions, sections, `.PHONY`, layout, presence checks)
-— it emits no verdicts. You, the agent, apply the standard to those facts and
-read recipe bodies directly where semantics matter.
-
-Run the read-only inventory script:
+Always runs before any write. Run the read-only inventory script; it emits
+facts, no verdicts (core.md "Facts in script, judgment in agent"), so read
+recipe bodies directly where semantics matter:
 
 ```
 bash <skill-dir>/scripts/audit.sh [<root> ...]
 ```
 
-Then reason over the facts, **layout-aware** — the same fact means different
-things depending on which Makefile it describes:
+Read reference.md "Known defects" and "Help awk pattern". Then reason over the
+facts, **layout-aware** — the same fact means different things depending on
+which Makefile it describes:
 
 | Makefile role | What applies |
 |---------------|--------------|
@@ -55,16 +58,15 @@ things depending on which Makefile it describes:
 | **Domain helper** (e.g. `assets/Makefile`, `samples/Makefile` inside a repo) | Exempt from the core verb rule; only note self-doc gaps when substantial |
 | **External / vendored checkout** | Out of scope; note and skip |
 
-Checks to perform (against `standards/makefile.md` and `reference.md`):
+Check, per role:
 
-- Missing / non-standard core targets and section order (per role above)
-- Missing `.DEFAULT_GOAL := help`, `SHELL := bash`, self-documenting `help`
-- Help awk character class vs the standard (`[a-zA-Z0-9_.-]+`)
+- Every row of makefile.md "Universal conventions", and the core targets and
+  section order of "Standard target vocabulary" (for `lint`'s drift rule, the
+  repo's stack in reference.md "Per-stack recipe expectations")
 - Missing `Makefile.md` when the Makefile is non-trivial
 - `repos.mk` list variables vs directories present
 - Known-defect recipe patterns — **read the actual recipe bodies** and reason
-  about their semantics (see reference.md § Known defects); do not rely on
-  pattern matching alone
+  about their semantics; do not rely on pattern matching alone
 - Template drift for shared recipes (`gh-runs-*`, workspace fan-out, `doctor`)
 - A triage config (`triage.yaml`, `triage.yml`, `.triage.yaml` or
   `.triage.yml`) with no `.triage/` entry in `.gitignore` (git.md
@@ -74,8 +76,9 @@ Checks to perform (against `standards/makefile.md` and `reference.md`):
   targets that no longer exist or were renamed
 
 Write the report to `.scratch/makefile-audit-{estate}-{word}.md` (same
-`{topic}-{word}` shape as handoffs) in the workspace, or in the personal bok
-when auditing external estates.
+`{topic}-{word}` shape as handoffs) in the workspace, or, for an estate
+outside the workspace, in the `.scratch/` of the personal standards repo
+(`~/Projects/personal/public`).
 
 **In plan mode, dry-run-only requests, or when the user has not approved apply:
 stop here.** Present the report; write nothing to audited repos.
@@ -84,7 +87,8 @@ stop here.** Present the report; write nothing to audited repos.
 
 Process one repo at a time that has findings. Group proposals as:
 
-- **Rename** — legacy name → standard verb (reason per repo; ask when ambiguous)
+- **Rename** — legacy name → standard verb (reason per repo; read reference.md
+  "Rename guidance")
 - **Add** — missing standard target (no-op stub if N/A)
 - **Restructure** — `##@` sections, help awk, `.PHONY`, confirm macro
 - **Guard** — move remote-mutating targets under `##@ Danger` with `CONFIRM_*`
@@ -93,21 +97,19 @@ Process one repo at a time that has findings. Group proposals as:
 - **Re-sync** — replace drifted shared recipe with current template body
 - **Ignore** — add `.triage/` to `.gitignore` beside a triage config
 
-Ask for confirmation per repo, as a choice dialog where the harness has one
-(Claude Code's `AskUserQuestion`; up to four repos per call, one question
-each, with these three options):
-
-- **Approve** — apply all proposals for this repo
-- **Approve with edits** — user tweaks the list (a follow-up text question); apply the amended set
-- **Skip** — write nothing for this repo
-- **Fail closed** — no response, timeout, dismiss, or ambiguous reply = skip
-
 When a rename mapping is ambiguous (e.g. is legacy `verify` this repo's `ci` or
 `lint`?), ask before proposing: a dialog with one option per candidate verb.
 
+Confirm per repo in a dialog (core.md "Ask fixed choices in a dialog"; up to
+four repos per call): **Approve** (apply all its proposals) / **Approve with
+edits** (a follow-up text question; apply the amended set) / **Skip** (write
+nothing); anything else is Skip.
+
 ### Step 4 — Apply
 
-For each approved repo:
+For each approved repo, read reference.md "Template customization" and the
+repo's stack in "Per-stack recipe expectations" (plus "Makefile.md outline"
+for Docs and "Confirm macro" for Guard), then:
 
 1. Start from the matching template in `templates/` (workspace, leaf, or
    submodule fragment).
@@ -126,22 +128,3 @@ In each changed repo:
 - Optional: `checkmake` if installed
 
 Report deviations from the plan.
-
-## Safety invariants (always enforce)
-
-1. **Audit-first** — step 2 runs before any write; dry-run is the default.
-2. **Fail closed** — absent explicit per-repo approval, write nothing.
-3. **No workspace bootstrap** — never create a workspace repo for a plain folder.
-4. **No invented recipes** — preserve or stub; do not guess build commands.
-5. **No estate markers** — no version comments or skill fingerprints in target repos.
-6. **Standards precedence** — project/org Makefile conventions override personal
-   standard when documented; note the override in the report.
-
-## Files in this skill
-
-| File | Purpose |
-|------|---------|
-| `SKILL.md` | This file — workflow and invariants |
-| `reference.md` | Deep detail: repos.mk, stacks, known defects, rename guidance |
-| `templates/` | Customizable skeletons for workspace and leaf Makefiles |
-| `scripts/audit.sh` | Read-only target inventory and layout detection (JSON stdout; facts only, no verdicts) |
