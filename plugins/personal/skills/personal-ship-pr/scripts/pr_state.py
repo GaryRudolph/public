@@ -23,8 +23,16 @@ or when --timeout passes first (exit 3, "timed_out": true):
   no longer open (merged or closed), so a parked watch ends either way.
 - change: anything in the state differs from the first poll.
 
-Lists (check runs, statuses, reviews, review comments) are read across
-every page.
+Lists (check runs, statuses, reviews, review comments, the PR's files) are
+read across every page.
+
+The snapshot also carries what personal-ship-pr step 5 checks by hand:
+`draft`, `mergeable` and `mergeable_state`, and `branch_files`: the paths
+the PR adds or changes (its files, via `pulls/N/files`, skipping removed
+ones; not the head tree, which truncates on large repos) that step 5 says
+must be gone, i.e. under `specs/handoffs/` a plan (`plan-*.md`), session
+handoff (`handoff-*.md`, but not a milestone handoff `handoff-m<N>-*.md`),
+walk (`walk-*.md`) or anything inside a `*-review/` folder.
 
 It reports facts and emits no verdicts: which failure the change caused,
 what a finding means and what to do next are the agent's calls
@@ -36,6 +44,7 @@ can't answer at the start; a poll that fails later is retried.
 import argparse
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import time
@@ -58,6 +67,20 @@ def load_origin():
 
 FAILED = {"failure", "timed_out", "cancelled", "action_required", "startup_failure", "stale"}
 PER_PAGE = 100
+
+
+HANDOFFS = "specs/handoffs/"
+LEFTOVER = re.compile(r"(plan-.*|walk-.*|handoff-(?!m\d+-).*)\.md")
+
+
+def leftover(path):
+    """True for a path step 5 says must not be on the branch (milestone handoffs are allowed)."""
+    if not path.startswith(HANDOFFS):
+        return False
+    parts = path[len(HANDOFFS):].split("/")
+    if any(d.endswith("-review") for d in parts[:-1]):
+        return True
+    return len(parts) == 1 and bool(LEFTOVER.fullmatch(parts[0]))
 
 
 class Unavailable(Exception):
@@ -118,6 +141,7 @@ def snapshot(repo, number):
     statuses = api_list(f"repos/{repo}/commits/{head}/status?per_page={PER_PAGE}", "statuses")
     reviews = api_list(f"repos/{repo}/pulls/{number}/reviews?per_page={PER_PAGE}")
     comments = api_list(f"repos/{repo}/pulls/{number}/comments?per_page={PER_PAGE}")
+    files = api_list(f"repos/{repo}/pulls/{number}/files?per_page={PER_PAGE}")
 
     checks = [{"name": c["name"], "kind": "check_run",
                "state": c["conclusion"] if c["status"] == "completed" else "pending"} for c in runs]
@@ -148,6 +172,8 @@ def snapshot(repo, number):
                      "submitted_at": r.get("submitted_at"), "body_chars": len(r.get("body") or "")}
                     for r in reviews],
         "threads": list(threads.values()),
+        "branch_files": sorted(f["filename"] for f in files
+                               if f.get("status") != "removed" and leftover(f["filename"])),
     }
 
 

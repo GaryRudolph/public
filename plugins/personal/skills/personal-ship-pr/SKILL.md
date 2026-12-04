@@ -158,6 +158,10 @@ open.
 
 ## 5. Merge-ready, then stop
 
+`scripts/pr_state.py` prints the facts for this checklist (checks on the
+head, reviews on the head, threads and their replies, `mergeable_state`,
+and leftover handoff files in `branch_files`); you judge each bullet.
+
 Check:
 
 - The required checks are green on the head commit, or the PR is in the
@@ -237,21 +241,15 @@ loop" turns the fast lane off for the PR.
 
 Either way, before the report:
 
-- **Remove the pending review request.** Read the login from the PR's
-  `requested_reviewers` (Copilot's bot login, as GitHub lists it), then
-  `gh api -X DELETE "repos/{owner}/{repo}/pulls/<number>/requested_reviewers"
-  -f 'reviewers[]=<login>'`. If Copilot already started, there's nothing
-  to stop: just don't wait for it.
-- **Cancel the push's CI runs** (not a new PR's first run): list them with
-  `gh api "repos/{owner}/{repo}/actions/runs?head_sha=<head sha>&branch=<PR branch>&per_page=100"`
-  (any event: a repo may run CI on `push` as well as `pull_request`),
-  and for each one `queued` or `in_progress` with
-  `run_attempt` 1 (a higher attempt is a re-run someone started by hand:
-  leave it), the GitHub MCP `actions_run_trigger` with
-  `cancel_workflow_run`, or, where that tool isn't loaded, `gh api -X
-  POST "repos/{owner}/{repo}/actions/runs/<run id>/cancel"`.
-- If either call is refused (a proxy, a permission), don't retry: say so
-  in the report and don't wait anyway.
+- Run `python3 -I <skill>/scripts/fast_lane.py --pr <n>` (add
+  `--no-cancel-runs` for a new PR's first run) and read its JSON: it
+  removes Copilot's pending review request and cancels the push's `queued`
+  or `in_progress` first-attempt CI runs (a re-run someone started by hand
+  is left alone), and lists what it removed, cancelled, left alone and was
+  refused. If Copilot already started, there's nothing to stop: just don't
+  wait for it.
+- If a call was refused (a proxy, a permission), it's in `refusals`: don't
+  retry, say so in the report and don't wait anyway.
 
 Report merge-ready with what was cancelled, so the Owner knows the merge
 needs a bypass: `Fast lane: [skim] 2 lines. Cancelled 2 CI runs on
