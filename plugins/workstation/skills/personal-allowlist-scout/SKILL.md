@@ -10,10 +10,30 @@ description: >-
 
 # Allowlist Scout Skill
 
-Read `reference.md` (in this skill's directory) before starting — it is the
-single source of truth for the classification taxonomy, stack-detection rules,
-harness token formats, and prefix-matching caveats referenced throughout this
-workflow.
+`reference.md` (in this skill's directory) is the single source of truth for
+the classification taxonomy, stack detection, harness token formats and
+prefix-matching caveats. Read it only where a step says: §1 when
+`repos[*].unclassified` is non-empty; §3–4 only if `render.py` refuses or the
+scan output is unclear. §2, §5 and §6 describe what `scan.py` and `render.py`
+already do.
+
+## Safety invariants (always enforce)
+
+1. **Allow-only**: never write a `deny` / `ask_user` / `confirmationRequired`
+   entry to any harness file.
+2. **No new metadata file**: the harness allowlist files themselves are the
+   source of truth. Do not create any new file to track proposals.
+3. **Fail closed**: absent an explicit approval, write nothing.
+4. **Workspace-scoped**: operate only on the git repos reachable from the
+   currently open workspace (argv targets or CWD). Never scan `~/Projects` or
+   any other workspace unless it *is* the open workspace.
+5. **Never-propose classes**: Remote Write, Sensitive, Destructive,
+   Long-running, and Unclassified (after deep-eval) commands are omitted and
+   never written — not even to a denylist.
+6. **Drift-aware writes**: a confirmed command is added only to the harness
+   files that are missing it, never blindly to all harnesses.
+7. **No global meta-source edits**: global promotion emits a copy-paste list
+   only. The skill never writes to either `agerpoint.json` or `personal.json`.
 
 ## Global promotion routing
 
@@ -28,8 +48,7 @@ meta-source based on which workspace the repo belongs to:
   bok (`~/Projects/personal/public/agents/allowlists/personal.json`). Emit the
   copy-paste bullet and note it goes to the personal bok agent.
 
-The skill **never edits either meta-source directly** — it only emits the
-bullet list for a subsequent bok-agent session.
+The bullets are for a subsequent bok-agent session (invariant 7).
 
 ## Workflow
 
@@ -48,20 +67,19 @@ show the user the summary path so they can review it independently.
 
 ### Step 2 — Deep-eval any Unclassified commands
 
-For each entry in `repos[*].unclassified`:
+When `repos[*].unclassified` is non-empty, read `reference.md` §1. For each
+entry:
 
 1. Read the command's actual definition using the `evidence` field (Makefile
    recipe body, `package.json` script value, or script file contents).
-2. Reason about what the command *accesses or does* against the taxonomy in
-   `reference.md` (§ 1 Access / Intent Classification).
+2. Reason about what the command *accesses or does* against §1's taxonomy.
 3. Assign a real class:
-   - **Inspect** or **Build & test** → move the command into the proposable
-     pool for this repo (add it to the appropriate group below).
-   - **Remote Write / Sensitive / Destructive / Long-running** → omit; record
-     the class in the session notes.
-   - Still genuinely indeterminate → remains **Unclassified**; omit from
-     proposals; surface to the user as "needs manual classification" with the
-     evidence.
+   - **Inspect** or **Build & test** → move the command into this repo's
+     proposable pool (into the group it belongs to in Step 3).
+   - A never-propose class (invariant 5) → omit; record the class in the
+     session notes.
+   - Still genuinely indeterminate → remains **Unclassified**; omit; surface
+     to the user as "needs manual classification" with the evidence.
 
 ### Step 3 — Repo-by-repo confirmation
 
@@ -75,20 +93,14 @@ Process one repo at a time. For each repo that has any proposable entries:
    - For each command suppressed by a broad existing prefix, note the
      suppression (e.g. `"suppressed in cursor_ide by broad prefix 'make'"`).
 
-2. **Ask for confirmation** for this repo, as a choice dialog where the
-   harness has one (Claude Code's `AskUserQuestion`, these three options;
-   "with input" is followed by a text question for the edits):
-   - **Approve** — proceed with all proposals as listed.
-   - **Approve with input** — user tweaks the list (remove commands, restrict
-     to specific harnesses); apply the amended list.
-   - **Skip** — write nothing for this repo.
-   - **Fail closed**: no response, a timeout, a dismiss or declined dialog,
-     or anything that is not an explicit "approve" or "approve with input" =
-     skip and write nothing for this repo.
+2. **Ask** for this repo in a dialog (core.md "Ask fixed choices in a
+   dialog"): **Approve** (all proposals as listed), **Approve with input**
+   (followed by a text question: the user removes commands or restricts them
+   to specific harnesses; apply the amended list), or **Skip** (write
+   nothing). Anything else is Skip.
 
 3. **On explicit approval**, call `render.py` in batch mode (stdin JSON) for
-   the approved commands, writing only to the harness files that lack each
-   entry:
+   the approved commands, each with only the harnesses that lack it:
 
    ```
    python3 <skill-dir>/scripts/render.py --stdin <<'EOF'
@@ -108,19 +120,15 @@ Process one repo at a time. For each repo that has any proposable entries:
 ### Step 4 — Global-promotion candidates
 
 After all repos, for each entry in `global_promotion_candidates` (commands
-recurring across ≥ 2 repos and not fully covered globally):
+recurring across ≥ 2 repos and not fully covered globally), ask in a dialog
+(up to four candidates per call); anything else is Skip:
 
-Present the candidate and ask the user to choose one of these (a choice
-dialog where the harness has one; up to four candidates per call):
-
-- **Promote to global** — determine the correct meta-source using the routing
-  rules in § Global promotion routing above, then emit a copy-paste bullet for
-  the appropriate bok agent. The skill **never edits the meta-source itself**.
+- **Promote to global** — pick the meta-source per § Global promotion routing
+  above and collect a copy-paste bullet for that bok agent.
 - **Add to per-repo allowlists instead** — call `render.py` (same stdin JSON
   flow as Step 3) to write the command into the per-repo files of the repos
   that surfaced it.
 - **Skip** — do nothing.
-- **Fail closed**: no response / timeout / dismiss = skip.
 
 At the end, if any global-promotion bullets were collected, print them grouped
 by destination meta-source:
@@ -137,30 +145,3 @@ by destination meta-source:
 
 - pytest
 ```
-
-## Safety invariants (always enforce)
-
-1. **Allow-only**: never write a `deny` / `ask_user` / `confirmationRequired`
-   entry to any harness file.
-2. **No new metadata file**: the harness allowlist files themselves are the
-   source of truth. Do not create any new file to track proposals.
-3. **Fail closed**: absent an explicit approval, write nothing.
-4. **Workspace-scoped**: operate only on the git repos reachable from the
-   currently open workspace (argv targets or CWD). Never scan `~/Projects` or
-   any other workspace unless it *is* the open workspace.
-5. **Never-propose classes respected**: Remote Write, Sensitive, Destructive,
-   Long-running, and Unclassified (after deep-eval) commands are omitted and
-   never written — not even to a denylist.
-6. **Drift-aware writes**: a confirmed command is added only to the harness
-   files that are missing it, never blindly to all harnesses.
-7. **No global meta-source edits**: global-promotion emits a copy-paste list
-   only. The skill never writes to either `agerpoint.json` or `personal.json`.
-
-## Files in this skill
-
-| File | Purpose |
-|---|---|
-| `SKILL.md` | This file — workflow, invariants, and personal global-routing section |
-| `reference.md` | Taxonomy, stack-detection rules, harness token formats, prefix caveats |
-| `scripts/scan.py` | Core scan engine — detects repos, classifies commands, computes coverage |
-| `scripts/render.py` | Apply layer — writes confirmed entries to harness files (merge-safe, allow-only) |

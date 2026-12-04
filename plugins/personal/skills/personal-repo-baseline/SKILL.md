@@ -15,19 +15,20 @@ can't: they live in the repo or on GitHub, so each repo needs them once, and
 again whenever the baseline grows. This skill audits them and applies what's
 missing, and it's safe to re-run.
 
-Load `../personal-standards/standards/git.md` (Merging) for the rules these
-settings serve.
+Load `../personal-standards/standards/git.md` "Merging" (that section
+only) for the rules these settings serve. Why each item is per repo, the
+scripts' output, and the GitHub branches are in [reference.md](reference.md).
 
 ## The baseline
 
-| Item | Lives in | Target | Why it's per repo |
-|------|----------|--------|-------------------|
-| **Claude settings** | `.claude/settings.json` | [`templates/claude-settings.json`](templates/claude-settings.json): `$schema` | A plugin's settings carry only `agent` and `subagentStatusLine`, and cloud sessions read the repo's `.claude/settings.json`, never `~/.claude/settings.json` |
-| **Merge settings** | GitHub repo settings, or the organization's infrastructure repo when it manages them | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted | Squash makes the PR opener the author on `main` and the description the commit message. GitHub's defaults (`COMMIT_OR_PR_TITLE` and `COMMIT_MESSAGES`, merge commits and rebase on) copy every branch commit message onto `main`, and a rebase merge puts the agent there as author |
-| **PR template** | `.github/pull_request_template.md` (or another name GitHub reads) | [`templates/pull_request_template.md`](templates/pull_request_template.md): a review guide (`standards/review.md`), with the today and change paragraphs, `## Before and after`, `## Review guide` and a `Review tier:` line | Agents get the layout from the plugin and the `personal-review-guide` skill; people opening a PR on GitHub, and tools the plugin doesn't reach, get it only from the repo |
-| **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, security always blocking (review.md "Giving feedback") | Copilot's code review reads the repo's instructions, never the plugin; without them it rates every finding by its own scale and flags scenarios nobody runs |
-| **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") | `personal-ship-pr` fixes CI while the PR is a draft; a workflow that skips drafts reports nothing then, and without `ready_for_review` it doesn't run on that commit when the PR goes ready either, so a required check waits for the next push |
-| **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown | The docs map is the repo's own ladder: only the agent that reads the repo's docs can draft it, and the plugin carries the rule, not the repo's file names. The plugin can't run CI in a repo, so the link check has to live in one |
+| Item | Lives in | Target |
+|------|----------|--------|
+| **Claude settings** | `.claude/settings.json` | [`templates/claude-settings.json`](templates/claude-settings.json): `$schema` |
+| **Merge settings** | GitHub repo settings, or the organization's infrastructure repo when it manages them | [`templates/github-merge-settings.json`](templates/github-merge-settings.json): squash only, `PR_TITLE` and `PR_BODY`, head branches deleted |
+| **PR template** | `.github/pull_request_template.md` (or another name GitHub reads) | [`templates/pull_request_template.md`](templates/pull_request_template.md): a review guide (`standards/review.md`), with the today and change paragraphs, `## Before and after`, `## Review guide` and a `Review tier:` line |
+| **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, security always blocking (review.md "Giving feedback") |
+| **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") |
+| **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown |
 - **A PR template that exists stays the repo's** — when it has no `## Review
   guide`, propose a hand edit that adds the Before and after, Review guide,
   Validation and Rollback sections after its summary and the per-tier
@@ -53,14 +54,6 @@ settings serve.
   sections; never replace the file. A repo with no `AGENTS.md` gets a new one
   holding just that section.
 
-### Adding an item
-
-Keep the baseline to what the plugin can't carry. A new item gets a row in the
-table above, a template or target values in `templates/`, its facts in
-`scripts/repo-facts.sh` (facts only), an apply step under Step 4, and cases in
-`tests/test-repo-baseline.sh`. Re-running the skill then brings existing repos
-up to date.
-
 ## Workflow
 
 ### Step 1 — Gather facts
@@ -72,46 +65,10 @@ today; it doesn't compare anything with the templates. Run it read-only:
 bash <skill-dir>/scripts/repo-facts.sh [<repo> ...]
 ```
 
-Per repo (default: the current directory) it prints:
-
-- the root, `origin` (credentials masked), its host, the `owner/name`
-  parsed from it, the branch, and the commit count
-- for `.claude/settings.json`: whether it exists (and where a symlink
-  points), whether git tracks it, whether it differs from `HEAD`, origin's
-  default branch and whether the file matches it there (local refs, as of
-  the last fetch), whether it parses, any duplicate keys, and its contents
-  verbatim
-- for `.claude/settings.local.json`: key names only
-- for the PR template: each file GitHub reads (any case of
-  `pull_request_template.md` at the root, in `.github/` or in `docs/`, and a
-  `.github/PULL_REQUEST_TEMPLATE/` folder), whether it has `## Review
-  guide`, a `Review tier:` line and `## Before and after`, and its contents
-  verbatim
-- for `.github/copilot-instructions.md`: whether it exists, whether it has
-  a "Code review" heading and the `blocking:` label, and its contents
-  verbatim
-- for the docs map: whether `AGENTS.md` and `CLAUDE.md` exist at the root,
-  whether `AGENTS.md` has a `## Docs` heading, each top-level directory
-  (hidden ones, `node_modules`, `vendor`, `dist`, `build`, `target`, `venv`,
-  `__pycache__`, `coverage` and `out` left out) with whether it has a
-  `README.md`, and which workflows run lychee (a comment doesn't count)
-- for each workflow in `.github/workflows/`: whether it mentions
-  `pull_request`, and the lines naming `pull_request`, `types`, `draft` or
-  `ready_for_review`, with line numbers (comments left out)
-- GitHub's value for every key in `templates/github-merge-settings.json`,
-  plus `full_name`, `default_branch`, and `permissions`, from
-  `gh api repos/<owner>/<name>` (REST; Claude Code's cloud proxy refuses
-  GraphQL)
-
-It needs bash, git, and python3. Without `gh`, or without access, the GitHub
-section says why. It reads GitHub only when origin's host is github.com,
-Claude Code's cloud git proxy, or an ssh alias for github.com, such as
-`github.com-lolay` (resolved with `ssh -G`; without ssh, a host with no dot
-or a `github.com-*` alias is read unresolved). Any other host (GitLab, an IP
-address, a local path) gets a "not read" line, since the same `owner/name`
-on GitHub would be another repo. A `null` GitHub value means GitHub didn't
-return it, usually because the token can't administer the repo;
-`permissions` shows what it can do.
+It prints each item's current state (file contents verbatim, GitHub values
+by REST). "not read" = not a GitHub host; `null` = the token
+can't administer the repo (see `permissions`). reference.md "What
+repo-facts.sh prints" lists every fact.
 
 ### Step 2 — Audit (dry-run, always)
 
@@ -129,8 +86,8 @@ the Owner confirms the repo. Call out:
   it's on the branch they start from, usually after merge
 - GitHub values that differ, and whether `permissions.admin` allows the change
 - whether an organization infrastructure repo manages this repo's settings
-  (below, "Managed by an infrastructure repo"); then the merge settings item
-  is check-only
+  (reference.md "Managed by an infrastructure repo"; read it when the GitHub
+  item differs); then the merge settings item is check-only
 - a repo that isn't on GitHub yet: its GitHub item waits
 - a PR template that's missing, or lacks `## Review guide`, `Review tier:` or
   `## Before and after`
@@ -161,9 +118,8 @@ stop here.** Present the report; write nothing.
 
 ### Step 3 — Confirm, repo by repo and item by item
 
-Ask each of these as a choice dialog where the harness has one (Claude
-Code's `AskUserQuestion`, up to four questions per call, never mixing two
-repos in one call):
+Ask each of these as a choice dialog (core.md "Ask fixed choices in a
+dialog"), never mixing two repos in one call:
 
 - **settings.json** — show the diff, then ask `Apply` or `Skip` for the file,
   and separately about each existing value the template would replace
@@ -179,10 +135,12 @@ repos in one call):
   the repo and each value in the question (`Apply` or `Skip`). A yes to the file isn't a yes to GitHub, and a yes
   for one repo isn't a yes for the next. A runner sends nothing, so it
   doesn't ask; Step 4 hands the Owner the command.
-- **Fail closed** — no response, a dismissed or declined dialog, or an
-  ambiguous reply means skip.
+- **Fail closed** — anything but an explicit yes is skip: no response, an
+  ambiguous reply, or a dialog core.md counts as no answer.
 
 ### Step 4 — Apply
+
+Every file change below is an ordinary change: commit it per `core.md`.
 
 **settings.json.** Merge the template in, with one `--take` per replacement
 the Owner approved:
@@ -191,32 +149,25 @@ the Owner approved:
 python3 <skill-dir>/scripts/merge_settings.py <skill-dir>/templates/claude-settings.json <repo>/.claude/settings.json --write [--take <key> ...]
 ```
 
-It adds missing keys, merges objects key by key, and leaves every other
-existing value alone unless `--take <dotted.path>` names it. It never removes a
-key, puts `$schema` first, writes 2-space JSON, and refuses a file that isn't
-a JSON object or has duplicate keys. A file that already matches, whatever
-its formatting, is left as it is, and a symlinked file is written through
-the link. Removing a key is a hand edit after a yes. The file is an ordinary
-change: commit it per `core.md`.
+It only adds keys or replaces what `--take` names (reference.md "What
+merge_settings.py does"). Removing a key is a hand edit after a yes.
 
 **PR template.** No template: copy
 `<skill-dir>/templates/pull_request_template.md` to
 `<repo>/.github/pull_request_template.md`. A template without a review
 guide, or without its before and after: the hand edit from the bullet under
 the table, shown as a diff first.
-Either is an ordinary change: commit it per `core.md`.
 
 **Reviewer instructions.** No file: copy
 `<skill-dir>/templates/copilot-instructions.md` to
 `<repo>/.github/copilot-instructions.md`. A file without a "Code review"
 section: the hand edit from the bullet under the table, shown as a diff
-first. Either is an ordinary change: commit it per `core.md`.
+first.
 
 **CI on draft PRs.** A hand edit, shown as a diff first: remove the draft
 skip, or, where the Owner keeps it, add `ready_for_review` to that
 workflow's `pull_request` `types` (writing out the defaults, `opened`,
-`synchronize` and `reopened`, when the trigger had no `types`). An
-ordinary change: commit it per `core.md`.
+`synchronize` and `reopened`, when the trigger had no `types`).
 
 **Docs map and link check.** Judgment is the agent's; the script only
 listed what exists. Read the repo's actual docs (the root `README.md`, any
@@ -240,57 +191,15 @@ repo documents (not copied from the standard's example). Then:
 - The first run of the link check may fail on links that were already
   broken. Report them; fixing them is a separate, confirmed change.
 
-Each is an ordinary change: commit it per `core.md`.
-
-**Managed by an infrastructure repo.** When the organization keeps its repos'
-settings in Terraform (`../personal-standards/standards/infrastructure.md`
-"GitHub Organization"), the repo's entry in that repos map is the merge
-settings' home, and a PATCH here is drift the next release reverts, and an
-ungated write in that repo's terms. Signs: the Owner says so, the organization
-has an infrastructure repo whose repos map lists this repo, or this repo's or
-the organization's docs say its settings are managed. When you can't tell, ask
-before offering the PATCH. For a managed repo, never send it: report the
-difference, and propose the change to the repo's map entry, as a PR in the
-infrastructure repo under that repo's own rules (its `AGENTS.md`), or as a card
-for a session there.
-
-**GitHub.** For a repo no infrastructure repo manages, on a workstation, with
-the Owner's yes for this repo (a runner can't send it; see below):
-
-```
-gh api -X PATCH repos/<owner>/<name> --input <skill-dir>/templates/github-merge-settings.json --silent
-```
-
-If the Owner approved only some values, send just those (`-F key=true` for booleans,
-`-f key=VALUE` for strings) instead of `--input`, within two limits, since
-GitHub can refuse the PATCH with a 422: the two `squash_merge_*` values go
-together, as one of the pairs Settings offers (the baseline's `PR_TITLE`
-with `PR_BODY`; `COMMIT_OR_PR_TITLE` only with `COMMIT_MESSAGES`), and at
-least one merge method stays on. If their subset breaks either, say which and
-ask again. It needs admin on the repo.
-
-**On a runner, don't send the PATCH.** Claude Code's cloud GitHub proxy
-refuses repository settings writes (HTTP 403 "Repository settings writes
-are not permitted through this proxy."); reads go through. So when
-`CLAUDE_CODE_REMOTE=true`, or a PATCH already got that 403, don't attempt or
-retry it, with or without a yes. Give the Owner the command to run on a
-workstation:
-
-```
-gh api -X PATCH repos/<owner>/<name> -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY -F delete_branch_on_merge=true
-```
-
-plus the Settings path below (a subset the Owner wants follows the limits above),
-and once they say it's done, re-run the audit (Step 5).
-
-If `gh` is missing or the call is refused, don't work around it: give the Owner the
-values to set by hand in Settings → General → Pull Requests:
-
-- **Allow merge commits**: off
-- **Allow squash merging**: on, with the default message **Pull request title
-  and description**
-- **Allow rebase merging**: off
-- **Automatically delete head branches**: on
+**GitHub.** Read reference.md "Managed by an infrastructure repo", "GitHub"
+and "On a runner, don't send the PATCH" before sending anything. Send the
+PATCH only for a repo no infrastructure repo manages, on a workstation, with
+the Owner's yes for this repo. A managed repo gets a proposal at its home,
+never a PATCH. On a runner (`CLAUDE_CODE_REMOTE=true`, or after a 403 from
+the proxy) never attempt or retry it, with or without a yes: hand the Owner
+the command. If `gh` is missing or the call is refused, don't work around
+it: give the Owner the values for Settings (reference.md "Settings by
+hand").
 
 ### Step 5 — Verify
 
@@ -319,17 +228,3 @@ the first push. On a runner, hand the Owner the command instead (Step 4).
    org-managed setting) wins; note it in the report and skip that item.
 7. **Managed settings change at their home** — when an infrastructure repo
    manages a repo's GitHub settings, they change there, never by PATCH here.
-
-## Files in this skill
-
-| File | Purpose |
-|------|---------|
-| `SKILL.md` | This file — baseline, workflow, and invariants |
-| `templates/claude-settings.json` | The baseline keys for a repo's `.claude/settings.json` |
-| `templates/github-merge-settings.json` | Target GitHub merge settings; also the PATCH body |
-| `templates/pull_request_template.md` | The review-guide PR template for a repo without one |
-| `templates/copilot-instructions.md` | Copilot code review instructions: feedback labels and the real-use bar |
-| `templates/docs.yml` | The link-check workflow: `lychee --offline` over the repo's Markdown |
-| `scripts/repo-facts.sh` | Read-only facts per repo (facts only, no verdicts) |
-| `scripts/merge_settings.py` | Mechanical, key-preserving merge of a template into a JSON file |
-| `tests/test-repo-baseline.sh` | Fixture tests for both scripts, with a stub `gh`; `make -C agents test` runs it |

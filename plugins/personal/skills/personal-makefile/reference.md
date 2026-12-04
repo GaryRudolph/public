@@ -17,6 +17,7 @@ Contents:
 - Submodule init fragment
 - External practices
 - Template customization
+- Files in this skill
 
 ## repos.mk contract
 
@@ -257,3 +258,12 @@ Templates use `{{PLACEHOLDER}}` markers. Replace:
 | `{{STACK_CI_RECIPE}}` | leaf `ci` prerequisite chain |
 
 After rendering, remove unfilled placeholders — they must not ship in estate files.
+
+## Files in this skill
+
+| File | Purpose |
+|------|---------|
+| `SKILL.md` | Workflow |
+| `reference.md` | This file: repos.mk, stacks, known defects, rename guidance |
+| `templates/` | Customizable skeletons for workspace and leaf Makefiles |
+| `scripts/audit.sh` | Read-only target inventory and layout detection (JSON stdout; facts only, no verdicts) |

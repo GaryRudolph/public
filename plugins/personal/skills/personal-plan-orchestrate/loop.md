@@ -279,7 +279,7 @@ repo's, when they differ), the mode, what's done with each group's commit
 range, the Review log verdicts, the fix-ups, retries and checkpoints with
 their reasons, the Token log total against the Cost table's expected total,
 the next unit, how to resume ("paste the plan's Kickoff prompt into a new
-session; it resumes at the skill's `loop.md`"), and any pending question
+session; it resumes at the skill's `resume.md`"), and any pending question
 verbatim, which a fresh session re-posts word for word. Two carry-forward sections ride along, quoted
 into each later launch (`contract.md` item 9): **Decisions so far** (decisions a
 passed unit made that change later steps' text) and **Environment notes**

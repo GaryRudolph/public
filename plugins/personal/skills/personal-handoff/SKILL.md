@@ -10,20 +10,23 @@ description: >-
 # personal-handoff
 
 Three kinds of file, one naming shape. Run
-[`scripts/handoff-facts.sh`](scripts/handoff-facts.sh) first. It prints the
-repo root, branch, working-tree changes, recent commits, existing handoff
-and plan files, whether `.scratch/` is ignored, and a random `{word}`. Use
-those facts; decide the topic and the contents yourself.
+[`scripts/handoff-facts.sh`](scripts/handoff-facts.sh) first and use its
+facts; decide the topic and the contents yourself.
 
 ## Which file
 
-| Request | File | Tracked in git |
-| --- | --- | --- |
-| "handoff", "write a handoff" | `.scratch/handoff-{topic}-{word}.md` | No |
-| A plan from plan mode, or "write the plan to a file" | `.scratch/plan-{topic}-{word}.md` | No |
-| Moving from `m{N}` to `m{N+1}` on a project with `specs/` | `{project-root}/specs/handoffs/handoff-m{N+1}-{topic}.md` | Yes |
-| Either of the first two on a cloud or self-hosted runner | `{project-root}/specs/handoffs/handoff-{topic}-{word}.md` or `plan-{topic}-{word}.md` | Yes, until the PR is marked ready |
-| The plan and session handoff of any `personal-plan-orchestrate` run, on any machine, gated or unattended | `{project-root}/specs/handoffs/plan-{topic}-{word}.md` and `handoff-{topic}-{word}.md` | Yes, committed and pushed at kickoff and after every wave |
+Which file goes where, and when it's tracked: core.md "Write handoff and plan
+files" and "Runner scratch rides the branch".
+
+- **`.scratch/`**: core.md "Use .scratch/". If the script reports it isn't
+  ignored, add `.scratch/` to `.gitignore` first; never commit its files.
+- **On a runner** (the script prints `claude_code_remote: true`, or the
+  harness says the session is remote): write to `specs/handoffs/` (create it
+  if needed), and commit and push before every turn that waits (core.md
+  "Runner scratch rides the branch").
+- **A `personal-plan-orchestrate` run** keeps its plan and handoff in
+  `specs/handoffs/` on any machine; that skill owns their fields, timing and
+  its one exception ("Files a run keeps").
 
 ## Naming
 
@@ -38,32 +41,6 @@ those facts; decide the topic and the contents yourself.
 
 Examples: `handoff-auth-api-meadow.md`, `plan-pipeline-refactor-harbor.md`,
 `specs/handoffs/handoff-m3-search-engine.md`.
-
-## Before writing to `.scratch/`
-
-If `.scratch/` doesn't exist, create it. If the script reports it isn't
-ignored, add `.scratch/` to `.gitignore` first. Never commit `.scratch/`
-files.
-
-## On a runner, and in an orchestrate run
-
-A `personal-plan-orchestrate` run keeps its plan and session handoff in
-`specs/handoffs/` on any machine, in both modes, since it always runs on a
-task branch. The orchestrate skill owns the handoff's per-wave fields, the
-short chat summary that ends every message that stops or asks, and the
-resume step (paste the plan's Kickoff prompt); this skill only says where
-the files go. A gated run on a workstation whose plan sits in no git repo is
-the one exception (the orchestrate skill's "Files a run keeps").
-
-`.scratch/` dies with the container. When the script prints
-`claude_code_remote: true`, or the harness says the session is remote,
-write the handoff and the plan to `specs/handoffs/` instead (create the
-folder if needed), along with any draft or research the Owner asked for, commit
-them with the work, and push. Commit and push before every turn that waits
-for the Owner; that turn may be the last one the container runs. Remove or
-promote them before the branch merges.
-The rules are in core.md under "Runner scratch rides the branch" and
-"Save before you wait".
 
 ## Contents
 
@@ -91,8 +68,8 @@ durable, promote it to a spec in `specs/` or to a milestone handoff.
 - **Suggested plan**: a short ordered task list to start from
 - **Gotchas**: traps, known bugs, unwired dependencies, platform quirks
 - **Files to reference**: specific paths the next agent should read first
-- **Review**: `pending, after m{N}'s PR merges`, or the codebase review's `specs/reviews/` record and issue once it ran; the session starting m{N+1} runs a pending one before planning (plan-execution.md "Review gate")
-
-The canonical rules are in
-[`../personal-standards/standards/documentation.md`](../personal-standards/standards/documentation.md)
-under "Implementation Milestones" and "Handoffs between milestones".
+- **Review**: `pending, after m{N}'s PR merges` until the codebase review of
+  `m{N}` on `main` runs, then its `specs/reviews/` record and issue; the
+  session starting `m{N+1}` runs a pending one before planning
+  ([codebase-review.md](../personal-standards/standards/codebase-review.md);
+  plan-execution.md "Review gate")

@@ -47,7 +47,7 @@ def kickoff_prompt(mode):
     return ["In example/repo, read specs/handoffs/plan-x.md. The plan is already tagged.",
             "On branch feature/x (task branch): subagents commit each finished step.",
             f"Run in {mode} mode.",
-            "Run the personal-plan-orchestrate skill and resume at its loop.md."]
+            "Run the personal-plan-orchestrate skill and resume at its resume.md."]
 
 
 def write_plan(mode="gated | proposed gated (harness=claude-code runner=none) | guard 2x | fixups 2 | confirmed 2026-10-06 session s: gated",

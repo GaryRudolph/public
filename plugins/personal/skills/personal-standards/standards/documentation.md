@@ -191,15 +191,7 @@ A plan that changes a contract, a flow, a schema, or a repo's review surface car
 
 ### Handoffs between milestones
 
-When work transitions from one milestone to the next (m{N} → m{N+1}), the agent finishing m{N} writes a handoff file to `{project-root}/specs/handoffs/handoff-m{N+1}-{topic}.md` describing:
-
-- **Where we are** — what landed in m{N} that the next milestone depends on, and what was left partially done or skipped
-- **What m{N+1} needs to deliver** — concrete deliverables pulled from the spec
-- **Key decisions already made** — so the next session doesn't re-debate them
-- **Suggested plan** — a short ordered task list to start from
-- **Gotchas** — traps, known bugs, dependencies not yet wired, platform quirks
-- **Files to reference** — specific paths the next agent should read first
-- **Review** — `pending, after m{N}'s PR merges` until the codebase review of m{N} on `main` runs, then its `specs/reviews/` record and issue; the session starting m{N+1} runs it first ([codebase-review.md](codebase-review.md); [plan-execution.md](plan-execution.md) "Review gate")
+When work transitions from one milestone to the next (m{N} → m{N+1}), the agent finishing m{N} writes a handoff file to `{project-root}/specs/handoffs/handoff-m{N+1}-{topic}.md`, with the contents the `personal-handoff` skill lists under "Contents" ("Milestone handoff").
 
 Handoff files go in version control; they are part of the project's working record.
 

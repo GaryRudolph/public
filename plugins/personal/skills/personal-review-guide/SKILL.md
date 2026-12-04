@@ -27,13 +27,14 @@ drawn or rendered, never recalled.
 
 ## Modes
 
-| Mode | When | Writes |
-| --- | --- | --- |
-| `plan` | A plan changes a contract, a flow, a schema, or a review surface | A "Shape of the change" section in the plan |
-| `walkthrough` | The work is done and you're about to open the draft PR, or the Owner asks for a walkthrough | The draft, shown as an Artifact page where the harness has one, plus the terminal summary |
-| `pr` | Opening a PR, or a push that changes a tagged area, the tier, or the evidence | The PR description, from the draft |
+One mode per moment in review.md "Three moments", which says when each
+runs:
 
-Not every turn needs a walkthrough. The pre-PR one is the one that counts.
+| Mode | Moment | Writes |
+| --- | --- | --- |
+| `plan` | Plan | A "Shape of the change" section in the plan |
+| `walkthrough` | Pre-PR | The draft, shown as an Artifact page where the harness has one, plus the terminal summary |
+| `pr` | PR | The PR description, from the draft |
 
 ## Procedure
 
@@ -77,7 +78,8 @@ table and diagram comes from the base read, not from the plan or memory.
 ### 4. Draw and render
 
 A `[study]` or `[check]` PR always gets a before and after; review.md
-"Before and after" picks the form by what changed:
+"Before and after" picks the form by what changed. Never switch branches
+or add a worktree to get the before.
 
 - Who can do what, a contract or config, behavior for given inputs: a
   before/after table, three or four narrow columns, one row per actor,
@@ -85,46 +87,17 @@ A `[study]` or `[check]` PR always gets a before and after; review.md
 - Control flow, lifecycle, data: a before/after Mermaid pair, only where the
   structure changed (reference.md "Diagram recipe").
 - Review surfaces: run each surface the change touches, per its `Render`
-  and `Before` lines, into `.scratch/`. Never switch branches or add a
-  worktree to get the before; use the surface's own recipe, or
-  `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
+  and `Before` lines, into `.scratch/`, the before from the surface's own
+  recipe or `git archive <merge_base> | tar -x -C .scratch/base`. In `plan` mode
   follow the surface's `Preview` (`if-cheap` when omitted); a plan's preview
   images are the same combined, labelled image in the aspect-fit layout
   (review.md "Visual changes"), the mockup side labelled `After (mockup)`.
-- Text output (CLI output, an infrastructure plan): the same visibility check
-  as images (`gh api repos/<owner>/<repo> --jq .private`, public if it
-  fails) decides whether it may be pasted; review.md "Before and after" has
-  the rule.
-- A visual: if it fits in the description, put it there (review.md "Visual
-  changes"). A diagram explains it: Mermaid, as above. A person looks at it
-  (a screen, a render, a generated image or PDF, a surface's output):
-  before and after as one combined image. If the set would make the
-  description excessively long, keep the one pair that shows the point
-  inline and link the rest where the repo publishes them (a gallery, a CI
-  artifact); never swap a pair that fits for a link. Render the same
-  fixture both ways, crop to what changed, and compose one image with
-  `Before` and `After` labels (`montage -label Before before.png -label After
-  after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white
-  combined.png`;
-  `-tile 1x2` to stack; pick by the aspect fit and stay within the width caps, both in the
-  "Pick the layout by aspect fit" bullet of review.md "Visual changes"),
-  500 KB or less, with an opaque background. Unless the repo
-  already serves the images, first decide whether they may be committed at
-  all (review.md "Visual changes" has the table). Customer data, secrets or
-  personal data never go in any repo, private included: re-render from
-  fixtures. Otherwise check who may see them:
-  `gh api repos/<owner>/<repo> --jq .private` (public if it fails). On a
-  public repo, proprietary or unsure images go on a private page, never the
-  repo. A private repo's images render on the web and in mobile Safari but
-  not in the GitHub iOS app's in-app view: end the section with `_Images
-  blank in the GitHub app? Tap the image to open it._` Only then copy them to
-  `specs/handoffs/<topic>-<word>-review/` (`<name>.png`), commit that
-  folder alone and push, and put
-  `<a href="https://github.com/<owner>/<repo>/blob/<sha>/<path>"><img
-  src="https://github.com/<owner>/<repo>/raw/<sha>/<path>"
-  alt="Before and after: ..."></a>` (always wrapped in the blob link: it is the iOS
-  fallback), `<sha>` being that commit's. Don't rebase over it. If the after can't be rendered, say
-  `not rendered: <why>` under Validation and keep the table.
+- Text output (CLI output, an infrastructure plan): paste it only where
+  review.md "Before and after" (the images' visibility rule) allows.
+- A visual (a diagram, or something a person looks at): read review.md
+  "Visual changes" and follow it, from the combined image to where it may
+  be hosted and the link that embeds it. Customer data, secrets or personal
+  data never go in any repo, private included: re-render from fixtures.
 
 Choose the one view that explains the change for the visible
 `## Before and after` section; the rest go in the tier blocks. With nothing
@@ -145,28 +118,17 @@ Follow review.md "Description layout": what's true today, what changes,
 Validation lists only what ran, with results, and `not run` with a reason
 for the rest. Keep the visible part near 300 words.
 
-Write it for a reader who has seen neither this session nor the plan.
-Before showing it, reread it as that reader and fix what they couldn't
-follow:
+Write it for a reader who has seen neither this session nor the plan
+(review.md "Description layout": the title, "Today and the change" and
+the reading order). Before showing it, reread it as that reader and fix
+what they couldn't follow; the today paragraph comes from the base read
+in step 3, not "per the plan". Link each reading-order path to its diff
+with the anchor from step 1.
 
-- The first paragraph says what's true today and what goes wrong, from the
-  base read in step 3, not "per the plan".
-- Every plan, decision, issue or PR it leans on has its one-line content
-  inline, a plan in another repo included.
-- No label this session or the plan coined (a decision number, "change 2",
-  "release A", a queue name) without what it means beside it.
-- Each reading-order line says what to confirm in that file, in one line,
-  not what the diff contains.
-- The title names the change the tier comes from. Link each path in the reading order, `[skip]`
-included, to its diff with the anchor from step 1 (review.md "Description layout"):
-the compare view in the draft, the PR's changed files once it's open.
-
-The draft goes where plans go, named after the plan with `-review` added
-(review.md "The draft"): `specs/handoffs/plan-{topic}-{word}-review.md` on a
-runner, committed and pushed with the step, or `.scratch/` on a
-workstation; `{topic}-{word}-review.md` when there's no plan. Overwrite it
-on every run. Once the PR is open the description is the copy: a runner
-writes later drafts to `.scratch/` and doesn't commit them.
+The draft's name and place are review.md "The draft"'s
+(`specs/handoffs/plan-{topic}-{word}-review.md` on a runner, committed
+and pushed with the step; `.scratch/` on a workstation). Overwrite it on
+every run.
 
 If the repo has a PR template, keep its sections and order, and put the
 review guide's sections in after its summary and motivation (the today and
@@ -184,13 +146,9 @@ change paragraphs).
   the draft's path.
 - `pr`: the PR opens as a draft without asking (`personal-ship-pr` runs
   the loop after it); opening one ready for review waits for the Owner. The
-  description is the draft. On a runner,
-  `git rm` the committed draft, commit and push, then open the PR with the
-  draft's text as the body, so the file can't reach `main` if the PR
-  merges before a cleanup commit; restore it if the PR doesn't open. The
-  image folder stays until the push before ready (git.md "Merging"): the
-  description's links are pinned to the commit that added it, so they
-  outlive its removal. Once
+  description is the draft. On a runner, remove the committed draft in
+  the push that opens the PR and keep the image folder until the push
+  before ready, as review.md "The draft" says. Once
   it's open, update the description so the diff links point at
   `/pull/<n>/files` instead of the compare view. On later
   pushes to a PR this session opened or drives, regenerate the draft and
@@ -200,10 +158,9 @@ change paragraphs).
   tools), not `gh pr create`, which goes through GraphQL, and edit its
   description with the GitHub MCP tools only.
 
-The personal plugin's PreToolUse hook denies creating a PR whose body has
-no `## Review guide` heading or `Review tier:` line, or whose tier is
-`[study]` or `[check]` with no `## Before and after` heading. A repo or machine that
-doesn't want it sets `PERSONAL_REVIEW_GUIDE=0` in the harness environment.
+The plugin's PR hook (`scripts/pr_body_guard.py`) denies a body without
+`## Review guide` and `Review tier:`, or a `[study]` or `[check]` one
+without `## Before and after`; its message says how a repo turns it off.
 
 ## Don't
 

@@ -1,8 +1,43 @@
 # 🚂 personal-merge-train reference
 
-Templates for [`SKILL.md`](SKILL.md). Fill the angle-bracketed parts.
+Templates and rare branches for [`SKILL.md`](SKILL.md). Fill the
+angle-bracketed parts.
+
+Contents:
+
+- [Train file (fallback)](#train-file-fallback): no Artifact tool.
+- [Worker brief](#worker-brief), [Car prompt](#car-prompt), [PR body](#pr-body),
+  [Digest rows](#digest-rows), [Queue set digest](#queue-set-digest),
+  [Cards](#cards): the templates.
+- [Where the repo's rules and the train differ](#where-the-repos-rules-and-the-train-differ)
+  and [Train shapes](#train-shapes): section 1 finds a gated or forbidden action.
+- [Stacks](#stacks): why only two of git.md's stacking rules apply, and a
+  car that needs two stacks.
+- [Train report](#train-report): the terminal report at the end of section 3.
+- [A car session that doesn't start](#a-car-session-that-doesnt-start):
+  `create_session` fails or times out.
+- [Moving into a stack](#moving-into-a-stack): a car's gate fails for want
+  of an earlier car's code.
+- [The in-session path](#the-in-session-path),
+  [End at long waits](#end-at-long-waits) and
+  [6. Merging and restacking, steps 1 and 2](#6-merging-and-restacking-steps-1-and-2):
+  this session runs the cars.
+- [Out of order](#out-of-order): the Owner merges a car early.
+- [History](#history): where the history went.
 
 ## Train file (fallback)
+
+Where the harness has no Artifact tool, the digest and the
+run's state are the tracking issue's body: the same sections as task
+lists, edited in place. Only if the repo also gates or forbids that issue
+write, and the Owner didn't keep a confirmation for it, do they go in a
+train file on the session's branch (the template below): write it at the end of section 1, commit and push it, and
+again at every change the rows would get (core.md "Runner scratch rides
+the branch"). Link it once from every car's PR body, as it opens, by its
+path on the session's branch. Section 7 leaves it there, so the links
+keep working with no later PR-body edits. After a compaction or a
+respawn, read the tracking issue's body or the train file on the
+session's branch before anything else.
 
 Only where the harness has no Artifact tool and the repo gates the
 tracking issue's body too (SKILL.md section 5):
@@ -108,7 +143,7 @@ Tests: add one that fails without each fix. Don't raise a timeout, update a gold
 Gate: run `<local gate>` and fix what your change broke.
 Ship: personal-ship-pr. The PR body carries this line under its summary:
   <the train line, reference.md "PR body">
-<For a stacked car: you own the restack when car <m> merges: personal-merge-train section 6 steps 1-3, with restack.py.>
+<For a stacked car: you own the restack when car <m> merges: personal-ship-pr reference.md "Restacking", with restack.py.>
 <Tick <item> on <owner/repo#tracking> at merge | leave the tick to the train's wrap-up>.
 
 Then start:
@@ -187,6 +222,11 @@ doesn't render `meta/facts` or `log/*`.
 }
 ```
 
+The page shows, top to bottom: the next PR to merge and why it isn't ready yet;
+the ladder in merge order with each car's state, tier, model, branch and
+base, each stack's cars boxed together under "Stack A" and so on; the decisions ledger, each with a checkbox and how to undo it; the
+Owner's calls and answers; the deferred items with their cards.
+
 `state` is one of `pending`, `working` (a car's session has started, no
 PR yet), `draft`, `ready`, `merged`, `held`. Write
 `merged` when the PR merges, whatever the Owner's tick says. `stack` is
@@ -252,60 +292,198 @@ Preflight: before anything else, check that `git remote get-url origin` is the p
 ```
 
 Titles start with the tier: `[exec] Gate agent plans on write permission`.
+The card guard needs the tier in the title, the model at the start of
+the `tldr`, and the `Model:` and `Preflight:` header lines.
 
-## Why it works this way
+## Where the repo's rules and the train differ
 
-From the first run (lolay/nowline r3, December 2026: 11 PRs, 22 ledger
-rows, every PR merged the same day):
+Read when SKILL.md section 1 finds an action the repo gates or forbids.
 
-- **A full line, not a partial stack.** That run stacked three PRs and
-  branched the rest off main. Four of the eleven still conflicted at merge
-  time: the stacked ones because the squash commit re-applied lines they
-  had edited again, the others on shared spec files. A line in merge order
-  removes the second kind; `restack.py` removes the first.
-- **Questions up front.** Decisions surfaced one by one mid-run held the
-  cars behind them for the Owner's next reply. Asking every Owner call in
-  one round before the first worker starts lets everything else run.
-- **State outside the context.** The run's state lived in the session's
-  context and the digest's source. The context filled and compacted. The
-  next version kept a train file on the branch; the r8 run showed that
-  was markdown in the repo for no reader, so the state is now the
-  digest's own rows, which a respawn reads back the same way.
-- **Rows, not republishes.** The first digest was regenerated by hand at
-  every change, and its order drifted from the merge order as cars were
-  added. Rows in the page's database, sorted by `order`, keep one source.
-- **Clones need the base branch.** A clone of main can't cut a car from
-  the car before until that branch is fetched by name.
-- **Review the PR, not a branch.** A branch-targeted review read the
-  session's own checkout, not the worker's clone.
-- **Read the repo's agent rules first.** From lolay/infrastructure r8
-  (December 2026): its `AGENTS.md` 9 lets an agent open PRs into `main`
-  only, makes every other `gh` write (the tracking issue and its ticks
-  included) two confirmations each, and its plan workflow plans only PRs
-  into `main`. The skill assumed a stacked line was free; the session
-  found the conflict mid-plan, and the Owner chose a shape without the
-  cost in front of them. Section 1 now lists the options with their cost
-  in that repo and says why when it recommends against the skill.
-- **Digest before the questions.** The digest went up only once workers
-  ran, so the Owner had no page to check while the review and the
-  up-front round ran. It now goes up when the train is built.
-- **The coordinator doesn't stay.** In the Owner's 2026-11 history a
-  merge train that stayed open over its cars for 22.6 hours cost $135,
-  most of it its own context re-sent at every wake (session-handover.md
-  "Session lifetime and context"). With `create_session`, each car is now
-  its own session that starts its successors when it merges, and the
-  train session ends once the first cars are started; without it, the
-  train still ends at long waits and resumes from the digest.
-- **Two gates at a time.** Parallel `make pre-commit` runs on a 5-CPU
-  runner timed out tests that pass alone.
-- **Stacks only where code depends.** In the lolay/infrastructure r8
-  train (December 2026), a stacked line of 8 cars cost a restack and a
-  conflict after every merge, though car 2 touched none of car 1's files:
-  a fix pushed to car 1 after car 2 was cut left car 2 with stale copies
-  of car 1's files, and car 3's real conflicts with another session's
-  PR showed up only at its restack. The default is now cars off the
-  default branch, with stacks only where a car needs another's code, so
-  independent cars merge in any order and only real dependencies pay
-  the restack. It brings back the hot-file conflicts the full line
-  avoided (the first bullet), which is why items touching one hot file
-  ride in one car where they can.
+An action the repo forbids is never an option, whatever the Owner
+says: offer only the shapes that avoid it (cars off the default branch
+avoid a non-default PR base). Where only some cars need it (a file
+agents may not edit, a step the repo keeps for a person), those cars
+leave the train: each becomes a card or a line for the Owner in the
+train report, with the rule that stops it, and the rest run as a train.
+Only when every car needs a forbidden action (the repo forbids pushing
+anything but the assigned branch, or an agent opening PRs at all) is
+there no train: say which rule stops it in the train report, offer the
+route without a train (codebase-review's remediation cards), and exit
+before any worker starts.
+
+### Train shapes
+
+Each action the repo gates is a choice for the Owner, asked
+in the up-front round (section 2) as one question. Give it two to four
+options, each with what it costs in this repo: confirmations per car,
+checks a car runs without, conflicts it moves to merge time, whether the
+run stays unattended. Usual options for the train's shape:
+
+- **Stacks only where code depends** (this skill's default): every car
+  cut from the default branch, and a car that needs an earlier car's
+  code stacked on it (section 3). Only stacked cars take whatever the
+  repo asks for a PR whose base isn't the default branch; say how many
+  are expected.
+- **Cars off the default branch only**: no stacks. A car that needs an
+  earlier car waits for it to merge and is cut then, so dependent cars
+  run one at a time.
+- **Stacked line**: every car on the one before, all one stack. Each car
+  is tested with everything ahead and hot files can't conflict between
+  cars, at the cost of a restack after every merge and a slow car
+  holding every car above it.
+- **Stacks, with the repo's ask at each gated step**: the train stops
+  at every one of them, so it isn't unattended. Say how many asks.
+- **Change the rule first**: a PR to the repo's rules as its own siding,
+  when the rule has no reason to cover the train. The rule binds until
+  that PR merges.
+
+For a gated action that doesn't shape the train (opening or ticking the
+tracking issue, deleting a branch), the options are: take the repo's ask
+when the step comes, leave it to the Owner as a line in the final report,
+or change the rule first.
+
+Recommend one, first and marked `(Recommended)`. When the recommendation
+goes against this skill (anything but stacks only where code depends,
+or anything that stops the train), say why in the question itself: the rule and bullet it
+follows, and what following the skill would cost here (`AGENTS.md 9 lets
+an agent open PRs into main only, so each of the 2 expected stacked cars
+is a two-confirmation ask, and plan.yml plans no PR whose base isn't
+main`). Build the train on
+the recommended options until the Owner answers. Whatever the answer, take
+no action the repo forbids, and an answer here never stands in for a
+confirmation the repo wants at the moment of the action. Record the
+answer and its reason in `meta/facts` and as a ledger row.
+
+What another shape changes in section 3: where section 1 settled on cars off the default
+branch only, a car that needs an earlier car isn't cut until that car
+merges, then from the updated default branch; if most cars depend on
+each other, say so in the shape question, since this shape then runs
+one car at a time. Where it settled on the stacked line, every car is
+in Stack A.
+
+## Stacks
+
+From SKILL.md section 3. A car that needs cars in two different
+stacks waits until one stack has merged and the other's branch already
+holds it (the ancestry check in session-handover.md "Order": the merged
+car's `head.sha` or `merge_commit_sha` is an ancestor of the remaining
+stack's top branch); until then the remaining stack's restack brings it
+in, or the car waits for that stack to merge too. Of git.md's four
+stacking rules, only "The code depends on it" and "It fits" (one
+chain, same repo, about four layers) apply between a train's own cars: the lower car's draft
+state and its time to merge are this session's own, its rework reaches
+the car above at the restack, and the train exists to keep cars moving
+before the Owner merges.
+
+## Train report
+
+At the end of SKILL.md section 3, report the train in the terminal with
+its link: a table of car, title, items, tier and model, base; the count of
+auto decisions; the repo-rule choices; and the held cars with their
+questions.
+
+## A car session that doesn't start
+
+On the baton path (SKILL.md section 4, step 2), a `create_session` call
+that fails or times out is checked as
+`personal-ship-pr` reference.md "After the merge" step 2 says (title and queue line,
+since a timeout may still have started it), tried once more, and
+otherwise becomes a card at the car's tier (its title, a `tldr` that
+starts with its model and effort, its prompt), with the row's `note`
+saying `card, not started` and the report naming it; the train then
+ends 📌 with that card waiting.
+
+## Moving into a stack
+
+When a car off the
+default branch fails its gate because it needs an earlier car's code
+(not because of a bug of its own), and the move keeps git.md's "It
+fits" rule (one chain: the car needs no second stack), move it into
+that car's stack before its PR opens: `git rebase --onto origin/<that car's branch>
+origin/<default>` (the one rebase allowed before a PR opens), rerun the
+gate, move the car right after that car in the order, and write its
+`stack`, `base` and order rows and a ledger row saying why. A car
+session writes a `log/` row in place of the ledger row (SKILL.md
+section 4).
+
+## The in-session path
+
+Read when this session runs the cars: no `create_session`, a session in
+plan mode, or the Owner picked `Run them here`. SKILL.md section 4 "Both
+paths" holds here too.
+
+A car's worker starts once the car before has its commits (not once it's
+merged or shipped), so workers run one behind another while ship loops run
+side by side.
+
+1. **Worker.** A fresh subagent on the car's model, in its own clone under
+   the scratch directory (`<scratch>/train/<car>`), not a worktree. A car off the
+   default branch is cut from the default branch. A stacked car needs the
+   branch of the car below it, which a clone of the default branch lacks:
+   fetch it by name and cut the car's branch from it. A car whose gate
+   fails for want of an earlier car's code moves as "Moving into a stack"
+   says. The brief is "Worker
+   brief": items, files, the repo's gates, the tests to add, no pushes,
+   commit when done.
+2. **Review the car.** Read the worker's summary and the diff stat, not the
+   whole diff; check its gate passed in its own clone. Push the car's branch
+   from the clone.
+3. **Ship it.** Open the draft with the base section 3 set (the branch
+   of the car below it in its stack, or the default branch) and the body's
+   train line ("PR body"), then run
+   `personal-ship-pr` (SKILL.md "Both paths" covers `/code-review` and
+   gated steps). Fixes from `/code-review`
+   and requested reviews go back to a worker at the car's tier in the car's clone;
+   this session triages, and doesn't edit car code itself.
+
+## End at long waits
+
+This session still doesn't sit over a long wait.
+Before any wait likely to outlast the cache (every car merge-ready and
+waiting on the Owner to merge, an up-front answer, a car's `needs_info`),
+a session over about 150k tokens writes the digest's rows and a `log/`
+row, lets go of every car's PR (cancel its check-ins and watches,
+`unsubscribe_pr_activity`, so their events stop waking this session), and
+ends with its question and one resume line, `Read the digest <URL> and
+continue the train <topic> (personal-merge-train): subscribe to each open
+car's PR first.`, as session-handover.md "Session lifetime and context"
+says. A fresh session from that line subscribes, reads the rows first
+(section 1) and goes on: a merge it finds is section 6 for the car
+stacked on it.
+
+## 6. Merging and restacking, steps 1 and 2
+
+On the in-session path, park as `personal-ship-pr`
+does, with one watch for the whole train. When
+car k merges, steps 1 and 2 apply to the car stacked on it (car k+1 below
+means that car), if any:
+
+1. **Base**. If the repo deletes merged branches, GitHub moves car k+1's
+   base to the default branch. Otherwise set it (`update_pull_request`).
+2. **Restack**. In car k+1's clone, restack with `restack.py` as git.md
+   "Stacked PRs" ("Merging") says, from the fetch of the default branch
+   and `pull/<k's number>/head` to the push, tiering the resolution of
+   what it leaves conflicted as `personal-ship-pr` reference.md "Tier the
+   resolution" says.
+
+   When nothing is stacked on car k (it was a stack's top car, or off
+   the default branch), steps 1 and 2 don't apply; the next car in
+   merge order is car k+1 from here. If it's already cut: in its
+   clone, `git fetch origin <default>` and merge `origin/<default>` (a merge, never a rebase), so car k's squash
+   commit is in it; resolve as `personal-ship-pr` "Keeping up with the
+   base" says, and push. If it was waiting on car k (section 3), cut it
+   now from the fetched default branch and run it through section 4
+   like any car; it stays `pending` until then.
+
+Then SKILL.md section 6 steps 3 and 4.
+
+## Out of order
+
+If the Owner merges out of order and a car lands in the branch of the car
+before, its changes ride in that car's PR: mark it `merged`, note where it
+went, and carry on.
+
+## History
+
+Why the train works the way it does, from the runs that shaped it, is in
+[`history.md`](history.md), for maintainers; a run never needs it.

@@ -13,6 +13,7 @@ Contents:
 4. Prefix-Matching Safety Caveats
 5. Project Tool-Use Preference Is Informational
 6. Coverage Model
+7. Files in this skill
 
 ---
 
@@ -360,3 +361,14 @@ counts them (the org's base settings don't set it).
 universally safe) are flagged separately and offered for global promotion (a
 copy-paste bullet list for a bok agent to add to the meta-source, never written
 by the scout itself) or for per-repo addition instead.
+
+---
+
+## 7. Files in this skill
+
+| File | Purpose |
+|---|---|
+| `SKILL.md` | Workflow, invariants, and personal global-routing section |
+| `reference.md` | This file: taxonomy, stack-detection rules, harness token formats, prefix caveats |
+| `scripts/scan.py` | Core scan engine — detects repos, classifies commands, computes coverage |
+| `scripts/render.py` | Apply layer — writes confirmed entries to harness files (merge-safe, allow-only) |
