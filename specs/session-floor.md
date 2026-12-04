@@ -90,7 +90,7 @@ The cached half (ranks 1 and 2) costs little in dollars. At Opus 5.5's $0.20 per
 
 ## core.md, bullet by bullet
 
-core.md is 42,010 characters, and its Workflow section is 32.4k of that. Each bullet below sits in one of three groups. For each bullet that would shrink, the rule's full text was checked in its destination file on this branch. Only "Facts in script" has no home outside core.md.
+core.md is 41,804 characters (42,010 bytes), and its Workflow section is about 32k of that. The hook delivers 42,945, since each part adds a header line and part 1 a path note. Each bullet below sits in one of three groups. For each bullet that would shrink, the rule's full text was checked in its destination file on this branch. Only "Facts in script" has no home outside core.md.
 
 **Keep in full (must hold from turn one).** Core Preferences, Working With Me, Standards Precedence, Code Style Quick Rules, Branching, Commits and PRs, and the git-safety bullets:
 
@@ -167,15 +167,15 @@ The sessions in the 2026-12 history cost $3 to $10 per PR, so the saving is sing
 Facts from Claude Code's docs (the MCP, Settings, Permissions and Plugin loading pages, read 2026-12-03):
 
 - **Locally,** a claude.ai connector can be turned off for Claude Code alone, and chat keeps it. The ways: the `/mcp` toggle per project, `"disableClaudeAiConnectors": true` in any settings scope, `ENABLE_CLAUDEAI_MCP_SERVERS=false` for one shell, or `deniedMcpServers` naming the connector (for example `"claude.ai Roboflow"`).
-- **In a cloud session,** the cloud host passes connectors in. `disableClaudeAiConnectors` and `ENABLE_CLAUDEAI_MCP_SERVERS` don't act there, and the docs don't say whether a repo's `deniedMcpServers` reaches a cloud session. No cloud-only switch is documented.
+- **In a cloud session,** the cloud host passes connectors in, and `disableClaudeAiConnectors` and `ENABLE_CLAUDEAI_MCP_SERVERS` don't act there. A cloud session does read the repo's committed `.claude/settings.json`, so a `deniedMcpServers` entry there is the documented per-repo route. The docs don't say whether it filters connectors the host passes in, so it needs one test. It covers only repos that carry it; no account-wide cloud-only switch is documented.
 - A bare-name `permissions.deny` on a tool "removes the tool from Claude's context". The docs don't say whether a deny on `mcp__server__*` also drops the server's names from the deferred list.
 - A plugin set to `false` in `enabledPlugins` in a repo's committed `.claude/settings.json` stays off in that repo, and cloud sessions read that file.
 
-So proposal 1 is one of two things. Either disconnect the three connectors in claude.ai (the cleanest cut, but chat loses them too), or try `deniedMcpServers` and a `permissions.deny` on `mcp__Roboflow__*` in one cloud session and re-measure with the appendix recipe before relying on it.
+So proposal 1 has two routes. The per-repo route: commit `deniedMcpServers` (and, if names linger, a `permissions.deny` on `mcp__Roboflow__*`) to a repo's `.claude/settings.json`, start one cloud session, and re-measure with the appendix recipe; if the names are gone, add it to each repo's baseline (`personal-repo-baseline`). The account route: disconnect the three connectors in claude.ai, which covers every session at once but chat loses them too.
 
 ## Open questions for the Owner
 
-1. Proposal 1: disconnect the three connectors in claude.ai, or test the settings route in a cloud session first?
+1. Proposal 1: test the per-repo `deniedMcpServers` route in one cloud session first, or disconnect the three connectors in claude.ai?
 2. Proposal 2: slim core.md as laid out? It would be one `[deep]` PR, run in its own session.
 3. Proposal 3: turn the `engineering` plugin off everywhere, or per repo?
 4. The 150k handover point in "Session lifetime and context" was set against a floor of about 100k. Should it stay a fixed number, or become "the floor plus about 50k" so it moves with the floor? This is a rule question, so it isn't part of this proposal.
