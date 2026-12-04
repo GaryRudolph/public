@@ -1,0 +1,101 @@
+# Main health: opens an issue when CI or Docs fails on a push to main, and
+# closes it when that workflow next passes there.
+#
+# One open issue per workflow, labelled ci-failure. A failure while one is
+# open adds a comment instead, so a red streak is one issue. Slack's GitHub
+# app follows the label, so a channel hears the open and the close but not
+# each comment:
+#
+#   /github subscribe GaryRudolph/public issues +label:"ci-failure"
+#
+# workflow_run rather than a job in each workflow: it fires once per completed
+# run, so CI's two matrix legs make one issue, and CI and Docs share this file.
+#
+# It acts on main's state, not the event: the newest push run on main that
+# passed or failed. A cancelled run (CI cancels a superseded push) or an older
+# run finishing late can't close an issue a newer failure opened, and a run
+# that GitHub drops from the concurrency queue is covered by the next one.
+name: Main health
+
+on:
+  workflow_run:
+    workflows: [CI, Docs]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# One run per workflow at a time, so two quick failures can't both find no
+# open issue and both file one.
+concurrency:
+  group: main-health-${{ github.event.workflow_run.workflow_id }}
+  cancel-in-progress: false
+
+jobs:
+  issue:
+    name: main health issue
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # list the workflow's runs on main
+      issues: write # label, open, comment on and close the issue
+    steps:
+      - name: Open, comment on or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+        run: |
+          set -euo pipefail
+          label=ci-failure
+          title="main: $WORKFLOW is failing"
+
+          # Newest push run on main that passed or failed. Cancelled, skipped
+          # and in-progress runs say nothing about main's health.
+          latest=$(gh run list --workflow "$WORKFLOW_ID" --branch main --event push \
+            --limit 20 --json status,conclusion,headSha,url \
+            --jq '[.[] | select(.status == "completed" and (.conclusion
+              | IN("success", "failure", "timed_out", "startup_failure")))][0] // empty')
+          if [ -z "$latest" ]; then
+            echo "No passed or failed push run of $WORKFLOW on main in the last 20."
+            exit 0
+          fi
+          conclusion=$(jq -r .conclusion <<<"$latest")
+          sha=$(jq -r '.headSha[:7]' <<<"$latest")
+          url=$(jq -r .url <<<"$latest")
+
+          # gh issue list, not --search: the search index can lag a fresh issue.
+          issue=$(gh issue list --label "$label" --state open --limit 100 \
+            --json number,title |
+            jq -r --arg t "$title" 'map(select(.title == $t))[0].number // empty')
+
+          if [ "$conclusion" = success ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --comment "$WORKFLOW passed on main at $sha: $url"
+            else
+              echo "$WORKFLOW passed at $sha and no issue is open."
+            fi
+            exit 0
+          fi
+
+          if [ -z "$issue" ]; then
+            gh label create "$label" --color B60205 \
+              --description "CI or Docs is failing on main" --force
+            gh issue create --title "$title" --label "$label" --body \
+              "$WORKFLOW failed ($conclusion) on main at $sha: $url
+
+          This issue closes itself when $WORKFLOW next passes on main. Later
+          failures are added as comments."
+            exit 0
+          fi
+
+          # Another event can land on the same failed run (a cancelled run
+          # completing after it, say); comment on each failed run once.
+          if gh issue view "$issue" --json body,comments \
+            --jq '[.body, .comments[].body] | join("\n")' | grep -qF "$url"; then
+            echo "Issue #$issue already has $url."
+          else
+            gh issue comment "$issue" --body "Still failing ($conclusion) at $sha: $url"
+          fi
