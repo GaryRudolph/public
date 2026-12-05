@@ -108,6 +108,7 @@ path), so the shape of the change reads without opening anything:
 Review tier: [study], `GET /v1/orders/{id}` gains a field
 Blast radius: every orders client; additive, revert is safe
 Review time: ~12 min
+Docs: "Add or change an endpoint" applies; docs/orders.md updated
 
 1. [study] api/orders.proto: new fulfillment field
 2. [check] orders/service.go: fills it, new carrier timeout path

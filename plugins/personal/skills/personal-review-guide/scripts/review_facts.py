@@ -6,8 +6,9 @@ current branch: the base it diffs against, the commits, every changed file
 with its line counts and the bucket its path falls in, test lines removed,
 paths that name a risk area (security, financial, concurrency, PII), the
 changed files that are hotspots, each file's GitHub diff anchor, the repo's
-review surfaces, the PR template, and the plan, handoff and review files
-already on the branch.
+review surfaces, its docs map rows with the changed files each row's docs
+match, the PR template, and the plan, handoff and review files already on
+the branch.
 
 Emits no verdicts. Buckets come from the fixed path table below, which
 reference.md documents; the agent reads the code and assigns the review
@@ -283,6 +284,63 @@ def section(text, heading):
     return None
 
 
+def table_rows(body):
+    """The cells of each body row of the Markdown tables in `body`."""
+    rows = []
+    for line in body.splitlines():
+        line = line.strip()
+        if not (line.startswith("|") and line.endswith("|")):
+            continue
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line[1:-1])]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
+            continue
+        rows.append(cells)
+    return rows[1:] if rows else []  # the first row is the header
+
+
+def doc_pattern(token):
+    """A docs-map path as a regex: `<name>` is one path part, a trailing `/`
+    or `*` covers the folder."""
+    out = ""
+    for part in re.split(r"(<[^>]*>|\*)", token):
+        if part == "*" or (part.startswith("<") and part.endswith(">")):
+            out += "[^/]+"
+        else:
+            out += re.escape(part)
+    if token.endswith("/"):
+        out += ".*"
+    return re.compile(out + r"\Z")
+
+
+def docs_map(paths):
+    """Each row of the `## Docs` table in AGENTS.md or CLAUDE.md, with the
+    changed paths its Update cell's backticked paths match."""
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        if not os.path.isfile(name):
+            continue
+        text = open(name, encoding="utf-8", errors="replace").read()
+        body = section(text, "Docs") or section(text, "Docs map")
+        if body is None:
+            continue
+        rows = [r for r in table_rows(body) if len(r) >= 2]
+        print(f"  from {name}: {len(rows)} rows")
+        for i, (when, update) in enumerate((r[0], r[1]) for r in rows):
+            print(f"  {i + 1}. when: {when}")
+            print(f"     update: {update}")
+            for token in dict.fromkeys(re.findall(r"`([^`]+)`", update)):
+                if "/" not in token and "." not in token:
+                    continue  # a command or a heading, not a path
+                patterns = [doc_pattern(token)]
+                if not re.search(r"[<*]", token):  # a symlinked doc diffs under its real path
+                    real = os.path.relpath(os.path.realpath(token.rstrip("/")))
+                    if real != token.rstrip("/") and not real.startswith(".."):
+                        patterns.append(doc_pattern(real + ("/" if token.endswith("/") else "")))
+                hits = [p for p in paths if any(pat.match(p) for pat in patterns)]
+                print(f"     {token}: {', '.join(hits) if hits else 'not changed'}")
+        return
+    print("  none")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base")
@@ -393,6 +451,9 @@ def main():
             found = True
     if not found:
         print("  none")
+
+    print("\n== docs map (rows; each doc it names: the changed files it matches)")
+    docs_map([f["path"] for f in files] + (untracked.splitlines() if not args.committed else []))
 
     print("\n== PR template")
     templates = [p for p in PR_TEMPLATES if os.path.isfile(p)]

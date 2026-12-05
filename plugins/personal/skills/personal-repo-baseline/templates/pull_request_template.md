@@ -45,6 +45,7 @@ Text output (CLI output, an infrastructure plan) follows the same visibility che
 Review tier: [check], because <reason>.
 Blast radius: <who or what breaks if it's wrong; how reversible>.
 Review time: ~N min
+Docs: <each docs-map row the change matches, and whether its docs are in this PR; or "no row applies">
 
 <!-- Reading order: contracts and the tests that define new behavior first. One line per area, saying what to confirm there, not what the diff contains. Link each path to its diff. -->
 

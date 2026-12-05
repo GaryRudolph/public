@@ -43,6 +43,8 @@ Rules:
 - Incomplete steps: any tagged heading that does **not** match the done-step regex.
 - This and the leading `⬜` to `✅` switch are the **only** sanctioned heading mutations besides the tier tag itself. The "do not rename/renumber" rule has an explicit carve-out for appending ` (done)` and flipping the emoji.
 
+The plan leaves with its PR. When its milestones come from a spec (`### m{N}` headings in `specs/`), whoever marks a step done in the plan (the orchestrate parent, or the wave's own chat) marks it in the spec in the same commit, and the PR adds its own link once it's open ([documentation.md](documentation.md#steps-within-a-milestone)).
+
 ### Updating the Status line
 
 After each group finishes, update the `Status:` line inside the Kickoff block:

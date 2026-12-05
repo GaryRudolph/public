@@ -59,7 +59,8 @@ Ladder: `README.md` -> `docs/README.md` -> `docs/<area>.md` -> `specs/`. Maintai
 
 - **A trigger names a change and a file**, never "keep the docs current", so the agent can check it against its own diff.
 - **The update lands in the same PR as the change.** A doc fixed in a later PR was wrong on `main` in between.
-- **CI holds what a script can tell**: relative links resolve (`lychee --offline`, which `personal-repo-baseline` sets up), plus any coverage fact the repo needs (every skill has a README section). Whether an example is still true is judgment: the trigger table and the drift pass in [codebase-review.md](codebase-review.md) cover it.
+- **The PR is checked against the table before it's marked ready.** The agent matches each row's "When you" to the diff, updates the docs of every row that applies, and says so on the review guide's `Docs:` line ([review.md](review.md) "Description layout"). Whether a row applies is the agent's call, not a script's.
+- **CI holds what a script can tell**: relative links resolve (`lychee --offline`, which `personal-repo-baseline` sets up), plus any coverage fact the repo needs (every skill has a README section). Whether an example is still true is judgment: the trigger table at PR time, and the drift pass in [codebase-review.md](codebase-review.md) for what slipped past it.
 
 ## Code Comments
 
@@ -180,6 +181,7 @@ When a milestone's plan has ordered steps, prefix them `s{N}` (lowercase). Step 
 - **Cross-references:** within the same milestone, write `s2` inline. To reference a step in a different milestone, qualify it as `m{N}.s{M}` (e.g. `m3.s2`). Don't write "Step 2" or "step two" for these.
 - **Commits and branches:** may reference the step alongside the milestone, e.g. `m3.s2 wire search results to view model` or `feature/m3-s2-search-results`
 - **Marking complete:** same convention as milestones: `#### ⬜ s2 - Wire search results` becomes `#### ✅ s2 - Wire search results (done)`. In a tagged plan the tag still follows the separator (`#### ✅ s2 - [exec] Wire search results (done)`); see "Marking steps done" and "Tag placement" in [plan-execution.md](plan-execution.md). Apply to checklists and TOC entries that enumerate steps.
+- **The spec moves with the step's PR.** The plan leaves with its PR; the spec is what `main` keeps. So the PR that lands a step also updates the spec's status for it, the way it updates the plan's ` (done)` markers and `Status:` line ([plan-progress.md](plan-progress.md)): the step marked done, the PR that landed it (added once the PR is open), and, where the repo applies or releases after merge, that result (`apply: pending` until it runs; the next PR to touch the spec records it). A status line or table that summarizes the milestone ("nothing built", "s1 to s3 merged") changes in the same PR. A spec that says less than `main` has built is drift, the same as a stale doc.
 
 Reserve plain "step" prose for procedural steps in user-facing docs (onboarding flows, tutorials, algorithm walk-throughs) — not for plan execution.
 
