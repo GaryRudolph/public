@@ -5,8 +5,9 @@ Prints what the agent needs to decide on and scope a review of the default
 branch: the layout, the estate's members if asked, and per repo the default
 branch and its head, the review log's rows, the last anchor and whether it
 is still reachable, days and churn since it, hotspots, the open and accepted
-findings in earlier registers, the fix claims not yet read, and the next
-review number. Across several repos, it also matches each estate finding's
+findings in earlier registers, each logged review's tracking issue beside
+its findings' statuses, the fix claims not yet read, and the next review
+number. Across several repos, it also matches each estate finding's
 `Contained:` names to the status of those findings in the members' own
 registers.
 
@@ -342,6 +343,17 @@ def report_repo(repo, args):
     print(f"  other_status_findings ({len(other)}): id | status | title")
     for f in other:
         print(f"    {f['id']} | {f.get('status')} | {f['title']}")
+
+    # Every logged review's issue with its findings' statuses as written now, before this review's fix
+    # review sets new ones. Whether an issue's items are all final is the agent's call.
+    tracked = [r for r in (rows or []) if r["issue"].strip() and r["review"][1:].isdigit()]
+    print(f"  review_issues ({len(tracked)}): review | kind | issue | outcome | "
+          "finding:severity:kind:status (as registered now)")
+    for r in tracked:
+        mine = [f for f in by_id.values() if f["id"].split(".")[0] == r["review"]]
+        listed = " ".join(f"{f['id']}:{f.get('severity', '?')}:{f.get('kind', '?')}:"
+                          f"{status_word(f.get('status')) or '?'}" for f in mine)
+        print(f"    {r['review']} | {r['kind']} | {r['issue']} | {r['outcome']} | {listed or '(no findings registered here)'}")
 
     claims = fix_claims(repo, ref)
     print(f"  fix_claims ({len(claims)}): id_from_path | finding_line | claim | register_status | added_in | path")

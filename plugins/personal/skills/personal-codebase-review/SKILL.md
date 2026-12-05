@@ -43,8 +43,9 @@ shipped PR's report is for the Owner to act on, not a trigger.
 python3 -I "${CLAUDE_PLUGIN_ROOT:-<plugin root>}/skills/personal-codebase-review/scripts/review_log_facts.py" [--members <list|glob>] [<repo>]
 ```
 
-It fetches the default branch and prints the facts the steps below read;
-it decides nothing. A `found=outside local history` anchor means the fetch
+It fetches the default branch and prints the facts the steps below read
+(among them each logged review's tracking issue beside its findings'
+statuses, `review_issues`); it decides nothing. A `found=outside local history` anchor means the fetch
 couldn't deepen: fix that, don't fall back to a full review. A
 `github: error` line means `gh` couldn't list the owner's repos (a runner
 bound to its own repos): use the harness's repo listing (`list_repos`) or
@@ -114,6 +115,19 @@ it back in this review's PR and `git rm` every claim you read, as
 codebase-review.md "Closing the loop" says. Report `other_status_findings`
 too, and normalize their status while you're there.
 
+Then list the earlier tracking issues this review closes
+(codebase-review.md "Closing the loop", "Closing issues"). Start from the
+facts' `review_issues`: for each earlier review's issue, read the issue
+(`gh issue view <n> --json state,body`, a read; elsewhere the harness's
+GitHub tools) to see which findings it lists, since low and info findings
+have no item, and skip one that's already closed. An issue qualifies when
+every finding it lists is final at the status you just set: `fixed`,
+`accepted`, a `decided` whose work you found done in the code, or
+`deferred`. The facts print statuses as registered before this review, and
+whether they add up to final is your call. Keep the list for step 7; one
+`Closes #<n>` line per issue goes in the PR body. An estate adds to this:
+reference.md "Estate".
+
 ### 6. Write the register, then the summary
 
 The register first, from the verified findings (reference.md "Register").
@@ -140,7 +154,9 @@ push); queue the walk card (below), so the Owner can start walking while
 the PR's loop runs; and only then open the review PR as a draft and run
 [`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it. Opening the PR
 starts the ship loop, so every commit the record needs lands before it.
-The PR body is the summary, with its `Review tier: [skim]` line. The PR body guard
+The PR body is the summary, with its `Review tier: [skim]` line and,
+after it, the step 5 list as `Closes #<n>` lines (reference.md "Summary").
+The PR body guard
 needs both the `## Review guide` heading and the `Review tier:` line; the
 summary template has them. An estate changes this order: reference.md
 "Estate".
@@ -174,6 +190,9 @@ queue no walk card; otherwise the walk hands off remediation
 
 - Don't review a task branch and log it: squash merges erase its SHAs.
 - Don't fix findings in the review PR. Remediation is its own PRs.
+- Don't close a tracking issue yourself, and don't put a closing keyword
+  in a remediation PR (`Part of #N`). Only the review PR's `Closes #N`
+  does, through the Owner's merge.
 - Don't raise an accepted finding again unless the code under it changed;
   cite the old ID when it did.
 - Don't let the reviewer that wrote the code review it, and don't count an

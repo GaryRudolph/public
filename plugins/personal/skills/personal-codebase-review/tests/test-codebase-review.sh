@@ -103,6 +103,9 @@ expect_grep "directory list header" "since_anchor_by_dir (changed_lines files +a
 expect_grep "open finding" "r1.f3 | open | medium | fix"
 expect_nogrep "fixed finding isn't open" "r1.f1 |"
 expect_grep "accepted finding with reason" "r1.f2 | \`vendor/parse.go\` at $r1 | Vendored parser has no tests | upstream owns it"
+expect_grep "issues with findings and statuses" "r1 | full | #3 | open | r1.f1:high:fix:fixed r1.f2:low:decision:accepted r1.f3:medium:fix:open"
+expect_grep "estate row's issue with no findings here" "r3 | estate | #9 | open | (no findings registered here)"
+expect_nogrep "a row with no issue isn't listed" "r2 | incremental |"
 expect_grep "hotspot" "src/a.go"
 expect_nogrep "tests aren't hotspots" "tests/a_test.go"
 
