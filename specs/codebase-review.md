@@ -80,6 +80,17 @@ the next incremental knows where to start.
   the status in the register, and deletes it. Fix PRs touch nothing else in
   `specs/reviews/`, so the fixer never grades its own work and the log row
   never conflicts.
+- **The review PR closes the issues it finds finished.** Tracking issues
+  never closed: no standard said who closes one, and an agent closing one
+  trips repos that gate an issue's state. A fix PR can't carry a closing
+  keyword (it merges while other items are open), but the next review's
+  fix review has just set every status in its own PR, so that PR carries
+  `Closes #N` for each earlier issue whose findings are all final and the
+  Owner's merge closes it. `deferred` counts as final: the register keeps
+  tracking it and its revisit trigger raises a new finding, so an issue
+  isn't held open by one parked item. A member's issue closes through the
+  member's own next review PR, since an estate's member PR runs no fix
+  review.
 - **Accepted findings stay accepted.** A finding marked `accepted` with a
   reason is handed to the reviewers as known and listed at the bottom of
   the summary, not raised again unless the code under it changed.

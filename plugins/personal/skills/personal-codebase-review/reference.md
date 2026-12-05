@@ -159,6 +159,16 @@ Review time: ~6 min
 Previously accepted, not raised again: r3.f2 (vendored parser), r5.f1 (CLI flag spelling).
 ````
 
+After the summary, the PR body (never the committed summary file, which
+would keep a stale keyword) ends with one line per earlier tracking issue
+that SKILL.md step 5 found all final, none when no issue qualifies:
+
+```markdown
+Closes #88
+```
+
+The Owner's merge closes them.
+
 Keep the visible part near 300 words, and drop empty sections. A full
 review replaces "Since last review" with "Architecture": the current shape
 drawn from the code, beside the previous full review's when there is one.
@@ -205,7 +215,9 @@ Fixes
 - [ ] r7.f2 medium: ...
 
 Remediation PRs cite the finding ID (`Fixes r7.f1`) and this issue
-(`Part of #<this issue>`, never a closing keyword), and add a fix claim per
+(`Part of #<this issue>`, never a closing keyword; the first later review
+PR whose fix review finds every item here final closes it with
+`Closes #<this issue>`), and add a fix claim per
 finding at `specs/reviews/r7/f1.md` (the standard's "Fix claims"). When the
 PR opens, tick each finding it fixes here and append the PR link to the
 item. The next review's fix review records the outcome in the register, so
@@ -407,7 +419,12 @@ runner, attached first (`add_repo`) when the harness allows it.
 In an estate, set each home finding with a `Contained:` line from the
 facts' `estate rollup`: `fixed` once every finding it names is fixed in its
 member, else still `open` with what's left in `Resolution:`. Don't edit
-member registers from here; each member's own reviews set those.
+member registers from here; each member's own reviews set those. The home
+issue's `Delegated` lines count as the home findings they name when you
+decide whether it closes. A member's issue is not closed from here, and not
+through the member's `estate` log-row PR either, which runs no fix review:
+it closes through that member's own next incremental or full review PR,
+through the same step.
 
 ### 6. Write the register, then the summary
 

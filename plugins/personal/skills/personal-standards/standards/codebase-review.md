@@ -12,7 +12,7 @@ Contents:
 - [Outputs](#outputs): a review PR, a tracking issue, remediation PRs
 - [Estates](#estates): several repos, with or without a workspace
 - [Reviewers](#reviewers): fresh context, strongest model, verified findings
-- [Closing the loop](#closing-the-loop): fix review, rules
+- [Closing the loop](#closing-the-loop): fix review, closing issues, rules
 - [Ownership](#ownership)
 
 ## Kinds
@@ -138,7 +138,7 @@ A claim is the fixer's word, not a status. The next review's fix review reads it
 | --- | --- |
 | Severity | `high` (wrong behavior, data loss, a security hole, a broken contract), `medium` (likely to cause one, or significant drift), `low` (cost or clarity), `info` (worth knowing, no action) |
 | Kind | `fix` (the answer is clear) or `decision` (more than one reasonable answer, and it's the Owner's call) |
-| Status | `open`, `fixed`, `decided` (a decision was made; link it), `accepted` (won't change; reason required), `deferred` (later; reason and the trigger to revisit) |
+| Status | `open`, `fixed`, `decided` (a decision was made; link it; the fix review sets it `fixed` once the work it calls for is done), `accepted` (won't change; reason required), `deferred` (later; reason and the trigger to revisit) |
 | Resolution | The PR, commit, issue comment or ADR that changed the status |
 | Estate | In a member's register only: the home finding this was delegated from, by name (`nowline-workspace r2.f3`) |
 | Contained | In the home's register only: the member findings this was delegated to, by name (`nowline-core r8.f1, nowline-cloud r5.f2`) |
@@ -149,9 +149,9 @@ A claim is the fixer's word, not a status. The next review's fix review reads it
 
 A review produces three things (the tracking issue opens just before the review PR, and remediation follows both):
 
-1. **The review PR**, on a task branch off the default branch: the register, the summary, the log row, the fix review's status updates to earlier registers, and the deletion of the fix claims it read. Its description is the summary, which carries the `## Review guide` heading and the `Review tier: [skim]` line the PR body guard needs (nothing in it changes behavior). It opens as a draft without asking, like any other PR ([git.md](git.md) "Creating"), once the record is written and the repo's checks pass locally, and the `personal-ship-pr` loop takes it from there; CI runs on the draft before it's marked ready. Nothing else rides in it: no fixes.
+1. **The review PR**, on a task branch off the default branch: the register, the summary, the log row, the fix review's status updates to earlier registers, and the deletion of the fix claims it read. Its description is the summary, which carries the `## Review guide` heading and the `Review tier: [skim]` line the PR body guard needs (nothing in it changes behavior). It opens as a draft without asking, like any other PR ([git.md](git.md) "Creating"), once the record is written and the repo's checks pass locally, and the `personal-ship-pr` loop takes it from there; CI runs on the draft before it's marked ready. When its fix review leaves every finding an earlier review's tracking issue lists final ([Closing the loop](#closing-the-loop) "Closing issues"), its description also carries `Closes #<that issue>`, one line per issue, so the merge closes it. Nothing else rides in it: no fixes.
 2. **A tracking issue**, titled `r{N} {kind} review: <verdict>`, listing each decision and each fix as a checklist item with its ID and a link to the register. Opened just before the PR, so its number is already in the log row the PR carries.
-3. **Remediation PRs**, ordinary changes with ordinary review guides, each citing the finding IDs it addresses (`Fixes r7.f2`) and the tracking issue (`Part of #123`, never a closing keyword, which would close the whole issue). Each adds a [fix claim](#fix-claims) per finding it addresses, and when the PR opens, its author ticks those findings' boxes in the tracking issue and appends the PR link to the item. Beyond its claims, a remediation PR doesn't edit `specs/reviews/`: a finding's status is the next review's call against the code, not the fixer's, and remediation PRs run in parallel, so register or log edits would conflict. The next review's fix review records the outcome.
+3. **Remediation PRs**, ordinary changes with ordinary review guides, each citing the finding IDs it addresses (`Fixes r7.f2`) and the tracking issue (`Part of #123`, never a closing keyword, which would close the whole issue; the review PR above is the only PR that closes a tracking issue). Each adds a [fix claim](#fix-claims) per finding it addresses, and when the PR opens, its author ticks those findings' boxes in the tracking issue and appends the PR link to the item. Beyond its claims, a remediation PR doesn't edit `specs/reviews/`: a finding's status is the next review's call against the code, not the fixer's, and remediation PRs run in parallel, so register or log edits would conflict. The next review's fix review records the outcome.
 
 Low and info findings stay in the register and don't get checklist items.
 
@@ -179,6 +179,8 @@ No workspace repo is required. **Home**: the workspace if there is one, else the
 
 From then on a delegated finding is the member's own: the member's issue, its remediation PRs and fix claims, and its next incremental's fix review, like any other finding there. The home doesn't write to member registers. The next estate review reads them (the facts print the rollup) and sets each home finding with a `Contained:` line to `fixed` once every finding it contains is fixed, or names what's still open in its `Resolution:` line. A home finding that needs no work in any one member (a decision across repos, or a change to the home's own files) stays only in the home and is tracked there like any other.
 
+**Estate issues close the same way, each by the review that sets its last finding** ([Closing the loop](#closing-the-loop)). The home issue closes through a later estate review's PR in the home, whose fix review sets the home findings (the `Delegated` lines on it count as the home findings they name). A member's issue closes through that member's own next incremental or full review PR, whose fix review sets the delegated findings, not through the member's `estate` log-row PR: that PR carries a row and a register and runs no fix review, and the home doesn't write to member registers, so nothing in it sets a status. A member's issue therefore stays open until the member's next review.
+
 ## Reviewers
 
 - **Fresh context**: the session or subagent that reviews didn't write the code. The author's account (the review guide, the plan) is input, not evidence.
@@ -188,9 +190,16 @@ From then on a delegated finding is the member's own: the member's issue, its re
 
 ## Closing the loop
 
-A log that only accumulates findings changes nothing. Two habits keep it working:
+A log that only accumulates findings changes nothing. Three habits keep it working:
 
 - **Fix review**: every review starts by reading the previous reviews' open findings, sets each one's status from its fix claims, issue, PRs and the code at `<to>`, and writes it back in the review PR: the `Status:` and `Resolution:` lines in the earlier register, and that review's Outcome cell in the log. It deletes every claim it read, whatever it concluded; a claim the code doesn't bear out goes in the finding's `Resolution:` line (`#130 claimed fixed; still swallows the error on timeout`). The register is the only place later reviews read status from. A finding fixed in the code with no PR citing it is still `fixed`; one with a claim or a closed checkbox and unchanged code is still `open`.
+- **Closing issues**: a tracking issue closes when every finding it lists is final, and the review PR whose fix review sets the last one closes it. That PR's description carries `Closes #<issue>`, one line per issue (one review can close several earlier ones), and a person's merge does the close. Count the issue's items (decisions and fixes; low and info findings have none) at the statuses this fix review set, not the ones registered before it; an issue already closed gets no line. Final means:
+  - `fixed` or `accepted`.
+  - `decided` is not final: the facts list it with the open findings, and the fix review sets it `fixed` once the work the decision calls for is done in the code, recording it in `Resolution:`. A decision that needs no work is `accepted` or `fixed` when recorded.
+  - `deferred`. The register keeps tracking it and every fix review reads it again, and when its revisit trigger fires the review raises a new finding that cites the old ID (as for an accepted finding whose code changed). Counting it open would let one parked item hold an issue open indefinitely, which is the problem this solves.
+  - `open` isn't final, whatever a fix claim or a ticked box says: the register is the only place status comes from.
+
+  Remediation PRs keep `Part of #N`: a fix PR merges while other items are still open, and a fix is the fixer's claim, not a status. The review PR differs because it records the final status its fix review just set, so the issue is complete at that merge. No agent edits the issue's state, which a repo's `AGENTS.md` may gate.
 - **Rules**: when a finding class shows up in two reviews, or three times in one, the answer is a rule, not another fix: a line in the repo's `AGENTS.md` or `REVIEW.md`, a lint rule, a CI check, or a proposal for these standards. The summary's "Rules changed" names it.
 
 ## Ownership
