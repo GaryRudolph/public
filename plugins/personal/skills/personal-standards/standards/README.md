@@ -102,6 +102,7 @@ What to document, and who each doc is for.
 
 - Every doc has one reader, a person or an agent, never both. Human docs carry no agent instructions, and agent docs link the human ones instead of restating them ([Doc Audience](documentation.md#doc-audience)).
 - Docs form a ladder: each README gives the gist of its children and links down, and never copies them ([README Ladder](documentation.md#readme-ladder)).
+- A repo's `AGENTS.md` maps each kind of change to the docs it updates, and every PR is checked against that map before it's marked ready. A milestone step's PR also marks the step done in its spec, so the spec never says less than `main` has built ([Docs Map in AGENTS.md](documentation.md#docs-map-in-agentsmd), [Steps within a milestone](documentation.md#steps-within-a-milestone)).
 
 ### [Plan Execution](plan-execution.md)
 

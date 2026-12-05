@@ -50,8 +50,9 @@ It prints the base and merge-base, commits, each changed file with
 `+added -deleted`, its bucket, totals, test lines removed, paths naming a
 risk area, the changed files that are hotspots, each file's GitHub diff
 anchor and the GitHub `owner/repo`, the repo's review surfaces (and other `AGENTS.md` or
-`CLAUDE.md` headings about before/after, renders or snapshots), the PR
-template, and the plan, handoff and review files. Use `--committed` in `pr`
+`CLAUDE.md` headings about before/after, renders or snapshots), each row of
+its docs map (`## Docs`) with the changed files each doc it names matches,
+the PR template, and the plan, handoff and review files. Use `--committed` in `pr`
 mode, so the guide describes what's pushed. In `plan` mode the diff is
 usually empty: work from the plan and the base code.
 
@@ -105,12 +106,24 @@ Choose the one view that explains the change for the visible
 `## Before and after` section; the rest go in the tier blocks. With nothing
 to show, the section is `None: <reason>`.
 
-### 5. Tier, blast radius, review time
+### 5. Tier, blast radius, review time, docs
 
 The PR tier is the highest area tag. Write the blast radius as who or what
 breaks and how reversible it is. Estimate the review time with the
 arithmetic in reference.md; above about 30 minutes, say so and propose a
 split.
+
+Then check the change against the docs map from step 1. For each row, read
+its "When you" against what the change does, not only its paths: a row can
+apply with none of its docs in the diff, and that's the case to catch. The
+facts' `not changed` is a fact, not a verdict. A row that applies and whose
+docs the change didn't update gets them updated now, in this change
+(documentation.md "Docs Map in AGENTS.md"); a doc in another repo, or one
+that needs the Owner's call, goes to the report as what waits on the Owner.
+In a repo with milestone specs, a change that lands a plan step also counts
+as touching its spec's status (documentation.md "Steps within a
+milestone"). Write the result as the `Docs:` line (review.md "Description
+layout").
 
 ### 6. Write the draft
 

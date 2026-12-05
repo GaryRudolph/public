@@ -63,7 +63,8 @@ split-out work goes to a card.
 
 Run `personal-review-guide` in `walkthrough` mode, then `pr` mode, with the
 PR opened as a draft. The walkthrough is shown, not a stop: carry on to
-step 2 in the same turn. It also sets the PR tier, which decides step 2. If
+step 2 in the same turn. It also sets the PR tier, which decides step 2,
+and updates any doc the repo's docs map calls for (its `Docs:` line). If
 the repo can't take a draft (the API refuses one), ask before opening it
 ready for review: that's an exit.
 
@@ -112,6 +113,10 @@ machine, it also removes a `personal-review-walk` file
 `specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the
 handoff step in "Save before you wait".
+
+Before the ready, recheck the docs map against the whole diff: the
+`Docs:` line leaves no row that applies with its docs untouched, except
+one that needs the Owner, which the report names.
 
 When CI is green on that commit, mark the PR ready (`update_pull_request`
 with `draft: false`). If a ruleset reserves that for the Owner, that's an
@@ -201,7 +206,8 @@ Check:
   merge or a `[skip]` or `[check]` resolution push doesn't count: triage
   it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
-- Nothing waits on the Owner, or the report names what does.
+- The `Docs:` line holds for the head; nothing waits on the Owner, or the
+  report names what does.
 - No `specs/handoffs/` plan, session handoff, walk file, review draft or
   review image folder is on the branch. Milestone handoffs are allowed.
 - GitHub reports the PR as mergeable.

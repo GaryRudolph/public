@@ -61,6 +61,16 @@ cat > AGENTS.md <<'EOF'
 
 Show before and after renders.
 
+## Docs
+
+Ladder: `README.md` -> `docs/<area>.md`.
+
+| When you | Update |
+| --- | --- |
+| Add or change an endpoint | `docs/<area>.md`, and `README.md` "Usage" |
+| Add a migration | `specs/schema/` and the `make migrate` notes |
+| Change billing | `docs/billing.md` |
+
 ## Other
 EOF
 printf '## Summary\n\n## Review guide\n' > .github/pull_request_template.md
@@ -89,6 +99,18 @@ expect_grep "  ...surface field kept"                     "- Preview: required"
 expect_nogrep "  ...stops at the next ## heading"         "Show before and after renders."
 expect_grep "  ...other before/after heading"             "mentions before/after, renders or snapshots: ## Visual changes"
 expect_nogrep "  ...not a heading inside the section"      "snapshots: ### Rendered diagrams"
+expect_grep "  ...docs map rows counted"                 "from AGENTS.md: 3 rows"
+expect_grep "  ...docs map row's trigger"                "1. when: Add or change an endpoint"
+expect_grep "  ...<name> matches one path part"          "docs/<area>.md: docs/new.md"
+expect_grep "  ...untouched doc said so"                 "README.md: not changed"
+expect_grep "  ...trailing / covers the folder"          "specs/schema/: not changed"
+expect_nogrep "  ...a command is not a path"             "make migrate:"
+expect_grep "  ...third row"                             "docs/billing.md: not changed"
+mkdir -p real/guide && printf 'x\n' > real/guide/billing.md && ln -s real/guide guide && git add -A && git commit -qm 'symlinked docs'
+awk '{ print } /^\| Change billing \|/ { print "| Touch billing docs | `guide/billing.md` |" }' AGENTS.md > AGENTS.tmp && mv AGENTS.tmp AGENTS.md
+expect_ok "symlinked doc"                                 --base main
+expect_grep "  ...matched under its real path"           "guide/billing.md: real/guide/billing.md"
+git checkout -q -- AGENTS.md && git reset -q --hard HEAD~1
 expect_grep "  ...PR template with a review guide"        ".github/pull_request_template.md (has ## Review guide: yes)"
 expect_grep "  ...review draft listed"                    "specs/handoffs/plan-orders-otter-review.md"
 expect_grep "  ...totals by bucket"                       "schema: 1 +1 -0"
@@ -148,6 +170,7 @@ git init -q -b trunk "$work/lonely" && git -C "$work/lonely" commit -q --allow-e
 expect_ok "no base found: still prints"                  "$work/lonely"
 expect_grep "  ...says none"                              "base_ref: none (none found)"
 expect_grep "  ...no surfaces"                            "none"
+if grep -A1 -F "== docs map" "$work/out" | grep -qx "  none"; then pass "  ...no docs map"; else fail "  ...no docs map"; fi
 
 printf 'hotspots: rename and shallow clone\n'
 hot="$work/hot"
