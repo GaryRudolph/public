@@ -138,7 +138,7 @@ A claim is the fixer's word, not a status. The next review's fix review reads it
 | --- | --- |
 | Severity | `high` (wrong behavior, data loss, a security hole, a broken contract), `medium` (likely to cause one, or significant drift), `low` (cost or clarity), `info` (worth knowing, no action) |
 | Kind | `fix` (the answer is clear) or `decision` (more than one reasonable answer, and it's the Owner's call) |
-| Status | `open`, `fixed`, `decided` (a decision was made; link it), `accepted` (won't change; reason required), `deferred` (later; reason and the trigger to revisit) |
+| Status | `open`, `fixed`, `decided` (a decision was made; link it; the fix review sets it `fixed` once the work it calls for is done), `accepted` (won't change; reason required), `deferred` (later; reason and the trigger to revisit) |
 | Resolution | The PR, commit, issue comment or ADR that changed the status |
 | Estate | In a member's register only: the home finding this was delegated from, by name (`nowline-workspace r2.f3`) |
 | Contained | In the home's register only: the member findings this was delegated to, by name (`nowline-core r8.f1, nowline-cloud r5.f2`) |
@@ -195,7 +195,7 @@ A log that only accumulates findings changes nothing. Three habits keep it worki
 - **Fix review**: every review starts by reading the previous reviews' open findings, sets each one's status from its fix claims, issue, PRs and the code at `<to>`, and writes it back in the review PR: the `Status:` and `Resolution:` lines in the earlier register, and that review's Outcome cell in the log. It deletes every claim it read, whatever it concluded; a claim the code doesn't bear out goes in the finding's `Resolution:` line (`#130 claimed fixed; still swallows the error on timeout`). The register is the only place later reviews read status from. A finding fixed in the code with no PR citing it is still `fixed`; one with a claim or a closed checkbox and unchanged code is still `open`.
 - **Closing issues**: a tracking issue closes when every finding it lists is final, and the review PR whose fix review sets the last one closes it. That PR's description carries `Closes #<issue>`, one line per issue (one review can close several earlier ones), and a person's merge does the close. Count the issue's items (decisions and fixes; low and info findings have none) at the statuses this fix review set, not the ones registered before it; an issue already closed gets no line. Final means:
   - `fixed` or `accepted`.
-  - `decided`, once the work the decision calls for is done, which the fix review checks in the code as it does for a fix and records in `Resolution:`.
+  - `decided` is not final: the facts list it with the open findings, and the fix review sets it `fixed` once the work the decision calls for is done in the code, recording it in `Resolution:`. A decision that needs no work is `accepted` or `fixed` when recorded.
   - `deferred`. The register keeps tracking it and every fix review reads it again, and when its revisit trigger fires the review raises a new finding that cites the old ID (as for an accepted finding whose code changed). Counting it open would let one parked item hold an issue open indefinitely, which is the problem this solves.
   - `open` isn't final, whatever a fix claim or a ticked box says: the register is the only place status comes from.
 

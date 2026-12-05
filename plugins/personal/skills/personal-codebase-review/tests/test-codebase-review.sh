@@ -157,12 +157,19 @@ cat >> specs/reviews/2026-09-01-r1-full-findings.md <<'EOS'
 
 - Severity: low
 - Status: wontfix
+
+### r1.f6 - Decided, work pending
+
+- Severity: medium
+- Kind: decision
+- Status: decided
 EOS
 commit "loose statuses" >/dev/null
 expect_ok "runs" "$repo"
 expect_grep "backticks stripped" "r1.f4 |"
 expect_grep "accepted count" "accepted_findings (2)"
 expect_grep "unknown status surfaced" "r1.f5 | wontfix | Unknown status"
+expect_grep "decided stays with the open findings" "r1.f6 | decided | medium | decision"
 
 echo "anchor rewritten away"
 other="$work/rewritten"

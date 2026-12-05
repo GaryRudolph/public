@@ -45,8 +45,9 @@ python3 -I "${CLAUDE_PLUGIN_ROOT:-<plugin root>}/skills/personal-codebase-review
 
 It fetches the default branch and prints the facts the steps below read
 (among them each logged review's tracking issue beside its findings'
-statuses, `review_issues`); it decides nothing. A `found=outside local history` anchor means the fetch
-couldn't deepen: fix that, don't fall back to a full review. A
+statuses, `review_issues`); it decides nothing. A
+`found=outside local history` anchor means the fetch couldn't deepen: fix
+that, don't fall back to a full review. A
 `github: error` line means `gh` couldn't list the owner's repos (a runner
 bound to its own repos): use the harness's repo listing (`list_repos`) or
 ask.
@@ -122,8 +123,8 @@ facts' `review_issues`: for each earlier review's issue, read the issue
 GitHub tools) to see which findings it lists, since low and info findings
 have no item, and skip one that's already closed. An issue qualifies when
 every finding it lists is final at the status you just set: `fixed`,
-`accepted`, a `decided` whose work you found done in the code, or
-`deferred`. The facts print statuses as registered before this review, and
+`accepted` or `deferred` (a `decided` finding is not final until you
+set it `fixed`, having found its work done in the code). The facts print statuses as registered before this review, and
 whether they add up to final is your call. Keep the list for step 7; one
 `Closes #<n>` line per issue goes in the PR body. An estate adds to this:
 reference.md "Estate".
@@ -156,9 +157,8 @@ the PR's loop runs; and only then open the review PR as a draft and run
 starts the ship loop, so every commit the record needs lands before it.
 The PR body is the summary, with its `Review tier: [skim]` line and,
 after it, the step 5 list as `Closes #<n>` lines (reference.md "Summary").
-The PR body guard
-needs both the `## Review guide` heading and the `Review tier:` line; the
-summary template has them. An estate changes this order: reference.md
+The PR body guard needs both the `## Review guide` heading and the
+`Review tier:` line; the summary template has them. An estate changes this order: reference.md
 "Estate".
 
 The walk, queued without asking: one card,

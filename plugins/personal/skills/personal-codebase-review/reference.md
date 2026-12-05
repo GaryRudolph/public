@@ -157,14 +157,17 @@ Review time: ~6 min
 </details>
 
 Previously accepted, not raised again: r3.f2 (vendored parser), r5.f1 (CLI flag spelling).
-
-Closes #88
 ````
 
-The `Closes #<n>` lines are in the PR body only, never in the committed
-summary file, which would keep a stale keyword. One line per earlier
-tracking issue that SKILL.md step 5 found all final (the issue above, #88,
-is r6's); none when no issue qualifies. The Owner's merge closes them.
+After the summary, the PR body (never the committed summary file, which
+would keep a stale keyword) ends with one line per earlier tracking issue
+that SKILL.md step 5 found all final, none when no issue qualifies:
+
+```markdown
+Closes #88
+```
+
+The Owner's merge closes them.
 
 Keep the visible part near 300 words, and drop empty sections. A full
 review replaces "Since last review" with "Architecture": the current shape

@@ -326,11 +326,11 @@ def report_repo(repo, args):
         for f in findings(repo, ref, path):
             by_id[f["id"]] = f
             status = status_word(f.get("status"))
-            if status in ("open", "deferred", ""):
+            if status in ("open", "deferred", "decided", ""):
                 open_.append(f)
             elif status == "accepted":
                 accepted.append(f)
-            elif status not in ("fixed", "decided"):
+            elif status != "fixed":
                 other.append(f)
     print(f"  registers: {len(regs)}")
     print(f"  open_findings ({len(open_)}): id | status | severity | kind | location | resolution | title")
@@ -346,7 +346,7 @@ def report_repo(repo, args):
 
     # Every logged review's issue with its findings' statuses as written now, before this review's fix
     # review sets new ones. Whether an issue's items are all final is the agent's call.
-    tracked = [r for r in (rows or []) if r["issue"].strip() and r["review"][1:].isdigit()]
+    tracked = [r for r in (rows or []) if re.search(r"#\d+", r["issue"]) and r["review"][1:].isdigit()]
     print(f"  review_issues ({len(tracked)}): review | kind | issue | outcome | "
           "finding:severity:kind:status (as registered now)")
     for r in tracked:
