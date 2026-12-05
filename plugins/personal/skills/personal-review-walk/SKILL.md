@@ -137,6 +137,8 @@ recommendation wins.
 | | Before | After |
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
+
+❓ Waiting on you: r1.f17 · a / b / defer / later
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
@@ -157,25 +159,23 @@ recommendation wins.
 Keep it to what the choice needs, phone-readable without scrolling much;
 link the register entry for the rest.
 
-**The choices, in a dialog** (core.md "Ask fixed choices in a dialog").
-One call, for this item only, `Later` last. For a decision, the real alternatives (up to two), `Defer`
-and `Later`; a third alternative goes in the Options paragraph and can be
-picked under "Other". For a fix, `Queue a fix`, `Accept as is`, `Defer` and
-`Later`, plus a second question, `Group with <id>?`, when a neighbour lands
-in the same files. When the item looks already fixed at head, that option
-goes first and takes `Defer`'s slot (`Defer` stays available under
-"Other"), so the call still has four options. Every question in the call is
-about this item.
-The dialog can cover the message, so the question names the item's ID and
-title and the trade-off in a clause. Never put a second item's question in
-the call.
+**The choices, as a reply line**, never a dialog: in the app an open
+dialog can hide the turn's text, and the Problem and Options are what the
+Owner decides from. End the message with the item's status line and end
+the turn: `❓ Waiting on you: r1.f17 · a / b / defer / later`. For a
+decision, `a` is the recommendation and `b` the real alternative (`c` only
+when Options names a third). For a fix, `fix / accept / defer / later`,
+plus `group with <id>?` when a neighbour lands in the same files. When the
+item looks already fixed at head, `already fixed` goes first. Every item
+gets the full layout, a rule proposal or a plan question included: the
+message is the whole interface.
 
-**The answer.** A pick records its outcome. Under "Other", record what
-the Owner chose, put their words in `Note:`, and ask again only if the
-choice is unclear. A question back is a conversation
-turn: answer it and ask again. A dismissed or empty dialog records nothing
-(fail closed): ask again. `Later` (or "skip") records `skipped`, walked
-again in the second pass.
+**The answer.** A reply naming an option records its outcome. Any other
+reply that says what the Owner chose records that, their words in `Note:`;
+ask again only if the choice is unclear. A question back is a conversation
+turn: answer it and end with the reply line again. A message that doesn't
+answer records nothing (fail closed): keep the line open. `later` (or
+"skip") records `skipped`, walked again in the second pass.
 
 **Attachments.** The Owner may attach screenshots, logs or files to any
 item. Use them for the answer, and put their point in `Note:` in the
@@ -236,7 +236,7 @@ committed; the `.scratch/` file holds the state.
 
 ## Don't
 
-- Don't batch items into one dialog, or decide one the Owner skipped.
+- Don't put two items in one turn, or decide one the Owner skipped.
 - Don't run the walk through a page (reference.md "Don't" says why).
 - Don't fix anything in the walk session, mid-walk or at the end, and
   don't plan the remediation here either. A `fix` outcome queues work; the
