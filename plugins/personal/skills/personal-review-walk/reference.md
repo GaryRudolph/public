@@ -55,7 +55,7 @@ From SKILL.md "End", step 3:
   - `One session per group`, recommended otherwise: one session per
     `fix` group and per `decided` item that needs work (each is its own
     PR), handed over as core.md "Queue sessions" describes (on a runner,
-    started on its tier's model after one dialog; elsewhere a card),
+    started on its tier's model after one question; elsewhere a card),
     each title starting with the fix's tier, numbered with `after`
     where the source requires an order.
   - `Not now`.
