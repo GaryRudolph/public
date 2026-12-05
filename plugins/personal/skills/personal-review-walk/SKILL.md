@@ -138,7 +138,7 @@ recommendation wins.
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
 
-❓ **Waiting on you:** r1.f17 · **(a)** per-dir install · **(b)** single dir · **(c)** defer · **(d)** later, or something else?
+❓ **Waiting on you:** r1.f17 · **(a)** per-dir install (recommended) · **(b)** single dir · **(c)** defer · **(d)** later, or something else?
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
@@ -163,8 +163,8 @@ link the register entry for the rest.
 dialog can hide the turn's text, and the Problem and Options are what the
 Owner decides from. End the message with the item's status line, as in
 the layout above, and end the turn. Each choice is a bold letter and a
-label of a few words, the recommendation `(a)`, then "or something
-else?". For a decision, the real alternatives (a third only when Options
+label of a few words, the recommendation `(a)` and marked
+`(recommended)`, then "or something else?". For a decision, the real alternatives (a third only when Options
 names it), then `defer` and `later`. For a fix, `fix` (or `fix with <id>`
 when a neighbour lands in the same files) and `accept`, recommended
 first, then `defer` and `later`. When the item looks already fixed at head, `already fixed` is `(a)`. Every
