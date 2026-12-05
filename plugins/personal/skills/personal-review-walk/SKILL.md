@@ -137,6 +137,8 @@ recommendation wins.
 | | Before | After |
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
+
+❓ **Waiting on you:** r1.f17 **(a)** per-dir install (recommended) **(b)** single dir **(c)** defer **(d)** later, or something else?
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
@@ -157,25 +159,25 @@ recommendation wins.
 Keep it to what the choice needs, phone-readable without scrolling much;
 link the register entry for the rest.
 
-**The choices, in a dialog** (core.md "Ask fixed choices in a dialog").
-One call, for this item only, `Later` last. For a decision, the real alternatives (up to two), `Defer`
-and `Later`; a third alternative goes in the Options paragraph and can be
-picked under "Other". For a fix, `Queue a fix`, `Accept as is`, `Defer` and
-`Later`, plus a second question, `Group with <id>?`, when a neighbour lands
-in the same files. When the item looks already fixed at head, that option
-goes first and takes `Defer`'s slot (`Defer` stays available under
-"Other"), so the call still has four options. Every question in the call is
-about this item.
-The dialog can cover the message, so the question names the item's ID and
-title and the trade-off in a clause. Never put a second item's question in
-the call.
+**The choices, as a reply line**, never a dialog: in the app an open
+dialog can hide the turn's text, and the Problem and Options are what the
+Owner decides from. End the message with the item's status line, as in the
+layout above, and end the turn. Each choice is a bold letter and a label
+of a few words, inline with no separators, the recommendation `(a)` and
+marked `(recommended)`, then "or something else?". For a decision, the
+real alternatives (a third only when Options names it), then `defer` and
+`later`. For a fix, `fix` (or `fix with <id>` when a neighbour lands in
+the same files) and `accept`, recommended first, then `defer` and `later`.
+When the item looks already fixed at head, `already fixed` is `(a)`. Every
+item gets the full layout, a rule proposal or a plan question included:
+the message is the whole interface.
 
-**The answer.** A pick records its outcome. Under "Other", record what
-the Owner chose, put their words in `Note:`, and ask again only if the
-choice is unclear. A question back is a conversation
-turn: answer it and ask again. A dismissed or empty dialog records nothing
-(fail closed): ask again. `Later` (or "skip") records `skipped`, walked
-again in the second pass.
+**The answer.** A letter or label records its outcome. Any other
+reply that says what the Owner chose records that, their words in `Note:`;
+ask again only if the choice is unclear. A question back is a conversation
+turn: answer it and end with the reply line again. A message that doesn't
+answer records nothing (fail closed): keep the line open. `later` (or
+"skip") records `skipped`, walked again in the second pass.
 
 **Attachments.** The Owner may attach screenshots, logs or files to any
 item. Use them for the answer, and put their point in `Note:` in the
@@ -204,8 +206,9 @@ committed; the `.scratch/` file holds the state.
 1. **Skipped items.** In `walk_state.py`'s second pass, walk each
    `skipped` item once more. A second skip records `skipped twice`.
 2. **Tally.** Its `counts` and `fix_groups`, as one short block.
-3. **One choice dialog** for what happens next, each a separate question.
-   Record the answers, and each action as it's done with its link (the
+3. **What happens next**, as numbered questions in one message, each
+   with the reply line's bold-letter choices, ending `❓ Waiting on you:`
+   with an example reply (`1a, 2a start now`). Record the answers, and each action as it's done with its link (the
    comment, the cards), on an `End:` line under `Status:`, committed (on a
    runner, pushed) like an answer, so a respawn finishes only what's left:
    - Post the outcomes to the source: on a tracking issue, one comment
@@ -215,10 +218,12 @@ committed; the `.scratch/` file holds the state.
      `deferred` findings); on a PR,
      a reply on each thread, and one comment for the body-only findings.
      Don't tick checkboxes: a tick means a
-     remediation PR opened.
+     remediation PR opened. A repo rule that gates GitHub writes (an ask
+     before a comment) beats this default: offer the gated path or a file
+     the Owner posts, never an edit that gets around the gate.
    - Hand off the remediation: the `fix` groups and the `decided` items
-     that need work, in a dialog whose options and prompts are in
-     reference.md "Hand off the remediation" (read it on reaching End),
+     that need work, with the options and prompts in reference.md
+     "Hand off the remediation" (read it on reaching End),
      `Not now` among them. A walk over a PR's own threads skips the
      question and makes its `fix` items in that PR, after the walk.
    - Record a decision that sets a lasting rule as an ADR or a spec edit,
@@ -233,10 +238,15 @@ committed; the `.scratch/` file holds the state.
    removes it in its last push; `personal-ship-pr`'s merge-ready check
    catches one left behind. If the branch ends with no net change, say so:
    deleting it is the Owner's call.
+5. **Status.** 🏁 once every `End:` action is done and no session this
+   walk started is open. A session it started (the planner, a fix)
+   leaves it 📌 naming that child; when the child is done, the walk goes
+   🏁 and pings its parent as `personal-ship-pr` reference.md "Child
+   sessions" says. The walk never hands its remediation up to the parent.
 
 ## Don't
 
-- Don't batch items into one dialog, or decide one the Owner skipped.
+- Don't put two items in one turn, or decide one the Owner skipped.
 - Don't run the walk through a page (reference.md "Don't" says why).
 - Don't fix anything in the walk session, mid-walk or at the end, and
   don't plan the remediation here either. A `fix` outcome queues work; the

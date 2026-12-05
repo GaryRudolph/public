@@ -64,7 +64,7 @@ The Owner runs work as cards, waves and parallel sessions, and the order is what
 
 ## Chat, Pages and Files
 
-- **Discussion happens in chat**, one item at a time, with the problem, the fix and its trade-offs, then the choice (core.md "Walk review outcomes one item at a time"). The Owner would rather talk an item through than read the source material.
+- **Discussion happens in chat**, one item at a time, with the problem, the fix and its trade-offs, then the choice as a lettered reply line, not a dialog, which in the app can hide the item's text (core.md "Walk review outcomes one item at a time"). The Owner would rather talk an item through than read the source material.
 - **A page (an Artifact) is for looking, not for deciding through.** A review walk run as a page (radio picks, notes, a discuss flag) was mocked and dropped: it couldn't take screenshots, and every action that needed an agent woke a session anyway. Decisions stay in chat; a long one goes to its own card so it doesn't bloat the session that found it.
 - **Mock a new way of working before committing to it**: a page or sample file the Owner can try, often on their phone, then change the standard.
 - **What should last goes in the repo**: specs, handoffs, one-pagers and records of findings as Markdown under `specs/`, not only in chat or on a page.
