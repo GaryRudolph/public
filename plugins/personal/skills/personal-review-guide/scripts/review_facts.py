@@ -327,7 +327,7 @@ def docs_map(paths):
         for i, (when, update) in enumerate((r[0], r[1]) for r in rows):
             print(f"  {i + 1}. when: {when}")
             print(f"     update: {update}")
-            for token in re.findall(r"`([^`]+)`", update):
+            for token in dict.fromkeys(re.findall(r"`([^`]+)`", update)):
                 if "/" not in token and "." not in token:
                     continue  # a command or a heading, not a path
                 patterns = [doc_pattern(token)]
@@ -453,7 +453,7 @@ def main():
         print("  none")
 
     print("\n== docs map (rows; each doc it names: the changed files it matches)")
-    docs_map([f["path"] for f in files])
+    docs_map([f["path"] for f in files] + (untracked.splitlines() if not args.committed else []))
 
     print("\n== PR template")
     templates = [p for p in PR_TEMPLATES if os.path.isfile(p)]

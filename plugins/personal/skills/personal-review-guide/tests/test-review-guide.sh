@@ -152,6 +152,10 @@ printf 'new\n' > orders/new.go
 expect_ok "runs on the working tree by default"          --base main
 expect_grep "  ...uncommitted change counts"              "source orders/service.go"
 expect_grep "  ...untracked file listed apart"            "source orders/new.go"
+printf 'x\n' > docs/billing.md
+expect_ok "untracked doc"                                --base main
+expect_grep "  ...counts for the docs map"                "docs/billing.md: docs/billing.md"
+rm -f docs/billing.md
 expect_ok "--committed leaves it out"                    --base main --committed
 expect_nogrep "  ...no uncommitted file"                  "orders/service.go"
 git checkout -q -- orders/service.go && rm orders/new.go
