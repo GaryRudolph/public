@@ -76,9 +76,14 @@ brief is all it knows.
   passed explicitly. A child in `default` stops at its first permission
   prompt, and one in `plan` at plan approval. A root in either mode starts
   no children and builds with subagents.
-- `title`: with its tier tag. `prompt`: the prompt from
-  [`briefs.md`](../briefs.md). The plugin's card guard refuses a call whose
-  title has no tier or whose prompt lacks a `Model:` or `Preflight:` line.
+- `title`: [`briefs.md`](../briefs.md) "Titles" (`🔄 <handle>/pr<n>: <what
+  it does> [exec]` where the file has a `Handle:` line), always with its tier
+  tag. `prompt`: the prompt from [`briefs.md`](../briefs.md). The plugin's
+  card guard refuses a call whose title has no tier (anywhere in it, so
+  trailing is fine) or whose prompt lacks a `Model:` or `Preflight:` line.
+  The title carries the session's status emoji, which the child changes with
+  its status line and the plugin's Stop hook keeps in step (it rewrites only
+  the leading emoji).
 
 Then call `get_session` on the new id and write it into the file. A child
 works in one repo and attaches any other it only reads.
