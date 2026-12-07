@@ -591,7 +591,8 @@ One-way and security items first, then merges in order, then discussion.
 - **C5, discussion: m3's decisions to confirm** (Decision log). Recommend
   confirming all; standalone `oss/` packages (own lockfile) is the one with
   a real trade-off: simpler carve-out, two dependency trees to update.
-- **C7, security boundary: the worker guard covers only Bash.** From
+- **C7, security boundary: the worker guard covers only Bash: answered
+  (a), the Owner, 06:55 UTC.** Becomes m4.s3. Was: From
   #197's `/security-review`: a worker's MCP calls (`merge_pull_request`,
   `push_files`) and nested subagents bypass it, and quoting or option
   tricks (`git 'push'`, `git --git-dir . push`, `npm --registry=x
@@ -719,6 +720,12 @@ Deviation 19, C10. Where a session can be renamed, a Stop hook compares
 the emoji of the turn's last status line with the title's, and when they
 differ, or the title was never set, it blocks the stop once with the
 retitle to make. Covers every session, root or not.
+
+#### s3 - [exec] Close the worker guard's gaps (C7)
+`disallowedTools` on `plan-worker` first (`merge_pull_request`,
+`push_files`, auto-merge, session and subagent tools), then the Bash
+pattern fixes (quoted words, `--git-dir`, registry options), each with a
+test. `[security]`.
 
 ## Open questions
 
