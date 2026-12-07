@@ -480,8 +480,8 @@ clean-allowlists:
 # ---------------------------------------------------------------------------
 
 # Read-only. Errors on python3, git, jq, make or claude below the floors in
-# ../triage.yaml (each floor names its source there), warns on missing sops
-# and age (their tests print SKIP and pass). Only the default profile
+# ../triage.yaml (each floor names its source there), warns on missing sops,
+# age and node (their tests print SKIP: and pass). Only the default profile
 # exists: this installer repo has no separate release toolchain.
 MODE   ?= default
 STRICT ?=

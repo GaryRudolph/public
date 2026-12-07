@@ -2,12 +2,12 @@
 # Offline tests for personal-owner-runbook's page: the template's script parses, and
 # its paste check (check()) finds stop and expect patterns line by line, and
 # payload() stays inside Send to chat's bounds. Needs node;
-# prints SKIP and passes without it.
+# prints "SKIP:" at column 0 and passes without it, so CI's skip guard fails the job.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 template="$here/../templates/runbook.html"
 if ! command -v node >/dev/null 2>&1; then
-  echo "SKIP personal-owner-runbook: node not found"
+  echo "SKIP: personal-owner-runbook tests: node not found (brew install node)"
   exit 0
 fi
 tmp=$(mktemp -d)
