@@ -10,7 +10,7 @@
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
   in file.md equal plan_state.py's.
 - The refusal reasons and risk-floor classes scripts.md lists appear in
-  merge_gate.py (and its `--floor` output), when the script exists.
+  merge_gate.py (and its `--floor` output). A missing merge_gate.py is a failure.
 - No file of the skill outside tests/ carries a model id or a tier-to-model
   table: the model picker in plan-models.md is the one copy.
 
@@ -112,7 +112,9 @@ for what, theirs, ours_ in (
 
 # scripts.md's merge gate reasons and floor classes appear in merge_gate.py.
 gate = kit / "scripts/merge_gate.py"
-if gate.exists():
+if not gate.exists():
+    errors.append(f"{gate.relative_to(kit)} is missing: the merge gate is not optional")
+else:
     scripts_md = (kit / "scripts.md").read_text()
     reasons = first_cells(section(scripts_md, "The merge gate").split("**The deploy declaration.**")[0].split("**Refusals.**")[-1])
     classes = first_cells(section(scripts_md, "The merge gate").split("**The risk floor.**")[-1])

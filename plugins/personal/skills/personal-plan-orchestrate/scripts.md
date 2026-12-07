@@ -131,7 +131,7 @@ prose carve-out below, and only by its own opt-in.
 
 **The prose carve-out.** With `Merge prose
 rules: yes`, the prose rules (standards, skills' Markdown, `core.md`, the
-generated Cursor rule) clear at `[skim]` or `[check]` with green CI, and the
+generated Cursor rule) clear at `[skip]`, `[skim]` or `[check]` with green CI, and the
 code that enforces them stays with the Owner. It lifts the `agent-rules`
 class, and no other, from a path when all of these hold:
 
@@ -270,10 +270,13 @@ and return the one question.
 - the state, PR-state, header-state, decision-kind and queue-kind
   vocabularies in [`file.md`](file.md) equal `plan_state.py`'s;
 - the refusal reasons and risk-floor classes above appear in
-  `merge_gate.py` and its `--floor` output;
+  `merge_gate.py` and its `--floor` output, and a missing `merge_gate.py` is
+  a failure;
 - no file of the skill outside `tests/` carries a model id or a
   tier-to-model table row: the picker is the one copy.
 
 `tests/test-orchestrate.sh` runs it with `test_plan_state.py`,
 `test_worker_guard.py`, `test_restack.py`, `test_token_tally.py` and
-`test_merge_gate.py`.
+`test_merge_gate.py`. The merge gate is not optional: with the kit present, a
+missing `merge_gate.py` fails the check and a missing `test_merge_gate.py`
+fails the run.
