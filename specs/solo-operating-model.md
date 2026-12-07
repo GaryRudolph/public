@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 08:29 UTC. PR 4 (#199) in its draft round; the Owner is discussing an update in session_01BNKwNXtF9awAP3tx3hz1qR, which reports to the root. Next: PR 4's report and that update, then the m4 check-in. Owner: not needed beyond that discussion.
+Status: running, 2026-12-07 08:50 UTC. PR 4 (#199) in its draft round; PRs 7 and 8 wait for it to merge. The Owner's update (D41, D42) is m4.s14-s15 in PR 8. Next: PR 4's report, then the m4 check-in. Owner: not needed until the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$124 as of 08:20 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10, PR 5 driver $14; PR 4's not yet reported).
@@ -391,6 +391,7 @@ m4's files, by PR, so units that overlap run one after the other:
 
 - **PR 4** (m4.s6): `plugins/personal/skills/personal-plan-orchestrate/scripts/merge_gate.py`, its tests, `scripts.md` and `prs.md` where they describe the floor, solo.md "PRs and merges", and this repo's `AGENTS.md` (the `Merge deploys: dev` line and the carve-out's opt-in).
 - **PR 5** (m4.s1-s3): `agents/allowlists/`, `plugins/personal/hooks/`, `plugins/personal/scripts/` (a new title hook), `worker_guard.py` and `claude-agents/plan-worker.md` with their tests, `agents/Makefile` test targets, `plugins/maintaining.md`.
+- **PR 8** (m4.s14-s15): core.md "Say where a session stands", session-handover.md, orchestrate briefs.md, start.md, file.md, changes.md (new), adapters/claude-code.md, `plugins/personal/scripts/title_guard.py`, `card_guard.py`, plan_state.py, a new `personal-plan-change/`, both plugin READMEs. Cut after PR 4 merges (briefs.md, start.md).
 - **PR 6** (m4.s4-s5): solo.md "Repos: monorepo by default", core.md "One repo per product" and the Cursor rule, `personal-new-project/`, `personal-repo-baseline/`, `personal-owner-runbook/templates/runbook.html`, `specs/owner-runbook.md`.
 
 solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most, resolved by the root.
@@ -406,6 +407,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
+| 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | - |
 
 ## Decision log
 
@@ -504,6 +506,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D38, reversible: PR 5's driver's six decisions** (in #200's "Decisions to confirm", each with its undo; C24): the merge command's allow is the exact-parse hook, silent for subagents; the title hook reads the title from the transcript and treats a session as renamable when `CLAUDE_CODE_REMOTE_SESSION_ID` is set or a rename was seen; the worker guard closes about 25 bypasses past the three named; plan-worker can't start subagents (Agent and Task disallowed; briefs.md and plan-worker.md changed); 13 GitHub write tools added to `disallowedTools` and a worker's `merge_gate.py --merge` denied; token_tally reads Haiku's long-context rate from plan-models.md's row. Follow-ups routed: the merge command's exact form in prs.md and scripts.md to PR 4; standards still saying a worker may fan out to subagents into m4.s13; the rest are C22 and C23. Undo: per item in #200. PR 5.
 - **D39, one-way (Owner, 08:17 UTC): merge PR 5 (C21).** Before C23's live checks; each hook fails open, so the checks now run after the merge.
 - **D40, reversible: a discussion child for the Owner's update.** The Owner asked for a session to define an update with an agent that reports back. session_01BNKwNXtF9awAP3tx3hz1qR (Opus high) discusses it, writes nothing, and sends the root one message; the root decides where it lands. Undo: none needed.
+- **D41, reversible (Owner, 08:47 UTC, via session_01BNKwNXtF9awAP3tx3hz1qR): run-handle session titles.** "a prefix approach for the titles, and still allow room for a session to update the part after the prefix", agreed as status emoji, then the run's handle (`plover:` for the root, `plover/<id>:` for a child), then what it does, with the tier last: `⏳ plover: m6.2 wave 1 [deep]`. The handle is the run's word, picked at start and kept in the file's header. title_guard rewrites only the leading emoji; card_guard accepts a trailing tier; session-handover.md's numbered card prefix stays for sets outside runs. m4.s14, PR 8. Undo: restore the tier-first shape.
+- **D42, reversible (Owner, 08:47 UTC, same session): `personal-plan-change` and the root's intake.** "a way we can have personal-plan-orchestrate be able to accept new definitions and plan changes ... that would get sent back to the orchestrator to update its execution." A new skill discusses a change with the Owner from any session, finds the root from the file's `Root:` line, writes nothing, and sends the root one message (the Owner's words, files and acceptance, a recommendation, what was decided against); the Owner's "send it" approves it. The root's new `changes.md` classifies it as a new step, a change to a running step, a Decision log entry or a re-plan of a milestone not started; one-way parts go to the queue. A finished run routes to `personal-plan`. Decided against: an addendum file, the names "change request" and "addendum", a role emoji, path ids, session tags, the tier first, folding it into PR 7. m4.s15, PR 8. Undo: delete the skill and changes.md.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -625,7 +629,7 @@ Note: The guard predates the run; PR 5 closed the three named bypasses and about
 Kind: decision
 Rec: (a) the root checks in its own session once PR 5 is on `main` and the plugin resyncs: the title hook (a mismatched title draws one block), `${CLAUDE_PLUGIN_ROOT}` expanding in the hook entries, a Stop event carrying the last message; the merge allow on the first PR the gate clears (PR 7). It asks the Owner only for what it can't observe (b) the Owner checks on a workstation before merging PR 5
 Outcome: pending
-Note: From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action. First result, 08:18 UTC: the plugin resynced into the root's session with both hooks, but the title hook didn't block a stop with a ❓ title under a ⏳ status, so hook entries don't register mid-session. A session started after PR 5 merged (session_01BNKwNXtF9awAP3tx3hz1qR) is the next place to see it.
+Note: From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action. First result, 08:18 UTC: the plugin resynced into the root's session with both hooks, but the title hook didn't block a stop with a ❓ title under a ⏳ status, so hook entries don't register mid-session. A session started after PR 5 merged (session_01BNKwNXtF9awAP3tx3hz1qR, 08:28 UTC) ended its first turn on a ❓ status with an emoji-less title and was never asked to retitle, so the title hook may not fire at all: worth a look in m4.s14, which rewrites title_guard.py anyway.
 
 ### C24 PR 5's decisions to confirm (D38)
 Kind: decision
@@ -790,6 +794,14 @@ solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6,
 #### s13 - [fast] Prose follow-ups from PR 6
 State: todo, PR 7, waits for PRs 4 and 6 to merge (D36).
 solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`; solo.md, plan-models.md, plan-execution.md and git.md stop saying a worker may fan out to subagents (PR 5 disallowed it, D38).
+
+#### s14 - [exec] Run-handle session titles
+State: todo, PR 8, waits for PR 4 to merge (it holds briefs.md and start.md).
+core.md "Say where a session stands" (then the Cursor rule), session-handover.md (tier position), orchestrate briefs.md, start.md, file.md "Header" (a `Handle:` line; plan_state.py parses it), adapters/claude-code.md, title_guard.py (rewrite only the leading emoji), card_guard.py if it checks position; tests: a status change on `⏳ plover: x [deep]` keeps `plover: x [deep]`, card_guard accepts a trailing tier (D41).
+
+#### s15 - [exec] `personal-plan-change` and the root's intake
+State: todo, PR 8, after m4.s14.
+The skill (discussion side, as D42 says), personal-plan-orchestrate `changes.md` linked from its SKILL.md, one line in solo.md "When it involves the Owner", the docs map (`## personal-plan-change` in plugins/personal/README.md, its row in plugins/README.md "Skills"); `make -C agents -j4 -O validate test` green (D42).
 
 #### ✅ s4 - [exec] OSS starts in its own repo (C5) (done)
 State: done `55974f7`, PR 6. OSS in its own repo: solo.md, core.md, architecture.md, personal-new-project.
