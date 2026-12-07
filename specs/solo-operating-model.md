@@ -411,7 +411,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
-| 11 | - | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | -, branch cut at f334cef | session_01BNKwNYMT1Ri71vYHR1edwi |
+| 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | draft, at c1fac7f | session_01BNKwNYMT1Ri71vYHR1edwi |
 
 ## Decision log
 
