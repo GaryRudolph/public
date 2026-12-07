@@ -28,7 +28,7 @@ QUEUE_KINDS = ("one-way", "merge", "decision", "finding", "fix")
 TIERS = ("xdeep", "deep", "exec", "fast")
 REVIEW_TIERS = ("[skip]", "[skim]", "[check]", "[study]")
 HEADER_LINES = ("Status", "Run branch", "Root", "Budget")
-HANDLE = re.compile(r"[a-z][a-z0-9]*")
+HANDLE = re.compile(r"[a-z][a-z0-9]{0,11}")
 
 MARK = r"(?:(?:⬜|✅)\s+)?"  # the empty and checked boxes documentation.md puts before an id
 MILESTONE = re.compile(r"^#{2,4}\s+" + MARK + r"(m\d+)\s+-\s")
@@ -84,7 +84,7 @@ def header(pre, problems):
             out["handle"] = text
         else:
             problems.append(f"line {n}: Handle `{text}` is not one short lowercase word (letters and digits, "
-                            "starting with a letter), since titles read `<handle>: ` and `<handle>/<id>: `")
+                            "starting with a letter, 12 characters at most), since titles read `<handle>: ` and `<handle>/<id>: `")
     if "Status" in found:
         n, text = found["Status"]
         word = re.match(r"([A-Za-z-]+)", text)

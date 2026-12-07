@@ -188,7 +188,7 @@ def a_handle_line_is_optional_and_parsed():
 
 @case
 def a_handle_that_is_not_one_short_word_is_a_problem():
-    for bad in ("Plover", "two words", "plover/pr8", "plover:", "9lives", "plo ver"):
+    for bad in ("Plover", "two words", "plover/pr8", "plover:", "9lives", "plo ver", "a" * 13):
         out = parse(swap("Budget: about", f"Handle: {bad}\nBudget: about"))
         assert out["handle"] is None, bad
         assert any("Handle" in p and "one short lowercase word" in p for p in out["problems"]), (bad, out["problems"])

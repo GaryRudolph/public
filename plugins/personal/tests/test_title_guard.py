@@ -240,7 +240,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # session was started by its parent with a title no rename call ever set, which is where the hook can only see
     # the title through a get_session result.
     here = os.path.dirname(os.path.abspath(__file__))
-    real_me = "cse_01BNKwNXeq12PVSJ4wjeo7nx"
+    real_me = "cse_01FIXTUREfixtureFIXTUREfi"
     real_env = {"CLAUDE_CODE_REMOTE_SESSION_ID": real_me}
 
     def real_rows(title=None, session=None, drop_get_session=False):
@@ -264,14 +264,14 @@ with tempfile.TemporaryDirectory() as tmp:
         return out
 
     def stop(last, **extra):
-        return {"session_id": "e5ea776d-cac4-5e29-a4e3-b0bd911dac6f", "cwd": "/scratch/workspace/GaryRudolph/public",
+        return {"session_id": "00000000-0000-4000-8000-000000000001", "cwd": "/scratch/workspace/GaryRudolph/public",
                 "permission_mode": "auto", "hook_event_name": "Stop", "stop_hook_active": False,
                 "last_assistant_message": last, "background_tasks": [], "session_crons": [], **extra}
 
     got = run(real_rows(), tmp, stop("Pushed.\n\n🔄 **Working:** on the hook", session_id="r1"), real_env)
     check("real session, title only in get_session: blocks on it, the rest as it is", got, True,
           ('"🔄 [exec] Drive GaryRudolph/public PR 8: Run-handle titles and personal-plan-change"',
-           'session_id "session_01BNKwNXeq12PVSJ4wjeo7nx"'))
+           'session_id "session_01FIXTUREfixtureFIXTUREfi"'))
     rows_ = real_rows("⏳ plover/pr8: Run-handle titles [exec]")
     check("real session, get_session title agrees with the status: allowed",
           run(rows_, tmp, stop("⏳ **Waiting:** on CI", session_id="r2"), real_env), False)

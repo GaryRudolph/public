@@ -37,7 +37,7 @@ line, before the first `##` heading:
 - `Run branch:` and `Root:` are how a resumed root and every child find the
   live copy and the session to report to. `Root:` is also the lock
   (`SKILL.md` "Every wake").
-- `Handle:` is the run's short word, one lowercase word (`plover`), in the
+- `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
   titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
   the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child
   ([`briefs.md`](briefs.md) "Titles"). It is picked once, by `personal-plan`

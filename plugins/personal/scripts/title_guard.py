@@ -47,7 +47,9 @@ a `set_session_title` call and the `get_session` result are what this harness re
 row per content block, with a matching `tool_result` row; checked against a real 2.1.337 transcript, whose rows hold no
 `custom-title` or `ai-title` row at all, only `atis-latch` and `last-prompt` rows); the `custom-title` and `ai-title`
 rows are what other Claude Code versions are known to write and weren't seen in this harness's transcripts, so they are
-read tolerantly.
+read tolerantly. A `get_session` result is as old as the call: a rename from outside the session after it (the Owner's, or
+the parent's) isn't seen until the next `get_session`, so the hook can block on a rename already done or allow a stop
+whose title is wrong.
 
 What it rewrites. Only the leading status emoji: a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
 wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session stands" gives titles their shape: handle,
@@ -55,10 +57,10 @@ what it does, tier last). A title with no leading status emoji gets the emoji an
 changed.
 
 Why it may seem silent. The hook prints nothing when it allows a stop, which is also what a hook that never ran looks
-like, so every run appends one line to `trace.log` in the state directory (`/tmp/personal-title-guard/trace.log`, or
-`PERSONAL_TITLE_GUARD_DIR`): the time, the hook's `session_id`, and why it allowed or blocked (`block`,
+like, so every run appends one line to `trace.log` in the state directory (`personal-title-guard/trace.log` under the system temp directory, which
+follows `TMPDIR` and is `/tmp` where that is unset, or `PERSONAL_TITLE_GUARD_DIR`): the time, the hook's `session_id`, and why it allowed or blocked (`block`,
 `allow:no-status-line`, `allow:title-matches`, `allow:not-renamable`, `allow:no-transcript`, `allow:marker`,
-`allow:stop-hook-active`, `allow:plan-mode`, `error:<what>`). No line after a turn that ended means the harness didn't
+`allow:stop-hook-active`, `allow:plan-mode`, `allow:bad-input`, `error:<what>`). No line after a turn that ended means the harness didn't
 run the hook; a line means it did, and says what it decided. The file is trimmed to its last lines when it grows past
 64 KiB. The hook reads stdin and writes stdout as UTF-8 bytes whatever the locale, since the payload and the block
 carry emoji.
