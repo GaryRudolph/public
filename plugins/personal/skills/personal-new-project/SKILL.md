@@ -131,6 +131,14 @@ Finish with the
 writes the repo's `.claude/settings.json`, which belongs in the first commit. Its GitHub merge settings wait
 until the repo exists on GitHub; it asks before changing them.
 
+It also asks the Owner for the repo's `Merge deploys: nothing|dev|prod` value,
+in a choice dialog with no recommended option, and writes it into the new
+repo's `AGENTS.md`. Never guess it: scaffolding a deploy workflow doesn't
+answer it. A declined, dismissed or missing answer leaves `AGENTS.md` with no
+line, which means root merges stay off for the repo and every merge waits for
+the Owner. This skill asks nothing of its own; make sure the question was
+asked before reporting done, and say which way it went.
+
 A brand-new repo starts on `main`, a shared branch, so commits wait until
 the Owner asks (core.md); a task branch can follow once `main` has its first
 commit.

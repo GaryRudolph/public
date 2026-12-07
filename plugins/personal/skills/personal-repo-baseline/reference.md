@@ -24,6 +24,7 @@ Contents:
 | **Reviewer instructions** | Copilot's code review reads the repo's instructions, never the plugin; without them it rates every finding by its own scale and flags scenarios nobody runs |
 | **CI on draft PRs** | `personal-ship-pr` fixes CI while the PR is a draft; a workflow that skips drafts reports nothing then, and without `ready_for_review` it doesn't run on that commit when the PR goes ready either, so a required check waits for the next push |
 | **Docs map and link check** | The docs map is the repo's own ladder: only the agent that reads the repo's docs can draft it, and the plugin carries the rule, not the repo's file names. The plugin can't run CI in a repo, so the link check has to live in one |
+| **Merge deploys line** | Only the Owner knows what merging to this repo's default branch deploys, and the root's merge gate reads the answer from the repo's own `AGENTS.md` on the default branch (`personal-plan-orchestrate`, scripts.md "The deploy declaration"). A repo without the line never clears the gate, so a root never merges there until the Owner declares it |
 
 ## What repo-facts.sh prints
 
@@ -53,6 +54,9 @@ Per repo (default: the current directory) it prints:
 - for each workflow in `.github/workflows/`: whether it mentions
   `pull_request`, and the lines naming `pull_request`, `types`, `draft` or
   `ready_for_review`, with line numbers (comments left out)
+- nothing about the `Merge deploys:` line: the script doesn't parse it. The
+  audit reads `AGENTS.md` itself, skipping fenced and indented code as the
+  merge gate does
 - GitHub's value for every key in `templates/github-merge-settings.json`,
   plus `full_name`, `default_branch`, and `permissions`, from
   `gh api repos/<owner>/<name>` (REST; Claude Code's cloud proxy refuses

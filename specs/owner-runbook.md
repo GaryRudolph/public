@@ -12,9 +12,9 @@ what ran, and nothing says which version of a command is current.
 
 ## Decisions
 
-Commands for the Owner go on one runbook page per sequence, an Artifact in
-the merge-train digest's family. Chat refers to steps by id and links the page;
-it never repeats a command that's on the page.
+Commands for the Owner go on one runbook page per sequence, an Artifact. Chat
+refers to steps by id and links the page; it never repeats a command that's on
+the page.
 
 - **Steps** have stable ids (`P1`, `M2`, `V3`) that never renumber. A
   replaced step stays, struck through, pointing at its replacement.
