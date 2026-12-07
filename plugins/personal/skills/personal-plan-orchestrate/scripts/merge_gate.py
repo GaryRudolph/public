@@ -112,15 +112,19 @@ FLOOR = [
 ]
 # The auth class matches the words of a path (see words()): an exact word in AUTH_WORDS, a word that starts
 # with a stem in AUTH_STEMS (`authenticate`, `passwords`, `tokens`, `sessionStore`), or one that has an
-# AUTH_CONTAINS stem anywhere in it (`encryption`, `decrypt`). Two and three consecutive words are also tried
-# joined, so `sign-in`, `signIn`, `log_in`, `api_key` and `2fa` read as `signin`, `login`, `apikey` and `2fa`.
-# Over-matching only sends a PR to the Owner.
+# AUTH_CONTAINS stem anywhere in it (`encryption`, `decrypt`, `bcrypt`, `scrypt`). Two and three consecutive words
+# are also tried joined, so `sign-in`, `signIn`, `log_in`, `api_key` and `2fa` read as `signin`, `login`, `apikey`
+# and `2fa`. A path under a directory named in AUTH_DIRS (`src/keys/rotate.go`) counts whatever its words.
+# Over-matching only sends a PR to the Owner, but a stem that ordinary code names often stays a word: `access` and
+# `sign` are exact (not `accessibility`, `accessor`, `signal`), with `signat`, `signing` and `signer` as stems.
 AUTH_WORDS = ("auth", "authn", "authz", "authentication", "authorization", "authorize", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
               "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials", "signin", "mfa", "totp",
-              "otp", "2fa")
+              "otp", "2fa", "acls", "access", "sign", "signed", "hmac", "kms", "tls", "mtls", "logon")
 AUTH_STEMS = ("auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
-              "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault")
+              "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault",
+              "role", "signat", "signing", "signer", "polic", "argon", "cert")
 AUTH_CONTAINS = ("crypt",)
+AUTH_DIRS = ("keys",)
 
 # The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`. A Markdown path
 # (`.md`, or `.mdc` for a Cursor rule; case-sensitive) leaves the auth class wherever it is, and leaves agent-rules when:
@@ -240,7 +244,10 @@ def words(path):
 
 
 def auth_path(path):
-    """Whether a word of the path, or two or three consecutive words joined, is an auth word or has an auth stem."""
+    """Whether a word of the path, or two or three consecutive words joined, is an auth word or has an auth stem,
+    or a directory on it is in AUTH_DIRS (any case)."""
+    if any(d.lower() in AUTH_DIRS for d in path.split("/")[:-1]):
+        return True
     ws = words(path)
     for w in ws + [a + b for a, b in zip(ws, ws[1:])] + [a + b + c for a, b, c in zip(ws, ws[1:], ws[2:])]:
         if w in AUTH_WORDS or w.startswith(AUTH_STEMS) or any(c in w for c in AUTH_CONTAINS):
@@ -268,6 +275,7 @@ def floor_table():
             row["words"] = list(AUTH_WORDS)
             row["stems"] = list(AUTH_STEMS)
             row["contains"] = list(AUTH_CONTAINS)
+            row["dirs"] = list(AUTH_DIRS)
         rows.append(row)
     carve = {"opt_in": "Merge prose rules: yes", "lifts": ["agent-rules", "auth"], "markdown": list(MARKDOWN),
              "lifted_patterns": list(LIFTED), "never_under": list(NEVER_PROSE) + [".*"],

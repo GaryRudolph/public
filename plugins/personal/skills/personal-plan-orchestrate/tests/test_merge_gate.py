@@ -622,14 +622,33 @@ AUTH_STEM_CASES = {
     "ldap": ["src/ldap.go", "lib/LdapClient.java", "svc/ldaps.py"],
     "bearer": ["web/bearer.ts", "lib/BearerAuth.kt", "src/bearer_header.py"],
     "vault": ["src/vault.py", "lib/VaultClient.go", "web/vaults.ts"],
+    # r4.f2: roles, signatures, policies, password hashes and certificates. A stem is a prefix, so `src/rolesorted.py`
+    # hits `role` the way `src/authors.py` hits `auth`
+    "role": ["src/roles.py", "iam/roleBinding.yaml", "lib/RoleGuard.kt", "app/role.rb", "src/rolesorted.py"],
+    "signat": ["src/signature.py", "lib/signatures.go", "web/SignatureVerifier.ts"],
+    "signing": ["src/signing.py", "lib/signingKey.go", "src/request_signing.rs"],
+    "signer": ["lib/signer.go", "src/HmacSigner.java", "web/signers.ts"],
+    "polic": ["src/policy.rego", "lib/policies.py", "web/PolicyEngine.ts", "cors_policy.go"],
+    "argon": ["src/argon2.py", "lib/argon2id.go", "src/ArgonHasher.swift"],
+    "cert": ["certs/tls.go", "src/certificate.py", "lib/certPinning.kt", "x509_certs.rs"],
 }
 AUTH_EXACT_CASES = ["web/signin.tsx", "web/SignIn.tsx", "web/sign-in.tsx", "app/sign_in.rb", "lib/mfa.py", "src/MFA.kt", "lib/totp.go",
                     "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js",
-                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go"]
-AUTH_LOOKALIKES = ["src/cauthority.go", "src/signature.py", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
+                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go",
+                    # r4.f2: exact words, `access` and `sign` because ordinary code starts many words with them
+                    "src/access_control.py", "lib/AccessControl.java", "src/access.go", "src/sign.go", "web/signed_url.ts",
+                    "src/hmac.go", "lib/HmacSha256.kt", "src/kms.go", "lib/kmsClient.ts", "src/tls.go", "src/tlsConfig.go",
+                    "lib/mtls.py", "src/mTLS.go", "src/logon.ts", "web/log-on.tsx", "src/acls.go", "lib/rbac_rules.py",
+                    # bcrypt and scrypt were already in, by `crypt` anywhere
+                    "src/bcrypt.go", "lib/scrypt.py"]
+AUTH_LOOKALIKES = ["src/cauthority.go", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
                    "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go",
                    "src/totem.py", "src/hotpot.py", "docs/cookbook.md", "web/logo.svg", "src/top.py", "src/2factor.py",
-                   "src/notepad.py", "src/go_to_page.py"]
+                   "src/notepad.py", "src/go_to_page.py",
+                   # r4.f2's near misses: `access` and `sign` are words, not stems, and a stem only starts a word
+                   "src/accessibility.ts", "lib/accessor.py", "web/signals.ts", "src/significant.py", "src/control.py",
+                   "src/enroll.py", "src/parole.py", "src/concert.py", "aclocal.m4", "src/hmacro.py", "src/unsigned.c",
+                   "src/keyboard/x.ts", "src/keys.py", "src/monkeys/x.py", "lib/keyset/x.go"]
 
 
 def auth_stem_test(stem):
@@ -668,9 +687,21 @@ def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
     auth = next(row for row in json.loads(r.stdout)["floor"] if row["floor"] == "auth")
     assert {"oauth", "oidc", "saml", "sso", "iam", "rbac", "acl", "jwt", "signin", "mfa", "totp"} <= set(auth["words"]), auth
     assert {"otp", "2fa"} <= set(auth["words"]), auth
+    assert {"access", "sign", "signed", "hmac", "kms", "tls", "mtls", "logon", "acls"} <= set(auth["words"]), auth
     assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
-                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault"}, auth
-    assert auth["contains"] == ["crypt"], auth
+                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault",
+                                  "role", "signat", "signing", "signer", "polic", "argon", "cert"}, auth
+    assert auth["contains"] == ["crypt"] and auth["dirs"] == ["keys"], auth
+
+
+@test
+def a_path_under_a_keys_folder_is_on_the_auth_floor():
+    for path in ("src/keys/kms.go", "src/keys/rotate.go", "keys/x.json", "KEYS/a.py", "app/Keys/Store.swift", "a/keys/b/c.ts"):
+        assert "auth" in mg.floor_classes(path), (path, mg.floor_classes(path))
+    # only a folder of that exact name: a file named keys, or a folder that only starts or ends with it, is not
+    for path in ("src/keys.py", "src/keyset/x.go", "src/monkeys/x.py", "src/keys_util/x.go", "keys"):
+        assert "auth" not in mg.floor_classes(path), (path, mg.floor_classes(path))
+    assert only(verdict(files=[{"filename": "src/keys/rotate.go"}])[0], "risk_floor")["floor"] == "auth"
 
 
 # one case per pattern added after the first table, each for a kind of file the floor used to let through: path, class,
@@ -782,7 +813,9 @@ AGENT_RULE_MARKDOWN = {  # with the opt-in on, each clears; off, each is an agen
 }
 # Markdown whose path has an auth name: in a repo that opts in, the auth class skips Markdown wherever it is
 AUTH_MARKDOWN = [f"{STD}/standards/session-handover.md", f"{STD}/standards/oauth.md", f"{STD}/standards/plan-tokens.md",
-                 "docs/login-flow.md", "docs/security/passwords.md"]
+                 "docs/login-flow.md", "docs/security/passwords.md",
+                 # r4.f2's names, by a stem, a word and a keys/ folder: Markdown leaves the class the same way
+                 "docs/roles.md", "docs/signing.md", "docs/access-control.md", "docs/keys/rotation.md", f"{STD}/standards/tls.md"]
 # and whose text is about auth: the floor reads paths, so the text never mattered, and still doesn't
 AUTH_TEXT = hunk(40, " Rotate the token.", "-The password lives in the vault.", "+Credentials live in the OAuth session store.",
                  " Never log a JWT.")
