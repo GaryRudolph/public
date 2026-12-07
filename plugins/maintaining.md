@@ -115,6 +115,7 @@ plugins/
         adapters/                   <- claude-code.md, grok-build-desktop.md
         claude-agents/              <- plan-worker (Claude only)
         scripts/  tests/            <- plan_state (the milestone file's parser), merge_gate, restack, token_tally, worker_guard; offline tests; scripts.md is their README
+      personal-plan-change/         <- the Owner's discussion of a change to a running plan; sends the root one message, writes nothing
       personal-makefile/
       personal-media-preview/       <- phone-sized previews of renders, video, stills, 3D; preview.py + tests
       personal-owner-runbook/       <- commands the Owner runs by hand, as a runbook page; template + tests
