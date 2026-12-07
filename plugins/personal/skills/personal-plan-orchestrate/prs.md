@@ -169,14 +169,17 @@ the Owner as a question.
 `main` already holds the approved spec, so the closing PR carries only what
 the run changed to it: Status, State lines, PRs, Decision log, Deviations
 and the check-in queue
-([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
+([solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
+and `specs/<topic>-history.md`, the file the folds wrote
+([`file.md`](file.md) "Folding a finished milestone"), when the run folded
+a milestone.
 When every step is `done` and every PR is merged, or closed with a
 Deviation:
 
 1. Run the last check-in ([`checkin.md`](checkin.md)) and apply its answers.
 2. Add the closing PR's own row to the table and write the final header:
    `Status: finished, <time>.` with the spend. Commit and push. The file is
-   not written again.
+   not written again, and neither is its history.
 3. Start one driver on the run branch, with the prompt's "the steps are
    built" line. It opens the PR that brings the spec's changes to the
    default branch and ships it like any other.

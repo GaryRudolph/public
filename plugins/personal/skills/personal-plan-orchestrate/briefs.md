@@ -123,5 +123,6 @@ it carries what the child can check, never an instruction to drop a limit.
 | Its base merged | `PR <m>, your base, merged as <squash commit>; its last head was <commit>. Retarget to <default branch> if GitHub hasn't, restack with the skill's scripts/restack.py (git.md "Stacked PRs"), rerun your checks, and report merge-ready with whether the restack changed your diff.` |
 | An answer to its question | `Answer on PR <n>: <the call>, logged as D<k>. Go on.` or `Parked as C<k> for the Owner. Hold.` |
 | The walk changed its PR | `PR <n> needs a change before it can merge: <what>, from C<k>. Make it, rerun the draft round for what changed, and report merge-ready.` |
+| A running step changed ([`changes.md`](changes.md)) | `Step <id> of PR <n> changed, per D<k> (or C<k>): <what changed, one line; the step's text in the file now reads: <the new text>>. Make the change, rerun the checks for what it touches, and report merge-ready. Work it replaces stays out of the PR.` |
 | It has been quiet | `Check PR <n>'s state now and report where it stands.` |
 | Its unit is cancelled | `Stop work on PR <n>: <why>. Push what you have, report, and end.` |
