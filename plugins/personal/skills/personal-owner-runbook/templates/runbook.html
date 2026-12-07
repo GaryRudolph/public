@@ -405,8 +405,9 @@ const saveTimers = {}, retryTimers = {};
 const RETRY_MS = 30000;
 function saveNow(s, retry) {
   if (!drafts[s.id] || !drafts[s.id].trim()) return Promise.resolve(null);
-  return savePaste(s, drafts[s.id].trim(), retry).then((ok) => {
-    const rec = saves[s.id];
+  // The record this write made, read before it settles: by then saves[s.id] may be a newer write's.
+  const write = savePaste(s, drafts[s.id].trim(), retry), rec = saves[s.id];
+  return write.then((ok) => {
     if (ok === false && rec.tooBig) {
       showNote("The full output of " + s.id + " is too large to save to the page. Send to chat will carry only the first part; Copy for chat carries all of it.", "save:" + s.id);
     } else if (ok === false) {

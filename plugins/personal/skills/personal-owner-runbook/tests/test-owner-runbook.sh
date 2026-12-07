@@ -154,6 +154,19 @@ const pending = () => timers.filter(Boolean).map((t) => t.ms);
     [sendSave(S, "short paste", true), notes[0], sets.length], ["retrying", "clear save:M1", 2]);
   await settle();
   expectEq("  ... with the Send-only wording", notes, ["clear save:M1", "save:M1:retry-send"]);
+  // PR209 round 3: an older save's result is judged by its own record, not by a newer save
+  // still in flight: a size refusal reads as too large and schedules no 30 s retry.
+  sets = []; notes = []; saves = {}; timers = [];
+  const held = [], realDb = db;
+  db = { doc: () => ({ set: (v) => { sets.push(v.output.length > 99 ? "big" : v.output); return new Promise((ok, no) => held.push({ ok, no })); } }) };
+  drafts.M1 = huge; saveNow(S, false);
+  drafts.M1 = "newer paste"; saveNow(S, false);
+  held[0].no({ code: "invalid_argument", message: "refused" }); await settle();
+  expectEq("an older save refused as too large while a newer one is in flight: too-large note, no retry",
+    [sets, notes, pending()], [["big", "newer paste"], ["save:M1:too-big"], []]);
+  held[1].ok(); await settle();
+  expectEq("  ... and the newer save landing clears it", [notes, saves.M1.ok], [["save:M1:too-big", "clear save:M1"], true]);
+  db = realDb;
   const failedRec = { text: "t", imgs: "", ok: false, done: true };
   expectEq("wantsSave: a retry asks again for a failure, never for a size refusal, a landed or a running save", [
     wantsSave(failedRec, "t", "", true), wantsSave(failedRec, "t", "", false), wantsSave({ ...failedRec, tooBig: true }, "t", "", true),
