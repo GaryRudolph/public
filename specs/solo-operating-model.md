@@ -411,7 +411,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
-| 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | ready, at 9a1a07a; waits on the Owner (C34); main merged in for #208 (59ed5ea) | session_01BNKwNYMT1Ri71vYHR1edwi |
+| 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | merged, `806954d` 21:17 UTC, ordered by the Owner in the walk (C34) | session_01BNKwNYMT1Ri71vYHR1edwi |
 
 ## Decision log
 
@@ -550,6 +550,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D78, reversible (Owner, 19:44 UTC): Execute takes any direct-sized or one-PR plan, on its highest tier's model, and decides for itself whether to use a subagent (C33, r4.f7, r3.f5).** The Owner asked which models are required: Orchestrate's root is Opus high, its drivers Sonnet high, its workers their tiers' rows; Execute's one session runs on the plan's highest tier; the planning session isn't pinned. Execute's subagents are neither forbidden nor steered (no more "no subagents"). The Owner asked whether a `personal-plan-baton` skill (a session per tier, handing on) would pay: no, on the root's evaluation (a cold start of about $0.50-$2 per hand-off against at most about $12 saved on a one-PR plan, and it brings back STOP-and-swap's starts). solo.md "Execute or orchestrate", personal-plan step 4 and plan-tagging.md's mapping change in PR 11 (m4.s21, a running-step change). Undo: restore "one tier and one PR" and "no subagents".
 - **D79, reversible: PR 11's driver's eight decisions** (in #209, for the Owner with the merge, C34): the title guard's turn marker moves to a per-user 0700 dir, created O_EXCL|O_NOFOLLOW and pruned weekly (beyond D76); the auth floor's new stems are narrower than r4 asked (`access`, `sign`, `acl` as words) so accessibility and signal stay off it; f7 per D78 (Execute rules point at the tagger's rules 1, 3, 4; execute.md says Execute may use a subagent); "The baton pass" stays a cited row name; the runbook page pins a refusal over about 250 KiB and retries other save failures; a `-c`/`-e` code string naming the gate before `--merge` is denied; one linear-time test shrunk to 1000 repeats; f9 also reworded prs.md "The closing PR". Reported: the write-tool list is 25, not r4's 22; f1 took about 700 lines in worker_guard.py; 31 files, +1794 -290. Reviews: /code-review xhigh three times (11, 10, 9 findings, fixed but a few declined) and /security-review (nothing at confidence 8+). Spend $51.16. Undo: per item in #209.
 - **D80, reversible (root, 20:16 UTC): PR 11's follow-ups stay open for the next main review, not new steps.** archive_guard.py's shared-tmp state dir, review_facts.py's RISK_WORDS drift, the worker guard's documented gaps (a long tail: each /code-review round found more of the same deny-list class), the remaining SKIP-less skips, and the tagger's per-step subagent lines. A run that adds a fix step per round doesn't end; the worker guard is defense in depth behind the root's own rules. The closing PR lists them in r4's register as open. Undo: add a step and a PR for them.
+- **D81, reversible (Owner, 21:17 UTC): merge PR 11 (#209) as it stands; its eight decisions and D80 stand (C34, option a).** The PR was still open, so the root squash-merged it at the reviewed head 9a1a07a, the merge the Owner ordered in the walk (prs.md "Merging"), as `806954d`. Undo: revert `806954d`, or per item in #209.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -684,7 +685,7 @@ Note: plan-tagging.md:131 sends a multi-tier, not-direct-sized, one-PR plan to E
 ### C34 Merge PR 11 (#209) and confirm its decisions (D79, D80)
 Kind: merge
 Rec: (a) merge #209 on GitHub as it stands, confirming its eight decisions and parking the follow-ups (D80) (b) revisit some first (name them) (c) hold
-Outcome: pending
+Outcome: (a), 21:17 UTC (D81)
 Note: [study] [security], so it's the Owner's. Head 9a1a07a, CI green, full validate test green, 31 files +1794 -290, most of it worker_guard.py (f1) and its tests. Read first: worker_guard.py's command parsing and the 25-tool write block (f6), then the auth stems (f2). Once it merges the root lands the closing PR.
 
 ## Steps
