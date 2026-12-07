@@ -607,11 +607,24 @@ AUTH_STEM_CASES = {
     "session": ["api/session.go", "web/sessions.ts", "app/SessionStore.swift", "src/session_cache.py", "lib/sessionManager.kt"],
     "token": ["lib/tokens.py", "src/token.go", "web/tokenizer.ts", "app/RefreshToken.kt", "api/tokenRefresh.ts", "src/access_tokens.rb"],
     "passkey": ["web/passkey.ts", "lib/passkeys.py", "src/PasskeyManager.swift", "ui/passkeyPrompt.tsx"],
+    # the review of the carve-out (m4.s6 review3): siblings of the stems above
+    "apikey": ["src/apikey.py", "src/api_key.py", "lib/ApiKeys.kt", "web/api-keys.ts", "svc/x_api_key_store.go"],
+    "logout": ["web/logout.ts", "web/LogoutButton.tsx", "app/logouts.rb"],
+    "signup": ["web/signup.ts", "web/SignupForm.tsx", "app/signups.rb"],
+    "openid": ["web/openid.ts", "lib/OpenIdConnect.kt", "src/openid_config.py"],
+    "csrf": ["src/csrf.py", "web/csrfToken.ts", "lib/CsrfFilter.java"],
+    "cookie": ["src/cookies.py", "web/cookie.ts", "lib/CookieJar.kt"],
+    "ldap": ["src/ldap.go", "lib/LdapClient.java", "svc/ldaps.py"],
+    "bearer": ["web/bearer.ts", "lib/BearerAuth.kt", "src/bearer_header.py"],
+    "vault": ["src/vault.py", "lib/VaultClient.go", "web/vaults.ts"],
 }
 AUTH_EXACT_CASES = ["web/signin.tsx", "web/SignIn.tsx", "web/sign-in.tsx", "app/sign_in.rb", "lib/mfa.py", "src/MFA.kt", "lib/totp.go",
-                    "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js"]
+                    "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js",
+                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go"]
 AUTH_LOOKALIKES = ["src/cauthority.go", "src/signature.py", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
-                   "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go"]
+                   "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go",
+                   "src/totem.py", "src/hotpot.py", "docs/cookbook.md", "web/logo.svg", "src/top.py", "src/2factor.py",
+                   "src/notepad.py", "src/go_to_page.py"]
 
 
 def auth_stem_test(stem):
@@ -649,7 +662,9 @@ def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
     r = subprocess.run([sys.executable, "-I", str(scripts / "merge_gate.py"), "--floor"], capture_output=True, text=True)
     auth = next(row for row in json.loads(r.stdout)["floor"] if row["floor"] == "auth")
     assert {"oauth", "oidc", "saml", "sso", "iam", "rbac", "acl", "jwt", "signin", "mfa", "totp"} <= set(auth["words"]), auth
-    assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey"}, auth
+    assert {"otp", "2fa"} <= set(auth["words"]), auth
+    assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
+                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault"}, auth
     assert auth["contains"] == ["crypt"], auth
 
 
@@ -671,6 +686,11 @@ NEW_PATTERNS = [
     ("standards", "agent-rules", "standards", "docs/Standards"),
     ("plugins", "agent-rules", "plugins", "tools/plugins"),
     ("skills", "agent-rules", "skills", ".config/Skills"),
+    # the review of the carve-out (m4.s6 review3): this repo's executables and config that run on the Owner's machines
+    ("bin/**", "agent-rules", "bin/rmm", "tools/bin/x.sh"),
+    ("dotfiles/**", "agent-rules", "dotfiles/zshrc", "home/Dotfiles/fish/config.fish"),
+    ("macos-launchers/**", "agent-rules", "macos-launchers/apps/claude.applescript", "x/macos-launchers/Makefile"),
+    ("setup/**", "agent-rules", "setup/mac/README.md", "docs/Setup/x.md"),
 ]
 
 
@@ -701,7 +721,8 @@ def the_new_patterns_do_not_catch_lookalikes():
         got = mg.floor_classes(path)
         assert not set(got) & {"migrations", "dependencies", "deploy", "secrets"}, f"{path}: {got}"
     for path in ("src/my-agents/x.py", "agentsx/y.py", "src/agents.py", "docs/standards.txt", "src/plugins.py", "skills.txt",
-                 "src/myskills"):
+                 "src/myskills", "cabin/x", "src/binary.py", "binx/y", "src/bin.py", "my-dotfiles/a", "dotfiles.md",
+                 "src/macos-launchers.py", "macos-launcher/x", "setup.md", "src/setup_helper.py", "setups/x", "presetup/y"):
         assert "agent-rules" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
 
 
@@ -812,6 +833,14 @@ REPO_ENFORCEMENT = [
     "plugins/personal/scripts/archive_guard.py", "plugins/personal/scripts/card_guard.py", "plugins/personal/scripts/pr_create.py",
     "plugins/personal/scripts/session-start.sh", f"{KIT}/scripts/merge_gate.py", f"{KIT}/scripts/worker_guard.py",
     f"{KIT}/scripts/shell_scan.py", "plugins/personal/skills/personal-review-guide/scripts/pr_body_guard.py",
+    # from `git ls-files bin dotfiles macos-launchers setup`: what runs on the Owner's machines (m4.s6 review3)
+    "bin/README.md", "bin/android", "bin/docker_clean", "bin/find-recursive", "bin/rmm",
+    "dotfiles/Makefile", "dotfiles/zshrc", "dotfiles/gitconfig", "dotfiles/fish/config.fish", "dotfiles/fish/conf.d/20-env.fish",
+    "dotfiles/git/lolay.gitconfig", "dotfiles/opencode/personal.json", "dotfiles/ghostty/config",
+    "macos-launchers/Makefile", "macos-launchers/README.md", "macos-launchers/apps/claude.applescript",
+    "macos-launchers/apps/claude.env", "macos-launchers/profiles/lolay.env",
+    "setup/README.md", "setup/mac/README.md", "setup/mac/claude/runner.md", "setup/mac/claude/remote-control.md",
+    "setup/claude-cloud/README.md",
 ]
 
 

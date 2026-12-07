@@ -93,16 +93,22 @@ FLOOR = [
         # This repo's enforcement outside plugins/ (the installer, its hooks, libs, tests and org settings) lives
         # under agents/: lean wide, a hit only sends the PR to the Owner.
         "agents/**",
+        # This repo's executables and config that run on the Owner's machines: scripts on PATH, shell and git
+        # dotfiles, the macOS launchers, and the machine setup steps. Lean wide too.
+        "bin/**", "dotfiles/**", "macos-launchers/**", "setup/**",
         # A bare name is the folder itself as a file: the repo-root `standards` symlink, retargeted, swaps every rule.
         "standards", "plugins", "skills"]),
 ]
 # The auth class matches the words of a path (see words()): an exact word in AUTH_WORDS, a word that starts
 # with a stem in AUTH_STEMS (`authenticate`, `passwords`, `tokens`, `sessionStore`), or one that has an
-# AUTH_CONTAINS stem anywhere in it (`encryption`, `decrypt`). Consecutive words are also tried joined, so
-# `sign-in`, `signIn` and `log_in` read as `signin` and `login`. Over-matching only sends a PR to the Owner.
+# AUTH_CONTAINS stem anywhere in it (`encryption`, `decrypt`). Two and three consecutive words are also tried
+# joined, so `sign-in`, `signIn`, `log_in`, `api_key` and `2fa` read as `signin`, `login`, `apikey` and `2fa`.
+# Over-matching only sends a PR to the Owner.
 AUTH_WORDS = ("auth", "authn", "authz", "authentication", "authorization", "authorize", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
-              "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials", "signin", "mfa", "totp")
-AUTH_STEMS = ("auth", "login", "passw", "credential", "permission", "session", "token", "passkey")
+              "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials", "signin", "mfa", "totp",
+              "otp", "2fa")
+AUTH_STEMS = ("auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
+              "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault")
 AUTH_CONTAINS = ("crypt",)
 
 # The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`.
@@ -215,9 +221,9 @@ def words(path):
 
 
 def auth_path(path):
-    """Whether a word of the path, or two consecutive words joined, is an auth word or has an auth stem."""
+    """Whether a word of the path, or two or three consecutive words joined, is an auth word or has an auth stem."""
     ws = words(path)
-    for w in ws + [a + b for a, b in zip(ws, ws[1:])]:
+    for w in ws + [a + b for a, b in zip(ws, ws[1:])] + [a + b + c for a, b, c in zip(ws, ws[1:], ws[2:])]:
         if w in AUTH_WORDS or w.startswith(AUTH_STEMS) or any(c in w for c in AUTH_CONTAINS):
             return True
     return False
