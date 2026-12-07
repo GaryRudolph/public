@@ -71,6 +71,7 @@ from what you say; you rarely name one.
 
 | Skill | What it does |
 | --- | --- |
+| [personal-plan](personal/README.md#personal-plan) | Write the plan for big work, take my review, and start its run in a fresh session |
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
 | [personal-plan-model-tiers](personal/README.md#personal-plan-model-tiers) | Run a plan with a stop at each model change |
 | [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run a plan by sending each wave to subagents on the right model |
