@@ -85,8 +85,8 @@ default for marketplaces added this way.
   through without a prompt and says nothing about any other command or any
   subagent's call; `PERSONAL_MERGE_ALLOW=0` turns it off.
   The `Stop` hook, `title_guard.py`, blocks a stop once when the session's
-  title and the turn's last status line lead with different emoji;
-  `PERSONAL_TITLE_GUARD=0` turns it off.
+  title and the turn's last status line lead with different emoji, or the
+  title was never set; `PERSONAL_TITLE_GUARD=0` turns it off.
 - **Permissions for orchestrate.** The root's privileged calls
   (`create_session`, `archive_session`, `send_later` and the merge inside
   `merge_gate.py --merge`) don't raise a prompt on an account with the
