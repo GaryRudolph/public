@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 18:03 UTC. The last check-in: PRs 1-10 merged; r4 done; PR 11 building its fixes (driver session_01BNKwNYMT1Ri71vYHR1edwi). Owner: needed, 2 items to walk.
+Status: running, 2026-12-07 19:44 UTC. The last walk is done (C32, C33: D77, D78). PR 11 (#209) is building r4's fixes and D78's prose (driver session_01BNKwNYMT1Ri71vYHR1edwi); it comes to the Owner to merge. Then the closing PR. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, root to about $63; about $270 in all.
@@ -547,6 +547,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D75, reversible (root, 17:50 UTC): r4's findings sorted (rubric.md).** r4 (register `9809fab` on `review/r4-incremental`, copied to this branch for the closing PR): 0 high, 3 medium, 18 low; 24 of r3's 26 fixed, r3.f5 continued as r4.f7, r3.f26 decided (D60). All 21 sit in code this run wrote, so 20 become m4.s21 in one PR (PR 11, `[study]` `[security]` for f1, f2 and f6, so the Owner merges); f7 is a call between plan-tagging and personal-plan, for the walk (C33). Review spend $36.56 (r4 child session_01BNKwNbDAmfa6ZZyMZSAnxN, archived). Undo: drop m4.s21 and leave the findings open in the register.
 - **D76, reversible (root, 17:50 UTC): the title guard's always-on trace comes out in PR 11.** D64 said to drop it once C23's cause was known; D70 closed C23 (the hook fires since the plugin refreshed after #203). Removing it also removes r4.f4's symlink-following trim in shared /tmp. Undo: restore the trace from #203.
 - **D77, reversible (Owner, 19:36 UTC): PR 10's four decisions stand (C32, option a).** The first, which plans the tagger sends to Execute, is as C33 settles it. Undo: per item in #207.
+- **D78, reversible (Owner, 19:44 UTC): Execute takes any direct-sized or one-PR plan, on its highest tier's model, and decides for itself whether to use a subagent (C33, r4.f7, r3.f5).** The Owner asked which models are required: Orchestrate's root is Opus high, its drivers Sonnet high, its workers their tiers' rows; Execute's one session runs on the plan's highest tier; the planning session isn't pinned. Execute's subagents are neither forbidden nor steered (no more "no subagents"). The Owner asked whether a `personal-plan-baton` skill (a session per tier, handing on) would pay: no, on the root's evaluation (a cold start of about $0.50-$2 per hand-off against at most about $12 saved on a one-PR plan, and it brings back STOP-and-swap's starts). solo.md "Execute or orchestrate", personal-plan step 4 and plan-tagging.md's mapping change in PR 11 (m4.s21, a running-step change). Undo: restore "one tier and one PR" and "no subagents".
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -675,7 +676,7 @@ Note: #207, merged by the root through the gate. Each has its undo in the PR.
 ### C33 Multi-tier one-PR plans: Execute or Orchestrate (r4.f7, r3.f5)
 Kind: finding
 Rec: (a) map plan-tagging's rules 3 and 4 to Orchestrate, matching personal-plan and solo.md (b) let personal-plan give them Execute, matching plan-tagging (c) leave the two disagreeing
-Outcome: pending
+Outcome: (b) as the Owner put it, 19:44 UTC: "no baton, and with the execute being left to it's own decision if it decides to use a subagent" (D78)
 Note: plan-tagging.md:131 sends a multi-tier, not-direct-sized, one-PR plan to Execute; personal-plan/SKILL.md:100 and solo.md:34 give Execute only to direct-sized or one-tier one-PR plans. The reviewer recommends (a). Prose; a running-step change to PR 11 if answered in time.
 
 ## Steps
@@ -816,7 +817,7 @@ Also (D68): prs.md says the closing PR carries `<topic>-history.md`; personal-wa
 
 #### s21 - [deep] Fix r4's findings
 State: running session_01BNKwNYMT1Ri71vYHR1edwi since 18:02 UTC, PR 11 (its driver).
-Every r4 finding but f7 (C33), from specs/reviews/2026-12-07-r4-incremental-findings.md: the worker guard reads `merge_gate.py --merge` through pathed interpreters, `-m`, launchers and stdin (f1); one write-tool list feeds a PreToolUse hook on every `mcp__*` server and orchestrate_check (f6); the auth floor's missing stems (f2); pnpm `-w` (f3); the title guard's always-on trace comes out, which removes f4's trim (D76); the runbook page's save and tick bugs (f5, f13); the prose drift (f8-f12); the untested paths and silent skips (f14-f21). Each fix with its test (D75).
+Every r4 finding; f7 as D78 settles it (Execute for any direct-sized or one-PR plan, subagents at its own call); from specs/reviews/2026-12-07-r4-incremental-findings.md: the worker guard reads `merge_gate.py --merge` through pathed interpreters, `-m`, launchers and stdin (f1); one write-tool list feeds a PreToolUse hook on every `mcp__*` server and orchestrate_check (f6); the auth floor's missing stems (f2); pnpm `-w` (f3); the title guard's always-on trace comes out, which removes f4's trim (D76); the runbook page's save and tick bugs (f5, f13); the prose drift (f8-f12); the untested paths and silent skips (f14-f21). Each fix with its test (D75).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
 State: done `213254e`, PR 8. Titles by handle, status first, tier last; an optional `Handle:` header line (`7e46617`); the title hook reads titles from get_session results and writes a trace line per run (`337ed98`); D45's two edits (`9cf3e05`); D49's session-handover.md edits (`d427d56`). Review fixes `bac06ed`.
