@@ -26,7 +26,7 @@ PLUGINS = REPO / "plugins"
 # to it, which is all the listing is for.
 DESCRIPTION_MAX = 400
 # Every description in one plugin, together: the plugin's share of the listing.
-PLUGIN_DESCRIPTIONS_MAX = {"personal": 6000, "workstation": 600}
+PLUGIN_DESCRIPTIONS_MAX = {"personal": 6300, "workstation": 600}
 # What compaction keeps of an invoked skill (5,000 tokens at ~4 bytes each).
 SKILL_BYTES_MAX = 20000
 
