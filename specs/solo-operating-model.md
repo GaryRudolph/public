@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 08:20 UTC. PR 5 (#200) merge-ready, waits for the Owner (C21); PR 4 (#199) in its draft round. Next: PR 4's report, then the m4 check-in. Owner: not needed until the check-in.
+Status: running, 2026-12-07 08:18 UTC. PRs 5 (#200) and 6 (#198) merged by the Owner; PR 4 (#199) in its draft round, still merging cleanly. Next: PR 4's report, then the m4 check-in; the root starts C23's live checks in its own session (the plugin resynced with PR 5's hooks). Owner: not needed until the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$124 as of 08:20 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10, PR 5 driver $14; PR 4's not yet reported).
@@ -403,7 +403,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | draft | session_01BNKwNa2KPQQcJePiTXETFF |
-| 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | ready, at `86312e6`; waits for the Owner (C21) | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
 
@@ -502,6 +502,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D36, reversible: PR 6's prose follow-ups become m4.s13 in a later PR 7.** The merge wait missing from solo.md "Sizing the ask", "baton" left in session-handover.md, plan-execution.md and solo.md, plan-models.md's "reviews" under the Opus row, `standards/secrets/` links out of `standards/` (a sibling of r3.f12). They touch files PRs 4 and 6 hold, so PR 7 is cut after both merge; as `[skim]` prose it is the carve-out's first real test. The driver's note that the closing PR now edits `specs/` is dropped: `specs/` is off the floor. Undo: drop the step.
 - **D37, one-way (Owner, 08:09 UTC): merge PR 6 (C18).** The Owner merged #198 before the m4 check-in. C19 and C20 stay queued.
 - **D38, reversible: PR 5's driver's six decisions** (in #200's "Decisions to confirm", each with its undo; C24): the merge command's allow is the exact-parse hook, silent for subagents; the title hook reads the title from the transcript and treats a session as renamable when `CLAUDE_CODE_REMOTE_SESSION_ID` is set or a rename was seen; the worker guard closes about 25 bypasses past the three named; plan-worker can't start subagents (Agent and Task disallowed; briefs.md and plan-worker.md changed); 13 GitHub write tools added to `disallowedTools` and a worker's `merge_gate.py --merge` denied; token_tally reads Haiku's long-context rate from plan-models.md's row. Follow-ups routed: the merge command's exact form in prs.md and scripts.md to PR 4; standards still saying a worker may fan out to subagents into m4.s13; the rest are C22 and C23. Undo: per item in #200. PR 5.
+- **D39, one-way (Owner, 08:17 UTC): merge PR 5 (C21).** Before C23's live checks; each hook fails open, so the checks now run after the merge.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -612,12 +613,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C21 Merge PR 5 (#200)
-Kind: merge
-Rec: (a) merge it (b) hold it until C23's live checks pass
-Outcome: pending
-Note: `[check]` `[security]`: three guards and an allow rule change what an agent may do unprompted. `/code-review` high 10 findings (8 fixed, 2 declined `[skim]`); `/security-review` 2 medium fixed, one class declined to C22. CI green on `86312e6`.
 
 ### C22 Worker-guard gaps PR 5 left (security)
 Kind: finding
