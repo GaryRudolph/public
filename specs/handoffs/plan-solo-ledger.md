@@ -151,7 +151,8 @@ share of a run; workers carry the volume on their tier's model. This drops
 `parent sonnet` and the Opus advisor subagent. An `Execute` session runs on
 the single model its header names.
 
-- Keep `personal-plan-tag-tiers`: tags, model picker, effort.
+- Fold `personal-plan-tag-tiers` into `personal-plan` (section 4a); the
+  orchestrator calls its tagging when a spec arrives untagged.
 - Fold `personal-merge-train` in: a set of fixes becomes a plan with
   one milestone per group, and its decision rubric becomes the reversible /
   one-way rule below. Delete the skill.
@@ -233,6 +234,27 @@ Approving the plan approves the run.
   item. One-way items first, then discussion items.
 - Fail-closed still holds for walk questions: no answer is no answer.
 
+### 4a. Intentional sessions: `personal-plan` and "size the ask"
+
+Auto mode leans toward acting, and skills load only when a description
+matches, so "build X" rarely reaches a planning skill. Two layers:
+
+- **`personal-plan`, the entry point.** Invoked as `/personal-plan <topic>`
+  (the reliable path when the Owner knows it's plan-sized). It writes or
+  refines `specs/<topic>.md` with milestones and steps, tags tiers, runs the
+  Owner's review of the plan, decides Execute or Orchestrate, and on approval
+  starts the fresh execution session and ends. It absorbs
+  `personal-plan-tag-tiers`.
+- **"Size the ask" in core.md, the backstop.** Before the first edit of any
+  ask, the agent sizes it: direct-sized work goes ahead; anything bigger (more
+  than one PR, a contract, schema or migration, more than one tier, or work
+  that will outlast one session's context) stops after reading and says
+  `Plan-sized: starting personal-plan` instead of working. core.md loads at
+  every session start, so it holds where a skill description doesn't.
+- **A hook only if that fails.** If plan-sized asks still slip through in
+  practice, add a first-prompt hook that injects the sizing question; not
+  before.
+
 ### 4. The walk becomes its own skill
 
 Rename `personal-review-walk` to `personal-walk`: one item per turn, lettered
@@ -309,6 +331,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 16 | git.md "Stacked PRs" condition 2 (no stacking on a `[study]` PR a person hasn't approved) and core.md "Stack dependent PRs, sparingly" | Inside a run, the root may stack on a `[study]` PR waiting for the Owner; the rework risk is the root's |
 | 17 | `personal-plan-orchestrate` parent on Sonnet high with an Opus advisor (`parent sonnet` / `parent opus`) | Root on Opus high; no advisor, no mode switch |
 | 18 | core.md / documentation.md "a step's PR marks the step done in its spec, with the PR" | Inside a run, only the root writes the spec, on the run branch; main catches up through the root's docs-only PR at each check-in |
+| 19 | `personal-plan-tag-tiers` as a standalone skill; no planning entry skill; no sizing rule in core.md | `personal-plan` as the entry (tag-tiers folded in); "Size the ask" in core.md |
 
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
@@ -319,11 +342,11 @@ merge and apply rules.
 ### m1 - Standards
 
 #### s1 - [deep] Write `standards/solo.md` and the core.md bullets
-The operating model above; core.md gets "Optimize for the Owner's time", the
-monorepo default, and the rewritten Queue sessions, approval, walk and merge
-bullets; Cursor rule regenerated.
+The operating model above; core.md gets "Optimize for the Owner's time",
+"Size the ask", the monorepo default, and the rewritten Queue sessions,
+approval, walk and merge bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-18 to the standards files
+#### s2 - [exec] Apply conflicts 1-19 to the standards files
 Link back to solo.md rather than restating it.
 
 #### s3 - [fast] Docs map and validation
@@ -343,6 +366,10 @@ gates that remain.
 
 #### s3 - [exec] `personal-walk`
 Rename and generalize review-walk; `personal-codebase-review` calls it.
+
+#### s3b - [deep] `personal-plan`
+The entry skill: spec with milestones, tier tags (tag-tiers folded in), the
+Owner's review, the Execute or Orchestrate call, the fresh handoff.
 
 #### s4 - [exec] Retire what's folded in
 Delete `personal-plan-model-tiers` and `personal-merge-train` (and
