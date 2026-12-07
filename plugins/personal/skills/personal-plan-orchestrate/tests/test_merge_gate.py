@@ -879,7 +879,7 @@ def markdown_a_script_reads_at_run_time_is_never_prose():
 
 @test
 def a_name_that_cannot_be_recorded_in_a_table_cell_is_never_carved():
-    for name in ("a|b.md", "a`b.md", "a\nb.md", "café.md", "a\tb.md", "a‎b.md"):
+    for name in ("a|b.md", "a`b.md", "a\nb.md", "caf\xe9.md", "a\tb.md", "a\u200eb.md"):
         path = f"{STD}/standards/{name}"
         assert mg.prose_path(path) and "agent-rules" in mg.floor_classes(path), repr(path)
         r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
@@ -979,10 +979,10 @@ def an_agents_md_fence_that_never_closes_turns_nothing_on():
 
 
 # str.splitlines() breaks on each of these, GitHub shows them inside one line
-SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "]
+SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
 # characters that fail an AGENTS.md closed without being a separator: C0 and C1 controls, DEL, bidi controls
-HIDERS = SEPARATORS + ["\x00", "\x07", "\x08", "\x1b", "\x7f", "\x80", "\x9f", "‎", "‏", "‪", "‫",
-                       "‬", "‭", "‮", "⁦", "⁧", "⁨", "⁩"]
+HIDERS = SEPARATORS + ["\x00", "\x07", "\x08", "\x1b", "\x7f", "\x80", "\x9f", "\u200e", "\u200f", "\u202a", "\u202b",
+                       "\u202c", "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069"]
 
 
 @test
@@ -1005,7 +1005,7 @@ def an_agents_md_separator_hides_no_opt_in_and_refuses_the_file():
             v = verdict(agents={"main": text})[0]
             assert reasons(v) == ["deploys_undeclared"] and v["merge_prose"] is None and v["merge_deploys"] is None, (label, text, v)
     # a deploys line hidden the same way never reads as `dev`, and a hidden `prod` is never ignored
-    for ch in (" ", "\r", "\x85"):
+    for ch in ("\u2028", "\r", "\x85"):
         v = verdict(agents={"main": f"A sentence.{ch}Merge deploys: dev\n"})[0]
         assert only(v, "deploys_undeclared")["class"] == "owner", v
         v = verdict(agents={"main": f"Merge deploys: dev\nA sentence.{ch}Merge deploys: prod\n"})[0]
@@ -1051,7 +1051,7 @@ def a_body_separator_is_read_both_ways_and_a_difference_refuses_the_tier():
         assert v["clears"] is True, (label, v["refusals"])
     # CRLF, emoji and joiners are no separator problem
     assert verdict(pr={"body": GOOD_BODY.replace("\n", "\r\n")})[0]["clears"] is True
-    body = "Fixed it \U0001F468‍\U0001F469‍\U0001F467 ‍\n\nReview tier: [check]\n"
+    body = "Fixed it \U0001F468\u200d\U0001F469\u200d\U0001F467 \u200d\n\nReview tier: [check]\n"
     assert verdict(pr={"body": body})[0]["clears"] is True
     # a separator inside a fenced example doesn't change what the fence hides
     assert tier_of(f"Review tier: [skim]\n```\nReview tier: [study]{SEPARATORS[7]}x\n```\n") == ("skim", [], None)
@@ -1163,8 +1163,8 @@ FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-i
     "a SKILL.md edit below a closer only Python reads (NEL)": (f"{KIT}/SKILL.md", hunk(1, " ---", " name: x", " ---\x85",
                                                                                      "-model: a", "+model: b", " ---", " # X")),
     "a standard's edit below a closer only JavaScript reads (U+FEFF)": (f"{STD}/standards/git.md",
-                                                                        hunk(1, " ---", " a: b", " ---﻿", "-c: d", "+c: e")),
-    "a U+FEFF after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---﻿", " a: b", "+c: d", " ---", " # Git")),
+                                                                        hunk(1, " ---", " a: b", " ---\ufeff", "-c: d", "+c: e")),
+    "a U+FEFF after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---\ufeff", " a: b", "+c: d", " ---", " # Git")),
     # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one
     "a SKILL.md symlink retarget": (f"{KIT}/SKILL.md", "@@ -1 +1 @@\n-../other/SKILL.md\n\\ No newline at end of file\n"
                                                        "+../../elsewhere/SKILL.md\n\\ No newline at end of file"),
@@ -1220,17 +1220,17 @@ def frontmatter_touch_clears_what_the_patch_places_below_it():
 @test
 def frontmatter_delimiters_take_any_unicode_whitespace_after_the_dashes():
     for line in ("---", "--- ", "---\t", "---\r", "---" + chr(0xA0), "---" + chr(0x2003), "---\x0b", "---\x0c", "---" + chr(0x3000),
-                 chr(0xFEFF) + "---" + chr(0xA0), "----" + chr(0x2003), "-----", "---﻿", "---\x85", "---\x1c"):
+                 chr(0xFEFF) + "---" + chr(0xA0), "----" + chr(0x2003), "-----", "---\ufeff", "---\x85", "---\x1c"):
         assert mg.opens_frontmatter(line), repr(line)
-    # \x85 and ﻿ are each one reading's whitespace, never both at once
-    for line in ("-- ", "--- x", "---" + chr(0xA0) + "x", " ---", "---" + chr(0x200B), "---᠎", "***", "", "---\x85﻿"):
+    # \x85 and U+FEFF are each one reading's whitespace, never both at once
+    for line in ("-- ", "--- x", "---" + chr(0xA0) + "x", " ---", "---" + chr(0x200B), "---\u180e", "***", "", "---\x85\ufeff"):
         assert not mg.opens_frontmatter(line), repr(line)
-    for line in ("---", "--- ", "---\r", "---" + chr(0xA0), "---" + chr(0x2003) + " ", "---﻿", "---\x85"):
+    for line in ("---", "--- ", "---\r", "---" + chr(0xA0), "---" + chr(0x2003) + " ", "---\ufeff", "---\x85"):
         assert mg.closes_frontmatter(line), repr(line)
     for line in ("----", "---x", chr(0xFEFF) + "---", " ---", "--"):
         assert not mg.closes_frontmatter(line), repr(line)
     # only a closer both readings take ends the frontmatter for the lines below it
-    for line, every in (("---", True), ("--- \t\r", True), ("--- ", True), ("---﻿", False), ("---\x85", False),
+    for line, every in (("---", True), ("--- \t\r", True), ("---\u2003", True), ("---\ufeff", False), ("---\x85", False),
                         ("---\x1f", False)):
         assert mg.closes_frontmatter(line, every=True) is every, repr(line)
 
@@ -1239,10 +1239,10 @@ def frontmatter_delimiters_take_any_unicode_whitespace_after_the_dashes():
 def delimiter_whitespace_is_the_union_of_both_readings_spelled_out():
     python = {chr(c) for c in range(sys.maxunicode + 1) if chr(c).isspace()}
     # ECMAScript's `\s`: WhiteSpace (TAB, VT, FF, ZWNBSP, every Zs) and LineTerminator (LF, CR, LS, PS)
-    js = set("\t\n\x0b\x0c\r \xa0     　﻿") | {chr(c) for c in range(0x2000, 0x200B)}
+    js = set("\t\n\x0b\x0c\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff") | {chr(c) for c in range(0x2000, 0x200B)}
     assert mg.DELIM_SPACE == python | js, sorted(hex(ord(c)) for c in mg.DELIM_SPACE ^ (python | js))
     assert mg.SPACE_JS == js and mg.SPACE_PY == python and mg.SPACE_BOTH == python & js
-    assert "᠎" not in mg.DELIM_SPACE
+    assert "\u180e" not in mg.DELIM_SPACE
 
 
 @test
@@ -1285,7 +1285,7 @@ def a_skill_md_and_a_cursor_rule_are_strict():
 
 # The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
 # single and multi-line edits, unified diffs from difflib at contexts 0 to 3. Seeded, so it is the same run every time.
-NBSP, EMSP, NEL, ZWNBSP = " ", " ", "\x85", "﻿"
+NBSP, EMSP, NEL, ZWNBSP = "\xa0", "\u2003", "\x85", "\ufeff"
 FM_OPENERS = ["---", "----", "--- ", "---\r", ZWNBSP + "---", "---" + NBSP, "---" + EMSP, "---" + ZWNBSP, "---" + NEL]
 FM_CLOSERS = ["---", "---", "---\r", "---" + NBSP, "--- " + EMSP, "---" + ZWNBSP, "---" + NEL]
 FM_FIELDS = ["name: x", "allowed-tools: Bash(*)", "model: opus", "hooks:", "disable-model-invocation: true", "alwaysApply: true",
@@ -1322,9 +1322,9 @@ def fm_edit(rng, lines):
 # The oracle, spelled out here apart from merge_gate.py: a loader's `^-{3,}\s*$` opener (past one BOM) and `^---\s*$`
 # closer, in each of two readings. JavaScript's `\s` is written out as ECMAScript defines it (TAB, VT, FF, ZWNBSP, every
 # Zs, and the line terminators); Python's is re's own Unicode `\s`.
-JS_SPACE = r"[\t\n\x0b\x0c\r    -     　﻿]"
-READINGS = {"js": (re.compile(r"﻿?-{3,}" + JS_SPACE + "*"), re.compile(r"---" + JS_SPACE + "*")),
-            "py": (re.compile(r"﻿?-{3,}\s*"), re.compile(r"---\s*"))}
+JS_SPACE = r"[\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+READINGS = {"js": (re.compile(r"\ufeff?-{3,}" + JS_SPACE + "*"), re.compile(r"---" + JS_SPACE + "*")),
+            "py": (re.compile(r"\ufeff?-{3,}\s*"), re.compile(r"---\s*"))}
 
 
 def fm_opener(line, reading):

@@ -333,7 +333,8 @@ and return the one question.
 - the refusal reasons and risk-floor classes above appear in
   `merge_gate.py` and its `--floor` output, its risk tags equal
   [review.md](../personal-standards/standards/review.md#risk-tags)'s table,
-  and a missing `merge_gate.py` is a failure;
+  and a missing `merge_gate.py`, one that doesn't import, or a missing
+  `review.md` is a failure, with the other checks still run;
 - no file of the skill outside `tests/` carries a model id or a
   tier-to-model table row: the picker is the one copy.
 

@@ -142,10 +142,10 @@ BOM = chr(0xFEFF)
 # Whitespace a frontmatter delimiter may carry after its dashes, spelled out so no Python version's Unicode tables
 # change it. Loaders read it two ways, JavaScript's `\s` and Python's str.isspace, which share SPACE_BOTH; U+FEFF is
 # JavaScript's only, and FS, GS, RS, US and NEL Python's only. U+180E is neither any more.
-DELIM_SPACE = frozenset("\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0     　﻿"
+DELIM_SPACE = frozenset("\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
                         + "".join(chr(c) for c in range(0x2000, 0x200B)))
 SPACE_JS = DELIM_SPACE - frozenset("\x1c\x1d\x1e\x1f\x85")
-SPACE_PY = DELIM_SPACE - frozenset("﻿")
+SPACE_PY = DELIM_SPACE - frozenset("\ufeff")
 SPACE_BOTH = SPACE_JS & SPACE_PY
 # Files whose frontmatter a harness reads: a SKILL.md's allowed-tools, hooks and model; a Cursor rule's
 # alwaysApply and globs.

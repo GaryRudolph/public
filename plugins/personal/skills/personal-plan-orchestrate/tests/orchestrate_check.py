@@ -11,7 +11,8 @@
   in file.md equal plan_state.py's.
 - The refusal reasons and risk-floor classes scripts.md lists appear in
   merge_gate.py (and its `--floor` output), and review.md's risk tags equal its
-  RISK_TAGS. A missing merge_gate.py is a failure.
+  RISK_TAGS. A missing merge_gate.py, one that doesn't import, and a missing
+  review.md are each a failure; the other checks still run.
 - No file of the skill outside tests/ carries a model id or a tier-to-model
   table: the model picker in plan-models.md is the one copy.
 
@@ -132,12 +133,19 @@ else:
     if not reasons or not classes:
         errors.append("scripts.md's refusal or risk floor tables could not be read")
     # the gate's risk tags are review.md's "Risk tags" table, row for row
-    import merge_gate  # noqa: E402 - scripts/ is on sys.path above
+    try:
+        import merge_gate  # noqa: E402 - scripts/ is on sys.path above
+    except Exception as e:  # noqa: BLE001 - a syntax error or the import-time LIFTED check: report it, run the rest
+        merge_gate = None
+        errors.append(f"merge_gate.py does not import: {type(e).__name__}: {str(e)[:200]}")
     review = root / f"skills/{org}-standards/standards/review.md"
-    ours_tags = tuple(f"[{t}]" for t in merge_gate.RISK_TAGS)
-    theirs_tags = first_cells(section(review.read_text(), "Risk tags")) if review.exists() else ()
-    if theirs_tags != ours_tags:
-        errors.append(f"review.md's risk tags {theirs_tags} != merge_gate.py's RISK_TAGS {ours_tags}")
+    if not review.exists():
+        errors.append(f"{review.relative_to(root)} is missing: merge_gate.py's RISK_TAGS have no table to match")
+    elif merge_gate is not None:
+        ours_tags = tuple(f"[{t}]" for t in merge_gate.RISK_TAGS)
+        theirs_tags = first_cells(section(review.read_text(), "Risk tags"))
+        if theirs_tags != ours_tags:
+            errors.append(f"review.md's risk tags {theirs_tags} != merge_gate.py's RISK_TAGS {ours_tags}")
 
 # No model ids and no tier-to-model table outside the tests.
 MODEL_ID = re.compile(r"\bclaude-(?:fable|opus|sonnet|haiku)-\d|\b(?:gpt|grok|gemini|muse)-[\w.]*\d")
