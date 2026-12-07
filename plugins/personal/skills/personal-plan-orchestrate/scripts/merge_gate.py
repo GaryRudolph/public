@@ -353,24 +353,26 @@ def frontmatter_touch(patch, text):
 def floor_refusals(files, prose=False, read=None):
     """(refusals, carved_out): one risk_floor entry per class hit, with the paths (a rename's source counts,
     case-insensitively), and the paths the prose carve-out lifted when `prose` is on. `read(path)` is a strict
-    file's text at the PR head, or None when it isn't there."""
+    file's text at the PR head, or None when it isn't there (an absent `read` reads as not there: the file stays)."""
     hit, kept, carved = {}, {}, set()
     for f in files:
         names = [p for p in (f.get("filename"), f.get("previous_filename")) if p]
-        strict = prose and any(prose_path(p) for p in names) and any(strict_frontmatter(p) for p in names)
+        classes = [(p, name) for p in names for name in floor_classes(p)]
+        # the carve-out lifts a (path, class) hit: agent-rules on a prose path, auth on any Markdown
+        lifts = [(p, name) for p, name in classes if prose and (prose_path(p) if name == "agent-rules" else name == "auth" and p.endswith(MARKDOWN))]
+        strict = bool(lifts) and any(strict_frontmatter(p) for p in names)  # whatever class lifts it, a strict file is checked
         why = markdown_patch(f.get("patch")) if prose and any(p.endswith(MARKDOWN) for p in names) else None
         if strict and why is None:  # a rename into or out of a strict name makes or drops a live frontmatter unchecked
             why = ("a strict file renamed: its frontmatter starts or stops applying at a new name"
-                   if len(names) > 1 or f.get("status") == "renamed" else frontmatter_touch(f.get("patch"), read(f["filename"])))
-        for path in names:
-            for name in floor_classes(path):
-                if prose and (prose_path(path) if name == "agent-rules" else name == "auth" and path.endswith(MARKDOWN)):
-                    keep = why if RECORDABLE.fullmatch(path) else UNRECORDABLE
-                    if keep is None:
-                        carved.add(path)
-                        continue
-                    kept[path] = keep
-                hit.setdefault(name, set()).add(path)
+                   if len(names) > 1 or f.get("status") == "renamed" else frontmatter_touch(f.get("patch"), read and read(f["filename"])))
+        for path, name in classes:
+            if (path, name) in lifts:
+                keep = why if RECORDABLE.fullmatch(path) else UNRECORDABLE
+                if keep is None:
+                    carved.add(path)
+                    continue
+                kept[path] = keep
+            hit.setdefault(name, set()).add(path)
     out = []
     for name, action, _ in FLOOR:
         if name not in hit:

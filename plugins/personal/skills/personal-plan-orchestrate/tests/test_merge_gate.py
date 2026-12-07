@@ -895,6 +895,32 @@ def a_skill_md_frontmatter_edit_stays_and_a_body_edit_clears():
 
 
 @test
+def a_strict_file_is_checked_whichever_class_lifts_it():
+    # auth is the only class: `tests/` is no skills folder, so the auth lift alone clears a SKILL.md or rule there
+    for path in ("tests/auth/SKILL.md", "docs/login/SKILL.md", "src/session/rule.mdc"):
+        assert mg.floor_classes(path) == ["auth"], path
+        v, fake = verdict(agents=PROSE_ON, files=[changed(path, SKILL_FRONTMATTER)], heads=heads(path))
+        r = only(v, "risk_floor")
+        assert r["floor"] == "auth" and v["carved_out"] == [] and "frontmatter" in r["not_carved"][0]["why"], (path, v)
+        assert head_reads(fake) == [path], fake.paths
+        v = verdict(agents=PROSE_ON, files=[changed(path, SKILL_BODY)], heads=heads(path))[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+    # a plain Markdown file under an auth-named folder is not strict: it still clears, with no read
+    v, fake = verdict(agents=PROSE_ON, files=[changed("tests/auth/README.md", SKILL_FRONTMATTER)])
+    assert v["clears"] is True and v["carved_out"] == ["tests/auth/README.md"] and head_reads(fake) == [], v
+
+
+@test
+def floor_refusals_without_a_read_keeps_a_strict_file():
+    # the old two-argument form: no `read`, so the head isn't there and all of the file counts as frontmatter
+    path = f"{KIT}/SKILL.md"
+    refusals, carved = mg.floor_refusals([changed(path, SKILL_BODY)], True)
+    assert carved == [] and refusals[0]["not_carved"][0]["path"] == path, refusals
+    refusals, carved = mg.floor_refusals([changed(f"{KIT}/prs.md", BODY)], True)  # a plain file never reads
+    assert refusals == [] and carved == [f"{KIT}/prs.md"], (refusals, carved)
+
+
+@test
 def agents_md_stays_on_the_floor_with_the_opt_in_on():
     for path in ("AGENTS.md", "agents/AGENTS.md", f"{KIT}/AGENTS.md", f"{STD}/standards/CLAUDE.md", "docs/GEMINI.md"):
         assert not mg.prose_path(path), path
