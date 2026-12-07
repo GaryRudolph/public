@@ -585,7 +585,8 @@ One-way and security items first, then merges in order, then discussion.
   Owner's merge at 06:32 UTC.** Was: After PR 1 (it restacks onto
   `main` itself). Recommend: merge once restacked and green. Choices: (a)
   merge after PR 1, (b) changes first.
-- **C4, discussion: m1's decisions to confirm** (Decision log). Recommend
+- **C4, discussion: m1's decisions to confirm: answered (a), confirm
+  all, the Owner, 06:58 UTC.** Was: (Decision log). Recommend
   confirming all; the risk-floor additions (secrets, release and version
   files) are the one worth a look.
 - **C5, discussion: m3's decisions to confirm** (Decision log). Recommend
