@@ -564,7 +564,8 @@ and what the root did:
 
 One-way and security items first, then merges in order, then discussion.
 
-- **C1, security boundary: the root's allowlist (conflict 23).** Adding
+- **C1, security boundary: the root's allowlist (conflict 23): answered
+  (a), the Owner, 06:45 UTC.** Becomes m4.s1. Was: Adding
   `merge_pull_request`, `create_session`, `archive_session` and scheduled
   wakes to `agents/allowlists/` so an unattended root doesn't stall on a
   prompt. Recommend: allowlist `create_session`, `archive_session` and wakes
@@ -615,6 +616,11 @@ One-way and security items first, then merges in order, then discussion.
   (the restack reopens the review round anyway when the diff changes).
   Not tested: a live orchestrated run, real `create_session` and
   `archive_session`, `merge_gate.py` against live GitHub.
+- **C10, the session-title rule: answered, a hook.** The root recommended
+  the root setting its children's titles; the Owner prefers a hook,
+  because standalone sessions (an Execute session, a planning session, the
+  root itself, any ad hoc session) have no root to retitle them. The root
+  agrees: a root-side fix covers children only. Becomes m4.s2.
 - **C6, budget: answered (a), accept.** The Owner, in chat: "continue even
   with the budget overage". The check-in still reports spend.
 
@@ -698,6 +704,21 @@ PR 2 to merge.
 
 Each milestone is one PR. m1 runs here; m2 and m3 run under the new model once
 m2 lands, which is also its first test.
+
+### m4 - Follow-ups from the run
+
+State: todo; grouped into PRs after the walk, by risk.
+
+#### s1 - [exec] Allowlist the root's calls (C1)
+`agents/allowlists/`: `create_session`, `archive_session`, scheduled
+wakes, and exactly the Bash command `merge_gate.py --merge`; raw merge
+tools keep prompting. Tests per the allowlist suite. `[security]`.
+
+#### s2 - [exec] A hook that keeps a session's title on its status
+Deviation 19, C10. Where a session can be renamed, a Stop hook compares
+the emoji of the turn's last status line with the title's, and when they
+differ, or the title was never set, it blocks the stop once with the
+retitle to make. Covers every session, root or not.
 
 ## Open questions
 
