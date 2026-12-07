@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) and PR 3 (#195, m3) merge-ready, waiting for the Owner; PR 2 (#197, m2) in its draft round. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: check-in since 2026-12-07 06:50 UTC. All three PRs merge-ready and waiting for the Owner: #194 (m1), #197 (m2, on #194), #195 (m3, on #194). The Owner is needed: the check-in walk is open in the root session. Parked: m3.s2, m2 follow-ups pending C7 and C9. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -377,7 +377,7 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent). Spent at 06:02 UTC: about $65 (m1 child $5.87, m3 child $2.36, m2 child $51.38 and still in its draft round, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
+Budget: about $60 for m1 through m3 (API-equivalent). Spent at the check-in: about $70 or more (m1 child $5.87, m3 child $2.36, m2 child $51.38 at 06:02 UTC plus its draft round, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
@@ -391,7 +391,7 @@ Merge order, bottom of each stack first.
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
-| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending the child's report | draft round | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | ready at `56f5c9e`, waits for the Owner; its restack onto `main` will conflict with #196 in `agents/Makefile` and `specs/README.md` (the child resolves it) | session_01BNKwNZYTan9nBgAdt1Qc4m |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
@@ -520,6 +520,9 @@ and what the root did:
     context by 06:02 UTC). A driver that only ships,
     started after the build, or a builder that ends when its units return,
     would avoid that. Input for m2.s1's driver design.
+16. **Main review at the check-in.** Spec: `personal-codebase-review`
+    incremental on `main` once per check-in. Nothing from this run is on
+    `main` yet, so there was nothing to review; it runs after the merges.
 15. **The root's own file edits.** Two of the root's scripted edits to this
     file missed their anchors silently and dropped sections (the Check-in
     queue and deviations 10-14 were missing from 04:20 to 05:15 UTC). A
@@ -534,13 +537,15 @@ One-way and security items first, then merges in order, then discussion.
   `merge_pull_request`, `create_session`, `archive_session` and scheduled
   wakes to `agents/allowlists/` so an unattended root doesn't stall on a
   prompt. Recommend: allowlist `create_session`, `archive_session` and wakes
-  now; keep merges prompting until a hook runs m2's merge-gate script on
-  every merge call, since an allowlisted merge tool bypasses any script the
-  root is only told to run. Choices: (a) that, (b) all four now, (c) none.
+  now, plus exactly the Bash command `merge_gate.py --merge` (m2's gate
+  does the merge itself, so allowing that command allows only merges the
+  gate clears); the raw merge tools stay prompting. Choices: (a) that,
+  (b) all four including raw merges, (c) none yet.
 - **C2, merge: PR 1, #194 (m1, `[study]`).** Recommend merging it and PR 2
-  back to back, not alone: on its own it points core.md at a planning skill
-  and a walk skill that don't exist until m2. Choices: (a) merge with PR 2,
-  (b) merge now, (c) changes first.
+  back to back, not alone: on its own core.md would send every session to a
+  planning skill and a walk skill that don't exist until m2. Order: #194,
+  then #197 once its child restacks it onto `main` and CI is green.
+  Choices: (a) merge with PR 2, (b) merge now, (c) changes first.
 - **C3, merge: PR 3, #195 (m3, `[check]`).** After PR 1 (it restacks onto
   `main` itself). Recommend: merge once restacked and green. Choices: (a)
   merge after PR 1, (b) changes first.
@@ -550,6 +555,29 @@ One-way and security items first, then merges in order, then discussion.
 - **C5, discussion: m3's decisions to confirm** (Decision log). Recommend
   confirming all; standalone `oss/` packages (own lockfile) is the one with
   a real trade-off: simpler carve-out, two dependency trees to update.
+- **C7, security boundary: the worker guard covers only Bash.** From
+  #197's `/security-review`: a worker's MCP calls (`merge_pull_request`,
+  `push_files`) and nested subagents bypass it, and quoting or option
+  tricks (`git 'push'`, `git --git-dir . push`, `npm --registry=x
+  publish`) slip its regexes. The guard predates #197. Recommend: (a) a new
+  step and PR after #197, a `disallowedTools` list on `plan-worker` first,
+  then the regex fixes; (b) fold it into #197; (c) defer.
+- **C8, discussion: m2's decisions to confirm** (in #197). The one that
+  matters: root merges are opt-in per repo through a `Merge deploys:
+  nothing|dev|prod` line in AGENTS.md (absent means the gate never
+  clears), and `merge_gate.py --merge` does the merge itself. Others:
+  stack only on a merge-ready base, main review as its own `[deep]` unit,
+  no milestone handoff file in a run, codebase-review walks in its own
+  session, `personal-plan` cuts the run branch by git plumbing, plan-cost
+  driver figures are estimates. m2 also edited standards beyond the name
+  fill-ins and deleted plan-markers.md, because the retired skills made
+  them wrong. Recommend confirming all.
+- **C9, discussion: m2's follow-ups.** Recommend steps, after #197 merges:
+  `personal-repo-baseline` and m3's scaffold write the `Merge deploys:`
+  line; a re-run of `/code-review` over the stack once it's on `main`
+  (the restack reopens the review round anyway when the diff changes).
+  Not tested: a live orchestrated run, real `create_session` and
+  `archive_session`, `merge_gate.py` against live GitHub.
 - **C6, budget: answered (a), accept.** The Owner, in chat: "continue even
   with the budget overage". The check-in still reports spend.
 
@@ -576,7 +604,13 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 
 ### m2 - Orchestrator and walk
 
-State: s1-s6 committed, PR 2 (#197) in its draft round, stacked on PR 1.
+State: done, PR 2 (#197) merge-ready at `56f5c9e`, 103 files. s1 orchestrate
+redesigned around the milestone file (Fable xhigh subagent); s2 `merge_gate.py`
+with 49 tests, `plan_state.py` as the file's parser, gate-era scripts
+deleted; s3 `personal-walk`; s4 `personal-plan` (Opus subagent); s5
+model-tiers, merge-train, plan-markers.md and ship-pr's baton retired; s6
+skills aligned. `/code-review` high 7 fixed; `/security-review` 2 fixed, 1
+to the walk (C7).
 
 #### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
 The worth-orchestrating call, per-wave choice (self, subagent, child session),
