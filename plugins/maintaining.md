@@ -20,9 +20,9 @@ the only per-vendor files, with these exceptions, all Claude Code's or one
 harness's:
 
 - `hooks/claude-hooks.json`, which the Claude manifest's `hooks` field loads
-  beside `hooks/hooks.json`: a `PreToolUse` gate on `Workflow` and two
-  guards on `Bash`, one keeping the orchestrate reviewers read-only and one
-  keeping its workers from outward commands, plus `personal-review-guide`'s
+  beside `hooks/hooks.json`: a `PreToolUse` guard on `Bash` keeping
+  orchestrate's workers from outward commands (its own fail-open entry),
+  plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
   when its tier is `[study]` or `[check]` (on `Bash` and MCP
   `create_pull_request`), and a `PostToolUse` hook from `personal-ship-pr`
@@ -32,9 +32,9 @@ harness's:
   `personal-ship-pr`'s archive check in front of the agent before a cloud
   `archive_session` and holds a session's own archive while its tree has
   unsaved work.
-- `claude-agents/` and `claude-workflows/` inside `personal-plan-orchestrate`:
-  its five plan worker and reviewer agents and the `plan-segment` workflow,
-  named in the Claude manifest's `agents` and `workflows` fields.
+- `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
+  agent, named in the Claude manifest's `agents` field. The manifest has no
+  `workflows` field.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
 
@@ -49,7 +49,7 @@ plugins/
     .claude-plugin/plugin.json  .codex-plugin/plugin.json
     .cursor-plugin/plugin.json  gemini-extension.json
     hooks/hooks.json                <- SessionStart for Claude, Codex, Gemini
-    hooks/claude-hooks.json         <- Claude only: Workflow gate, reviewer and worker Bash guards, PR hooks, card and archive guards
+    hooks/claude-hooks.json         <- Claude only: worker Bash guard, PR hooks, card and archive guards
     hooks/cursor-hooks.json         <- empty; keeps the desktop off hooks.json
     cursor/rules/personal-core.mdc  <- GENERATED from core.md; the desktop's always-on core
     scripts/session-start.sh        <- prints core.md in parts
@@ -70,16 +70,15 @@ plugins/
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
       personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
-      personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template, restack.py + tests
+      personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template (restack.py moved to personal-plan-orchestrate)
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-walk/                <- decisions one item per turn: a check-in queue, a review's outcomes; answers recorded before the next item; walk_state.py + tests
       personal-plan-tag-tiers/ personal-plan-model-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
-        adapters/                   <- claude-code.md (+ -ref.md), grok-build-desktop.md
-        claude-agents/              <- 5 worker and reviewer agents (Claude only)
-        claude-workflows/           <- plan-segment.js (Claude only)
-        scripts/  tests/            <- plan_state (and its waves grouping), check_wave, wave_end, gate hook, tally, cost_table; offline tests
+        adapters/                   <- claude-code.md, grok-build-desktop.md
+        claude-agents/              <- plan-worker (Claude only)
+        scripts/  tests/            <- plan_state (the milestone file's parser), merge_gate, restack, token_tally, worker_guard; offline tests; scripts.md is their README
       personal-makefile/
       personal-media-preview/       <- phone-sized previews of renders, video, stills, 3D; preview.py + tests
   workstation/             <- needs this Mac's files
@@ -146,7 +145,7 @@ and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
   `SKILL.md` links one level deep with a "read when …" line, headings kept
   so citations still land. A file in `OVER_BUDGET` may shrink but not grow.
 - **A rule that must hold every time is a hook.** Prose can be skipped or
-  compacted away; the PR, card, archive and Workflow guards can't.
+  compacted away; the PR, card, archive and worker guards can't.
 - **Cite the smallest thing that holds the rule.** Name the file and the
   section, and keep cited files under about 25 KB; split a standard by
   reader rather than citing one section of a large file. A reference file
