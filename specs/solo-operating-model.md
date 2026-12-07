@@ -523,6 +523,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D53, reversible (Owner, 09:54 UTC): live checks for PR 5's hooks without a workstation test (C23, option a).** PR 8 (m4.s14) finds why the title hook never fires, in any session, and fixes it; the merge allow is checked on the first root that runs in default mode, where a prompt would show (the root's 09:44 gate merge ran in auto mode, which can't tell the hook from the auto-mode check). Both hooks fail open. Undo: none needed.
 - **D54, reversible (Owner, 09:56 UTC): confirm PR 5's six decisions (C24).** D38 stands. Undo: per item in #200.
 - **D55, reversible (Owner, 09:58 UTC): confirm PR 6's ten decisions (C19).** D35 stands, including Execute plans keeping their spec in their one PR. Undo: per item in #198.
+- **D56, reversible (Owner, 10:00 UTC): leave runbook pastes readable at view until a page is first shared (C20, option a).** Runbook pages are private Artifacts unless the Owner shares one; the trigger to make `pastes` owner-readable is the first shared runbook page (solo.md "Security in reviews and plans"). Undo: make the read rule owner-only.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -633,12 +634,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C20 A shared runbook page lets viewers read the Owner's pasted output
-Kind: finding
-Rec: (a) the `pastes` read rule becomes owner-only (or admin), a step in PR 7 (b) leave it: runbook pages aren't shared today
-Outcome: pending
-Note: From PR 6's driver. #198 made writes owner-only; reads are still at view.
 
 ### C12 An Execute session: pause per step or run through (r3.f1, high)
 Kind: decision
