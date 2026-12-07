@@ -31,7 +31,17 @@ harness's:
   `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts
   `personal-plan-orchestrate`'s archive check in front of the agent before a cloud
   `archive_session` and holds a session's own archive while its tree has
-  unsaved work.
+  unsaved work, and a `Stop` hook, `scripts/title_guard.py`, that keeps a
+  session's title on its status: where the session can be renamed, it
+  blocks a stop once when the turn's last status line and the title lead
+  with different emoji, or the title was never set, and names the
+  `set_session_title` call to make. It reads the transcript, since the
+  current title isn't in the hook's input (the last `set_session_title`
+  call, or a `custom-title` row). It does nothing in plan mode, when the
+  turn has no status line, or where the session can't be renamed: no
+  `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
+  `PERSONAL_TITLE_GUARD=0` turns it off; the script's docstring has the
+  rest.
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
   `workflows` field.
@@ -49,7 +59,7 @@ plugins/
     .claude-plugin/plugin.json  .codex-plugin/plugin.json
     .cursor-plugin/plugin.json  gemini-extension.json
     hooks/hooks.json                <- SessionStart for Claude, Codex, Gemini
-    hooks/claude-hooks.json         <- Claude only: worker Bash guard, PR hooks, card and archive guards
+    hooks/claude-hooks.json         <- Claude only: worker Bash guard, PR hooks, card and archive guards, Stop title guard
     hooks/cursor-hooks.json         <- empty; keeps the desktop off hooks.json
     cursor/rules/personal-core.mdc  <- GENERATED from core.md; the desktop's always-on core
     scripts/session-start.sh        <- prints core.md in parts
@@ -57,8 +67,9 @@ plugins/
     scripts/origin.py               <- parses origin (host class, owner, repo, masked URL); the facts scripts load it
     scripts/card_guard.py           <- Claude only: a session card or create_session needs a tier and a Model/Preflight header
     scripts/archive_guard.py        <- Claude only: archive_session first gets the archive check; a session's own needs a clean, pushed tree
+    scripts/title_guard.py          <- Claude only: a Stop hook; blocks a turn once when its last status line's emoji and the session title's differ
     scripts/pr_create.py            <- finds `gh pr create` and `gh api …/pulls` runs in a Bash command, outside quotes; the two PR hooks load it
-    tests/                          <- session-doctor, origin, card and archive guard tests
+    tests/                          <- session-doctor, origin, card, archive and title guard tests
     skills/
       personal-standards/
         SKILL.md                    <- index; loads standards on demand
@@ -145,7 +156,7 @@ and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
   `SKILL.md` links one level deep with a "read when …" line, headings kept
   so citations still land. A file in `OVER_BUDGET` may shrink but not grow.
 - **A rule that must hold every time is a hook.** Prose can be skipped or
-  compacted away; the PR, card, archive and worker guards can't.
+  compacted away; the PR, card, archive, title and worker guards can't.
 - **Cite the smallest thing that holds the rule.** Name the file and the
   section, and keep cited files under about 25 KB; split a standard by
   reader rather than citing one section of a large file. A reference file
