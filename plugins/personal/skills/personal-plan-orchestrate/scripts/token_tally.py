@@ -10,8 +10,12 @@ JSON object: the session id, the total in dollars, the tokens and dollars per
 model, and one row per subagent with the model it ran on, so a dispatcher can
 see a unit that ran on another model than the one it asked for. Rates come
 from the Model price table in plan-models.md at run time, so the table stays
-the single source. A model with no rate is listed under `unpriced` and left
-out of the total. It prints nothing else and writes nothing.
+the single source. A row that names a long-context rate ("prompts of 100k
+tokens or less; $a / $b / $c above", as Haiku 5.5's does) is priced per call:
+a call whose prompt (input plus cache reads and writes) is over the limit
+takes the long rate, every other call the standard one. A model with no rate
+is listed under `unpriced` and left out of the total. It prints nothing else
+and writes nothing.
 
 Counting follows plan-tokens.md "Token accounting - source precedence": one
 call per message.id, from its line with stop_reason, which carries the final
@@ -26,13 +30,22 @@ import json
 import re
 import sys
 from collections import defaultdict
+from typing import NamedTuple
 from pathlib import Path
 
 _SKILL = Path(__file__).resolve().parents[1]
 ORG = _SKILL.name.removesuffix("-plan-orchestrate")
 DEFAULT_TABLE = _SKILL.parent / f"{ORG}-standards/standards/plan-models.md"
 ROW_RE = re.compile(r"^\|\s*`([^`]+)`(?:\s*/\s*`[^`]+`)?(?:\s*\(([^)]*)\))?\s*\|[^|]*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|")
+# A row's "Used by" cell may carry its long-context rate: "prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above".
+LONG_RE = re.compile(r"prompts? of (\d+)k tokens or less;\s*\$([\d.]+)\s*/\s*\$([\d.]+)\s*/\s*\$([\d.]+)\s*above")
 OUTPUT_EST = 1_000  # tokens per call without a stop_reason line (plan-tokens.md)
+
+
+class Rate(NamedTuple):
+    standard: tuple  # input, cached input, output USD per million tokens
+    over: int = 0  # a call whose prompt is over this many tokens takes `long`; 0 means the model has no long-context rate
+    long: tuple = ()
 
 
 def load_rates(table_path):
@@ -49,7 +62,11 @@ def load_rates(table_path):
         elif in_table:
             m = ROW_RE.match(line)
             if m and (m.group(2) in (None, "standard")):
-                rates[m.group(1)] = tuple(float(m.group(i)) for i in (3, 4, 5))
+                rate = Rate(tuple(float(m.group(i)) for i in (3, 4, 5)))
+                lc = LONG_RE.search(line)
+                if lc:
+                    rate = Rate(rate.standard, int(lc.group(1)) * 1000, tuple(float(lc.group(i)) for i in (2, 3, 4)))
+                rates[m.group(1)] = rate
     if not rates:
         sys.exit(f"no Model price table rows found in {table_path}")
     return rates
@@ -91,28 +108,34 @@ def calls_of(records):
             yield model, {**usage, "output_tokens": OUTPUT_EST}, True
 
 
-def blank():
-    return {"input": 0, "cache_read": 0, "write_5m": 0, "write_1h": 0, "output": 0}
-
-
-def add(acc, usage):
+def counts(usage):
     split = usage.get("cache_creation") or {}
     w5 = split.get("ephemeral_5m_input_tokens")
     if w5 is None:
         w5 = usage.get("cache_creation_input_tokens", 0)
-    acc["input"] += usage.get("input_tokens", 0)
-    acc["cache_read"] += usage.get("cache_read_input_tokens", 0)
-    acc["write_5m"] += w5
-    acc["write_1h"] += split.get("ephemeral_1h_input_tokens", 0)
-    acc["output"] += usage.get("output_tokens", 0)
+    return {"input": usage.get("input_tokens", 0), "cache_read": usage.get("cache_read_input_tokens", 0), "write_5m": w5,
+            "write_1h": split.get("ephemeral_1h_input_tokens", 0), "output": usage.get("output_tokens", 0)}
 
 
-def cost(acc, rate):
+def blank():
+    return {"input": 0, "cache_read": 0, "write_5m": 0, "write_1h": 0, "output": 0, "usd": 0.0}
+
+
+def cost(c, rate):
+    """USD for one call's counts. The long-context rate applies to the whole call when its prompt is over the limit."""
     if rate is None:
         return None
-    in_rate, cached_rate, out_rate = rate
-    return (acc["input"] * in_rate + acc["cache_read"] * cached_rate + acc["write_5m"] * in_rate * 1.25
-            + acc["write_1h"] * in_rate * 2.0 + acc["output"] * out_rate) / 1_000_000
+    prompt = c["input"] + c["cache_read"] + c["write_5m"] + c["write_1h"]
+    in_rate, cached_rate, out_rate = rate.long if rate.over and prompt > rate.over else rate.standard
+    return (c["input"] * in_rate + c["cache_read"] * cached_rate + c["write_5m"] * in_rate * 1.25
+            + c["write_1h"] * in_rate * 2.0 + c["output"] * out_rate) / 1_000_000
+
+
+def add(acc, usage, rate):
+    c = counts(usage)
+    for k, v in c.items():
+        acc[k] += v
+    acc["usd"] += cost(c, rate) or 0.0
 
 
 def label_of(path):
@@ -139,21 +162,21 @@ def tally(session_dir, rates):
     estimated = False
     for who, model, usage, est in session_calls(session_dir):
         estimated = estimated or est
-        add(models[model], usage)
+        rate = rate_for(model, rates)
+        add(models[model], usage, rate)
         if who is not None:
-            add(agents[(who, model)], usage)
+            add(agents[(who, model)], usage, rate)
     out_models, total, unpriced = {}, 0.0, []
     for model, acc in sorted(models.items()):
-        usd = cost(acc, rate_for(model, rates))
-        if usd is None:
+        priced = rate_for(model, rates) is not None
+        if not priced:
             unpriced.append(model)
-        total += usd or 0.0
+        total += acc["usd"]
         out_models[model] = {"input": acc["input"], "cache_read": acc["cache_read"], "cache_write": acc["write_5m"] + acc["write_1h"],
-                             "output": acc["output"], "usd": None if usd is None else round(usd, 4)}
+                             "output": acc["output"], "usd": round(acc["usd"], 4) if priced else None}
     rows = []
     for ((_, label), model), acc in sorted(agents.items()):
-        usd = cost(acc, rate_for(model, rates))
-        rows.append({"label": label, "model": model, "usd": None if usd is None else round(usd, 4)})
+        rows.append({"label": label, "model": model, "usd": round(acc["usd"], 4) if rate_for(model, rates) else None})
     return {"session": session_dir.name, "usd": round(total, 4), "output_estimated": estimated, "unpriced": unpriced,
             "models": out_models, "agents": rows}
 

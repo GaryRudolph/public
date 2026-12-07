@@ -5,7 +5,11 @@
   present (plan-worker alone), has no `workflows` field, and its hooks register
   worker_guard.py on PreToolUse Bash as its own fail-open entry (one hook, no
   exit-2 fallback) with no entry that names a script that is gone.
-- plan-worker keeps `model: inherit`, and no other agent file is left over.
+- plan-worker keeps `model: inherit`, lists in `disallowedTools` the GitHub
+  merge, push and auto-merge tools and the GitHub write tools that push, open
+  or edit a PR, comment, trigger a workflow or create a repository, Agent and Task (a worker's own subagents
+  would run outside the guard), and the session, card and scheduled-task
+  tools, and no other agent file is left over.
 - Every link in SKILL.md resolves to a file.
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
   in file.md equal plan_state.py's.
@@ -38,8 +42,17 @@ import plan_state  # noqa: E402
 
 
 def front(path):
-    block = path.read_text().split("---")[1]
-    return dict(l.split(": ", 1) for l in block.strip().splitlines())
+    """The frontmatter as a dict: `key: value` lines, and a `key:` followed by `- item` lines as a list."""
+    fields, key = {}, None
+    for line in path.read_text().split("---")[1].strip().splitlines():
+        if line.lstrip().startswith("- ") and key is not None:
+            if not isinstance(fields[key], list):
+                fields[key] = []
+            fields[key].append(line.lstrip()[2:].strip())
+        elif ": " in line or line.endswith(":"):
+            key, _, value = line.partition(":")
+            fields[key] = value.strip()
+    return fields
 
 
 # The agents: plan-worker alone, on the caller's model.
@@ -48,6 +61,49 @@ if set(agents) != {"plan-worker"}:
     errors.append(f"agent files {sorted(agents)} != ['plan-worker']")
 elif agents["plan-worker"].get("model") != "inherit":
     errors.append(f"plan-worker model {agents['plan-worker'].get('model')} != inherit")
+# disallowedTools is a comma-separated string or a YAML list; tool_names() reads both.
+REQUIRED_DISALLOWED = [
+    "mcp__github__merge_pull_request", "mcp__github__push_files", "mcp__github__enable_pr_auto_merge",
+    # the GitHub write tools that push, open or edit a PR, or change what the merge gate reads
+    "mcp__github__create_or_update_file", "mcp__github__delete_file", "mcp__github__create_branch",
+    "mcp__github__update_pull_request_branch", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
+    "mcp__github__pull_request_review_write", "mcp__github__add_issue_comment",
+    "mcp__github__add_reply_to_pull_request_comment", "mcp__github__resolve_review_thread",
+    "mcp__github__actions_run_trigger", "mcp__github__create_repository", "mcp__github__fork_repository",
+    "Agent", "Task",
+    "mcp__claude-code-remote__create_session", "mcp__claude-code-remote__archive_session",
+    "mcp__claude-code-remote__unarchive_session", "mcp__claude-code-remote__interrupt_session",
+    "mcp__claude-code-remote__send_message", "mcp__claude-code-remote__switch_environment",
+    "mcp__claude-code-remote__request_computer_folder",
+    "mcp__ccd_session__spawn_task",
+    "mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger",
+    "mcp__claude-code-remote__update_trigger", "mcp__claude-code-remote__delete_trigger",
+    "mcp__claude-code-remote__fire_trigger", "CronCreate", "CronDelete", "ScheduleWakeup",
+]
+
+
+def tool_names(value):
+    """The names in a disallowedTools value: a comma-separated string, or a list (a YAML list or a flow list), or None
+    when it is neither."""
+    if isinstance(value, str):
+        value = value.strip()
+        if value.startswith("[") and value.endswith("]"):
+            value = value[1:-1]
+        value = value.split(",")
+    if not isinstance(value, (list, tuple)):
+        return None
+    return {str(t).strip().strip("'\"") for t in value if str(t).strip()}
+
+
+if "plan-worker" in agents:
+    listed = tool_names(agents["plan-worker"].get("disallowedTools", ""))
+    if listed is None:
+        errors.append(f"plan-worker disallowedTools is a {type(agents['plan-worker'].get('disallowedTools')).__name__}, "
+                      "not a comma-separated string or a list")
+    else:
+        missing = [t for t in REQUIRED_DISALLOWED if t not in listed]
+        if missing:
+            errors.append(f"plan-worker disallowedTools lacks {missing}")
 if (kit / "claude-workflows").exists():
     errors.append("claude-workflows/ is gone from the design and must not come back")
 

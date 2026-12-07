@@ -38,10 +38,14 @@ default:
         hint: npm install -g @anthropic-ai/claude-code, or claude update
   - group: Optional
     items:
-      # test-secrets prints SKIP and passes without sops and age.
+      # test-secrets prints SKIP: and passes without sops and age.
       - tool: sops
         severity: warn
         hint: brew install sops
       - tool: age
         severity: warn
         hint: brew install age
+      # The owner-runbook page's tests (personal-owner-runbook/tests/test-owner-runbook.sh).
+      - tool: node
+        severity: warn
+        hint: brew install node

@@ -126,7 +126,17 @@ first call for each session, with the archive check as its reason; run
 The root's privileged calls are `create_session`, `archive_session`,
 `send_later` and the merge inside `merge_gate.py --merge`. Each may raise a
 permission prompt unless the session's mode or the Owner's allowlist covers
-it. Whether to allowlist them is the Owner's call, never the root's.
+it. Whether to allowlist them is the Owner's call, never the root's. The Owner
+made it (D13): `agents/allowlists/personal.json` allows `create_session`,
+`archive_session`, `send_later` and the wake's `delete_trigger` and
+`list_triggers`. The raw merge routes (the GitHub MCP `merge_pull_request` and
+`enable_pr_auto_merge`, `gh pr merge`, the merge API, the `auto_merge`
+endpoint) are not allowed and still prompt. The merge command itself
+(`python3 -I "$K/merge_gate.py" --repo <o/r> --pr <n> --merge`, with `$K`
+already expanded) passes through the plugin's `merge_allow.py` hook, an exact
+parse and not an allowlist entry: any other form of it prompts as before. A
+runner or an org without that allowlist or hook still prompts for each call, so
+the rows below still apply.
 
 - **Before the first call of each kind**, write the file and push, with the
   Status line saying what the root is about to do. A root stalled on a

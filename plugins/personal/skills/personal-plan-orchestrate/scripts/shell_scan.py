@@ -7,9 +7,13 @@ unambiguous (two ways to read one flag would make the match time exponential, an
 through), and the guard sets an alarm besides (see deadline()).
 
 - START: a command word's position: the start, after a separator, a subshell or a substitution, past the shell's
-  keywords and `{`, wrappers (sudo, env, command, exec, nohup, time, eval, timeout, nice, xargs) with their flags, and
-  VAR=value assignments.
-- bare(): the command with heredoc bodies and quoted strings set aside.
+  keywords and `{`, wrappers (sudo, env, command, exec, nohup, time, eval, timeout, nice, xargs, setsid, stdbuf, ionice,
+  unbuffer, doas) with their flags, and VAR=value assignments.
+- unquote_words(): the command with each word the shell would read as one plain word (`'git'`, `"push"`, `pu''sh`,
+  `\\git`, a backslash-newline) written as that word, so a quoted word in command or subcommand position is seen. A
+  string with a space, `$`, a backtick, a `;` or the like in it stays quoted, so an argument that only mentions a
+  command (`echo "git push"`) is never unquoted.
+- bare(): the command with heredoc bodies and quoted strings set aside, after unquote_words().
 - inner_strings(): the strings a shell would run that bare() sets aside: the quoted argument of `sh|bash|zsh -c`, the
   arguments of an `eval`, each $(...) and backtick body, and a find's -exec actions.
 - STDIN_SHELL: a shell that reads its commands from stdin, which nothing here can see.
@@ -23,7 +27,7 @@ from contextlib import contextmanager
 # Words that sit before the command word: wrappers that run what follows, and the shell's keywords and `{` that begin a
 # command (`if make release; then ...`, `for d in a; do git push; done`, `{ git push; }`, `! git push`).
 PREFIX_WORDS = {"sudo", "env", "command", "exec", "nohup", "time", "eval", "then", "do", "else", "elif", "if", "while",
-                "until", "!", "{"}
+                "until", "!", "{", "setsid", "unbuffer", "doas"}
 # The wrappers with flags of their own: the short flags that take the next word as a value (only when the flag stands
 # alone: `-n 5`, `-I X`; `-I{}` is one word), the long ones, and an operand pattern (timeout's duration). A boolean flag
 # takes none, so `xargs -r echo git push` prints text.
@@ -33,11 +37,19 @@ WRAPPER_FLAGS = {
     "xargs": ("aEIJLnPsdRS", {"arg-file", "delimiter", "max-args", "max-chars", "max-procs", "process-slot-var"}, None),
     "sudo": ("ugCUhpRrT", {"user", "group", "chdir", "host", "prompt", "role", "type", "chroot", "other-user", "close-from"}, None),
     "env": ("uC", {"unset", "chdir"}, None),
+    "exec": ("a", set(), None),
+    "time": ("fo", {"format", "output"}, None),
+    "stdbuf": ("ioe", {"input", "output", "error"}, None),
+    "ionice": ("cn", {"class", "classdata"}, None),
+    # doas takes -u user and -C config. unbuffer's -p is a boolean flag (a pipeline), and setsid's flags (-c -f -w) are
+    # too, so neither takes a value and the command follows them.
+    "doas": ("Cu", set(), None),
 }
 # `command -v rm` looks a name up and runs nothing: these flags end the prefix.
 LOOKUP_FLAGS = {"command": "vV"}
 # Commands that may be named by path (/usr/bin/timeout); the keywords may not.
-COMMAND_WORDS = {"sudo", "env", "command", "exec", "nohup", "time", "timeout", "nice", "xargs", "eval"}
+COMMAND_WORDS = {"sudo", "env", "command", "exec", "nohup", "time", "timeout", "nice", "xargs", "eval", "setsid", "unbuffer",
+                 "doas", "stdbuf", "ionice"}
 SHELL_NAMES = r"(?:\S*/)?(?:sh|bash|zsh|dash|ksh)"
 # A shell's own flags: a cluster ending in o or O takes an option name (-o pipefail, -euo pipefail), other clusters, and
 # long flags (and `--`). The three are disjoint, so a flag has one reading.
@@ -89,9 +101,108 @@ FIND_ACTION = re.compile(r"\s-(?:exec|execdir|ok|okdir)\s+([^\n]*?)(?:\s*\\;|\s+
 Prefix = namedtuple("Prefix", "index env env_split")
 
 
+# What ends an unquoted word: whitespace, the separators and redirections, and the backtick (`$(` ends one at the `$`).
+WORD_END = frozenset(" \t\r\n;&|()<>`")
+# A word safe to write without its quotes: nothing a shell treats specially (no space, `$`, glob, `;` or quote).
+PLAIN_WORD = re.compile(r"[\w./:@%+,=-]+")
+
+
+def _closing_quote(text, at):
+    """The index of the quote that closes the string opened at text[at], or -1. A backslash escapes the next character
+    in a double-quoted or $'...' string, never in a single-quoted one."""
+    quote, i, n = text[at], at + 1, len(text)
+    escapes = quote == '"' or text[at - 1:at] == "$"
+    while i < n:
+        if escapes and text[i] == "\\":
+            i += 2
+        elif text[i] == quote:
+            return i
+        else:
+            i += 1
+    return -1
+
+
+def _word_at(text, start):
+    """(end, plain, quoted, plain_only, bare_escape): the unquoted word that starts at text[start], read the way the shell
+    does. plain is the word without its quotes, backslashes and joined line breaks; quoted whether it had any; plain_only
+    whether nothing in it needs a shell to expand it (no $, backtick or escape inside a string); bare_escape whether a
+    backslash outside a string escapes something other than a letter, digit, `_`, `.`, `/`, `-` or a space. end is
+    None when a quote never closes."""
+    pieces, quoted, plain_only, bare_escape, j, n = [], False, True, False, start, len(text)
+    while j < n and text[j] not in WORD_END:
+        c = text[j]
+        if c in "'\"" or (c == "$" and text[j + 1:j + 2] in ("'", '"')):
+            at = j + 1 if c == "$" else j
+            end = _closing_quote(text, at)
+            if end < 0:
+                return None, "", True, False, False
+            body = text[at + 1:end]
+            plain_only = plain_only and "\\" not in body and not (text[at] == '"' and ("$" in body or "`" in body))
+            pieces.append(body)
+            quoted, j = True, end + 1
+        elif c == "\\" and j + 1 < n:
+            nxt = text[j + 1]
+            if nxt != "\n":  # a backslash-newline is joined away
+                pieces.append(nxt)
+                bare_escape = bare_escape or not re.fullmatch(r"[\w./ -]", nxt)
+            quoted, j = True, j + 2
+        else:
+            pieces.append(c)
+            j += 1
+    return j, "".join(pieces), quoted, plain_only, bare_escape
+
+
+def unquote_words(text):
+    """text with each word the shell would read as one plain word written as that word: `'git'`, `"push"`, `pu''sh`,
+    `\\git`, `$'push'`, and a backslash-newline joined away. A word with a space, `$`, a backtick or the like in it stays as
+    written (a string that mentions a command is an argument, not a command), except that a word made only of backslash
+    escapes and plain characters, a space among them (`git\\ push`), becomes one quoted string, the shape `bash -c` takes.
+    A comment is left alone, and so is everything from a quote that never closes."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in WORD_END:
+            out.append(c)
+            i += 1
+        elif c == "#":  # a comment runs to the end of its line
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(text[i:j])
+            i = j
+        else:
+            end, word, quoted, plain_only, bare_escape = _word_at(text, i)
+            if end is None:
+                out.append(text[i:])
+                break
+            raw = text[i:end]
+            if not quoted:
+                out.append(raw)
+            elif plain_only and PLAIN_WORD.fullmatch(word):
+                out.append(word)
+            elif not word and not re.search(r"['\"]", raw):  # only line breaks joined away
+                out.append("")
+            elif plain_only and not bare_escape and not re.search(r"['\"$]", raw) and "'" not in word:
+                out.append("'" + word + "'")
+            else:
+                out.append(raw)
+            i = end
+    return "".join(out)
+
+
+# What a quoted string must still say once it is set aside: a git alias that runs a shell (`'!git push'`) or pushes
+# (`'push origin'`), alone or as the whole `-c` word (`"alias.p=!git push"`). Any other string becomes `''`.
+ALIAS_VALUE = re.compile(r"(?:alias\.[^\s=]+=)?(?:!|push(?=\s|$))")
+
+
+def _set_aside(match):
+    found = ALIAS_VALUE.match(match.group(0)[1:-1].lstrip())
+    return "''" if not found else "'" + found.group(0) + "'"
+
+
 def bare(command):
-    """The command with heredoc bodies and quoted strings set aside."""
-    return QUOTED.sub("''", HEREDOC.sub(r"\1\4", command))
+    """The command with heredoc bodies and quoted strings set aside, after unquote_words(). A string that begins like a
+    git alias that pushes or runs a shell keeps that beginning (`'!'`, `'push'`); any other becomes `''`."""
+    return QUOTED.sub(_set_aside, unquote_words(HEREDOC.sub(r"\1\4", command)))
 
 
 def name_of(path):
@@ -183,13 +294,13 @@ def inner_strings(command):
     """(text, kind, before) for each string a shell would run that bare() sets aside. kind is "shell" (the argument of
     `sh -c`: its own command line, so the assignments before it count), "eval", "find" (an action) or "substitution"
     (only an earlier export reaches it). before is the command's text ahead of it."""
-    plain = HEREDOC.sub(r"\1\4", command)
+    plain = unquote_words(HEREDOC.sub(r"\1\4", command))
     found = []
     for m in SHELL_C.finditer(plain):
         arg = m.group("arg")
         found.append((arg[1:-1].replace('\\"', '"'), "shell", plain[:m.start("arg")]))
     for m in EVAL_ARGS.finditer(plain):
-        found.append((m.group(1).replace("'", "").replace('"', ""), "eval", plain[:m.start(1)]))
+        found.append((m.group(1).replace("\\ ", " ").replace("'", "").replace('"', ""), "eval", plain[:m.start(1)]))
     for m in FIND_ARGS.finditer(plain):
         found += [(a.group(1), "find", plain[:m.start(1)]) for a in FIND_ACTION.finditer(m.group(1))]
     found += [(body, "substitution", plain[:at]) for body, at in substitutions(plain)]

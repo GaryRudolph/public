@@ -2,9 +2,12 @@
 """Tests for the worker_guard.py PreToolUse hook. Usage: test_worker_guard.py <scripts-dir>"""
 
 import json
+import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -169,6 +172,262 @@ def the_guard_sees_a_command_after_shell_keywords_wrappers_and_command_strings()
             assert worker_denies(agent, command), (agent, command)
         for command in ok:
             assert guard_bash(agent, command) is None, (agent, command)
+
+
+def missed(agent, commands):
+    """The commands in the list the guard lets through: every one should be denied."""
+    return [c for c in commands if not worker_denies(agent, c)]
+
+
+def wrongly_denied(agent, commands):
+    """The commands in the list the guard denies: every one should pass."""
+    return [c for c in commands if guard_bash(agent, c) is not None]
+
+
+QUOTED_BAD = (
+    # a quoted or escaped word in command or subcommand position is the same word to the shell
+    "git 'push'", 'git "push"', "'git' push", '"git" "push"', "git pu''sh", 'g""it push', "\\git push", "git pu\\sh",
+    "git $'push'", "'git' 'push' origin", "git \\\n push", "gi\\\nt push", "git push \\\n origin", "echo hi # it's\ngit 'push'",
+    "gh pr 'create' --fill", "gh 'pr' create --fill", "'gh' pr merge 3", 'gh "release" create v1', "gh workflow 'run' x.yml",
+    "gh pr 'merge' 3", "gh release 'upload' v1 x.tgz", "gh api -X 'POST' repos/o/r/git/refs", 'gh api --method "PUT" x',
+    "'goreleaser' release", "goreleaser 'publish'", "goreleaser 'release' --clean",
+    "'npm' publish", "npm 'publish'", "'cargo' publish", 'cargo "publish"', "pnpm 'publish'", "yarn 'publish'",
+    "'twine' upload dist/*", "twine 'upload' dist/*", "'docker' push x", "docker 'push' x", 'docker "image" push x',
+    "docker --context 'prod' push x", "gem 'push' x.gem", "'poetry' publish", "poetry 'publish'", "uv 'publish'", "'uv' publish",
+    "'make' release", "make 'release'", 'make "deploy-prod"', "make -C 'dir' release", "make MODE=x 'release'",
+    "'./release.sh'", "bash 'scripts/deploy.sh'", "scripts/'publish.sh'", "'bash' scripts/release.sh", "npm run 'release'",
+    "'npm' run release", "'bash' -c 'git push'", "'sh' -c \"make release\"", "bash -c git\\ push", "eval git\\ push",
+    "'env' git push", '"timeout" 5 git push', "'sudo' git push", "command 'git' push",
+)
+QUOTED_OK = (
+    # a quoted string or heredoc that only mentions the command stays a string: set aside, never read as a command
+    'echo "git push"', "echo 'git push'", "grep 'git push' f", 'grep "make release" notes.md', 'git commit -m "git push fix"',
+    "git commit -m 'make release'", 'echo "gh pr create"', "echo git 'push'", "git log --grep 'push'", "git commit -m 'push'",
+    "printf '%s\\n' 'git' 'push'", "echo 'npm' publish", "git config alias.p 'push'", "echo hi # it's git push\nls",
+    'echo "it\'s"; git status', "cat 'release.sh'", 'grep -n "release" scripts/x.sh', "ls 'release.sh'", "git add 'scripts/release.sh'",
+    "echo 'make' release", "echo \\git push", "echo \"$(echo git 'push')\"", "echo git\\ push", "git commit -m \"gh pr 'create'\"",
+    "git commit -F - <<'EOF'\ngit 'push'\nmake 'release'\nEOF", "printf 'npm publish\\n' > docs/x.md",
+    "shellcheck 'scripts/release.sh'", "bash -n 'scripts/deploy.sh'", "echo \"DRY_RUN=1 make release\"",
+    "git status 'push'",
+)
+
+GLOBAL_BAD = (
+    # a global option, with its value as a separate word or not, before the subcommand
+    "git --git-dir . push", "git --git-dir=. push", "git --work-tree x push", "git --work-tree=x push", "git -c k=v push",
+    "git -C dir push", "git -C 'a dir' push", "git --namespace n push", "git --no-pager push", "git --exec-path=/x push",
+    "git -c core.a=b -C d --git-dir g --work-tree w push origin", "git -c k=v -c x=y push", "git --super-prefix p push",
+    "git --config-env k=V push", "git --git-dir . --work-tree . -C . push", "/usr/bin/git push", "./git push",
+    "git -c alias.p=push p", "git -c alias.p='!git push' p", "git -c alias.p='push origin' p", "git -c alias.p=!make p",
+    "gh -R o/r pr create", "gh --repo o/r pr merge 3", "gh --repo=o/r pr merge 3", "gh -Ro/r pr create", "gh pr -R o/r create",
+    "gh pr --repo o/r merge 3", "gh pr -R o/r close 3", "gh --repo=o/r release create v1", "gh release -R o/r upload v1 x",
+    "gh -R o/r workflow run x", "gh workflow -R o/r run x", "gh -R o/r api -X POST x", "gh --hostname h api -f a=b x",
+    "gh -R o/r pr comment 3 -b hi", "gh pr update-branch 3", "gh pr lock 3", "/usr/bin/gh pr create",
+    "cargo +nightly publish", "cargo --locked publish", "cargo -Z unstable-options publish", "cargo --config k=v publish",
+    "cargo -C dir publish", "cargo --color always publish", "cargo --manifest-path x/Cargo.toml publish", "/usr/bin/cargo publish",
+    "cargo publish --registry x", "cargo publish --index https://x/index", "cargo publish --token t",
+    "npm --registry=x publish", "npm --registry x publish", "npm -w pkg publish", "npm --prefix dir publish", "npm publish --registry x",
+    "npm --workspace=a --workspace=b publish", "npm --userconfig f publish", "npm --otp 123456 publish", "npm -g publish",
+    "npm --registry x --tag next publish", "npm publish --dry-run=false", "npm publish --dry-run=0", "npm --dry-run=false publish",
+    "pnpm -r publish", "pnpm --filter x publish", "pnpm -C dir publish", "pnpm recursive publish", "pnpm --dir d publish",
+    "pnpm --registry x publish", "pnpm publish --registry x", "pnpm -F x publish",
+    "yarn --cwd d publish", "yarn workspace pkg npm publish", "yarn npm publish", "yarn workspaces foreach -A npm publish",
+    "yarn --registry x publish", "yarn publish --registry x", "yarn workspaces foreach --include a npm publish",
+    "twine upload --repository-url https://x dist/*", "python -m twine upload dist/*", "python3 -m twine upload dist/*",
+    "python3 -I -m twine upload dist/*", "uvx twine upload dist/*", "uv run twine upload dist/*", "pipx run twine upload dist/*",
+    "poetry --directory d publish", "poetry -C d publish", "poetry publish -r x", "poetry publish --repository x", "poetry -vv publish",
+    "poetry --project d publish", "uv --directory d publish", "uv --project d publish", "uv publish --publish-url x",
+    "uv publish --index x", "uv --offline publish", "uv --config-file f publish", "gem --config-file f push x.gem",
+    "/usr/bin/gem push x.gem", "bun publish", "bun --cwd d publish", "pdm publish", "hatch publish", "flit publish",
+    "maturin publish", "lerna publish", "changeset publish", "podman push x", "buildah push x", "dotnet nuget push x.nupkg",
+    "docker buildx build --push .", "docker --context prod buildx build -t x --push .", "docker manifest push x",
+    "docker compose push", "docker --context prod compose push", "/usr/bin/goreleaser release", "/usr/bin/docker push x",
+    "/usr/bin/npm publish", "/usr/local/bin/make release",
+)
+GLOBAL_OK = (
+    "git --git-dir . log", "git -C dir status", "git -c k=v commit -m x", "git --no-pager diff", "git -C dir log --grep push",
+    "git --git-dir=. status", "git -c alias.st=status st", "/usr/bin/git status", "git --work-tree w add .",
+    "gh -R o/r pr view 3", "gh --repo o/r pr list", "gh pr -R o/r view 3", "gh -R o/r release view v1", "gh -R o/r api repos/o/r/pulls/3",
+    "gh pr --repo o/r checks 3", "gh -R o/r workflow list", "gh --hostname h api -X GET x -f q=1", "gh pr diff 3 -R o/r",
+    "npm --registry=x publish --dry-run", "npm --registry x publish --dry-run", "npm --dry-run publish", "npm publish --registry x --dry-run",
+    "npm -w pkg publish --dry-run=true", "npm --prefix d publish --dry-run", "npm --registry x --tag next publish --dry-run",
+    "pnpm -r publish --dry-run", "pnpm --filter x publish --dry-run", "pnpm -C d publish --dry-run", "pnpm --dry-run publish",
+    "yarn npm publish --dry-run", "yarn workspace p npm publish --dry-run", "yarn workspaces foreach -A npm publish --dry-run",
+    "cargo publish --registry x --dry-run", "cargo publish --index https://x --dry-run", "cargo +nightly publish --dry-run",
+    "cargo --locked publish --dry-run", "cargo --dry-run publish", "cargo +nightly test", "cargo --locked build",
+    "poetry --directory d publish --dry-run", "poetry publish -r x --dry-run", "uv --directory d publish --dry-run",
+    "uv publish --index x --dry-run", "uv --project d publish --publish-url x --dry-run", "uv --directory d run pytest",
+    "poetry --directory d install", "bun publish --dry-run", "pdm publish --dry-run",
+    "npm --registry x view foo", "npm --registry=x install", "npm -w pkg test", "npm --prefix d run build", "pnpm -r test",
+    "pnpm --filter x build", "yarn --cwd d install", "yarn workspace p test", "twine check dist/*", "python -m twine check dist/*",
+    "python -m pytest", "docker buildx build .", "docker manifest inspect x", "docker compose build", "docker compose up -d",
+    "/usr/bin/npm install", "/usr/local/bin/make test", "git commit -m 'm1.s1 cargo publish docs'",
+)
+WRAPPER_BAD = ("exec -a x git push", "setsid git push", "stdbuf -o0 git push", "stdbuf -o 0 git push", "ionice -c 3 git push",
+               "/usr/bin/time -f %e git push", "time -p git push", "time -o /tmp/t git push", "doas git push", "unbuffer git push",
+               "setsid make release", "ionice -c 3 -n 7 npm publish",
+               # doas takes -u user and -C config, and unbuffer's -p is a boolean flag: the command follows either way
+               "doas -u root git push", "doas -C /etc/doas.conf git push", "doas -u root -C c git push", "doas -n git push",
+               "doas -u root make release", "doas -u root npm publish", "unbuffer -p git push", "unbuffer -p make release",
+               "setsid -f git push", "setsid -w git push", "setsid --fork git push", "time -v git push", "time -a -o /tmp/t git push",
+               "time --format %e git push", "/usr/bin/doas -u root git push", "/usr/bin/setsid git push")
+WRAPPER_OK = ("stdbuf -o0 echo git push", "time -p ls", "ionice -c 3 make test", "setsid echo git push", "exec -a x echo git push",
+              "doas -u root echo git push", "doas -C /etc/doas.conf ls", "unbuffer -p echo git push", "unbuffer -p make test",
+              "setsid -f make test", "time -v make test", "time -a -o /tmp/t echo git push", "doas -u push git status",
+              "doas -C push git status")
+RUNNER_BAD = ("npm run --workspace x release", "npm --prefix d run release", "npm -w x run deploy", "pnpm --filter x run release",
+              "pnpm release", "pnpm -r run publish-docs", "yarn release", "yarn deploy", "yarn workspace p run release", "bun run deploy",
+              "npm run-script release", "yarn workspace p release", "bash -o pipefail scripts/release.sh", "bash -x -o errexit ./deploy.sh",
+              "bash --rcfile f scripts/release.sh", "bash -x -- ./release.sh", "sh -e -- scripts/publish.sh", "bash -O extglob scripts/deploy.sh",
+              # a short-flag cluster ending in o or O takes the next word as its value, so the script is the one after it
+              "bash -euo pipefail scripts/release.sh", "bash -eo pipefail ./deploy.sh", "sh -uo pipefail scripts/publish.sh",
+              "bash -xO extglob scripts/release.sh", "bash -euo pipefail -x scripts/release.sh", "bash +euo pipefail ./release.sh",
+              "bash -eu scripts/release.sh", "zsh -eo pipefail ./release.sh", "bash -ex -- ./deploy.sh")
+RUNNER_OK = ("npm run --workspace x release -- --dry-run", "DRY_RUN=1 pnpm release", "pnpm install", "yarn build", "yarn test", "npm run -w x build",
+             "pnpm --filter x run build", "yarn workspace p test", "bash -o pipefail scripts/test.sh", "bash -x -o errexit ./build.sh",
+             "bash --rcfile f scripts/test.sh", "bun run build", "npm --prefix d run release --dry-run", "bash -o pipefail -n scripts/release.sh",
+             "bash -euo pipefail scripts/test.sh", "bash -eo pipefail ./build.sh", "bash -xO extglob scripts/test.sh",
+             "bash -euo pipefail -n scripts/release.sh", "sh -eu scripts/test.sh")
+
+
+@case
+def a_quoted_or_escaped_word_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, QUOTED_BAD), missed(agent, QUOTED_BAD)
+        assert not wrongly_denied(agent, QUOTED_OK), wrongly_denied(agent, QUOTED_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "git 'push'") is None, agent
+
+
+@case
+def a_global_option_before_the_subcommand_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, GLOBAL_BAD), missed(agent, GLOBAL_BAD)
+        assert not wrongly_denied(agent, GLOBAL_OK), wrongly_denied(agent, GLOBAL_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "git --git-dir . push") is None, agent
+
+
+@case
+def a_wrapper_with_a_flag_of_its_own_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, WRAPPER_BAD), missed(agent, WRAPPER_BAD)
+        assert not wrongly_denied(agent, WRAPPER_OK), wrongly_denied(agent, WRAPPER_OK)
+
+
+@case
+def a_package_script_or_shell_flag_value_cannot_hide_a_release_script():
+    for agent in WORKERS:
+        assert not missed(agent, RUNNER_BAD), missed(agent, RUNNER_BAD)
+        assert not wrongly_denied(agent, RUNNER_OK), wrongly_denied(agent, RUNNER_OK)
+
+
+OPTION_VALUE_OK = (
+    # an option's value, or a config key, that only contains a subcommand's name is not that subcommand
+    "git -c push.default=x status", "git -c push.default=simple log", "git -C push status", "git -C push log --oneline",
+    "git --git-dir push status", "git --work-tree push status", "git --namespace push status", "git -c remote.push.x=y fetch",
+    "git -c alias.x='status' status", "git -c alias.x=status status", "git -c alias.l='log --oneline' l",
+    "git -c 'alias.l=log --oneline' l", "git -c \"alias.s=status -sb\" s", "git -C d -c push.default=x diff",
+    "gh pr --repo merge.x view 3", "gh -R o/r pr view merge.txt", "gh pr view 3 --json mergeable",
+    "gh release --repo create.x view v1", "gh workflow --repo run.x list", "npm --tag publish.x view foo",
+    "git config push.default simple", "git log --grep push.default", "git status push.default",
+)
+OPTION_VALUE_BAD = (
+    # the same options, with the real subcommand after them, still deny
+    "git -c push.default=x push", "git -C push push", "git --git-dir push push origin", "git -c k=v -C push push",
+    "git -c alias.x='status' push", "git -c alias.p='!git push' p", "git -c \"alias.p=!git push\" p", "git -c 'alias.p=!make' p",
+    "git -c alias.p='push origin' p", "git -c \"alias.p=push origin\" p", "git -c alias.p=!x p", "git push;", "git push&&ls",
+    "git push>log", "(git push)", "git -C d push|cat", "gh pr --repo merge.x merge 3", "gh pr merge;", "gh pr merge 3",
+    "gh release --repo create.x create v1", "gh workflow run;", "gh api -X POST x;", "npm --tag publish.x publish", "npm publish;",
+)
+MERGE_BAD = (
+    # a worker never merges: merge_gate.py with --merge, by any path, with the word quoted or not
+    "python3 -I /p/skills/personal-plan-orchestrate/scripts/merge_gate.py --repo o/r --pr 3 --merge",
+    "python3 merge_gate.py --repo o/r --pr 3 --merge", "python3 -I \"/p/merge_gate.py\" --repo o/r --pr 3 --merge",
+    "python3 -I '/my plugin/scripts/merge_gate.py' --repo o/r --pr 3 --merge", "python3 -I \"/my plugin/merge_gate.py\" --merge",
+    "python3 -I ./merge_gate.py --merge --repo o/r --pr 3", "./merge_gate.py --repo o/r --pr 3 --merge", "/p/merge_gate.py --merge",
+    "python3 -I x/merge_gate.py --repo o/r --pr 3 --merg", "python3 -I x/merge_gate.py --repo o/r --pr 3 --me", "python3 x/merge_gate.py --m",
+    "cd /r && python3 -I x/merge_gate.py --repo o/r --pr 3 --merge", "env X=1 python3 -I x/merge_gate.py --repo o/r --pr 3 --merge",
+    "bash -c 'python3 -I x/merge_gate.py --repo o/r --pr 3 --merge'", "sudo python3 x/merge_gate.py --merge",
+    "python3.12 x/merge_gate.py --repo o/r --pr 3 --merge", "pyth''on3 -I x/merge_gate.py --merge", "python3 -I x/'merge_gate.py' --merge",
+    "python3 -I x/merge_gate.py --repo o/r --merge --pr 3", "echo $(python3 -I x/merge_gate.py --merge)",
+    "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge 2>&1 | tail", "DRY_RUN=1 python3 -I x/merge_gate.py --repo o/r --pr 3 --merge",
+    "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge --dry-run",
+)
+MERGE_OK = (
+    "python3 -I x/merge_gate.py --repo o/r --pr 3", "python3 -I x/merge_gate.py --floor", "python3 x/merge_gate.py --help",
+    "cat x/merge_gate.py", "grep -n merge x/merge_gate.py", "grep -n -- --merge x/merge_gate.py", "python3 -m pytest tests/test_merge_gate.py",
+    "python3 tests/test_merge_gate.py --merge", "shellcheck x/merge_gate.py --merge", "git add x/merge_gate.py && git commit -m 'm1.s1 Fix merge_gate.py --merge'",
+    "echo 'merge_gate.py --merge'", "python3 -I x/merge_gate.py --repo o/r --pr 3 --mergeable", "python3 -I x/merge_gate.py --repo o/r --pr 3 --floor",
+    "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate' --merge",
+)
+
+
+@case
+def a_worker_may_not_run_merge_gate_with_merge_and_the_root_and_others_may():
+    for agent in WORKERS:
+        assert not missed(agent, MERGE_BAD), missed(agent, MERGE_BAD)
+        assert not wrongly_denied(agent, MERGE_OK), wrongly_denied(agent, MERGE_OK)
+    assert "merge_gate.py --merge" in guard_bash(WORKERS[0], MERGE_BAD[0])
+    for agent in OTHERS:  # the root merges: only a worker is refused
+        for command in MERGE_BAD:
+            assert guard_bash(agent, command) is None, (agent, command)
+
+
+@case
+def an_options_value_or_a_config_key_that_names_a_subcommand_is_not_that_subcommand():
+    for agent in WORKERS:
+        assert not wrongly_denied(agent, OPTION_VALUE_OK), wrongly_denied(agent, OPTION_VALUE_OK)
+        assert not missed(agent, OPTION_VALUE_BAD), missed(agent, OPTION_VALUE_BAD)
+
+
+GITHUB_WRITES = ("create_or_update_file", "delete_file", "create_branch", "update_pull_request_branch", "create_pull_request",
+                 "update_pull_request", "pull_request_review_write", "add_issue_comment", "add_reply_to_pull_request_comment",
+                 "resolve_review_thread", "actions_run_trigger", "create_repository", "fork_repository")
+
+
+def check_kit_copy(edit):
+    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose plan-worker.md `edit` rewrote."""
+    root = scripts.parents[2]  # <root>/skills/<org>-plan-orchestrate/scripts
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / root.name
+        shutil.copytree(root, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+        agent = copy / "skills" / scripts.parent.name / "claude-agents" / "plan-worker.md"
+        agent.write_text(edit(agent.read_text()))
+        out = subprocess.run([sys.executable, "-I", str(scripts.parent / "tests" / "orchestrate_check.py"), str(copy)],
+                             capture_output=True, text=True)
+    return out.returncode, out.stderr
+
+
+@case
+def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list():
+    agent = (scripts.parent / "claude-agents" / "plan-worker.md").read_text()
+    line = re.search(r"^disallowedTools: (.*)$", agent, re.M)
+    assert line, "plan-worker.md has no disallowedTools line"
+    names = [n.strip() for n in line.group(1).split(",")]
+    for tool in GITHUB_WRITES:
+        assert f"mcp__github__{tool}" in names, tool
+    assert check_kit_copy(lambda text: text)[0] == 0
+    for tool in GITHUB_WRITES:  # each name is required on its own
+        code, err = check_kit_copy(lambda text: text.replace(f"mcp__github__{tool}, ", "", 1))
+        assert code == 1 and f"mcp__github__{tool}" in err, (tool, code, err)
+    as_list = lambda text: text.replace(line.group(0), "disallowedTools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
+    assert check_kit_copy(as_list)[0] == 0  # a YAML list is read, not a crash
+    code, err = check_kit_copy(lambda text: as_list(text).replace("  - mcp__github__fork_repository", "  - Agent"))
+    assert code == 1 and "mcp__github__fork_repository" in err and "Traceback" not in err, (code, err)
+    code, err = check_kit_copy(lambda text: text.replace(line.group(0), "disallowedTools: [" + line.group(1) + "]"))
+    assert code == 0, err  # a flow list
+
+
+@case
+def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
+    for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir=x " * 3000 + "status", "git " + "-C d " * 3000 + "status",
+                    "git " + "-c k=v " * 3000 + "status", "git " + "-C " * 3000 + "status", "git " + "--no-pager -c a " * 3000 + "push", "git " + "--git-dir " * 3000 + "status", "npm " + "--registry " * 3000 + "view",
+                    "gh " + "-R " * 3000 + "pr view", "cargo " + "+a " * 3000 + "build", "echo " + "'a'\"b\" " * 3000 + "ok",
+                    "x" * 20000 + "/git status", "git " + "\\\n" * 3000 + "status",
+                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000):
+        began = time.time()
+        guard_bash("personal:plan-worker", command)
+        assert time.time() - began < 5, command[:30]
 
 
 failed = 0

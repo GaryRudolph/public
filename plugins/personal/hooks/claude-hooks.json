@@ -8,6 +8,12 @@
         ]
       },
       {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/merge_allow.py", "timeout": 10 }
+        ]
+      },
+      {
         "matcher": "Bash|mcp__.+__create_pull_request",
         "hooks": [
           { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/skills/personal-review-guide/scripts/pr_body_guard.py", "timeout": 10 }
@@ -23,6 +29,13 @@
         "matcher": "mcp__claude-code-remote__archive_session",
         "hooks": [
           { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/archive_guard.py", "timeout": 20 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/title_guard.py", "timeout": 10 }
         ]
       }
     ],
