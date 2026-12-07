@@ -45,8 +45,8 @@
 - Evidence: rule 3 sends a multi-tier one-PR plan to "this session with subagents"; Execute "starts no subagent"
 - Verified: confirmed in part; the tag-tiers:174 same-session path is the direct-invocation flow, not a conflict
 - Recommendation: plan-tagging's mode table maps to the two-way call (Execute or Orchestrate); keep the three-mode table only for tag-tiers run outside personal-plan
-- Status: open
-- Resolution: continued as r4.f7, which supersedes it. #207 (D61) limited the three-mode table to tag-tiers on its own (plan-tagging.md:131), but its mapping of rules 3 and 4 to Execute contradicted personal-plan's Execute test. r4.f7 is decided by D78 and fixed in 9d5e41d (#209, 806954d)
+- Status: fixed
+- Resolution: fixed through r4.f7, which continued it: decided by D78 (Execute takes any direct-sized or one-PR plan and may use a subagent at its own call) and fixed in 9d5e41d (#209, 806954d). Before that, #207 (D61) limited the three-mode table to tag-tiers on its own (plan-tagging.md:131), but its mapping of rules 3 and 4 to Execute contradicted personal-plan's Execute test
 
 ### r3.f8 - A plan's open questions: choice dialog in personal-plan, one-per-turn walk in core.md
 
