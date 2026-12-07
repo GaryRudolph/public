@@ -386,12 +386,34 @@ def floor_refusals(files, prose=False):
 
 # --- text the gate reads ---------------------------------------------------------------------------
 
-def unfenced_lines(text):
+# GitHub renders a lone CR, VT, FF, FS/GS/RS, NEL, U+2028 and U+2029 inside one line, but str.splitlines()
+# breaks on them, so a gate that used it would see an opt-in at the start of a line the Owner reads as
+# part of a sentence. AGENTS.md is split on "\n" only (one trailing "\r" stripped), and a file holding any of
+# these characters, or any other control or bidi character, is malformed: nothing in it turns anything on.
+HIDING = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]"
+                    r"|\r(?!\n)")
+# A PR body keeps emoji and joiners, so only the separators count there: the body is read split on each of
+# them and split on "\n" alone, and a Review tier reading that differs between the two is refused.
+SEPARATORS = re.compile(r"\r\n|[\n\r\x0b\x0c\x1c-\x1e\x85\u2028\u2029]")
+
+
+def hides_text(text):
+    """Whether text holds a control, separator or bidi character that can hide a line from a reader."""
+    return bool(HIDING.search(text or ""))
+
+
+def newline_lines(text):
+    """text split on "\\n" only, one trailing "\\r" per line stripped (CRLF files)."""
+    return [line[:-1] if line.endswith("\r") else line for line in (text or "").split("\n")]
+
+
+def unfenced_lines(text, split=newline_lines):
     """(lines outside fenced code blocks, whether a fence was left open). A fence opens with three or more
     backticks or tildes (up to three spaces in) and closes on the same character, at least as long, with
-    nothing after it. A fence still open at the end hides the rest of the text, so the caller refuses."""
+    nothing after it. A fence still open at the end hides the rest of the text, so the caller refuses.
+    `split` turns the text into lines: newline_lines, or SEPARATORS.split for the PR body's second reading."""
     out, fence = [], None
-    for line in (text or "").splitlines():
+    for line in split(text or ""):
         m = re.match(r" {0,3}(`{3,}|~{3,})(.*)$", line)
         if fence is None:
             if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
@@ -403,16 +425,9 @@ def unfenced_lines(text):
     return out, fence is not None
 
 
-def parse_tier(body):
-    """(tier, risk_tags, problem) from the `Review tier:` lines of a PR body, outside fenced code.
-
-    The key is matched without regard to case. The tier is a tier tag in the leading run of bracketed tags
-    after the colon, and a tier word anywhere else on the line never becomes the tier. Risk tags are every
-    bracketed tag in that leading run that isn't a tier, plus every known risk tag (RISK_TAGS) anywhere on
-    the line, so `[check], because x [security]` carries `[security]`. Several lines are merged: tags unite,
-    and two different tiers are a problem, as is a code fence left open (it could hide a line)."""
+def tier_facts(lines):
+    """(tiers, risk tags, Review tier lines seen) from lines already outside fenced code."""
     tiers, tags, seen = [], [], 0
-    lines, open_fence = unfenced_lines(body)
     for line in lines:
         m = re.match(r"\s*Review tier[ \t]*:(.*)$", line, re.IGNORECASE)
         if not m:
@@ -427,7 +442,29 @@ def parse_tier(body):
             else:
                 tags.append(tag)
         tags += [t for t in (t.lower() for t in re.findall(TAG, rest)) if t in RISK_TAGS]
-    tags = list(dict.fromkeys(tags))
+    return tiers, list(dict.fromkeys(tags)), seen
+
+
+def parse_tier(body):
+    """(tier, risk_tags, problem) from the `Review tier:` lines of a PR body, outside fenced code.
+
+    The key is matched without regard to case. The tier is a tier tag in the leading run of bracketed tags
+    after the colon, and a tier word anywhere else on the line never becomes the tier. Risk tags are every
+    bracketed tag in that leading run that isn't a tier, plus every known risk tag (RISK_TAGS) anywhere on
+    the line, so `[check], because x [security]` carries `[security]`. Several lines are merged: tags unite,
+    and two different tiers are a problem, as is a code fence left open (it could hide a line).
+
+    GitHub shows a lone CR, VT, FF, FS/GS/RS, NEL, U+2028 or U+2029 inside one line, so the body is read twice:
+    split on each of those and on "\\n", and on "\\n" alone. A reading that differs between the two means
+    the body has a separator that hides text, and the tier is refused."""
+    lines, open_fence = unfenced_lines(body, SEPARATORS.split)
+    lines_nl, open_nl = unfenced_lines(body)
+    tiers, tags, seen = tier_facts(lines)
+    tiers_nl, tags_nl, seen_nl = tier_facts(lines_nl)
+    differs = (set(tiers), set(tags), bool(seen), open_fence) != (set(tiers_nl), set(tags_nl), bool(seen_nl), open_nl)
+    tags = list(dict.fromkeys(tags + tags_nl))
+    if differs:
+        return None, tags, "the body has control or separator characters that hide text from the Review tier line"
     if open_fence:
         return None, tags, "the body has a code fence that never closes, which could hide a Review tier line"
     if not seen:
@@ -443,7 +480,11 @@ def parse_setting(text, key, allowed, fold_case):
     """The `<key>:` values in AGENTS.md, ignoring fenced and indented code. Returns (values, malformed):
     the recognized values, and whether a line began that way and said something else. Fences are read by
     unfenced_lines, the PR body's rule; a fence that never closes makes the setting malformed, so a line it
-    may hide (or a line read before it) never turns anything on."""
+    may hide (or a line read before it) never turns anything on. Lines end on "\n" alone (a CRLF file works);
+    a file with any other control, separator or bidi character (see HIDING) is malformed with no values,
+    since a reader may see as one line what a line-splitting gate would see as two."""
+    if hides_text(text):
+        return [], True
     values, (lines, open_fence) = [], unfenced_lines(text)
     malformed = open_fence
     for line in lines:
@@ -650,7 +691,8 @@ def read_facts(repo, number, api, result):
         out.append(refuse("deploys", detail=f"AGENTS.md on {default} says Merge deploys: prod"))
     elif malformed or not deploys or len(set(deploys)) > 1:
         # No line, a line that isn't nothing, dev or prod, or two lines that disagree: the Owner decides.
-        why = ("a Merge deploys line is not nothing, dev or prod, two disagree, or a code fence never closes"
+        why = ("a Merge deploys line is not nothing, dev or prod, two disagree, a code fence never closes, "
+               "or the file has control or separator characters that hide text"
                if deploys or malformed else "it has no Merge deploys line")
         out.append(refuse("deploys_undeclared", detail=f"AGENTS.md on {default}: {why}"
                           if agents is not None else f"{default} has no AGENTS.md"))

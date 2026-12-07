@@ -906,6 +906,85 @@ def an_agents_md_fence_that_never_closes_turns_nothing_on():
     assert "fence" in r["detail"] and v["merge_deploys"] == "dev", r
 
 
+# str.splitlines() breaks on each of these, GitHub shows them inside one line
+SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "]
+# characters that fail an AGENTS.md closed without being a separator: C0 and C1 controls, DEL, bidi controls
+HIDERS = SEPARATORS + ["\x00", "\x07", "\x08", "\x1b", "\x7f", "\x80", "\x9f", "‎", "‏", "‪", "‫",
+                       "‬", "‭", "‮", "⁦", "⁧", "⁨", "⁩"]
+
+
+@test
+def an_agents_md_separator_hides_no_opt_in_and_refuses_the_file():
+    files = [changed(f"{STD}/standards/git.md")]
+    for ch in HIDERS:
+        label = f"U+{ord(ch):04X}"
+        # the form the review found: one sentence to the reader, an opt-in to a line splitter
+        text = f"Merge deploys: dev\nProse rule edits always go to the Owner.{ch}Merge prose rules: yes\n"
+        assert mg.parse_prose(text) is None and mg.parse_deploys(text) == ([], True), label
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and v["carved_out"] == [] and v["merge_deploys"] is None, (label, v)
+        assert reasons(v) == ["risk_floor", "deploys_undeclared"], (label, v["refusals"])
+        assert "hide text" in v["refusals"][1]["detail"], (label, v["refusals"])
+        # the character anywhere in the file malforms it, even beside a plain opt-in and a plain deploys line
+        texts = [f"Merge deploys: dev\nMerge prose rules: yes\nNote{ch}x\n", f"{ch}Merge deploys: dev\nMerge prose rules: yes\n"]
+        if ch != "\r":  # a CR before the newline is a CRLF line ending, tested below
+            texts += [f"Merge deploys: dev{ch}\nMerge prose rules: yes\n", f"Merge deploys: dev\nMerge prose rules: yes{ch}\n"]
+        for text in texts:
+            v = verdict(agents={"main": text})[0]
+            assert reasons(v) == ["deploys_undeclared"] and v["merge_prose"] is None and v["merge_deploys"] is None, (label, text, v)
+    # a deploys line hidden the same way never reads as `dev`, and a hidden `prod` is never ignored
+    for ch in (" ", "\r", "\x85"):
+        v = verdict(agents={"main": f"A sentence.{ch}Merge deploys: dev\n"})[0]
+        assert only(v, "deploys_undeclared")["class"] == "owner", v
+        v = verdict(agents={"main": f"Merge deploys: dev\nA sentence.{ch}Merge deploys: prod\n"})[0]
+        assert only(v, "deploys_undeclared")["class"] == "owner", v
+
+
+@test
+def a_crlf_agents_md_still_reads_and_a_lone_cr_does_not():
+    files = [changed(f"{STD}/standards/git.md")]
+    for text in ("Merge deploys: dev\r\nMerge prose rules: yes\r\n", "Merge deploys: dev\r\nMerge prose rules: yes",
+                 "# Rules\r\n\r\nMerge deploys: dev\r\n   Merge prose rules: yes  \r\nTabs\tare fine.\r\n"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["clears"] is True and v["merge_prose"] == "yes" and v["merge_deploys"] == "dev", (text, v)
+    # a fence closes and opens across CRLF lines the same way
+    v = verdict(agents={"main": "Merge deploys: dev\r\n```\r\nMerge prose rules: yes\r\n```\r\n"}, files=files)[0]
+    assert v["merge_prose"] is None and "risk_floor" in reasons(v), v
+    assert mg.parse_deploys("Merge deploys: prod\r\n") == (["prod"], False)
+    # a CR that isn't just before a newline (\r\r\n, a lone \r, a trailing \r) fails the file closed
+    for text in ("Merge deploys: dev\r\r\nMerge prose rules: yes\r\n", "Merge deploys: dev\rMerge prose rules: yes\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\r"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and "deploys_undeclared" in reasons(v), (text, v)
+
+
+@test
+def a_body_separator_is_read_both_ways_and_a_difference_refuses_the_tier():
+    for ch in SEPARATORS:
+        label = f"U+{ord(ch):04X}"
+        # a tag after the separator is one line to the reader: the gate refuses rather than clear on [check]
+        v = verdict(pr={"body": f"Review tier: [check]{ch}[security]"})[0]
+        r = next(r for r in v["refusals"] if r["reason"] == "tier")
+        assert "hide text" in r["detail"] and "[security]" in v["risk_tags"] and "risk_tag" in reasons(v), (label, v["refusals"])
+        assert v["tier"] is None, (label, v)
+        # a Review tier line the reader sees mid-line, or two tiers the reader sees as one
+        for body in (f"Notes.{ch}Review tier: [check]\n", f"Review tier: [check]{ch}Review tier: [study]\n"):
+            v = verdict(pr={"body": body})[0]
+            assert "tier" in reasons(v) and v["tier"] is None, (label, body, v["refusals"])
+        # a separator in text that no tier line touches changes nothing
+        v = verdict(pr={"body": f"Before{ch}after.\n\nReview tier: [check], because one function.\n"})[0]
+        assert v["clears"] is True and v["tier"] == "[check]", (label, v["refusals"])
+        # ... nor does one after a clean tier line that nothing else reads
+        v = verdict(pr={"body": f"Review tier: [check]\nBlast radius: none.{ch}More.\n"})[0]
+        assert v["clears"] is True, (label, v["refusals"])
+    # CRLF, emoji and joiners are no separator problem
+    assert verdict(pr={"body": GOOD_BODY.replace("\n", "\r\n")})[0]["clears"] is True
+    body = "Fixed it \U0001F468‍\U0001F469‍\U0001F467 ‍\n\nReview tier: [check]\n"
+    assert verdict(pr={"body": body})[0]["clears"] is True
+    # a separator inside a fenced example doesn't change what the fence hides
+    assert tier_of(f"Review tier: [skim]\n```\nReview tier: [study]{SEPARATORS[7]}x\n```\n") == ("skim", [], None)
+
+
 @test
 def carve_out_reads_only_the_default_branch_agents_md():
     files = [changed(f"{STD}/standards/git.md")]

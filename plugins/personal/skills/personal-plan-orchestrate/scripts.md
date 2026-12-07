@@ -85,10 +85,10 @@ GitHub itself would refuse. The `class` says what the root does
 | `review_pending` | A requested review has no review on the head | `not-ready` |
 | `changes_requested` | A reviewer's latest review asks for changes | `owner` |
 | `author` | The PR's author isn't the identity | `owner` |
-| `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), or the tier is `[study]` | `owner` |
+| `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), the body reads differently with and without its line separators (see below), or the tier is `[study]` | `owner` |
 | `risk_tag` | A `Review tier:` line carries a risk tag: any leading tag that isn't a tier, or any of `[security]`, `[financial]`, `[pii]`, `[concurrency]`, `[hotspot]` anywhere on the line. Tags unite across lines | `owner` |
 | `risk_floor` | A changed path is on the floor, after "The prose carve-out" below where the repo opts in. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
-| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, two that disagree, or a code fence that never closes | `owner` |
+| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, two that disagree, a code fence that never closes, or a control or separator character anywhere in the file | `owner` |
 | `deploys` | That line says `prod` | `one-way` |
 | `files_incomplete` | GitHub listed fewer files than the PR changed | `owner` |
 | `error` | Any read failed | `owner` |
@@ -99,6 +99,11 @@ a line inside a fenced code block is skipped. The tier is the tier tag
 colon; a tier word later on the line is prose and never becomes the tier. The
 risk tags are the known ones in `review.md` "Risk tags", counted wherever they
 sit on the line, so `Review tier: [check], because x [security]` refuses.
+GitHub shows a lone `\r`, `\x0b`, `\x0c`, `\x1c`-`\x1e`, `\x85`, U+2028 or
+U+2029 inside one line, so the body is read twice, split on each of those and
+on `\n` alone, and a body whose tiers, tags or tier lines differ between the
+two (`Review tier: [check]` U+2028 `[security]`) refuses `tier`. Emoji and
+joiners are no separator.
 
 **The deploy declaration.** A repo opts into root merges with one line in
 its `AGENTS.md` on the default branch:
@@ -122,6 +127,15 @@ read by the `Review tier:` rule: one closes only on the same character, at
 least as long. A fence in `AGENTS.md` that never closes makes both lines
 malformed, since it could hide either: the carve-out is off and
 `deploys_undeclared` refuses.
+
+`AGENTS.md` is read fail closed against text a reviewer sees differently from
+the gate. Lines end on `\n` alone, and a `\r` just before it is dropped, so
+a CRLF file reads the same. A file with any other control character (C0 and
+C1, DEL; tab is fine), a `\r` not before a `\n`, U+2028, U+2029 or a bidi
+control (U+200E, U+200F, U+202A-U+202E, U+2066-U+2069) is malformed whole:
+`merge_prose` is null and `deploys_undeclared` refuses. So
+`Prose rule edits always go to the Owner.` U+2028 `Merge prose rules: yes`,
+one sentence on GitHub, never opts in. HTML comments are not handled.
 
 **The risk floor.** A fixed table in the script, matched case-insensitively
 against every path the PR touches. `--floor` prints it, so the tests and
@@ -300,4 +314,6 @@ and return the one question.
 `test_worker_guard.py`, `test_restack.py`, `test_token_tally.py` and
 `test_merge_gate.py`. The merge gate is not optional: with the kit present, a
 missing `merge_gate.py` fails the check and a missing `test_merge_gate.py`
-fails the run.
+fails the run. That suite pins that each separator and hiding character in
+`AGENTS.md` hides no opt-in and refuses `deploys_undeclared`, that a CRLF
+file still opts in, and that a body whose two readings differ refuses `tier`.
