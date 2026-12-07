@@ -42,8 +42,8 @@ it's a walk. Only the leading emoji changes (handle, tier and id stay). Any
 other state keeps its own emoji: 🛑 when the walk is blocked on the Owner for
 something other than an item (a push that won't land), 🏁 once End's actions
 are done. The status line under each message stays as core.md "Say where a
-session stands" has it; `scripts/title_guard.py` expects 🚶 over a ❓ line
-while the walk runs.
+session stands" has it; the plugin's `title_guard.py` Stop hook expects 🚶
+over a ❓ line while the walk runs.
 
 ## Start
 
