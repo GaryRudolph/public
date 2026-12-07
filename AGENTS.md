@@ -25,16 +25,19 @@ installs. This file only covers the layout of this repo.
 
 Inside a run the root merges what the merge gate clears
 (`plugins/personal/skills/personal-plan-orchestrate/scripts.md` "The merge
-gate"). Merging to `main` deploys only the Owner's dev environment, and the
-agent-rule Markdown under `plugins/` (standards, `core.md`, `SKILL.md`
-bodies, reference docs, READMEs, the Cursor rule) may merge by the root at
-`[skim]` or `[check]`, whatever its name says about auth; this repo's
-enforcement, which the gate's floor lists, stays with the Owner: the gate
-and the other scripts, hooks, guards and tests under `plugins/`, everything
-under `agents/`, `bin/`, `dotfiles/`, `macos-launchers/` and `setup/`,
-`.claude/` settings, CI, a `SKILL.md` frontmatter edit (the gate reads the
-file at the PR head to place it), and this file. The gate reads the two
-lines below from `main`, so each stays at the start of its own line.
+gate"). Merging to `main` deploys only the Owner's dev environment. An
+auth-looking name holds back no Markdown path anywhere in the repo, and
+agent-rule Markdown outside the enforcement folders (standards, `core.md`,
+`SKILL.md` bodies, reference docs, READMEs, the Cursor rule) may merge by
+the root at `[skim]` or `[check]`; this repo's enforcement, which the gate's
+floor lists, stays with the Owner: the gate and the other scripts, hooks,
+guards, tests and templates under `plugins/`, `plan-models.md` (a script
+parses it), everything under `agents/`, `bin/`, `dotfiles/`,
+`macos-launchers/` and `setup/`, `.claude/` settings, CI, a `SKILL.md`
+frontmatter edit or rename (the gate reads the file at the PR head to place
+it), a Markdown patch that is missing or shaped like a symlink, and this
+file. The gate reads the two lines below from `main`, so each stays at the
+start of its own line.
 
 Merge deploys: dev
 

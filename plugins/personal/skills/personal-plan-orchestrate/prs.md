@@ -86,9 +86,11 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   only (a `[skip]` PR with a carved-out path refuses `tier`), and an
   auth-looking name never holds back Markdown there; enforcement code
   (`.claude/` settings, allowlists, `agents/`, CI, and the scripts, hooks,
-  guards and tests under `plugins/` and `skills/`), a `SKILL.md` or Cursor
-  rule frontmatter edit (placed by reading the file at the PR head) and
-  `AGENTS.md` still refuse ([`scripts.md`](scripts.md) "The prose
+  guards and tests under `plugins/` and `skills/`), `templates/` and
+  `plan-models.md`, a `SKILL.md` or Cursor rule frontmatter edit (placed
+  by reading the file at the PR head) or rename, a Markdown patch that is
+  missing or shaped like a symlink, and `AGENTS.md` still refuse
+  ([`scripts.md`](scripts.md) "The prose
   carve-out"). A path the floor doesn't list was never on it. The gate
   lists what that cleared in `carved_out`, and a Markdown path it kept,
   with why, in its `risk_floor` entry's `not_carved`.

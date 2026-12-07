@@ -18,13 +18,17 @@ Every fact comes from GitHub's REST API through `gh api` (a cloud proxy
 refuses GraphQL): the PR, every page of its files with their patches, check
 runs and statuses on the head, reviews, review comments, the timeline's review
 requests, the login `gh api user` returns, the repo's default branch and
-`AGENTS.md` at that branch's head (never the PR's own copy). The one text it
-reads from the PR is its `Review tier:` line (outside code fences): the leading tier
-and the risk tags anywhere on it, and those can only refuse. The risk floor is computed from paths alone. A repo
-can lower it in one place only: `Merge prose rules: yes` in that `AGENTS.md`
-lifts the `auth` class from Markdown and the `agent-rules` class from agent-rule
-Markdown outside the enforcement folders, reading each changed SKILL.md or
-Cursor rule at the PR head to keep a frontmatter edit (the carve-out below);
+`AGENTS.md` at that branch's head (never the PR's own copy). From the PR it
+reads two texts: its `Review tier:` line (outside code fences), the leading
+tier and the risk tags anywhere on it, which can only refuse; and, with the
+carve-out on, each changed SKILL.md or Cursor rule at the PR head, whose
+content only decides where its frontmatter ends, so a read can keep a path on
+the floor but never clear one the rest refuses. The risk floor is computed from
+paths and patches. A repo can lower it in one place only: `Merge prose rules:
+yes` in that `AGENTS.md` lifts the `auth` class from Markdown and the
+`agent-rules` class from agent-rule Markdown outside the enforcement folders,
+when the patch is readable and not a symlink's shape, a SKILL.md or Cursor rule
+is not renamed, and its edit is below its frontmatter (the carve-out below);
 every other class and path stays.
 
 The command line is the only input. The API callable is an argument of
@@ -121,16 +125,20 @@ AUTH_CONTAINS = ("crypt",)
 # The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`. A Markdown path
 # (`.md`, or `.mdc` for a Cursor rule; case-sensitive) leaves the auth class wherever it is, and leaves agent-rules when:
 #   - no directory on it is in NEVER_PROSE (where enforcement lives: scripts, hooks, guards, tests and their fixtures,
-#     allowlists, agent definitions, CI) or starts with a dot (`.claude/`, `.github/`);
+#     allowlists, agent definitions, CI, and templates copied into other repos) or starts with a dot (`.claude/`,
+#     `.github/`), and its file name isn't in NEVER_PROSE_FILES;
 #   - every agent-rules pattern it matches is in LIFTED (so AGENTS.md, CLAUDE.md, `*-plugin/**`, `agents/**`,
 #     `bin/**` and the rest keep it on the floor);
 #   - every character of the path is in RECORDABLE (the root copies carved_out into a table cell);
-#   - for a STRICT_FRONTMATTER file, every line its patch changes is below the frontmatter of the file at the PR
-#     head (frontmatter_touch, one read per file).
+#   - either way, its patch is readable and not a symlink's shape (markdown_patch);
+#   - for a STRICT_FRONTMATTER file, it isn't renamed, and every line its patch changes is below the frontmatter of
+#     the file at the PR head (frontmatter_touch, one read per file).
 # A rename counts by both names, so a rename from an enforcement path into a prose path stays.
 MARKDOWN = (".md", ".mdc")
 NEVER_PROSE = ("scripts", "hooks", "tests", "test", "testdata", "fixtures", "allowlists", "claude-agents", "agents",
-               "commands", "workflows", "bin")
+               "templates", "commands", "workflows", "bin")
+# Markdown a script parses at run time: token_tally.py reads plan-models.md's price table. By file name, any case.
+NEVER_PROSE_FILES = ("plan-models.md",)
 # A carved-out path is copied into a `## PRs` table cell, which plan_state.py splits on `|`. Only these characters
 # can be recorded safely: no `|`, backtick, control character, or non-ASCII letter that could pass for another name.
 RECORDABLE = re.compile(r"[A-Za-z0-9._/ @+()~,=-]+")
@@ -263,15 +271,15 @@ def floor_table():
         rows.append(row)
     carve = {"opt_in": "Merge prose rules: yes", "lifts": ["agent-rules", "auth"], "markdown": list(MARKDOWN),
              "lifted_patterns": list(LIFTED), "never_under": list(NEVER_PROSE) + [".*"],
-             "recordable": RECORDABLE.pattern, "strict_frontmatter": list(STRICT_FRONTMATTER)}
+             "never_files": list(NEVER_PROSE_FILES), "recordable": RECORDABLE.pattern, "strict_frontmatter": list(STRICT_FRONTMATTER)}
     return {"floor": rows, "prose_carve_out": carve}
 
 
 def prose_path(path):
     """Whether the carve-out may lift this path's agent-rules hit (a strict file's patch is frontmatter_touch's)."""
-    *dirs, _ = path.split("/")
+    *dirs, name = path.split("/")
     return (path.endswith(MARKDOWN) and not any(d.startswith(".") or d.lower() in NEVER_PROSE for d in dirs)
-            and not any(r.search(path) for r in KEPT_RES))
+            and name.lower() not in NEVER_PROSE_FILES and not any(r.search(path) for r in KEPT_RES))
 
 
 def strict_frontmatter(path):
@@ -309,6 +317,20 @@ def changed_lines(patch):
     return out if hunks and not (old or new) else None
 
 
+def markdown_patch(patch):
+    """None when a lifted Markdown path's patch is readable and not a symlink's shape, else why it stays. The files API
+    gives no mode, so a symlink's side is its one-line target: one hunk, each side from line 1 (or empty, for a file
+    added or deleted), one side exactly one line, and a change (a retarget, a link made, removed, or made a file)."""
+    lines = changed_lines(patch)
+    if lines is None:
+        return "its patch is missing, unreadable or cut off"
+    hunks = re.findall(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch, re.M)
+    old_start, old_n, new_start, new_n = hunks[0] if len(hunks) == 1 else ("", "", "", "")
+    if lines and {old_start, new_start} <= {"0", "1"} and "1" in (old_n or "1", new_n or "1"):
+        return "its patch has a symlink's shape: one side is a single line from line 1"
+    return None
+
+
 def frontmatter_touch(patch, text):
     """None when every line the patch changes is below the frontmatter of `text`, the file at the PR head, else why
     the path stays on the floor. The frontmatter opens at line 1 (three or more dashes, past a BOM, then only
@@ -319,7 +341,7 @@ def frontmatter_touch(patch, text):
     if lines is None:
         return "its patch is missing, unreadable or cut off"
     head = newline_lines(text) if text is not None and not hides_text(text) else [""]
-    opens = re.fullmatch(r"﻿?-{3,}[\s﻿]*", head[0])  # either loader's whitespace: Python's \s, and U+FEFF
+    opens = re.fullmatch(r"\ufeff?-{3,}[\s\ufeff]*", head[0])  # either loader's whitespace: Python's \s, and U+FEFF
     end = next((i + 1 for i in range(1, len(head)) if opens and head[i] == "---"), None)
     if end is None:
         return "the file at the PR head has no frontmatter closed by a `---` line, so all of it counts as frontmatter"
@@ -336,7 +358,10 @@ def floor_refusals(files, prose=False, read=None):
     for f in files:
         names = [p for p in (f.get("filename"), f.get("previous_filename")) if p]
         strict = prose and any(prose_path(p) for p in names) and any(strict_frontmatter(p) for p in names)
-        why = frontmatter_touch(f.get("patch"), read(f["filename"])) if strict else None
+        why = markdown_patch(f.get("patch")) if prose and any(p.endswith(MARKDOWN) for p in names) else None
+        if strict and why is None:  # a rename into or out of a strict name makes or drops a live frontmatter unchecked
+            why = ("a strict file renamed: its frontmatter starts or stops applying at a new name"
+                   if len(names) > 1 or f.get("status") == "renamed" else frontmatter_touch(f.get("patch"), read(f["filename"])))
         for path in names:
             for name in floor_classes(path):
                 if prose and (prose_path(path) if name == "agent-rules" else name == "auth" and path.endswith(MARKDOWN)):

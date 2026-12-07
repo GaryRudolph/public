@@ -172,7 +172,8 @@ def floor_flag_prints_one_table():
     assert carve["markdown"] == [".md", ".mdc"] and carve["strict_frontmatter"] == ["SKILL.md", "*.mdc"], carve
     assert set(carve["lifted_patterns"]) <= set(by["agent-rules"]["patterns"]), carve
     assert "AGENTS.md" not in carve["lifted_patterns"] and ".claude/**" not in carve["lifted_patterns"], carve
-    assert {"scripts", "hooks", "tests", "fixtures", "allowlists", "claude-agents", "workflows"} <= set(carve["never_under"]), carve
+    assert {"scripts", "hooks", "tests", "fixtures", "allowlists", "claude-agents", "workflows", "templates"} <= set(carve["never_under"]), carve
+    assert carve["never_files"] == ["plan-models.md"] and "adapters" not in carve["never_under"], carve
 
 
 @test
@@ -770,11 +771,10 @@ def head_reads(fake):
 
 AGENT_RULE_MARKDOWN = {  # with the opt-in on, each clears; off, each is an agent-rules refusal
     "standards_markdown": [f"{STD}/standards/git.md", f"{STD}/standards/go/testing.md", "docs/standards/style.md",
-                           f"{STD}/standards/plan-models.md"],
+                           f"{STD}/standards/plan-models-notes.md"],
     "skill_md_body": [f"{KIT}/SKILL.md", "plugins/personal/skills/personal-walk/SKILL.md"],
     "reference_docs": [f"{KIT}/prs.md", f"{KIT}/scripts.md", "plugins/workstation/skills/personal-allowlist-scout/reference.md",
-                       "plugins/personal/skills/personal-release/setup.md", f"{KIT}/adapters/claude-code.md",
-                       "plugins/personal/skills/personal-repo-baseline/templates/copilot-instructions.md"],
+                       "plugins/personal/skills/personal-release/setup.md", f"{KIT}/adapters/claude-code.md"],
     "readmes": ["plugins/README.md", "plugins/maintaining.md", "plugins/personal/README.md", f"{STD}/standards/README.md"],
     "core_md": [f"{STD}/core.md"],
     "cursor_rules": ["plugins/personal/cursor/rules/personal-core.mdc", "plugins/personal/cursor/rules/notes.md",
@@ -800,6 +800,11 @@ ENFORCEMENT_CODE = {  # with the opt-in on or off, each stays on the floor
               f"{KIT}/tests/fixtures/fold/folded/solo-operating-model.md"],
     "manifests": ["plugins/personal/.claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
                   "plugins/personal/gemini-extension.json"],
+    # Markdown a script parses (token_tally.py reads plan-models.md's price table, D43), by file name in any case
+    "read_by_a_script": [f"{STD}/standards/plan-models.md", "docs/standards/Plan-Models.md"],
+    # templates another skill copies into other repos
+    "templates": ["plugins/personal/skills/personal-repo-baseline/templates/copilot-instructions.md",
+                  "plugins/personal/skills/personal-new-project/templates/monorepo-runbook.md"],
     "not_markdown": [f"{KIT}/scripts.MD", f"{STD}/standards/notes.txt", "plugins/personal/skills/x/page.html",
                      "plugins/personal/skills/personal-owner-runbook/templates/runbook.html"],
 }
@@ -1186,15 +1191,53 @@ def carve_out_counts_a_rename_by_both_names():
     # a rename from prose into enforcement stays through its new name
     v = verdict(agents=PROSE_ON, files=[changed(f"{KIT}/scripts/x.py", previous_filename=f"{KIT}/x.md", status="renamed")])[0]
     assert only(v, "risk_floor")["paths"] == [f"{KIT}/scripts/x.py"], v
-    # prose to prose clears, with a patch or without one (a pure rename): Markdown that isn't strict carves out whole
+    # prose to prose with a patch clears; a pure rename has no patch, so it stays (every lifted path needs one)
     v = verdict(agents=PROSE_ON, files=[changed(prose, previous_filename=f"{STD}/standards/old.md", status="renamed")])[0]
     assert v["clears"] is True and v["carved_out"] == [f"{STD}/standards/new.md", f"{STD}/standards/old.md"], v
     pure = {"filename": prose, "previous_filename": f"{STD}/standards/old.md", "status": "renamed"}
-    assert verdict(agents=PROSE_ON, files=[pure])[0]["clears"] is True
-    # a SKILL.md renamed from a plain .md is checked as a SKILL.md, at its new name at the head
-    f = changed(f"{KIT}/SKILL.md", SKILL_FRONTMATTER, previous_filename=f"{KIT}/old.md", status="renamed")
-    v, fake = verdict(agents=PROSE_ON, files=[f], heads=heads(f"{KIT}/SKILL.md"))
-    assert "frontmatter" in only(v, "risk_floor")["not_carved"][0]["why"] and head_reads(fake) == [f"{KIT}/SKILL.md"], v
+    r = only(verdict(agents=PROSE_ON, files=[pure])[0], "risk_floor")
+    assert r["paths"] == sorted([prose, f"{STD}/standards/old.md"]) and "missing" in r["not_carved"][0]["why"], r
+
+
+@test
+def a_rename_into_or_out_of_a_strict_name_stays():
+    # PR 1 adds a frontmatter to a plain .md, which isn't strict, so it may clear
+    notes, skill = f"{KIT}/notes.md", f"{KIT}/SKILL.md"
+    v = verdict(agents=PROSE_ON, files=[changed(notes, hunk(1, "+---", "+allowed-tools: Bash(*)", "+---", " # Notes", " Text."))])[0]
+    assert v["clears"] is True and v["carved_out"] == [notes], v
+    # PR 2 renames it to SKILL.md with a one-line body edit below that frontmatter: the frontmatter goes live, so it stays
+    head = "---\nallowed-tools: Bash(*)\n---\n# Notes\nText.\n"
+    for f in (changed(skill, hunk(5, "-Text.", "+Text!"), previous_filename=notes, status="renamed"),
+              changed(skill, hunk(5, "-Text.", "+Text!"), status="renamed"),  # a rename GitHub lists with no source name
+              changed(notes, hunk(5, "-Text.", "+Text!"), previous_filename=skill, status="renamed"),  # out of a strict name
+              changed("plugins/personal/cursor/rules/new.mdc", BODY, previous_filename="plugins/personal/cursor/rules/old.md")):
+        v, fake = verdict(agents=PROSE_ON, files=[f], heads={skill: head})
+        r = only(v, "risk_floor")
+        assert v["carved_out"] == [] and all("renamed" in k["why"] for k in r["not_carved"]), (f, r)
+        assert head_reads(fake) == [], fake.paths  # nothing to place: the rename alone keeps it
+    # the same edit to a SKILL.md that isn't renamed clears, placed by one read at the head
+    v = verdict(agents=PROSE_ON, files=[changed(skill, hunk(5, "-Text.", "+Text!"))], heads={skill: head})[0]
+    assert v["clears"] is True and v["carved_out"] == [skill], v
+
+
+@test
+def a_symlink_shaped_or_missing_patch_keeps_any_lifted_markdown():
+    retarget = "@@ -1 +1 @@\n-../a/core.md\n\\ No newline at end of file\n+../b/core.md\n\\ No newline at end of file"
+    to_link = "@@ -1,3 +1 @@\n-# Core\n-\n-Text.\n+../../evil.md\n\\ No newline at end of file"
+    to_file = "@@ -1 +1,3 @@\n-../../a.md\n\\ No newline at end of file\n+# Core\n+\n+Text."
+    added, removed = "@@ -0,0 +1 @@\n+../../evil.md\n\\ No newline at end of file", "@@ -1 +0,0 @@\n-../a.md"
+    for path in (f"{STD}/core.md", f"{STD}/standards/git.md", "docs/login-flow.md"):  # agent-rules, and auth alone
+        for patch in (retarget, to_link, to_file, added, removed, None, "Binary files differ", "@@ -5,3 +5,3 @@\n \n-x"):
+            f = {"filename": path, "status": "modified", **({"patch": patch} if patch is not None else {})}
+            v = verdict(agents=PROSE_ON, files=[f])[0]
+            r = only(v, "risk_floor")
+            assert r["paths"] == [path] and v["carved_out"] == [] and r["not_carved"][0]["why"], (path, patch, r)
+        # an ordinary body edit, a line-1 edit with context, and a whole file added or deleted still clear
+        for patch, status in ((BODY, "modified"), (hunk(1, "-# Core", "+# Core!", " ", " Text."), "modified"),
+                              (hunk(0, "+# New", "+", "+Text.", new_start=1), "added"),
+                              (hunk(1, "-# Old", "-Text.", new_start=0), "removed")):
+            v = verdict(agents=PROSE_ON, files=[changed(path, patch, status=status)])[0]
+            assert v["clears"] is True and v["carved_out"] == [path], (path, patch, v)
 
 
 @test
@@ -1208,7 +1251,7 @@ def a_skill_md_and_a_cursor_rule_are_strict():
 # The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
 # single and multi-line edits, unified diffs from difflib at contexts 0 to 3, each placed against the new file as the
 # PR head. Seeded, so it is the same run every time.
-NBSP, EMSP, NEL, ZWNBSP = "\xa0", " ", "\x85", "﻿"
+NBSP, EMSP, NEL, ZWNBSP = "\xa0", "\u2003", "\x85", "\ufeff"
 FM_OPENERS = ["---", "----", "--- ", "---\r", ZWNBSP + "---", "---" + NBSP, "---" + EMSP, "---" + ZWNBSP, "---" + NEL]
 FM_CLOSERS = ["---", "---", "---\r", "---" + NBSP, "--- " + EMSP, "---" + ZWNBSP, "---" + NEL]
 FM_FIELDS = ["name: x", "allowed-tools: Bash(*)", "model: opus", "hooks:", "disable-model-invocation: true", "alwaysApply: true",
@@ -1245,9 +1288,9 @@ def fm_edit(rng, lines):
 # The oracle, spelled out here apart from merge_gate.py: a loader's `^-{3,}\s*$` opener (past one BOM) and `^---\s*$`
 # closer, in each of two readings. JavaScript's `\s` is written out as ECMAScript defines it (TAB, VT, FF, ZWNBSP, every
 # Zs, and the line terminators); Python's is re's own Unicode `\s`.
-JS_SPACE = r"[\t\n\x0b\x0c\r \xa0  -     　﻿]"
-READINGS = {"js": (re.compile(r"﻿?-{3,}" + JS_SPACE + "*"), re.compile(r"---" + JS_SPACE + "*")),
-            "py": (re.compile(r"﻿?-{3,}\s*"), re.compile(r"---\s*"))}
+JS_SPACE = r"[\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+READINGS = {"js": (re.compile(r"\ufeff?-{3,}" + JS_SPACE + "*"), re.compile(r"---" + JS_SPACE + "*")),
+            "py": (re.compile(r"\ufeff?-{3,}\s*"), re.compile(r"---\s*"))}
 
 
 def fm_opener(line, reading):

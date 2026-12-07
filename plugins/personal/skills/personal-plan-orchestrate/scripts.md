@@ -53,7 +53,12 @@ cloud proxy refuses GraphQL), independently of `personal-ship-pr`'s
 - the run's identity: the login `gh api user` returns;
 - the repo's default branch, and `AGENTS.md` at its head;
 - with the prose carve-out on, each changed `SKILL.md` and Cursor rule at the
-  PR head, to place its frontmatter.
+  PR head, to place its frontmatter. Its content only decides where the
+  frontmatter ends, so a read can keep a path on the floor but never clear
+  one the rest refuses.
+
+From the PR's text it reads only the `Review tier:` line, which can only
+refuse.
 
 It never reads a label, a comment's text, the PR head's own `AGENTS.md`, the
 milestone file or anything the root could pass it. No flag skips a check
@@ -186,23 +191,25 @@ two classes and no other:
 | Class | Lifted from |
 | --- | --- |
 | `auth` | Every Markdown path. The class reads names, never text, so a standard about sessions or tokens clears like any other |
-| `agent-rules` | A Markdown path with no folder named `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `commands`, `workflows` or `bin`, or starting with a dot, whose every `agent-rules` pattern is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. So `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (and `standards/review.md`), `*-plugin/**`, `allowlists/**`, `agents/**`, `bin/**` and the other machine folders keep it |
+| `agent-rules` | A Markdown path with no folder named `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `templates` (copied into other repos), `commands`, `workflows` or `bin`, or starting with a dot, not named `plan-models.md` in any case (`token_tally.py` parses its price table), whose every `agent-rules` pattern is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. So `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (and `standards/review.md`), `*-plugin/**`, `allowlists/**`, `agents/**`, `bin/**` and the other machine folders keep it |
 
-Three tests apply to both:
+Four tests apply to both:
 
 | Test | The path |
 | --- | --- |
 | A recordable name | Every character is an ASCII letter or digit, a space, or one of `. _ / @ + ( ) ~ , = -`, since the root copies `carved_out` into a `## PRs` table cell. A path with a pipe, a backtick, a control character or a non-ASCII letter stays, with the why "its name has characters that can't be recorded safely" |
 | Both names | A rename is checked by its old and its new name, each on its own: a rename out of an enforcement path keeps the old name on the floor |
-| Frontmatter | Only for a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`. The gate reads the file at the PR head, one call per file, and places its frontmatter: line 1 opens it (three or more dashes, past a BOM, then only whitespace) and the first later line that is exactly `---` closes it. A patch that changes a line at or above the closer stays, and so does every edit when the head has no such block, isn't there (a deleted file), or has a character that can hide a line (as for `AGENTS.md` below). A patch GitHub left out or cut off stays; a read that fails is an `error`. Other Markdown carves out whole |
+| A readable patch | A patch GitHub left out (a pure rename among them) or cut off stays, and so does one with a symlink's shape, since the files API gives no mode: one hunk, each side from line 1 (or empty, for a file added or deleted), one side exactly one line. A Markdown file added or deleted whole with more than one line clears |
+| Frontmatter | Only for a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`. A rename into or out of such a name stays, whatever the patch, since it makes a frontmatter live or drops one unchecked. Otherwise the gate reads the file at the PR head, one call per file, and places its frontmatter: line 1 opens it (three or more dashes, past a BOM, then only whitespace) and the first later line that is exactly `---` closes it. A patch that changes a line at or above the closer stays, and so does every edit when the head has no such block, isn't there (a deleted file), or has a character that can hide a line (as for `AGENTS.md` below). A read that fails is an `error`. Other Markdown needs only the tests above |
 
 Any other class the path hits still refuses: `standards/secrets/` stays on
 `secrets`, a skill's `CHANGELOG.md` on `release`. What stays with the Owner,
 opted in or not: `AGENTS.md`, which holds both lines; `.claude/` and the
 other harness folders; `allowlists/`, `agents/` and the machine folders;
 under `plugins/` and `skills/` the scripts (`merge_gate.py` among them),
-hooks, guards, tests and their fixtures, `claude-agents/`, `commands/` and
-manifests; a `SKILL.md` or Cursor rule frontmatter; and every other class,
+hooks, guards, tests and their fixtures, `claude-agents/`, `commands/`,
+`templates/`, `plan-models.md` and manifests; a `SKILL.md` or Cursor rule
+frontmatter, or its rename; a symlink-shaped or missing patch; and every other class,
 CI workflows among them. A path the floor doesn't list, such as a `tests/`
 folder or a `Makefile` elsewhere in a repo, was never on it. `--floor`
 prints the carve-out as `prose_carve_out`.
@@ -211,9 +218,10 @@ Tests: one per `reason`, one per tier-line form (a risk tag at each position and
 in each case, the key's case, a tier word in prose, fenced and unclosed code),
 one per floor class, one per auth stem, one per later-added floor pattern; for
 the carve-out one per class of path (agent-rule Markdown clears, auth-named
-Markdown clears, enforcement code stays, a `SKILL.md` frontmatter edit stays
-while a body edit clears, `AGENTS.md` stays, and without the opt-in nothing is
-carved), names a table cell can't hold, a newline in a path, the opt-in's
+Markdown clears, enforcement code, `templates/` and `plan-models.md` stay, a
+`SKILL.md` frontmatter edit or rename stays while a body edit clears, a
+symlink-shaped or missing patch stays, `AGENTS.md` stays, and without the
+opt-in nothing is carved), names a table cell can't hold, a newline in a path, the opt-in's
 forms, renames, a seeded property test (random Markdown files and edits, long
 frontmatters among them, Unicode whitespace after the dashes with U+FEFF and
 NEL among it, diffs at contexts 0 to 3, placed against the new file as the
@@ -350,7 +358,8 @@ a PR, or change what the merge gate reads (`create_or_update_file`,
 subagent can't run outside the guard and a worker does its unit itself; the
 session tools (`create_session`, `archive_session`, `unarchive_session`,
 `interrupt_session`, `send_message`, `switch_environment`,
-`request_computer_folder`), the card tool (`spawn_task`) and the
+`request_computer_folder`, `add_repo`, `subscribe_pr_activity`, `watch_url`,
+`create_environment`, `update_environment`), the card tool (`spawn_task`) and the
 scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
 `ScheduleWakeup`). `tests/orchestrate_check.py` fails when one is missing.
