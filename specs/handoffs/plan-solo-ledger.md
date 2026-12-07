@@ -157,9 +157,18 @@ the single model its header names.
   one-way rule below. Delete the skill.
 - Keep `personal-plan-segment` as orchestrate's internal unit runner if the
   rework still needs it; delete it if not.
-- **Validators**: a fresh reviewer per wave, and before each check-in a fresh
-  milestone review at the tier's level. This absorbs the milestone review gate:
-  no separate review card.
+- **Review in four layers, each once.** The author never judges its own work,
+  and no change pays for the same review twice:
+
+  | Layer | Who | What | When it's skipped |
+  | --- | --- | --- | --- |
+  | Verify | The worker itself | Build, tests, lint, doctor, its acceptance criteria; a fix until green. Checks, not judgment: no review skill | Never |
+  | Early review | A fresh reviewer at the unit's tier level | A `[study]` or `[xdeep]` unit that later work builds on, before anything stacks on it | Every other unit: its PR's review covers it |
+  | PR review | The harness's `/code-review` in the draft round, at the PR's tier and risk level (review-agent.md), plus `/security-review` for `[security]` and any review a ruleset requests | Every finding gets an outcome; this is the review that gates a root merge | `[skim]`/`[skip]` PRs with no risk tag, as today |
+  | Main review | `personal-codebase-review` incremental on the default branch | Cross-PR issues no diff shows; findings become steps or walk items | When every PR since the last one was `[skim]`/`[skip]`; it runs once per check-in, not per PR |
+
+  This absorbs the milestone review gate: no separate review card or walk
+  card. Full reviews stay on the Owner's schedule.
 - **Children don't start children.** Only the root starts sessions, cards or
   scheduled tasks. A child (or worker) may fan out to subagents inside its own
   unit, but never to another session. Anything it finds beyond its unit (a
