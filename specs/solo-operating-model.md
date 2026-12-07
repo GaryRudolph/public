@@ -410,6 +410,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
 | 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
 | 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | - | - |
+| 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | - | - |
 
 ## Decision log
 
@@ -524,6 +525,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D54, reversible (Owner, 09:56 UTC): confirm PR 5's six decisions (C24).** D38 stands. Undo: per item in #200.
 - **D55, reversible (Owner, 09:58 UTC): confirm PR 6's ten decisions (C19).** D35 stands, including Execute plans keeping their spec in their one PR. Undo: per item in #198.
 - **D56, reversible (Owner, 10:00 UTC): leave runbook pastes readable at view until a page is first shared (C20, option a).** Runbook pages are private Artifacts unless the Owner shares one; the trigger to make `pastes` owner-readable is the first shared runbook page (solo.md "Security in reviews and plans"). Undo: make the read rule owner-only.
+- **D57, reversible (Owner, 10:02 UTC): an Execute session runs its approved plan without pausing (C12, r3.f1, option a).** One clause in core.md "Wait for approval" and plan-execution.md: an `Execute specs/<topic>.md` session runs as a `Done when` line would. m4.s20, PR 10. Undo: remove the clause.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -634,12 +636,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C12 An Execute session: pause per step or run through (r3.f1, high)
-Kind: decision
-Rec: (a) Execute runs its approved plan without pausing, as a `Done when` line would: one clause in core.md "Wait for approval" and plan-execution.md (b) Execute pauses per step unless its prompt has `Done when`, and execute.md says so
-Outcome: pending
-Note: core.md and plan-execution.md tie "approval covers the run" to runs only; execute.md says don't pause.
 
 ### C13 Review the unreviewed range before r3 is logged (r3.f26)
 Kind: decision
@@ -796,6 +792,10 @@ merge_gate.py and its tests, scripts.md's floor table, solo.md "PRs and merges":
 #### s19 - [fast] Five more tools off the worker's list
 State: todo, PR 9.
 plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52).
+
+#### s20 - [exec] Prose from the main review's decisions
+State: todo, PR 10, after PR 9 merges (its lighter floor lets the root merge this one).
+core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1).
 
 #### s14 - [exec] Run-handle session titles
 State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver). Also finds why the title hook doesn't fire (C23), and carries D45's two moved edits.
