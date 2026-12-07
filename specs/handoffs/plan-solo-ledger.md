@@ -130,6 +130,14 @@ Otherwise, per wave:
 On a harness that can't set a model per subagent (Grok Build), workers run on
 the root's model and the file records it; nothing stops for a human swap.
 
+**The root runs on Opus 5.5 high.** Its job is now judgment (reversible or
+one-way, merge or wait, stack or park, deviations, walk recommendations),
+and its mistakes land on the Owner. Its context stays small because state is
+in the file and scripts do the bookkeeping, so the 2x over Sonnet is a small
+share of a run; workers carry the volume on their tier's model. This drops
+`parent sonnet` and the Opus advisor subagent. An `Execute` session runs on
+the single model its header names.
+
 - Keep `personal-plan-tag-tiers`: tags, model picker, effort.
 - Fold `personal-merge-train` in: a set of fixes becomes a plan with
   one milestone per group, and its decision rubric becomes the reversible /
@@ -145,8 +153,28 @@ the root's model and the file records it; nothing stops for a human swap.
 - **Context**: the root compacts freely; when it grows large it starts its own
   successor from the milestone file and archives itself once the successor
   confirms.
-- **Health**: a scheduled check from the root flags any child with no progress
-  for over an hour (rate limits, stuck turns) and restarts or reports it.
+- **Waiting cheaply.** Every wake re-reads the root's whole context: cheap
+  inside the prompt cache (an hour here; Opus cached input is $0.20/M), full
+  price after it ($4/M). So:
+  - **No turn without work.** At any wait (CI, a child, the Owner) the root
+    updates the file and ends the turn. No polling, no standing-by turns.
+  - **Wake only on actionable events.** Drop superseded and cancelled CI runs,
+    the root's own ready-for-review echo, and bot comments already handled.
+    One subscription per PR, held by the root; no separate watcher sessions.
+  - **Long wait, large context: restart small.** Before a wait likely to
+    outlast the cache (a check-in, a slow CI, a rate limit) with more than
+    about 100k tokens in context, the root makes sure the file holds
+    everything and the next wake starts a fresh root from it, instead of
+    paying full price to re-read a stale context.
+  - **Workers end when their unit ends.** A worker hands its PR or commits to
+    the root and ends; an `[xdeep]` or `[deep]` worker never stays alive to
+    watch CI. Workers return a short summary, not their transcript, and
+    validators read the diffs so the root doesn't.
+  - **The health check doesn't wake Opus.** An hourly scheduled Haiku session
+    reads the file and the children's state, and pings the root only when a
+    child has made no progress for over an hour (rate limit, stuck turn).
+  - **The check-in walk runs on the file.** If the root is large when the
+    Owner arrives, a fresh root runs the walk from the file's queue.
 - **Follow-ups stay inside**: a discovered fix or flake becomes a new step in
   the file, run by the root, never a card outside the set.
 - **Budget**: a token budget per milestone; crossing it is a check-in item.
@@ -245,6 +273,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 14 | review-agent.md every `[security]` finding waits; Copilot template "security issues are always blocking" | Scoped as in section 7 |
 | 15 | plan-tokens.md / plan-cost.md (Token log, Cost table, cost-guard stop) | A budget line per milestone, crossing it is a check-in item; trim what nobody reads |
 | 16 | git.md "Stacked PRs" condition 2 (no stacking on a `[study]` PR a person hasn't approved) and core.md "Stack dependent PRs, sparingly" | Inside a run, the root may stack on a `[study]` PR waiting for the Owner; the rework risk is the root's |
+| 17 | `personal-plan-orchestrate` parent on Sonnet high with an Opus advisor (`parent sonnet` / `parent opus`) | Root on Opus high; no advisor, no mode switch |
 
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
@@ -259,7 +288,7 @@ The operating model above; core.md gets "Optimize for the Owner's time", the
 monorepo default, and the rewritten Queue sessions, approval, walk and merge
 bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-16 to the standards files
+#### s2 - [exec] Apply conflicts 1-17 to the standards files
 Link back to solo.md rather than restating it.
 
 #### s3 - [fast] Docs map and validation
