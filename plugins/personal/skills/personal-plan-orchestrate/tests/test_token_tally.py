@@ -7,45 +7,57 @@ import sys
 import tempfile
 from pathlib import Path
 
-scripts, table = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+scripts, real_table = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 tmp = Path(tempfile.mkdtemp())
-sess = tmp / "sess-1"
+S, O, H = "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5-20251001"
+
+# Round rates of the tests' own, in the table's shape: input, cached input, output per million tokens.
+table = tmp / "plan-models.md"
+table.write_text("""# Models
+
+## Model price table
+
+| Model | Used by | Input | Cached input | Output |
+|---|---|---|---|---|
+| `claude-opus-5-5` | deep | $10.00 | $1.00 | $50.00 |
+| `claude-sonnet-5-5` | exec | $2.00 | $0.20 | $10.00 |
+| `claude-haiku-4-5` | old | $1.00 | $0.10 | $5.00 |
+
+## Next section
+
+| `claude-other` | x | $99.00 | $99.00 | $99.00 |
+""")
 
 
-def call(mid, model, out, stop, inp=10, read=1000, write=100):
+def call(mid, model, out, stop, inp=1000, read=0, write=0, write_1h=0):
     msg = {"id": mid, "model": model, "usage": {"input_tokens": inp, "cache_read_input_tokens": read,
-           "cache_creation": {"ephemeral_5m_input_tokens": write, "ephemeral_1h_input_tokens": 0}, "output_tokens": out}}
+           "cache_creation": {"ephemeral_5m_input_tokens": write, "ephemeral_1h_input_tokens": write_1h}, "output_tokens": out}}
     if stop:
         msg["stop_reason"] = "end_turn"
     return {"type": "assistant", "message": msg}
 
 
-def agent(name, label, lines, at=None):
-    d = (at or sess) / "subagents" / "workflows" / "wf_1"
-    d.mkdir(parents=True, exist_ok=True)
-    (d / f"agent-{name}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+def put(path, lines):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines))
+
+
+def agent(session, name, label, lines):
+    d = session / "subagents"
+    put(d / f"agent-{name}.jsonl", lines)
     (d / f"agent-{name}.meta.json").write_text(json.dumps({"description": label}))
 
 
-S, O = "claude-sonnet-5-5", "claude-opus-5-5"
-# A Sonnet fix-up worker: call a has a stop_reason copy (exact), call b never does (placeholder 12).
-agent("w", "Wave 2-fix of 4 [exec] repo-b m1 s3", [call("a", S, 3, False), call("a", S, 500, True), call("b", S, 12, False), call("b", S, 12, False)])
-agent("r", "Review Wave 2-fix of 4 [exec] repo-b m1 s3", [call("c", O, 800, True)])
-agent("x", "Wave 2 of 4 [deep] repo-a m1 s2 (retry)", [call("d", O, 9, False)])
-agent("f2", "Wave 2-fix2 of 4 [exec] repo-b m1 s3", [call("e", S, 700, True)])
-agent("r2", "Review Wave 2-fix2 of 4 [exec] repo-b m1 s3 (retry)", [call("f", O, 600, True)])
-agent("h", "Wave 1 of 4 [fast] repo-c m1 s1", [call("g", "claude-haiku-4-5-20251001", 50, True)])
-agent("h5", "Wave 1 of 4 [fast] repo-d m1 s2", [call("h5", "claude-haiku-5-5", 50, True)])
-agent("rh", "Review Wave 1 of 4 [fast] repo-d m1 s2", [call("rh", S, 100, True)])  # a [fast] unit's review runs Sonnet
-launch = lambda rid: {"type": "user", "toolUseResult": {"status": "async_launched", "runId": rid}, "message": {"content": []}}
-(tmp / "sess-1.jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
-    call("p1", O, 300, True), launch("wf_1"), call("p2", O, 400, True, inp=20), launch("wf_2"), call("p3", O, 900, True)]))
-
-
-def tally(*extra, at=None):
-    out = subprocess.run([sys.executable, "-I", str(scripts / "token_tally.py"), "--session-dir", str(at or sess), "--table", str(table), *extra],
+def tally(session, tbl=table):
+    out = subprocess.run([sys.executable, "-I", str(scripts / "token_tally.py"), "--session-dir", str(session), "--table", str(tbl)],
                          capture_output=True, text=True)
     return out.returncode, out.stdout, out.stderr
+
+
+def result(session, tbl=table):
+    rc, out, err = tally(session, tbl)
+    assert rc == 0, (rc, err)
+    return json.loads(out)
 
 
 tests = []
@@ -57,135 +69,90 @@ def test(fn):
 
 
 @test
-def a_call_with_a_stop_reason_line_is_exact_and_one_without_is_estimated():
-    rc, out, _ = tally("--json")
-    rows = {r["row"]: r for r in json.loads(out)["rows"]}
-    w = rows["wave-2-fix repo-b-m1-s3"]
-    assert w["output"] == 500 + 1000 and w["estimated_calls"] == 1 and w["input"] == 20, w
-    assert rows["review-wave-2-fix repo-b-m1-s3"]["estimated_calls"] == 0
+def one_session_totals_its_own_calls_and_every_subagents_by_model():
+    s = tmp / "sess-1"
+    put(s.with_suffix(".jsonl"), [call("p1", O, 100, True, inp=2000, read=10_000), {**call("sc", O, 9, True), "isSidechain": True}])
+    agent(s, "w", "m2.s2 worker", [call("a", S, 500, True, inp=1_000_000, read=2_000_000, write=100_000, write_1h=50_000)])
+    agent(s, "r", "m2.s3 worker", [call("b", H, 1000, True, inp=1_000_000)])
+    out = result(s)
+    assert out["session"] == "sess-1" and out["output_estimated"] is False and out["unpriced"] == [], out
+    sonnet = out["models"][S]
+    assert sonnet == {"input": 1_000_000, "cache_read": 2_000_000, "cache_write": 150_000, "output": 500, "usd": 2.0 + 0.4 + 0.25 + 0.2 + 0.005}, sonnet
+    assert out["models"][O]["input"] == 2000 and out["models"][O]["output"] == 100, out["models"][O]  # the sidechain copy isn't counted twice
+    assert out["models"][O]["usd"] == round((2000 * 10 + 10_000 * 1 + 100 * 50) / 1e6, 4)
+    assert out["models"][H]["usd"] == round(1.0 + 1000 * 5 / 1e6, 4)  # a dated id prices by its family
+    assert out["usd"] == round(sum(m["usd"] for m in out["models"].values()), 4), out
 
 
 @test
-def estimated_lines_say_so_and_name_the_session():
-    _, out, _ = tally()
-    line = next(l for l in out.splitlines() if l.startswith("tokens wave-2-fix "))
-    assert line.endswith("API-equiv (output est.) session sess-1"), line
-    review = next(l for l in out.splitlines() if l.startswith("tokens review-wave-2-fix "))
-    assert review.endswith("API-equiv"), review
+def one_row_per_subagent_names_the_model_it_ran_on():
+    s = tmp / "sess-2"
+    agent(s, "w", "m2.s2 worker", [call("a", S, 100, True)])
+    agent(s, "x", "m2.s2 worker", [call("b", O, 100, True)])  # a retry that reused the label and ran on another model
+    rows = result(s)["agents"]
+    assert sorted((r["label"], r["model"]) for r in rows) == [("m2.s2 worker", O), ("m2.s2 worker", S)], rows
+    assert all(r["usd"] > 0 for r in rows)
+    out = result(s)
+    assert "rows" not in out and out["models"].keys() == {S, O}
 
 
 @test
-def a_retry_keeps_its_wave_row_and_routes_by_its_own_tier():
-    rc, out, err = tally("--check-routing")
-    assert "tokens wave-2 repo-a-m1-s2 (claude-opus-5-5)" in out and rc == 0, (rc, err)
+def a_nested_subagent_folder_and_a_missing_label_still_count():
+    s = tmp / "sess-3"
+    put(s / "subagents" / "workflows" / "wf_1" / "agent-deep.jsonl", [call("a", S, 10, True)])
+    out = result(s)
+    assert out["models"][S]["output"] == 10 and out["agents"][0]["label"] == "deep", out
 
 
 @test
-def the_parent_line_covers_one_window_between_launches():
-    _, out, _ = tally("--json", "--parent-window", "wf_1:wf_2", "--parent-row", "orchestrator-wave-1 m1-s1")
-    p = next(r for r in json.loads(out)["rows"] if r["row"].startswith("orchestrator"))
-    assert p["row"] == "orchestrator-wave-1 m1-s1" and p["output"] == 400 and p["input"] == 20, p
-    _, out, _ = tally("--json", "--parent-window", "start:wf_1", "--parent-row", "orchestrator-kickoff plan-x")
-    p = next(r for r in json.loads(out)["rows"] if r["row"].startswith("orchestrator"))
-    assert p["output"] == 300, p
-    _, out, _ = tally("--json")
-    assert not any(r["row"].startswith("orchestrator") for r in json.loads(out)["rows"])
+def a_call_without_a_stop_reason_line_is_estimated_at_1000_output_tokens():
+    s = tmp / "sess-4"
+    agent(s, "w", "m2.s2 worker", [call("a", O, 3, False), call("a", O, 5, False), call("b", O, 700, False), call("b", O, 700, True)])
+    out = result(s)
+    assert out["output_estimated"] is True and out["models"][O]["output"] == 1000 + 700, out
+    assert out["models"][O]["input"] == 2000  # one call per message id: two ids, 1000 input each
 
 
 @test
-def a_second_fix_up_gets_its_own_rows():
-    rc, out, err = tally("--json", "--check-routing")
-    rows = {r["row"]: r for r in json.loads(out)["rows"]}
-    assert rows["wave-2-fix2 repo-b-m1-s3"]["output"] == 700 and rows["review-wave-2-fix2 repo-b-m1-s3"]["output"] == 600, rows.keys()
-    assert rc == 0, err
+def a_model_with_no_rate_is_listed_and_left_out_of_the_total():
+    s = tmp / "sess-5"
+    agent(s, "w", "m2.s2 worker", [call("a", "claude-mystery-1", 100, True), call("b", S, 100, True, inp=1_000_000)])
+    out = result(s)
+    assert out["unpriced"] == ["claude-mystery-1"] and out["models"]["claude-mystery-1"]["usd"] is None, out
+    assert out["usd"] == out["models"][S]["usd"] and any(r["usd"] is None for r in out["agents"]), out
 
 
 @test
-def labels_outside_the_fix_up_grammar_get_no_row():
-    sys.path.insert(0, str(scripts))
-    from token_tally import row_for
-    assert row_for("Wave 2-fix12 of 4 [exec] repo-b m1 s3") == ("wave-2-fix12 repo-b-m1-s3", "exec")
-    for bad in ("Wave 2-fix1 of 4 [exec] repo-b m1 s3", "Wave 2-fix01 of 4 [exec] repo-b m1 s3", "Wave 2-fix0 of 4 [exec] repo-b m1 s3"):
-        assert row_for(bad) == (bad, None), row_for(bad)
+def an_empty_or_missing_session_totals_nothing():
+    out = result(tmp / "sess-6")
+    assert out["usd"] == 0 and out["models"] == {} and out["agents"] == [] and out["output_estimated"] is False, out
 
 
 @test
-def a_lines_model_drops_the_date_suffix_and_pricing_uses_the_raw_id():
-    rc, out, err = tally("--check-routing")
-    line = next(l for l in out.splitlines() if l.startswith("tokens wave-1 repo-c-m1-s1 "))
-    assert "(claude-haiku-4-5):" in line and "20251001" not in line and "n/a" not in line, line
-    rows = {r["row"]: r for r in json.loads(tally("--json")[1])["rows"]}
-    assert (rows["wave-1 repo-c-m1-s1"]["model"], rows["wave-1 repo-c-m1-s1"]["model_id"]) == ("claude-haiku-4-5", "claude-haiku-4-5-20251001")
-    assert rc == 0, err
+def the_script_prints_only_json_and_writes_nothing():
+    s = tmp / "sess-7"
+    agent(s, "w", "m2.s2 worker", [call("a", S, 10, True)])
+    before = sorted(p.name for p in tmp.rglob("*"))
+    rc, out, err = tally(s)
+    assert rc == 0 and not err and out.lstrip().startswith("{"), (rc, out, err)
+    assert sorted(p.name for p in tmp.rglob("*")) == before
 
 
 @test
-def haiku_5_5_is_priced():
-    line = next(l for l in tally()[1].splitlines() if l.startswith("tokens wave-1 repo-d-m1-s2 "))
-    assert "(claude-haiku-5-5):" in line and "n/a" not in line, line
+def the_real_price_table_loads_and_prices_the_pickers_models():
+    s = tmp / "sess-8"
+    agent(s, "w", "m2.s2 worker", [call("a", "claude-opus-5-5", 10, True), call("b", "claude-haiku-5-5", 10, True), call("c", "claude-sonnet-5-5", 10, True)])
+    out = result(s, real_table)
+    assert out["unpriced"] == [] and out["usd"] > 0, out
 
 
 @test
-def a_fast_units_review_expects_sonnet_and_an_opus_one_is_misrouted():
-    rc, out, err = tally("--json", "--check-routing")
-    assert rc == 0 and "review-wave-1 repo-d-m1-s2" in out, (rc, err)
-    at = tmp / "opus-fast-review"
-    agent("rh2", "Review Wave 1 of 4 [fast] repo-d m1 s2", [call("rh2", O, 100, True)], at=at)
-    agent("rc2", "Review Wave 2-fix of 4 [fast] repo-b m1 s3", [call("rc2", S, 100, True)], at=at)  # a check-only fix-up's review
-    agent("wc2", "Wave 2-fix of 4 [fast] repo-b m1 s3", [call("wc2", "claude-haiku-5-5", 20, True)], at=at)
-    rc, out, err = tally("--json", "--check-routing", at=at)
-    assert rc == 2 and json.loads(out)["misrouted"] == [["review-wave-1 repo-d-m1-s2", O]], (rc, out)
+def a_table_with_no_price_section_fails():
+    bad = tmp / "empty.md"
+    bad.write_text("# nothing\n")
+    rc, _, err = tally(tmp / "sess-1", bad)
+    assert rc != 0 and "Model price table" in err, (rc, err)
 
-
-@test
-def one_model_forced_on_every_workflow_agent_is_misrouted_on_each_other_tier():
-    # CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL runs every workflow agent on one model, whatever plan-segment.js
-    # passes. Workers expect their tier's alias and reviews Opus, or Sonnet after [fast], so each row on another model is flagged.
-    run = [("Wave 1 of 3 [xdeep] repo-a m1 s1", "wave-1 repo-a-m1-s1"), ("Review Wave 1 of 3 [xdeep] repo-a m1 s1", "review-wave-1 repo-a-m1-s1"),
-           ("Wave 2 of 3 [exec] repo-b m2 s1", "wave-2 repo-b-m2-s1"), ("Review Wave 2 of 3 [exec] repo-b m2 s1", "review-wave-2 repo-b-m2-s1"),
-           ("Wave 3 of 3 [fast] repo-c m3 s1", "wave-3 repo-c-m3-s1"), ("Review Wave 3 of 3 [fast] repo-c m3 s1", "review-wave-3 repo-c-m3-s1")]
-    wrong = {S: {0, 1, 3, 4}, O: {0, 2, 4, 5}, "claude-haiku-5-5": {0, 1, 2, 3, 5}}
-    for forced, flagged in wrong.items():
-        at = tmp / f"forced-{forced}"
-        for i, (label, _) in enumerate(run):
-            agent(f"f{i}", label, [call(f"f{i}", forced, 50, True)], at=at)
-        rc, out, err = tally("--json", "--check-routing", at=at)
-        assert rc == 2, (forced, rc, err)
-        assert sorted(r for r, _ in json.loads(out)["misrouted"]) == sorted(run[i][1] for i in flagged), (forced, out)
-
-
-
-@test
-def a_sonnet_parents_escalation_is_its_own_opus_row_found_beside_the_runs():
-    at = tmp / "escalate"
-    agent("w", "Wave 2 of 3 [exec] repo-b m1 s4", [call("w", S, 50, True)], at=at)
-    top = at / "subagents"
-    (top / "agent-e.jsonl").write_text(json.dumps(call("e", O, 70, True)) + "\n")
-    (top / "agent-e.meta.json").write_text(json.dumps({"description": "Escalate Wave 2 of 3 [exec] repo-b m1 s4"}))
-    (top / "agent-o.jsonl").write_text(json.dumps(call("o", S, 70, True)) + "\n")  # another Agent call: not this tally's
-    (top / "agent-o.meta.json").write_text(json.dumps({"description": "Explore the repo"}))
-    rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
-    assert rc == 0 and "tokens escalate-wave-2 repo-b-m1-s4 e (claude-opus-5-5)" in out and "Explore" not in out, (rc, out, err)
-    (top / "agent-e.jsonl").write_text(json.dumps(call("e", S, 70, True)) + "\n")
-    rc, out, err = tally("--run", "wf_1", "--check-routing", at=at)
-    assert rc == 2 and "escalate-wave-2 repo-b-m1-s4" in err, (rc, err)
-
-
-@test
-def context_is_the_parents_last_call_and_skips_subagent_records():
-    at = tmp / "ctx-1"
-    side = {**call("s1", S, 5, True, inp=1, read=900_000, write=0), "isSidechain": True}
-    at.with_suffix(".jsonl").write_text("".join(json.dumps(x) + "\n" for x in [
-        call("p1", O, 300, True, inp=10, read=50_000, write=5_000), launch("wf_1"),
-        call("p2", O, 400, True, inp=20, read=160_000, write=2_000), side]))
-    rc, out, err = tally("--context", "--json", at=at)
-    assert rc == 0 and json.loads(out) == {"context_tokens": 162_020}, (rc, out, err)
-    rc, out, _ = tally("--context", at=at)
-    assert out.startswith("context: ~160k tokens"), out
-    empty = tmp / "ctx-2"
-    empty.with_suffix(".jsonl").write_text("")
-    rc, out, _ = tally("--context", "--json", at=empty)
-    assert json.loads(out) == {"context_tokens": 0}, out
 
 failed = 0
 for fn in tests:

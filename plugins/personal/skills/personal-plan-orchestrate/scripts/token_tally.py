@@ -1,35 +1,24 @@
 #!/usr/bin/env python3
-"""Tally real token usage for personal-plan-orchestrate on Claude Code.
+"""Tally one Claude Code session's real token usage and API-equivalent spend.
+
+    token_tally.py --session-dir <dir> [--table <plan-models.md>]
 
 Reads the transcripts Claude Code writes under a session directory
-(~/.claude/projects/<project-slug>/<session-id>/), groups usage by plan row
-(wave-N, wave-N-fix, wave-N-fix2, ..., the matching review-wave rows, and
-with --parent-window an orchestrator row) and resolved model, and prices it at the
-list rates in plan-models.md's Model price table, so the table stays the
-single source of rates.
+(~/.claude/projects/<project-slug>/<session-id>/ and its sibling
+<session-id>.jsonl): the session's own calls and every subagent's. Prints one
+JSON object: the session id, the total in dollars, the tokens and dollars per
+model, and one row per subagent with the model it ran on, so a dispatcher can
+see a unit that ran on another model than the one it asked for. Rates come
+from the Model price table in plan-models.md at run time, so the table stays
+the single source. A model with no rate is listed under `unpriced` and left
+out of the total. It prints nothing else and writes nothing.
 
-Usage follows plan-tokens.md "Token accounting - source precedence": one
+Counting follows plan-tokens.md "Token accounting - source precedence": one
 call per message.id, from its line with stop_reason, which carries the final
 counts. A call with no such line (almost every Opus call in a subagent file)
 logs a streaming placeholder (1-24) as output_tokens: its input-side counts
-are kept, its output is estimated at 1,000 tokens, and its token line is
-labeled (output est.) and ends with session <id>. A line's <model> drops a
-trailing -YYYYMMDD; pricing and --check-routing use the raw id.
-
-With --context, print only the parent's context now: the last main-transcript
-call's input, cache read and cache write tokens, which a stop compares with the
-~150k threshold (session-handover.md "Session lifetime and context").
-
-An agent labeled "Escalate Wave <n> of <t> [<tier>] <group>" is a Sonnet parent's
-Opus escalation (SKILL.md "The parent"): row escalate-wave-<n> <group> <agent id>,
-expected on Opus. The agent id keeps each escalation its own line, so a later
-session's escalation of the same wave never replaces an earlier one's. With --run,
-the top-level subagents/ folder is scanned for them too, since the Agent tool
-writes them there, beside the workflow runs.
-
-With --check-routing, exit 2 when an agent ran on another model than its
-tier's (an availableModels substitution, or a wrong alias): a worker on its
-tier's alias, a review on Sonnet after a [fast] unit and Opus otherwise.
+are kept, its output is estimated at 1,000 tokens, and `output_estimated` is
+true.
 """
 
 import argparse
@@ -43,15 +32,7 @@ _SKILL = Path(__file__).resolve().parents[1]
 ORG = _SKILL.name.removesuffix("-plan-orchestrate")
 DEFAULT_TABLE = _SKILL.parent / f"{ORG}-standards/standards/plan-models.md"
 ROW_RE = re.compile(r"^\|\s*`([^`]+)`(?:\s*/\s*`[^`]+`)?(?:\s*\(([^)]*)\))?\s*\|[^|]*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|\s*\$([\d.]+)\s*\|")
-# A fix-up of wave N is N-fix, then N-fix2, N-fix3 (plan-waves.md "Fix-up waves"); never N-fix1 or N-fix02.
-LABEL_RE = re.compile(r"^(?:(Review|Draft|Judge|Escalate)\b[^W]*)?Wave (\d+(?:-fix(?:[2-9]|[1-9]\d+)?)?) of \d+ \[(\w+)\] (.+?)(?: \(retry\))?$")
 OUTPUT_EST = 1_000  # tokens per call without a stop_reason line (plan-tokens.md)
-DATE_SUFFIX = re.compile(r"-\d{8}$")  # claude-haiku-4-5-20251001 prints as claude-haiku-4-5
-
-
-def slug(model):
-    """The model as a token line names it: no date suffix (plan-tokens.md "Token line format")."""
-    return DATE_SUFFIX.sub("", model)
 
 
 def load_rates(table_path):
@@ -79,25 +60,12 @@ def rate_for(model, rates):
     return rates[max(keys, key=len)] if keys else None
 
 
-def load_aliases(table_path):
-    """Tier -> Claude Code alias, from the model picker's Claude Code row."""
-    row = next(l for l in Path(table_path).read_text().splitlines() if l.startswith("| Claude Code |"))
-    cells = [c.strip() for c in row.strip("|").split("|")][1:5]
-    out = {t: re.search(r"`/model (\w+)`", c).group(1) for t, c in zip(("xdeep", "deep", "exec", "fast"), cells)}
-    return out
-
-
-def row_for(label):
-    m = LABEL_RE.match(label or "")
-    if not m:
-        return label or "unlabelled", None
-    kind, wave, tier, group = m.groups()
-    prefix = {"Review": "review-wave", "Escalate": "escalate-wave"}.get(kind, "wave")
-    # Workers run on their tier's model. Reviews run Sonnet after a [fast] unit (a check-only fix-up is
-    # labeled [fast] too) and Opus otherwise; drafts and judges run Opus (plan-segment.js REVIEWER), and so does a
-    # Sonnet parent's escalation (SKILL.md "The parent").
-    expect = tier if kind is None else "exec" if kind == "Review" and tier == "fast" else "deep"
-    return f"{prefix}-{wave} {re.sub(r'[^A-Za-z0-9.]+', '-', group).strip('-')}", expect
+def records_of(path):
+    for n, line in enumerate(path.read_text().splitlines()):
+        try:
+            yield n, json.loads(line)
+        except ValueError:
+            continue
 
 
 def calls_of(records):
@@ -123,64 +91,20 @@ def calls_of(records):
             yield model, {**usage, "output_tokens": OUTPUT_EST}, True
 
 
-def records_of(path):
-    for n, line in enumerate(path.read_text().splitlines()):
-        try:
-            yield n, json.loads(line)
-        except ValueError:
-            continue
+def blank():
+    return {"input": 0, "cache_read": 0, "write_5m": 0, "write_1h": 0, "output": 0}
 
 
-def window(path, start, end):
-    """Main-transcript records after the launch result of run `start` (or the session start) through
-    the launch result of run `end` (or the end): the parent's work between two launches."""
-    inside = start == "start"
-    for n, rec in records_of(path):
-        if rec.get("isSidechain"):
-            continue
-        rid = (rec.get("toolUseResult") or {}).get("runId") if isinstance(rec.get("toolUseResult"), dict) else None
-        if inside:
-            yield n, rec
-            if rid and rid == end:
-                return
-        elif rid and rid == start:
-            inside = True
-
-
-def context_now(path):
-    """The parent's context at its last call: that call's input, cache read and cache write tokens; 0 before any."""
-    last = {}
-    for _, rec in records_of(path):
-        msg = rec.get("message")
-        if rec.get("type") == "assistant" and not rec.get("isSidechain") and isinstance(msg, dict) and msg.get("usage"):
-            last = msg["usage"]
-    write = last.get("cache_creation_input_tokens")
-    if write is None:
-        write = sum((last.get("cache_creation") or {}).values())
-    return last.get("input_tokens", 0) + last.get("cache_read_input_tokens", 0) + write
-
-
-def add(acc, usage, estimated):
-    acc["estimated_calls"] += estimated
+def add(acc, usage):
     split = usage.get("cache_creation") or {}
     w5 = split.get("ephemeral_5m_input_tokens")
-    w1 = split.get("ephemeral_1h_input_tokens", 0)
     if w5 is None:
         w5 = usage.get("cache_creation_input_tokens", 0)
     acc["input"] += usage.get("input_tokens", 0)
     acc["cache_read"] += usage.get("cache_read_input_tokens", 0)
     acc["write_5m"] += w5
-    acc["write_1h"] += w1
+    acc["write_1h"] += split.get("ephemeral_1h_input_tokens", 0)
     acc["output"] += usage.get("output_tokens", 0)
-
-
-def sig(n):
-    """Two significant figures with k or M, as plan-tokens.md's token line format asks."""
-    for div, unit in ((1_000_000, "M"), (1_000, "k")):
-        if n >= div:
-            v = float(f"{n / div:.2g}")
-            return f"{v:g}{unit}"
-    return f"{float(f'{n:.2g}'):g}" if n else "0"
 
 
 def cost(acc, rate):
@@ -191,74 +115,55 @@ def cost(acc, rate):
             + acc["write_1h"] * in_rate * 2.0 + acc["output"] * out_rate) / 1_000_000
 
 
-def transcripts(session_dir, runs, parent):
-    if parent:
-        start, _, end = parent["window"].partition(":")
-        yield parent["row"], None, window(session_dir.with_suffix(".jsonl"), start, end or "end")
-    roots = [session_dir / "subagents" / "workflows" / r for r in runs] if runs else [session_dir / "subagents"]
-    paths = [p for root in roots for p in sorted(root.rglob("agent-*.jsonl"))]
-    if runs:  # a Sonnet parent's escalations are Agent calls beside the runs; their rows are whole each time, so a re-tally replaces
-        paths += [p for p in sorted((session_dir / "subagents").glob("agent-*.jsonl")) if (label_of(p) or "").startswith("Escalate ")]
-    for path in paths:
-        row, expect = row_for(label_of(path))
-        if row.startswith("escalate-wave-"):  # one line per escalation: the same wave in another session is another line
-            row += " " + path.stem.removeprefix("agent-")
-        yield row, expect, records_of(path)
-
-
 def label_of(path):
     meta = path.with_name(path.name.replace(".jsonl", ".meta.json"))
-    return json.loads(meta.read_text()).get("description") if meta.exists() else None
+    try:
+        return json.loads(meta.read_text()).get("description")
+    except (OSError, ValueError):
+        return None
+
+
+def session_calls(session_dir):
+    """(agent, model, usage, estimated) over every transcript of the session; agent is None for the session itself and
+    otherwise (file id, label), so a retry that reuses a label stays its own row."""
+    main = session_dir.with_suffix(".jsonl")
+    if main.exists():  # sidechain records here repeat what the subagent files hold
+        yield from ((None, *c) for c in calls_of((n, r) for n, r in records_of(main) if not r.get("isSidechain")))
+    for path in sorted((session_dir / "subagents").rglob("agent-*.jsonl")):
+        who = (path.stem.removeprefix("agent-"), label_of(path) or path.stem.removeprefix("agent-"))
+        yield from ((who, *c) for c in calls_of(records_of(path)))
+
+
+def tally(session_dir, rates):
+    models, agents = defaultdict(blank), defaultdict(blank)
+    estimated = False
+    for who, model, usage, est in session_calls(session_dir):
+        estimated = estimated or est
+        add(models[model], usage)
+        if who is not None:
+            add(agents[(who, model)], usage)
+    out_models, total, unpriced = {}, 0.0, []
+    for model, acc in sorted(models.items()):
+        usd = cost(acc, rate_for(model, rates))
+        if usd is None:
+            unpriced.append(model)
+        total += usd or 0.0
+        out_models[model] = {"input": acc["input"], "cache_read": acc["cache_read"], "cache_write": acc["write_5m"] + acc["write_1h"],
+                             "output": acc["output"], "usd": None if usd is None else round(usd, 4)}
+    rows = []
+    for ((_, label), model), acc in sorted(agents.items()):
+        usd = cost(acc, rate_for(model, rates))
+        rows.append({"label": label, "model": model, "usd": None if usd is None else round(usd, 4)})
+    return {"session": session_dir.name, "usd": round(total, 4), "output_estimated": estimated, "unpriced": unpriced,
+            "models": out_models, "agents": rows}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--session-dir", required=True, type=Path, help="~/.claude/projects/<slug>/<session-id>")
-    ap.add_argument("--run", action="append", default=[], help="workflow run id; repeat; default: every subagent")
-    ap.add_argument("--parent-window", metavar="START:END",
-                    help="also tally the parent between two launches: run ids, or start / end")
-    ap.add_argument("--parent-row", default="orchestrator", metavar="ROW",
-                    help='row and group for the parent line, e.g. "orchestrator-wave-2 m1-s4"')
     ap.add_argument("--table", type=Path, default=DEFAULT_TABLE, help="plan-models.md, with the Model price table")
-    ap.add_argument("--json", action="store_true")
-    ap.add_argument("--check-routing", action="store_true", help="exit 2 if an agent ran on another model than its tier's")
-    ap.add_argument("--context", action="store_true", help="print only the parent's context at its last call")
     a = ap.parse_args()
-    if a.context:
-        n = context_now(a.session_dir.with_suffix(".jsonl"))
-        print(json.dumps({"context_tokens": n}) if a.json else f"context: ~{sig(n)} tokens ({n})")
-        return
-
-    rates = load_rates(a.table)
-    aliases = load_aliases(a.table)
-    rows = defaultdict(lambda: defaultdict(int))
-    misrouted = []
-    parent = a.parent_window and {"window": a.parent_window, "row": a.parent_row}
-    for row, expect, recs in transcripts(a.session_dir, a.run, parent):
-        for model, usage, estimated in calls_of(recs):
-            add(rows[(row, model)], usage, estimated)
-            if expect and aliases.get(expect, "?") not in model and (row, model) not in misrouted:
-                misrouted.append((row, model))
-    session = a.session_dir.name
-
-    out, total = [], 0.0
-    for (row, model), acc in sorted(rows.items(), key=lambda kv: (kv[0][0] != "orchestrator", kv[0])):
-        c = cost(acc, rate_for(model, rates))
-        total += c or 0
-        out.append({"row": row, "model": slug(model), "model_id": model, **acc, "cost": c, "session": session})
-    if a.json:
-        print(json.dumps({"rows": out, "total_cost": total, "misrouted": misrouted}, indent=1))
-    else:
-        for r in out:
-            w = f"~{sig(r['write_5m'])}" + (f" 5m + ~{sig(r['write_1h'])} 1h" if r["write_1h"] else "")
-            c = "n/a" if r["cost"] is None else f"~${r['cost']:.2f}"
-            est = f" (output est.) session {r['session']}" if r["estimated_calls"] else ""
-            print(f"tokens {r['row']} ({r['model']}): input ~{sig(r['input'])} / cache read ~{sig(r['cache_read'])} / cache write {w} / output ~{sig(r['output'])} | {c} API-equiv{est}")
-        print(f"total: ~${total:.2f} API-equiv")
-        for row, model in misrouted:
-            print(f"MISROUTED: {row} ran on {model}", file=sys.stderr)
-    if a.check_routing and misrouted:
-        sys.exit(2)
+    print(json.dumps(tally(a.session_dir, load_rates(a.table)), indent=1))
 
 
 if __name__ == "__main__":
