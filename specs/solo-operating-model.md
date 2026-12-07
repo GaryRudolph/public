@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:16 UTC. PR 4 (#199) merged by the Owner (C25); PRs 7 and 8 building (drivers session_01BNKwNYmwAjKu4fDxSQLBfp and session_01BNKwNXeq12PVSJ4wjeo7nx). The m4 check-in walk continues at C26; the Owner is also defining a change in session_01BNKwNb4uS3WzC8zZj3Vp8Y. Owner: needed, the m4 check-in walk.
+Status: check-in, 2026-12-07 09:45 UTC. PR 7 (#202) merged by root through the gate at 09:44 UTC, the run's first root merge; PR 8 building; PR 9 waits for PR 8. The m4 check-in walk is at C27. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, discussion child $2).
@@ -407,7 +407,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | merged, by the Owner 09:14 UTC (`f4a708f`) | session_01BNKwNa2KPQQcJePiTXETFF, archived |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
-| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | - | session_01BNKwNYmwAjKu4fDxSQLBfp |
+| 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp |
 | 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
 | 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17 | `[study]` | - | - |
 
@@ -516,6 +516,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D46, reversible: a second discussion child for another Owner change.** session_01BNKwNb4uS3WzC8zZj3Vp8Y (Opus high), as D40, until PR 8's `personal-plan-change` exists. Undo: none needed.
 - **D47, reversible (Owner, 09:30 UTC, via session_01BNKwNb4uS3WzC8zZj3Vp8Y): compact points and folded milestones for week-long runs.** "When planning exceptionally long plans that can take a week+ ... have areas where a /compact is recommended ... or use a baton pass ... or something else", settled as "both compact points plus finished milestones", no baton. (A) The check-in walk's close tells the Owner to /compact when the root's context is over about 150k: m4.s16, prose, folded into PR 7 to stay root-mergeable (the discussion child had proposed its own PR). (B) At a milestone's check-in close the root folds each finished milestone: its steps to one line with PR links, its decisions, deviations and walked items to `specs/<topic>-history.md`, ids kept global: m4.s17, PR 9, after PR 8 (both touch file.md and plan_state.py). Decided against: a routine successor root, splitting long plans into runs, compacting on a timer. Undo: (A) a prose revert; (B) stop folding and paste the history back. PRs 7 and 9.
 - **D48, reversible (Owner, 09:35 UTC): keep `Merge deploys: dev` despite the public marketplace (C26, option a).** The manifest has no version, so a merge to `main` reaches every installer; the Owner is its only real user and a merged prose rule is one revert. Undo: `prod`, or pin a plugin version.
+- **D49, reversible: the root merged PR 7 (#202) through the gate.** `merge_gate.py --merge` cleared it: `[skim]`, no risk tags, `Merge deploys: dev`, `Merge prose rules: yes`, all four files carved out; merge commit `78b9b80`. Its driver's decisions (in #202): session-handover.md left out because its name hits the auth floor, its two edits sent to PR 8; git.md unchanged (its subagent line is about a delegating session); plan-execution.md's retired row names "the session-to-session pass"; waiting.md also names the harness's own auto-compact. Undo: revert `78b9b80`. PR 7.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -649,7 +650,7 @@ Note: The guard predates the run; PR 5 closed the three named bypasses and about
 Kind: decision
 Rec: (a) the root checks in its own session once PR 5 is on `main` and the plugin resyncs: the title hook (a mismatched title draws one block), `${CLAUDE_PLUGIN_ROOT}` expanding in the hook entries, a Stop event carrying the last message; the merge allow on the first PR the gate clears (PR 7). It asks the Owner only for what it can't observe (b) the Owner checks on a workstation before merging PR 5
 Outcome: pending
-Note: From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action. First result, 08:18 UTC: the plugin resynced into the root's session with both hooks, but the title hook didn't block a stop with a ❓ title under a ⏳ status, so hook entries don't register mid-session. A session started after PR 5 merged (session_01BNKwNXtF9awAP3tx3hz1qR, 08:28 UTC) ended its first turn on a ❓ status with an emoji-less title and was never asked to retitle, so the title hook may not fire at all: worth a look in m4.s14, which rewrites title_guard.py anyway.
+Note: 09:44 UTC: the root's `merge_gate.py --merge` on PR 7 ran with no prompt, but the root is in auto mode, so the allow hook and the auto-mode check can't be told apart there. From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action. First result, 08:18 UTC: the plugin resynced into the root's session with both hooks, but the title hook didn't block a stop with a ❓ title under a ⏳ status, so hook entries don't register mid-session. A session started after PR 5 merged (session_01BNKwNXtF9awAP3tx3hz1qR, 08:28 UTC) ended its first turn on a ❓ status with an emoji-less title and was never asked to retitle, so the title hook may not fire at all: worth a look in m4.s14, which rewrites title_guard.py anyway.
 
 ### C24 PR 5's decisions to confirm (D38)
 Kind: decision
@@ -811,12 +812,12 @@ core.md "Say where a session stands", ship-pr "Status", session-handover.md; per
 State: done `f8243c9`, PR 6. The approved plan merges before its run starts: solo.md, personal-plan, start.md, prs.md.
 solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6, orchestrate start.md and prs.md, documentation.md (D34).
 
-#### s13 - [fast] Prose follow-ups from PR 6
-State: running session_01BNKwNYmwAjKu4fDxSQLBfp since 09:15 UTC, PR 7 (its driver). Narrowed by D45.
+#### ✅ s13 - [fast] Prose follow-ups from PR 6 (done)
+State: done `82a3e94`, PR 7. solo.md "Sizing the ask" waits for the spec PR's merge; "baton" out of solo.md and plan-execution.md; workers no longer fan out to subagents. session-handover.md moved to PR 8 (D49).
 solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`; solo.md, plan-models.md, plan-execution.md and git.md stop saying a worker may fan out to subagents (PR 5 disallowed it, D38).
 
-#### s16 - [exec] Compact points for long runs
-State: running session_01BNKwNYmwAjKu4fDxSQLBfp since 09:30 UTC, PR 7 (its driver), after m4.s13.
+#### ✅ s16 - [exec] Compact points for long runs (done)
+State: done `deee541`, PR 7. The /compact prompt at a check-in walk's close over about 150k; waiting.md "Compaction" says when and who.
 solo.md "Sessions and worktrees", orchestrate checkin.md (the walk's close names the /compact prompt over about 150k) and waiting.md "Compaction" (when, and who runs it); session-handover.md cross-reference if needed (D47 A).
 
 #### s17 - [deep] Fold finished milestones into a history file
