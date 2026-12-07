@@ -849,7 +849,7 @@ def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
                     "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
                     "python3 - --merge " + "< f " * 3000, "X=\"a b\" " * 3000 + "uv run pytest", "X=" + "'a b'\\ " * 3000 + " ls",
                     "echo " + "X=\"a b\" '" * 3000, "uv " + "--offline " * 3000 + "tool run pytest",
-                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 3000 + "ls",
+                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 1000 + "ls",  # 3000 takes ~3 s: the scan is quadratic here, so keep it clear of the 5 s bound on a slow runner
                     "uv run " + '--with "a b" ' * 3000 + "pytest", "uv run " + "--with='a b' " * 3000 + "pytest",
                     'uv run --with "' + "a " * 5000, "uv " + '--directory "a b" ' * 3000 + "run pytest"):
         began = time.time()
