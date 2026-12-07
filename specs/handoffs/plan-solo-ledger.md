@@ -7,8 +7,11 @@ misread the ask. What survives of it is "Security in reviews and plans".
 
 ## Goal
 
-One human, many agents. The scarce resource is the Owner's attention, not
-tokens. The standards should:
+One human, many agents. The scarce resource is the Owner's attention, so
+spend tokens where they save it, and stay token savvy everywhere else: the
+cheapest model that can do the unit, fresh small contexts over long ones, no
+duplicate watchers or wakes on stale events, and no re-reading what a file
+already records. The standards should:
 
 - Hand a reviewed plan to one root orchestrator that runs for hours without
   the Owner, in parallel where it can, and sometimes just does the work itself.
