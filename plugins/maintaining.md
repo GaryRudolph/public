@@ -67,9 +67,12 @@ harness's:
   (`create_or_update_file`, `create_pull_request`, `add_issue_comment` and the
   rest; `orchestrate_check.py` holds the list and reads a string or a YAML
   list), `Agent` and `Task` (a worker does its unit itself: a subagent of its
-  own would run outside `worker_guard.py`), and the session, card and
-  scheduled-task tools; `tests/orchestrate_check.py` fails when one is
-  missing.
+  own would run outside `worker_guard.py`), the session, card and
+  scheduled-task tools, the environment tools (`add_repo`,
+  `create_environment`, `update_environment`) and the PR-watch tools
+  (`subscribe_pr_activity`, `unsubscribe_pr_activity`, `watch_url`,
+  `unwatch_url`: a worker inside a driver could drop the driver's PR watch);
+  `tests/orchestrate_check.py` fails when one is missing.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
 
