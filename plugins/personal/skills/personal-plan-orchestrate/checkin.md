@@ -6,7 +6,7 @@ walk of the queue
 
 Contents: [When](#when) · [The main review](#the-main-review) ·
 [The summary](#the-summary) · [The walk](#the-walk) ·
-[After the walk](#after-the-walk)
+[After the walk](#after-the-walk) · [The fold](#the-fold)
 
 ## When
 
@@ -84,7 +84,10 @@ it; the Owner does, and the root then takes
 
 ## After the walk
 
-Apply each answered item in queue order, then move it out of the queue.
+Apply each answered item in queue order, then move it out of the queue to
+the end of the history's `## Check-in items`
+([`file.md`](file.md) "Folding a finished milestone"), so its `C<n>` still
+resolves.
 
 | The answer | The root |
 | --- | --- |
@@ -99,7 +102,20 @@ Apply each answered item in queue order, then move it out of the queue.
 | `deferred: <reason>; revisit when <trigger>` | Log it with its trigger. The work leaves this run |
 | `skipped` | The item stays in the queue |
 
-Then write `Status: running`, and go on at `SKILL.md` "Every wake" step 4.
+Then fold ([The fold](#the-fold)), write `Status: running`, and go on at
+`SKILL.md` "Every wake" step 4.
 
-The check-in is also the milestone's handoff: the file holds what a
-milestone handoff would, so a run writes no file under `specs/handoffs/`.
+The check-in is also the milestone's handoff: the file and its history hold
+what a milestone handoff would, so a run writes no file under
+`specs/handoffs/`.
+
+## The fold
+
+At the check-in's close, once every answer is applied, fold each finished
+milestone not yet folded, once per milestone: its steps to one line each in
+the file, its body, settled decisions and deviations to
+`specs/<topic>-history.md` ([`file.md`](file.md) "Folding a finished
+milestone"). A milestone whose PR still waits for the Owner isn't finished
+and folds at a later check-in. Run `plan_state.py` until it reports no
+problems, then commit both files together. The fold changes no step's
+state, no PR row and no rule, so it needs no answer from the Owner.
