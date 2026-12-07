@@ -625,7 +625,13 @@ One-way and security items first, then merges in order, then discussion.
   driver figures are estimates. m2 also edited standards beyond the name
   fill-ins and deleted plan-markers.md, because the retired skills made
   them wrong. Recommend confirming all.
-- **C9, discussion: m2's follow-ups.** Also from m2's (c) report: #196's
+- **C9, discussion: m2's follow-ups: answered (a), the Owner, 07:15
+  UTC,** with this repo at `Merge deploys: dev` (the Owner's call over the
+  root's `prod`, then `nothing`: every session's plugin syncs from `main`,
+  which is the Owner's dev environment, and a bad merge is one revert).
+  Becomes m4.s5 (write the line), the cosmetic fix folded into a skills
+  PR, the main review now, then m4 on the new orchestrator. The floor
+  carve-out for this repo's prose rules is still open. Was: Also from m2's (c) report: #196's
   `personal-owner-runbook/templates/runbook.html` and `specs/owner-runbook.md`
   still mention the deleted merge-train digest (cosmetic, one line each). Recommend steps, after #197 merges:
   `personal-repo-baseline` and m3's scaffold write the `Merge deploys:`
