@@ -126,7 +126,11 @@ A product is one repo: services, apps, web, specs, and the release-relevant reso
 - a narrowly targeted OSS library;
 - the organization's infrastructure repo, which keeps the org foundation and creates the projects themselves (folders, projects, IAM, CI identities, DNS, GitHub), as [infrastructure.md](infrastructure.md) splits it.
 
-A package that may go public lives in the monorepo import-clean, so the split is mechanical. The carve-out tooling (`git subtree split`, Copybara) is picked when a split actually happens. CI goes affected-only when CI time starts to hurt, not before.
+OSS starts as its own repo, not as a directory of the product's repo, and the product consumes it as a published package (a public repo, and a commercial repo that depends on its releases). The exceptions above are where open-source code lives from day one.
+
+An unplanned carve-out, when code already in the monorepo turns out to be worth publishing: `git subtree split --prefix=<dir>` gives it a repo of its own with its history; then replace the directory with a dependency on its first release.
+
+CI goes affected-only when CI time starts to hurt, not before.
 
 ## Security in reviews and plans
 

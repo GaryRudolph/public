@@ -30,12 +30,14 @@ upgrade cadence (`standards/versioning.md`); say so and ask how to proceed.
 
 A product is one monorepo (core.md "One repo per product"; solo.md "Repos:
 monorepo by default"). If the request is a new service, app or package of a
-product that already has a repo, stop: it is a new unit in that repo, not a
-new repo. Scaffold a repo of its own only for the three exceptions (the
+product that already has a repo (and isn't OSS), stop: it is a new unit in that
+repo, not a new repo. Scaffold a repo of its own only for the three exceptions (the
 public half of open core, a narrowly targeted OSS library, the
 organization's infrastructure repo in infrastructure.md), and name the
-exception in the stack proposal. A package that may go public goes in
-the monorepo's `oss/`, not in a repo.
+exception in the stack proposal. OSS is one of them and starts as its own
+repo: a library, or the public half of open core, is scaffolded as a repo of
+its own (step 5), and the product's repo declares a dependency on its
+published package. Nothing that may go public goes in the monorepo.
 
 Pick a boring, proven stack. If the request doesn't name it, propose one
 with a sentence of reasoning each, and wait for the Owner to confirm in a
@@ -83,8 +85,11 @@ or `Change` followed by a text question for what to change).
 ## 5. Scaffold to the standards
 
 For a product, start with [`monorepo.md`](monorepo.md): the workspace layout
-per language, import-clean `oss/` packages and the `check-oss` target, and the
-`runbooks/monorepo.md` it copies in (affected-only CI, going public).
+per language and the `runbooks/monorepo.md` it copies in (affected-only CI, an
+unplanned carve-out). For a repo that is one of the exceptions, new OSS
+included, scaffold the single-package layout `monorepo.md` describes for them:
+one manifest at the root, no `services/`, `apps/` or `packages/` split. There
+is no separate OSS template.
 
 Then load only what the stack needs from `../personal-standards/standards/`:
 
