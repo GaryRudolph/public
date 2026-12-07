@@ -41,7 +41,7 @@ A plan, prompt or older doc that cites `plan-execution.md "<section>"` finds it 
 | Review gate | [solo.md](solo.md#review-in-three-layers-each-once) in a run; [codebase-review.md](codebase-review.md) outside one |
 | STOP marker, Kickoff template, Wave annotation and title, Review beat and log, Consolidation step | Retired: the milestone file ([solo.md](solo.md#the-milestone-file)) holds a run's state, and nothing stops for a model swap |
 | Token line format, Token log, Counting header, Cost table, Updating the Status line, Final completion | Retired: one run budget ([solo.md](solo.md#waiting-cheaply)), and the milestone file's Status line |
-| Order, The set digest, The session-to-session pass | Retired: a run has no set digest or session-to-session pass ([solo.md](solo.md#sessions-and-worktrees)); [session-handover.md](session-handover.md#handing-work-to-another-session) keeps what a handoff outside a run needs |
+| Order, The set digest, The baton pass | Retired: a run has no set digest or session-to-session pass ([solo.md](solo.md#sessions-and-worktrees)); [session-handover.md](session-handover.md#handing-work-to-another-session) keeps what a handoff outside a run needs |
 
 ## STOP gate semantics (fail closed)
 
