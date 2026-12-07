@@ -10,6 +10,7 @@ from pathlib import Path
 scripts, real_table = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 tmp = Path(tempfile.mkdtemp())
 S, O, H = "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5-20251001"
+F = "claude-haiku-5-5"  # a model whose row carries a long-context rate
 
 # Round rates of the tests' own, in the table's shape: input, cached input, output per million tokens.
 table = tmp / "plan-models.md"
@@ -22,6 +23,7 @@ table.write_text("""# Models
 | `claude-opus-5-5` | deep | $10.00 | $1.00 | $50.00 |
 | `claude-sonnet-5-5` | exec | $2.00 | $0.20 | $10.00 |
 | `claude-haiku-4-5` | old | $1.00 | $0.10 | $5.00 |
+| `claude-haiku-5-5` | fast (prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above) | $0.10 | $0.01 | $0.50 |
 
 ## Next section
 
@@ -152,6 +154,54 @@ def a_table_with_no_price_section_fails():
     bad.write_text("# nothing\n")
     rc, _, err = tally(tmp / "sess-1", bad)
     assert rc != 0 and "Model price table" in err, (rc, err)
+
+
+@test
+def a_call_whose_prompt_is_over_100k_is_priced_at_the_long_context_rate():
+    s = tmp / "sess-9"
+    # The prompt counts input, cache reads and cache writes (5m and 1h): 40k + 30k + 20k + 10k + 1 is one over.
+    agent(s, "w", "m4.s9 worker", [call("a", F, 1000, True, inp=40_000, read=30_000, write=20_000, write_1h=10_001)])
+    out = result(s)
+    want = (40_000 * 0.50 + 30_000 * 0.05 + 20_000 * 0.50 * 1.25 + 10_001 * 0.50 * 2.0 + 1000 * 2.50) / 1e6
+    assert out["models"][F]["usd"] == round(want, 4) and out["agents"][0]["usd"] == round(want, 4), (out, want)
+
+
+@test
+def a_call_at_exactly_100k_or_under_is_priced_at_the_standard_rate():
+    s = tmp / "sess-10"
+    agent(s, "w", "m4.s9 worker", [call("a", F, 1000, True, inp=60_000, read=40_000), call("b", F, 1000, True, inp=500)])
+    out = result(s)
+    want = (60_000 * 0.10 + 40_000 * 0.01 + 1000 * 0.50 + 500 * 0.10 + 1000 * 0.50) / 1e6
+    assert out["models"][F]["usd"] == round(want, 4), (out, want)
+
+
+@test
+def a_model_without_a_long_context_rate_is_unchanged_past_100k():
+    s = tmp / "sess-11"
+    agent(s, "w", "m4.s9 worker", [call("a", S, 1000, True, inp=150_000, read=250_000)])
+    assert result(s)["models"][S]["usd"] == round((150_000 * 2.0 + 250_000 * 0.20 + 1000 * 10.0) / 1e6, 4)
+
+
+@test
+def a_models_total_sums_each_calls_own_rate():
+    s = tmp / "sess-12"
+    # One long call and one short call on the same model: pricing the summed prompt at one rate would be wrong either way.
+    agent(s, "w", "m4.s9 worker", [call("a", F, 100, True, inp=150_000), call("b", F, 100, True, inp=1_000)])
+    main = tmp / "sess-12.jsonl"
+    put(main, [call("c", F, 100, True, inp=99_000, read=1_000)])
+    out = result(s)
+    long_call = (150_000 * 0.50 + 100 * 2.50) / 1e6
+    short_calls = (1_000 * 0.10 + 100 * 0.50) / 1e6 + (99_000 * 0.10 + 1_000 * 0.01 + 100 * 0.50) / 1e6
+    assert out["models"][F]["usd"] == round(long_call + short_calls, 4) and out["usd"] == out["models"][F]["usd"], (out, long_call + short_calls)
+    assert out["models"][F]["input"] == 250_000
+
+
+@test
+def the_real_price_table_carries_haiku_5_5s_long_context_rate():
+    s = tmp / "sess-13"
+    agent(s, "w", "m4.s9 worker", [call("a", F, 0, True, inp=100_001, read=0), call("b", F, 0, True, inp=100_000)])
+    out = result(s, real_table)
+    assert out["models"][F]["usd"] == round((100_001 * 0.50 + 100_000 * 0.10) / 1e6, 4), out
 
 
 failed = 0

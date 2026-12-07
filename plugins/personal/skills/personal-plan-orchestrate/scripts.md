@@ -196,7 +196,11 @@ script reads its sibling `<session id>.jsonl` and every `agent-*.jsonl` under
 `subagents/`. A call counts once, from its line with `stop_reason`; a call
 with none has its output estimated at 1,000 tokens and sets
 `output_estimated`. A model with no row in the table is listed under
-`unpriced` and left out of `usd`. The `agents` rows let a dispatcher see a
+`unpriced` and left out of `usd`. Pricing is per call: a row whose "Used by"
+cell reads "prompts of 100k tokens or less; $a / $b / $c above" (Haiku 5.5's)
+prices a call at the long-context rate when its prompt, input plus cache reads
+and writes, is over the limit, and at the standard rate otherwise; keep that
+wording when you edit the row. The `agents` rows let a dispatcher see a
 unit that ran on another model than the one it asked for. It prints nothing
 else and writes nothing.
 
