@@ -499,6 +499,8 @@ def a_worker_may_not_call_a_github_write_tool_on_any_mcp_server_and_others_may()
                 name = f"mcp__{server}__{tool}"
                 reason = worker_guard.deny_reason(tool_input(agent, name, owner="o", repo="r")) or ""
                 assert name in reason and "one question" in reason, (agent, name, reason)
+                # the hook matches the name on any server, so the reason doesn't call it GitHub's (PR209 round 3)
+                assert f"a write tool named {name}" in reason and "GitHub" not in reason, reason
             for tool in READ_TOOLS:  # reading stays open
                 assert worker_guard.deny_reason(tool_input(agent, f"mcp__{server}__{tool}")) is None, (agent, server, tool)
         for other in ("Read", "Edit", "mcp__slack__send_message", "mcp__github__issue_writer", "mcp__github__sub_issue_read"):

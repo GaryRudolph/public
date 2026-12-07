@@ -740,7 +740,8 @@ def decide(inp):
         return None
     tool = inp.get("tool_name")
     if isinstance(tool, str) and tool not in ("", "Bash"):
-        return f"the GitHub write tool {tool}" if WRITE_TOOL.fullmatch(tool) else None
+        # HOOK_MATCHER matches the name on any MCP server, so the reason names the tool, not GitHub
+        return f"a write tool named {tool} (denied on any MCP server)" if WRITE_TOOL.fullmatch(tool) else None
     command = (inp.get("tool_input") or {}).get("command")
     if not isinstance(command, str):
         return "a Bash call with no command string"
