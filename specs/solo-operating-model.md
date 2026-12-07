@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 17:19 UTC. PRs 1-10 merged (PR 10 by the root through the gate). The last check-in's main review r4 is running (session_01BNKwNbDAmfa6ZZyMZSAnxN); then the walk, then the closing PR. Owner: not needed.
+Status: running, 2026-12-07 17:51 UTC. PRs 1-10 merged. r4 is done (0 high, 3 medium, 18 low); PR 11 fixes 20 of them. PR 11 building (driver session_01BNKwNYMT1Ri71vYHR1edwi). The last walk has two items (C32, C33). Owner: needed, 2 items to walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $22, root to about $55.
@@ -411,6 +411,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
+| 11 | - | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | -, branch cut at f334cef | session_01BNKwNYMT1Ri71vYHR1edwi |
 
 ## Decision log
 
@@ -543,6 +544,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D72, reversible: PR 10's driver's four decisions** (in #207, for the last walk, C32): `this session with subagents` maps to Execute under personal-plan, since Execute starts no subagent; core.md's unattended sentence covers an Execute prompt, and plan-execution.md and session-handover.md say an Execute prompt runs unpaused with no `Done when`; the dispatch bullet and documentation.md count dispatch-and-watch as one command; personal-walk/reference.md gains "Where a run's decisions live" and plugins/personal/README.md says the closing PR carries the history file. No /code-review ([skim], no risk). Spend $2.39. Undo: per item in #207.
 - **D73, reversible (root, 17:17 UTC): the root merged PR 10 through the gate.** It cleared with every file carved out as prose (D50, D65); the root read core.md's, plan-tagging.md's and personal-plan's diffs against D57, D61-D63 first. The first root merge under the lighter floor. Undo: revert `f334cef`.
 - **D74, reversible (root, 17:18 UTC): the last check-in's main review is r4, incremental over `4c0c1cd..f334cef` (#198-#207).** #206 was `[study]`, so it can't be skipped. A child session on the `[deep]` row (session_01BNKwNbDAmfa6ZZyMZSAnxN, Opus high) writes the register on `review/r4-incremental` and reports. Undo: skip r4 and log the range as owed, like D60.
+- **D75, reversible (root, 17:50 UTC): r4's findings sorted (rubric.md).** r4 (register `9809fab` on `review/r4-incremental`, copied to this branch for the closing PR): 0 high, 3 medium, 18 low; 24 of r3's 26 fixed, r3.f5 continued as r4.f7, r3.f26 decided (D60). All 21 sit in code this run wrote, so 20 become m4.s21 in one PR (PR 11, `[study]` `[security]` for f1, f2 and f6, so the Owner merges); f7 is a call between plan-tagging and personal-plan, for the walk (C33). Review spend $36.56 (r4 child session_01BNKwNbDAmfa6ZZyMZSAnxN, archived). Undo: drop m4.s21 and leave the findings open in the register.
+- **D76, reversible (root, 17:50 UTC): the title guard's always-on trace comes out in PR 11.** D64 said to drop it once C23's cause was known; D70 closed C23 (the hook fires since the plugin refreshed after #203). Removing it also removes r4.f4's symlink-following trim in shared /tmp. Undo: restore the trace from #203.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -661,6 +664,18 @@ Kind: merge
 Rec: (a) merge #206 on GitHub as it stands, confirming its eight decisions (b) revisit some first (name them) (c) hold
 Outcome: (a), 16:59 UTC: "merged, I archived the child" (D71)
 Note: [study] [security]: it changes the merge gate's floor (D50), so the gate refuses it and it's the Owner's. Head 2a4ca35, CI green, full validate test green. Reviews: /code-review xhigh and /security-review, then /code-review high; none on the last two small commits (a revert and two deny-list names). Read first: merge_gate.py's lighter floor and its tests, then file.md's fold. Once it merges the root cuts PR 10 and may merge that itself.
+
+### C32 PR 10's four decisions, merged with it (D72)
+Kind: decision
+Rec: (a) confirm all four, with the first settled by C33 (b) revisit some (name them)
+Outcome: pending
+Note: #207, merged by the root through the gate. Each has its undo in the PR.
+
+### C33 Multi-tier one-PR plans: Execute or Orchestrate (r4.f7, r3.f5)
+Kind: finding
+Rec: (a) map plan-tagging's rules 3 and 4 to Orchestrate, matching personal-plan and solo.md (b) let personal-plan give them Execute, matching plan-tagging (c) leave the two disagreeing
+Outcome: pending
+Note: plan-tagging.md:131 sends a multi-tier, not-direct-sized, one-PR plan to Execute; personal-plan/SKILL.md:100 and solo.md:34 give Execute only to direct-sized or one-tier one-PR plans. The reviewer recommends (a). Prose; a running-step change to PR 11 if answered in time.
 
 ## Steps
 
@@ -797,6 +812,10 @@ plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `w
 #### ✅ s20 - [exec] Prose from the main review's decisions (done)
 State: done `3e9bc5a`, PR 10. History file in prs.md and maintaining.md's worker list (`76f09f4`); personal-walk (`31ef789`); Execute runs unpaused (`c807be6`, `3e9bc5a`); briefs.md row and checkin.md cue (`f1be247`); plan-tagging modes (`f2d7cf6`); open questions through the walk (`f9e1275`); runbook threshold (`3bde5e1`); personal-core.mdc (`7eb5d6b`); README (`823d908`).
 Also (D68): prs.md says the closing PR carries `<topic>-history.md`; personal-walk SKILL.md and reference.md name the history file; plugins/maintaining.md's worker categories (about lines 64-71) name the environment and PR-watch tools. core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8); the runbook rule is three or more commands, a start-and-watch pair counting as one, in core.md, documentation.md and personal-owner-runbook (D63, r3.f9).
+
+#### s21 - [deep] Fix r4's findings
+State: running session_01BNKwNYMT1Ri71vYHR1edwi since 18:02 UTC, PR 11 (its driver).
+Every r4 finding but f7 (C33), from specs/reviews/2026-12-07-r4-incremental-findings.md: the worker guard reads `merge_gate.py --merge` through pathed interpreters, `-m`, launchers and stdin (f1); one write-tool list feeds a PreToolUse hook on every `mcp__*` server and orchestrate_check (f6); the auth floor's missing stems (f2); pnpm `-w` (f3); the title guard's always-on trace comes out, which removes f4's trim (D76); the runbook page's save and tick bugs (f5, f13); the prose drift (f8-f12); the untested paths and silent skips (f14-f21). Each fix with its test (D75).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
 State: done `213254e`, PR 8. Titles by handle, status first, tier last; an optional `Handle:` header line (`7e46617`); the title hook reads titles from get_session results and writes a trace line per run (`337ed98`); D45's two edits (`9cf3e05`); D49's session-handover.md edits (`d427d56`). Review fixes `bac06ed`.
