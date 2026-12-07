@@ -1,7 +1,6 @@
 # Plan: the n=1 operating model
 
-Status: proposed. Q1 answered (the root may merge low-risk milestone PRs);
-waiting on Q2 and the go.
+Status: in review with the Owner. Q1 and Q2 answered; STOP-and-swap dropped.
 
 Supersedes the first draft (security controls scaled to headcount), which
 misread the ask. What survives of it is "Security in reviews and plans".
@@ -96,15 +95,25 @@ No set digest artifact, no per-session handoffs, no queue lines.
 
 ### 2. One skill that decides how to run each wave
 
-Merge `personal-plan-model-tiers` into `personal-plan-orchestrate` and give it
-the judgment both now split:
+`personal-plan-orchestrate` replaces `personal-plan-model-tiers`; STOP-and-swap
+goes away as a choice.
+
+**First call: is it worth orchestrating?** When the plan is small enough for
+one session (direct-sized, or one tier and one PR), the skill says so and
+names the single model and effort to run it on from the start, as one prompt.
+No milestone bookkeeping beyond the spec's step markers, no subagents. The
+Owner starts it there or overrides.
+
+Otherwise, per wave:
 
 | Wave | It |
 | --- | --- |
 | Small, or the root's own tier | Does the work itself, in the root |
 | Another tier, sequential | A subagent or workflow on that tier's model, fresh context |
 | Independent of the rest (another directory, an independent milestone) | A child session on the tier's model, reporting into the root's file |
-| A harness that can't set a model per subagent (Grok Build) | STOP-and-swap, what model-tiers does today |
+
+On a harness that can't set a model per subagent (Grok Build), workers run on
+the root's model and the file records it; nothing stops for a human swap.
 
 - Keep `personal-plan-tag-tiers`: tags, model picker, effort.
 - Fold `personal-merge-train` in: a set of fixes becomes a plan with
@@ -175,11 +184,16 @@ calls the walk.
 
 ### 6. Repos: monorepo by default
 
-A product is one repo: services, apps, web, its own project infrastructure,
-specs. Exceptions, each its own repo: the public half of open core; a narrowly
-targeted OSS library (`investigo-swift`); and the organization repo (Q2). A
-package that may go public lives in the monorepo import-clean, so the split is
-mechanical. CI runs affected-only from day one.
+A product is one repo: services, apps, web, specs, and the release-relevant
+resources inside its projects (tables, indexes, schemas, queues, its own
+service config), which change with its releases. Exceptions, each its own
+repo: the public half of open core; a narrowly targeted OSS library
+(`investigo-swift`); and the organization's infrastructure repo, which keeps
+the org foundation and creates the projects themselves (folders, projects,
+IAM, CI identities, DNS, GitHub), as lolay/infrastructure does today and
+infrastructure.md already splits it. A package that may go public lives in the
+monorepo import-clean, so the split is mechanical. CI runs affected-only from
+day one.
 
 ### 7. Security in reviews and plans
 
@@ -202,7 +216,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 7 | plan-execution.md "Review gate" (separate review card and walk card between milestones) | Fresh milestone review inside the root before each check-in |
 | 8 | `personal-ship-pr` archive check, 📌 until `recheck`, "a session never archives itself" | The root archives its children; the Owner archives only the root |
 | 9 | core.md "Say where a session stands" on every session | The root's status and the file's Status line are what the Owner reads |
-| 10 | `personal-plan-model-tiers`, `personal-merge-train` as separate skills | Folded into orchestrate; deleted |
+| 10 | `personal-plan-model-tiers` (STOP-and-swap), `personal-merge-train` as separate skills | model-tiers deleted with STOP-and-swap; merge-train folded into orchestrate and deleted; plan-markers.md's STOP marker and Kickoff templates go with them |
 | 11 | GitHub subscription rule "a job gets one re-run at most" and escalation on flakes | One re-run, then a fix step |
 | 12 | architecture.md "Starting New Projects", `personal-new-project` (no repo-shape rule) | Monorepo by default, the exceptions, affected-only CI |
 | 13 | codebase-review.md "Estates", secrets estate, "one session per repo" | Estates become the exception (open core + its OSS) |
@@ -232,7 +246,7 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 ### m2 - Orchestrator and walk
 
 #### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
-Per-wave choice (self, subagent, child session, STOP-and-swap), start/resume
+The worth-orchestrating call, per-wave choice (self, subagent, child session), start/resume
 from the file, validators, check-in, root merges, child archive, health check,
 successor on large context, merge-train's rubric folded in.
 
@@ -260,9 +274,10 @@ m2 lands, which is also its first test.
 ## Open questions
 
 - **Q1. Root merges.** Answered: yes for low-risk milestone PRs.
-- **Q2. The infrastructure repo.** Keep `lolay/infrastructure` separate as a
-  third exception? Recommendation: yes; a product's own project Terraform that
-  doesn't touch the org can live in its monorepo.
+- **Q2. The infrastructure repo.** Answered: as planned today. The
+  infrastructure repo holds the org and the projects; release-relevant
+  resources inside a project (tables and the like) live in the product
+  monorepo.
 
 ## Sources
 
