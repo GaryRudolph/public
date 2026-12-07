@@ -13,9 +13,11 @@ is not, 2 when the file can't be read.
 It reports shape only and says nothing about what to do next. A step with no
 `State:` line is `todo`, a missing run section is empty, and a step in no PR
 row is allowed. A folded milestone's one-line steps (`- ✅ s1 - [exec] <title>:
-`<sha>`, PR 2 (<link>)`) are `done` steps, so the PR rows that name them still
-check; the history file is read only to check that its ids and the file's
-never collide and that it holds each folded milestone.
+`<sha>`, PR 2 (<link>)`, read only below its `Folded into [...](...-history.md)`
+line, so a progress checklist elsewhere stays prose) are `done` steps, so the
+PR rows that name them still check; the history file is read only to check
+that its ids and the file's never collide and that it holds each folded
+milestone and step.
 """
 
 import json
@@ -40,6 +42,7 @@ MARK = r"(?:(?:⬜|✅)\s+)?"  # the empty and checked boxes documentation.md pu
 MILESTONE = re.compile(r"^(#{2,4})\s+" + MARK + r"(m\d+)\s+-\s")
 STEP = re.compile(r"^#{3,6}\s+" + MARK + r"((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")
 FOLDED_STEP = re.compile(r"^[-*]\s+✅\s+((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")  # a folded milestone's step
+FOLDED_INTO = re.compile(r"^Folded into \[[^\]]*\]\([^)]*-history\.md\)")  # the line that marks a milestone folded
 HEADING = re.compile(r"^(#{1,6})\s")
 SECTION = re.compile(r"^##\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -145,10 +148,12 @@ def steps_of(lines, problems):
         mm = MILESTONE.match(line)
         hm = HEADING.match(line)
         if mm:
-            milestone, inside = mm.group(2), (mm.group(2), len(mm.group(1)))
+            milestone, inside = mm.group(2), [mm.group(2), len(mm.group(1)), False]
         elif hm and inside and len(hm.group(1)) <= inside[1]:
             inside = None  # a heading at the milestone's level or above ends it, so a folded line elsewhere is prose
-        fm = FOLDED_STEP.match(line) if inside else None
+        elif inside and FOLDED_INTO.match(line):
+            inside[2] = True  # only below this line are `- ✅ s<N> - ...` bullets steps, not a progress checklist
+        fm = FOLDED_STEP.match(line) if inside and inside[2] else None
         if fm:
             sid = fm.group(1) if "." in fm.group(1) else f"{inside[0]}.{fm.group(1)}"
             folded.setdefault(inside[0], n)
@@ -343,12 +348,14 @@ def history_of(text, problems):
     """What `<topic>-history.md` holds: its folded milestones, Decision log ids, deviation numbers and walked items."""
     lines = read_lines(text)
     _, named = sections(lines)
-    milestones = []
+    milestones, steps = [], []
     for _, line in named.get("Steps", []):
-        m = MILESTONE.match(line)
+        m, s = MILESTONE.match(line), STEP.match(line)
         if m and m.group(2) not in milestones:
             milestones.append(m.group(2))
-    return {"milestones": milestones,
+        elif s and milestones:
+            steps.append(s.group(1) if "." in s.group(1) else f"{milestones[-1]}.{s.group(1)}")
+    return {"milestones": milestones, "steps": steps,
             "decisions": [d["id"] for d in decisions_of(named.get("Decision log", []), problems)],
             "deviations": deviation_numbers(named.get("Deviations", [])),
             "items": [q["id"] for q in queue_of(named.get("Check-in items", []), problems)]}
@@ -363,6 +370,10 @@ def check_history(out, folded, deviations, history, problems):
     for mid in folded:
         if mid not in history["milestones"]:
             problems.append(f"milestone {mid} is folded but its history has no {mid} heading under `## Steps`")
+    for s in out["steps"]:
+        if s["folded"] and s["id"].split(".")[0] in history["milestones"] and s["id"] not in history["steps"]:
+            problems.append(f"line {s['line']}: folded step {s['id']} is not under {s['id'].split('.')[0]} "
+                            "in its history's `## Steps`")
     for what, ours, theirs in (("decision", [d["id"] for d in out["decisions"]], history["decisions"]),
                                ("queue item", [q["id"] for q in out["queue"]], history["items"]),
                                ("deviation", deviations, history["deviations"])):

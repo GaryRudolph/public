@@ -382,7 +382,8 @@ def a_folded_milestones_lines_are_done_steps_the_pr_rows_still_name():
     assert steps["m1.s2"]["commit"] == "b2c3d4e"  # the last backticked sha, after any code in the title
     assert not steps["m2.s1"]["folded"]
     assert out["prs"][0]["steps"] == ["m1.s1", "m1.s2"] and out["prs"][0]["state"] == "merged"
-    assert out["history"] == {"milestones": ["m1"], "decisions": ["D3"], "deviations": [3], "items": ["C3"]}, out["history"]
+    assert out["history"] == {"milestones": ["m1"], "steps": ["m1.s1", "m1.s2"], "decisions": ["D3"], "deviations": [3],
+                              "items": ["C3"]}, out["history"]
 
 
 @case
@@ -397,6 +398,23 @@ def a_folded_milestone_needs_its_history():
     has(FOLDED, "milestone m1 is folded", "no `<topic>-history.md`")
     got = parse(FOLDED, HISTORY.replace("### ✅ m1 - Standards (done)", "### ✅ m9 - Standards (done)"))["problems"]
     assert any("m1 heading under `## Steps`" in p for p in got), got
+
+
+@case
+def a_folded_step_missing_from_its_history_is_a_problem():
+    # the history holds m1's heading but only s1 under it: s2's body was never moved
+    text = HISTORY.split("#### s2 - [deep] Cite it (done)")[0] + "## Decision log" + HISTORY.split("## Decision log")[1]
+    got = parse(FOLDED, text)["problems"]
+    assert any("folded step m1.s2 is not under m1" in p for p in got) and not any("m1.s1" in p for p in got), got
+
+
+@case
+def a_progress_checklist_above_step_headings_is_prose():
+    # documentation.md "Steps within a milestone": a checklist of the steps, then their headings, in a milestone not folded
+    checklist = "### m2 - Orchestrator\n\n- ✅ s1 - [exec] Scripts: `abcdef1`, PR 2\n- ⬜ s2 - [exec] Skill text\n"
+    out = parse(swap("### m2 - Orchestrator\n", checklist))
+    assert out["problems"] == [] and out["folded"] == [], out["problems"]
+    assert [s["id"] for s in out["steps"]] == ["m1.s1", "m1.s2", "m2.s1", "m2.s2", "m2.s3", "m2.s4"], out["steps"]
 
 
 @case
