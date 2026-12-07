@@ -1,10 +1,10 @@
 # Plan: the n=1 operating model
 
-Status: proposed, waiting on the Owner's go and the open questions at the end.
+Status: proposed. Q1 answered (the root may merge low-risk milestone PRs);
+waiting on Q2 and the go.
 
 Supersedes the first draft (security controls scaled to headcount), which
-misread the ask. What survives of it is one section, "Security in reviews and
-plans", below.
+misread the ask. What survives of it is "Security in reviews and plans".
 
 ## Goal
 
@@ -12,234 +12,257 @@ One human, many agents. The scarce resource is the Owner's attention, not
 tokens. The standards should:
 
 - Hand a reviewed plan to one root orchestrator that runs for hours without
-  the Owner, in parallel where it can.
-- Batch everything that needs the Owner into check-ins, and keep going on
-  anything easy to revert or rework, flagging it for discussion at the next
-  check-in.
-- Keep the plan's state in one place the Owner can read: the milestone
-  markdown in the repo, updated by the orchestrator as it goes.
+  the Owner, in parallel where it can, and sometimes just does the work itself.
+- Keep one live source of truth for the plan: the milestone markdown in the
+  repo. What's done, what isn't, what to merge in what order, every PR, every
+  decision. Invoking the orchestrator on it starts or resumes the run from it.
+- Batch everything that needs the Owner into a check-in walked one item at a
+  time, and keep going on anything easy to revert or rework, flagged for that
+  walk.
 - Prefer one repo, so the agent has one context, one CI and one AGENTS.md.
 
 ## Why today's model costs the Owner time
 
-The m6.2 run on lolay/nowline-commercial (21 PRs) ran as one cloud session per
-PR, each `Ship #N` session starting the next on merge. Around 20 sessions,
-most ending 📌 because a child was still running, decisions spread across
-them ("live check on yjs.nowline.dev is yours", "cold-write timing left for
-you", a 🛑 on a flaky test in a side session), and a merge per PR. The
-digest lived in the planning session, not at the root of anything the Owner
-looks at.
+Postmortem of the m6.2 run on lolay/nowline-commercial (21 PRs, ~30 hours, 9
+merged so far), from the root session and 8 of its ~16 sessions:
 
-That shape came from `GaryRudolph/public#150` ("Hand work over by PR, start
-sessions first"), which made the PR the unit of handoff. It fixed real
-problems (cards on the wrong model, sessions idling on large contexts) but
-traded them for session sprawl and a merge-per-PR human loop.
-[Postmortem numbers to fold in when the run analysis lands.]
+- **Topology**: one cloud session per PR, chained by baton (build session →
+  `Ship #NN` watcher → Owner merges → next PR starts). Driven by core.md "Queue
+  sessions", session-handover "The baton pass" and "The set digest", and
+  `personal-ship-pr`. `personal-plan-orchestrate` was not used.
+- **About 60 Owner touches**: 10 merges, each its own trip; 6 root turns asking
+  what can merge or to update the digest; 7 planning dialog rounds (two sat
+  for hours, the container died under both); about 15 "decisions to confirm"
+  spread across 4 PRs; 5 separate live checks on yjs.nowline.dev; 4 actions to
+  rescue a session stuck 11 hours in a rate-limit loop that nobody alerted on;
+  a CI flake 3 sessions hit and none fixed, now a 🛑; about 10 📌 sessions
+  waiting on the Owner's `recheck` and archive, one unarchivable because its
+  branch was deleted at merge.
+- **Root causes**: the Owner became the merge queue (the merge rule was never
+  asked directly); nothing pushed "mergeable now" and the digest went stale
+  (rows at "ready" for 16 hours); decisions scattered across ~14 transcripts;
+  duplicated watchers re-reading 0.5-0.7M tokens per stale webhook; follow-ups
+  as cards that land outside the digest on the wrong model.
+- **Worth keeping**: tiered plan with a model per unit (Sonnet `[exec]` at
+  $5-10 a PR), starting the next unit within a minute of a merge, one place for
+  state, status emoji, "decisions to confirm" in each PR, honest refusals to
+  merge.
 
-## What the field does (research summary, sources at the end)
+The session-per-PR shape came from `GaryRudolph/public#150`, which fixed cards
+starting on the wrong model and sessions idling on huge contexts, and traded
+them for this.
 
-- **One orchestrator, fresh workers, separate validators.** Anthropic's
-  research system (Opus lead, Sonnet workers), Factory Missions (validation
-  contract first, fresh worker per feature, fresh validator per milestone,
-  human pulled in only when blocked), Cursor (hierarchical planners and
-  isolated workers beat flat coordination; a dedicated integrator role was a
-  bottleneck). Generator and evaluator must differ: agents approve their own
-  work.
-- **A living plan file.** OpenAI's ExecPlan: Progress, Surprises &
-  Discoveries, Decision Log, Outcomes, each milestone independently
-  verifiable; Codex runs 7+ hours from one plan this way.
-- **Risk-tiered merging.** Vercel: an LLM labels PRs LOW/HIGH, HIGH (auth,
-  payments, infra, security) goes to a human; 58% merge with no human review,
-  zero reverts in the silent phase.
-- **Review bandwidth is the bottleneck** (Willison). Fewer, larger, plan-backed
-  review units beat many small ones; agent-made stacks read worse than one
-  coherent change (Rootly).
-- **Interrupts are expensive** (Hashimoto: notifications off). Batch.
-- **Monorepo for agents**: no repo "context wall", atomic cross-cutting
-  changes. Cost is CI volume, solved with affected-only CI (path filters,
-  Go/uv workspaces, Turborepo `--affected`). OSS pieces stay import-clean
-  packages and publish by `git subtree split` or Copybara.
-- **Budget the meta-work.** Gas Town burned down partly because agents kept
-  improving the orchestrator instead of shipping.
+## What the field does (sources at the end)
+
+- **One orchestrator, fresh workers, separate validators** (Anthropic's
+  research system, Factory Missions, Cursor's hierarchical planners). Agents
+  approve their own work, so the checker never wrote the code. Cursor dropped a
+  dedicated integrator role as a bottleneck.
+- **A living plan file** (OpenAI ExecPlans: Progress, Surprises, Decision Log,
+  Outcomes; 7+ hour runs from one plan).
+- **Risk-tiered merging** (Vercel: HIGH-risk PRs go to a human, 58% merge
+  without one, zero reverts in the silent phase).
+- **Review bandwidth is the bottleneck** (Willison); **interrupts are
+  expensive** (Hashimoto). Batch both.
+- **Monorepo for agents**, with affected-only CI; OSS pieces import-clean and
+  published by `git subtree split` or Copybara.
+- **Budget the meta-work** (Gas Town: agents improving the orchestrator instead
+  of shipping).
 
 ## The model
 
-### 1. Repos: monorepo by default
-
-A product is one repo: services, apps, web, infra-as-code for its projects,
-specs. Exceptions, each a repo of its own:
-
-- The public half of open core.
-- A narrowly targeted OSS library (`investigo-swift`).
-- The organization's infrastructure repo (privileged CI identities, the
-  org foundation): see open question Q2.
-
-A package that may go public later lives in the monorepo as a self-contained
-package with no imports into private code, so the split is mechanical.
-CI runs affected-only from day one.
-
-### 2. The milestone file is the plan, the digest and the inbox
+### 1. The milestone file: single source of truth
 
 The spec's milestone markdown (`specs/<topic>.md`, `### m{N}` / `#### s{N}`)
-is what the Owner reviews before execution and what they read during it. The
-root orchestrator keeps it current, committed and pushed at each step:
+is what the Owner reviews before the run and reads during it. Only the root
+writes it, committed and pushed at every change, so it never disagrees with
+itself. Sections:
 
-- **Status line** at the top: where the run is, what's running, what's next,
-  and whether anything needs the Owner.
-- **Per step**: its tier tag, state (`todo`, `running`, `parked`, `done`),
-  commit or PR, one line on what landed. Done or not done is never a
-  question.
-- **Merge order**: the open PRs in the order to merge them, each with its
-  review tier and whether it's ready, so the Owner merges top to bottom.
-- **Decision log**: every call the orchestrator made that the plan didn't,
-  marked `reversible` or `one-way`, with how to undo a reversible one.
+- **Status line**: where the run is, what's running, what's next, whether the
+  Owner is needed, and the root session's link.
+- **Steps**: tier tag and state (`todo`, `running`, `parked`, `done`), commit,
+  one line on what landed.
+- **PRs**: every PR the plan made, merged or open, in merge order, each with
+  its review tier, risk tags, state (`draft`, `ready`, `merged by root`,
+  `merged`), and its steps. The way to review the work is to open these.
+- **Decision log**: every call the plan didn't make, `reversible` or
+  `one-way`, with how to undo a reversible one and the PR it landed in.
 - **Deviations**: where reality differed from the plan and what changed.
-- **Owner queue**: the batched items for the next check-in, lettered, each
-  with a recommendation.
+- **Check-in queue**: the items for the next walk, each with a recommendation.
 
-This replaces the set digest, the per-session handoffs and the queue lines for
-plan work: the single source of truth for the plan's status, live, at the
-root, on GitHub, readable from a phone. Child sessions write only through the
-root, so it never disagrees with itself. Tiering, review levels, the review
-guide and ship-pr's loop apply as the standards already define them; this
-changes who runs them and where their results land, not the rules.
+Invoking the orchestrator on the spec starts the run, or resumes it from this
+file in a fresh session: the file says where to start and how to keep going.
+No set digest artifact, no per-session handoffs, no queue lines.
 
-### 3. One root orchestrator per plan
+### 2. One skill that decides how to run each wave
 
-`personal-plan-orchestrate`, back to its original shape: it reads the
-reviewed plan, sets up the milestones, executes, updates the milestone file as
-it goes, and checks in only when it needs the Owner.
+Merge `personal-plan-model-tiers` into `personal-plan-orchestrate` and give it
+the judgment both now split:
 
-- **Workers**: subagents or a workflow per step on the tier's model, fresh
-  context each, scope and acceptance criteria from the plan.
-- **Validators**: a fresh reviewer per step or wave that didn't write the
-  code, and a fresh milestone review before each check-in (this absorbs the
-  milestone review gate: no separate review card, no walk card).
-- **Sub-orchestrators**: child sessions only for genuinely parallel tracks
-  (another working directory, an independent milestone). Each reports into the
-  root's milestone file, and the root archives the children it created once
-  they're done. No baton chains.
-- **Context**: state lives in the milestone file, so the root compacts freely,
-  and when it gets large it starts its own successor with a handoff and
-  archives itself after the successor confirms. The Owner is never asked to
-  shepherd a session.
-- **Models**: the root picks per unit from the tier table; the Owner never
-  sets a model on a card.
-- **Budget**: a token budget per milestone in the plan; crossing it is a
-  check-in item, not a stop. Work on the orchestrator itself is out of scope
-  for a run.
+| Wave | It |
+| --- | --- |
+| Small, or the root's own tier | Does the work itself, in the root |
+| Another tier, sequential | A subagent or workflow on that tier's model, fresh context |
+| Independent of the rest (another directory, an independent milestone) | A child session on the tier's model, reporting into the root's file |
+| A harness that can't set a model per subagent (Grok Build) | STOP-and-swap, what model-tiers does today |
 
-### 4. When it stops for the Owner
+- Keep `personal-plan-tag-tiers`: tags, model picker, effort.
+- Fold `personal-merge-train` in: a set of fixes becomes a plan with
+  one milestone per group, and its decision rubric becomes the reversible /
+  one-way rule below. Delete the skill.
+- Keep `personal-plan-segment` as orchestrate's internal unit runner if the
+  rework still needs it; delete it if not.
+- **Validators**: a fresh reviewer per wave, and before each check-in a fresh
+  milestone review at the tier's level. This absorbs the milestone review gate:
+  no separate review card.
+- **Children**: the root archives every session it created once its work is
+  in the file. No baton chains, no 📌 waiting on `recheck`, one watcher per PR,
+  no wakes on superseded or cancelled runs.
+- **Context**: the root compacts freely; when it grows large it starts its own
+  successor from the milestone file and archives itself once the successor
+  confirms.
+- **Health**: a scheduled check from the root flags any child with no progress
+  for over an hour (rate limits, stuck turns) and restarts or reports it.
+- **Follow-ups stay inside**: a discovered fix or flake becomes a new step in
+  the file, run by the root, never a card outside the set.
+- **Budget**: a token budget per milestone; crossing it is a check-in item.
+  Changes to the orchestrator itself are out of scope for a run.
 
-Approving the plan is approving its execution. After that:
+### 3. When it involves the Owner
 
-- **Reversible or reworkable: continue.** Pick the recommended option, log it
-  in the decision log as `reversible`, put it in the Owner queue as a
-  discussion item.
-- **Stop the line** (park that step, keep working on everything else) for:
-  one-way actions (prod apply or deploy, deleting data, sending to people,
-  spending money, a public contract other people already consume), a security
-  boundary decision, or a failure it can't attribute.
-- **Check in** at each milestone boundary, or when every remaining step is
-  parked. One message: what landed, deviations, decisions taken, the lettered
-  queue with recommendations, cost against budget, the next milestone. The
-  Owner answers the batch in one reply.
-- Fail-closed still holds for check-in questions: no answer is no answer.
+Approving the plan approves the run.
 
-### 5. PRs: one per milestone
+- **Reversible or reworkable: continue.** Take the recommendation, log it,
+  queue it for the walk.
+- **Stop the line** (park that step, keep working on the rest): one-way actions
+  (prod apply or deploy, deleting data, sending to people, spending money, a
+  public contract already consumed), a security boundary decision, a failure
+  it can't attribute.
+- **Batch what only the Owner can do**: live checks that need a workstation
+  (WebSockets, devices) wait for one pass per milestone, not one per PR.
+- **Check-in** at each milestone boundary, or when every remaining step is
+  parked: one summary (what landed with PR links, deviations, cost), then a
+  **walk** of the queue, one item per turn with lettered choices, the
+  recommendation first. Each answer is written to the file before the next
+  item. One-way items first, then discussion items.
+- Fail-closed still holds for walk questions: no answer is no answer.
 
-- Steps commit to the milestone's branch; each step's validator reviews its
-  commits. One PR per milestone, with the review guide and the draft-round
-  `/code-review` at the milestone's tier. The Owner merges at the check-in.
-- A milestone too big to review as one PR is split into milestones at plan
-  time, not stacked at run time. Stacked PRs stay the fallback when a later
-  milestone must build on an unmerged one and the Owner is away.
-- A milestone that needs a deploy to dev to validate (live checks) ends at
-  that point, so the merge and the check land together.
-- See Q1 for agent auto-merge of low-risk PRs.
+### 4. The walk becomes its own skill
 
-### 6. Security in reviews and plans
+Rename `personal-review-walk` to `personal-walk`: one item per turn, lettered
+reply line, each answer recorded before the next. Sources: an orchestrator
+check-in queue, a codebase review's findings, PR review comments,
+`/code-review` output, a plan's open questions. The review-specific parts
+(registers, issues, fix claims) stay in `personal-codebase-review`, which
+calls the walk.
+
+### 5. PRs and merges
+
+- **PRs are the review record.** One per milestone by default; a milestone may
+  open more when its steps read better as separate changes. All are listed in
+  the file with their tiers.
+- **The root merges a low-risk PR itself** when: review tier `[skim]` or
+  `[check]`, no risk tag, CI green, the validator and `/code-review` rounds
+  closed with every finding given an outcome, no one-way item, and no
+  requested review pending. It records `merged by root` in the file.
+- **`[study]` or risk-tagged PRs wait** and go to the top of the walk, in merge
+  order. A repo whose `AGENTS.md` reserves merges (lolay/infrastructure) keeps
+  its rule: project standards win.
+- A milestone too big for one review is split at plan time. Stacked PRs are the
+  fallback when a later milestone must build on an unmerged one.
+- **Flakes**: one re-run, then the root makes the fix a step instead of
+  escalating.
+
+### 6. Repos: monorepo by default
+
+A product is one repo: services, apps, web, its own project infrastructure,
+specs. Exceptions, each its own repo: the public half of open core; a narrowly
+targeted OSS library (`investigo-swift`); and the organization repo (Q2). A
+package that may go public lives in the monorepo import-clean, so the split is
+mechanical. CI runs affected-only from day one.
+
+### 7. Security in reviews and plans
 
 Product security stays as written. Code-access and build hardening (required
 approvals, CODEOWNERS, signed commits, provenance, extra trust pools) isn't a
-finding at n=1 unless a change closes off the path to adding it later: such a
-finding is declined in one line naming its trigger (a second human with write
-access, a customer asking). Plans don't add those controls before their
-trigger.
+finding at n=1 unless a change closes off the path to adding it later; such a
+finding is declined naming its trigger (a second human with write access, a
+customer asking). Plans don't add those controls before their trigger.
 
 ## Conflicts with the current rules
 
 | # | Rule | Change |
 |---|------|--------|
-| 1 | core.md "Queue sessions" (the PR is the unit of handoff; a session per PR) | One root orchestrator per plan; child sessions only for parallel tracks; cards for out-of-plan follow-ups only |
-| 2 | plan-tagging.md "Execution recommendation", the `a session per PR` mode and ladder | Drop the mode; a multi-PR plan runs under orchestrate |
-| 3 | session-handover.md: set digest, baton pass, queue lines, "coordinators end after starting what they can" | Plan state moves to the milestone file; baton pass kept only for one-off follow-ups |
-| 4 | core.md "Wait for approval", "Pause after each step"; plan-execution.md "STOP gate semantics" (per-gate approval, unattended only by an exact kickoff answer) | A reviewed plan's go is the run's approval; stops are check-ins and stop-the-line items; reversible work continues and is flagged |
-| 5 | core.md "Take a finished change from draft PR to merge-ready" per PR; `personal-ship-pr` per session | Runs once per milestone PR, inside the root |
-| 6 | core.md "Walk review outcomes one item at a time" | Findings come batched in the check-in; a walk only when the Owner asks for one |
-| 7 | plan-execution.md "Review gate" (a separate review card, then a walk card, between milestones) | The root runs a fresh milestone review before each check-in |
-| 8 | `personal-ship-pr` "a session never archives itself"; the Owner archives | The root archives sessions it created; the Owner archives only the root |
-| 9 | core.md "Say where a session stands": status in every session's title | Only the root carries the plan's status; its title points at the milestone file |
-| 10 | architecture.md "Starting New Projects", `personal-new-project`: no repo-shape rule | Monorepo by default, the exceptions above, affected-only CI, import-clean OSS packages |
-| 11 | codebase-review.md "Estates", secrets estate as the shared-value home, session-handover "one session per repo" | Estates become the exception (open core + its OSS); secrets default to the repo's own `secrets/` |
-| 12 | `personal-merge-train` digest and cars | Keep for unplanned fix sets, but its digest takes the milestone file's shape |
-| 13 | review-agent.md: every `[security]` finding waits for the Owner; Copilot template "security issues are always blocking" | Scope to product security and closed tightening paths (section 6) |
-| 14 | plan-tokens.md / plan-cost.md bookkeeping (Token log, Cost table, cost guard stop) | Keep the budget line per milestone; crossing it is a check-in item, not a stop; drop what nobody reads |
+| 1 | core.md "Queue sessions" (PR as unit of handoff, session per PR, cards for follow-ups) | One root per plan; children only for independent waves; follow-ups become steps |
+| 2 | plan-tagging.md "Execution recommendation", five modes incl. `a session per PR` | One driver choosing per wave (section 2); drop the session-per-PR mode |
+| 3 | session-handover.md set digest, baton pass, queue lines, "coordinators end after starting what they can" | State in the milestone file; handover kept only for work outside any plan |
+| 4 | core.md "Wait for approval", "Pause after each step"; plan-execution.md STOP gates (per-gate approval, unattended only by exact kickoff answer) | Plan go = run approval; stops are check-ins and stop-the-line items |
+| 5 | core.md "Take a finished change… I merge"; `personal-ship-pr` "never merges"; git conventions "merging waits for me" | The root merges low-risk PRs (section 5) |
+| 6 | core.md "Walk review outcomes one item at a time" (review-only) | Generalized to `personal-walk`, the check-in's mechanism |
+| 7 | plan-execution.md "Review gate" (separate review card and walk card between milestones) | Fresh milestone review inside the root before each check-in |
+| 8 | `personal-ship-pr` archive check, 📌 until `recheck`, "a session never archives itself" | The root archives its children; the Owner archives only the root |
+| 9 | core.md "Say where a session stands" on every session | The root's status and the file's Status line are what the Owner reads |
+| 10 | `personal-plan-model-tiers`, `personal-merge-train` as separate skills | Folded into orchestrate; deleted |
+| 11 | GitHub subscription rule "a job gets one re-run at most" and escalation on flakes | One re-run, then a fix step |
+| 12 | architecture.md "Starting New Projects", `personal-new-project` (no repo-shape rule) | Monorepo by default, the exceptions, affected-only CI |
+| 13 | codebase-review.md "Estates", secrets estate, "one session per repo" | Estates become the exception (open core + its OSS) |
+| 14 | review-agent.md every `[security]` finding waits; Copilot template "security issues are always blocking" | Scoped as in section 7 |
+| 15 | plan-tokens.md / plan-cost.md (Token log, Cost table, cost-guard stop) | A budget line per milestone, crossing it is a check-in item; trim what nobody reads |
 
-Not changing: tier tags and the model picker, explicit CLI identity, task
-branch rules, agents never merge to main or apply without the Owner (unless
-Q1 says otherwise), the review guide.
+Not changing: tier tags and the model picker, the review tiers and review
+guide, explicit CLI identity, task-branch rules, infrastructure repos' own
+merge and apply rules.
 
 ## Steps
 
 ### m1 - Standards
 
 #### s1 - [deep] Write `standards/solo.md` and the core.md bullets
-The model above as standards text; core.md gets "Optimize for the Owner's
-time" and the monorepo default; Cursor rule regenerated.
+The operating model above; core.md gets "Optimize for the Owner's time", the
+monorepo default, and the rewritten Queue sessions, approval, walk and merge
+bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-14 to the standards files
+#### s2 - [exec] Apply conflicts 1-15 to the standards files
 Link back to solo.md rather than restating it.
 
 #### s3 - [fast] Docs map and validation
-standards/README.md, plugins/README.md examples, README.md "A day with it",
-`make -C agents -j4 -O validate test`.
+standards/README.md, plugins/README.md examples, README.md, `make -C agents
+-j4 -O validate test`.
 
-### m2 - Orchestrator
+### m2 - Orchestrator and walk
 
-#### s1 - [deep] Rework `personal-plan-orchestrate` around the milestone file
-Kickoff reads the reviewed spec; status, decision log, deviations and Owner
-queue written there; check-in at milestone boundaries; reversible-continue
-rule; stop-the-line list; one PR per milestone through ship-pr; child sessions
-for parallel tracks; archive children; self-successor on large context.
+#### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
+Per-wave choice (self, subagent, child session, STOP-and-swap), start/resume
+from the file, validators, check-in, root merges, child archive, health check,
+successor on large context, merge-train's rubric folded in.
 
-#### s2 - [exec] Update `plan_state.py` / `wave_end.py` and their tests
-Drop the per-gate stops the new model doesn't have; parse the new sections.
+#### s2 - [exec] Scripts and tests
+`plan_state.py`, `wave_end.py` and their tests for the new sections and the
+gates that remain.
 
-#### s3 - [exec] Retire the session-per-PR paths
-`personal-ship-pr` baton pass and self-archive, session-handover queue lines
-for plan work, `card_guard.py` if it only serves that.
+#### s3 - [exec] `personal-walk`
+Rename and generalize review-walk; `personal-codebase-review` calls it.
+
+#### s4 - [exec] Retire what's folded in
+Delete `personal-plan-model-tiers` and `personal-merge-train` (and
+`personal-plan-segment` if unused); strip ship-pr's baton and recheck paths;
+`card_guard.py` if it only served session-per-PR; plugin README rows.
 
 ### m3 - Repo shape
 
 #### s1 - [exec] `personal-new-project` scaffolds a monorepo
-Workspace layout per language, affected-only CI, an `oss/` convention for
-import-clean packages, carve-out runbook (subtree split, Copybara).
+Workspace layout per language, affected-only CI, import-clean `oss/`
+packages, carve-out runbook.
 
-Each milestone is one PR, run under the new model from m2 onward.
+Each milestone is one PR. m1 runs here; m2 and m3 run under the new model once
+m2 lands, which is also its first test.
 
 ## Open questions
 
-- **Q1. Agent merges.** Should the root merge a milestone PR itself when its
-  tier is `[skim]`/`[check]`, CI is green, the validator passed and it holds no
-  stop-the-line item, leaving `[study]` milestones for you? Recommendation:
-  not yet. Run m2's model with you merging once per milestone, and turn on
-  tiered auto-merge after a few clean runs.
-- **Q2. The infrastructure repo.** Keep `lolay/infrastructure` separate
-  (privileged CI identities, org-wide blast radius) as a third exception, or
-  fold a product's infra into its monorepo? Recommendation: keep the org repo
-  separate; product-project Terraform that doesn't touch the org can live in
-  the product monorepo.
+- **Q1. Root merges.** Answered: yes for low-risk milestone PRs.
+- **Q2. The infrastructure repo.** Keep `lolay/infrastructure` separate as a
+  third exception? Recommendation: yes; a product's own project Terraform that
+  doesn't touch the org can live in its monorepo.
 
 ## Sources
 
