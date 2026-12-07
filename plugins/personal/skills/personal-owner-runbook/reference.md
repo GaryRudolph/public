@@ -1,8 +1,29 @@
 # personal-owner-runbook reference
 
+- [Capabilities](#capabilities): what to publish with.
 - [Rows](#rows): what the page reads, and who writes what.
 - [Writing Stop if](#writing-stop-if): a good and a bad one.
 - [Without an Artifact tool](#without-an-artifact-tool): the markdown fallback.
+
+## Capabilities
+
+```json
+{
+  "db": {"rules": [
+    {"path": "meta", "read": "view", "write": "admin"},
+    {"path": "phases", "read": "view", "write": "admin"},
+    {"path": "steps", "read": "view", "write": "admin"},
+    {"path": "log", "read": "view", "write": "admin"}
+  ]},
+  "room": {},
+  "assets": {}
+}
+```
+
+The rows the Owner copies commands from take edit access to change; ticks
+(`checks`) and pastes (`pastes`) keep the default, so anyone the page is
+shared with at Contributor level can tick and send. `room` carries Send to
+chat; `assets` holds screenshots.
 
 ## Rows
 

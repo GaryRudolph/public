@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline tests for personal-owner-runbook's page: the template's script parses, and
-# its paste check (check()) finds stop and expect patterns line by line. Needs node;
+# its paste check (check()) finds stop and expect patterns line by line, and
+# payload() stays inside Send to chat's bounds. Needs node;
 # prints SKIP and passes without it.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -43,5 +44,15 @@ expectEq("ERROR: always stops", check({}, "ERROR: (gcloud) denied").hits[0].labe
 const partial = check(step, "displayName: projects/app-dev");
 expectEq("missing expect is unclear", [partial.verdict, partial.missing], ["unclear", ["site"]]);
 expectEq("no checks is unclear", check({}, "anything").verdict, "unclear");
+// payload(): what Send to chat hands over stays inside the platform's bounds.
+eval(src.match(/const VERDICT_WORD = .*;/)[0].replace("const", "var"));
+eval(src.match(/const clean = .*;/)[0].replace("const", "var"));
+var images = {};
+eval(grab("payload"));
+const enc = new TextEncoder();
+const box = payload({ id: "M1", title: "Analyze" }, "\u2502".repeat(1450));
+expectEq("long non-ASCII output is dropped, not sent over 4 KiB", [enc.encode(JSON.stringify(box)).length <= 3800, "output" in box], [true, false]);
+const ansi = payload({ id: "M1", title: "Analyze" }, "\u001b[31mERROR:\u001b[0m denied\u200b\u0007");
+expectEq("ANSI codes and control and format characters are stripped", [ansi.output, ansi.verdict], ["ERROR: denied", "stop"]);
 process.exit(failed ? 1 : 0);
 NODE

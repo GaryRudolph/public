@@ -171,10 +171,25 @@ const list = (v) => (Array.isArray(v) ? v : []);
 
 const steps = () => data.steps.slice().sort(byOrder);
 const live = () => steps().filter((s) => !s.superseded);
+// What a step really waits on: a replaced step stands for its replacement, and an id
+// that names no step is ignored, so a stale row can't lock a step for good.
+function waitsOn(s) {
+  const out = [];
+  for (let a of list(s.after)) {
+    for (let hop = 0; hop < 8; hop++) {
+      const t = data.steps.find((x) => x.id === a);
+      if (!t) { a = null; break; }
+      if (!t.superseded) break;
+      a = t.superseded;
+    }
+    if (a && !out.includes(a)) out.push(a);
+  }
+  return out;
+}
 function stateOf(s) {
   if (s.superseded) return "superseded";
   if (ticks[s.id]) return "done";
-  if (list(s.after).some((a) => !ticks[a])) return "blocked";
+  if (waitsOn(s).some((a) => !ticks[a])) return "blocked";
   return "ready";
 }
 const nextStep = () => live().find((s) => stateOf(s) === "ready");
@@ -265,17 +280,27 @@ function verdictBox(s, text) {
 }
 
 const VERDICT_WORD = { ok: "matches Expect", stop: "STOP", unclear: "unclear" };
-function payload(s, text) {
+// A send is refused whole for control characters (other than tab, newline, CR) or
+// invisible format characters, so strip them, ANSI colour codes first. pastes/<id> keeps the raw text.
+const clean = (v) => String(v ?? "").replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\p{Cf}/gu, "");
+function payload(s, raw) {
+  const text = clean(raw);
   const r = check(s, text);
+  r.hits.forEach((h) => { h.text = clean(h.text); h.label = clean(h.label); });
+  r.missing = r.missing.map(clean);
   const imgs = list(images[s.id]).filter((x) => x.url).map((x) => x.url);
   // The label is the one line the platform shows on the attachment, so it names the step.
-  const p = { label: (s.id + " " + (s.title || "") + ": output, " + VERDICT_WORD[r.verdict]).slice(0, 120), step: s.id, title: String(s.title || ""),
+  const p = { label: clean(s.id + " " + (s.title || "") + ": output, " + VERDICT_WORD[r.verdict]).slice(0, 120), step: clean(s.id), title: clean(s.title),
     verdict: r.verdict, stopHits: r.hits, expectMissing: r.missing, lines: r.lineCount, fullOutputDoc: "pastes/" + s.id };
   if (imgs.length) p.images = imgs;
   // Short output rides along whole; long output stays in the db for the agent to grep.
   if (text.length <= 1500) p.output = text;
   const enc = new TextEncoder();
-  while (enc.encode(JSON.stringify(p)).length > 3800 && p.stopHits.length) p.stopHits.pop();
+  const size = () => enc.encode(JSON.stringify(p)).length;
+  // The full text is in pastes/<id>: drop it first, then hits, then images.
+  if (size() > 3800) delete p.output;
+  while (size() > 3800 && p.stopHits.length) p.stopHits.pop();
+  while (size() > 3800 && p.images && p.images.length) p.images.pop();
   return p;
 }
 
@@ -297,7 +322,7 @@ async function addImage(s, file, rerender) {
   const slot = { pending: true }; arr.push(slot); rerender();
   try { const a = await assets.upload(await shrink(file)); slot.id = a.id; slot.url = a.url; delete slot.pending; }
   catch (e) { arr.splice(arr.indexOf(slot), 1); }
-  store(KEY + "-images", images); rerender();
+  store(KEY + "-images", images); render();
 }
 
 function outputBox(s) {
@@ -454,7 +479,7 @@ function renderStep(s, nextId) {
   if (s.why) { const p = el("p", "why"); p.append(rich(s.why)); body.append(p); }
   if (st === "blocked") {
     const w = el("p", "why"); w.append(document.createTextNode("Waits on "));
-    list(s.after).filter((a) => !ticks[a]).forEach((a, i) => { if (i) w.append(document.createTextNode(", ")); const l = el("a", null, a); l.href = "#" + a; w.append(l); });
+    waitsOn(s).filter((a) => !ticks[a]).forEach((a, i) => { if (i) w.append(document.createTextNode(", ")); const l = el("a", null, a); l.href = "#" + a; w.append(l); });
     w.append(document.createTextNode(".")); body.append(w);
   }
   if (s.pending) { const p = el("p", "why"); p.append(rich(s.pending)); body.append(p); }
@@ -504,7 +529,17 @@ function renderLog() {
   document.getElementById("log").replaceChildren(...rows.map((r) => el("li", null, r.text || "")));
 }
 
-function render() { renderHeader(); renderNext(); renderStrip(); renderPhases(); renderLog(); }
+// Snapshots re-render the page at any moment; keep the focused field and its cursor.
+function render() {
+  const a = document.activeElement;
+  const id = a && a.id, sel = a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null;
+  renderHeader(); renderNext(); renderStrip(); renderPhases(); renderLog();
+  const back = id && document.getElementById(id);
+  if (back && back !== a) {
+    back.focus({ preventScroll: true });
+    if (sel && back.setSelectionRange) { try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
+  }
+}
 function showNote(msg) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; }
 
 // ⌘V outside a text box goes to the step you copied from last, else the first runnable
