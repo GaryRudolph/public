@@ -433,6 +433,26 @@ def the_historys_own_shape_faults_are_named_as_the_historys():
 
 
 @case
+def the_history_is_read_by_the_section_names_the_kit_check_compares():
+    # orchestrate_check compares HISTORY_SECTIONS with file.md; history_of must read the same names, so renaming a
+    # section in both can't pass the check while every folded milestone reads an empty history
+    import plan_state
+    renamed = ("Folded steps", "Decisions", "Departures", "Walked items")
+    text = HISTORY
+    for old, new in zip(plan_state.HISTORY_SECTIONS, renamed):
+        text = text.replace(f"\n## {old}\n", f"\n## {new}\n")
+    want = {"milestones": ["m1"], "steps": ["m1.s1", "m1.s2"], "decisions": ["D3"], "deviations": [3], "items": ["C3"]}
+    assert parse(FOLDED, text)["history"] == {k: [] for k in want}  # the old names find nothing in the renamed file
+    kept = plan_state.HISTORY_SECTIONS
+    plan_state.HISTORY_SECTIONS = renamed
+    try:
+        out = parse(FOLDED, text)
+    finally:
+        plan_state.HISTORY_SECTIONS = kept
+    assert out["history"] == want and out["problems"] == [], (out["history"], out["problems"])
+
+
+@case
 def a_folded_step_needs_a_commit():
     text = swap("Write the model: `a1b2c3d`, PR 1", "Write the model, PR 1", FOLDED)
     got = parse(text, HISTORY)["problems"]
