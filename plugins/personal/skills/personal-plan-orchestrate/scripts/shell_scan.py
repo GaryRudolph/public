@@ -1,10 +1,10 @@
-"""What worker_guard.py and reviewer_guard.py share: where a command word may start in a Bash call, and which strings a
-shell would run that a plain pass over the text masks.
+"""What worker_guard.py needs to read a Bash call: where a command word may start, and which strings a shell would run
+that a plain pass over the text masks.
 
-Neither guard parses bash. Both are deny lists over regular expressions that catch the obvious patterns, not every shell
+The guard doesn't parse bash. It is a deny list over regular expressions that catch the obvious patterns, not every shell
 form (a form nobody writes is left alone: each pattern added is more to get wrong). This module keeps each pattern
 unambiguous (two ways to read one flag would make the match time exponential, and a hook that times out lets the call
-through), and the guards set an alarm besides (see deadline()).
+through), and the guard sets an alarm besides (see deadline()).
 
 - START: a command word's position: the start, after a separator, a subshell or a substitution, past the shell's
   keywords and `{`, wrappers (sudo, env, command, exec, nohup, time, eval, timeout, nice, xargs) with their flags, and
@@ -85,7 +85,6 @@ STDIN_SHELL = re.compile(START + SHELL_NAMES + r"(?!\s+(?:--version|--help|-h)(?
 # find's actions run in a shell of their own: its arguments (quote- and escape-aware), at a command position.
 FIND_ARGS = re.compile(START + r"(?:\S*/)?find\b((?:'[^']*'|\"(?:[^\"\\]|\\.)*\"|\\[\s\S]|[^;&|\n\\'\"])*)")
 FIND_ACTION = re.compile(r"\s-(?:exec|execdir|ok|okdir)\s+([^\n]*?)(?:\s*\\;|\s+\+(?=\s|$))")
-FIND_WRITES = re.compile(r"\s-(?:delete|fprint\w*|fls)\b")
 
 Prefix = namedtuple("Prefix", "index env env_split")
 
@@ -195,12 +194,6 @@ def inner_strings(command):
         found += [(a.group(1), "find", plain[:m.start(1)]) for a in FIND_ACTION.finditer(m.group(1))]
     found += [(body, "substitution", plain[:at]) for body, at in substitutions(plain)]
     return found
-
-
-def find_writes(command):
-    """The find actions that write whatever they run: -delete, -fprint and -fls."""
-    plain = HEREDOC.sub(r"\1\4", command)
-    return [m.group(0).strip() for f in FIND_ARGS.finditer(plain) for m in FIND_WRITES.finditer(f.group(1))]
 
 
 class Timeout(BaseException):

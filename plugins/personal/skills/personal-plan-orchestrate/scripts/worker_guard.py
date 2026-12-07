@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook on Bash: keep personal-plan-orchestrate's workers inside their working directory.
 
-Workers (<plugin>:plan-worker) write and commit, but never act
-outside their working directory: the parent pushes, and the Owner opens PRs,
-releases and deploys. Phase 1's dogfood showed a worker can run an outward
-command its prompt forbids, so this hook denies, when the hook input's
-agent_type names a worker:
+Workers (<plugin>:plan-worker) write and commit in their own worktree, but never
+act outside it: the root or a driver pushes and opens the PR, and the Owner
+releases and deploys. A worker can run an outward command its brief forbids,
+so this hook denies, when the hook input's agent_type names a worker:
 
 - the clearly outward commands: git push, gh pr and gh release subcommands
   that write, gh workflow run, goreleaser release (or bare goreleaser)
@@ -27,12 +26,11 @@ agent_type names a worker:
   named only as an argument or a redirect target is not a script run.
 
 A deny list, so this is defence in depth: the prompt still forbids every
-outward action, and the worker reports any it ran or tried under breaches.
-Every other caller (the main session, the plan's reviewers, any other agent)
-gets no output and exit 0 at once; reviewer_guard.py holds the reviewers. So
-does input that isn't JSON, and so does any error of this hook's own: it
-sees every Bash call of every session, so unlike orchestrate_gate.py it
-fails open (the hooks file has no exit-2 fallback for it). A worker's Bash
+outward action, and the worker reports any it ran or tried in its return.
+Every other caller (the root, a driver, any other agent) gets no output and
+exit 0 at once. So does input that isn't JSON, and so does any error of this
+hook's own: it sees every Bash call of every session, so it fails open (the
+hooks file has no exit-2 fallback for it). A worker's Bash
 call with no command string is denied. Heredoc bodies and quoted strings
 are set aside before the checks, so a heredoc that writes "git push" or
 "make release" into a doc passes.
@@ -166,7 +164,7 @@ def named_problem(command, dry=False):
             exported = exported or bool(DRY_EXPORT.search(segment))
             continue
         word, args = words[0], words[1:]
-        local = env.get("DRY_RUN")  # a prefix assignment overrides an export or the parent's
+        local = env.get("DRY_RUN")  # a prefix assignment overrides an export or the enclosing command's
         dry = (exported if local is None else local.lower() in TRUE) or dry_flag(args)
         base = name_of(word)
         if base in MAKES:
@@ -235,15 +233,15 @@ def decide(inp):
 def deny_reason(inp):
     """The permissionDecisionReason for one hook input, or None to let the call through."""
     why = decide(inp)
-    return (f"personal-plan-orchestrate worker: {why} acts outside your working directory, and only the parent or the "
-            "Owner does that. If the step needs it, return needs_info naming it; if the spec names a dry-run form, run "
+    return (f"personal-plan-orchestrate worker: {why} acts outside your working directory, and only the root, a driver "
+            "or the Owner does that. If the step needs it, stop and return the one question naming it; if the spec names a dry-run form, run "
             "that.") if why else None
 
 
 def main():
     try:
         reason = deny_reason(json.load(sys.stdin))
-    except Exception:  # fail open: this hook sees every Bash call, and orchestrate_gate.py guards the launch itself
+    except Exception:  # fail open: this hook sees every Bash call of every session
         return
     if reason:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

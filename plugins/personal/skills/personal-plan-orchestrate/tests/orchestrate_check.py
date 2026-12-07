@@ -1,100 +1,40 @@
 #!/usr/bin/env python3
-"""Check that the copies of the Claude Code tier routing agree: the Claude
-Code row of plan-models.md's model picker, the ROUTE table in
-plan-segment.js, the worker and reviewer columns of SKILL.md's "Tiers and
-models" table (the reviewer column against plan-segment.js's REVIEWER
-table), and the agent frontmatter; that the parent's copies agree (SKILL.md
-"The parent" and plan-markers.md's active Kickoff variant on the picker's
-[exec] row, its escalations on the [deep] row, plan_state.py's PARENTS on
-both); that reviewers are read-only;
-and that the Claude manifest is named for the org and lists exactly the
-agent files, the workflows folder, the gate hook on Workflow, and the
-reviewer and worker guards on Bash, each its own entry with no exit-2
-fallback. Skips when the org's plugin has no orchestrate kit (ORG=agerpoint
-before it's ported).
+"""Check that the copies of the orchestrate kit that still exist agree.
+
+- The Claude manifest is named for the org, lists exactly the agent files
+  present (plan-worker alone), has no `workflows` field, and its hooks register
+  worker_guard.py on PreToolUse Bash as its own fail-open entry (one hook, no
+  exit-2 fallback) with no entry that names a script that is gone.
+- plan-worker keeps `model: inherit`, and no other agent file is left over.
+- Every link in SKILL.md resolves to a file.
+- The state, PR-state, queue-kind, header-state and decision-kind vocabularies
+  in file.md equal plan_state.py's.
+- The refusal reasons and risk-floor classes scripts.md lists appear in
+  merge_gate.py (and its `--floor` output), when the script exists.
+- No file of the skill outside tests/ carries a model id or a tier-to-model
+  table: the model picker in plan-models.md is the one copy.
+
+Skips when the org's plugin has no orchestrate kit (ORG=agerpoint before it's
+ported).
 
 Usage: orchestrate_check.py <plugin-root>
 """
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
 org = root.name
 kit = root / f"skills/{org}-plan-orchestrate"
-wf = kit / "claude-workflows/plan-segment.js"
-if not wf.exists():
+if not (kit / "scripts/plan_state.py").exists():
     print(f"orchestrate-check: no Claude kit in {kit}, skipping")
     sys.exit(0)
 errors = []
-
-row = next(l for l in (root / f"skills/{org}-standards/standards/plan-models.md").read_text().splitlines()
-           if l.startswith("| Claude Code |"))
-cells = [c.strip() for c in row.strip("|").split("|")][1:5]
-picked = {}
-for tier, cell in zip(("xdeep", "deep", "exec", "fast"), cells):
-    m = re.search(r"`/model (\w+)` \((\w+)", cell)  # the first word in the parentheses is the default effort
-    picked[tier] = (m.group(1), None if m.group(2) == "none" else m.group(2))
-
-src = wf.read_text()
-
-
-def table(name):
-    """One routing table of plan-segment.js, by its const name: tier -> (model, effort)."""
-    block = re.search(r"^const " + name + r" = \{\n(.*?)^\}", src, re.M | re.S)
-    if not block:
-        errors.append(f"plan-segment.js has no {name} table")
-        return {}
-    return {m.group(1): (m.group(2), m.group(3)) for m in
-            re.finditer(r"^\s+(\w+): \{ model: '(\w+)'(?:, effort: '(\w+)')? \},?$", block.group(1), re.M)}
-
-
-route, reviewer = table("ROUTE"), table("REVIEWER")
-if route != picked:
-    errors.append(f"plan-segment.js ROUTE {route} != picker {picked}")
-
-# SKILL.md "Tiers and models": the worker column is ROUTE and the reviewer column is REVIEWER, tier by tier.
-skill_rows = {}
-for line in (kit / "SKILL.md").read_text().splitlines():
-    m = re.match(r"^\| (?:`\[(\w+)\]`|(Check-only) fix-up\b[^|]*) \|([^|]*)\|([^|]*)\|$", line)
-    if m:
-        cells = []
-        for cell in (m.group(3), m.group(4)):
-            mm = re.search(r"\b(Opus|Sonnet|Haiku|Fable) (\w+)\b", cell)
-            cells.append((mm.group(1).lower(), mm.group(2)) if mm else None)
-        skill_rows[(m.group(1) or m.group(2)).lower()] = tuple(cells)
-for tier in ("xdeep", "deep", "exec", "fast"):
-    row = skill_rows.get(tier)
-    if not row:
-        errors.append(f"SKILL.md \"Tiers and models\" has no [{tier}] row")
-        continue
-    if row[0] != route.get(tier):
-        errors.append(f"SKILL.md [{tier}] worker {row[0]} != plan-segment.js ROUTE {route.get(tier)}")
-    if row[1] != reviewer.get(tier):
-        errors.append(f"SKILL.md [{tier}] reviewer {row[1]} != plan-segment.js REVIEWER {reviewer.get(tier)}")
-if skill_rows.get("check-only") != (route.get("fast"), reviewer.get("fast")):
-    errors.append(f"SKILL.md check-only fix-up row {skill_rows.get('check-only')} != the [fast] routing {(route.get('fast'), reviewer.get('fast'))}")
-
-# The parent: Sonnet high by default (the picker's [exec] row), Opus high escalations and parent opus (the [deep] row).
-skill = (kit / "SKILL.md").read_text()
-sec = re.search(r"^## The parent\n(.*?)^## ", skill, re.M | re.S)
-sec = sec.group(1) if sec else ""
-m = re.search(r"`/model (\w+)` at `/effort\s+(\w+)`", sec)
-if not m or (m.group(1), m.group(2)) != picked["exec"]:
-    errors.append(f"SKILL.md \"The parent\" default {m and m.groups()} != the picker's [exec] row {picked['exec']}")
-m = re.search(r"`model: (\w+)`, `effort: (\w+)`", sec)
-if not m or (m.group(1), m.group(2)) != picked["deep"]:
-    errors.append(f"SKILL.md \"The parent\" escalation {m and m.groups()} != the picker's [deep] row {picked['deep']}")
-pe = (root / f"skills/{org}-standards/standards/plan-markers.md").read_text()
-m = re.search(r"^Active variant .*?^\s+Claude Code:\s+/model (\w+)\s+\(/effort (\w+)\)", pe, re.M | re.S)
-if not m or (m.group(1), m.group(2)) != picked["exec"]:
-    errors.append(f"plan-markers.md active Kickoff variant {m and m.groups()} != the picker's [exec] row {picked['exec']}")
-parents = {n: (a, e) for n, a, e in re.findall(r'"(\w+)": \{"model": "[\w-]+", "alias": "(\w+)", "effort": "(\w+)"\}',
-                                              (kit / "scripts/plan_state.py").read_text())}
-if parents != {"sonnet": picked["exec"], "opus": picked["deep"]}:
-    errors.append(f"plan_state.py PARENTS {parents} != sonnet {picked['exec']}, opus {picked['deep']}")
+sys.path.insert(0, str(kit / "scripts"))
+import plan_state  # noqa: E402
 
 
 def front(path):
@@ -102,46 +42,107 @@ def front(path):
     return dict(l.split(": ", 1) for l in block.strip().splitlines())
 
 
+# The agents: plan-worker alone, on the caller's model.
 agents = {p.stem: front(p) for p in sorted((kit / "claude-agents").glob("*.md"))}
-want = {"plan-worker": ("inherit", None), "plan-reviewer": picked["deep"]}
-for name, (model, effort) in want.items():
-    a = agents.get(name)
-    if not a:
-        errors.append(f"missing agent {name}")
-        continue
-    if (a.get("model"), a.get("effort")) != (model, effort):
-        errors.append(f"{name}: frontmatter {a.get('model')}/{a.get('effort')}, expected {model}/{effort}")
-    if "reviewer" in name and {t.strip() for t in a.get("tools", "Edit").split(",")} - {"Read", "Grep", "Glob", "Bash"}:
-        errors.append(f"{name}: tools must be read-only (Read, Grep, Glob, Bash)")
-for n in (":plan-worker", ":plan-reviewer"):
-    if n not in src:
-        errors.append(f"plan-segment.js never builds an agentType with {n}")
-extra = set(agents) - set(want)
-if extra:
-    errors.append(f"unexpected agent files {sorted(extra)}")
+if set(agents) != {"plan-worker"}:
+    errors.append(f"agent files {sorted(agents)} != ['plan-worker']")
+elif agents["plan-worker"].get("model") != "inherit":
+    errors.append(f"plan-worker model {agents['plan-worker'].get('model')} != inherit")
+if (kit / "claude-workflows").exists():
+    errors.append("claude-workflows/ is gone from the design and must not come back")
 
+# The manifest and its hooks.
 manifest = json.loads((root / ".claude-plugin/plugin.json").read_text())
 if manifest.get("name") != org:
     errors.append(f"manifest name {manifest.get('name')} != plugin folder {org}; agentType namespaces would break")
 if {Path(p).stem for p in manifest.get("agents", [])} != set(agents):
     errors.append(f"manifest agents {manifest.get('agents')} != files {sorted(agents)}")
-if not (root / manifest.get("workflows", "missing")).joinpath("plan-segment.js").exists():
-    errors.append("manifest workflows does not point at the folder with plan-segment.js")
+for p in manifest.get("agents", []):
+    if not (root / p).exists():
+        errors.append(f"manifest agent {p} does not exist")
+if "workflows" in manifest:
+    errors.append("manifest has a workflows field; the workflow is deleted")
 hooks = manifest.get("hooks")
 hooks = [hooks] if isinstance(hooks, str) else hooks or []
-entries = [e for h in hooks if isinstance(h, str) and (root / h).exists()
-           for e in json.loads((root / h).read_text()).get("hooks", {}).get("PreToolUse", [])]
-for matcher, script in (("Workflow", "orchestrate_gate.py"), ("Bash", "reviewer_guard.py"), ("Bash", "worker_guard.py")):
-    if not any(e.get("matcher") == matcher and any(script in c.get("command", "") and f"skills/{org}-plan-orchestrate/" in c.get("command", "")
-                                                   for c in e.get("hooks", [])) for e in entries):
-        errors.append(f"manifest hooks do not register {script} on PreToolUse {matcher} under skills/{org}-plan-orchestrate/")
-guards = [e for e in entries if e.get("matcher") == "Bash" and any("_guard.py" in c.get("command", "") for c in e.get("hooks", []))]
-if any(len(e.get("hooks", [])) != 1 for e in guards):
-    errors.append("each Bash guard is its own PreToolUse entry, one hook per entry")
-if any("exit 2" in c.get("command", "") for e in guards for c in e.get("hooks", [])):
-    errors.append("the Bash guards fail open: their hook commands have no exit-2 fallback")
+entries = [(event, e) for h in hooks if isinstance(h, str) and (root / h).exists()
+           for event, es in json.loads((root / h).read_text()).get("hooks", {}).items() for e in es]
+ours = f"skills/{org}-plan-orchestrate/scripts/"
+guard = [e for ev, e in entries if ev == "PreToolUse" and e.get("matcher") == "Bash"
+         and any("worker_guard.py" in c.get("command", "") and ours in c.get("command", "") for c in e.get("hooks", []))]
+if len(guard) != 1:
+    errors.append(f"manifest hooks register worker_guard.py on PreToolUse Bash {len(guard)} times under {ours}, not once")
+elif len(guard[0]["hooks"]) != 1 or "exit 2" in guard[0]["hooks"][0].get("command", ""):
+    errors.append("worker_guard.py is its own PreToolUse entry, one hook, and fails open: no exit-2 fallback")
+for ev, e in entries:
+    for c in e.get("hooks", []):
+        for name in re.findall(re.escape(ours) + r"([\w.-]+)", c.get("command", "")):
+            if not (kit / "scripts" / name).exists():
+                errors.append(f"a {ev} hook names {ours}{name}, which does not exist")
+
+# SKILL.md: every link resolves.
+skill = kit / "SKILL.md"
+for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", skill.read_text()):
+    if not target.startswith(("http:", "https:", "mailto:")) and not (skill.parent / target).exists():
+        errors.append(f"SKILL.md links to {target}, which does not exist")
+
+
+# file.md's vocabularies equal plan_state.py's.
+def section(text, heading):
+    m = re.search(r"^#+ " + re.escape(heading) + r"\n(.*?)(?=^#+ |\Z)", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def first_cells(body):
+    return tuple(re.findall(r"^\| `([^`|]+)` \|", body, re.M))
+
+
+filemd = (kit / "file.md").read_text()
+header_states = tuple(re.findall(r"`(\w[\w-]*)`", (re.search(r"`Status:` opens with the state \(([^)]*)\)", filemd) or [0, ""])[1]))
+pr_text = (re.search(r"`State` is (.*?),\s+then a comma", section(filemd, "`## PRs`"), re.S) or [0, ""])[1]
+pr_states = tuple(re.findall(r"`([^`]+)`", pr_text))
+decision_kinds = tuple(re.findall(r"\bA `([\w-]+)` entry", section(filemd, "`## Decision log`")))
+for what, theirs, ours_ in (
+        ("header state", header_states, plan_state.HEADER_STATES),
+        ("step state", first_cells(section(filemd, "Steps")), plan_state.STEP_STATES),
+        ("PR state", pr_states, plan_state.PR_STATES),
+        ("decision kind", decision_kinds, plan_state.DECISION_KINDS),
+        ("queue kind", first_cells(section(filemd, "`## Check-in queue`")), plan_state.QUEUE_KINDS)):
+    if tuple(theirs) != tuple(ours_):
+        errors.append(f"file.md {what}s {tuple(theirs)} != plan_state.py's {tuple(ours_)}")
+
+# scripts.md's merge gate reasons and floor classes appear in merge_gate.py.
+gate = kit / "scripts/merge_gate.py"
+if gate.exists():
+    scripts_md = (kit / "scripts.md").read_text()
+    reasons = first_cells(section(scripts_md, "The merge gate").split("**The deploy declaration.**")[0].split("**Refusals.**")[-1])
+    classes = first_cells(section(scripts_md, "The merge gate").split("**The risk floor.**")[-1])
+    source = gate.read_text()
+    for r in reasons:
+        if f'"{r}"' not in source and f"'{r}'" not in source:
+            errors.append(f"scripts.md lists the refusal reason {r}, which merge_gate.py never names")
+    floor = subprocess.run([sys.executable, "-I", str(gate), "--floor"], capture_output=True, text=True)
+    if floor.returncode != 0:
+        errors.append(f"merge_gate.py --floor exits {floor.returncode}: {floor.stderr.strip()[:200]}")
+    for c in classes:
+        if not re.search(r"\b" + re.escape(c) + r"\b", floor.stdout):
+            errors.append(f"scripts.md lists the floor class {c}, which merge_gate.py --floor does not print")
+    if not reasons or not classes:
+        errors.append("scripts.md's refusal or risk floor tables could not be read")
+
+# No model ids and no tier-to-model table outside the tests.
+MODEL_ID = re.compile(r"\bclaude-(?:fable|opus|sonnet|haiku)-\d|\b(?:gpt|grok|gemini|muse)-[\w.]*\d")
+TIER_ROW = re.compile(r"^\|.*\[(?:xdeep|deep|exec|fast)\].*\b(?:Fable|Opus|Sonnet|Haiku)\b|^\|.*\b(?:Fable|Opus|Sonnet|Haiku)\b.*\[(?:xdeep|deep|exec|fast)\]", re.M)
+for path in sorted(kit.rglob("*")):
+    if not path.is_file() or "tests" in path.relative_to(kit).parts or "__pycache__" in path.parts or path.suffix not in (".md", ".py", ".json", ".sh", ".js"):
+        continue
+    text = path.read_text()
+    rel = path.relative_to(kit)
+    if MODEL_ID.search(text):
+        errors.append(f"{rel} carries a model id: plan-models.md's picker is the one copy")
+    if TIER_ROW.search(text):
+        errors.append(f"{rel} carries a tier-to-model table row: plan-models.md's picker is the one copy")
 
 for e in errors:
     print(f"FAIL: {e}", file=sys.stderr)
-print("orchestrate-check: tier routing agrees" if not errors else "")
+print("orchestrate-check: the kit's copies agree" if not errors else "")
 sys.exit(1 if errors else 0)
