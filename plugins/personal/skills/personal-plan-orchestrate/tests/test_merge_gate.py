@@ -1129,6 +1129,38 @@ def an_agents_md_fence_that_never_closes_turns_nothing_on():
     assert "fence" in r["detail"] and v["merge_deploys"] == "dev", r
 
 
+@test
+def a_backtick_run_with_a_backtick_after_it_is_a_code_span_not_a_fence():
+    # r4.f16: read as an opener, each would leave a fence open to the end and refuse; as a span, the lines after count
+    files = [changed(f"{STD}/standards/git.md")]
+    for span in (f"{FENCE}inline{FENCE}", f"{FENCE} a ` b", f"  {FENCE}x`"):
+        v = verdict(agents={"main": f"Merge deploys: dev\n{span}\nMerge prose rules: yes\n"}, files=files)[0]
+        assert v["clears"] is True and v["merge_prose"] == "yes" and v["carved_out"] == [files[0]["filename"]], (span, v)
+        v = verdict(agents={"main": f"{span}\nMerge deploys: nothing\n"})[0]
+        assert v["clears"] is True and v["merge_deploys"] == "nothing", (span, v)
+        assert tier_of(f"{span}\nReview tier: [check] [security]\n") == ("check", ["security"], None), span
+    # a tilde run takes any info string, backticks included: it opens a fence, and that one never closes
+    v = verdict(agents={"main": "Merge deploys: dev\n~~~ a ` b\nMerge prose rules: yes\n"}, files=files)[0]
+    assert v["merge_prose"] is None and "deploys_undeclared" in reasons(v), v
+    tilde = tier_of("~~~ a ` b\nReview tier: [check]\n")
+    assert tilde[0] is None and tilde[2].startswith("the body has a code fence"), tilde
+
+
+@test
+def a_fence_line_with_text_after_it_never_closes_a_fence():
+    # r4.f16: inside a fence, a run with text after it is a line of the block. Read as a closer, the text below it would
+    # count and the next run (here with an info string) would open a second fence that the last bare run closes
+    files = [changed(f"{STD}/standards/git.md")]
+    for fence in (FENCE, "~~~", "`" * 4):
+        def hide(line):
+            return f"{fence}\n{fence} x\n{line}\n{fence} y\n{fence}\n"
+        v = verdict(agents={"main": "Merge deploys: dev\n" + hide("Merge prose rules: yes")}, files=files)[0]
+        assert v["merge_prose"] is None and only(v, "risk_floor")["floor"] == "agent-rules", (fence, v)
+        v = verdict(agents={"main": "Merge deploys: dev\n" + hide("Merge deploys: prod")})[0]
+        assert v["clears"] is True and v["merge_deploys"] == "dev", (fence, v)
+        assert tier_of("Review tier: [check]\n\n" + hide("Review tier: [skim] [security]")) == ("check", [], None), fence
+
+
 # str.splitlines() breaks on each of these, GitHub shows them inside one line
 SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
 # characters that fail an AGENTS.md closed without being a separator: C0 and C1 controls, DEL, bidi controls
