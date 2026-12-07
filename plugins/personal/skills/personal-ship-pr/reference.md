@@ -55,6 +55,10 @@ branch or card title, never a plan section, doc heading or process word
 ("plan", "tiers", "execution"): the Owner should know the work from the
 title alone.
 
+A 🏁 handed-to line (core.md "Say where a session stands") gets a short
+suffix on the title: `🏁 Soloproneur engineering guidance for Lolay (handed
+to orchestrator)`.
+
 ## Running the fast lane
 
 - **New PR in the fast lane.** Steps 1 and 2 as usual (no `/code-review`

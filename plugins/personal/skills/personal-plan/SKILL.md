@@ -172,7 +172,7 @@ Status lines and titles follow core.md "Say where a session stands" and
 | 🔄 **Working:** \<reading, drafting, tiering, starting\> | Any turn that works |
 | ❓ **Question:** \<the question\> | The review, an open question, the start question, or a start question left unanswered |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
-| 🏁 **Done:** \<topic\> handed to \<session link\>; archive this session | The session started (solo.md "Execution starts fresh") |
+| The handed-to line (core.md "Say where a session stands") | The session started (solo.md "Execution starts fresh") |
 | 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |
 
 The Owner archives this session; it never archives itself.

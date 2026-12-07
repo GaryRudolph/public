@@ -303,7 +303,8 @@ session stands"). Write it when the state changes and at the end of a turn
 that answers the Owner; a wake that changes nothing gets one sentence and
 no line. Where the session can be renamed, outside plan mode, every line
 comes with a retitle to the same emoji in the same turn, and a turn that
-starts work retitles 🔄 first. Titles, plan mode and sessions that can't
+starts work retitles 🔄 first. A handed-to 🏁 title adds a short "(handed
+to \<what\>)" suffix. Titles, plan mode and sessions that can't
 be renamed: reference.md "Status lines and titles".
 
 | Emoji | Line | When |
@@ -315,6 +316,7 @@ be renamed: reference.md "Status lines and titles".
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
 | ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot request cancelled, merge or bypass | Step 5 in the fast lane, parked |
 | 🏁 | 🏁 **Done:** merged | The PR merged or closed |
+| 🏁 | 🏁 **Done:** \<what\> handed to \<session link\>; archive this session | Remaining work continues in a session this one started; the link is confirmed with `get_session` |
 
 ## Waiting
 
