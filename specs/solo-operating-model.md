@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 08:50 UTC. PR 4 (#199) in its draft round; PRs 7 and 8 wait for it to merge. The Owner's update (D41, D42) is m4.s14-s15 in PR 8. Next: PR 4's report, then the m4 check-in. Owner: not needed until the check-in.
+Status: check-in, 2026-12-07 09:15 UTC. PR 4 (#199) merge-ready, waits for the Owner (C25); PRs 7 and 8 wait for it. PRs 5 and 6 merged. The m4 check-in walk is open. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$124 as of 08:20 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10, PR 5 driver $14; PR 4's not yet reported).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, discussion child $2).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -403,7 +403,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
-| 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | draft | session_01BNKwNa2KPQQcJePiTXETFF |
+| 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | ready, at `ce53f16`; waits for the Owner (C25) | session_01BNKwNa2KPQQcJePiTXETFF |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
@@ -508,6 +508,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D40, reversible: a discussion child for the Owner's update.** The Owner asked for a session to define an update with an agent that reports back. session_01BNKwNXtF9awAP3tx3hz1qR (Opus high) discusses it, writes nothing, and sends the root one message; the root decides where it lands. Undo: none needed.
 - **D41, reversible (Owner, 08:47 UTC, via session_01BNKwNXtF9awAP3tx3hz1qR): run-handle session titles.** "a prefix approach for the titles, and still allow room for a session to update the part after the prefix", agreed as status emoji, then the run's handle (`plover:` for the root, `plover/<id>:` for a child), then what it does, with the tier last: `⏳ plover: m6.2 wave 1 [deep]`. The handle is the run's word, picked at start and kept in the file's header. title_guard rewrites only the leading emoji; card_guard accepts a trailing tier; session-handover.md's numbered card prefix stays for sets outside runs. m4.s14, PR 8. Undo: restore the tier-first shape.
 - **D42, reversible (Owner, 08:47 UTC, same session): `personal-plan-change` and the root's intake.** "a way we can have personal-plan-orchestrate be able to accept new definitions and plan changes ... that would get sent back to the orchestrator to update its execution." A new skill discusses a change with the Owner from any session, finds the root from the file's `Root:` line, writes nothing, and sends the root one message (the Owner's words, files and acceptance, a recommendation, what was decided against); the Owner's "send it" approves it. The root's new `changes.md` classifies it as a new step, a change to a running step, a Decision log entry or a re-plan of a milestone not started; one-way parts go to the queue. A finished run routes to `personal-plan`. Decided against: an addendum file, the names "change request" and "addendum", a role emoji, path ids, session tags, the tier first, folding it into PR 7. m4.s15, PR 8. Undo: delete the skill and changes.md.
+- **D43, reversible: PR 4's driver's seven decisions** (in #199's "Decisions to confirm", each with its undo; C27): the opt-in is `Merge prose rules: yes|no`, only an exact lowercase yes counts; a SKILL.md edit clears only when its patch shows the closing frontmatter `---` above it, so most skill-body edits still wait; the floor also names `agents/`, `bin/`, `dotfiles/`, `setup/`, `macos-launchers/`, `allowlists/` and bare symlink paths, in every repo; auth stems over-match on purpose, and plan-models.md never carves out; a carved-out PR needs `[skim]` or `[check]`, not `[skip]`; an unclosed fence in AGENTS.md makes `Merge deploys:` undeclared. It also edited checkin.md and file.md so a root merge records `carved_out`. Its question on `dev` is C26; its gate follow-ups are C28. Undo: per item in #199. PR 4.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -618,6 +619,30 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
+
+### C25 Merge PR 4 (#199)
+Kind: merge
+Rec: (a) merge it, then the root starts PRs 7 and 8 (b) hold it for C26
+Outcome: pending
+Note: `[study]` `[security]`: the gate's prose carve-out, this repo's `Merge deploys: dev` and `Merge prose rules: yes`, and r3's gate fixes. `/code-review` xhigh three times (5 important fixed, 2 declined with reasons), `/security-review` one medium fixed. 143 gate tests. CI green on `ce53f16`; merges cleanly onto `main`.
+
+### C26 This repo's `Merge deploys:` value, given the public marketplace
+Kind: decision
+Rec: (a) keep `dev`: the Owner is the marketplace's only real user, and a merged prose rule is one revert (b) `prod`: every root merge here waits for the Owner, which also makes the carve-out moot here (c) keep `dev` and pin a plugin version, so installers update on a release, not on every merge
+Outcome: pending
+Note: From PR 4's driver; the root confirmed the manifest has no version, so every push to `main` reaches anyone who installed the public marketplace, not only the Owner's sessions. D21 assumed `main` was the Owner's dev environment alone.
+
+### C27 PR 4's decisions to confirm (D43)
+Kind: decision
+Rec: (a) confirm all seven (b) revisit some (name them)
+Outcome: pending
+Note:
+
+### C28 Gate follow-ups from PR 4
+Kind: fix
+Rec: (a) one step after this walk, with C22's guard gaps in one `[security]` PR: read strict files at the PR head so a SKILL.md body edit can clear (one more GitHub read per file), harden the floor's `paths` and `not_carved` like `carved_out`, count a new prose file or symlink as a touch, and parse Markdown-decorated tier lines (`**Review tier:** [study]`, which today fails closed) (b) defer all: each one only sends a PR to the Owner
+Outcome: pending
+Note: Per-repo floor additions were declined by the driver: the floor is one fixed table by contract.
 
 ### C22 Worker-guard gaps PR 5 left (security)
 Kind: finding
@@ -771,8 +796,8 @@ test. `[security]`.
 State: done `466e348`, PR 5. merge_allow.py: the exact-parse allow for the root's merge command (`5056969`).
 A plugin PreToolUse hook on Bash allows only `python3 -I <this plugin's merge_gate.py> --repo <owner/repo> --pr <digits> --merge`, parsed by words after refusing shell syntax; anything else gets no output, never a deny. A test per refused form (D30).
 
-#### s8 - [exec] r3 gate fixes
-State: running session_01BNKwNa2KPQQcJePiTXETFF since 07:45 UTC, PR 4 (its driver).
+#### ✅ s8 - [exec] r3 gate fixes (done)
+State: done `595279b`, PR 4. r3.f2, f3, f6, f7, f20, f24 (`5b2084b`, `28b02c0`, `88d7dfc`).
 r3.f2, f3, f6, f7, f24 (D31).
 
 #### ✅ s9 - [exec] r3 script and test fixes (done)
@@ -820,8 +845,8 @@ value per repo and write it, never guessing (this repo's own line is in
 m4.s6, D25). Fold in the cosmetic fix: #196's runbook template and
 `specs/owner-runbook.md` stop mentioning the merge-train digest.
 
-#### s6 - [deep] Root-mergeable prose rules in this repo (C9)
-State: running session_01BNKwNa2KPQQcJePiTXETFF since 07:13 UTC, PR 4 (its driver).
+#### ✅ s6 - [deep] Root-mergeable prose rules in this repo (C9) (done)
+State: done `1c784da`, PR 4. The carve-out (`Merge prose rules: yes`), this repo at `Merge deploys: dev`, docs (`0033122`); four review rounds, last `ce53f16`; gate suite 143 tests.
 A per-repo opt-in in `merge_gate.py`: prose rules (standards and skills'
 Markdown, core.md) clear at `[skim]`/`[check]` with green CI; the gate
 itself, hooks, guards, `agents/allowlists/`, `.claude/` settings, CI and
