@@ -403,7 +403,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
 | 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
-| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
 | 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
 
 ## Decision log
@@ -492,6 +492,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D26, reversible: the main review runs as its own `[deep]` child beside m4.** Its findings become steps or walk items; one that lands in a running PR's files goes to that PR's driver. Undo: none needed.
 - **D28, reversible: the main review returns its register entry instead of committing it.** `personal-codebase-review` logs each review in `specs/reviews/`; a note-only child has no PR to land it in, so the root carries the entry into the closing PR with this file. Undo: land it in its own PR.
 - **D29, reversible: PR 5 ships the MCP half of m4.s1 only; the merge allow waits for C11.** PR 5's driver found that "exactly the Bash command `merge_gate.py --merge`" (D13) can't be one exact allowlist entry: the plugin path and `--repo`/`--pr` change per call, and the renderer writes only exact `Bash(<entry>)` rules. Widening it is a security-boundary call, so it's the Owner's (C11). Until then every root merge prompts. Undo: none needed; C11's answer adds a step. PR 5.
+- **D30, reversible (Owner, 07:25 UTC): the root's merge command passes the prompt through an exact-parse allow hook (C11, option a).** "a but make sure claude code honors a hook's allow, if necessary do a quick check before we build it." The check: a live test failed to authenticate a nested `claude` on this runner, so the root read the hooks and permissions docs (via a docs subagent): a PreToolUse `allow` skips the prompt in default and acceptEdits, for plugin hooks too; deny and ask rules still win; plan mode ignores it; the auto-mode classifier case is undocumented. Every outcome fails closed, so the root built it: m4.s7, folded into PR 5. Undo: remove the hook; merges prompt again. PR 5.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -603,11 +604,7 @@ and what the root did:
 
 ## Check-in queue
 
-### C11 How the root's merge command gets past the prompt
-Kind: decision
-Rec: (a) a plugin PreToolUse hook that allows only an exact parse of `python3 -I <this plugin's scripts>/merge_gate.py --repo <owner>/<repo> --pr <n> --merge` and nothing else, after a hand test that Claude Code honors its allow (b) leave the merge prompting: every root merge is an Owner merge or a prompt (c) a Claude Code-only glob allow, `Bash(python3 -I */personal-plan-orchestrate/scripts/merge_gate.py --repo * --pr * --merge)`, after a hand test that `*` can't carry `$(...)`, `;` or `&&`
-Outcome: pending
-Note: From PR 5's driver (D29). The glob is the widest: any matching path and any text in the wildcards; the gate still refuses what doesn't clear, but a wildcard that carries a second command would run it unprompted. The hook is the narrowest and a new mechanism.
+None open. The m3 walk's answers are D13-D23; C11 is D30.
 
 ## Steps
 
@@ -696,6 +693,10 @@ State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its drive
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
+
+#### s7 - [exec] An exact-parse allow hook for the root's merge command (C11)
+State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:30 UTC, PR 5 (its driver).
+A plugin PreToolUse hook on Bash allows only `python3 -I <this plugin's merge_gate.py> --repo <owner/repo> --pr <digits> --merge`, parsed by words after refusing shell syntax; anything else gets no output, never a deny. A test per refused form (D30).
 
 #### s4 - [exec] OSS starts in its own repo (C5)
 State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
