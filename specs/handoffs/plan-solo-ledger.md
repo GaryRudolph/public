@@ -151,8 +151,9 @@ share of a run; workers carry the volume on their tier's model. This drops
 `parent sonnet` and the Opus advisor subagent. An `Execute` session runs on
 the single model its header names.
 
-- Fold `personal-plan-tag-tiers` into `personal-plan` (section 4a); the
-  orchestrator calls its tagging when a spec arrives untagged.
+- Keep `personal-plan-tag-tiers` standalone (it tags any file or plan by
+  effort, useful outside runs). `personal-plan` and the orchestrator call it;
+  neither carries a copy of the tiers.
 - Fold `personal-merge-train` in: a set of fixes becomes a plan with
   one milestone per group, and its decision rubric becomes the reversible /
   one-way rule below. Delete the skill.
@@ -241,10 +242,11 @@ matches, so "build X" rarely reaches a planning skill. Two layers:
 
 - **`personal-plan`, the entry point.** Invoked as `/personal-plan <topic>`
   (the reliable path when the Owner knows it's plan-sized). It writes or
-  refines `specs/<topic>.md` with milestones and steps, tags tiers, runs the
-  Owner's review of the plan, decides Execute or Orchestrate, and on approval
-  starts the fresh execution session and ends. It absorbs
-  `personal-plan-tag-tiers`.
+  refines `specs/<topic>.md` with milestones and steps, tags tiers by calling
+  `personal-plan-tag-tiers`, runs the Owner's review of the plan, and decides
+  Execute or Orchestrate. It ends by asking "Start the orchestrator now?"
+  (or the Execute session for a small plan). On yes it starts that standalone
+  session, reports its link, and marks itself 🏁 finished and archivable.
 - **"Size the ask" in core.md, the backstop.** Before the first edit of any
   ask, the agent sizes it: direct-sized work goes ahead; anything bigger (more
   than one PR, a contract, schema or migration, more than one tier, or work
@@ -331,7 +333,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 16 | git.md "Stacked PRs" condition 2 (no stacking on a `[study]` PR a person hasn't approved) and core.md "Stack dependent PRs, sparingly" | Inside a run, the root may stack on a `[study]` PR waiting for the Owner; the rework risk is the root's |
 | 17 | `personal-plan-orchestrate` parent on Sonnet high with an Opus advisor (`parent sonnet` / `parent opus`) | Root on Opus high; no advisor, no mode switch |
 | 18 | core.md / documentation.md "a step's PR marks the step done in its spec, with the PR" | Inside a run, only the root writes the spec, on the run branch; main catches up through the root's docs-only PR at each check-in |
-| 19 | `personal-plan-tag-tiers` as a standalone skill; no planning entry skill; no sizing rule in core.md | `personal-plan` as the entry (tag-tiers folded in); "Size the ask" in core.md |
+| 19 | No planning entry skill; no sizing rule in core.md | `personal-plan` as the entry, calling `personal-plan-tag-tiers` and handing off to orchestrate; "Size the ask" in core.md |
 
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
@@ -368,11 +370,12 @@ gates that remain.
 Rename and generalize review-walk; `personal-codebase-review` calls it.
 
 #### s4 - [deep] `personal-plan`
-The entry skill: spec with milestones, tier tags (tag-tiers folded in), the
-Owner's review, the Execute or Orchestrate call, the fresh handoff.
+The entry skill: spec with milestones, tier tags through
+`personal-plan-tag-tiers`, the Owner's review, the Execute or Orchestrate
+call, "Start the orchestrator now?", the fresh session, then 🏁.
 
 #### s5 - [exec] Retire what's folded in
-Delete `personal-plan-model-tiers`, `personal-plan-tag-tiers` and `personal-merge-train` (and
+Delete `personal-plan-model-tiers` and `personal-merge-train` (and
 `personal-plan-segment` if unused); strip ship-pr's baton and recheck paths;
 `card_guard.py` if it only served session-per-PR; plugin README rows.
 
