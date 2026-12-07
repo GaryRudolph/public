@@ -144,7 +144,7 @@ My interactive shell is fish, so a command written for me to paste (chat, handof
 | `for f in *.md; do ...; done` | `for f in *.md; ...; end` |
 | `cmd <<EOF ... EOF` | `printf '%s\n' ... \| cmd` |
 
-A sequence for me to run (two or more commands, or one whose output decides what's next) goes on a runbook page, not in chat: `personal-owner-runbook`. The rules here still apply to each command on it.
+A sequence for me to run (three or more commands, or one whose output decides what's next) goes on a runbook page, not in chat: `personal-owner-runbook`. A command that starts something and the command that watches it count as one: a workflow dispatch and `gh run watch`, a deploy and its status, a job and its log tail. The rules here still apply to each command on it.
 
 Keep the `set` lines and the commands that use them in one fenced block, so copying a single block can't drop a variable. A value only one command needs goes inline as `NAME=value cmd` rather than `set -gx`, so it doesn't linger in my session.
 
@@ -152,7 +152,7 @@ This covers what I run by hand. Scripts with a shebang, Makefiles, CI steps, and
 
 ### Handing me a workflow dispatch
 
-When a step is "dispatch workflow X" and it's mine to do (the agent has no way to run it, or a repo rule reserves it to me, such as an apply or drift job only the repo owner may start), the handoff is the command, not the instruction. "Dispatch `drift.yml` on the repos stack" makes me open the Actions tab and find the input names; the command doesn't. Give a fish block with the dispatch, then the watch:
+When a step is "dispatch workflow X" and it's mine to do (the agent has no way to run it, or a repo rule reserves it to me, such as an apply or drift job only the repo owner may start), the handoff is the command, not the instruction. "Dispatch `drift.yml` on the repos stack" makes me open the Actions tab and find the input names; the command doesn't. Give a fish block with the dispatch, then the watch (the pair counts as one command toward the runbook threshold, [Shell Snippets](#shell-snippets)):
 
 ```fish
 gh workflow run drift.yml --repo lolay/infrastructure --ref main -f stack=stacks/github/repos -f mode=drift

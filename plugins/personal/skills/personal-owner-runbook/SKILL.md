@@ -14,9 +14,11 @@ sequence, not in chat. Chat restating a sequence each turn is how the Owner
 loses track of what ran and which version of a command is current. The page
 holds every command once; chat names step ids.
 
-Use it for two or more commands, or for any command whose output decides
-what comes next. One command with nothing to stop for stays a fish block in
-chat (core.md "Write shell commands for me in fish").
+Use it for three or more commands, or for any command whose output decides
+what comes next. A command that starts something and the command that
+watches it (a workflow dispatch and `gh run watch`, a deploy and its status,
+a job and its log tail) count as one. Fewer than three with nothing to stop
+for stay a fish block in chat (core.md "Write shell commands for me in fish").
 [`reference.md`](reference.md) has the row schema and the fallback; read it
 before the first row write.
 
