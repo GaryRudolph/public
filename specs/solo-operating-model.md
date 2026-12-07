@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running since 2026-12-07 04:16 UTC. m1 starting in a child session; m2 and m3 wait for m1's PR review, then stack on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: running since 2026-12-07 04:16 UTC. m1 building in child session_01BNKwNYTRRvBS2e3QSm1uiZ; m2 and m3 wait for m1's PR review, then stack on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -390,7 +390,7 @@ Merge order, bottom of each stack first.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
-| 1 | not yet | `feature/m1-solo-standards` | `main` | m1.s1-s3 | pending | building | starting |
+| 1 | not yet | `feature/m1-solo-standards` | `main` | m1.s1-s3 | pending | building | session_01BNKwNYTRRvBS2e3QSm1uiZ |
 | 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s5 | pending | waits for 1's PR review | not started |
 | 3 | not yet | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | pending | waits for 1's PR review | not started |
 
