@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in walk open since 06:50 UTC. PR 1 (#194, m1) merged by the Owner at 06:21 UTC; the root restacked PR 2 (#197) and PR 3 (#195) onto `main` at 06:30 UTC, CI rerunning; both wait for the Owner. The Owner is needed: the walk is at C1. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: m1-m3 merged by the Owner (#194 06:21, #197 06:32, #195 06:32 UTC). Check-in walk open at C1; follow-up steps wait on its answers; main review of the run's merges not yet run; the final spec reaches `main` in the run's last PR. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -391,8 +391,8 @@ Merge order, bottom of each stack first.
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (done; archive refused by the guard, Deviations 18) |
-| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | restacked onto `main` by the root at `8bf1a72` (two mechanical conflicts with #196 resolved, gate green locally), CI rerunning; waits for the Owner | session_01BNKwNZYTan9nBgAdt1Qc4m |
-| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | restacked onto `main` by the root at `fb5df2d` (clean), CI rerunning; waits for the Owner | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | merged by the Owner, 06:32 UTC (`29d4653`), CI green on `8bf1a72` | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | merged by the Owner, 06:32 UTC (`4c0c1cd`), CI green on `fb5df2d` | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
 ### Decision log
 
@@ -570,7 +570,8 @@ One-way and security items first, then merges in order, then discussion.
   planning skill and a walk skill that don't exist until m2. Order: #194,
   then #197 once its child restacks it onto `main` and CI is green.
   Choices: (a) merge with PR 2, (b) merge now, (c) changes first.
-- **C3, merge: PR 3, #195 (m3, `[check]`).** After PR 1 (it restacks onto
+- **C3, merge: PR 3, #195 (m3, `[check]`): answered (a), by the
+  Owner's merge at 06:32 UTC.** Was: After PR 1 (it restacks onto
   `main` itself). Recommend: merge once restacked and green. Choices: (a)
   merge after PR 1, (b) changes first.
 - **C4, discussion: m1's decisions to confirm** (Decision log). Recommend
@@ -596,7 +597,9 @@ One-way and security items first, then merges in order, then discussion.
   driver figures are estimates. m2 also edited standards beyond the name
   fill-ins and deleted plan-markers.md, because the retired skills made
   them wrong. Recommend confirming all.
-- **C9, discussion: m2's follow-ups.** Recommend steps, after #197 merges:
+- **C9, discussion: m2's follow-ups.** Also from m2's (c) report: #196's
+  `personal-owner-runbook/templates/runbook.html` and `specs/owner-runbook.md`
+  still mention the deleted merge-train digest (cosmetic, one line each). Recommend steps, after #197 merges:
   `personal-repo-baseline` and m3's scaffold write the `Merge deploys:`
   line; a re-run of `/code-review` over the stack once it's on `main`
   (the restack reopens the review round anyway when the diff changes).
@@ -628,7 +631,7 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 
 ### m2 - Orchestrator and walk
 
-State: done, PR 2 (#197) merge-ready at `56f5c9e`, 103 files. s1 orchestrate
+State: done, PR 2 (#197) merged 06:32 UTC (`29d4653`), 103 files. s1 orchestrate
 redesigned around the milestone file (Fable xhigh subagent); s2 `merge_gate.py`
 with 49 tests, `plan_state.py` as the file's parser, gate-era scripts
 deleted; s3 `personal-walk`; s4 `personal-plan` (Opus subagent); s5
@@ -669,7 +672,7 @@ merge text, `personal-repo-baseline`'s Copilot security line (conflict 14).
 
 ### m3 - Repo shape
 
-State: s1 done, PR 3 (#195) merge-ready, `2547b50`: repo shape first, a
+State: s1 done, PR 3 (#195) merged 06:32 UTC (`4c0c1cd`): repo shape first, a
 per-language workspace layout (`monorepo.md`), a runbook template; s2
 parked until PR 2 merges.
 
