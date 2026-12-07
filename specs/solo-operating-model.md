@@ -3,7 +3,7 @@
 Status: check-in, 2026-12-07 09:45 UTC. PR 7 (#202) merged by root through the gate at 09:44 UTC, the run's first root merge; PR 8 building; PR 9 waits for PR 8. The m4 check-in walk is at C27. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, discussion child $2).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, discussion children $3).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -407,9 +407,9 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | merged, by the Owner 09:14 UTC (`f4a708f`) | session_01BNKwNa2KPQQcJePiTXETFF, archived |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
-| 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp |
+| 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
 | 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
-| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17 | `[study]` | - | - |
+| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s18 | `[study]` `[security]` | - | - |
 
 ## Decision log
 
@@ -517,6 +517,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D47, reversible (Owner, 09:30 UTC, via session_01BNKwNb4uS3WzC8zZj3Vp8Y): compact points and folded milestones for week-long runs.** "When planning exceptionally long plans that can take a week+ ... have areas where a /compact is recommended ... or use a baton pass ... or something else", settled as "both compact points plus finished milestones", no baton. (A) The check-in walk's close tells the Owner to /compact when the root's context is over about 150k: m4.s16, prose, folded into PR 7 to stay root-mergeable (the discussion child had proposed its own PR). (B) At a milestone's check-in close the root folds each finished milestone: its steps to one line with PR links, its decisions, deviations and walked items to `specs/<topic>-history.md`, ids kept global: m4.s17, PR 9, after PR 8 (both touch file.md and plan_state.py). Decided against: a routine successor root, splitting long plans into runs, compacting on a timer. Undo: (A) a prose revert; (B) stop folding and paste the history back. PRs 7 and 9.
 - **D48, reversible (Owner, 09:35 UTC): keep `Merge deploys: dev` despite the public marketplace (C26, option a).** The manifest has no version, so a merge to `main` reaches every installer; the Owner is its only real user and a merged prose rule is one revert. Undo: `prod`, or pin a plugin version.
 - **D49, reversible: the root merged PR 7 (#202) through the gate.** `merge_gate.py --merge` cleared it: `[skim]`, no risk tags, `Merge deploys: dev`, `Merge prose rules: yes`, all four files carved out; merge commit `78b9b80`. Its driver's decisions (in #202): session-handover.md left out because its name hits the auth floor, its two edits sent to PR 8; git.md unchanged (its subagent line is about a delegating session); plan-execution.md's retired row names "the session-to-session pass"; waiting.md also names the harness's own auto-compact. Undo: revert `78b9b80`. PR 7.
+- **D50, reversible (Owner, 09:47 UTC): lighten the floor for prose in a carve-out repo (C27, option a).** Asked "is this light enough for the spirit of being a solo engineer?", the root answered no for this repo: the carve-out cleared about one PR in five. So in a repo with `Merge prose rules: yes`, the auth-name floor ignores Markdown, all agent-rule Markdown carves out (`SKILL.md` bodies, reference docs, READMEs), and only enforcement code (the gate, hooks, guards, allowlists, `.claude/` settings, CI), `SKILL.md` frontmatter and AGENTS.md stay on the floor. The gate reads strict files at the PR head to place frontmatter exactly (C28's first item). PR 4's other decisions stand. No new gate rules without a real miss. m4.s18, PR 9. Undo: restore #199's rules.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -628,17 +629,11 @@ and what the root did:
 
 ## Check-in queue
 
-### C27 PR 4's decisions to confirm (D43)
-Kind: decision
-Rec: (a) confirm all seven (b) revisit some (name them)
-Outcome: pending
-Note:
-
 ### C28 Gate follow-ups from PR 4
 Kind: fix
-Rec: (a) one step after this walk, with C22's guard gaps in one `[security]` PR: read strict files at the PR head so a SKILL.md body edit can clear (one more GitHub read per file), harden the floor's `paths` and `not_carved` like `carved_out`, count a new prose file or symlink as a touch, and parse Markdown-decorated tier lines (`**Review tier:** [study]`, which today fails closed) (b) defer all: each one only sends a PR to the Owner
+Rec: (a) one step after this walk, with C22's guard gaps in one `[security]` PR: harden the floor's `paths` and `not_carved` like `carved_out`, count a new prose file or symlink as a touch, and parse Markdown-decorated tier lines (`**Review tier:** [study]`, which today fails closed) (b) defer all: each one only sends a PR to the Owner
 Outcome: pending
-Note: Per-repo floor additions were declined by the driver: the floor is one fixed table by contract.
+Note: Per-repo floor additions were declined by the driver: the floor is one fixed table by contract. Reading strict files at the head moved to m4.s18 (D50).
 
 ### C22 Worker-guard gaps PR 5 left (security)
 Kind: finding
@@ -823,6 +818,10 @@ solo.md "Sessions and worktrees", orchestrate checkin.md (the walk's close names
 #### s17 - [deep] Fold finished milestones into a history file
 State: todo, PR 9, waits for PR 8 to merge (file.md, plan_state.py).
 file.md (the format and the fold), checkin.md (when to fold), `specs/<topic>-history.md` beside the spec, ids global; plan_state.py, merge_gate.py, walk_state.py and orchestrate_check.py tolerate a folded milestone and keep a merged PR's row the gate needs; tests with a folded fixture; the file's size bounded by its open milestones (D47 B).
+
+#### s18 - [deep] A lighter floor for prose in a carve-out repo
+State: todo, PR 9, after m4.s17 (both edit merge_gate.py).
+merge_gate.py and its tests, scripts.md's floor table, solo.md "PRs and merges": with `Merge prose rules: yes`, auth-name matching skips Markdown; agent-rule Markdown carves out whole; enforcement code, `SKILL.md` frontmatter (read at the PR head) and AGENTS.md stay on the floor. A test per class (D50).
 
 #### s14 - [exec] Run-handle session titles
 State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver). Also finds why the title hook doesn't fire (C23), and carries D45's two moved edits.
