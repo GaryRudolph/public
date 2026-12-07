@@ -16,23 +16,11 @@ Takes a finished change from draft PR to merge-ready. It never merges itself: ou
 
 **You say:** "ship it", "open a PR", "get this ready to merge", or "ship it fast" for the shortcut: opened ready, no code review or review round, merge-ready once CI's first run is green.
 
-**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, the repo's docs map checked against the diff (a row the change matches gets its docs updated before the PR is marked ready), then the comments from any review the repo's rulesets request (Copilot's, say) worked in rounds until each has an outcome. It never requests a review itself: whether Copilot reviews is the GitHub organization's setting. It waits on CI and reviews itself and stops with a report: for me to merge, or, inside a run, for the root, which merges only what the merge-gate script clears. A large session hands the waiting to a small one, and after I merge it closes itself out: it starts any sessions waiting on this PR and stays 📌 while one it started is still open, then marks itself 🏁 only once a check on live state finds no child session open, no card waiting to start and no step left for me; until then it names what's left. When its prompt carries a set digest, it keeps its row there current: draft, merge-ready, merged, and what it cost. It never archives itself: a parent session archives its 🏁 children, and one with no parent waits for me.
+**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, the repo's docs map checked against the diff (a row the change matches gets its docs updated before the PR is marked ready), then the comments from any review the repo's rulesets request (Copilot's, say) worked in rounds until each has an outcome. It never requests a review itself: whether Copilot reviews is the GitHub organization's setting. It waits on CI and reviews itself and stops with a report: for me to merge, or, inside a run, for the root, which merges only what the merge-gate script clears. It then parks on the PR for a conflict until it merges, restacking a stacked PR when the PR below it merges. It starts no session and queues no card: what it finds beyond the PR comes back in its report, and the root decides.
 
 **Example:** each finding is tiered before it's acted on. A reply on its thread opens with the tier (`` `[check]` blocking: fixed in a1b2c3d ``); a finding only in the review's body is counted in the tally instead. The closing tally reads `/code-review: [check] 2 fixed. Copilot: [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why)`. A small docs PR reads `/code-review: skipped ([skim], no risk tags)`. A typo fix on a PR whose CI already went green takes the fast lane: no new round, its CI runs and any pending Copilot request cancelled by `scripts/fast_lane.py`, which reports what it cancelled or was refused, and the report says `merge or bypass`. At the end, `scripts/pr_state.py` supplies the merge-ready facts (checks, reviews, threads, mergeable state, leftover handoff files) and the agent judges them.
 
 **More:** [`SKILL.md`](skills/personal-ship-pr/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
-
-## personal-merge-train
-
-Fixes a set of findings or issues unattended and hands back PRs to merge in order.
-
-**You say:** "fix them unattended", "make everything merge ready and chain the branches", "decide for me and keep a digest".
-
-**You get:** a digest page as soon as the train is planned, then one round of questions up front for the calls that are mine, including any place the repo's own agent rules rule out part of the train (each with options, a recommendation, and why when it goes against the skill), then PRs in merge order, each cut from `main` unless it needs an earlier PR's code, in which case it's stacked on that PR so its diff is only its own change (a train can hold several stacks, and the digest boxes each one as "Stack A", "Stack B"), each built on its tier's model and driven to merge-ready. Where the runner can start sessions and I say yes, each PR is its own session that starts the PRs waiting on it when it merges, and the train's own session ends once the first ones are running, so nothing sits open over the set; otherwise the train runs them itself and ends at each long wait with a line to resume from the digest. The digest shows the PR to merge next, the whole order, and every decision it made for me with how to undo it, each with a checkbox. When I merge one, the next is brought up to date with `main` by a merge commit so it merges cleanly: a restack for a stacked car, a plain merge for one cut from `main`.
-
-**Example:** after I merge car 3, `restack.py` prints `result=restacked` and `files_vs_main=specs/dsl.md,packages/core/src/validator.ts`, and the digest moves "Next to merge" to car 4 once its CI is green.
-
-**More:** [`SKILL.md`](skills/personal-merge-train/SKILL.md), [`reference.md`](skills/personal-merge-train/reference.md).
 
 ## personal-review-guide
 
@@ -83,18 +71,6 @@ Tags each step of a plan by how hard it is and recommends how to run the plan.
 Which model and effort each tier runs, and what each step up buys, is in the [Plan Execution](skills/personal-standards/standards/README.md#plan-execution) entry of the standards README.
 
 **More:** [`SKILL.md`](skills/personal-plan-tag-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
-
-## personal-plan-model-tiers
-
-Runs a tagged plan with a stop at every model change, so I swap the model by hand.
-
-**You say:** "split a plan by model tier", "stop when the model should change", "STOP-and-swap".
-
-**You get:** the steps grouped into waves so a short cheap run doesn't force a model swap, a STOP marker at each tier boundary naming the next model, and a copy-pasteable handoff prompt to start the next wave. I use it when the harness can't set a model per subagent. It tags the plan first if nobody has.
-
-**Example:** a plan with a `[deep]` design wave then `[exec]` build waves gets one STOP between them, with the prompt to paste after switching models.
-
-**More:** [`SKILL.md`](skills/personal-plan-model-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
 
 ## personal-plan-orchestrate
 

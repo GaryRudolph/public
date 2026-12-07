@@ -45,7 +45,3 @@ default:
       - tool: age
         severity: warn
         hint: brew install age
-      # The orchestrate kit's workflow tests (claude-workflows/plan-segment.js).
-      - tool: node
-        severity: warn
-        hint: brew install node

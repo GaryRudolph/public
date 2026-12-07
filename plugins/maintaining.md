@@ -29,7 +29,7 @@ harness's:
   that starts its loop once a PR opens, and `scripts/card_guard.py`'s check
   that a session card or cloud `create_session` carries a tier and a
   `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts
-  `personal-ship-pr`'s archive check in front of the agent before a cloud
+  `personal-plan-orchestrate`'s archive check in front of the agent before a cloud
   `archive_session` and holds a session's own archive while its tree has
   unsaved work.
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
@@ -70,10 +70,9 @@ plugins/
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
       personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
-      personal-merge-train/         <- many PRs unattended, stacked in merge order; digest template (restack.py moved to personal-plan-orchestrate)
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-walk/                <- decisions one item per turn: a check-in queue, a review's outcomes; answers recorded before the next item; walk_state.py + tests
-      personal-plan-tag-tiers/ personal-plan-model-tiers/
+      personal-plan-tag-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
         adapters/                   <- claude-code.md, grok-build-desktop.md

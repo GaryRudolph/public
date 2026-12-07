@@ -292,7 +292,7 @@ TEST_ENV = \
     LEGACY_JETBRAINS_GLOB="$(LEGACY_JETBRAINS_GLOB)"
 
 .PHONY: help install uninstall dry-run status doctor test test-blocks test-extensions test-hooks test-allowlists \
-        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-merge-train test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-archive-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
+        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-archive-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
         install-blocks uninstall-blocks dry-run-blocks status-blocks \
         install-extensions uninstall-extensions dry-run-extensions status-extensions \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
@@ -480,8 +480,8 @@ clean-allowlists:
 # ---------------------------------------------------------------------------
 
 # Read-only. Errors on python3, git, jq, make or claude below the floors in
-# ../triage.yaml (each floor names its source there), warns on missing sops,
-# age and node (their tests print SKIP and pass). Only the default profile
+# ../triage.yaml (each floor names its source there), warns on missing sops
+# and age (their tests print SKIP and pass). Only the default profile
 # exists: this installer repo has no separate release toolchain.
 MODE   ?= default
 STRICT ?=
@@ -496,7 +496,7 @@ doctor:
 
 # The targets are independent, each in its own build/<name> sandbox that it
 # clears itself, so `make -j` runs them side by side (CI does).
-test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-walk test-ship-pr test-merge-train test-codebase-review test-media-preview test-origin test-card-guard test-archive-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
+test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-walk test-ship-pr test-codebase-review test-media-preview test-origin test-card-guard test-archive-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
 test-org:
@@ -545,10 +545,6 @@ test-walk:
 
 test-ship-pr:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-pr/tests/test-ship-pr.sh"
-
-# restack.py against throwaway git repos.
-test-merge-train:
-	@bash "$(PLUGINS_DIR)/personal/skills/personal-merge-train/tests/test-merge-train.sh"
 
 # Needs ffmpeg and ffprobe; prints SKIP and passes when they're missing.
 test-media-preview:

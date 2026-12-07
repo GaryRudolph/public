@@ -63,7 +63,6 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, rounds on requested reviews. Never merges itself: the Owner does, or the run's root |
-| [personal-merge-train](personal/README.md#personal-merge-train) | Fix a set of findings unattended as PRs off `main` in merge order, stacked only where one needs another's code, with a digest to merge from |
 | [personal-review-guide](personal/README.md#personal-review-guide) | A PR description a reviewer can read on a phone in two minutes |
 | [personal-release](personal/README.md#personal-release) | Cut a SemVer release or hotfix and tag it |
 
@@ -73,7 +72,6 @@ from what you say; you rarely name one.
 | --- | --- |
 | [personal-plan](personal/README.md#personal-plan) | Write the plan for big work, take my review, and start its run in a fresh session |
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
-| [personal-plan-model-tiers](personal/README.md#personal-plan-model-tiers) | Run a plan with a stop at each model change |
 | [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run an approved plan from its milestone file: one root, a driver per PR, merges through a gate, check-ins with a walk |
 | [personal-handoff](personal/README.md#personal-handoff) | Write a handoff or plan file the next session can pick up |
 
