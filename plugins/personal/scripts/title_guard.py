@@ -51,7 +51,13 @@ read tolerantly. A `get_session` result is as old as the call: a rename from out
 the parent's) isn't seen until the next `get_session`, so the hook can block on a rename already done or allow a stop
 whose title is wrong.
 
-What it rewrites. Only the leading status emoji: a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
+A walk's question. While `personal-walk` is running (the transcript holds a `Skill` call for it that no 🏁 status line
+has followed), a ❓ status line is expected to sit over a 🚶 title, so the walk shows at a glance. The title must lead
+with 🚶 then, and the block asks for it; ❓ in the title doesn't match. Every other status line works as before: 🚶 is
+a title emoji only, never a status line's, so a 🚶 title under a 🏁 or 🛑 line is a mismatch and is rewritten like any
+other. The walk is over at the next 🏁 status line, which `personal-walk`'s End gives it.
+
+What it rewrites. Only the leading status emoji (🚶 counts as one in a title): a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
 wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session stands" gives titles their shape: handle,
 what it does, tier last). A title with no leading status emoji gets the emoji and a space in front of it, nothing else
 changed.
@@ -84,6 +90,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 STATUS = "🔄⏳❓🛑✅🏁"
+WALK = "🚶"  # a title's emoji while personal-walk asks a question; never a status line's
+TITLE = STATUS + WALK
 STATUS_LINE = re.compile(r"^[ \t]*([" + STATUS + r"])️?[ \t]*\*\*")
 SAFE = re.compile(r"[^A-Za-z0-9_.-]")
 DEFAULT_TOOL = "mcp__claude-code-remote__set_session_title"
@@ -225,26 +233,47 @@ def session_title(content, me):
     return None
 
 
+def walking(rows):
+    """Whether personal-walk is running: a `Skill` call for it (any plugin prefix) that didn't error, with no 🏁 status
+    line after it. The walk's End gives 🏁, so a ❓ after that is an ordinary question."""
+    errored = {b.get("tool_use_id") for r in rows if r.get("type") == "user" for b in blocks(r)
+               if b.get("type") == "tool_result" and b.get("is_error")}
+    on = False
+    for row in rows:
+        if row.get("type") != "assistant":
+            continue
+        for b in blocks(row):
+            if b.get("type") == "tool_use" and b.get("name") == "Skill" and b.get("id") not in errored:
+                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                if str(inp.get("skill") or "").split(":")[-1] == "personal-walk":
+                    on = True
+            elif b.get("type") == "text" and isinstance(b.get("text"), str) and status_emoji(b["text"]) == "🏁":
+                on = False
+    return on
+
+
 def leading_emoji(title):
-    """The status emoji a title starts with, or None."""
+    """The status emoji (or the walk's 🚶) a title starts with, or None."""
     t = (title or "").lstrip().replace("️", "")
-    return t[0] if t and t[0] in STATUS else None
+    return t[0] if t and t[0] in TITLE else None
 
 
 def rest_of_title(title):
     """A title without its leading status emoji (and the variation selector and spaces after it), the rest untouched.
     A title that doesn't start with a status emoji comes back whole."""
     t = (title or "").strip()
-    if t and t[0] in STATUS:
+    if t and t[0] in TITLE:
         t = t[1:].lstrip("️").strip()
     return t
 
 
-def reason_for(emoji, title, tool, sid):
+def reason_for(emoji, title, tool, sid, line=None):
+    """The block's text. emoji is the title's wanted emoji; line is the status line's, when it differs (a walk's ❓)."""
     call = f'`{tool}` with session_id "{sid}"'
+    shown = f"{line}, which a walk's title shows as {emoji}" if line and line != emoji else emoji
     if title is None or not title.strip():
         get = tool.replace("set_session_title", "get_session")
-        return (f"personal title guard: this turn's last status line is {emoji}, and this session's title isn't in "
+        return (f"personal title guard: this turn's last status line is {shown}, and this session's title isn't in "
                 f"the transcript (it was set when the session started, or never). Before stopping, call `{get}` "
                 f"with no id for the current title, then call {call} with that title and only its leading status "
                 f'emoji changed to {emoji} ("{emoji} <the title as it is>"; put {emoji} and a space in front when '
@@ -253,7 +282,7 @@ def reason_for(emoji, title, tool, sid):
     rest = rest_of_title(title)
     new = f"{emoji} {rest}" if rest else f"{emoji} <subject>"
     have = leading_emoji(title)
-    return (f"personal title guard: this turn's last status line is {emoji}, but the session title is "
+    return (f"personal title guard: this turn's last status line is {shown}, but the session title is "
             f'"{title.strip()}"' + (f" ({have})" if have else " (no status emoji)") + f". Before stopping, call {call} "
             f'and title "{new}": only the leading emoji changes. Then finish; this hook blocks a turn once.')
 
@@ -281,6 +310,9 @@ def decide(event, state_dir):
     if not remote and not called:
         return None, "allow:not-renamable"
     target = f"session_{remote}" if remote else sid
+    line = emoji
+    if emoji == "❓" and walking(rows):
+        emoji = WALK
     if leading_emoji(title) == emoji or not target:
         return None, "allow:title-matches"
     turn = rows[start].get("uuid") if start >= 0 else ""
@@ -289,7 +321,7 @@ def decide(event, state_dir):
         return None, "allow:marker"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
-    return reason_for(emoji, title, tool or DEFAULT_TOOL, target), f"block:{emoji}"
+    return reason_for(emoji, title, tool or DEFAULT_TOOL, target, line), f"block:{emoji}"
 
 
 def trace(state_dir, event, why):
