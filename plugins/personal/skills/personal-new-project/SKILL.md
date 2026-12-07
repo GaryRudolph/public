@@ -26,7 +26,16 @@ already exist (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`,
 history or pinned dependencies, stop. Existing repos follow their own
 upgrade cadence (`standards/versioning.md`); say so and ask how to proceed.
 
-## 2. Settle the stack
+## 2. Settle the repo shape and the stack
+
+A product is one monorepo (core.md "One repo per product"; solo.md "Repos:
+monorepo by default"). If the request is a new service, app or package of a
+product that already has a repo, stop: it is a new unit in that repo, not a
+new repo. Scaffold a repo of its own only for the three exceptions (the
+public half of open core, a narrowly targeted OSS library, the
+organization's infrastructure repo in infrastructure.md), and name the
+exception in the stack proposal. A package that may go public goes in
+the monorepo's `oss/`, not in a repo.
 
 Pick a boring, proven stack. If the request doesn't name it, propose one
 with a sentence of reasoning each, and wait for the Owner to confirm in a
@@ -75,6 +84,9 @@ or `Change` followed by a text question for what to change).
 
 Load only what the stack needs from `../personal-standards/standards/`:
 
+- [`monorepo.md`](monorepo.md), for a product: the workspace layout per
+  language, import-clean `oss/` packages and the `check-oss` target, and the
+  `runbooks/monorepo.md` it copies in (affected-only CI, going public)
 - `architecture.md` plus `<language>/architecture.md`: layering, constructor
   injection with a single composition root, error handling; for an HTTP
   service or a deployed static site, the health document and its paths,
