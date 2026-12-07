@@ -518,6 +518,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D48, reversible (Owner, 09:35 UTC): keep `Merge deploys: dev` despite the public marketplace (C26, option a).** The manifest has no version, so a merge to `main` reaches every installer; the Owner is its only real user and a merged prose rule is one revert. Undo: `prod`, or pin a plugin version.
 - **D49, reversible: the root merged PR 7 (#202) through the gate.** `merge_gate.py --merge` cleared it: `[skim]`, no risk tags, `Merge deploys: dev`, `Merge prose rules: yes`, all four files carved out; merge commit `78b9b80`. Its driver's decisions (in #202): session-handover.md left out because its name hits the auth floor, its two edits sent to PR 8; git.md unchanged (its subagent line is about a delegating session); plan-execution.md's retired row names "the session-to-session pass"; waiting.md also names the harness's own auto-compact. Undo: revert `78b9b80`. PR 7.
 - **D50, reversible (Owner, 09:47 UTC): lighten the floor for prose in a carve-out repo (C27, option a).** Asked "is this light enough for the spirit of being a solo engineer?", the root answered no for this repo: the carve-out cleared about one PR in five. So in a repo with `Merge prose rules: yes`, the auth-name floor ignores Markdown, all agent-rule Markdown carves out (`SKILL.md` bodies, reference docs, READMEs), and only enforcement code (the gate, hooks, guards, allowlists, `.claude/` settings, CI), `SKILL.md` frontmatter and AGENTS.md stay on the floor. The gate reads strict files at the PR head to place frontmatter exactly (C28's first item). PR 4's other decisions stand. No new gate rules without a real miss. m4.s18, PR 9. Undo: restore #199's rules.
+- **D51, reversible (Owner, 09:50 UTC): defer the gate's remaining follow-ups (C28, option a).** Hardening the floor's `paths` and `not_carved` fields, counting a new prose file or symlink as a touch, and parsing Markdown-decorated tier lines all fail closed today; revisit only on a real miss (D50). Undo: add them as a step.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -628,12 +629,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C28 Gate follow-ups from PR 4
-Kind: fix
-Rec: (a) one step after this walk, with C22's guard gaps in one `[security]` PR: harden the floor's `paths` and `not_carved` like `carved_out`, count a new prose file or symlink as a touch, and parse Markdown-decorated tier lines (`**Review tier:** [study]`, which today fails closed) (b) defer all: each one only sends a PR to the Owner
-Outcome: pending
-Note: Per-repo floor additions were declined by the driver: the floor is one fixed table by contract. Reading strict files at the head moved to m4.s18 (D50).
 
 ### C22 Worker-guard gaps PR 5 left (security)
 Kind: finding
