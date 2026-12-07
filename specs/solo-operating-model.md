@@ -515,6 +515,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D45, reversible: PR 7 narrowed to carve-out prose; its plan-models.md and `standards/secrets/` edits moved to PR 8.** D43 keeps plan-models.md and every `*secret*` path on the floor, so with them PR 7 could never be a root merge. Undo: move them back. PRs 7 and 8.
 - **D46, reversible: a second discussion child for another Owner change.** session_01BNKwNb4uS3WzC8zZj3Vp8Y (Opus high), as D40, until PR 8's `personal-plan-change` exists. Undo: none needed.
 - **D47, reversible (Owner, 09:30 UTC, via session_01BNKwNb4uS3WzC8zZj3Vp8Y): compact points and folded milestones for week-long runs.** "When planning exceptionally long plans that can take a week+ ... have areas where a /compact is recommended ... or use a baton pass ... or something else", settled as "both compact points plus finished milestones", no baton. (A) The check-in walk's close tells the Owner to /compact when the root's context is over about 150k: m4.s16, prose, folded into PR 7 to stay root-mergeable (the discussion child had proposed its own PR). (B) At a milestone's check-in close the root folds each finished milestone: its steps to one line with PR links, its decisions, deviations and walked items to `specs/<topic>-history.md`, ids kept global: m4.s17, PR 9, after PR 8 (both touch file.md and plan_state.py). Decided against: a routine successor root, splitting long plans into runs, compacting on a timer. Undo: (A) a prose revert; (B) stop folding and paste the history back. PRs 7 and 9.
+- **D48, reversible (Owner, 09:35 UTC): keep `Merge deploys: dev` despite the public marketplace (C26, option a).** The manifest has no version, so a merge to `main` reaches every installer; the Owner is its only real user and a merged prose rule is one revert. Undo: `prod`, or pin a plugin version.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -625,12 +626,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C26 This repo's `Merge deploys:` value, given the public marketplace
-Kind: decision
-Rec: (a) keep `dev`: the Owner is the marketplace's only real user, and a merged prose rule is one revert (b) `prod`: every root merge here waits for the Owner, which also makes the carve-out moot here (c) keep `dev` and pin a plugin version, so installers update on a release, not on every merge
-Outcome: pending
-Note: From PR 4's driver; the root confirmed the manifest has no version, so every push to `main` reaches anyone who installed the public marketplace, not only the Owner's sessions. D21 assumed `main` was the Owner's dev environment alone.
 
 ### C27 PR 4's decisions to confirm (D43)
 Kind: decision
