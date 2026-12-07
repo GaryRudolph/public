@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 07:15 UTC. m1-m3 merged; walk done. PRs 4-6 building (drivers below) and the main review running (session_01BNKwNaciajAzcwBGNzsQP4). Next: their reports, then the m4 check-in. Owner: not needed.
+Status: running, 2026-12-07 07:45 UTC. PRs 4-6 building, each with an r3 fix step added; the main review (r3) is done: 26 findings, register on this branch. Next: the drivers' merge-ready reports, then the m4 check-in (C12-C17 queued). Owner: needed, C17 (plan-merge flow) is asked in chat; the rest wait for the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$83 as of the check-in walk (root $15, m1 child $7, m2 child $54, m3 child $2, before the m3 close-out).
@@ -402,9 +402,9 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
-| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
-| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
-| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
+| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
+| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
 
 ## Decision log
 
@@ -493,6 +493,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D28, reversible: the main review returns its register entry instead of committing it.** `personal-codebase-review` logs each review in `specs/reviews/`; a note-only child has no PR to land it in, so the root carries the entry into the closing PR with this file. Undo: land it in its own PR.
 - **D29, reversible: PR 5 ships the MCP half of m4.s1 only; the merge allow waits for C11.** PR 5's driver found that "exactly the Bash command `merge_gate.py --merge`" (D13) can't be one exact allowlist entry: the plugin path and `--repo`/`--pr` change per call, and the renderer writes only exact `Bash(<entry>)` rules. Widening it is a security-boundary call, so it's the Owner's (C11). Until then every root merge prompts. Undo: none needed; C11's answer adds a step. PR 5.
 - **D30, reversible (Owner, 07:25 UTC): the root's merge command passes the prompt through an exact-parse allow hook (C11, option a).** "a but make sure claude code honors a hook's allow, if necessary do a quick check before we build it." The check: a live test failed to authenticate a nested `claude` on this runner, so the root read the hooks and permissions docs (via a docs subagent): a PreToolUse `allow` skips the prompt in default and acceptEdits, for plugin hooks too; deny and ask rules still win; plan mode ignores it; the auto-mode classifier case is undocumented. Every outcome fails closed, so the root built it: m4.s7, folded into PR 5. Undo: remove the hook; merges prompt again. PR 5.
+- **D31, reversible: r3's fix findings join the running PRs, by file.** PR 4 gets m4.s8 (gate fixes f2, f3, f6, f7, f24: they narrow what the gate clears, so they land with the carve-out that widens it); PR 5 gets m4.s9 (f13, f21, f22, f23: scripts and tests); PR 6 gets m4.s10 (f4, f10-f12, f14-f20, f25: prose, the runbook and the scaffold). Its decisions are C12-C16. Undo: split a step into its own PR. PRs 4-6.
+- **D32, reversible: the r3 register lives on the run branch until the closing PR.** `specs/reviews/2026-12-07-r3-incremental-findings.md`; its log row waits for C13, which decides where r3 sits against the unreviewed range. Undo: land it in its own PR.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -604,7 +606,41 @@ and what the root did:
 
 ## Check-in queue
 
-None open. The m3 walk's answers are D13-D23; C11 is D30.
+### C17 The approved plan merges to main before its run starts
+Kind: decision
+Rec: (a) the plan PR merges to `main` first and the run branch is cut fresh from it; the closing PR shows only what the run changed (solo.md "Main gets the spec once", personal-plan step 6, orchestrate start.md) (b) keep today's: the spec rides the run branch and reaches `main` in the closing PR
+Outcome: pending
+Note: Asked in chat at 07:40 UTC, from the Owner's description of the planning handoff.
+
+### C12 An Execute session: pause per step or run through (r3.f1, high)
+Kind: decision
+Rec: (a) Execute runs its approved plan without pausing, as a `Done when` line would: one clause in core.md "Wait for approval" and plan-execution.md (b) Execute pauses per step unless its prompt has `Done when`, and execute.md says so
+Outcome: pending
+Note: core.md and plan-execution.md tie "approval covers the run" to runs only; execute.md says don't pause.
+
+### C13 Review the unreviewed range before r3 is logged (r3.f26)
+Kind: decision
+Rec: (a) an r4 incremental over 0dcb5e6..e236150 (80 commits, #111-#193) with r2's fix review, logged ahead of r3's row so the log's anchor holds, before the m4 check-in closes (b) log r3 now with its range named and leave the gap for the Owner's schedule
+Outcome: pending
+Note: r2's tracking issue #110 can't close until its fix claims are read.
+
+### C14 plan-tagging's "this session with subagents" mode (r3.f5)
+Kind: decision
+Rec: (a) the mode table maps to the two-way call, Execute or Orchestrate; the three-mode table stays only for tag-tiers run outside personal-plan (b) Execute may use subagents
+Outcome: pending
+Note:
+
+### C15 A plan's open questions: dialog or walk (r3.f8)
+Kind: decision
+Rec: (a) personal-plan routes open questions through personal-walk (b) keep the dialog for fixed-answer questions and change core.md
+Outcome: pending
+Note:
+
+### C16 A workflow dispatch's two commands vs the runbook rule (r3.f9)
+Kind: decision
+Rec: (a) core.md's runbook rule carves out a workflow dispatch and its watch, mirrored in documentation.md (b) dispatches go on a runbook page too
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -697,6 +733,18 @@ test. `[security]`.
 #### s7 - [exec] An exact-parse allow hook for the root's merge command (C11)
 State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:30 UTC, PR 5 (its driver).
 A plugin PreToolUse hook on Bash allows only `python3 -I <this plugin's merge_gate.py> --repo <owner/repo> --pr <digits> --merge`, parsed by words after refusing shell syntax; anything else gets no output, never a deny. A test per refused form (D30).
+
+#### s8 - [exec] r3 gate fixes
+State: running session_01BNKwNa2KPQQcJePiTXETFF since 07:45 UTC, PR 4 (its driver).
+r3.f2, f3, f6, f7, f24 (D31).
+
+#### s9 - [exec] r3 script and test fixes
+State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:45 UTC, PR 5 (its driver).
+r3.f13, f21, f22, f23 (D31).
+
+#### s10 - [exec] r3 prose, runbook and scaffold fixes
+State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:45 UTC, PR 6 (its driver).
+r3.f4, f10-f12, f14-f20, f25 (D31).
 
 #### s4 - [exec] OSS starts in its own repo (C5)
 State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
