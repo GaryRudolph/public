@@ -186,6 +186,6 @@ The steps are in the `personal-secrets` skill.
 | [single-repo.md](single-repo.md) | The full model: scopes, layout, identities, `.sops.yaml`, CI, deployed services, checks, rotation, threat model |
 | [estate.md](estate.md) | How the estate secrets repo differs: `access.map`, `src/` and `dist/`, the key registry, the Secrets App, the kit |
 | [makefile.md](makefile.md) | Makefile targets for both strategies |
-| [`personal-secrets` skill](../../../personal-secrets/SKILL.md) | Procedures for both strategies, plus a tested kit for each |
+| The `personal-secrets` skill | Procedures for both strategies, plus a tested kit for each |
 
 [gh-envs]: https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments

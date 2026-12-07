@@ -3,9 +3,8 @@
 Recommended Makefile contracts for both strategies in [README.md](README.md):
 the `secrets-*` targets a single repo adds to its own Makefile, then the
 targets of an `<estate>-secrets` repo. The `personal-secrets` skill has a
-tested kit for each:
-[`templates/single-repo/`](../../../personal-secrets/templates/single-repo/secrets.mk)
-and [`templates/secrets-repo/`](../../../personal-secrets/templates/secrets-repo/Makefile).
+tested kit for each: `templates/single-repo/secrets.mk` and
+`templates/secrets-repo/Makefile`.
 
 Placeholders: `<org>`, `<estate>`, `<repo>`, `<env>`, `<scope>`.
 

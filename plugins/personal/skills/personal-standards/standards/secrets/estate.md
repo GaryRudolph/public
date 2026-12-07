@@ -378,10 +378,8 @@ in CI.
 ## Reference implementation
 
 The scripts live as a tested kit in the `personal-secrets` skill:
-[`templates/secrets-repo/`](../../../personal-secrets/templates/secrets-repo/),
-with an end-to-end test in
-[`tests/test-kit.sh`](../../../personal-secrets/tests/test-kit.sh). Copy the
-kit to start a new secrets repo.
+`templates/secrets-repo/`, with an end-to-end test in `tests/test-kit.sh`.
+Copy the kit to start a new secrets repo.
 
 | File | Role |
 | --- | --- |

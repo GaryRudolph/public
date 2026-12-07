@@ -13,8 +13,7 @@ everything here and changes only how files reach their readers.
 
 This file holds the rules. The procedures (setting up, editing, minting keys,
 wiring CI and deploys, rotating) and a tested kit that implements them are in
-the `personal-secrets` skill ([SKILL.md](../../../personal-secrets/SKILL.md),
-[`templates/single-repo/`](../../../personal-secrets/templates/single-repo/)).
+the `personal-secrets` skill (its `SKILL.md` and `templates/single-repo/`).
 
 Contents: [What goes in](#what-goes-in) · [Scopes](#scopes) · [Naming](#naming) · [Layout](#layout) · [Editing](#editing) · [Identities and keys](#identities-and-keys) · [`.sops.yaml`](#sopsyaml) · [CI](#ci) · [Deployed services](#deployed-services) · [Local development](#local-development) · [Checks](#checks) · [Rotation and leaks](#rotation-and-leaks) · [Threat model](#threat-model)
 
@@ -288,8 +287,8 @@ new data key (`sops rotate`) ([Rotation](#rotation-and-leaks)).
   cloud access through OIDC bound to that environment
   ([Cloud credentials](#cloud-credentials-dont-come-from-sops)).
 
-Example jobs (release, plan and apply, deploy):
-[`ci-steps.yml`](../../../personal-secrets/templates/single-repo/ci-steps.yml).
+Example jobs (release, plan and apply, deploy): the `personal-secrets`
+skill's `templates/single-repo/ci-steps.yml`.
 
 ## Deployed services
 
