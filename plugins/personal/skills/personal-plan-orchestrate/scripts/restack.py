@@ -31,10 +31,13 @@ the branch to it.
 Prints key=value facts and makes no judgment about the result: whether a
 resolution keeps both sides' intent is the agent's call (personal-ship-pr,
 "Tier the resolution"). `diff_changed=true|false` says whether the layer's own
-diff after the restack differs from its diff before (`git patch-id --stable`
-over base..HEAD against squash..new head); it is always true after `--finish`,
-and false when the squash was already in the branch. A caller reopens the
-layer's PR review when it is true.
+changed lines after the restack differ from its changed lines before (`git
+patch-id --stable` of a zero-context diff, base..HEAD against squash..new
+head), after a clean restack or a resolved one; it is false when the squash
+was already in the branch. Zero context, because a line another PR edited
+next to this layer's lines changes the layer's hunks without changing what
+the layer does. A caller tiers what changed when it is true (personal-ship-pr
+reference.md "Restacking"); it reopens the PR review only on a `[study]`.
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a
@@ -115,8 +118,8 @@ def has_markers(path):
 
 
 def patch_id(repo, a, b):
-    """The stable patch id of the diff a..b, or "" for an empty diff."""
-    diff = git(repo, "diff", "--no-ext-diff", "--no-color", a, b).stdout
+    """The stable patch id of the zero-context diff a..b, or "" for an empty diff."""
+    diff = git(repo, "diff", "--no-ext-diff", "--no-color", "--unified=0", a, b).stdout
     return git(repo, "patch-id", "--stable", input_text=diff).stdout.split(" ", 1)[0] if diff else ""
 
 
@@ -177,7 +180,7 @@ def restack(args):
         print(f"error: git apply --3way: {applied.stderr.strip()}", file=sys.stderr)
         stop(2, "apply-failed")
     with open(state_path(repo), "w") as fh:
-        fh.write("\n".join([branch, head, squash, ",".join(conflicts), message]) + "\n")
+        fh.write("\n".join([branch, head, squash, base, ",".join(conflicts), message]) + "\n")
     fact("conflicts", ",".join(conflicts) or "-")
     stop(3, "conflicts")
 
@@ -187,7 +190,7 @@ def finish(args):
     path = state_path(repo)
     if not os.path.exists(path):
         stop(2, "no-restack-in-progress")
-    branch, head, squash, conflicted, message = open(path).read().split("\n", 4)
+    branch, head, squash, base, conflicted, message = open(path).read().split("\n", 5)
     message = message.rstrip("\n")
     # `git add -u` marks every unmerged path resolved, so read the index's own list of them first: the files
     # git left conflicted are scanned for markers along with the ones merge-tree named.
@@ -207,8 +210,9 @@ def finish(args):
     os.remove(path)
     fact("branch", branch)
     fact("new_head", new)
+    fact("base", base)
     fact("files_vs_main", changed_files(repo, squash, new))
-    fact("diff_changed", "true")
+    fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
     stop(0, "restacked")
 
 

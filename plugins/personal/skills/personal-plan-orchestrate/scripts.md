@@ -302,10 +302,13 @@ is
 
     diff_changed=true|false
 
-True when the layer's own diff after the restack differs from its diff
-before (`git patch-id --stable` over base..HEAD against squash..new head),
-and always true after `--finish`. False when the squash was already in the
-branch. [`prs.md`](prs.md) "Stacks" reopens the layer's PR review on it.
+True when the layer's own changed lines after the restack differ from
+its changed lines before (`git patch-id --stable` of a zero-context diff,
+base..HEAD against squash..new head), after a clean restack or `--finish`.
+Context lines don't count: a line another PR edited next to this layer's
+changes the hunk, not what the layer does. False when the squash was
+already in the branch. On true, the driver tiers what changed and only a
+`[study]` reopens the layer's PR review ([`prs.md`](prs.md) "Stacks").
 
 ## The spend tally
 
