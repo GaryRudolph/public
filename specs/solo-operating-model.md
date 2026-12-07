@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running since 2026-12-07 04:16 UTC. m1 building in child session_01BNKwNYTRRvBS2e3QSm1uiZ; m2 and m3 wait for m1's PR review, then stack on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) merge-ready, waiting for the Owner; m2 and m3 building in child sessions, stacked on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -390,9 +390,9 @@ Merge order, bottom of each stack first.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
-| 1 | not yet | `feature/m1-solo-standards` | `main` | m1.s1-s3 | pending | building | session_01BNKwNYTRRvBS2e3QSm1uiZ |
-| 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s5 | pending | waits for 1's PR review | not started |
-| 3 | not yet | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | pending | waits for 1's PR review | not started |
+| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
+| 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending | building | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 3 | not yet | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | pending | building | session_01BNKwNb8RWdPayThmcQkRHS |
 
 ### Decision log
 
@@ -414,6 +414,29 @@ Merge order, bottom of each stack first.
   session-handover.md says leave it out for new work; this runner didn't
   surface the root's own assigned branch, so naming it is the only way the
   root knows each PR's branch before the child reports. Undo: none needed.
+- **D5, reversible: m1's follow-ups become m2.s6.** m1's child found skills
+  its standards now contradict (`personal-plan-tag-tiers`' mode ladder,
+  `personal-ship-pr`'s "Pause after each step" and "never merges",
+  `personal-repo-baseline`'s "security issues are always blocking"). They
+  are skill edits, m2's ground, so they joined m2 as a step rather than a
+  card or a new PR. Undo: split s6 into its own PR.
+- **D6, reversible: m2 fills in the names m1 left as roles.** m1 wrote "the
+  planning entry skill", "the walk skill" and "the merge-gate script" so its
+  PR passes validation without skills that don't exist yet; m2.s2-s4 name
+  them in core.md and solo.md when they create them.
+- **D7, reversible: m2 doesn't touch the allowlist.** Conflict 23 widens
+  unprompted permissions; m1's child declined it as a security boundary and
+  the root agrees, so it's check-in item C1, not a step.
+- **m1's own decisions** (reversible, in #194's "Decisions to confirm"):
+  STOP, Kickoff, token and cost sections kept with "inside a run, solo.md
+  wins" notes instead of deleted (m2.s5 now deletes what only the retired
+  skills used); secrets and release/version files added to the risk floor,
+  and "until the gate script exists, nothing clears"; "a yes to a kickoff
+  proposing unattended" dropped from "Wait for approval"; `run/<topic>` in
+  core.md and git.md branch naming, the approved spec as the run branch's
+  first commit; audit-shaped `[xdeep]` steps run as a child session with
+  `ultracode`; "Pause after each step" folded into "Wait for approval", and
+  the walk bullet renamed "Walk decisions one item at a time".
 
 ### Deviations
 
@@ -460,7 +483,10 @@ and what the root did:
 
 ### m1 - Standards
 
-State: m1 running (PR 1).
+State: done, PR 1 (#194) merge-ready. s1 `a4ff0e3` (Opus subagent), s2
+`632a36b`, s3 `4bb8396` (Haiku subagent), review fixes `d77c02c`: solo.md,
+core.md bullets, conflicts 1-22 across the standards, docs map; conflict 23
+went to the check-in (C1).
 
 #### s1 - [deep] Write `standards/solo.md` and the core.md bullets
 The operating model above; core.md gets "Optimize for the Owner's time",
@@ -476,7 +502,7 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 
 ### m2 - Orchestrator and walk
 
-State: todo, waits for PR 1's review.
+State: running (PR 2), stacked on PR 1.
 
 #### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
 The worth-orchestrating call, per-wave choice (self, subagent, child session),
@@ -504,9 +530,14 @@ Delete `personal-plan-model-tiers` and `personal-merge-train` (and
 `personal-plan-segment` if unused); strip ship-pr's baton and recheck paths;
 `card_guard.py` if it only served session-per-PR; plugin README rows.
 
+#### s6 - [exec] Align the skills m1's standards contradict
+Follow-up from m1 (D5): `personal-plan-tag-tiers`' mode ladder and
+ultracode rule, `personal-ship-pr`'s "Pause after each step" citation and
+merge text, `personal-repo-baseline`'s Copilot security line (conflict 14).
+
 ### m3 - Repo shape
 
-State: todo, waits for PR 1's review.
+State: running (PR 3), stacked on PR 1.
 
 #### s1 - [exec] `personal-new-project` scaffolds a monorepo
 Workspace layout per language, import-clean `oss/` packages, and a short
