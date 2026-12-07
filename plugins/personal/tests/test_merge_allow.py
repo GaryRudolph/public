@@ -26,8 +26,11 @@ def run(event, env_extra=None, raw=None, drop=("PERSONAL_MERGE_ALLOW", "CLAUDE_P
     return r.stdout, r.stderr, r.returncode
 
 
-def bash(command):
-    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/"}
+def bash(command, agent_type=None):
+    event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "/"}
+    if agent_type is not None:
+        event.update(agent_id="a1", agent_type=agent_type)
+    return event
 
 
 def merge(path=GATE, repo="owner/repo", pr="12"):
@@ -167,6 +170,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a JSON list", run(None, raw="[1]"), False)
     check("a JSON null", run(None, raw="null"), False)
     check("a bare string", run(None, raw='"x"'), False)
+
+    print("subagents never get the allow")
+    for agent in ("personal:plan-worker", "orch-spike:plan-worker", "Explore", "general-purpose", "x"):
+        check(f"agent_type {agent!r}", run(bash(merge(), agent)), False)
+    check("an empty agent_type is the root", run(bash(merge(), "")), True)
+    check("a null agent_type is the root", run({**bash(merge()), "agent_type": None}), True)
+    check("no agent_type still allows the exact form", run(bash(merge())), True)
 
     print("off switch")
     for value in ("0", "false", "off", "no", " 0 "):

@@ -18,6 +18,9 @@ It prints an `allow` decision, with a reason, only when the command is exactly t
   from `shlex`. Then the rest is split with `shlex` into words. The path word may be in quotes
   (`"/p/merge_gate.py"`).
 
+A call made by a subagent (the hook input has a non-empty `agent_type`, plan-worker or any other) gets no output
+too, whatever the command: only the root merges, and a worker that tries it gets the normal prompt.
+
 Anything else gets no output and exit 0, so the normal prompt or the auto-mode check decides. It never prints
 `deny` or `ask`: it can only add the one allow. Any error, non-JSON input or a tool other than Bash is silent too.
 `PERSONAL_MERGE_ALLOW=0` in the harness environment turns it off.
@@ -65,6 +68,8 @@ def main():
         if os.environ.get("PERSONAL_MERGE_ALLOW", "").strip().lower() in OFF:
             return
         event = json.load(sys.stdin)
+        if event.get("agent_type"):  # a subagent (plan-worker or any other) never merges: only the root does
+            return
         if event.get("tool_name") != "Bash" or not matches((event.get("tool_input") or {}).get("command")):
             return
         decision = {"hookSpecificOutput": {
