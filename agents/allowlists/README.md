@@ -69,7 +69,10 @@ Interrupting sessions, the other trigger writers (`create_trigger`,
 `update_trigger`, `fire_trigger`) and every raw merge route (the GitHub MCP
 `merge_pull_request` and `enable_pr_auto_merge`, `gh pr merge`, the merge API,
 the `auto_merge` endpoint) still prompt, and the allowlist test (T58) fails if
-any merge route is ever allowed or put on a deny list. Plan mode prompts for
+any merge route is ever allowed or put on a deny list. The root's own merge
+command, `python3 -I <merge_gate.py> --repo <o/r> --pr <n> --merge`, isn't an
+allowlist entry: the plugin's `scripts/merge_allow.py` hook allows that one
+exact form by parsing it (D30). Plan mode prompts for
 these too, since it asks before any tool that isn't read-only whatever the
 rules say, so the status rule skips retitling in plan mode.
 

@@ -292,7 +292,7 @@ TEST_ENV = \
     LEGACY_JETBRAINS_GLOB="$(LEGACY_JETBRAINS_GLOB)"
 
 .PHONY: help install uninstall dry-run status doctor test test-blocks test-extensions test-hooks test-allowlists \
-        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-owner-runbook test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-archive-guard test-title-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
+        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-owner-runbook test-codebase-review test-media-preview test-orchestrate test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
         install-blocks uninstall-blocks dry-run-blocks status-blocks \
         install-extensions uninstall-extensions dry-run-extensions status-extensions \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
@@ -496,7 +496,7 @@ doctor:
 
 # The targets are independent, each in its own build/<name> sandbox that it
 # clears itself, so `make -j` runs them side by side (CI does).
-test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-walk test-ship-pr test-owner-runbook test-codebase-review test-media-preview test-origin test-card-guard test-archive-guard test-title-guard test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
+test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-repo-baseline test-review-guide test-walk test-ship-pr test-owner-runbook test-codebase-review test-media-preview test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
 test-org:
@@ -572,6 +572,10 @@ test-archive-guard:
 # title_guard.py: a Stop hook blocks a turn once when its last status line's emoji and the session title's differ.
 test-title-guard:
 	@bash "$(PLUGINS_DIR)/personal/tests/test-title-guard.sh"
+
+# merge_allow.py: a PreToolUse hook allows only the exact `python3 -I <merge_gate.py> --repo o/r --pr N --merge`, else silent.
+test-merge-allow:
+	@bash "$(PLUGINS_DIR)/personal/tests/test-merge-allow.sh"
 
 # This repo's own doctor: triage.yaml's floors, the doctor target, and the session doctor picking it.
 test-doctor:
