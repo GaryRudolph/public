@@ -121,11 +121,11 @@ Show the plan in chat, short enough to read on a phone:
   new ones; tag-tiers' proposed splits.
 - The file's link: on a runner, the pushed draft's GitHub URL; elsewhere
   its path.
-- The open questions. One to four with fixed answers go in the choice
-  dialog (core.md "Ask fixed choices in a dialog"), the recommendation
-  first. More, or open-ended ones, go through `personal-walk` on the file's
-  Open questions, one per turn. Each answer is written into the file (the
-  question marked `Answered:`, the steps it changes) before the next.
+- The open questions. All of them go through `personal-walk` on the file's
+  Open questions, one per turn in chat with the choices as a lettered reply
+  line, never the choice dialog (core.md "Walk decisions one item at a
+  time"). Each answer is written into the file (the question marked
+  `Answered:`, the steps it changes) before the next.
 
 Then ask for approval, saying what it covers: approving the plan approves
 the run, and the run stops only at check-ins and stop-the-line items
