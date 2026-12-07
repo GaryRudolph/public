@@ -1,6 +1,6 @@
 # Plan: Owner runbook pages
 
-Status: s1 done (mock v5: stop-if, paste default, trusted Owner ticks), waiting on the Owner.
+Status: s1 done (mock v6: run-order layout, paste box, collapsible done steps), waiting on the Owner.
 
 ## Problem
 
@@ -21,13 +21,20 @@ it never repeats a command that's on the page.
   with a copy button, `Expect`, optional `If not`, the steps it waits on.
   A step whose commands depend on something not yet known says so instead of
   guessing them; the agent fills them when the gate clears.
+- **Layout, in run order**: before the commands, the why, the gate and
+  anything not yet known; then the commands; then, after them, what you may
+  see while it runs (amber), Stop if (red), Expect (green), and the paste box.
+- **Done steps** collapse to their title, with a Show/Hide toggle to reread them.
 - **Locked steps**: until every step it waits on is ticked, a step's box and
   copy buttons are disabled and it names what it waits on. (Owner: keep this.)
 - **Stop if (fail closed)**: every step that runs a command lists, in a red
   callout, the output that means run nothing further, paste and wait. It
   shows on the step and in the Next box. Covers traps the Owner can't see
   from the command, like a fish loop continuing after its first failure.
-- **Results**: the Owner pastes the whole output in chat by default; the agent
+- **Results**: the Owner pastes the whole output by default, in chat or in
+  the step's paste box. Send to chat stages it in the chat beside the page
+  (`room.sendToClaudeSession`, 4 KiB cap, step id attached) and keeps the
+  full text in db `pastes/<step>`; Copy for chat is the fallback. the agent
   checks it against `Expect` and ticks the step as `agent`. The Owner may tick
   a step himself when it plainly matches; that tick is trusted and the agent
   doesn't ask for the output.
