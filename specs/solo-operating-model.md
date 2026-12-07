@@ -491,6 +491,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D25, reversible: this repo's `Merge deploys: dev` line goes in PR 4, not PR 6.** `AGENTS.md` stays on the floor, and PR 4 waits for the Owner anyway; with the line and the carve-out on `main`, PR 6 is the first PR the root can try to merge itself. Undo: move the line.
 - **D26, reversible: the main review runs as its own `[deep]` child beside m4.** Its findings become steps or walk items; one that lands in a running PR's files goes to that PR's driver. Undo: none needed.
 - **D28, reversible: the main review returns its register entry instead of committing it.** `personal-codebase-review` logs each review in `specs/reviews/`; a note-only child has no PR to land it in, so the root carries the entry into the closing PR with this file. Undo: land it in its own PR.
+- **D29, reversible: PR 5 ships the MCP half of m4.s1 only; the merge allow waits for C11.** PR 5's driver found that "exactly the Bash command `merge_gate.py --merge`" (D13) can't be one exact allowlist entry: the plugin path and `--repo`/`--pr` change per call, and the renderer writes only exact `Bash(<entry>)` rules. Widening it is a security-boundary call, so it's the Owner's (C11). Until then every root merge prompts. Undo: none needed; C11's answer adds a step. PR 5.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -602,7 +603,11 @@ and what the root did:
 
 ## Check-in queue
 
-None open. The walk's answers are D13-D23.
+### C11 How the root's merge command gets past the prompt
+Kind: decision
+Rec: (a) a plugin PreToolUse hook that allows only an exact parse of `python3 -I <this plugin's scripts>/merge_gate.py --repo <owner>/<repo> --pr <n> --merge` and nothing else, after a hand test that Claude Code honors its allow (b) leave the merge prompting: every root merge is an Owner merge or a prompt (c) a Claude Code-only glob allow, `Bash(python3 -I */personal-plan-orchestrate/scripts/merge_gate.py --repo * --pr * --merge)`, after a hand test that `*` can't carry `$(...)`, `;` or `&&`
+Outcome: pending
+Note: From PR 5's driver (D29). The glob is the widest: any matching path and any text in the wildcards; the gate still refuses what doesn't clear, but a wildcard that carries a second command would run it unprompted. The hook is the narrowest and a new mechanism.
 
 ## Steps
 
