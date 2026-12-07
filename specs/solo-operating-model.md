@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 08:12 UTC. PR 6 (#198) merged by the Owner at 08:09 UTC; PRs 4 (#199) and 5 (#200) in their draft rounds, both still merging cleanly onto `main`. Next: their reports, then the m4 check-in. Owner: not needed until the check-in.
+Status: running, 2026-12-07 08:20 UTC. PR 5 (#200) merge-ready, waits for the Owner (C21); PR 4 (#199) in its draft round. Next: PR 4's report, then the m4 check-in. Owner: not needed until the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$110 as of 08:00 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10; PRs 4-5 drivers not yet reported).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$124 as of 08:20 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10, PR 5 driver $14; PR 4's not yet reported).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -403,7 +403,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | draft | session_01BNKwNa2KPQQcJePiTXETFF |
-| 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | draft | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | ready, at `86312e6`; waits for the Owner (C21) | session_01BNKwNaQeYsWW1vuta1tqcr |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
 
@@ -501,6 +501,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D35, reversible: PR 6's driver's ten decisions** (in #198's "Decisions to confirm", each with its undo; C19): architecture.md gets solo.md's OSS edit; the baseline dialog adds `Not now` and recommends none; new OSS uses the single-package layout and pins a git reference until a first release; the deploys audit reads AGENTS.md itself; Execute plans keep the spec on their task branch (D34 is about run branches); the planning session cuts `run/<topic>` after the spec PR merges, start.md cuts it if absent; ✅ while the spec PR waits; the runbook send falls back to capped output; r3.f20 moved to PR 4; core.md's handoff bullets keep "a run's own state lives in its milestone file". Undo: per item in #198. PR 6.
 - **D36, reversible: PR 6's prose follow-ups become m4.s13 in a later PR 7.** The merge wait missing from solo.md "Sizing the ask", "baton" left in session-handover.md, plan-execution.md and solo.md, plan-models.md's "reviews" under the Opus row, `standards/secrets/` links out of `standards/` (a sibling of r3.f12). They touch files PRs 4 and 6 hold, so PR 7 is cut after both merge; as `[skim]` prose it is the carve-out's first real test. The driver's note that the closing PR now edits `specs/` is dropped: `specs/` is off the floor. Undo: drop the step.
 - **D37, one-way (Owner, 08:09 UTC): merge PR 6 (C18).** The Owner merged #198 before the m4 check-in. C19 and C20 stay queued.
+- **D38, reversible: PR 5's driver's six decisions** (in #200's "Decisions to confirm", each with its undo; C24): the merge command's allow is the exact-parse hook, silent for subagents; the title hook reads the title from the transcript and treats a session as renamable when `CLAUDE_CODE_REMOTE_SESSION_ID` is set or a rename was seen; the worker guard closes about 25 bypasses past the three named; plan-worker can't start subagents (Agent and Task disallowed; briefs.md and plan-worker.md changed); 13 GitHub write tools added to `disallowedTools` and a worker's `merge_gate.py --merge` denied; token_tally reads Haiku's long-context rate from plan-models.md's row. Follow-ups routed: the merge command's exact form in prs.md and scripts.md to PR 4; standards still saying a worker may fan out to subagents into m4.s13; the rest are C22 and C23. Undo: per item in #200. PR 5.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -612,6 +613,30 @@ and what the root did:
 
 ## Check-in queue
 
+### C21 Merge PR 5 (#200)
+Kind: merge
+Rec: (a) merge it (b) hold it until C23's live checks pass
+Outcome: pending
+Note: `[check]` `[security]`: three guards and an allow rule change what an agent may do unprompted. `/code-review` high 10 findings (8 fixed, 2 declined `[skim]`); `/security-review` 2 medium fixed, one class declined to C22. CI green on `86312e6`.
+
+### C22 Worker-guard gaps PR 5 left (security)
+Kind: finding
+Rec: (a) a new step and PR after the check-in: the bypass classes `/security-review` found and PR 5 didn't touch (escaped-quote masking like `echo \'; git push; echo \'`, commands after `)` in a case arm or in a function body, `coproc` and `flock` wrappers), plus `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment` and `update_environment` in plan-worker's `disallowedTools`, plus test-doctor asserting node is a warning (b) defer: a worker is briefed not to, and a regex guard is a backstop, not the boundary
+Outcome: pending
+Note: The guard predates the run; PR 5 closed the three named bypasses and about 25 more.
+
+### C23 Live checks for PR 5's hooks
+Kind: decision
+Rec: (a) the root checks in its own session once PR 5 is on `main` and the plugin resyncs: the title hook (a mismatched title draws one block), `${CLAUDE_PLUGIN_ROOT}` expanding in the hook entries, a Stop event carrying the last message; the merge allow on the first PR the gate clears (PR 7). It asks the Owner only for what it can't observe (b) the Owner checks on a workstation before merging PR 5
+Outcome: pending
+Note: From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action.
+
+### C24 PR 5's decisions to confirm (D38)
+Kind: decision
+Rec: (a) confirm all six (b) revisit some (name them)
+Outcome: pending
+Note:
+
 ### C19 PR 6's decisions to confirm (D35)
 Kind: decision
 Rec: (a) confirm all ten (b) revisit some (name them)
@@ -722,36 +747,36 @@ goes public (subtree split or Copybara).
 
 ### ⬜ m4 - Follow-ups from the run
 
-#### s1 - [exec] Allowlist the root's calls (C1)
-State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
+#### ✅ s1 - [exec] Allowlist the root's calls (C1) (done)
+State: done `cd02d2c`, PR 5. The MCP half: create_session, archive_session and the wake tools allowlisted; a test pins the raw merge routes off (D29).
 `agents/allowlists/`: `create_session`, `archive_session`, scheduled
 wakes, and exactly the Bash command `merge_gate.py --merge`; raw merge
 tools keep prompting. Tests per the allowlist suite. `[security]`.
 
-#### s2 - [exec] A hook that keeps a session's title on its status
-State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
+#### ✅ s2 - [exec] A hook that keeps a session's title on its status (done)
+State: done `f6c4056`, PR 5. The Stop hook that keeps a session's title on its status; review fix `56e3c15`.
 Deviation 19, C10. Where a session can be renamed, a Stop hook compares
 the emoji of the turn's last status line with the title's, and when they
 differ, or the title was never set, it blocks the stop once with the
 retitle to make. Covers every session, root or not.
 
-#### s3 - [exec] Close the worker guard's gaps (C7)
-State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
+#### ✅ s3 - [exec] Close the worker guard's gaps (C7) (done)
+State: done `82c2529`, PR 5. `disallowedTools` on plan-worker (34 names, `891fcb5`) and about 25 Bash bypasses closed; review fixes `ac202f7`, `c351084`, `86312e6`.
 `disallowedTools` on `plan-worker` first (`merge_pull_request`,
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
 
-#### s7 - [exec] An exact-parse allow hook for the root's merge command (C11)
-State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:30 UTC, PR 5 (its driver).
+#### ✅ s7 - [exec] An exact-parse allow hook for the root's merge command (C11) (done)
+State: done `466e348`, PR 5. merge_allow.py: the exact-parse allow for the root's merge command (`5056969`).
 A plugin PreToolUse hook on Bash allows only `python3 -I <this plugin's merge_gate.py> --repo <owner/repo> --pr <digits> --merge`, parsed by words after refusing shell syntax; anything else gets no output, never a deny. A test per refused form (D30).
 
 #### s8 - [exec] r3 gate fixes
 State: running session_01BNKwNa2KPQQcJePiTXETFF since 07:45 UTC, PR 4 (its driver).
 r3.f2, f3, f6, f7, f24 (D31).
 
-#### s9 - [exec] r3 script and test fixes
-State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:45 UTC, PR 5 (its driver).
+#### ✅ s9 - [exec] r3 script and test fixes (done)
+State: done `6d66168`, PR 5. r3.f13, f21, f22, f23 (`b3115c4`, `96ce483`, `bfad870`).
 r3.f13, f21, f22, f23 (D31).
 
 #### ✅ s10 - [exec] r3 prose, runbook and scaffold fixes (done)
@@ -768,7 +793,7 @@ solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6,
 
 #### s13 - [fast] Prose follow-ups from PR 6
 State: todo, PR 7, waits for PRs 4 and 6 to merge (D36).
-solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`.
+solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`; solo.md, plan-models.md, plan-execution.md and git.md stop saying a worker may fan out to subagents (PR 5 disallowed it, D38).
 
 #### ✅ s4 - [exec] OSS starts in its own repo (C5) (done)
 State: done `55974f7`, PR 6. OSS in its own repo: solo.md, core.md, architecture.md, personal-new-project.
