@@ -521,6 +521,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D51, reversible (Owner, 09:50 UTC): defer the gate's remaining follow-ups (C28, option a).** Hardening the floor's `paths` and `not_carved` fields, counting a new prose file or symlink as a touch, and parsing Markdown-decorated tier lines all fail closed today; revisit only on a real miss (D50). Undo: add them as a step.
 - **D52, reversible (Owner, 09:52 UTC): block five more tools for workers; defer the Bash pattern gaps (C22, option a).** plan-worker's `disallowedTools` adds `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment` and `update_environment`; the escaped-quote, case-arm, function-body, `coproc` and `flock` bypasses wait for a real miss. test-doctor's node warning rides along. m4.s19, PR 9. Undo: remove the five names.
 - **D53, reversible (Owner, 09:54 UTC): live checks for PR 5's hooks without a workstation test (C23, option a).** PR 8 (m4.s14) finds why the title hook never fires, in any session, and fixes it; the merge allow is checked on the first root that runs in default mode, where a prompt would show (the root's 09:44 gate merge ran in auto mode, which can't tell the hook from the auto-mode check). Both hooks fail open. Undo: none needed.
+- **D54, reversible (Owner, 09:56 UTC): confirm PR 5's six decisions (C24).** D38 stands. Undo: per item in #200.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -631,12 +632,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C24 PR 5's decisions to confirm (D38)
-Kind: decision
-Rec: (a) confirm all six (b) revisit some (name them)
-Outcome: pending
-Note:
 
 ### C19 PR 6's decisions to confirm (D35)
 Kind: decision
