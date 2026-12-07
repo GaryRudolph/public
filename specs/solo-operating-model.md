@@ -377,7 +377,7 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent). Spent at 05:10 UTC: about $40 (m1 child $5.87, m3 child $2.36, m2 child $26.94 and still building, root a few dollars, not shown by the harness). Projected to cross the budget: check-in item C6.
+Budget: about $60 for m1 through m3 (API-equivalent). Spent at 05:10 UTC: about $40 (m1 child $5.87, m3 child $2.36, m2 child $26.94 and still building, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
@@ -392,6 +392,7 @@ Merge order, bottom of each stack first.
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
 | 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending | building | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
 ### Decision log
@@ -445,15 +446,16 @@ Merge order, bottom of each stack first.
   `oss/`; affected-only CI suggested past about 10 minutes median to green;
   the runbook prefers subtree split unless the monorepo must stay the
   source of truth, then Copybara.
+- **D8, reversible: m3's recommended test for the `check-oss` recipe is
+  m3.s2, parked until PR 2 merges.** It edits `agents/` beside m2's changes,
+  so running it now would collide. Undo: drop the step.
+
 - **D9, reversible: no restack for #196.** `#196` (personal-owner-runbook,
   outside this run) merged to `main` at 05:10 UTC and touches core.md,
   documentation.md and both plugin READMEs. The root checked: main merges
   into PR 1 with no conflict, the regenerated Cursor rule matches, and
   `#196`'s core.md change is one additive bullet. PR 1 stays as is (core.md
   "merge `main` in only on a conflict"). Undo: merge `main` in.
-- **D8, reversible: m3's recommended test for the `check-oss` recipe is
-  m3.s2, parked until PR 2 merges.** It edits `agents/` beside m2's changes,
-  so running it now would collide. Undo: drop the step.
 
 ### Deviations
 
@@ -496,6 +498,60 @@ and what the root did:
    m3 now. Did: the prompt.
 9. **Merges.** Spec: the root merges what the merge-gate script clears.
    Script doesn't exist. Did: every merge is a check-in item.
+10. **Self-wake interval.** Spec: one scheduled self-wake about 90 minutes
+    out while a child runs. This runner ends a session after 60 minutes
+    with no messages. Did: a self-wake every 50 minutes while children run.
+11. **Review per unit.** Skill: one read-only `plan-reviewer` per working
+    directory per unit, at the tier's reviewer model. Spec: three layers,
+    each once (the worker verifies, `/code-review` in the PR's draft round,
+    a main review per check-in). Did: the spec's layers; each child also
+    reads its subagents' diffs before building on them.
+12. **Follow-ups.** core.md and the skill: an out-of-scope follow-up becomes
+    a card. Spec: a step in the file, the root decides. Did: m1's follow-ups
+    became m2.s6, m3's became m3.s2 (parked), the allowlist became C1.
+13. **Children's reports.** Both finished children reported once, at
+    merge-ready, as the spec asks. m1's report was also the root's cue to
+    stack m2 and m3 (section 2 has a `[study]` PR finish its review first),
+    a use the spec's terminal-states list doesn't name.
+14. **Where the money went.** Section 2 puts the volume on cheap workers.
+    In practice PR 2's Sonnet driver cost more than any worker: it sat on a
+    265k context through its subagents' runs, re-reading it each turn (32M
+    cached tokens read by 05:10 UTC, $26.94). A driver that only ships,
+    started after the build, or a builder that ends when its units return,
+    would avoid that. Input for m2.s1's driver design.
+15. **The root's own file edits.** Two of the root's scripted edits to this
+    file missed their anchors silently and dropped sections (the Check-in
+    queue and deviations 10-14 were missing from 04:20 to 05:15 UTC). A
+    file this hot wants edits that fail loudly, or a script that owns the
+    Run sections; input for m2.s2.
+
+### Check-in queue
+
+One-way and security items first, then merges in order, then discussion.
+
+- **C1, security boundary: the root's allowlist (conflict 23).** Adding
+  `merge_pull_request`, `create_session`, `archive_session` and scheduled
+  wakes to `agents/allowlists/` so an unattended root doesn't stall on a
+  prompt. Recommend: allowlist `create_session`, `archive_session` and wakes
+  now; keep merges prompting until a hook runs m2's merge-gate script on
+  every merge call, since an allowlisted merge tool bypasses any script the
+  root is only told to run. Choices: (a) that, (b) all four now, (c) none.
+- **C2, merge: PR 1, #194 (m1, `[study]`).** Recommend merging it and PR 2
+  back to back, not alone: on its own it points core.md at a planning skill
+  and a walk skill that don't exist until m2. Choices: (a) merge with PR 2,
+  (b) merge now, (c) changes first.
+- **C3, merge: PR 3, #195 (m3, `[check]`).** After PR 1 (it restacks onto
+  `main` itself). Recommend: merge once restacked and green. Choices: (a)
+  merge after PR 1, (b) changes first.
+- **C4, discussion: m1's decisions to confirm** (Decision log). Recommend
+  confirming all; the risk-floor additions (secrets, release and version
+  files) are the one worth a look.
+- **C5, discussion: m3's decisions to confirm** (Decision log). Recommend
+  confirming all; standalone `oss/` packages (own lockfile) is the one with
+  a real trade-off: simpler carve-out, two dependency trees to update.
+- **C6, budget: answered (a), accept.** The Owner, in chat: "continue even
+  with the budget overage". The check-in still reports spend.
+
 ## Steps
 
 ### m1 - Standards
