@@ -367,12 +367,12 @@ gates that remain.
 #### s3 - [exec] `personal-walk`
 Rename and generalize review-walk; `personal-codebase-review` calls it.
 
-#### s3b - [deep] `personal-plan`
+#### s4 - [deep] `personal-plan`
 The entry skill: spec with milestones, tier tags (tag-tiers folded in), the
 Owner's review, the Execute or Orchestrate call, the fresh handoff.
 
-#### s4 - [exec] Retire what's folded in
-Delete `personal-plan-model-tiers` and `personal-merge-train` (and
+#### s5 - [exec] Retire what's folded in
+Delete `personal-plan-model-tiers`, `personal-plan-tag-tiers` and `personal-merge-train` (and
 `personal-plan-segment` if unused); strip ship-pr's baton and recheck paths;
 `card_guard.py` if it only served session-per-PR; plugin README rows.
 
