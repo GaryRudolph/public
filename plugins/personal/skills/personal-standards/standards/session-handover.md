@@ -2,7 +2,7 @@
 
 Handing work to another session: picking the way, the header and preflight every handed-over prompt opens with, queue order, printing a prompt in chat, and when a session's context says to hand over. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating).
 
-This file is for work outside any plan, plus the header and tier table a run's root uses for the children it starts. Inside a run, state lives in the milestone file and only the root starts sessions ([solo.md](solo.md)): no set digest, baton pass, queue lines, per-session handoffs or coordinator sessions.
+This file is for work outside any plan, plus the header and tier table a run's root uses for the children it starts. Inside a run, state lives in the milestone file and only the root starts sessions ([solo.md](solo.md)): no set digest, session-to-session pass, queue lines, per-session handoffs or coordinator sessions.
 
 Contents:
 
