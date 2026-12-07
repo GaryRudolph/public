@@ -35,13 +35,18 @@ harness's:
   session's title on its status: where the session can be renamed, it
   blocks a stop once when the turn's last status line and the title lead
   with different emoji, or the title was never set, and names the
-  `set_session_title` call to make. It reads the transcript, since the
-  current title isn't in the hook's input (the last `set_session_title`
-  call that names this session, or a `custom-title` row). It does nothing in plan mode, when the
+  `set_session_title` call to make, changing only the title's leading emoji.
+  It reads the transcript, since the current title isn't in the hook's
+  input (the latest of a `set_session_title` call that names this session, a
+  `get_session` result for it, or a `custom-title` row; a title set from
+  outside and never read is unknown, and the block says to `get_session`
+  first). It does nothing in plan mode, when the
   turn has no status line, or where the session can't be renamed: no
   `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
-  `PERSONAL_TITLE_GUARD=0` turns it off; the script's docstring has the
-  rest. A second `PreToolUse` entry on `Bash`, `scripts/merge_allow.py`,
+  Every run appends a line to `trace.log` in `/tmp/personal-title-guard/`
+  (or `PERSONAL_TITLE_GUARD_DIR`), so a stop that printed nothing can be
+  told from a hook the harness never ran. `PERSONAL_TITLE_GUARD=0` turns
+  it off; the script's docstring has the rest. A second `PreToolUse` entry on `Bash`, `scripts/merge_allow.py`,
   lets the root's merge command through without a prompt (D30): it prints an
   `allow` only for exactly `python3 -I <this plugin's merge_gate.py> --repo
   <owner/repo> --pr <digits> --merge`, after refusing any shell syntax and

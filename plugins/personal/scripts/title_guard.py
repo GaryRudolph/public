@@ -33,15 +33,35 @@ the last such call, if the transcript has one) with this session's id: `session_
 `CLAUDE_CODE_REMOTE_SESSION_ID` (`cse_<id>` there, the same id), else the `session_id` of that last call.
 
 The current title. Nothing in the Stop input or the environment gives it (`get_session` is a tool call the hook can't
-make), so it is derived from the transcript, newest first: the `title` of the last `set_session_title` call that didn't
-come back as an error and names this session (its `session_id`, compared without a `cse_` or `session_` prefix, matches
-`CLAUDE_CODE_REMOTE_SESSION_ID`: a root that renamed a child after its own rename must not read the child's title as
-its own; with the variable unset every call counts), or a `custom-title` row's `customTitle` if one is later. An
-`ai-title` row's `aiTitle` (the harness's own auto-title, which never carries a status emoji) counts only when neither
-of those exists. The `title`
-input of a `set_session_title` call is what this harness really records (a `tool_use` block, one row per content
-block, with a matching `tool_result` row); the `custom-title` and `ai-title` rows are what other Claude Code
-versions are known to write and weren't seen in this harness's transcripts, so they are read tolerantly.
+make), so it is derived from the transcript, whichever of these is latest: the `title` of a `set_session_title` call
+that didn't come back as an error and names this session (its `session_id`, compared without a `cse_` or `session_`
+prefix, matches `CLAUDE_CODE_REMOTE_SESSION_ID`: a root that renamed a child after its own rename must not read the
+child's title as its own; with the variable unset every call counts); the `title` in the result of a `get_session`
+call for this session (`{"ccr": {"id": "session_...", "title": ...}}`, which a driver's preflight makes, so a title
+the session was started with is known; only where `CLAUDE_CODE_REMOTE_SESSION_ID` is set, to know whose it is); or a
+`custom-title` row's `customTitle`. An `ai-title` row's `aiTitle` (the harness's own auto-title, which never carries a
+status emoji) counts only when none of those exists. A title set from outside the session (by the parent's
+`create_session`, or by the Owner) and never read by a `get_session` is not in the transcript at all: the hook then
+treats the title as unknown and the block says to read it with `get_session` before changing it. The `title` input of
+a `set_session_title` call and the `get_session` result are what this harness really records (a `tool_use` block, one
+row per content block, with a matching `tool_result` row; checked against a real 2.1.337 transcript, whose rows hold no
+`custom-title` or `ai-title` row at all, only `atis-latch` and `last-prompt` rows); the `custom-title` and `ai-title`
+rows are what other Claude Code versions are known to write and weren't seen in this harness's transcripts, so they are
+read tolerantly.
+
+What it rewrites. Only the leading status emoji: a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
+wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session stands" gives titles their shape: handle,
+what it does, tier last). A title with no leading status emoji gets the emoji and a space in front of it, nothing else
+changed.
+
+Why it may seem silent. The hook prints nothing when it allows a stop, which is also what a hook that never ran looks
+like, so every run appends one line to `trace.log` in the state directory (`/tmp/personal-title-guard/trace.log`, or
+`PERSONAL_TITLE_GUARD_DIR`): the time, the hook's `session_id`, and why it allowed or blocked (`block`,
+`allow:no-status-line`, `allow:title-matches`, `allow:not-renamable`, `allow:no-transcript`, `allow:marker`,
+`allow:stop-hook-active`, `allow:plan-mode`, `error:<what>`). No line after a turn that ended means the harness didn't
+run the hook; a line means it did, and says what it decided. The file is trimmed to its last lines when it grows past
+64 KiB. The hook reads stdin and writes stdout as UTF-8 bytes whatever the locale, since the payload and the block
+carry emoji.
 
 What the transcript looks like, since the hook reads it directly: one JSON object per line; each content block of an
 assistant message is its own `type: "assistant"` row (rows of one message share `message.id`); a `tool_use` block has
@@ -58,7 +78,7 @@ import os
 import re
 import sys
 import tempfile
-import unicodedata
+from datetime import datetime, timezone
 from pathlib import Path
 
 STATUS = "🔄⏳❓🛑✅🏁"
@@ -149,11 +169,16 @@ def titles(rows, me=""):
     session's bare id) is set, only a call naming this session counts: a root that retitles a child after its own
     rename would otherwise read the child's title as its own. With me empty, every call counts."""
     errored = set()
+    getters = set()  # ids of get_session calls, whose results may carry this session's title
     for row in rows:
         if row.get("type") == "user":
             for b in blocks(row):
                 if b.get("type") == "tool_result" and b.get("is_error"):
                     errored.add(b.get("tool_use_id"))
+        elif row.get("type") == "assistant":
+            for b in blocks(row):
+                if b.get("type") == "tool_use" and (b.get("name") or "").endswith("get_session"):
+                    getters.add(b.get("id"))
     custom = auto = None
     tool = sid = None
     called = False
@@ -169,11 +194,33 @@ def titles(rows, me=""):
                     called, tool, sid = True, name, inp.get("session_id") or sid
                     if isinstance(inp.get("title"), str):
                         custom = inp["title"]
+        elif kind == "user" and me:
+            for b in blocks(row):
+                if b.get("type") == "tool_result" and b.get("tool_use_id") in getters and not b.get("is_error"):
+                    got = session_title(b.get("content"), me)
+                    if got is not None:
+                        custom = got
         elif kind == "custom-title" and isinstance(row.get("customTitle"), str):
             custom = row["customTitle"]
         elif kind == "ai-title" and isinstance(row.get("aiTitle"), str):
             auto = row["aiTitle"]
     return (custom if custom is not None else auto), tool, sid, called
+
+
+def session_title(content, me):
+    """The title in a get_session result (`{"ccr": {"id": ..., "title": ...}}`, as a string or text blocks) when it
+    is session `me`'s, else None."""
+    if isinstance(content, list):
+        content = "".join(b.get("text", "") for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
+    try:
+        data = json.loads(content) if isinstance(content, str) else None
+    except ValueError:
+        return None
+    if isinstance(data, dict) and isinstance(data.get("ccr"), dict):
+        data = data["ccr"]
+    if isinstance(data, dict) and bare(data.get("id")) == me and isinstance(data.get("title"), str):
+        return data["title"]
+    return None
 
 
 def leading_emoji(title):
@@ -182,68 +229,100 @@ def leading_emoji(title):
     return t[0] if t and t[0] in STATUS else None
 
 
-def subject(title):
-    """A title without its leading emoji."""
+def rest_of_title(title):
+    """A title without its leading status emoji (and the variation selector and spaces after it), the rest untouched.
+    A title that doesn't start with a status emoji comes back whole."""
     t = (title or "").strip()
-    while t and (unicodedata.category(t[0]) in ("So", "Sk", "Mn", "Cf") or t[0].isspace()):
-        t = t[1:]
-    return t.strip()
+    if t and t[0] in STATUS:
+        t = t[1:].lstrip("️").strip()
+    return t
 
 
 def reason_for(emoji, title, tool, sid):
     call = f'`{tool}` with session_id "{sid}"'
     if title is None or not title.strip():
-        return (f"personal title guard: this turn's last status line is {emoji}, and this session has no title set. "
-                f"Before stopping, call {call} and a title that starts with {emoji} and names the work in a few "
-                f'words (keep any id; "{emoji} <subject>"). Then finish; this hook blocks a turn once.')
-    rest = subject(title)
+        get = tool.replace("set_session_title", "get_session")
+        return (f"personal title guard: this turn's last status line is {emoji}, and this session's title isn't in "
+                f"the transcript (it was set when the session started, or never). Before stopping, call `{get}` "
+                f"with no id for the current title, then call {call} with that title and only its leading status "
+                f'emoji changed to {emoji} ("{emoji} <the title as it is>"; put {emoji} and a space in front when '
+                f"it has none). If it has no title at all, use {emoji} and a few words naming the work, keeping "
+                "any id. Then finish; this hook blocks a turn once.")
+    rest = rest_of_title(title)
     new = f"{emoji} {rest}" if rest else f"{emoji} <subject>"
     have = leading_emoji(title)
     return (f"personal title guard: this turn's last status line is {emoji}, but the session title is "
             f'"{title.strip()}"' + (f" ({have})" if have else " (no status emoji)") + f". Before stopping, call {call} "
-            f'and title "{new}". Then finish; this hook blocks a turn once.')
+            f'and title "{new}": only the leading emoji changes. Then finish; this hook blocks a turn once.')
 
 
 def decide(event, state_dir):
-    """The reason to block the stop, or None to allow it."""
-    if off() or not isinstance(event, dict):
-        return None
-    if event.get("stop_hook_active") or event.get("permission_mode") == "plan":
-        return None
+    """(the reason to block the stop or None, a short code for why) for the trace."""
+    if not isinstance(event, dict):
+        return None, "allow:bad-input"
+    if event.get("stop_hook_active"):
+        return None, "allow:stop-hook-active"
+    if event.get("permission_mode") == "plan":
+        return None, "allow:plan-mode"
     path = event.get("transcript_path")
     if not path:
-        return None
+        return None, "allow:no-transcript"
     rows = read_rows(path)
     start = turn_start(rows)
     msg = event.get("last_assistant_message")
     text = msg if isinstance(msg, str) and msg.strip() else last_assistant_text(rows, start)
     emoji = status_emoji(text)
     if not emoji:
-        return None
+        return None, "allow:no-status-line"
     remote = bare(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
     title, tool, sid, called = titles(rows, remote)
     if not remote and not called:
-        return None
+        return None, "allow:not-renamable"
     target = f"session_{remote}" if remote else sid
     if leading_emoji(title) == emoji or not target:
-        return None
+        return None, "allow:title-matches"
     turn = rows[start].get("uuid") if start >= 0 else ""
     marker = Path(state_dir) / SAFE.sub("_", str(event.get("session_id") or "unknown")) / SAFE.sub("_", str(turn or "start"))
     if marker.exists():
-        return None
+        return None, "allow:marker"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
-    return reason_for(emoji, title, tool or DEFAULT_TOOL, target)
+    return reason_for(emoji, title, tool or DEFAULT_TOOL, target), f"block:{emoji}"
+
+
+def trace(state_dir, event, why):
+    """Append one line to trace.log in the state directory, so a stop that printed nothing can be told from a hook
+    that never ran. Best effort: a trace that can't be written is skipped."""
+    try:
+        d = Path(state_dir)
+        d.mkdir(parents=True, exist_ok=True)
+        log = d / "trace.log"
+        if log.exists() and log.stat().st_size > 65536:
+            kept = log.read_text(encoding="utf-8", errors="replace").splitlines(True)[-100:]
+            log.write_text("".join(kept), encoding="utf-8")
+        sid = event.get("session_id") if isinstance(event, dict) else None
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"{stamp} session={SAFE.sub('_', str(sid or 'unknown'))} {why}\n")
+    except Exception:
+        return
 
 
 def main():
+    state_dir = os.environ.get("PERSONAL_TITLE_GUARD_DIR") or os.path.join(tempfile.gettempdir(), "personal-title-guard")
+    event = None
     try:
-        state_dir = os.environ.get("PERSONAL_TITLE_GUARD_DIR") or os.path.join(
-            tempfile.gettempdir(), "personal-title-guard")
-        reason = decide(json.load(sys.stdin), state_dir)
+        if off():
+            return
+        event = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
+        reason, why = decide(event, state_dir)
+        trace(state_dir, event, why)
         if reason:
-            print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
-    except Exception:  # fail open
+            out = json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False) + "\n"
+            sys.stdout.buffer.write(out.encode("utf-8"))
+            sys.stdout.buffer.flush()
+    except Exception as err:  # fail open
+        trace(state_dir, event, f"error:{type(err).__name__}")
         return
 
 
