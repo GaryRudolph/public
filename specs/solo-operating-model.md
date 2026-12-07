@@ -392,7 +392,7 @@ Merge order, bottom of each stack first.
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (archived) |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | merged by the Owner, 06:32 UTC (`29d4653`), CI green on `8bf1a72` | session_01BNKwNZYTan9nBgAdt1Qc4m (archived) |
-| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | merged by the Owner, 06:32 UTC (`4c0c1cd`), CI green on `fb5df2d` | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | merged by the Owner, 06:32 UTC (`4c0c1cd`), CI green on `fb5df2d` | session_01BNKwNb8RWdPayThmcQkRHS (archived) |
 
 ### Decision log
 
@@ -553,6 +553,15 @@ and what the root did:
     is skipped under a long task. Input for a follow-up: the root sets its
     children's titles from their reports (spec conflict 9 already makes the
     root's status what the Owner reads), or a hook enforces it.
+20. **A released child can't take a message.** m3's child had ended its
+    turn and its runner was released; the root's restack note queued a
+    turn that never started (`spawn_state: stuck`). Its work was done, so
+    the root archived it. A root message to an idle child isn't free or
+    certain: report-driven state in the file, not pings, is what holds.
+21. **The guard changed mid-run.** The plugin resynced from `main` after
+    #197 merged, so m3's archive met #197's new guard (work in the file),
+    not the 🏁-title one m1 and m2 met. A run that changes its own
+    tooling sees both halves.
 15. **The root's own file edits.** Two of the root's scripted edits to this
     file missed their anchors silently and dropped sections (the Check-in
     queue and deviations 10-14 were missing from 04:20 to 05:15 UTC, and the
