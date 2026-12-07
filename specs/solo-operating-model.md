@@ -377,7 +377,7 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent). Spent: root only so far.
+Budget: about $60 for m1 through m3 (API-equivalent). Spent at 05:10 UTC: about $40 (m1 child $5.87, m3 child $2.36, m2 child $26.94 and still building, root a few dollars, not shown by the harness). Projected to cross the budget: check-in item C6.
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
@@ -445,6 +445,12 @@ Merge order, bottom of each stack first.
   `oss/`; affected-only CI suggested past about 10 minutes median to green;
   the runbook prefers subtree split unless the monorepo must stay the
   source of truth, then Copybara.
+- **D9, reversible: no restack for #196.** `#196` (personal-owner-runbook,
+  outside this run) merged to `main` at 05:10 UTC and touches core.md,
+  documentation.md and both plugin READMEs. The root checked: main merges
+  into PR 1 with no conflict, the regenerated Cursor rule matches, and
+  `#196`'s core.md change is one additive bullet. PR 1 stays as is (core.md
+  "merge `main` in only on a conflict"). Undo: merge `main` in.
 - **D8, reversible: m3's recommended test for the `check-oss` recipe is
   m3.s2, parked until PR 2 merges.** It edits `agents/` beside m2's changes,
   so running it now would collide. Undo: drop the step.
