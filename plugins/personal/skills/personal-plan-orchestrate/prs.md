@@ -38,7 +38,7 @@ state, its head commit, its checks.
 | --- | --- |
 | `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
 | `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
-| `merged` | Records `merged` (the Owner's merge) or confirms its own `merged by root`, sends the restack message to each PR stacked on it, starts what waited on the merge, and archives the driver ([`waiting.md`](waiting.md)) |
+| `merged` | For the Owner's merge: records `merged`, sends the restack message to each PR stacked on it, and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
 
 ## Merging
 
@@ -53,12 +53,18 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 | The gate | The root |
 | --- | --- |
-| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, which checks again and squash-merges that head. Record `merged by root` |
-| Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict, a base that isn't the default branch) | The PR isn't merge-ready after all. Send it back to its driver, or restack first when the base is the reason. No queue item |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, which checks again and squash-merges that head. Record `merged by root`, send the restack message to each PR stacked on it, and start what waited on the merge |
+| Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
 | Refuses, class `owner` (the risk floor, `[study]`, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
 | Exit 2 | Try again at the next wake. A second failure is class `owner`, with the error quoted in the item |
 
+- **A stacked PR always gets `base`** until its base merges and it has
+  restacked. Run the gate on it anyway when its driver reports, and read
+  the other reasons: an `owner` or `one-way` one is queued now, right after
+  its base's item, so one walk covers the whole stack. With `base` alone
+  the row says `ready, stacked on PR <m>`, and the root merges it itself
+  after the restack.
 - **No other route.** On its own authority the root never calls a merge API
   or `gh pr merge`, never turns on auto-merge and never asks a child to
   merge. Only the Owner answers a refusal.

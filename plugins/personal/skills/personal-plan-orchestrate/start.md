@@ -43,19 +43,19 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    | --- | --- |
    | Nobody | A new run. Write this session's id and link, and the run branch |
    | This session | A wake after a compaction or a restart. Go on |
-   | Another session that the harness shows failed, disconnected, archived or gone, or any other session when the Owner's prompt says to take over | Take the run over (below) |
-   | Another session that looks healthy, with no such words | Do nothing. Say `Run <topic> has a live root, <id>. Say "take over" to move it here.` and end |
+   | Another session that the harness shows failed, disconnected, archived or gone | Take the run over (below) |
+   | Another session, and the prompt names the run branch or says to resume or take over | The Owner is moving the run here. Take it over |
+   | Another session that looks healthy, and a prompt that does neither | A second start of the same run. Do nothing. Say `Run <topic> has a live root, <id>.` with the resume prompt below, and end |
 
    A healthy root is idle at every wait, so an idle root alone is no crash.
 
    **Taking over.** Write this session on the `Root:` line (and the `Run
    branch:` line when step 2 moved it), log a Deviation naming the old root
-   and why, commit and push. Then tell every live child
-   the file names the new id and the run branch ([`briefs.md`](briefs.md)
-   "Messages to a child"): children report to the root's id, and this is the
-   one place it changes. Delete the old root's pending wake where the
-   harness lists it. If the old root wakes anyway, it finds the lock moved
-   and ends.
+   and why, commit and push. Then tell every live child the file names the
+   new id and the run branch ([`briefs.md`](briefs.md) "Messages to a
+   child"): children report to the root's id, and this is the one place it
+   changes. Delete the old root's pending wake where the harness lists it.
+   If the old root wakes anyway, it finds the lock moved and ends.
 5. **Reconcile.** Facts beat the file. For each difference correct the
    file, and log a Deviation only where it changes what happens next.
    - **Steps marked `running`.** A subagent unit dies with its root's

@@ -45,8 +45,8 @@ is approved. When the prompt disagrees with the plan:
 | `Execute` | Needs a root, on another model | Do no work. Reply as [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session) "Recovering from a wrong repo or model" says for a wrong model, naming the root's model, and go on as the root once the Owner says go |
 
 **A prompt that says more than its one line** (a scope, an order, a limit)
-is the Owner's newer word. The root follows it and records it as a Deviation
-before the first unit starts.
+is the Owner's newer word, and so is a message from the Owner mid-run. The
+root follows it and records it as a Deviation before it acts on it.
 
 **No milestone file** (a list of fixes, an issue, a review's findings): this
 skill does nothing with it. Start `personal-plan` on it (core.md "Size the

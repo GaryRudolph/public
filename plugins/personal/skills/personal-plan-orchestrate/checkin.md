@@ -80,7 +80,7 @@ Apply each answered item in queue order, then move it out of the queue.
 
 | The answer | The root |
 | --- | --- |
-| A `merge` item, `decided: merge` | The Owner merged it on GitHub, or told the root to. Then the root makes that one merge as [git.md](../personal-standards/standards/git.md#merging) says for a merge it was asked to make, outside the gate, since the decision is the Owner's. Record `merged` and restack what sat on it |
+| A `merge` item, `decided: merge` | The Owner merged it on GitHub, or told the root to. Then the root makes that one merge as [git.md](../personal-standards/standards/git.md#merging) says for a merge it was asked to make, outside the gate, since the decision is the Owner's. Record `merged` and restack what sat on it. A stack merges bottom first, each layer after its restack. The answer for a layer stands through a restack that left its diff unchanged; otherwise the item goes back in the queue |
 | A `merge` item, `decided:` a change | The rework is a new step for the PR's driver ([`prs.md`](prs.md) "Stacks", step 7) |
 | A `one-way` item, `decided:` go | Do exactly the action the item names, once. Log a `one-way (Owner, <date>)` decision and take the step out of `parked` |
 | A `one-way` item, `decided:` no | The step stays out of the run, with a Deviation |

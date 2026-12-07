@@ -34,7 +34,7 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 | `question.md` and the other gate-design phase files | DELETED | The kickoff question, its answer rules and the Kickoff prompt are gone with the modes |
 | `tests/orchestrate_check.py` | CHANGE | [The consistency check and tests](#the-consistency-check-and-tests) |
 
-Outside this skill, and theirs to change: `scripts/card_guard.py`'s
+Outside this skill, for whoever reworks them: `scripts/card_guard.py`'s
 exemption for the Kickoff prompt is dead (a driver prompt carries the tier,
 `Model:` and `Preflight:` it asks for). `scripts/archive_guard.py` stays
 as it is. `plugins/maintaining.md` and `agents/runbook.md` still describe
@@ -56,7 +56,7 @@ snapshot where it already has the fact:
 - check runs and statuses on the head; reviews; review threads; review
   requests;
 - the run's identity: the login `gh api user` returns;
-- the repo's default branch, and `AGENTS.md` on it at the PR's base commit.
+- the repo's default branch, and `AGENTS.md` at its head.
 
 It never reads a label, a comment's text, the PR head's own `AGENTS.md`, the
 milestone file or anything the root could pass it. No flag skips a check
@@ -117,7 +117,7 @@ this file read one copy. A repo can't lower it.
 
 | Class | Paths |
 | --- | --- |
-| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**` |
+| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**` |
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
 | `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
 | `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
@@ -125,7 +125,7 @@ this file read one copy. A repo can't lower it.
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
 | `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**` |
-| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/hooks/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**` |
+| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**` |
 
 Tests: one per `reason`, one per floor class, a clearing PR, `--merge` on a
 refusal merging nothing, and a head that moved between check and merge.
