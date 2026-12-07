@@ -10,7 +10,8 @@
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
   in file.md equal plan_state.py's.
 - The refusal reasons and risk-floor classes scripts.md lists appear in
-  merge_gate.py (and its `--floor` output). A missing merge_gate.py is a failure.
+  merge_gate.py (and its `--floor` output), and review.md's risk tags equal its
+  RISK_TAGS. A missing merge_gate.py is a failure.
 - No file of the skill outside tests/ carries a model id or a tier-to-model
   table: the model picker in plan-models.md is the one copy.
 
@@ -130,6 +131,13 @@ else:
             errors.append(f"scripts.md lists the floor class {c}, which merge_gate.py --floor does not print")
     if not reasons or not classes:
         errors.append("scripts.md's refusal or risk floor tables could not be read")
+    # the gate's risk tags are review.md's "Risk tags" table, row for row
+    import merge_gate  # noqa: E402 - scripts/ is on sys.path above
+    review = root / f"skills/{org}-standards/standards/review.md"
+    ours_tags = tuple(f"[{t}]" for t in merge_gate.RISK_TAGS)
+    theirs_tags = first_cells(section(review.read_text(), "Risk tags")) if review.exists() else ()
+    if theirs_tags != ours_tags:
+        errors.append(f"review.md's risk tags {theirs_tags} != merge_gate.py's RISK_TAGS {ours_tags}")
 
 # No model ids and no tier-to-model table outside the tests.
 MODEL_ID = re.compile(r"\bclaude-(?:fable|opus|sonnet|haiku)-\d|\b(?:gpt|grok|gemini|muse)-[\w.]*\d")

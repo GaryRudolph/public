@@ -85,13 +85,20 @@ GitHub itself would refuse. The `class` says what the root does
 | `review_pending` | A requested review has no review on the head | `not-ready` |
 | `changes_requested` | A reviewer's latest review asks for changes | `owner` |
 | `author` | The PR's author isn't the identity | `owner` |
-| `tier` | The body has no `Review tier:` line, or it says `[study]` | `owner` |
-| `risk_tag` | The tier line carries a risk tag | `owner` |
+| `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), or the tier is `[study]` | `owner` |
+| `risk_tag` | A `Review tier:` line carries a risk tag: any leading tag that isn't a tier, or any of `[security]`, `[financial]`, `[pii]`, `[concurrency]`, `[hotspot]` anywhere on the line. Tags unite across lines | `owner` |
 | `risk_floor` | A changed path is on the floor, after "The prose carve-out" below where the repo opts in. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
 | `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, or two that disagree | `owner` |
 | `deploys` | That line says `prod` | `one-way` |
 | `files_incomplete` | GitHub listed fewer files than the PR changed | `owner` |
 | `error` | Any read failed | `owner` |
+
+The `Review tier:` key and the tags are read without regard to case, and
+a line inside a fenced code block is skipped. The tier is the tier tag
+(`[study]`, `[check]`, `[skim]`, `[skip]`) in the leading run of tags after the
+colon; a tier word later on the line is prose and never becomes the tier. The
+risk tags are the known ones in `review.md` "Risk tags", counted wherever they
+sit on the line, so `Review tier: [check], because x [security]` refuses.
 
 **The deploy declaration.** A repo opts into root merges with one line in
 its `AGENTS.md` on the default branch:
@@ -153,7 +160,9 @@ patch the files list already carries, so it costs no call, and a
 `SKILL.md` body edit further than three lines from a `---` stays with the
 Owner. `--floor` prints the table as `prose_carve_out`.
 
-Tests: one per `reason`, one per floor class, one per carve-out path class
+Tests: one per `reason`, one per tier-line form (a risk tag at each position and
+in each case, the key's case, a tier word in prose, fenced and unclosed code),
+one per floor class, one per carve-out path class
 with the opt-in on and off, the opt-in's forms, renames, frontmatter
 patches, a clearing PR, `--merge` on a refusal merging nothing, and a head
 that moved between check and merge.
@@ -270,8 +279,9 @@ and return the one question.
 - the state, PR-state, header-state, decision-kind and queue-kind
   vocabularies in [`file.md`](file.md) equal `plan_state.py`'s;
 - the refusal reasons and risk-floor classes above appear in
-  `merge_gate.py` and its `--floor` output, and a missing `merge_gate.py` is
-  a failure;
+  `merge_gate.py` and its `--floor` output, its risk tags equal
+  [review.md](../personal-standards/standards/review.md#risk-tags)'s table,
+  and a missing `merge_gate.py` is a failure;
 - no file of the skill outside `tests/` carries a model id or a
   tier-to-model table row: the picker is the one copy.
 

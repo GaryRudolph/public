@@ -18,8 +18,8 @@ refuses GraphQL): the PR, every page of its files with their patches, check
 runs and statuses on the head, reviews, review comments, the timeline's review
 requests, the login `gh api user` returns, the repo's default branch and
 `AGENTS.md` at that branch's head (never the PR's own copy). The one text it
-reads from the PR is the leading tier and risk tags of its `Review tier:` line,
-and those can only refuse. The risk floor is computed from paths alone. A repo
+reads from the PR is its `Review tier:` line (outside code fences): the leading tier
+and the risk tags anywhere on it, and those can only refuse. The risk floor is computed from paths alone. A repo
 can lower it in one place only: `Merge prose rules: yes` in that `AGENTS.md`
 lifts the `agent-rules` class from prose paths whose patch leaves any
 frontmatter alone (PROSE below); every other class and path stays.
@@ -44,6 +44,8 @@ FILE_PAGES = 30  # GitHub lists at most 3,000 files of a PR
 DETAIL_MAX = 300
 
 TIERS = ("study", "check", "skim", "skip")
+RISK_TAGS = ("security", "financial", "pii", "concurrency", "hotspot")  # review.md "Risk tags"; orchestrate_check.py keeps them equal
+TAG = r"\[[ \t]*([A-Za-z-]+)[ \t]*\]"  # one bracketed tag; its name is the group
 PASSED = {"success", "neutral", "skipped"}  # any other conclusion (failure, cancelled, timed_out, ...) fails
 
 # reason -> class, in the order the refusals are listed (scripts.md "Refusals").
@@ -327,23 +329,50 @@ def floor_refusals(files, prose=False):
 
 # --- text the gate reads ---------------------------------------------------------------------------
 
+def unfenced_lines(text):
+    """(lines outside fenced code blocks, whether a fence was left open). A fence opens with three or more
+    backticks or tildes (up to three spaces in) and closes on the same character, at least as long, with
+    nothing after it. A fence still open at the end hides the rest of the text, so the caller refuses."""
+    out, fence = [], None
+    for line in (text or "").splitlines():
+        m = re.match(r" {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is None:
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                fence = m.group(1)
+            else:
+                out.append(line)
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip():
+            fence = None
+    return out, fence is not None
+
+
 def parse_tier(body):
-    """(tier, risk_tags, problem) from the `Review tier:` lines of a PR body: the leading run of
-    bracketed tags after the colon, nothing else. Several lines are merged: tags unite, and
-    two different tiers are a problem."""
+    """(tier, risk_tags, problem) from the `Review tier:` lines of a PR body, outside fenced code.
+
+    The key is matched without regard to case. The tier is a tier tag in the leading run of bracketed tags
+    after the colon, and a tier word anywhere else on the line never becomes the tier. Risk tags are every
+    bracketed tag in that leading run that isn't a tier, plus every known risk tag (RISK_TAGS) anywhere on
+    the line, so `[check], because x [security]` carries `[security]`. Several lines are merged: tags unite,
+    and two different tiers are a problem, as is a code fence left open (it could hide a line)."""
     tiers, tags, seen = [], [], 0
-    for line in (body or "").splitlines():
-        m = re.match(r"\s*Review tier:\s*((?:\[[A-Za-z-]+\][ \t]*)*)", line)
+    lines, open_fence = unfenced_lines(body)
+    for line in lines:
+        m = re.match(r"\s*Review tier[ \t]*:(.*)$", line, re.IGNORECASE)
         if not m:
             continue
         seen += 1
-        for tag in re.findall(r"\[([A-Za-z-]+)\]", m.group(1)):
+        rest = m.group(1)
+        lead = re.match(r"\s*((?:" + TAG + r"[ \t]*)*)", rest).group(1)
+        for tag in re.findall(TAG, lead):
             tag = tag.lower()
             if tag in TIERS:
                 tiers.append(tag)
             else:
                 tags.append(tag)
+        tags += [t for t in (t.lower() for t in re.findall(TAG, rest)) if t in RISK_TAGS]
     tags = list(dict.fromkeys(tags))
+    if open_fence:
+        return None, tags, "the body has a code fence that never closes, which could hide a Review tier line"
     if not seen:
         return None, tags, "the body has no Review tier line"
     if not tiers:

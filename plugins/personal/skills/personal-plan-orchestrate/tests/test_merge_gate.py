@@ -320,6 +320,100 @@ def risk_tag_on_the_tier_line():
     assert reasons(v) == ["tier", "risk_tag"], v["refusals"]
 
 
+def tier_of(body):
+    return mg.parse_tier(body)
+
+
+@test
+def a_risk_tag_anywhere_on_the_tier_line_refuses():
+    for tag in mg.RISK_TAGS:
+        for line in (f"Review tier: [check], because x [{tag}].", f"Review tier: [skim] `[{tag}]`", f"Review tier: [skip] see [{tag}]",
+                     f"Review tier: [check] [{tag}]", f"Review tier: [check], x [pii]; y [{tag}]"):
+            v = verdict(pr={"body": line})[0]
+            assert "risk_tag" in reasons(v) and f"[{tag}]" in v["risk_tags"], (line, v["refusals"])
+            assert next(r for r in v["refusals"] if r["reason"] == "risk_tag")["class"] == "owner"
+    # the exact form the review found: it used to clear
+    only(verdict(pr={"body": "Review tier: [check], because x [security]."})[0], "risk_tag")
+    # tags unite across lines and across the leading run and the rest of the line
+    assert tier_of("Review tier: [check] [pii], x [security]\nReview tier: [check] [hotspot]") == (
+        "check", ["pii", "security", "hotspot"], None)
+    assert tier_of("Review tier: [check], x [security] again [security]")[1] == ["security"]
+
+
+@test
+def risk_tags_match_without_regard_to_case_or_inner_spaces():
+    for line in ("Review tier: [check], x [SECURITY]", "Review tier: [check], x [Security]", "Review tier: [check], x [ security ]",
+                 "Review tier: [check] [Hotspot]", "Review tier: [check] [PII] [Financial]"):
+        only(verdict(pr={"body": line})[0], "risk_tag")
+    assert tier_of("Review tier: [Check], x [SECURITY]") == ("check", ["security"], None)
+    assert tier_of("Review tier: [STUDY]")[0] == "study"
+
+
+@test
+def a_bracket_that_is_not_a_known_risk_tag_later_on_the_line_is_prose():
+    # only the leading run counts every tag (an unknown one there refuses, see risk_tag_on_the_tier_line);
+    # later on the line only the known risk tags count
+    for line in ("Review tier: [check], see [1] and [the plan] and [made-up]", "Review tier: [check], the [link](http://x) is fine"):
+        assert verdict(pr={"body": line})[0]["clears"] is True, line
+    # a markdown link whose text is a risk tag counts: the gate can't tell it from a tag, so it refuses
+    only(verdict(pr={"body": "Review tier: [check], see [security](https://x)"})[0], "risk_tag")
+
+
+@test
+def the_tier_key_matches_without_regard_to_case():
+    for key in ("review tier:", "REVIEW TIER:", "Review Tier:", "review TIER :"):
+        assert tier_of(f"{key} [check] [security]") == ("check", ["security"], None), key
+        assert tier_of(f"  {key} [skim]") == ("skim", [], None), key
+    only(verdict(pr={"body": "review tier: [check], because x [security]"})[0], "risk_tag")
+    assert "tier" in reasons(verdict(pr={"body": "review tier: [study]"})[0])  # a lowercase key is read, so [study] refuses
+    # a lowercase line that names a different tier than the plain one is a conflict, not an ignored line
+    only(verdict(pr={"body": "Review tier: [skim]\nreview tier: [check]"})[0], "tier")
+
+
+@test
+def a_tier_word_elsewhere_on_the_line_never_becomes_the_tier():
+    assert tier_of("Review tier: [check], because the old [study] area is gone") == ("check", [], None)
+    assert tier_of("Review tier: [skim] was [check] before") == ("skim", [], None)
+    assert tier_of("Review tier: because [check]")[0] is None  # no leading tier: the line names none
+    assert tier_of("Review tier: see [skip] and [security]") == (None, ["security"], "the Review tier line names no tier")
+    assert tier_of("Review tier: [check] [skim]")[2] is not None  # two leading tiers still conflict
+
+
+FENCE = "`" * 3
+
+
+@test
+def review_tier_lines_inside_fenced_code_are_skipped():
+    risky = "Review tier: [skim] [security]"
+    for fence in (FENCE, "~~~", "`" * 4, FENCE + "text", "  " + FENCE):
+        close = fence.strip().rstrip("text")  # the info string is not part of the closer
+        body = f"Review tier: [check]\n\n{fence}\n{risky}\n{close}\n"
+        assert tier_of(body) == ("check", [], None), (fence, tier_of(body))
+        # a fenced example is no tier line: with only the fenced one the body names none
+        only_fenced = f"{fence}\nReview tier: [skim]\n{close}\n"
+        assert tier_of(only_fenced) == (None, [], "the body has no Review tier line"), (fence, tier_of(only_fenced))
+    # a fenced [skim] never wins over the real [study] line
+    body = f"{FENCE}\nReview tier: [skim]\n{FENCE}\nReview tier: [study]\n"
+    assert tier_of(body)[0] == "study"
+    assert "tier" in reasons(verdict(pr={"body": body})[0])
+    # a fence with a different character or a shorter run doesn't close the block
+    assert tier_of(f"{FENCE}\nReview tier: [skim]\n~~~\nReview tier: [check] [security]\n``\n")[2].startswith("the body has a code fence")
+    # lines after the closing fence count again
+    assert tier_of(f"{FENCE}\nx\n{FENCE}\nReview tier: [check] [security]") == ("check", ["security"], None)
+    # an indented fence marker is not a fence (four spaces is indented code); the line counts: fail closed
+    assert tier_of(f"    {FENCE}\nReview tier: [check] [security]\n    {FENCE}") == ("check", ["security"], None)
+
+
+@test
+def a_fence_left_open_refuses_because_it_could_hide_a_line():
+    for body in (f"Review tier: [check]\n\n{FENCE}\nReview tier: [skim] [security]\n", f"{FENCE}\nnotes\nReview tier: [check]\n",
+                 "Review tier: [check]\n~~~\nReview tier: [study]"):
+        r = only(verdict(pr={"body": body})[0], "tier")
+        assert "never closes" in r["detail"], r
+    # an inline triple backtick on one line (a span) doesn't open a fence
+    assert tier_of(f"Review tier: [check] {FENCE}x{FENCE} more") == ("check", [], None)
+
+
 @test
 def risk_floor_one_entry_per_class_with_its_paths():
     files = [{"filename": "package.json"}, {"filename": "web/package-lock.json"}, {"filename": ".github/workflows/ci.yml"}]
