@@ -435,6 +435,27 @@ def an_interpreter_path_a_launcher_or_stdin_cannot_hide_a_release_script_or_an_o
         assert guard_bash(agent, "uv run python3 tools/release.py") is None, agent
 
 
+FORMS_BAD = (
+    # one form for each deny rule that had no case of its own (r4.f17): a gh api write with a bare -F, a shell's +x
+    # flag, a value flag before npm's run, buildx bake --push, Python's -W value, and deno run
+    ("gh api repos/o/r/issues -F title=x", "a gh api write"), ("bash +x scripts/release.sh", "scripts/release.sh"),
+    ("npm --registry x run release", "npm run release"), ("docker buildx bake --push", "docker buildx build --push"),
+    ("python3 -W ignore tools/release.py", "tools/release.py"), ("deno run scripts/deploy.ts", "scripts/deploy.ts"),
+    ("deno run -A scripts/deploy.ts", "scripts/deploy.ts"),
+)
+FORMS_OK = ("gh api repos/o/r/issues -X GET -F state=open", "bash +x scripts/test.sh", "npm --registry x run build",
+            "docker buildx bake", "docker buildx bake --push --dry-run", "python3 -W ignore tools/check.py", "deno run scripts/build.ts")
+
+
+@case
+def each_deny_rule_has_a_form_that_reaches_it():
+    for agent in WORKERS:
+        for command, why in FORMS_BAD:
+            reason = guard_bash(agent, command) or ""
+            assert worker_denies(agent, command) and why in reason, (agent, command, reason)
+        assert not wrongly_denied(agent, FORMS_OK), wrongly_denied(agent, FORMS_OK)
+
+
 @case
 def an_options_value_or_a_config_key_that_names_a_subcommand_is_not_that_subcommand():
     for agent in WORKERS:
