@@ -281,12 +281,22 @@ RUNNER_BAD = ("npm run --workspace x release", "npm --prefix d run release", "np
               # a short-flag cluster ending in o or O takes the next word as its value, so the script is the one after it
               "bash -euo pipefail scripts/release.sh", "bash -eo pipefail ./deploy.sh", "sh -uo pipefail scripts/publish.sh",
               "bash -xO extglob scripts/release.sh", "bash -euo pipefail -x scripts/release.sh", "bash +euo pipefail ./release.sh",
-              "bash -eu scripts/release.sh", "zsh -eo pipefail ./release.sh", "bash -ex -- ./deploy.sh")
+              "bash -eu scripts/release.sh", "zsh -eo pipefail ./release.sh", "bash -ex -- ./deploy.sh",
+              # per-runner value flags: pnpm's -w is a boolean (--workspace-root), npm's takes a workspace (r4.f3)
+              "pnpm -w release", "pnpm -w run release", "pnpm --workspace-root release", "pnpm -w --filter x run deploy",
+              # a workspace-wide run: yarn's workspaces foreach (with its own options) and yarn 1's workspaces run, pnpm recursive
+              "yarn workspaces foreach -A run release", "yarn workspaces foreach --all --include pkg run release",
+              "yarn workspaces foreach -A release", "yarn workspaces foreach -j 4 -A run deploy", "yarn workspaces run release",
+              "pnpm recursive run release", "pnpm recursive release", "pnpm -r release", "pnpm multi run publish-docs")
 RUNNER_OK = ("npm run --workspace x release -- --dry-run", "DRY_RUN=1 pnpm release", "pnpm install", "yarn build", "yarn test", "npm run -w x build",
              "pnpm --filter x run build", "yarn workspace p test", "bash -o pipefail scripts/test.sh", "bash -x -o errexit ./build.sh",
              "bash --rcfile f scripts/test.sh", "bun run build", "npm --prefix d run release --dry-run", "bash -o pipefail -n scripts/release.sh",
              "bash -euo pipefail scripts/test.sh", "bash -eo pipefail ./build.sh", "bash -xO extglob scripts/test.sh",
-             "bash -euo pipefail -n scripts/release.sh", "sh -eu scripts/test.sh")
+             "bash -euo pipefail -n scripts/release.sh", "sh -eu scripts/test.sh",
+             "pnpm -w add -D x", "pnpm -w build", "npm -w release-tools run build", "pnpm --filter release-tools build",
+             "yarn workspaces foreach -A run build", "yarn workspaces foreach --include release-tools run build",
+             "yarn workspaces foreach -A run release --dry-run", "pnpm recursive run test", "pnpm recursive run release -- --dry-run",
+             "yarn workspaces run test", "pnpm -r build")
 
 
 @case

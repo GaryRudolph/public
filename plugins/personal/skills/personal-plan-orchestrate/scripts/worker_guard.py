@@ -60,8 +60,11 @@ so this hook denies, when the hook input's agent_type names a worker:
   a launcher, `uv run python3 tools/release.py`; or fed to an interpreter on
   stdin by a redirection or a pipe, `python3 < tools/release.py`), a make target whose name does (`make release`,
   `make deploy-prod`), and an npm, pnpm, yarn or bun run of such a package
-  script (with global options, a workspace or a filter before it; for pnpm,
-  yarn and bun the bare `pnpm release` too), unless a dry-run
+  script (with global options, a workspace or a filter before it, each
+  runner's own options read with their own values, so pnpm's boolean `-w` is
+  not npm's `-w <workspace>`; across every workspace, `pnpm recursive run`,
+  `yarn workspaces foreach -A run` and yarn 1's `yarn workspaces run`; for
+  pnpm, yarn and bun the bare `pnpm release` too), unless a dry-run
   form is present: a DRY_RUN=1 prefix (or an `export DRY_RUN=1` earlier in
   the command, or DRY_RUN=1 as a make variable), --dry-run, and for make -n
   (--just-print, --recon). Reading, grepping, linting or syntax-checking
@@ -226,9 +229,18 @@ MAKE_VALUE_OPTS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--mak
                    "--new-file", "--what-if", "--assume-old", "--assume-new"}
 MAKE_DRY = {"-n", "--dry-run", "--just-print", "--recon"}
 RUNNERS = {"npm", "pnpm", "yarn", "bun"}
-# Options of these tools that take the next word as a value, which sit before the script's name.
-RUNNER_VALUE_FLAGS = {"-w", "--workspace", "--prefix", "-C", "--dir", "--filter", "-F", "--cwd", "--registry", "--userconfig",
-                      "--workspace-dir", "--filter-prod", "--loglevel"}
+# Each runner's options that take the next word as a value, which sit before the script's name. Per runner, because a
+# flag means different things: npm's -w is --workspace (a value), pnpm's is --workspace-root (a boolean).
+RUNNER_VALUE_FLAGS = {
+    "npm": {"-w", "--workspace", "--prefix", "-C", "--registry", "--userconfig", "--globalconfig", "--loglevel", "--cache",
+            "--tag", "--otp", "--scope", "--script-shell"},
+    "pnpm": {"-C", "--dir", "--filter", "-F", "--filter-prod", "--registry", "--loglevel", "--reporter", "--test-pattern",
+             "--changed-files-ignore-pattern", "--workspace-concurrency", "--config"},
+    "yarn": {"--cwd", "--registry", "--mutex", "--modules-folder", "--cache-folder", "--network-timeout"},
+    "bun": {"--cwd", "--filter", "-F", "--config", "-c", "--env-file"},
+}
+# The options of yarn's `workspaces foreach` that take a value, before the command it runs in each workspace.
+FOREACH_VALUE_FLAGS = {"--include", "--exclude", "-j", "--jobs", "--from"}
 RUN_WORDS = {"run", "run-script", "rum", "urn"}
 
 def dry_flag(words):
@@ -340,19 +352,28 @@ def could_be_gate(target):
 
 def runner_script(base, args):
     """The package script an npm, pnpm, yarn or bun command runs by name (`npm --prefix d run release`, `yarn workspace p
-    release`, `pnpm release`), or None. npm runs a script only through `run`; the others take a bare script name."""
-    words, it = [], iter(args)
+    release`, `pnpm -w release`, `pnpm recursive run release`, `yarn workspaces foreach -A run release`, yarn 1's `yarn
+    workspaces run release`), or None. npm runs a script only through `run`; the others take a bare script name."""
+    words, it, values = [], iter(args), RUNNER_VALUE_FLAGS[base]
     for a in it:
         if a == "--":
             break
-        if a in RUNNER_VALUE_FLAGS:
+        if a in values:
             next(it, None)
         elif not a.startswith("-"):
             words.append(a)
-            if len(words) == 4:
+            if base == "yarn" and words == ["workspaces", "foreach"]:
+                values = values | FOREACH_VALUE_FLAGS
+            if len(words) == 6:
                 break
     if base == "yarn" and words[:1] == ["workspace"]:
         words = words[2:]
+    elif base == "yarn" and words[:2] == ["workspaces", "foreach"]:
+        words = words[2:]  # the command each workspace runs: `run <script>` or a bare script name
+    elif base == "yarn" and words[:2] == ["workspaces", "run"]:
+        words = words[1:]
+    if base == "pnpm" and words[:1] and words[0] in ("recursive", "multi", "m"):
+        words = words[1:]  # pnpm recursive (-r) runs the command in every workspace package
     if words[:1] and words[0] in RUN_WORDS:
         return words[1] if len(words) > 1 else None
     if base == "npm" or not words or (base == "pnpm" and words[0] == "deploy"):

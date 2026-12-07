@@ -385,7 +385,10 @@ and the other tools its docstring lists. A publish passes only with a
 subcommand, so `npm --registry x publish --dry-run` passes and
 `npm publish --dry-run=false` doesn't. A package script named
 `release`, `publish` or `deploy` is caught behind `npm --prefix d run`,
-`pnpm --filter p run`, `yarn workspace p` and a bare `pnpm release`, and a
+`pnpm --filter p run`, `yarn workspace p`, a bare `pnpm release` or
+`pnpm -w release` (each runner's flags take their own values: pnpm's `-w` is a
+boolean, npm's takes a workspace), and a workspace-wide run
+(`pnpm recursive run`, `yarn workspaces foreach -A run`), and a
 script behind `bash -o pipefail` or `bash -euo pipefail` (a short-flag cluster
 ending in `o` or `O` takes the next word). A subcommand ends at whitespace or a
 separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
