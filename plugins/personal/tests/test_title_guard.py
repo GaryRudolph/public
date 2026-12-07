@@ -375,15 +375,28 @@ with tempfile.TemporaryDirectory() as tmp:
           None if open(victim).read() == "keep\n" * 2000 else "victim changed", False)
 
     old = time.time() - 8 * 86400
-    for name in ("stale+turn", "notes.txt"):
-        with open(os.path.join(tight, name), "w"):
-            pass
+    # PERSONAL_TITLE_GUARD_DIR can name a directory that holds other files: only an empty regular file named as
+    # marker_name names it (SAFE parts joined by `+`) is the guard's own (PR209 round 1)
+    stale_target = os.path.join(tmp, "stale-target")
+    with open(stale_target, "w"):
+        pass
+    os.utime(stale_target, (old, old))
+    os.symlink(stale_target, os.path.join(tight, "link+turn"))
+    others = {"notes.txt": "", "report+final.txt": "the report\n", "a+b": "x", "my report+final.txt": "",
+              "draft+v2~": "", "+lead": "", "trail+": ""}
+    for name, body in {"stale+turn": "", **others}.items():
+        with open(os.path.join(tight, name), "w") as f:
+            f.write(body)
         os.utime(os.path.join(tight, name), (old, old))
     got = run(blocking[0], tmp, stop(blocking[1], session_id="m5"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tight})
     left = sorted(os.listdir(tight))
-    check("a new marker prunes markers older than a week, nothing else",
-          None if got and "stale+turn" not in left and "notes.txt" in left and any(n.startswith("m5+") for n in left)
+    check("a new marker prunes markers older than a week",
+          None if got and "stale+turn" not in left and any(n.startswith("m5+") for n in left)
           else f"{got!r} {left!r}", False)
+    for name in sorted(others) + ["link+turn"]:
+        check(f"  ... and leaves a stale {name!r} that the guard didn't write",
+              None if name in left else f"{name!r} was pruned: {left!r}", False)
+    check("  ... and the symlink's target", None if os.path.exists(stale_target) else "target removed", False)
 
 if failures:
     print(f"{failures} title_guard test(s) failed", file=sys.stderr)

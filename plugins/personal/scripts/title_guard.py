@@ -20,7 +20,8 @@ Where it does nothing (allows the stop):
   unset), or `PERSONAL_TITLE_GUARD_DIR`. The directory is made 0700 and used only when it is a real directory (not a
   symlink) owned by this user and not writable by group or others, since on a shared host another user can pre-create
   a name in `/tmp`; the marker is created with `O_EXCL` and `O_NOFOLLOW`, and markers older than a week are pruned
-  when a new one is made. A state directory that fails those checks allows the stop.
+  when a new one is made (only names of the marker's own shape on empty regular files, so other files in a
+  `PERSONAL_TITLE_GUARD_DIR` stay). A state directory that fails those checks allows the stop.
 - `permission_mode` is `plan` in the input: core.md leaves the title alone in plan mode.
 - The session can't be renamed (below).
 - The turn has no status line: a wake that changed nothing gets one sentence and no line, so there is nothing to match.
@@ -83,7 +84,9 @@ import time
 
 STATUS = "🔄⏳❓🛑✅🏁"
 STATUS_LINE = re.compile(r"^[ \t]*([" + STATUS + r"])️?[ \t]*\*\*")
-SAFE = re.compile(r"[^A-Za-z0-9_.-]")
+SAFE_CHARS = "A-Za-z0-9_.-"
+SAFE = re.compile(f"[^{SAFE_CHARS}]")
+MARKER = re.compile(f"[{SAFE_CHARS}]+\\+[{SAFE_CHARS}]+")  # what marker_name makes: SAFE parts joined by `+`
 DEFAULT_TOOL = "mcp__claude-code-remote__set_session_title"
 MARKER_DAYS = 7
 
@@ -316,7 +319,7 @@ def mark(state_dir, session, turn):
         return False
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(os.path.join(d, SAFE.sub("_", session) + "+" + SAFE.sub("_", turn)), flags, 0o600)
+        fd = os.open(os.path.join(d, marker_name(session, turn)), flags, 0o600)
     except FileExistsError:
         return False
     os.close(fd)
@@ -324,8 +327,15 @@ def mark(state_dir, session, turn):
     return True
 
 
+def marker_name(session, turn):
+    """The marker's file name: the session and turn ids with every character outside SAFE made `_`, joined by `+`."""
+    return SAFE.sub("_", session) + "+" + SAFE.sub("_", turn)
+
+
 def prune(d):
-    """Remove markers (names holding `+`, which SAFE never leaves in an id) older than MARKER_DAYS. Best effort."""
+    """Remove markers older than MARKER_DAYS. Best effort. Only what mark() itself writes counts as a marker: a name
+    that is two SAFE parts joined by `+` (MARKER), on an empty regular file, not a symlink. `PERSONAL_TITLE_GUARD_DIR`
+    can name a directory that holds other files (`report+final.txt`), and those are never touched."""
     cutoff = time.time() - MARKER_DAYS * 86400
     try:
         entries = list(os.scandir(d))
@@ -333,7 +343,10 @@ def prune(d):
         return
     for e in entries:
         try:
-            if "+" in e.name and e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
+            if not MARKER.fullmatch(e.name) or not e.is_file(follow_symlinks=False):
+                continue
+            st = e.stat(follow_symlinks=False)
+            if stat.S_ISREG(st.st_mode) and st.st_size == 0 and st.st_mtime < cutoff:
                 os.unlink(e.path)
         except OSError:
             continue
