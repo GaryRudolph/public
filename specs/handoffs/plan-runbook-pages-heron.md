@@ -34,8 +34,12 @@ it never repeats a command that's on the page.
   callout, the output that means run nothing further, paste and wait. It
   shows on the step and in the Next box. Covers traps the Owner can't see
   from the command, like a fish loop continuing after its first failure.
+- **Output box** (not "paste": it holds images too). Cmd-V anywhere on the
+  page, outside a text box, lands in the step whose command was copied last,
+  else the first runnable step. A paste button can't work: the artifact
+  sandbox blocks clipboard reads.
 - **Results**: the Owner pastes the whole output by default, in chat or in
-  the step's paste box. Send to chat stages it in the chat beside the page
+  the step's Output box. Send to chat stages it in the chat beside the page
   (`room.sendToClaudeSession`, 4 KiB cap, step id attached) and keeps the
   full text in db `pastes/<step>`; Copy for chat is the fallback. the agent
   checks it against `Expect` and ticks the step as `agent`. The Owner may tick
@@ -54,7 +58,7 @@ it never repeats a command that's on the page.
   page's asset store; the send lists their URLs, the agent fetches them with
   `Artifact` read `path`, and caps it again before looking
   (`convert in.png -resize '1600x1600>' out.png`), since not every image comes
-  through the page.
+  through the page. Owner chose to keep both resizes.
 - **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
   agent reads them with `ArtifactData` at the start of a turn instead of asking.
 - **Change log** at the bottom; a step changed since the Owner last ticked
