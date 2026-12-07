@@ -684,6 +684,34 @@ def a_no_run_flag_counts_only_before_the_script():
         assert not wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK), wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK)
 
 
+PYTHON_NAME_BAD = (
+    # a free-threaded build, pythonw and `uv tool run` (uvx's long form) (PR209 round 2)
+    "python3.13t x/merge_gate.py --merge", "python3.13t tools/release.py", "uv tool run python x/merge_gate.py --merge",
+    "/usr/local/bin/python3.14t -I x/merge_gate.py --merge", "python3t -m merge_gate --merge", "pythonw x/merge_gate.py --merge",
+    "pythonw3.12 tools/release.py", "python3.13t -m pdb scripts/release.py", "python3.13t -m twine upload dist/*",
+    "uv tool run twine upload dist/*", "uv tool run --from x python3 tools/release.py", "uv --offline tool run -q ./release.sh",
+)
+PYTHON_NAME_OK = ("python3.13t tools/check.py", "python3.13t x/merge_gate.py --floor", "uv tool run ruff check .",
+                  "pythonw -m pytest tests/test_release.py", "python3.13t -m twine check dist/*")
+READ_MODULE_OK = (
+    # a module that reads, lints, formats or inspects the files named after it is not a run of them (PR209 round 2)
+    "python3 -m pre_commit run --files scripts/release.py", "python3 -m doctest scripts/release.py",
+    "python3 -m yapf -d scripts/deploy.py", "python3 -m dis scripts/release.py", "python3 -m ast scripts/release.py",
+    "python3 -m tokenize scripts/publish.py", "python3 -m pydoc scripts/release.py", "python3 -m pyclbr scripts/release.py",
+)
+READ_MODULE_GATE_BAD = ("python3 -m doctest x/merge_gate.py --merge", "python3 -m pre_commit run --files x/merge_gate.py --merge",
+                        "python3 -m pydoc merge_gate --merge")
+
+
+@case
+def python_by_any_build_name_or_uv_tool_run_and_a_read_only_module():
+    for agent in WORKERS:
+        assert not missed(agent, PYTHON_NAME_BAD), missed(agent, PYTHON_NAME_BAD)
+        assert not wrongly_denied(agent, PYTHON_NAME_OK), wrongly_denied(agent, PYTHON_NAME_OK)
+        assert not wrongly_denied(agent, READ_MODULE_OK), wrongly_denied(agent, READ_MODULE_OK)
+        assert not missed(agent, READ_MODULE_GATE_BAD), missed(agent, READ_MODULE_GATE_BAD)  # the gate check reads every module
+
+
 @case
 def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
     for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir=x " * 3000 + "status", "git " + "-C d " * 3000 + "status",
@@ -694,7 +722,8 @@ def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
                     "uv run " + "--with x " * 3000 + "pytest", "uv run " + "-q " * 3000 + "pytest", "npx " + "-y -p x " * 3000 + "ls",
                     "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
                     "python3 - --merge " + "< f " * 3000, "X=\"a b\" " * 3000 + "uv run pytest", "X=" + "'a b'\\ " * 3000 + " ls",
-                    "echo " + "X=\"a b\" '" * 3000):
+                    "echo " + "X=\"a b\" '" * 3000, "uv " + "--offline " * 3000 + "tool run pytest",
+                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 3000 + "ls"):
         began = time.time()
         guard_bash("personal:plan-worker", command)
         assert time.time() - began < 5, command[:30]

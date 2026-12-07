@@ -26,11 +26,12 @@ so this hook denies, when the hook input's agent_type names a worker:
 - a run of merge_gate.py with --merge (or a prefix argparse reads as it, like
   --merg), by any path and with the path quoted or not, run directly or through
   python, a shell or a wrapper, with the interpreter named bare or by a path
-  (`/usr/bin/python3`, `.venv/bin/python`, `/bin/bash`), as a module (`-m
+  (`/usr/bin/python3`, `.venv/bin/python`, `/bin/bash`, a free-threaded
+  `python3.13t`, `pythonw`), as a module (`-m
   merge_gate`, `-m scripts.merge_gate`, `-Im merge_gate`), under a module
   that runs it (`-m cProfile`, `-m pdb`, `-m trace`, `-m runpy`, `-m coverage
   run`: any -m whose operands can name the gate), behind a launcher
-  (`uv run`, `pipx run`, `poetry run`, `pdm run` and the others LAUNCHER
+  (`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run` and the others LAUNCHER
   lists), as a program Python reads from stdin (`python3 - --merge <
   merge_gate.py`, `cat merge_gate.py | python3 - --merge`, a process
   substitution) when the command names the gate anywhere, or with a glob or
@@ -68,8 +69,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   scripts/release.sh`, `bash -euo pipefail scripts/release.sh`; through an
   interpreter or shell named by a path, `/bin/bash scripts/release.sh`; behind
   a launcher, `uv run python3 tools/release.py`; under a Python module that
-  runs it, `python3 -m pdb scripts/release.py` (not a test runner or linter
-  in READ_MODULES); past an interpreter's own subcommand, `tsx watch
+  runs it, `python3 -m pdb scripts/release.py` (not a test runner, linter,
+  formatter or inspector in READ_MODULES, such as `-m pytest`, `-m
+  pre_commit` or `-m doctest`); past an interpreter's own subcommand, `tsx watch
   scripts/release.ts`, with a deno task's name read as a script's, `deno task
   deploy`; or fed to an interpreter on stdin by a redirection, a pipe or a
   process substitution, `python3 < tools/release.py`, `.
@@ -179,7 +181,7 @@ OUTWARD = [
     (re.compile(GH + r"\s+api" + SUB_END + r"(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
                 r"[^;&|\n]*\s(?:-f|-F|--field|--raw-field|--input)\b"), "a gh api write"),
 ]
-TWINE = (r"(?:" + PATH + r"python[\d.]*" + OPTS + r"\s+-m\s+twine|(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run|poetry\s+run|pdm\s+run|hatch\s+run)"
+TWINE = (r"(?:" + PATH + r"(?:python|pypy)w?[\d.]*t?w?" + OPTS + r"\s+-m\s+twine|(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run|poetry\s+run|pdm\s+run|hatch\s+run)"
          + OPTS + r"\s+twine|" + PATH + r"twine)")
 # (what it is, the regex from the tool's name to the subcommand): `call` starts at the tool, and a --dry-run anywhere in
 # the call, before or after the subcommand, makes it a dry run.
@@ -218,13 +220,16 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "source", "."}
 # A shell flag that takes the next word as its value: --rcfile and --init-file, and a short-flag cluster ending in o or O
 # (`-o`, `+o`, `-O`, `-euo`, `-eO`).
 SHELL_VALUE_FLAG = re.compile(r"--rcfile|--init-file|[-+](?!-)[A-Za-z]*[Oo]")
-PYTHON = re.compile(r"^(?:python|pypy)(?:\d+(?:\.\d+)?)?$")
+# Python by name: python, pypy and pythonw, with a version, and a free-threaded build's `t` (`python3.13t`).
+PYTHON = re.compile(r"^(?:python|pypy)w?(?:\d+(?:\.\d+)?t?)?w?$")
 # Python's short options that take a value, attached or as the next word: -c and -m end the options (code, a module).
 PYTHON_VALUE_SHORTS = "cmWX"
 # The modules Python runs with -m that read the files named after them rather than run them as a program: a test runner,
 # a linter or a byte-compiler on tests/test_release.py or scripts/release.py is not a run of a release script.
+# The merge check still reads every module's operands (`-m doctest x/merge_gate.py --merge` is denied).
 READ_MODULES = {"pytest", "py.test", "unittest", "nose2", "mypy", "pyright", "ruff", "black", "isort", "flake8", "pylint",
-                "pyflakes", "pycodestyle", "py_compile", "compileall", "tabnanny", "bandit", "vulture"}
+                "pyflakes", "pycodestyle", "py_compile", "compileall", "tabnanny", "bandit", "vulture", "pre_commit",
+                "doctest", "yapf", "autopep8", "dis", "ast", "tokenize", "pydoc", "pyclbr", "symtable"}
 OTHER_INTERPRETERS = {"node", "ruby", "perl", "deno", "bun", "tsx", "ts-node"}
 # Their options that take the next word as a value, which sit before the script. A flag whose value is optional and
 # taken only after `=` (bun's -c and --config; deno's --check, --env-file and --reload) is not here: a bare one is a
@@ -269,7 +274,8 @@ PROC_SUB = re.compile(r"[<>]\((?:[^()]|\([^()]*\))*\)")
 # A `<` redirection's target: the file a command reads on stdin (not a heredoc, a here-string or a descriptor copy).
 INPUT_REDIRECT = re.compile(r"0?<(?![<&(])\s*([^\s;&|()<>`]+)")
 INPUT_MARK = "\0"
-# Launchers that run the command after them in a project's environment: `uv run`, `pipx run`, `poetry run`, `pdm run`,
+# Launchers that run the command after them in a project's environment: `uv run`, `uv tool run` (uvx), `pipx run`,
+# `poetry run`, `pdm run`,
 # `hatch run`, `pipenv run`, `rye run`, `npm exec`, `pnpm exec|dlx`, `yarn exec|dlx`, `bun x`, `npx`, `bunx`, `pnpx` and
 # `uvx`, with their own options. The run options that take the next word as a value are named, so the command after
 # them is the right word; `-m`/`--module` (uv run's) runs a module, as `python -m` does.
@@ -290,7 +296,8 @@ LAUNCH_OPTS = (r"(?:\s+(?:" + LAUNCH_VALUE_FLAGS + r")\s+[^\s;&|]+|\s+(?P<module
                r"|\s+(?!(?:" + LAUNCH_VALUE_FLAGS + r"|-m|--module|--)(?:\s|$))-[^\s;&|]*)*")
 # A run of launchers (`uv run poetry run ...`) is one match, so one pass takes the whole run out.
 LAUNCHER = re.compile(r"(" + START + r")(?:" + PATH
-                      + r"(?:(?:uv|poetry|pdm|hatch|pipx|pipenv|rye)" + OPTS + r"\s+run|(?:pnpm|yarn)" + OPTS
+                      + r"(?:uv" + OPTS + r"(?:\s+tool" + OPTS + r")?\s+run|(?:poetry|pdm|hatch|pipx|pipenv|rye)" + OPTS
+                      + r"\s+run|(?:pnpm|yarn)" + OPTS
                       + r"\s+(?:exec|dlx)|npm" + OPTS + r"\s+(?:exec|x)|bun" + OPTS + r"\s+x|npx|bunx|pnpx|uvx)"
                       + SUB_END + LAUNCH_OPTS + r"(?:\s+--)?\s+)+(?=[^\s;&|])")
 MAKES = {"make", "gmake"}

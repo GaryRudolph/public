@@ -410,15 +410,19 @@ separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
 `-c alias.l='log --oneline'`; only an alias value that began with `!` or is a
 push is read as one. A worker's `merge_gate.py --merge` is denied by any path,
 however the word is quoted, with the interpreter named by a path
-(`/usr/bin/python3`, `.venv/bin/python`), as a module (`-m merge_gate`,
+(`/usr/bin/python3`, `.venv/bin/python`) or as a free-threaded build or
+`pythonw` (`python3.13t`), as a module (`-m merge_gate`,
 `-m scripts.merge_gate`), under a module that runs it (`-m cProfile`,
-`-m pdb`, `-m trace`, `-m runpy`, `-m coverage run`), behind a launcher
-(`uv run`, `pipx run`, `poetry run`, `pdm run`, past their value options
+`-m pdb`, `-m trace`, `-m runpy`, `-m coverage run`; the gate check reads
+every module's operands, a reader's such as `-m doctest` too), behind a launcher
+(`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run`, past their value options
 such as `--python-preference`), as a program Python reads from stdin when the
 command names the gate, and with a glob or brace expansion that can name it;
 `merge_allow.py` stays silent for every subagent. The release-script check
 reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
-tools/release.py`, `python3 -m pdb scripts/release.py`,
+tools/release.py`, `python3 -m pdb scripts/release.py`, but not a module
+that only reads the file: `-m pytest`, `-m pre_commit`, `-m doctest` and the
+others `READ_MODULES` lists,
 `python3 < tools/release.py`, `python3 <(cat scripts/release.py)`), past an
 interpreter's own subcommand (`tsx watch`, `deno run`, `deno task`, whose
 task name is read as a script's, so `deno task deploy` is denied), and a
