@@ -126,11 +126,11 @@ Starts a project on current versions, laid out to my standards.
 
 **You say:** "start a new project", "scaffold a service", "bootstrap a new repo".
 
-**You get:** a proposed stack, then every language, runtime, framework and library version looked up from its registry during the session (the agent's training data is months stale), with end-of-life dates checked. I approve the version table, and it scaffolds the layout, tests, docs, Makefile and git setup, then applies `personal-repo-baseline`. It is not for upgrading an existing repo.
+**You get:** a proposed stack, then every language, runtime, framework and library version looked up from its registry during the session (the agent's training data is months stale), with end-of-life dates checked. I approve the version table, and it scaffolds the layout, tests, docs, Makefile and git setup, then applies `personal-repo-baseline`. A product comes out as a monorepo: `services/`, `apps/` and `packages/` on the language's own workspace, an `oss/` for packages that may go public (each one must build and test alone, which `make check-oss` proves), and `runbooks/monorepo.md` for the two days that matter: when CI time hurts (affected-only CI) and when a package goes public (subtree split or Copybara). A new service of a product that already has a repo is a new unit there, not a new repo. It is not for upgrading an existing repo.
 
 **Example:** `python3 scripts/latest_versions.py eol:python pypi:fastapi pypi:pytest npm:react` prints what each registry says, with the URL it asked.
 
-**More:** [`SKILL.md`](skills/personal-new-project/SKILL.md), [`architecture.md`](skills/personal-standards/standards/architecture.md).
+**More:** [`SKILL.md`](skills/personal-new-project/SKILL.md), [`monorepo.md`](skills/personal-new-project/monorepo.md), [`architecture.md`](skills/personal-standards/standards/architecture.md), [`solo.md`](skills/personal-standards/standards/solo.md).
 
 ## personal-repo-baseline
 
