@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 07:55 UTC. PRs 4-6 building, each with an r3 fix step; PR 6 also carries the Owner's two new steps (m4.s11-s12). Next: the drivers' merge-ready reports, then the m4 check-in (C12-C16 queued). Owner: not needed.
+Status: running, 2026-12-07 08:00 UTC. PR 6 (#198) merge-ready at `[study]`, waits for the Owner (C18); PRs 4 (#199) and 5 (#200) in their draft rounds. Next: their reports, then the m4 check-in. Owner: not needed until the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$83 as of the check-in walk (root $15, m1 child $7, m2 child $54, m3 child $2, before the m3 close-out).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$110 as of 08:00 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $9; PRs 4-5 drivers not yet reported).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -402,9 +402,10 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
-| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
-| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
-| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
+| 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | draft | session_01BNKwNa2KPQQcJePiTXETFF |
+| 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | draft | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | ready, at `bcd124f`; waits for the Owner (C18) | session_01BNKwNYvDkMteqa2oLsRzrX |
+| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
 
 ## Decision log
 
@@ -497,6 +498,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D32, reversible: the r3 register lives on the run branch until the closing PR.** `specs/reviews/2026-12-07-r3-incremental-findings.md`; its log row waits for C13, which decides where r3 sits against the unreviewed range. Undo: land it in its own PR.
 - **D33, reversible (Owner, 07:50 UTC): the "handed to" line becomes a standard.** "I like that 'handed to <session link>' as a clear baton pass. Can that be made a standard?" Any session whose work continues in a session it started ends on `🏁 Done: <what> handed to <session link>; archive this session`, with a 🏁 title and a "(handed to <what>)" suffix. m4.s11, PR 6. Undo: drop the clause from core.md "Say where a session stands".
 - **D34, reversible (Owner, 07:55 UTC): the approved plan merges to `main` before its run starts (C17, option a).** The plan PR merges first, the run branch is cut fresh from `main`, and the closing PR carries only what the run changed. Replaces solo.md "Main gets the spec once". This run keeps the old flow: its spec reaches `main` in its closing PR. m4.s12, PR 6. Undo: restore the run-branch-first flow in solo.md, personal-plan and start.md.
+- **D35, reversible: PR 6's driver's ten decisions** (in #198's "Decisions to confirm", each with its undo; C19): architecture.md gets solo.md's OSS edit; the baseline dialog adds `Not now` and recommends none; new OSS uses the single-package layout and pins a git reference until a first release; the deploys audit reads AGENTS.md itself; Execute plans keep the spec on their task branch (D34 is about run branches); the planning session cuts `run/<topic>` after the spec PR merges, start.md cuts it if absent; ✅ while the spec PR waits; the runbook send falls back to capped output; r3.f20 moved to PR 4; core.md's handoff bullets keep "a run's own state lives in its milestone file". Undo: per item in #198. PR 6.
+- **D36, reversible: PR 6's prose follow-ups become m4.s13 in a later PR 7.** The merge wait missing from solo.md "Sizing the ask", "baton" left in session-handover.md, plan-execution.md and solo.md, plan-models.md's "reviews" under the Opus row, `standards/secrets/` links out of `standards/` (a sibling of r3.f12). They touch files PRs 4 and 6 hold, so PR 7 is cut after both merge; as `[skim]` prose it is the carve-out's first real test. The driver's note that the closing PR now edits `specs/` is dropped: `specs/` is off the floor. Undo: drop the step.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -607,6 +610,24 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
+
+### C18 Merge PR 6 (#198)
+Kind: merge
+Rec: (a) merge it (b) split the runbook page's contract change into its own PR first (its driver can move s10's runbook hunks out)
+Outcome: pending
+Note: `[study]`: the runbook page's send payload and the `checks`/`pastes` write rule (now owner-only). About 35 minutes to review. CI green on `bcd124f`.
+
+### C19 PR 6's decisions to confirm (D35)
+Kind: decision
+Rec: (a) confirm all ten (b) revisit some (name them)
+Outcome: pending
+Note:
+
+### C20 A shared runbook page lets viewers read the Owner's pasted output
+Kind: finding
+Rec: (a) the `pastes` read rule becomes owner-only (or admin), a step in PR 7 (b) leave it: runbook pages aren't shared today
+Outcome: pending
+Note: From PR 6's driver. #198 made writes owner-only; reads are still at view.
 
 ### C12 An Execute session: pause per step or run through (r3.f1, high)
 Kind: decision
@@ -738,20 +759,24 @@ r3.f2, f3, f6, f7, f24 (D31).
 State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:45 UTC, PR 5 (its driver).
 r3.f13, f21, f22, f23 (D31).
 
-#### s10 - [exec] r3 prose, runbook and scaffold fixes
-State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:45 UTC, PR 6 (its driver).
+#### ✅ s10 - [exec] r3 prose, runbook and scaffold fixes (done)
+State: done `67f26ca`, PR 6. r3.f4, f10-f12, f14-f19, f25; f20 moved to PR 4. Review fixes `53c6471`, `eea1cda`, `bcd124f`.
 r3.f4, f10-f12, f14-f20, f25 (D31).
 
-#### s11 - [exec] The "handed to" line as a standard
-State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:50 UTC, PR 6 (its driver).
+#### ✅ s11 - [exec] The "handed to" line as a standard (done)
+State: done `e084e5c`, PR 6. The "handed to" line in core.md and ship-pr "Status".
 core.md "Say where a session stands", ship-pr "Status", session-handover.md; personal-plan cites it (D33).
 
-#### s12 - [exec] The approved plan merges to main before its run starts (C17)
-State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:55 UTC, PR 6 (its driver).
+#### ✅ s12 - [exec] The approved plan merges to main before its run starts (C17) (done)
+State: done `f8243c9`, PR 6. The approved plan merges before its run starts: solo.md, personal-plan, start.md, prs.md.
 solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6, orchestrate start.md and prs.md, documentation.md (D34).
 
-#### s4 - [exec] OSS starts in its own repo (C5)
-State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
+#### s13 - [fast] Prose follow-ups from PR 6
+State: todo, PR 7, waits for PRs 4 and 6 to merge (D36).
+solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`.
+
+#### ✅ s4 - [exec] OSS starts in its own repo (C5) (done)
+State: done `55974f7`, PR 6. OSS in its own repo: solo.md, core.md, architecture.md, personal-new-project.
 solo.md "Repos: monorepo by default" and core.md "One repo per product":
 OSS is its own repo from day one, consumed by the commercial repo as a
 published package (the nowline pattern); drop "a package that may go
@@ -760,8 +785,8 @@ public lives in the monorepo"; a two-line note for an unplanned carve-out
 `oss/`, `check-oss`, the import-clean table and the runbook's carve-out
 half; point new OSS at its own scaffold.
 
-#### s5 - [exec] Write the `Merge deploys:` line (C9)
-State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
+#### ✅ s5 - [exec] Write the `Merge deploys:` line (C9) (done)
+State: done `532919c`, PR 6. repo-baseline and new-project ask for the `Merge deploys:` line; the runbook digest mentions gone.
 `personal-repo-baseline` and `personal-new-project` ask the Owner for the
 value per repo and write it, never guessing (this repo's own line is in
 m4.s6, D25). Fold in the cosmetic fix: #196's runbook template and
