@@ -174,7 +174,6 @@ The six "worlds" you live in are derived from your `~/Projects/` layout:
 | ---------------------------- | ----------- |
 | anywhere else                | `personal`  |
 | `~/Projects/lolay/`          | `lolay`     |
-| `~/Projects/lolay/nowline*/` | `nowline`   |
 | `~/Projects/agerpoint/`      | `agerpoint` |
 | `~/Projects/ussander/`       | `ussander`  |
 | `~/Projects/nowline/`        | `nowline`   |

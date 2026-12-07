@@ -13,12 +13,12 @@
 # (`*` crosses `/`), matching that folder and everything under it. First match
 # wins, so a narrower entry goes above the tree it carves out of; anything
 # unmatched is `personal`. Edit here to wire a new project tree.
-# Keep in step with the includeIf blocks in dotfiles/gitconfig.
+# Mirrors the includeIf blocks in dotfiles/gitconfig, except that git still
+# gives lolay/nowline* the nowline email while the shell treats it as lolay.
 set -g __context_path_map \
     "$HOME/Projects/agerpoint"           agerpoint \
     "$HOME/Projects/ussander"            ussander \
     "$HOME/Projects/nowline"             nowline \
-    "$HOME/Projects/lolay/nowline*"      nowline \
     "$HOME/Projects/deskhound"           deskhound \
     "$HOME/Projects/lolay"               lolay
 
