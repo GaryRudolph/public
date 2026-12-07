@@ -85,7 +85,10 @@ for (const name of ["wantsSave", "saveState", "tooBig", "savePaste", "saveNow", 
 var drafts = {}, saves = {}, saveTimers = {}, retryTimers = {}, notes = [], timers = [], sets = [], refuse = null;
 var setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
 var clearTimeout = (id) => { if (id) timers[id - 1] = null; };
-var showNote = (msg, kind) => notes.push(kind + (/too large/.test(msg) ? ":too-big" : ":retry"));
+// A failed save's note says when the page tries again: "shortly and on Send" after the first
+// failure (the 30 s retry is still to come), "on Send" after that.
+var showNote = (msg, kind) => notes.push(kind + (/too large/.test(msg) ? ":too-big"
+  : /tries again shortly and on Send to chat/.test(msg) ? ":retry-soon" : /tries again on Send to chat/.test(msg) ? ":retry-send" : ":other"));
 var clearNote = (kind) => notes.push("clear " + kind);
 var db = { doc: () => ({ set: (v) => { sets.push(v.output.length > 99 ? "big" : v.output); return refuse ? Promise.reject({ code: refuse, message: "refused" }) : Promise.resolve(); } }) };
 const settle = () => new Promise((r) => setImmediate(r));
@@ -123,11 +126,13 @@ const pending = () => timers.filter(Boolean).map((t) => t.ms);
     drafts.M1 = "paste " + code; refuse = code;
     resumeSave(S); await runTimers();
     for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(); }
-    expectEq(code + ": a render doesn't retry, one retry waits about 30 s", [sets.length, saves.M1.tooBig, notes, pending()], [1, false, ["save:M1:retry"], [RETRY_MS]]);
+    expectEq(code + ": a render doesn't retry, one retry waits about 30 s", [sets.length, saves.M1.tooBig, notes, pending()], [1, false, ["save:M1:retry-soon"], [RETRY_MS]]);
     await runTimers(true);
     expectEq(code + ": the 30 s retry runs once and doesn't loop", [sets.length, pending()], [2, []]);
+    expectEq(code + ": after the 30 s retry fails, the note promises only Send", notes, ["save:M1:retry-soon", "save:M1:retry-send"]);
     expectEq(code + ": Send retries it", [saveOnSend(S, drafts.M1), sets.length], ["retrying", 3]);
     await settle();
+    expectEq(code + ": a failed Send retry's note promises only Send", notes.slice(-1), ["save:M1:retry-send"]);
     refuse = null;
     expectEq(code + ": Send retries again", [saveOnSend(S, drafts.M1), sets.length], ["retrying", 4]);
     await settle();

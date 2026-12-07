@@ -399,7 +399,8 @@ function savePaste(s, text, retry) {
     .catch((e) => { rec.done = true; rec.tooBig = tooBig(e, body); return false; });
 }
 // Saves the draft now and reports the result. A failure that isn't a size refusal gets one
-// more try about 30 seconds later, after the first failure of this text only, so it never loops.
+// more try about 30 seconds later, after the first failure of this text only, so it never loops;
+// the note promises that try only then, and after it only Send's.
 const saveTimers = {}, retryTimers = {};
 const RETRY_MS = 30000;
 function saveNow(s, retry) {
@@ -409,7 +410,8 @@ function saveNow(s, retry) {
     if (ok === false && rec.tooBig) {
       showNote("The full output of " + s.id + " is too large to save to the page. Send to chat will carry only the first part; Copy for chat carries all of it.", "save:" + s.id);
     } else if (ok === false) {
-      showNote("The full output of " + s.id + " couldn't be saved to the page just now. The page tries again shortly and on Send to chat; until it lands, Send carries only the first part and Copy for chat carries all of it.", "save:" + s.id);
+      const when = rec.tries === 1 ? "tries again shortly and on Send to chat" : "tries again on Send to chat";
+      showNote("The full output of " + s.id + " couldn't be saved to the page just now. The page " + when + "; until it lands, Send carries only the first part and Copy for chat carries all of it.", "save:" + s.id);
       if (rec.tries === 1) {
         clearTimeout(retryTimers[s.id]);
         retryTimers[s.id] = setTimeout(() => { delete retryTimers[s.id]; saveNow(s, true); }, RETRY_MS);
