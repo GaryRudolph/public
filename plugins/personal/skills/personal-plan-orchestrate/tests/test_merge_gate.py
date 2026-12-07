@@ -780,6 +780,8 @@ CARVE_STAYS = {  # with the opt-in on or off, each stays on the floor
     "not_markdown": [f"{KIT}/scripts.MD", f"{STD}/standards/notes.txt", "plugins/personal/skills/x/page.html",
                      "plugins/personal/cursor/rules/notes.md", "plugins/personal/skills/x/rule.mdc"],
     "plugin_docs": ["plugins/README.md", "plugins/maintaining.md", "plugins/personal/README.md"],
+    # Markdown a script parses at run time: token_tally.py prices the check-in's budget line from it
+    "read_by_a_script": [f"{STD}/standards/plan-models.md", "docs/standards/Plan-Models.md"],
 }
 
 
@@ -861,6 +863,46 @@ def this_repos_enforcement_paths_stay_on_the_floor_with_the_opt_in_on():
         v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
         floors = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "agent-rules"]
         assert floors and floors[0]["paths"] == [path] and v["carved_out"] == [], (path, v)
+
+
+@test
+def markdown_a_script_reads_at_run_time_is_never_prose():
+    import token_tally  # scripts/ is on sys.path above
+    assert token_tally.DEFAULT_TABLE.name.lower() in mg.NEVER_PROSE_FILES, token_tally.DEFAULT_TABLE
+    assert mg.floor_table()["prose_carve_out"]["never_files"] == list(mg.NEVER_PROSE_FILES)
+    path = f"{STD}/standards/plan-models.md"
+    r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
+    assert r["floor"] == "agent-rules" and r["paths"] == [path] and "not_carved" not in r, r
+    # only the file name counts: a sibling with a longer name is prose
+    assert mg.prose_path(f"{STD}/standards/plan-models-notes.md")
+
+
+@test
+def a_name_that_cannot_be_recorded_in_a_table_cell_is_never_carved():
+    for name in ("a|b.md", "a`b.md", "a\nb.md", "café.md", "a\tb.md", "a‎b.md"):
+        path = f"{STD}/standards/{name}"
+        assert mg.prose_path(path) and "agent-rules" in mg.floor_classes(path), repr(path)
+        r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
+        assert r["paths"] == [path] and r["not_carved"] == [{"path": path, "why": mg.UNRECORDABLE}], (repr(path), r)
+    # a rename from an unrecordable name keeps the old name on the floor, the new one is lifted
+    old, new = f"{STD}/standards/x|y.md", f"{STD}/standards/xy.md"
+    v = verdict(agents=PROSE_ON, files=[changed(new, previous_filename=old, status="renamed")])[0]
+    r = only(v, "risk_floor")
+    assert r["paths"] == [old] and r["not_carved"][0]["why"] == mg.UNRECORDABLE and v["clears"] is False, v
+    # every character the set allows still clears
+    path = f"{STD}/standards/A-z_0.9 (x)+y@v~1,k=2.md"
+    v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+    assert v["clears"] is True and v["carved_out"] == [path], v
+
+
+@test
+def a_newline_in_a_path_never_escapes_the_floor():
+    # `.` without DOTALL and `$` before a newline once let these match no pattern at all
+    for path, cls in (("agents/evil\nx.sh", "agent-rules"), ("plugins/p/skills/s/a\nb.md", "agent-rules"),
+                      (".github/workflows/a\nb.yml", "ci"), ("bin/x\ny", "agent-rules"), ("db/migrations/a\nb.py", "migrations"),
+                      ("infra/a\nb.tf", "infrastructure"), ("x\ny/AGENTS.md", "agent-rules")):
+        assert cls in mg.floor_classes(path), (repr(path), mg.floor_classes(path))
+    assert "agent-rules" not in mg.floor_classes("docs/AGENTS.md\nx"), "a pattern still anchors at the end"
 
 
 @test

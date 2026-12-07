@@ -90,7 +90,9 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   prose path it kept, with why, in the `agent-rules` entry's `not_carved`.
   The root copies the `carved_out` paths into the PR's row when it merges
   (past 200 the gate lists the first 200 and adds `carved_out_total`: the
-  row then ends `and N more`),
+  row then ends `and N more`, N being `carved_out_total` minus the 200
+  listed; a path whose name can't sit safely in a table cell is never
+  carved out),
   and the check-in summary lists them under "Rule changes merged without
   you" ([`checkin.md`](checkin.md) "The summary"), so the Owner sees which
   rule changes went in without them.

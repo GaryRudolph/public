@@ -71,9 +71,10 @@ prose opt-in's value (`yes`, `no`, or null when the
 line is absent, malformed or disagrees), `carved_out` the paths it cleared,
 and an `agent-rules` entry's `not_carved` the prose paths it kept, each with
 why. No list is cut short silently: `carved_out` lists at most 200 paths and
-adds `carved_out_total` when there are more, and a `risk_floor` entry's
-`paths` and `not_carved` list at most 50 each and add `paths_total` and
-`not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
+adds `carved_out_total` when there are more (the PR's row then ends
+`and N more`, N being `carved_out_total` minus the 200 listed), and a
+`risk_floor` entry's `paths` and `not_carved` list at most 50 each and add
+`paths_total` and `not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -155,7 +156,10 @@ one sentence on GitHub, never opts in. HTML comments are not handled.
 **The risk floor.** A fixed table in the script, matched case-insensitively
 against every path the PR touches. `--floor` prints it, so the tests and
 this file read one copy. A repo can lower it in one place only, the
-prose carve-out below, and only by its own opt-in.
+prose carve-out below, and only by its own opt-in. The table is one generic
+list for every repo and each name matches at any depth, so a repo with
+application code under a folder such as `agents/`, `bin/` or `setup/` sees
+Owner refusals there. A newline in a path doesn't stop a match.
 
 | Class | Paths |
 | --- | --- |
@@ -180,6 +184,8 @@ class, and no other, from a path when all of these hold:
 | --- | --- |
 | Prose | Matches `**/skills/**/*.md`, `**/standards/*.md` or `**/standards/**/*.md` (so `core.md`), or is `plugins/*/cursor/rules/*.mdc`. The suffix is case-sensitive |
 | Never under | No folder on it is `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `adapters`, `templates`, `commands`, `workflows` or `bin`, or starts with a dot |
+| Not read by a script | Its file name, in any case, isn't `plan-models.md`: `token_tally.py` parses its "Model price table" at run time, so an edit there changes the check-in's budget line, not only what an agent reads |
+| A recordable name | Every character is an ASCII letter or digit, a space, or one of `. _ / @ + ( ) ~ , = -`, since the root copies `carved_out` into a `## PRs` table cell. A path with a pipe, a backtick, a control character or a non-ASCII letter stays, with the why "its name has characters that can't be recorded safely" |
 | Only lifted patterns | Every `agent-rules` pattern it matches is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (so `standards/review.md`), `*-plugin/**` and `allowlists/**` keep it |
 | Both names | A rename is checked by its old and its new name, each on its own: a rename out of an enforcement path keeps the old name on the floor |
 | Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone. A frontmatter opens with a run of three or more dashes at line 1 and closes at the next bare `---`, each followed by nothing but whitespace, which is any Unicode whitespace (NBSP and U+2003 too), as a loader's `\s` reads it. The patch touches it when it replaces a whole one-line file (what a symlink retarget looks like: the files API gives no mode), when the two sides' line 1 disagree on whether one opens (a line added above the opener switches it off, a line deleted above an inert `---` block switches it on), when a changed line 1 is a dash run, when either side changes a line at or above its closer or changes a `---`, or when a change it can't place (no line 1 shown and no `---` above it) has a `---` after it, in the same hunk or a later one. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`, a change the patch can't place below the frontmatter stays too, and so does a patch that shows line 1 on one side only (a whole file added or deleted) |
@@ -202,7 +208,8 @@ Tests: one per `reason`, one per tier-line form (a risk tag at each position and
 in each case, the key's case, a tier word in prose, fenced and unclosed code),
 one per floor class, one per auth stem, one per later-added floor pattern, one
 per carve-out path class
-with the opt-in on and off, the opt-in's forms, renames, frontmatter
+with the opt-in on and off, `plan-models.md`, names a table cell can't hold,
+a newline in a path, the opt-in's forms, renames, frontmatter
 patches, a seeded property test (random Markdown files and edits, long
 frontmatters among them, Unicode whitespace after the dashes, diffs at
 contexts 0 to 3: every edit that moves the real frontmatter is a touch),

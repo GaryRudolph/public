@@ -118,9 +118,10 @@ AUTH_CONTAINS = ("crypt",)
 # The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`.
 # It lifts the agent-rules class, and nothing else, from a path when all of these hold:
 #   - the path matches a PROSE pattern and its file name ends in `.md` (`.mdc` for the Cursor rule);
-#   - no directory on the path is in NEVER_PROSE or starts with a dot;
+#   - no directory on the path is in NEVER_PROSE or starts with a dot, and its file name isn't in NEVER_PROSE_FILES;
 #   - every agent-rules pattern the path matches is in LIFTED (so AGENTS.md, CLAUDE.md, `.claude/**`,
 #     `*-plugin/**` and `allowlists/**` keep it on the floor);
+#   - every character of the path is in RECORDABLE (the root copies carved_out into a table cell);
 #   - its file entry has a patch, and the patch leaves any frontmatter alone (frontmatter_touch).
 # A rename counts by both names, so a rename from an enforcement path into a prose path stays.
 PROSE_MD = ["**/skills/**/*.md", "**/standards/*.md", "**/standards/**/*.md"]  # core.md is under skills/
@@ -128,6 +129,14 @@ PROSE_MDC = ["plugins/*/cursor/rules/*.mdc"]  # the Cursor rule generated from c
 PROSE = PROSE_MD + PROSE_MDC
 NEVER_PROSE = ("scripts", "hooks", "tests", "test", "testdata", "fixtures", "allowlists", "claude-agents", "agents",
                "adapters", "templates", "commands", "workflows", "bin")
+# Markdown a script parses at run time, so an edit there changes what code computes, not only what an agent reads:
+# token_tally.py reads plan-models.md's "Model price table" for the check-in's budget line. Matched by file name,
+# without regard to case.
+NEVER_PROSE_FILES = ("plan-models.md",)
+# A carved-out path is copied into a `## PRs` table cell, which plan_state.py splits on `|`. Only these characters
+# can be recorded safely: no `|`, backtick, control character, or non-ASCII letter that could pass for another name.
+RECORDABLE = re.compile(r"[A-Za-z0-9._/ @+()~,=-]+")
+UNRECORDABLE = "its name has characters that can't be recorded safely"
 LIFTED = ("**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**")
 BOM = chr(0xFEFF)
 # Files whose frontmatter a harness reads: a SKILL.md's allowed-tools, hooks and model; a Cursor rule's
@@ -204,7 +213,9 @@ def glob_regex(pattern):
             body, i = body + "[^/]", i + 1
         else:
             body, i = body + re.escape(pattern[i]), i + 1
-    return re.compile(r"(?:^|/)" + body + r"$", re.IGNORECASE)
+    # DOTALL and \Z: git allows a newline in a file name, and `.` without DOTALL, or `$` before a newline, would let
+    # `agents/a<newline>b.sh` slip past `agents/**`.
+    return re.compile(r"(?:^|/)" + body + r"\Z", re.IGNORECASE | re.DOTALL)
 
 
 FLOOR_RES = [(name, action, [glob_regex(p) for p in patterns]) for name, action, patterns in FLOOR]
@@ -255,7 +266,8 @@ def floor_table():
             row["contains"] = list(AUTH_CONTAINS)
         rows.append(row)
     carve = {"opt_in": "Merge prose rules: yes", "lifts": "agent-rules", "lifted_patterns": list(LIFTED),
-             "prose": PROSE, "never_under": list(NEVER_PROSE) + [".*"], "strict_frontmatter": list(STRICT_FRONTMATTER)}
+             "prose": PROSE, "never_under": list(NEVER_PROSE) + [".*"], "never_files": list(NEVER_PROSE_FILES),
+             "recordable": RECORDABLE.pattern, "strict_frontmatter": list(STRICT_FRONTMATTER)}
     return {"floor": rows, "prose_carve_out": carve}
 
 
@@ -264,6 +276,8 @@ def prose_path(path):
     *dirs, name = path.split("/")
     suffix = "." + name.rsplit(".", 1)[-1] if "." in name else ""  # case-sensitive: `.MD` is not prose
     if suffix not in PROSE_RES or any(d.startswith(".") or d.lower() in NEVER_PROSE for d in dirs):
+        return False
+    if name.lower() in NEVER_PROSE_FILES:
         return False
     return any(r.search(path) for r in PROSE_RES[suffix]) and not any(r.search(path) for r in KEPT_RES)
 
@@ -404,10 +418,11 @@ def floor_refusals(files, prose=False):
         for path in names:
             for name in floor_classes(path):
                 if name == "agent-rules" and prose and prose_path(path):
-                    if why is None:
+                    keep = why if RECORDABLE.fullmatch(path) else UNRECORDABLE
+                    if keep is None:
                         carved.add(path)
                         continue
-                    kept[path] = why
+                    kept[path] = keep
                 hit.setdefault(name, set()).add(path)
     out = []
     for name, action, _ in FLOOR:
