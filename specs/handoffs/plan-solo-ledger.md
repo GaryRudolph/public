@@ -76,9 +76,7 @@ them for this.
 ### 1. The milestone file: single source of truth
 
 The spec's milestone markdown (`specs/<topic>.md`, `### m{N}` / `#### s{N}`)
-is what the Owner reviews before the run and reads during it. Only the root
-writes it, committed and pushed at every change, so it never disagrees with
-itself. Sections:
+is what the Owner reviews before the run and reads during it. Sections:
 
 - **Status line**: where the run is, what's running, what's next, whether the
   Owner is needed, and the root session's link.
@@ -91,6 +89,21 @@ itself. Sections:
   `one-way`, with how to undo a reversible one and the PR it landed in.
 - **Deviations**: where reality differed from the plan and what changed.
 - **Check-in queue**: the items for the next walk, each with a recommendation.
+
+**One writer, one branch.** The file is the hottest file in a run, so:
+
+- **Only the root writes it.** Workers and children never edit the spec; they
+  report to the root (a subagent's return, a child's message), and the root
+  applies the report. One writer means no conflicts on it, ever.
+- **It lives on the run branch.** The root keeps the live file on its own
+  branch (`run/<topic>`, or the root's assigned branch), pushed at every
+  change; the Status line and every check-in link it at a stable GitHub URL.
+  Code PRs never touch the spec, so they never conflict with it or with each
+  other over it.
+- **Main catches up at each check-in.** The root merges the run branch's spec
+  changes to the default branch as a docs-only `[skip]` PR it merges itself,
+  so main's spec matches reality at every check-in and at the end. Before
+  the run's last PR is marked done, the run branch is deleted.
 
 Invoking the orchestrator on the spec starts the run, or resumes it from this
 file in a fresh session: the file says where to start and how to keep going.
@@ -147,9 +160,21 @@ the single model its header names.
 - **Validators**: a fresh reviewer per wave, and before each check-in a fresh
   milestone review at the tier's level. This absorbs the milestone review gate:
   no separate review card.
-- **Children**: the root archives every session it created once its work is
-  in the file. No baton chains, no 📌 waiting on `recheck`, one watcher per PR,
-  no wakes on superseded or cancelled runs.
+- **Children don't start children.** Only the root starts sessions, cards or
+  scheduled tasks. A child (or worker) may fan out to subagents inside its own
+  unit, but never to another session. Anything it finds beyond its unit (a
+  follow-up, a flake fix, a split) comes back in its report as a
+  recommendation; the root decides: a new step in the file, an item for the
+  walk, or dropped with a reason. The root sees the whole graph, the budget
+  and what's touching which files; a child doesn't. This is what stops the
+  baton chains.
+- **Code conflicts between children.** The root runs in parallel only units
+  whose files don't overlap (the plan's Shape section lists them; the root
+  checks before launching). When two branches still collide, the root
+  resolves a mechanical conflict itself at restack or merge; a semantic one
+  becomes a step, never a child's call.
+- **Children end and get archived.** The root archives every session it
+  created once its work is in the file. No 📌 waiting on `recheck`.
 - **Context**: the root compacts freely; when it grows large it starts its own
   successor from the milestone file and archives itself once the successor
   confirms.
@@ -274,6 +299,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 15 | plan-tokens.md / plan-cost.md (Token log, Cost table, cost-guard stop) | A budget line per milestone, crossing it is a check-in item; trim what nobody reads |
 | 16 | git.md "Stacked PRs" condition 2 (no stacking on a `[study]` PR a person hasn't approved) and core.md "Stack dependent PRs, sparingly" | Inside a run, the root may stack on a `[study]` PR waiting for the Owner; the rework risk is the root's |
 | 17 | `personal-plan-orchestrate` parent on Sonnet high with an Opus advisor (`parent sonnet` / `parent opus`) | Root on Opus high; no advisor, no mode switch |
+| 18 | core.md / documentation.md "a step's PR marks the step done in its spec, with the PR" | Inside a run, only the root writes the spec, on the run branch; main catches up through the root's docs-only PR at each check-in |
 
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
@@ -288,7 +314,7 @@ The operating model above; core.md gets "Optimize for the Owner's time", the
 monorepo default, and the rewritten Queue sessions, approval, walk and merge
 bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-17 to the standards files
+#### s2 - [exec] Apply conflicts 1-18 to the standards files
 Link back to solo.md rather than restating it.
 
 #### s3 - [fast] Docs map and validation
