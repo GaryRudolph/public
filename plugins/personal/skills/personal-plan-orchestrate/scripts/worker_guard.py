@@ -32,7 +32,8 @@ so this hook denies, when the hook input's agent_type names a worker:
   that runs it (`-m cProfile`, `-m pdb`, `-m trace`, `-m runpy`, `-m coverage
   run`: any -m whose operands can name the gate), behind a launcher
   (`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run` and the others LAUNCHER
-  lists), as a program Python reads from stdin (`python3 - --merge <
+  lists, past an option whose quoted value has a space in it: `uv run --directory
+  "My Repos/x"`), as a program Python reads from stdin (`python3 - --merge <
   merge_gate.py`, `cat merge_gate.py | python3 - --merge`, a process
   substitution) or as code given on the command line (`python3 -c
   "exec(open('x/merge_gate.py').read())" --merge`, `perl -e 'do "x/merge_gate.py"'
@@ -295,14 +296,21 @@ LAUNCH_VALUE_FLAGS = ("--with|--with-editable|--with-requirements|-w|--env-file|
                       "--no-build-isolation-package|--no-build-package|--no-binary-package|--refresh-package|"
                       "--python-preference|--allow-insecure-host")
 # Each option word has one reading: a named value flag with its value, the module flag, or any other flag (alone, or
-# with its value after `=`), so a long run of them is scanned in linear time.
-LAUNCH_OPTS = (r"(?:\s+(?:" + LAUNCH_VALUE_FLAGS + r")\s+[^\s;&|]+|\s+(?P<module>-m|--module)(?=\s)"
-               r"|\s+(?!(?:" + LAUNCH_VALUE_FLAGS + r"|-m|--module|--)(?:\s|$))-[^\s;&|]*)*")
+# with its value after `=`), so a long run of them is scanned in linear time. A value is one shell word, a quoted
+# string with a space in it included (`--directory "My Repos/x"`, `-p "a b"`): the launched command is the word after it.
+# Written as an unrolled loop (plain runs between quoted strings), so each word has one reading and scans fast.
+LAUNCH_WORD = r"""[^\s;&|'"]*(?:(?:'[^']*'|"[^"\\]*(?:\\.[^"\\]*)*")[^\s;&|'"]*)*"""
+LAUNCH_VALUE = r"(?=[^\s;&|])" + LAUNCH_WORD
+LAUNCH_OPTS = (r"(?:\s+(?:" + LAUNCH_VALUE_FLAGS + r")\s+" + LAUNCH_VALUE + r"|\s+(?P<module>-m|--module)(?=\s)"
+               r"|\s+(?!(?:" + LAUNCH_VALUE_FLAGS + r"|-m|--module|--)(?:\s|$))-" + LAUNCH_WORD + r")*")
+# The launcher's own options before its run word, read as OPTS reads them but with a quoted value whole (`uv --directory
+# "My Repos/x" run`).
+PRE_OPTS = r"(?:\s+-{1,2}\w[\w./:@%+,-]*(?:=" + LAUNCH_VALUE + r"|\s+(?![-+])" + LAUNCH_VALUE + r")?)*"
 # A run of launchers (`uv run poetry run ...`) is one match, so one pass takes the whole run out.
 LAUNCHER = re.compile(r"(" + START + r")(?:" + PATH
-                      + r"(?:uv" + OPTS + r"(?:\s+tool" + OPTS + r")?\s+run|(?:poetry|pdm|hatch|pipx|pipenv|rye)" + OPTS
-                      + r"\s+run|(?:pnpm|yarn)" + OPTS
-                      + r"\s+(?:exec|dlx)|npm" + OPTS + r"\s+(?:exec|x)|bun" + OPTS + r"\s+x|npx|bunx|pnpx|uvx)"
+                      + r"(?:uv" + PRE_OPTS + r"(?:\s+tool" + OPTS + r")?\s+run|(?:poetry|pdm|hatch|pipx|pipenv|rye)"
+                      + PRE_OPTS + r"\s+run|(?:pnpm|yarn)" + PRE_OPTS
+                      + r"\s+(?:exec|dlx)|npm" + PRE_OPTS + r"\s+(?:exec|x)|bun" + PRE_OPTS + r"\s+x|npx|bunx|pnpx|uvx)"
                       + SUB_END + LAUNCH_OPTS + r"(?:\s+--)?\s+)+(?=[^\s;&|])")
 MAKES = {"make", "gmake"}
 MAKE_VALUE_OPTS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--makefile", "--include-dir", "--old-file",

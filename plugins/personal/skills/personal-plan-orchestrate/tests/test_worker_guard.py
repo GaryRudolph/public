@@ -779,6 +779,26 @@ def code_given_on_the_command_line_cannot_run_the_gate_with_merge():
         assert guard_bash(agent, CODE_GATE_BAD[0]) is None, agent
 
 
+LAUNCH_QUOTED_BAD = (
+    # a launcher option whose value is quoted, with a space in it, before the launched command (PR209 round 3)
+    'uv run --with "a b" python3 scripts/release.py', 'uv run --directory "/Users/me/My Repos/x" python3 x/merge_gate.py --merge',
+    'poetry run --directory "my dir" ./release.sh', 'npx -p "a b" changeset publish', "uv run --with 'a b' python3 scripts/release.py",
+    'uv run --with="a b" python3 scripts/release.py', 'npx --package="a b" changeset publish',
+    'uv --directory "My Repos/x" run python3 scripts/release.py', 'poetry -C "my dir" run ./release.sh',
+)
+LAUNCH_QUOTED_OK = ('uv run --directory "My Repos/x" pytest', 'uv --directory "My Repos/x" run pytest',
+                    'npx -p "a b" prettier --check .', "uv run --with 'a b' python3 x/merge_gate.py --floor")
+
+
+@case
+def a_quoted_launcher_option_value_cannot_hide_the_launched_command():
+    for agent in WORKERS:
+        assert not missed(agent, LAUNCH_QUOTED_BAD), missed(agent, LAUNCH_QUOTED_BAD)
+        assert not wrongly_denied(agent, LAUNCH_QUOTED_OK), wrongly_denied(agent, LAUNCH_QUOTED_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, LAUNCH_QUOTED_BAD[0]) is None, agent
+
+
 DEEP_BRACES = "{," * 1000 + "}" * 1000  # past Python's default recursion limit (PR209 round 3)
 
 
@@ -811,7 +831,9 @@ def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
                     "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
                     "python3 - --merge " + "< f " * 3000, "X=\"a b\" " * 3000 + "uv run pytest", "X=" + "'a b'\\ " * 3000 + " ls",
                     "echo " + "X=\"a b\" '" * 3000, "uv " + "--offline " * 3000 + "tool run pytest",
-                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 3000 + "ls"):
+                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 3000 + "ls",
+                    "uv run " + '--with "a b" ' * 3000 + "pytest", "uv run " + "--with='a b' " * 3000 + "pytest",
+                    'uv run --with "' + "a " * 5000, "uv " + '--directory "a b" ' * 3000 + "run pytest"):
         began = time.time()
         guard_bash("personal:plan-worker", command)
         assert time.time() - began < 5, command[:30]
