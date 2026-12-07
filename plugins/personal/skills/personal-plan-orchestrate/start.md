@@ -1,0 +1,96 @@
+# Start and resume
+
+One procedure for a new run, a resumed run and a takeover: the file says
+which it is. It asks the Owner nothing, since approving the plan approved
+the run
+([solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner)).
+The root runs it in its session's first turn, then goes on at `SKILL.md`
+"Every wake" step 4.
+
+1. **Preflight.** The header's repo and model, as any handed-over session
+   checks them
+   ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)),
+   and the git email (core.md "Verify git email").
+2. **Find the run branch and the live file.** `git fetch origin` first.
+   - The prompt names a branch (`On branch run/<topic>`), or
+     `origin/run/<topic>` exists: that branch holds the live file.
+   - Otherwise the branch this session started on holds the approved spec,
+     and it is the run branch.
+   - On a runner the root works on its assigned branch. When the live file
+     is on another branch, fast-forward the assigned branch to it
+     ([git.md](../personal-standards/standards/git.md#task-branches-and-shared-branches),
+     `On branch X`). The assigned branch is the run branch from here, and
+     step 4 rewrites the `Run branch:` line.
+   - On a workstation with a shared branch checked out and no run branch
+     yet, propose `run/<topic>` and wait for the yes (core.md "Cut a task
+     branch off a shared branch"). A start asks nothing else.
+
+   Never read the spec from the default branch: until the closing PR it is
+   absent there, or stale.
+3. **Read the file**: `python3 -I $K/plan_state.py specs/<topic>.md`, then
+   the file itself. Fix its `problems` first, since the root is its writer
+   ([`file.md`](file.md) "Shape"). A plan that lacks what a run needs gets
+   it now, each addition logged as a decision:
+   - no tier tags or `## Shape` section: run
+     [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md);
+   - no `## PRs` table: group the steps into PRs by risk
+     ([solo.md](../personal-standards/standards/solo.md#prs-and-merges));
+   - no run sections: add them empty;
+   - no budget: write `Budget: none set.` and queue a `decision` item.
+4. **Settle who the root is**, from the `Root:` line.
+
+   | The line names | Do |
+   | --- | --- |
+   | Nobody | A new run. Write this session's id and link, and the run branch |
+   | This session | A wake after a compaction or a restart. Go on |
+   | Another session that the harness shows failed, disconnected, archived or gone, or any other session when the Owner's prompt says to take over | Take the run over (below) |
+   | Another session that looks healthy, with no such words | Do nothing. Say `Run <topic> has a live root, <id>. Say "take over" to move it here.` and end |
+
+   A healthy root is idle at every wait, so an idle root alone is no crash.
+
+   **Taking over.** Write this session on the `Root:` line (and the `Run
+   branch:` line when step 2 moved it), log a Deviation naming the old root
+   and why, commit and push. Then tell every live child
+   the file names the new id and the run branch ([`briefs.md`](briefs.md)
+   "Messages to a child"): children report to the root's id, and this is the
+   one place it changes. Delete the old root's pending wake where the
+   harness lists it. If the old root wakes anyway, it finds the lock moved
+   and ends.
+5. **Reconcile.** Facts beat the file. For each difference correct the
+   file, and log a Deviation only where it changes what happens next.
+   - **Steps marked `running`.** A subagent unit dies with its root's
+     container, so its step is `todo` again; commits already pushed to its
+     PR's branch still count. A child session keeps running without a root:
+     ask the harness how it is.
+   - **Children.** Every session the file names, plus every child the
+     harness lists for this session. One the file lacks is recorded, or
+     archived if it holds no unit. One that ended without reporting: read
+     its last message and apply it as its report
+     ([`waiting.md`](waiting.md) "Checking a child").
+   - **Branches.** `git ls-remote origin <branch>` for each PR row, against
+     the commits the file records.
+   - **PRs.** Each row's state on GitHub, found by the row's branch while it
+     has no number: opened, marked ready, merged by the Owner, closed. A
+     merge the root didn't make is `merged`; restack what sat on it
+     ([`prs.md`](prs.md) "Stacks").
+   - **The fallback wake.** One while a child runs, none otherwise.
+6. **On a first start only**, read the repo's `AGENTS.md` and rulesets on
+   the default branch for what an agent may do there: merges reserved, PR
+   bases restricted, pushes limited to one branch. A forbidden action is
+   never taken. One the plan assumed is a Deviation, and one the repo gates
+   is a check-in item. Record whatever the prompt said beyond its one line
+   (`SKILL.md` "Which role you are").
+7. **Write the file**, commit and push. On a first start, tell the Owner in
+   one short message: the file's URL on the run branch, the budget, the
+   first wave, and that nothing is needed until the first check-in.
+
+## Resuming by hand
+
+A run whose root died resumes from the file. The Owner starts one session in
+the repo on the root's model, with the header and:
+
+    On branch <run branch>. Orchestrate specs/<topic>.md
+
+Nothing else is needed: steps 2 to 5 above find the rest. A root never hands
+itself to a successor to shed context; it compacts
+([solo.md](../personal-standards/standards/solo.md#sessions-and-worktrees)).

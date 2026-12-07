@@ -98,15 +98,15 @@ Runs a tagged plan with a stop at every model change, so I swap the model by han
 
 ## personal-plan-orchestrate
 
-Runs a tagged plan automatically: a Sonnet parent sends each wave to subagents on the tier's model, and hands gate calls and re-plans to an Opus subagent. Say `parent opus` for an Opus parent.
+Runs an approved plan from its milestone file, for hours, without me.
 
-**You say:** "orchestrate this plan", "run the plan unattended", "delegate exec groups".
+**You say:** "Orchestrate specs/<topic>.md" (the planning session usually starts it for me), "run the plan", "resume the run".
 
-**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Grok Build Desktop it dispatches subagents.
+**You get:** one root session on Opus high that works `specs/<topic>.md` on its own `run/<topic>` branch. It builds each wave itself, in subagents on each step's model, or in child sessions, each in its own worktree. Every PR gets one Sonnet driver that opens it, runs code review and CI fixes, and reports back only when it is merge-ready, blocked or merged. The root merges only what the merge-gate script clears, stacks on a PR that waits for me instead of stopping, and logs every call the plan didn't make with how to undo it. I'm needed at a check-in: one summary, then a walk of the queue, one item per turn. If the root dies, a fresh session resumes from the file. `Execute specs/<topic>.md` runs a plan small enough for one session, with none of that.
 
-**Example:** the plan and handoff land at `specs/handoffs/plan-{topic}-{word}.md` and `specs/handoffs/handoff-{topic}-{word}.md`, so a new session resumes from the plan's Kickoff prompt. A parent past about 150k tokens of context prints that prompt beside every question it stops on, so you can answer hours later in a fresh session instead of paying to rebuild the old one; at the end it opens the draft PR and hands the PR to a Sonnet session to see through review.
+**Example:** the file opens with `Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.`, and its `## PRs` table lists every PR in merge order with its tier and its state (`draft`, `ready`, `merged by root`, `merged`).
 
-**More:** [`SKILL.md`](skills/personal-plan-orchestrate/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
+**More:** [`SKILL.md`](skills/personal-plan-orchestrate/SKILL.md), [`solo.md`](skills/personal-standards/standards/solo.md).
 
 ## personal-handoff
 

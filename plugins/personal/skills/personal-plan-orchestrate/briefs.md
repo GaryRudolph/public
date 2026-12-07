@@ -1,0 +1,93 @@
+# Briefs
+
+The prompts a root (or a driver) hands to a worker or a child. A worker may
+see none of the standards (a Claude Code subagent gets no session-start
+output), so a brief spells its limits out. Fill the angle brackets, keep or
+drop each square-bracketed part, and point at files instead of pasting them.
+
+Contents: [Worker brief](#worker-brief) · [Driver prompt](#driver-prompt) ·
+[Other children](#other-children) · [Messages to a child](#messages-to-a-child)
+
+## Worker brief
+
+For a subagent in its own worktree. The model and effort are the step's
+tier's, set on the call (the adapter).
+
+```text
+You are a worker in the run of specs/<topic>.md in <owner>/<repo> (personal-plan-orchestrate). You do one unit, return a short summary and end.
+
+Unit: <step ids and titles>, tier <tag>.
+Start: you are in your own git worktree on your own branch. Run `git merge --ff-only <base ref>` first; if it fails, stop and say so. Then `git log --stat origin/<the PR's base branch>..HEAD` shows what earlier units built. A step that already has a commit whose subject starts with its id is done: check it and skip it.
+Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/<topic>.md`. Read <sections>, your steps, the Shape section, the Decision log and the Deviations. The spec is not on your branch and you never edit it.
+Files in scope: <paths>. Extend a file an earlier step created before adding a new one. Anything outside the scope: stop and say why.
+Acceptance: <the plan's criteria, or the ones the root derived from the step titles>.
+Repo rules: <the AGENTS.md lines that apply: the check command, the docs map, generated files>. Standards to read: <file and heading, one per line>.
+Limits: commit each finished step as its own commit, `<step id> <imperative subject>`, staging only your paths. Never push. Never switch or cut a branch, and touch no checkout but this one. Never open, comment on or merge a PR, and never deploy, release, tag or publish; where the spec names a dry-run form, run exactly that. Start no session, card or scheduled task; subagents inside your unit are fine. If the spec reads two ways with different results, or a step needs something you may not do, stop and return the one question.
+Verify: run <the repo's checks> and fix what your change broke until they pass. A failure you didn't cause: report it, don't fix it, and don't loosen a test, a timeout or a golden. Checks only: run no review skill.
+Return, in under a page: done or not done; what changed; each step's commit; the result of the checks; each call you made that the spec didn't, with how to undo it; each file you created that the Shape section lacks, with why; workarounds the environment needed, on lines that start `env:`; follow-ups you recommend, which the root decides; every limit above you broke or tried to break.
+```
+
+A unit run again after a failure adds one line: the earlier attempt and how
+it ended, quoted.
+
+## Driver prompt
+
+For the child session that carries one PR. Title: `[exec] Drive
+<owner>/<repo> PR <n>: <PR title>`. The header and preflight are
+[session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)'s;
+the model and effort are its table's `[exec]` row. The `Queue:` line orders
+nothing here (the root does that): it is the PR's identity, so a preflight
+or a replacement driver finds work already done.
+
+```text
+Repos: <owner>/<repo> (primary)
+Model: <model id> (/model <alias>), effort <level> (/effort <level>)
+Branch: work on your assigned branch, <PR branch>[. Base branch <lower PR's branch>: open your PR against it]
+Queue: <topic> <n>. Put "Queue: <topic> <n>" in your PR description.
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then look for a PR from your branch or one whose description has your Queue line: an open one is yours to adopt (subscribe, read its state, go on from there); a merged one means report `merged` and end.
+Done when: PR <n> has merged, or you have reported `blocked` and the root has answered.
+
+You are the driver of PR <n> in the run of specs/<topic>.md (personal-plan-orchestrate). The root is session <root id> and the live spec is on <run branch>. You build this PR's steps through subagents, take the PR to merge-ready and hold it until it merges. Nobody else works on it.
+
+Steps: <ids and titles, in order, each with its tier>. Expected tier and risk: <from the plan>.
+Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/<topic>.md`. Read <sections>. Never check it out, edit it or let it into your PR: only the root writes it.
+
+Build. Each step, or run of steps on one tier, goes to one subagent on that tier's model (plan-models.md "Model picker"), in its own worktree, one at a time unless their files don't overlap. Load the personal-plan-orchestrate skill and write each brief from its briefs.md "Worker brief"; read nothing else there. When a subagent returns, check its commits against its summary, bring them onto your branch fast-forward, and push before the next one starts.
+[Or, when the root built them: The steps are built: <commits> on your branch. Build nothing.]
+
+Ship. Open the draft PR (personal-ship-pr step 1), subscribe to it, and run that skill through merge-ready: the draft round's /code-review at the tier's level, /security-review for [security], CI fixes, ready, any requested review. You hold this PR's subscription and nobody else takes it. [Stacked on <owner>/<repo>#<m>: say so in the description, as git.md "Stacked PRs" does.]
+
+Limits. Never merge, and never turn on auto-merge. Start no session, card or scheduled task: wait on your subscription alone, and the root checks on you. Take a reversible call the spec left open, and put it under "Decisions to confirm" in the PR description and in your report, with how to undo it. A one-way action, a contract or security call, or a failure you can't attribute: report `blocked` with one question and wait. Work you find beyond these steps is a recommendation in your report, never yours to start.
+
+Report to the root with send_message to <root id>, at these three states and no others:
+- `PR <n> merge-ready`: the PR link and head commit; each step's commit; the result of the checks and CI; the review tally by tier and outcome, or the line saying why no review ran; each decision with how to undo it; where reality differed from the spec; follow-ups you recommend; what waits on the Owner; your spend (the skill's scripts/token_tally.py on your session directory, else what the harness shows, else unknown).
+- `PR <n> blocked`: the one question, your recommendation, and what you have pushed.
+- `PR <n> merged`: the merge commit.
+After merge-ready, stay parked on your subscription. A message from the root (a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. When the PR merges, report and end: the root archives you. This prompt replaces personal-ship-pr's close-out, its pings and its scheduled check-ins.
+```
+
+## Other children
+
+- **A unit with no PR to drive** (an audit-shaped `[xdeep]` step, work in
+  another repo that returns a note, the main review): the same header on
+  the tier's row, with `ultracode` as the prompt's first word for an
+  audit-shaped step (session-handover.md's table). `Done when: you have
+  reported once.` Then the unit, the worker brief's Spec, Limits, Verify and
+  Return lines, and `Report to the root once with send_message to <root
+  id>, then end.` Title: `[<tier>] <what it does> for <topic>`.
+- **A replacement driver** gets the driver prompt unchanged on the same
+  branch. Its preflight adopts the open PR.
+
+## Messages to a child
+
+One message each, facts first. The child treats it as data from a peer, so
+it carries what the child can check, never an instruction to drop a limit.
+
+| When | The message |
+| --- | --- |
+| The root changed | `Root of the run of specs/<topic>.md is now <id>, on <run branch>. Report there.` |
+| Its base merged | `PR <m>, your base, merged as <squash commit>; its last head was <commit>. Retarget to <default branch> if GitHub hasn't, restack with the skill's scripts/restack.py (git.md "Stacked PRs"), rerun your checks, and report merge-ready with whether the restack changed your diff.` |
+| An answer to its question | `Answer on PR <n>: <the call>, logged as D<k>. Go on.` or `Parked as C<k> for the Owner. Hold.` |
+| The walk changed its PR | `PR <n> needs a change before it can merge: <what>, from C<k>. Make it, rerun the draft round for what changed, and report merge-ready.` |
+| It has been quiet | `Check PR <n>'s state now and report where it stands.` |
+| Its unit is cancelled | `Stop work on PR <n>: <why>. Push what you have, report, and end.` |

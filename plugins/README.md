@@ -74,7 +74,7 @@ from what you say; you rarely name one.
 | [personal-plan](personal/README.md#personal-plan) | Write the plan for big work, take my review, and start its run in a fresh session |
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
 | [personal-plan-model-tiers](personal/README.md#personal-plan-model-tiers) | Run a plan with a stop at each model change |
-| [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run a plan by sending each wave to subagents on the right model |
+| [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run an approved plan from its milestone file: one root, a driver per PR, merges through a gate, check-ins with a walk |
 | [personal-handoff](personal/README.md#personal-handoff) | Write a handoff or plan file the next session can pick up |
 
 **Reviewing**

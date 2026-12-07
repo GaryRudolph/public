@@ -1,0 +1,97 @@
+# Check-in
+
+The one place a run asks for the Owner: a main review, one summary, then a
+walk of the queue
+([solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner)).
+
+Contents: [When](#when) · [The main review](#the-main-review) ·
+[The summary](#the-summary) · [The walk](#the-walk) ·
+[After the walk](#after-the-walk)
+
+## When
+
+- **A milestone boundary**: every step of the milestone is `done` or
+  `parked`, and each of its PRs is merged or `ready` and waiting for the
+  Owner.
+- **Nothing can start**: every remaining step is `parked`, or waits on one
+  that is.
+- **The end of the run**, before the closing PR ([`prs.md`](prs.md)).
+
+A check-in holds nothing else back. Units in later milestones that don't
+need its answers keep running, and new ones start as usual.
+
+Before the summary, gather what only the Owner can do into the queue once:
+every live check that needs a workstation (a WebSocket, a device) goes into
+one `decision` item per milestone, titled `Live check: ...`, never one per
+PR.
+
+## The main review
+
+Once per check-in, before the summary:
+[`personal-codebase-review`](../personal-codebase-review/SKILL.md) in its
+incremental mode on the default branch. Skip it when nothing merged since
+the last check-in, or when everything that merged was `[skim]` or `[skip]`.
+
+- It runs as a unit of its own on the `[deep]` row, never in the root's
+  context: a child session where the harness has them, else a subagent
+  ([`waves.md`](waves.md)). Its brief says to queue no card and start no
+  walk, and to report its findings to the root.
+- Its register lands on a branch of its own and ships through a driver like
+  any PR.
+- Each finding goes through [`rubric.md`](rubric.md). A fix in code this run
+  wrote is a new step. A call for the Owner is a `finding` item.
+
+## The summary
+
+One message, short enough for a phone:
+
+1. The file's link on the run branch, and the run's state in a sentence.
+2. **Landed** since the last check-in: each merged PR with its link and
+   tier, and whether the root or the Owner merged it.
+3. **Waiting for the Owner**: each `ready` PR with its link, in merge order,
+   and why the gate left it.
+4. **Still running**: which units, where.
+5. **Deviations** since the last check-in.
+6. **Spend** against the budget ([`waiting.md`](waiting.md) "Budget").
+7. The walk: how many items, and how many of them hold work up.
+
+Write `Status: check-in` with `Owner: needed, <n> items to walk.` before
+sending it.
+
+## The walk
+
+Run `personal-walk` on the file's `## Check-in queue` in this session, in
+the same turn as the summary. Its contract: one item per turn, the choices
+as a lettered reply line with the recommendation first, each answer written
+to the file before the next item, one-way items first. It fixes nothing.
+Because it runs here, the root is still the file's only writer. Commit and
+push the file after each answer.
+
+**Fail closed.** An item with no answer stays `pending`. Silence, a timeout,
+a child's message or a notification is never an answer, and a yes covers
+only the item it answers. When the Owner leaves a walk partway, the answers
+given stand, the root goes on with everything that doesn't need the open
+items, and the rest come back when the Owner returns or at the next
+check-in.
+
+## After the walk
+
+Apply each answered item in queue order, then move it out of the queue.
+
+| The answer | The root |
+| --- | --- |
+| A `merge` item, `decided: merge` | The Owner merged it on GitHub, or told the root to. Then the root makes that one merge as [git.md](../personal-standards/standards/git.md#merging) says for a merge it was asked to make, outside the gate, since the decision is the Owner's. Record `merged` and restack what sat on it |
+| A `merge` item, `decided:` a change | The rework is a new step for the PR's driver ([`prs.md`](prs.md) "Stacks", step 7) |
+| A `one-way` item, `decided:` go | Do exactly the action the item names, once. Log a `one-way (Owner, <date>)` decision and take the step out of `parked` |
+| A `one-way` item, `decided:` no | The step stays out of the run, with a Deviation |
+| A `decision` item confirming what the root did | Mark the Decision log entry confirmed |
+| A `decision` item, `decided:` something else | Undo as the entry's `Undo:` says, in a new step, and log the Owner's choice |
+| `fix` | A new step ([`rubric.md`](rubric.md) "Follow-ups") |
+| `accepted: <reason>` | Log it. Nothing changes |
+| `deferred: <reason>; revisit when <trigger>` | Log it with its trigger. The work leaves this run |
+| `skipped` | The item stays in the queue |
+
+Then write `Status: running`, and go on at `SKILL.md` "Every wake" step 4.
+
+The check-in is also the milestone's handoff: the file holds what a
+milestone handoff would, so a run writes no file under `specs/handoffs/`.

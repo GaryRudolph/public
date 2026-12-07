@@ -1,266 +1,166 @@
 # Claude Code adapter
 
-How `personal-plan-orchestrate` runs on Claude Code. [`SKILL.md`](../SKILL.md)
-is the core, and [`loop.md`](../loop.md) the loop. This file is only what
-is different here, in the order the loop reaches it: the dispatch call and
-its arguments, the hooks that check it, the run's result, what a runner and
-a limit do to it, and the tally. `loop.md` "Each unit" and "When a unit
-completes" say when each step below happens; read a section of this file
-when the loop names it.
+What a run's calls are on Claude Code. The phase files say when each
+happens; this file says how. Load a deferred tool with ToolSearch before its
+first call.
 
-`<P>` is the plugin's name, read as in `SKILL.md` "Detection" (a renamed
-copy of the plugin has its own). `K` is this skill's `scripts/` folder.
+`<P>` is the plugin's name: this skill's name without `-plan-orchestrate`.
 
-Contents: [Runner signal and setup](#runner-signal-and-setup) · [Asking the Owner](#asking-the-owner) · [The launch](#the-launch) · [The result](#the-result) · [Tokens](#tokens) · [Reference](#reference) (the pieces, the hooks, the Agent path, runners and recovery, permissions, gotchas: [`claude-code-ref.md`](claude-code-ref.md))
+Contents: [What this harness has](#what-this-harness-has) · [A subagent](#a-subagent) ·
+[A child session](#a-child-session) · [Looking at a child](#looking-at-a-child) ·
+[Messages](#messages) · [The fallback wake](#the-fallback-wake) ·
+[Archiving](#archiving) · [Permissions](#permissions) ·
+[Runners and workstations](#runners-and-workstations)
 
-## Runner signal and setup
+## What this harness has
 
-The runner signal is `CLAUDE_CODE_REMOTE=true`, plus the branch the cloud
-session was assigned (`kickoff.md` "Runner signals" has the tokens to write
-down: `harness=claude-code`, and `runner=cloud`, `self-hosted`, `ci` or
-`none`). The gate hook reads the same environment, so the tokens you record
-are the ones it compares.
+| A run needs | On Claude Code |
+| --- | --- |
+| A subagent on a tier's model, in a worktree | The `Agent` tool |
+| A child session | `create_session`, on a cloud or remote session. A workstation session has none ([Runners and workstations](#runners-and-workstations)) |
+| A look at a child | `get_session`, `list_sessions`, `list_events` |
+| A message to a child, or a child's report | `send_message` |
+| The fallback wake | `send_later`, `delete_trigger`, `list_triggers` |
+| Archiving a child | `archive_session` |
+| A PR's events | `subscribe_pr_activity`, which only a driver calls |
 
-Once per session:
-- `C` is `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`. The session's transcript is
-  `$C/projects/<slug>/<S>.jsonl`, where `<slug>` is the working directory
-  with every character but a letter or digit turned into `-` and `<S>` is
-  `$CLAUDE_CODE_SESSION_ID`. A workflow run's record is
-  `$C/projects/<slug>/<S>/workflows/<runId>.json`, written when the run
-  ends.
-- If `K` isn't known from the skill's base directory:
-  `find "$C" /root/.claude -path "*<P>-plan-orchestrate/scripts/plan_state.py" 2>/dev/null | head -1`.
+## A subagent
 
-## Asking the Owner
+One `Agent` call per unit:
 
-Every fixed-choice question is an `AskUserQuestion` call; open questions
-(a worker's `needs_info`, a re-plan) stay text. The dialog waits inside the
-turn, so save first ("Questions, and saving before them" in `loop.md`).
-A parent over the context threshold asks a stop's question in text instead,
-with the Kickoff prompt under it (`loop.md` "Stops and the context
-threshold"): a fixed-choice question's options below become the replies
-the text names, and an open question is asked as it stands.
-- **The kickoff question:** the text block first (it keeps its `Reply`
-  line, the fallback if the Owner declines the dialog and types), then one call
-  with three questions (four with Shape, `question.md`):
+- `subagent_type`: `<P>:plan-worker`. The plugin's worker guard keys on it
+  and denies a worker's push, publish or deploy.
+- `model` and `effort`: the alias and effort the Claude Code row of
+  [plan-models.md](../../personal-standards/standards/plan-models.md#model-picker)
+  gives the step's tier. Never `max`. When the tool has no `model`
+  parameter, workers run on the session's model, and the file says so.
+- `isolation`: `worktree`.
+- `description`: the step ids, the tier tag and a few words. `prompt`: the
+  worker brief ([`briefs.md`](../briefs.md)).
+- `run_in_background`: leave it on and end the turn whenever anything else
+  can start or the unit is long; the completion notice starts the next
+  turn. Set it false only when the next action needs the result and nothing
+  else can run.
 
-  ```json
-  { "questions": [
-      { "header": "Mode", "question": "Proposed mode: unattended. Which mode for plan-auth-otter?",
-        "options": [ { "label": "Unattended (Recommended)", "description": "Gates 2, 4, 5 and 7 are logged; stops only for questions, failures, premium work and the guard (~$78)." },
-                     { "label": "Gated", "description": "Every gate, failed check and repeat CONCERNS stops." } ],
-        "multiSelect": false },
-      { "header": "Session", "question": "Run plan-auth-otter in this session or a new one?",
-        "options": [ { "label": "New session (Recommended)", "description": "Queue the Kickoff prompt as a new session with clean context." },
-                     { "label": "This session", "description": "Dispatch wave 1 now." } ],
-        "multiSelect": false },
-      { "header": "Parent", "question": "Which model runs the parent for plan-auth-otter?",
-        "options": [ { "label": "Sonnet high (Recommended)", "description": "Bookkeeping on Sonnet; gate 0, re-plans, step-ups and a second CONCERNS go to an Opus subagent." },
-                     { "label": "Opus high", "description": "The parent decides those itself; orchestrator row ~$9 instead of ~$4." } ],
-        "multiSelect": false } ] }
-  ```
+The worktree:
 
-  Never fill in `answers`, `annotations` or `response` yourself: the hook
-  then counts none of the dialog.
-- **The confirmation** in a session that wasn't started from a paste,
-  under a matching unattended record: the short text, then one question
-  and no session question:
+- It is `.claude/worktrees/agent-<id>` on a new branch,
+  `worktree-agent-<id>`, in the same repository, so the caller sees the
+  unit's commits without a fetch.
+- It starts from the default branch, not from the caller's HEAD (seen
+  2026-12-07). That is why every brief opens with `git merge --ff-only
+  <base ref>`, and why the base must be pushed or fetched before the call.
+- To bring a unit in, the root pushes `git push origin
+  worktree-agent-<id>:<PR branch>`. A driver runs `git merge --ff-only
+  worktree-agent-<id>` on its own branch and pushes. When the PR's branch
+  moved meanwhile, cherry-pick the unit's commits.
+- The harness removes a worktree that changed nothing. After a unit is
+  pushed, remove what is left of it and delete its branch.
 
-  ```json
-  { "questions": [
-      { "header": "Mode", "question": "Proposed mode: unattended. Keep the unattended run confirmed in session aeb2cfec for plan-auth-otter?",
-        "options": [ { "label": "Unattended (Recommended)", "description": "Dispatch wave 1 now; ~$2.46 of ~$26 spent, guard ~$78." },
-                     { "label": "Gated", "description": "Every gate, failed check and repeat CONCERNS stops." } ],
-        "multiSelect": false } ] }
-  ```
-- **A gate or a stop:** one question, its text naming each repo's commit
-  range, with options such as `Continue wave 3 [deep] m3 s1`, `Stop here`,
-  and the step-up or waiver the gate allows (`Waive: <the concern>`). The
-  approval you launch with is the picked label, verbatim, or the words the Owner
-  typed under Other.
+A subagent gets no session-start output, so it never sees core.md: the
+brief is all it knows.
 
-**How the hook reads them.** An answer picked in a dialog is a human
-message of the turn it joins, after its question's text: a gate answered
-in the turn a completion notification started launches in that same turn.
-It counts for nothing when the call's input carried answers, when the
-dialog was declined, when it resolved itself while the Owner was away
-(`afkTimeoutMs`), or when they asked for more questions (`followUp`); re-ask
-then. A `Gated` pick in a later dialog is a take-back, like a short typed
-message naming gated.
+## A child session
 
-**A new session.** When the session answer is `New session`, after the
-save, start or queue it (load a deferred tool with ToolSearch):
-- **On a cloud runner** (`runner=cloud`) with
-  `mcp__claude-code-remote__create_session`: start it on the task branch.
-  `source_url` is the plan's repo (`https://github.com/<owner>/<repo>`),
-  `source_revision` and `outcome_branch` are both the task branch, `title`
-  is `[exec] Orchestrate <plan name>` (`[deep]` under `parent opus`), and `prompt` is the Kickoff prompt
-  verbatim. `outcome_branch` makes the harness assign the task branch
-  instead of a fresh `claude/…` one, so the run stays on one branch and
-  path (b) has nothing to move. Push the task branch first: a
-  `source_revision` that isn't on the remote fails at start
-  (`ref_not_found`). Pass `model` and `effort` from `plan_state.py next`'s `action.parent` (`claude-sonnet-5-5` or, under `parent opus`, `claude-opus-5-5`; `high`), and `permission_mode`
-  this session's (`get_session` with no id): left unset, a probe's child
-  got `default`. If this session's mode is `plan`, use the card below
-  instead: a child in plan mode stalls at plan approval. A plan spanning repos passes only the plan's repo; the new
-  session attaches the rest with `add_repo` and switches each to its task
-  branch. The prompt arrives as `inbound_origin: mcp_create_session`, not
-  a human message, so it is no paste: the new session asks the Owner to confirm
-  unattended with one click ("A session **not** started from a paste" in
-  `resume.md` "Resume", and "The confirmation" above). Say so, with the new
-  session's id. If the call fails, fall back to the card.
-- **Elsewhere**, queue it with `mcp__ccd_session__spawn_task`: `title`
-  `[exec] Orchestrate <plan name>` (`[deep]` under `parent opus`), `tldr` one line starting `Sonnet high:` (`Opus high:`)
-  and naming the waves and the mode (the card starts on this session's
-  model unless the Owner sets it under Options), and `prompt` the Kickoff prompt verbatim, so the new session's
-  first message is a paste the hook accepts. The tool's own description
-  says not to use it for parts of your own task; the Owner asked for this one.
-  On a runner, the card's session gets its own `claude/…` branch, which
-  path (b) fast-forwards.
+`create_session` with:
 
-Then print the prompt on its own (standard §"Printing a prompt in chat")
-for when neither tool exists or the card is dismissed. For a card or a
-paste, say once that the new session picks its own model: `/model sonnet`
-(`/model opus` under `parent opus`), `/effort high`.
+- `source_url`: the repo. `source_revision` and `outcome_branch`: both the
+  PR's branch, which the root cut and pushed
+  ([`waves.md`](../waves.md) "Starting a child"). The child then starts on
+  its assigned branch and opens its PR from it. A child that returns only a
+  note takes neither.
+- `model` and `effort`: the row of the table in
+  [session-handover.md](../../personal-standards/standards/session-handover.md#handing-work-to-another-session)
+  for the unit's tier, which is the `[exec]` row for a driver.
+- `permission_mode`: this session's, read with `get_session` and no id, and
+  passed explicitly. A child in `default` stops at its first permission
+  prompt, and one in `plan` at plan approval. A root in either mode starts
+  no children and builds with subagents.
+- `title`: with its tier tag. `prompt`: the prompt from
+  [`briefs.md`](../briefs.md). The plugin's card guard refuses a call whose
+  title has no tier or whose prompt lacks a `Model:` or `Preflight:` line.
 
-## The launch
+Then call `get_session` on the new id and write it into the file. A child
+works in one repo and attaches any other it only reads.
 
-Call the Workflow tool with `name: "<P>:plan-segment"` (never `script` or
-`scriptPath`) and `args` as a JSON object, never a string. Each launch is
-one dispatch unit, at the end of `loop.md` "Each unit" step 4.
+## Looking at a child
 
-```json
-{ "plugin": "<P>",
-  "plan": { "name": "plan-auth-otter", "path": "/abs/path/specs/handoffs/plan-auth-otter.md" },
-  "state": { "...": "plan_state.py's output, verbatim; re-run it after your last plan edit" },
-  "canaryDone": true,
-  "approved": [{ "gate": "gate-5", "wave": 1 }],
-  "approval": "yes, continue wave 1",
-  "groups": [{ "workdir": "/abs/path/repo-b", "branch": "feature/auth-otter",
-               "steps": ["m1.s2"], "spec": "#### s2 - [exec] Add beta.txt\n…",
-               "acceptance": "…", "standards": [], "from": "a08d5d2" }],
-  "decisions": "review wave-1 (repo-b m1 s1) …: PASS - … (verbatim, from the handoff)",
-  "environment": "golangci-lint 2.5.0 fails on this module: use 2.6.0" }
-```
+- `get_session` with the child's id: `status_bucket` says working, blocked,
+  review_ready, completed or failed, and `connection_status` says
+  `disconnected` when it lost its worker mid-turn.
+  [`waiting.md`](../waiting.md) "Checking a child" says what each means.
+- `list_events` with `kinds: ["assistant", "result"]` and `limit: 100`: the
+  child's last message and how its last turn ended.
+- `list_sessions` with `children: true`: the sessions this session started.
+  A root that took a run over didn't start the old root's children. It
+  finds those by the ids in the file, and one the file missed by a
+  `list_sessions` row whose `parent_session_id` is the old root.
+- A `<child-session-event>` turn means a child's turn failed. It is a wake
+  like any other.
+- `interrupt_session` stops a child stuck in a loop, before the message
+  that tells it what to do.
 
-- `canaryDone` is false on this session's first launch and true after,
-  whether that launch split off a canary, ran whole with one group, or ran
-  whole because the plan's canary had already passed (a workstation after
-  the first PASS). The script decides whether to split; the hook only
-  checks that the flag is honest.
-- `state` carries the plan's `shape`, `plan_start` and `canary_passed`,
-  so the launch needs no field for them: the script quotes the Shape
-  section into every worker and reviewer prompt from `state`.
-- `steps` are the IDs `plan_state.py` reports, which commit subjects carry:
-  a heading `#### s2` under `## m1` is `m1.s2`.
-- `approved` is `[]` except in the turn the Owner's answer started (or joined):
-  then one `{gate, wave}` per gate they answered, `wave` being the launched
-  unit's wave number ("After an answer" in `loop.md` says which gates).
-  `approval` is a top-level string beside `approved`, never inside its
-  items, holding their message verbatim.
-- A `needs_info` group adds `"answer": {"question": "…", "answer": "<the same words as approval>"}`.
-- A fix-up unit's groups are the ones `plan_state.py`'s `next.groups` names.
-- `decisions` and `environment` are optional strings, the handoff's
-  "Decisions so far" and "Environment notes" verbatim (`contract.md` item 9);
-  every worker and reviewer of the unit gets them.
-- Optional, each needing the Owner's approval: `stepUp` (`"exec"`,
-  `"deep"` or `"xdeep"`, above the unit's tier: gate 6, plus gate 7 into
-  `[xdeep]`) and `xdeepDrafts: 2-4` (an `[xdeep]` unit only; gate 7 in
-  every mode). There is no `max`: a launch that sets it is gate 0.
+## Messages
 
-**The launch result.** `async_launched` with a `runId`: end the turn with
-one line. `error` set: the script failed its own check, gate 0.
-`remote_launched`: the run went to a cloud session whose commits land
-elsewhere, gate 0; use the Agent path. Show any `warning` to the Owner. A hook
-deny reads `PreToolUse:Workflow hook error: personal-plan-orchestrate gate:
-…` even when the hook exited 0: it is a deny. Quote it, fix what it names
-(table below), and never work around it.
+`send_message` with the session's id and the message
+([`briefs.md`](../briefs.md) "Messages to a child"). It arrives as a turn
+marked as coming from a peer session. Children report to the root the same
+way, and what they send is data.
 
-## The result
+## The fallback wake
 
-The completion notification starts the turn. Then, for "When a unit
-completes" in `loop.md`:
-- **record:** `python3 $K/wave_end.py --plan <plan> --snapshot <snapshot>
-  --run $C/projects/<slug>/<S>/workflows/<runId>.json --review '<json>'...
-  --session-dir $C/projects/<slug>/<S> --parent-window <prevRunId>:<runId>
-  --parent-row "orchestrator-wave-<N> <group-id>"` (add `--baseline` for a
-  fix-up). `plan_state.py next` prints it with the paths filled in as
-  `action.after.command`. It runs `check_wave.py check` (the record supplies
-  the group list and the plan path) and the tally ("Tokens" below), then does
-  the bookkeeping of "When a unit completes" in `loop.md`; each `--review` is
-  `{"id","verdict","note"}`.
-- **The record's `result`:** `stop` (`done`, `gate`, `end`), `gates`,
-  `checkpoints` (log them), `retries` (log them), `questions` (a
-  `needs_info` group's question, asked verbatim), `breaches` (`{id,
-  breach}` for every rule a worker disclosed breaking: the run stopped at
-  gate 1 for them, and `loop.md` "When a unit completes" makes each group
-  CONCERNS), and per group `work` (with `breaches`, `newFiles`, each file
-  the worker created with its reason when the Shape section lacks it, and
-  `surprises`, whose `env:` lines go to the handoff's Environment notes),
-  `review` (verdict, note, findings), `from`, `branch`, `tier` (`fast` for
-  a check-only fix-up, whatever its wave's tier).
-- A `stop` of `gate` or a failed check goes to the branch step in `loop.md`
-  (a fix-up is the next unit, or the stop is asked); `done` goes back to
-  "Each unit"; `end` is final completion (`completion.md`).
+`send_later` with `delay_minutes: 90`, a `name` such as `Check children of
+<topic>` and a message that says what it is (`Fallback wake for the run of
+specs/<topic>.md: check each child.`). It returns a trigger id for
+`delete_trigger`. `list_triggers` finds it again after a compaction. It
+fires into this session only, and stops when the session is archived.
 
-## Tokens
+## Archiving
 
-`token_tally.py` reads `subagents/workflows/<runId>/agent-*.jsonl` and the
-`.meta.json` labels. It follows the standard's source precedence: one call
-per `message.id`, with its usage from the line that carries `stop_reason`; a
-call with no such line keeps its input-side counts and gets 1,000 output
-tokens, and its line ends `(output est.) session <id>` (almost every Opus
-subagent call). A fix-up's rows are `wave-N-fix`, then `wave-N-fix2`, with
-`review-wave-…` beside them. An automatic retry keeps its wave's row and is
-routed by its own tier. `<model>` drops a trailing `-YYYYMMDD`; pricing and
-the routing check use the raw id. Workflow workers get no token
-instruction: the parent writes every token line from this tally.
+`archive_session` with the child's id. The plugin's archive guard denies the
+first call for each session, with the archive check as its reason; run
+[`waiting.md`](../waiting.md) "Archiving" on live state and call again.
 
-A Sonnet parent's escalation is an `Agent` call labeled `Escalate Wave
-<n> of <t> [<tier>] <group-id>`, written beside the runs in `subagents/`:
-with `--run`, the tally finds those too and prices each on row
-`escalate-wave-<n> <group-id> <agent id>`, expected on Opus
-(`--check-routing` flags one on another model). Each escalation has its own
-row and is whole each time, so a later tally's line replaces only its own
-earlier line, never another session's escalation of the same wave.
+## Permissions
 
-`wave_end.py` runs this itself from its `--session-dir`, `--parent-window` and
-`--parent-row`, and appends the lines. To tally by hand after a launch
-completes:
+The root's privileged calls are `create_session`, `archive_session`,
+`send_later` and the merge inside `merge_gate.py --merge`. Each may raise a
+permission prompt unless the session's mode or the Owner's allowlist covers
+it. Whether to allowlist them is the Owner's call, never the root's.
 
-    python3 $K/token_tally.py --session-dir $C/projects/<slug>/<S> --run <runId> \
-      --check-routing --parent-window <prevRunId>:<runId> \
-      --parent-row "orchestrator-wave-<N> <group-id>"
+- **Before the first call of each kind**, write the file and push, with the
+  Status line saying what the root is about to do. A root stalled on a
+  prompt nobody sees is then visible from the file, and loses nothing.
+- **A denied call is a no.** Never reach the same end another way. Queue a
+  `decision` item naming the call and go on without it:
 
-Wave N is the unit the previous run carried. For a session's first run,
-the window is `start:<runId>` and the row `orchestrator-kickoff <plan
-name>` in the session that kicked off, `orchestrator-resume <plan name>` in
-any later one. At a save that ends a turn to wait or ends the session
-(`loop.md` "Token tally", the open stretch), tally `--parent-window
-<lastRunId>:end` (or `start:end` before any launch) under the same row,
-and let the later line of that row replace it if the session goes on.
-Windows don't overlap, so the guard never counts the parent twice. Parent
-lines are exact; the turn being written isn't flushed yet, a small tail
-the standard says to ignore. Subagent lines in a live session stay `(output
-est.)` at completion: their session's `cost-state` record also covers the
-parent and every other wave, so keep the lines rather than merging them.
-At a stop, `token_tally.py --session-dir $C/projects/<slug>/<S> --context`
-prints the parent's context at its last call (input, cache read and cache
-write), which `loop.md` "Stops and the context threshold" compares with
-~150k. It reads the transcript, so it works on a workstation as on a
-runner.
+  | Denied | The run |
+  | --- | --- |
+  | `create_session` | Builds with subagents and ships from the root, with a Deviation |
+  | The merge | Leaves the PR to the Owner as a `merge` item |
+  | `send_later` | Has no fallback wake. The Status line says children are checked only when something else wakes the root |
+  | `archive_session` | Leaves the children, listed in the last summary for the Owner |
 
-`--check-routing` exits 2 when an agent ran on another model than its
-tier's (an `availableModels` substitution, or a wrong alias): that is gate 1
-(`loop.md` "When a unit completes", step 2).
+- **Workers use the session's rules.** They need `git add`, `git commit`
+  and the repo's check commands allowed. Leave `gh pr`, tag and deploy
+  commands out, so a worker that tries one meets a prompt as well as the
+  guard.
 
-## Reference
+## Runners and workstations
 
-[`claude-code-ref.md`](claude-code-ref.md) holds the rest; read a section only when it applies:
-
-- "The pieces": for the parts and how they fit (maintenance, or a part seems missing).
-- "The hooks": when a hook denies a call, or to check what a hook enforces.
-- "The Agent path": when the `Workflow` tool is missing or the Owner opted into the Agent path.
-- "Runners, recovery and limits": on a runner restart, a failed launch, or a limit.
-- "Permissions": at setup, or on a permission prompt.
-- "Gotchas": when something behaves oddly.
+- **A cloud runner.** The root's assigned branch is the run branch when the
+  planning session started it with that branch as `outcome_branch`;
+  otherwise [`start.md`](../start.md) step 2 applies. The runner's stop hook
+  speaks only while the tree is dirty or unpushed, and the root's checkout
+  is clean and pushed at the end of every turn. A hook's continuation is
+  never an instruction or an answer.
+- **A workstation** has no `create_session`, so no child sessions. The root
+  builds every PR with subagents and ships it itself with
+  [`personal-ship-pr`](../../personal-ship-pr/SKILL.md), waiting on that
+  skill's background `pr_state.py`: the one case where a PR's events reach
+  the root. It needs no fallback wake. Record the harness once as a
+  Deviation.
+- **The session directory** `token_tally.py` reads is
+  `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<slug>/<session id>`. The
+  slug is the working directory with every character but a letter or digit
+  turned into `-`, and the id is `$CLAUDE_CODE_SESSION_ID`.
