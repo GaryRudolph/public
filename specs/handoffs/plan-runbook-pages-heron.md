@@ -50,9 +50,11 @@ it never repeats a command that's on the page.
   the file instead of loading it. Output pasted straight into chat is
   already in context, so the page path is the one that saves it.
 - **Images**: a paste can carry screenshots (pasted, dropped or picked),
-  shrunk to 1600px wide in the page, then uploaded to the
+  shrunk to 1600px wide in the page with no step for the Owner, then uploaded to the
   page's asset store; the send lists their URLs, the agent fetches them with
-  `Artifact` read `path`.
+  `Artifact` read `path`, and caps it again before looking
+  (`convert in.png -resize '1600x1600>' out.png`), since not every image comes
+  through the page.
 - **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
   agent reads them with `ArtifactData` at the start of a turn instead of asking.
 - **Change log** at the bottom; a step changed since the Owner last ticked
