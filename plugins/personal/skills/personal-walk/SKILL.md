@@ -34,6 +34,16 @@ review, or whatever session the Owner asks for a PR's threads,
   milestone"); read it there and never re-ask what it records.
 - **Anywhere else**, a walk file (below).
 
+## Session title
+
+Where the session can be renamed, its title starts with 🚶 from the walk's
+first item until End, in place of 🔄 or ❓, so the Owner sees at a glance that
+it's a walk. Only the leading emoji changes (handle, tier and id stay). A
+better emoji wins: 🛑 when the walk is blocked on the Owner for something
+other than an item (a push that won't land), 🏁 once End's actions are done.
+The status line under each message stays as core.md "Say where a session
+stands" has it.
+
 ## Start
 
 `scripts/walk_state.py <walk file>` (in a run,
