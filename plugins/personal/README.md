@@ -52,9 +52,9 @@ Writes the plan for work too big for one go, takes my review, and starts the run
 
 **You say:** "/personal-plan search-ui", "plan this", "refine the plan", "break this down into milestones". Any session that finds an ask plan-sized starts it too.
 
-**You get:** `specs/<topic>.md` with milestones, steps tagged by `personal-plan-tag-tiers`, the PRs grouped by risk in merge order, a budget and the open questions, which it asks in a dialog or walks one at a time. Once I approve, it commits the spec (as the first commit of `run/<topic>` for an orchestrated run), asks "Start the orchestrator now?" and on yes starts one session on `Orchestrate specs/<topic>.md`, or `Execute specs/<topic>.md` for a plan one session can run, then marks itself 🏁. A list of findings becomes a plan with one milestone per group.
+**You get:** `specs/<topic>.md` with milestones, steps tagged by `personal-plan-tag-tiers`, the PRs grouped by risk in merge order, a budget and the open questions, which it asks in a dialog or walks one at a time. Once I approve, it commits the spec; for an orchestrated run it opens a PR with only the spec, waits for me to merge it, then cuts `run/<topic>` from the default branch, asks "Start the orchestrator now?" and on yes starts one session on `Orchestrate specs/<topic>.md`, or `Execute specs/<topic>.md` for a plan one session can run, then marks itself 🏁. A list of findings becomes a plan with one milestone per group.
 
-**Example:** "plan the search UI" ends with a six-step, two-PR plan, a short summary and the file's link; "go" starts an Opus root on `run/search-ui` and the planning session reports its link and finishes.
+**Example:** "plan the search UI" ends with a six-step, two-PR plan, a short summary and the file's link; I merge the spec PR, and "go" then starts an Opus root on `run/search-ui` and the planning session reports its link and finishes.
 
 **More:** [`SKILL.md`](skills/personal-plan/SKILL.md), [`solo.md`](skills/personal-standards/standards/solo.md).
 

@@ -77,24 +77,21 @@ records it.
 
 ## Cutting the run branch
 
-The planning session never switches branches or adds a worktree (core.md
-"Stay on the current branch"), so it builds the run branch's first commit
-with plumbing and pushes it straight to the remote. `<default>` is the
-default branch.
+The approved spec has merged to the default branch (SKILL.md step 6), so the
+run branch needs no commit of its own: it is the default branch's tip, cut
+fresh and pushed straight to the remote. The planning session never switches
+branches or adds a worktree (core.md "Stay on the current branch").
+`<default>` is the default branch.
 
     git fetch origin <default>
     git ls-remote --exit-code --heads origin run/<topic>    # exit 2: absent, go on; a hit: stop (SKILL.md step 6)
-    export GIT_INDEX_FILE="$TMPDIR/run-<topic>.index"
-    git read-tree origin/<default>
-    git update-index --add --cacheinfo "100644,$(git hash-object -w specs/<topic>.md),specs/<topic>.md"
-    tree=$(git write-tree)
-    unset GIT_INDEX_FILE
-    commit=$(git commit-tree "$tree" -p origin/<default> -F <message file>)
-    git push origin "$commit:refs/heads/run/<topic>"
+    git show origin/<default>:specs/<topic>.md > /dev/null  # fails: the plan has not merged, wait
+    git push origin origin/<default>:refs/heads/run/<topic>
 
-The message is `Add the <topic> plan`, with the trailers the session's
-commit rules add. The run branch then holds the default branch plus exactly
-the approved spec, whatever drafts this session's own branch carries.
+The run branch then holds exactly what the default branch holds, the approved
+spec included, whatever drafts this session's own branch carries. A root that
+finds no run branch cuts it the same way ([`start.md`](../personal-plan-orchestrate/start.md)
+step 2).
 
 ## The prompt
 
@@ -170,5 +167,6 @@ milestone per group:
 "Fix them unattended" approves the plan built from the list only when the
 plan fixes exactly the listed items, declines none, and has no open
 question: then step 5's approval and step 6's start question are both
-answered, so commit, push and start without asking. Anything else goes
+answered, so commit, push and open the spec PR without asking, then start
+once the Owner has merged it. Anything else goes
 through the review as usual.

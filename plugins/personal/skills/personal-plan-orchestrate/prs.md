@@ -136,7 +136,9 @@ the Owner as a question.
 
 ## The closing PR
 
-`main` gets the spec once, at the end
+`main` already holds the approved spec, so the closing PR carries only what
+the run changed to it: Status, State lines, PRs, Decision log, Deviations
+and the check-in queue
 ([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
 When every step is `done` and every PR is merged, or closed with a
 Deviation:
@@ -146,8 +148,8 @@ Deviation:
    `Status: finished, <time>.` with the spend. Commit and push. The file is
    not written again.
 3. Start one driver on the run branch, with the prompt's "the steps are
-   built" line. It opens the PR that adds the spec to the default branch and
-   ships it like any other.
+   built" line. It opens the PR that brings the spec's changes to the
+   default branch and ships it like any other.
 4. The gate decides whether the root merges it. When it has merged, archive
    the driver and tell the Owner the run is done, with the PR's link. The
    root and the planning session are the Owner's to archive.
