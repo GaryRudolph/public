@@ -43,9 +43,10 @@ harness's:
   first). It does nothing in plan mode, when the
   turn has no status line, or where the session can't be renamed: no
   `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
-  Every run appends a line to `trace.log` in `personal-title-guard/` under the
-  system temp directory (`$TMPDIR`, else `/tmp`; or `PERSONAL_TITLE_GUARD_DIR`), so a stop that printed nothing can be
-  told from a hook the harness never ran. `PERSONAL_TITLE_GUARD=0` turns
+  It writes no log; its only state is a once-per-turn marker in a per-user
+  0700 directory, `personal-title-guard-<uid>/` under the system temp
+  directory (`$TMPDIR`, else `/tmp`; or `PERSONAL_TITLE_GUARD_DIR`), never
+  written through a symlink and pruned after a week. `PERSONAL_TITLE_GUARD=0` turns
   it off; the script's docstring has the rest. A second `PreToolUse` entry on `Bash`, `scripts/merge_allow.py`,
   lets the root's merge command through without a prompt (D30): it prints an
   `allow` only for exactly `python3 -I <this plugin's merge_gate.py> --repo

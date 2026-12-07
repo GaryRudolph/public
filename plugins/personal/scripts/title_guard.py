@@ -14,9 +14,13 @@ instruction). Otherwise it prints nothing.
 Where it does nothing (allows the stop):
 - `PERSONAL_TITLE_GUARD=0` (or false, no, off) in the harness environment.
 - `stop_hook_active` is true in the input: the stop already follows a hook's block, so never loop. A per-turn marker
-  backs this up: a turn is blocked at most once, whatever `stop_hook_active` says. The marker is a file under the
-  system temp directory (`PERSONAL_TITLE_GUARD_DIR` moves it), keyed by the hook's own `session_id` and the `uuid` of
-  the row that opened the turn.
+  backs this up: a turn is blocked at most once, whatever `stop_hook_active` says. The marker is an empty file named
+  for the hook's own `session_id` and the `uuid` of the row that opened the turn, in a per-user state directory:
+  `personal-title-guard-<uid>` under the system temp directory (which follows `TMPDIR` and is `/tmp` where that is
+  unset), or `PERSONAL_TITLE_GUARD_DIR`. The directory is made 0700 and used only when it is a real directory (not a
+  symlink) owned by this user and not writable by group or others, since on a shared host another user can pre-create
+  a name in `/tmp`; the marker is created with `O_EXCL` and `O_NOFOLLOW`, and markers older than a week are pruned
+  when a new one is made. A state directory that fails those checks allows the stop.
 - `permission_mode` is `plan` in the input: core.md leaves the title alone in plan mode.
 - The session can't be renamed (below).
 - The turn has no status line: a wake that changed nothing gets one sentence and no line, so there is nothing to match.
@@ -56,14 +60,8 @@ wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session st
 what it does, tier last). A title with no leading status emoji gets the emoji and a space in front of it, nothing else
 changed.
 
-Why it may seem silent. The hook prints nothing when it allows a stop, which is also what a hook that never ran looks
-like, so every run appends one line to `trace.log` in the state directory (`personal-title-guard/trace.log` under the system temp directory, which
-follows `TMPDIR` and is `/tmp` where that is unset, or `PERSONAL_TITLE_GUARD_DIR`): the time, the hook's `session_id`, and why it allowed or blocked (`block`,
-`allow:no-status-line`, `allow:title-matches`, `allow:not-renamable`, `allow:no-transcript`, `allow:marker`,
-`allow:stop-hook-active`, `allow:plan-mode`, `allow:bad-input`, `error:<what>`). No line after a turn that ended means the harness didn't
-run the hook; a line means it did, and says what it decided. The file is trimmed to its last lines when it grows past
-64 KiB. The hook reads stdin and writes stdout as UTF-8 bytes whatever the locale, since the payload and the block
-carry emoji.
+The hook prints nothing when it allows a stop and writes no log. It reads stdin and writes stdout as UTF-8 bytes
+whatever the locale, since the payload and the block carry emoji.
 
 What the transcript looks like, since the hook reads it directly: one JSON object per line; each content block of an
 assistant message is its own `type: "assistant"` row (rows of one message share `message.id`); a `tool_use` block has
@@ -78,15 +76,16 @@ can lag the stop; otherwise it is the text blocks of the transcript's last assis
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
-from datetime import datetime, timezone
-from pathlib import Path
+import time
 
 STATUS = "🔄⏳❓🛑✅🏁"
 STATUS_LINE = re.compile(r"^[ \t]*([" + STATUS + r"])️?[ \t]*\*\*")
 SAFE = re.compile(r"[^A-Za-z0-9_.-]")
 DEFAULT_TOOL = "mcp__claude-code-remote__set_session_title"
+MARKER_DAYS = 7
 
 
 def off():
@@ -259,72 +258,98 @@ def reason_for(emoji, title, tool, sid):
 
 
 def decide(event, state_dir):
-    """(the reason to block the stop or None, a short code for why) for the trace."""
-    if not isinstance(event, dict):
-        return None, "allow:bad-input"
-    if event.get("stop_hook_active"):
-        return None, "allow:stop-hook-active"
-    if event.get("permission_mode") == "plan":
-        return None, "allow:plan-mode"
+    """The reason to block the stop, or None to allow it."""
+    if not isinstance(event, dict) or event.get("stop_hook_active") or event.get("permission_mode") == "plan":
+        return None
     path = event.get("transcript_path")
     if not path:
-        return None, "allow:no-transcript"
+        return None
     rows = read_rows(path)
     start = turn_start(rows)
     msg = event.get("last_assistant_message")
     text = msg if isinstance(msg, str) and msg.strip() else last_assistant_text(rows, start)
     emoji = status_emoji(text)
     if not emoji:
-        return None, "allow:no-status-line"
+        return None
     remote = bare(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
     title, tool, sid, called = titles(rows, remote)
     if not remote and not called:
-        return None, "allow:not-renamable"
+        return None
     target = f"session_{remote}" if remote else sid
     if leading_emoji(title) == emoji or not target:
-        return None, "allow:title-matches"
+        return None
     turn = rows[start].get("uuid") if start >= 0 else ""
-    marker = Path(state_dir) / SAFE.sub("_", str(event.get("session_id") or "unknown")) / SAFE.sub("_", str(turn or "start"))
-    if marker.exists():
-        return None, "allow:marker"
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.touch()
-    return reason_for(emoji, title, tool or DEFAULT_TOOL, target), f"block:{emoji}"
+    if not mark(state_dir, str(event.get("session_id") or "unknown"), str(turn or "start")):
+        return None
+    return reason_for(emoji, title, tool or DEFAULT_TOOL, target)
 
 
-def trace(state_dir, event, why):
-    """Append one line to trace.log in the state directory, so a stop that printed nothing can be told from a hook
-    that never ran. Best effort: a trace that can't be written is skipped."""
+def default_state_dir():
+    """`PERSONAL_TITLE_GUARD_DIR`, else `personal-title-guard-<uid>` under the system temp directory."""
+    d = os.environ.get("PERSONAL_TITLE_GUARD_DIR")
+    if d:
+        return d
+    who = os.getuid() if hasattr(os, "getuid") else os.environ.get("USERNAME", "user")
+    return os.path.join(tempfile.gettempdir(), "personal-title-guard-" + SAFE.sub("_", str(who)))
+
+
+def private_dir(d):
+    """d, made 0700 when missing, if it is a real directory (not a symlink) owned by this user and not writable by
+    group or others; else None. Another user on a shared host can pre-create any name in /tmp."""
     try:
-        d = Path(state_dir)
-        d.mkdir(parents=True, exist_ok=True)
-        log = d / "trace.log"
-        if log.exists() and log.stat().st_size > 65536:
-            kept = log.read_text(encoding="utf-8", errors="replace").splitlines(True)[-100:]
-            log.write_text("".join(kept), encoding="utf-8")
-        sid = event.get("session_id") if isinstance(event, dict) else None
-        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{stamp} session={SAFE.sub('_', str(sid or 'unknown'))} {why}\n")
-    except Exception:
+        os.makedirs(d, 0o700, exist_ok=True)
+        st = os.lstat(d)
+    except OSError:
+        return None
+    if not stat.S_ISDIR(st.st_mode) or st.st_mode & 0o022:
+        return None
+    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+        return None
+    return d
+
+
+def mark(state_dir, session, turn):
+    """Create this turn's marker. True when it is new (block the stop); False when the turn was already blocked or
+    the state directory isn't safe to write (allow it)."""
+    d = private_dir(state_dir)
+    if d is None:
+        return False
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(os.path.join(d, SAFE.sub("_", session) + "+" + SAFE.sub("_", turn)), flags, 0o600)
+    except FileExistsError:
+        return False
+    os.close(fd)
+    prune(d)
+    return True
+
+
+def prune(d):
+    """Remove markers (names holding `+`, which SAFE never leaves in an id) older than MARKER_DAYS. Best effort."""
+    cutoff = time.time() - MARKER_DAYS * 86400
+    try:
+        entries = list(os.scandir(d))
+    except OSError:
         return
+    for e in entries:
+        try:
+            if "+" in e.name and e.is_file(follow_symlinks=False) and e.stat(follow_symlinks=False).st_mtime < cutoff:
+                os.unlink(e.path)
+        except OSError:
+            continue
 
 
 def main():
-    state_dir = os.environ.get("PERSONAL_TITLE_GUARD_DIR") or os.path.join(tempfile.gettempdir(), "personal-title-guard")
-    event = None
     try:
         if off():
             return
         event = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
-        reason, why = decide(event, state_dir)
-        trace(state_dir, event, why)
+        reason = decide(event, default_state_dir())
         if reason:
             out = json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False) + "\n"
             sys.stdout.buffer.write(out.encode("utf-8"))
             sys.stdout.buffer.flush()
-    except Exception as err:  # fail open
-        trace(state_dir, event, f"error:{type(err).__name__}")
+    except Exception:  # fail open
         return
 
 
