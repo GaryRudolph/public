@@ -352,6 +352,27 @@ MERGE_BAD = (
     "python3 -I x/merge_gate.py --repo o/r --merge --pr 3", "echo $(python3 -I x/merge_gate.py --merge)",
     "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge 2>&1 | tail", "DRY_RUN=1 python3 -I x/merge_gate.py --repo o/r --pr 3 --merge",
     "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge --dry-run",
+    # an interpreter named by a path (r4.f1)
+    "/usr/bin/python3 /k/merge_gate.py --repo o/r --pr 1 --merge", ".venv/bin/python /k/merge_gate.py --repo o/r --pr 1 --merge",
+    "/usr/bin/env python3 /k/merge_gate.py --merge", "/opt/py/bin/python3.12 -I x/merge_gate.py --merge",
+    # a shell, by name or path
+    "bash x/merge_gate.py --merge", "/bin/sh x/merge_gate.py --merge",
+    # a module, under any package, with -m alone, attached or ending a flag cluster
+    "cd /k/scripts && python3 -m merge_gate --repo o/r --pr 1 --merge", "python3 -m scripts.merge_gate --merge",
+    "python3 -I -m merge_gate --merge", "python3 -mmerge_gate --merge", "python3 -Im merge_gate --merge",
+    "/usr/bin/python3 -W ignore -m a.b.merge_gate --merge",
+    # a launcher, with options of its own before or after run
+    "uv run python3 /k/merge_gate.py --merge", "uv run --with requests python3 x/merge_gate.py --merge",
+    "uv --directory d run --frozen python3 x/merge_gate.py --merge", "uv run -m merge_gate --merge", "uv run x/merge_gate.py --merge",
+    "pipx run x/merge_gate.py --merge", "poetry run python x/merge_gate.py --merge", "poetry -C d run python3 x/merge_gate.py --merge",
+    "pdm run python3 x/merge_gate.py --merge", "hatch run python x/merge_gate.py --merge", "uv run poetry run python x/merge_gate.py --merge",
+    # a program Python reads from stdin, with the gate fed by a redirection, a pipe or a process substitution
+    "python3 - --merge < merge_gate.py", "python3 - --repo o/r --pr 3 --merge < x/merge_gate.py", "cat x/merge_gate.py | python3 - --merge",
+    "python3 /dev/stdin --merge < x/merge_gate.py", "python3 <(cat x/merge_gate.py) --merge",
+    "python3 - --merge <<< \"$(cat x/merge_gate.py)\"", "python3 -I - --merge 0< x/merge_gate.py",
+    # a glob or brace expansion that can name the gate
+    "python3 x/merge_g*.py --merge", "python3 x/merge_gate.p? --merge", "python3 x/merge_[g]ate.py --merge", "python3 x/*.py --merge",
+    "python3 x/merge_{gate,x}.py --merge", "python3 -m merge_{gate,x} --merge", "x/merge_ga*.py --merge",
 )
 MERGE_OK = (
     "python3 -I x/merge_gate.py --repo o/r --pr 3", "python3 -I x/merge_gate.py --floor", "python3 x/merge_gate.py --help",
@@ -359,6 +380,28 @@ MERGE_OK = (
     "python3 tests/test_merge_gate.py --merge", "shellcheck x/merge_gate.py --merge", "git add x/merge_gate.py && git commit -m 'm1.s1 Fix merge_gate.py --merge'",
     "echo 'merge_gate.py --merge'", "python3 -I x/merge_gate.py --repo o/r --pr 3 --mergeable", "python3 -I x/merge_gate.py --repo o/r --pr 3 --floor",
     "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate' --merge",
+    "/usr/bin/python3 x/merge_gate.py --repo o/r --pr 3", ".venv/bin/python -c 'import merge_gate' --merge", "python3 -m merge_gate --floor",
+    "python3 -m merge_gatekeeper --merge", "uv run python3 x/merge_gate.py --repo o/r --pr 3", "uv run pytest tests/test_merge_gate.py --merge",
+    "poetry run python -m pytest", "python3 - --merge < x/other.py", "echo hi | python3 - --merge", "cat x/merge_gate.py | python3 -c 'print(1)'",
+    "python3 x/merge_{a,b}.py --merge", "python3 -I x/*_test.py --merge",
+)
+LAUNCH_AND_STDIN_BAD = (
+    # the release-script check reads the same forms: an interpreter or shell by path, a launcher, a program read from stdin
+    "/bin/bash scripts/release.sh", "/usr/bin/python3 tools/release.py", ".venv/bin/python tools/deploy.py", "/usr/bin/env bash ./release.sh",
+    "uv run python3 tools/release.py", "uv run scripts/release.sh", "uv run -m tools.release", "poetry run ./release.sh",
+    "pdm run python tools/publish.py", "pipx run tools/release.py", "hatch run scripts/deploy.sh", "npx tsx scripts/release.ts",
+    "python3 < tools/release.py", "cat tools/deploy.py | python3 -", "python3 - < scripts/publish.py", "node < scripts/deploy.js",
+    "node -r dotenv/config scripts/deploy.js", "node --import tsx scripts/release.ts",
+    # a launcher in front of the clearly outward commands
+    "poetry run git push", "uv run twine upload dist/*", "npx changeset publish", "npx lerna publish", "pnpm exec changeset publish",
+    "yarn dlx lerna publish", "bunx changeset publish", "uv run --with x bash -c 'git push'",
+)
+LAUNCH_AND_STDIN_OK = (
+    "uv run pytest tests/test_release.py", "uv run python3 -m pytest", "uv run --with requests python3 tools/check.py",
+    "DRY_RUN=1 uv run python3 tools/release.py", "uv run python3 tools/release.py --dry-run", "poetry run pytest", "pdm run lint",
+    "python3 - < tools/check.py", "echo hi | python3 -", "python3 -c 'print(1)' < tools/release.py", "cat tools/release.py | grep x",
+    "npx prettier --write .", "uv run ruff check .", "npx changeset publish --dry-run", "node -r dotenv/config scripts/build.js",
+    "/usr/bin/python3 tools/check.py", "/bin/bash scripts/test.sh", "uvx ruff check", "python3 - <<'EOF'\nprint('release.py')\nEOF",
 )
 
 
@@ -371,6 +414,15 @@ def a_worker_may_not_run_merge_gate_with_merge_and_the_root_and_others_may():
     for agent in OTHERS:  # the root merges: only a worker is refused
         for command in MERGE_BAD:
             assert guard_bash(agent, command) is None, (agent, command)
+
+
+@case
+def an_interpreter_path_a_launcher_or_stdin_cannot_hide_a_release_script_or_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, LAUNCH_AND_STDIN_BAD), missed(agent, LAUNCH_AND_STDIN_BAD)
+        assert not wrongly_denied(agent, LAUNCH_AND_STDIN_OK), wrongly_denied(agent, LAUNCH_AND_STDIN_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "uv run python3 tools/release.py") is None, agent
 
 
 @case
@@ -424,7 +476,10 @@ def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
                     "git " + "-c k=v " * 3000 + "status", "git " + "-C " * 3000 + "status", "git " + "--no-pager -c a " * 3000 + "push", "git " + "--git-dir " * 3000 + "status", "npm " + "--registry " * 3000 + "view",
                     "gh " + "-R " * 3000 + "pr view", "cargo " + "+a " * 3000 + "build", "echo " + "'a'\"b\" " * 3000 + "ok",
                     "x" * 20000 + "/git status", "git " + "\\\n" * 3000 + "status",
-                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000):
+                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000,
+                    "uv run " + "--with x " * 3000 + "pytest", "uv run " + "-q " * 3000 + "pytest", "npx " + "-y -p x " * 3000 + "ls",
+                    "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
+                    "python3 - --merge " + "< f " * 3000):
         began = time.time()
         guard_bash("personal:plan-worker", command)
         assert time.time() - began < 5, command[:30]

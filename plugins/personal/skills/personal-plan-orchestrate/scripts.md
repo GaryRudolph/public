@@ -392,7 +392,16 @@ separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
 `git -c push.default=x status` and `git -C push status` pass, as does a quoted
 `-c alias.l='log --oneline'`; only an alias value that began with `!` or is a
 push is read as one. A worker's `merge_gate.py --merge` is denied by any path,
-however the word is quoted; `merge_allow.py` stays silent for every subagent.
+however the word is quoted, with the interpreter named by a path
+(`/usr/bin/python3`, `.venv/bin/python`), as a module (`-m merge_gate`,
+`-m scripts.merge_gate`), behind a launcher (`uv run`, `pipx run`,
+`poetry run`, `pdm run`), as a program Python reads from stdin when the
+command names the gate, and with a glob or brace expansion that can name it;
+`merge_allow.py` stays silent for every subagent. The release-script check
+reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
+tools/release.py`, `python3 < tools/release.py`), and a launcher in front of
+any outward command is taken out and the command checked as its own
+(`poetry run git push`, `npx changeset publish`).
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside
