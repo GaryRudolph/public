@@ -3,22 +3,26 @@
 
     merge_gate.py --repo OWNER/REPO --pr N            check
     merge_gate.py --repo OWNER/REPO --pr N --merge    check again, then squash-merge that head if it clears
-    merge_gate.py --floor                             print the risk-floor path table
+    merge_gate.py --floor                             print the risk-floor path table and the prose carve-out
 
 Prints one JSON object (scripts.md "The merge gate"): `clears`, the PR's
 `head_sha`, `base`, the run's `identity`, the PR body's `tier` and `risk_tags`,
-the `merge_deploys` value, and `refusals`: one entry per reason, each with
-a `class` that says what the root does (`not-ready`, `owner`, `one-way`).
-Exit 0 clears, 1 refuses, 2 means a read or the merge call failed (`refusals`
-then holds one `error` entry). With --merge and a refusal nothing is merged.
+the `merge_deploys` and `merge_prose` values, the `carved_out` paths, and
+`refusals`: one entry per reason, each with a `class` that says what the root
+does (`not-ready`, `owner`, `one-way`). Exit 0 clears, 1 refuses, 2 means a
+read or the merge call failed (`refusals` then holds one `error` entry). With
+--merge and a refusal nothing is merged.
 
 Every fact comes from GitHub's REST API through `gh api` (a cloud proxy
-refuses GraphQL): the PR, every page of its files, check runs and statuses on
-the head, reviews, review comments, the timeline's review requests, the login
-`gh api user` returns, the repo's default branch and `AGENTS.md` at that
-branch's head (never the PR's own copy). The one text it reads from the PR is
-the leading tier and risk tags of its `Review tier:` line, and those can only
-refuse. The risk floor is computed from paths alone; a repo can't lower it.
+refuses GraphQL): the PR, every page of its files with their patches, check
+runs and statuses on the head, reviews, review comments, the timeline's review
+requests, the login `gh api user` returns, the repo's default branch and
+`AGENTS.md` at that branch's head (never the PR's own copy). The one text it
+reads from the PR is the leading tier and risk tags of its `Review tier:` line,
+and those can only refuse. The risk floor is computed from paths alone. A repo
+can lower it in one place only: `Merge prose rules: yes` in that `AGENTS.md`
+lifts the `agent-rules` class from prose paths whose patch leaves any
+frontmatter alone (PROSE below); every other class and path stays.
 
 The command line is the only input. The API callable is an argument of
 gate() and main() so tests can pass a fake; the CLI entry never does, and
@@ -82,10 +86,27 @@ FLOOR = [
     ("agent-rules", "owner", [
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "REVIEW.md", ".claude/**", ".cursor/**", ".codex/**", ".agents/**",
         ".grok/**", ".gemini/**", "*-plugin/**", "**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**",
-        ".githooks/**", ".husky/**"]),
+        ".githooks/**", ".husky/**", "allowlists/**"]),
 ]
 AUTH_WORDS = ("auth", "authn", "authz", "authentication", "authorization", "authorize", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
               "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials")
+
+# The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`.
+# It lifts the agent-rules class, and nothing else, from a path when all of these hold:
+#   - the path matches a PROSE pattern and its file name ends in `.md` (`.mdc` for the Cursor rule);
+#   - no directory on the path is in NEVER_PROSE or starts with a dot;
+#   - every agent-rules pattern the path matches is in LIFTED (so AGENTS.md, CLAUDE.md, `.claude/**`,
+#     `*-plugin/**` and `allowlists/**` keep it on the floor);
+#   - its file entry has a patch, and the patch leaves any frontmatter alone (frontmatter_touch).
+# A rename counts by both names, so a rename from an enforcement path into a prose path stays.
+PROSE_MD = ["**/skills/**/*.md", "**/standards/*.md", "**/standards/**/*.md"]  # core.md is under skills/
+PROSE_MDC = ["plugins/*/cursor/rules/*.mdc"]  # the Cursor rule generated from core.md
+PROSE = PROSE_MD + PROSE_MDC
+NEVER_PROSE = ("scripts", "hooks", "tests", "test", "testdata", "fixtures", "allowlists", "claude-agents", "agents",
+               "adapters", "templates", "commands", "workflows", "bin")
+LIFTED = ("**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**")
+BOM = chr(0xFEFF)
+STRICT_FRONTMATTER = ("skill.md",)  # file names whose frontmatter a harness reads for allowed-tools, hooks, model
 
 
 class ApiError(Exception):
@@ -161,6 +182,11 @@ def glob_regex(pattern):
 
 
 FLOOR_RES = [(name, action, [glob_regex(p) for p in patterns]) for name, action, patterns in FLOOR]
+AGENT_RULES = dict((name, patterns) for name, _, patterns in FLOOR)["agent-rules"]
+if not set(LIFTED) <= set(AGENT_RULES):  # not an assert: `python -O` would drop it
+    raise RuntimeError("LIFTED names a pattern that isn't in the agent-rules class")
+KEPT_RES = [glob_regex(p) for p in AGENT_RULES if p not in LIFTED]
+PROSE_RES = {".md": [glob_regex(p) for p in PROSE_MD], ".mdc": [glob_regex(p) for p in PROSE_MDC]}
 
 
 def words(path):
@@ -190,20 +216,113 @@ def floor_table():
         if name == "auth":
             row["words"] = list(AUTH_WORDS)
         rows.append(row)
-    return {"floor": rows}
+    carve = {"opt_in": "Merge prose rules: yes", "lifts": "agent-rules", "lifted_patterns": list(LIFTED),
+             "prose": PROSE, "never_under": list(NEVER_PROSE) + [".*"], "strict_frontmatter": list(STRICT_FRONTMATTER)}
+    return {"floor": rows, "prose_carve_out": carve}
 
 
-def floor_refusals(files):
-    """One risk_floor entry per class hit, with the paths (a rename's source counts, case-insensitively)."""
-    hit = {}
-    for f in files:
-        for path in (f.get("filename"), f.get("previous_filename")):
-            if not path:
+def prose_path(path):
+    """Whether the carve-out may lift this path's agent-rules hit (the patch is frontmatter_touch's)."""
+    *dirs, name = path.split("/")
+    suffix = "." + name.rsplit(".", 1)[-1] if "." in name else ""  # case-sensitive: `.MD` is not prose
+    if suffix not in PROSE_RES or any(d.startswith(".") or d.lower() in NEVER_PROSE for d in dirs):
+        return False
+    return any(r.search(path) for r in PROSE_RES[suffix]) and not any(r.search(path) for r in KEPT_RES)
+
+
+def patch_hunks(patch):
+    """[(old_start, new_start, [(sign, text)])] of a unified diff, or None when it isn't one or a hunk's
+    line counts disagree with its header (a cut-off patch)."""
+    out, counts = [], []
+    for line in patch.split("\n"):
+        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+        if m:
+            out.append((int(m.group(1)), int(m.group(3)), []))
+            counts.append((int(m.group(2) or 1), int(m.group(4) or 1)))
+        elif not out:
+            return None
+        elif line.startswith("\\"):
+            continue  # "\ No newline at end of file"
+        elif line == "" or line[0] in " +-":
+            out[-1][2].append((line[:1] or " ", line[1:]))
+        else:
+            return None
+    for (_, _, lines), (old_n, new_n) in zip(out, counts):
+        while lines and lines[-1] == (" ", "") and (sum(s != "+" for s, _ in lines) > old_n):
+            lines.pop()  # the patch's own trailing newline, not a context line
+        if sum(s != "+" for s, _ in lines) != old_n or sum(s != "-" for s, _ in lines) != new_n:
+            return None
+    return out or None
+
+
+def frontmatter_touch(patch, strict):
+    """None when the patch provably leaves any frontmatter alone, else why the path stays on the floor.
+
+    A frontmatter opens with a dash line (`---`, or any run of three or more) at line 1 and closes at the
+    first exact `---` after it, so an exact `---` past line 1 is at or below the closer. Each side of the
+    diff is read on its own: a changed line at or above the closer, or a changed `---`, touches it. A change
+    the patch can't place (its hunk starts past line 1 and shows no `---` above it) touches it when
+    `strict` (a SKILL.md, whose frontmatter grants tools), and is body text otherwise."""
+    if not isinstance(patch, str) or not patch.strip():
+        return "no patch to check its frontmatter"
+    hunks = patch_hunks(patch)
+    if hunks is None:
+        return "its patch is unreadable or cut off"
+    for sign, pick in (("-", 0), ("+", 1)):
+        # unknown: not placed yet; open: inside a frontmatter, which stays open across unseen lines
+        # until a `---` shows (the closer may sit in them: counting what follows as inside is the safe side);
+        # body: past any frontmatter.
+        state = "unknown"
+        for hunk in hunks:
+            start, lines = hunk[pick], [(t, s == sign) for s, t in hunk[2] if s in (" ", sign)]
+            if not lines or state == "body":
                 continue
+            for i, (text, changed) in enumerate(lines):
+                n, text = start + i, text.rstrip("\r")
+                if n == 1:
+                    state = "open" if re.fullmatch(r"-{3,}[ \t]*", text.lstrip(BOM)) else "body"
+                    if changed and state == "open":
+                        return "it changes a frontmatter delimiter"
+                elif text == "---":
+                    if changed:
+                        return "it changes a `---` line at or above the frontmatter's end"
+                    state = "body"
+                elif changed and state == "open":
+                    return "it changes the frontmatter"
+                elif changed and strict and state == "unknown":
+                    return "its patch can't show the change is below the frontmatter"
+                if state == "body":
+                    break
+    return None
+
+
+def floor_refusals(files, prose=False):
+    """(refusals, carved_out): one risk_floor entry per class hit, with the paths (a rename's source counts,
+    case-insensitively), and the paths the prose carve-out lifted from agent-rules when `prose` is on."""
+    hit, kept, carved = {}, {}, set()
+    for f in files:
+        names = [p for p in (f.get("filename"), f.get("previous_filename")) if p]
+        strict = any(p.rsplit("/", 1)[-1].lower() in STRICT_FRONTMATTER for p in names)
+        why = frontmatter_touch(f.get("patch"), strict) if prose and any(prose_path(p) for p in names) else None
+        for path in names:
             for name in floor_classes(path):
+                if name == "agent-rules" and prose and prose_path(path):
+                    if why is None:
+                        carved.add(path)
+                        continue
+                    kept[path] = why
                 hit.setdefault(name, set()).add(path)
-    return [{"reason": "risk_floor", "class": action, "floor": name, "paths": sorted(hit[name])[:50]}
-            for name, action, _ in FLOOR if name in hit]
+    out = []
+    for name, action, _ in FLOOR:
+        if name not in hit:
+            continue
+        entry = {"reason": "risk_floor", "class": action, "floor": name, "paths": sorted(hit[name])[:50]}
+        if name == "agent-rules" and kept:
+            entry["not_carved"] = [{"path": p, "why": kept[p]} for p in sorted(kept)[:50]]
+        out.append(entry)
+    # Only paths the carve-out cleared outright: a lifted path that hits another class is still refused there.
+    carved = {p for p in carved if not any(p in paths for paths in hit.values())}
+    return out, sorted(carved)[:200]
 
 
 # --- text the gate reads ---------------------------------------------------------------------------
@@ -234,9 +353,9 @@ def parse_tier(body):
     return tiers[0], tags, None
 
 
-def parse_deploys(text):
-    """The `Merge deploys:` values in AGENTS.md, ignoring fenced and indented code. Returns
-    (values, malformed): the recognized values, and whether a line began that way and said something else."""
+def parse_setting(text, key, allowed, fold_case):
+    """The `<key>:` values in AGENTS.md, ignoring fenced and indented code. Returns (values, malformed):
+    the recognized values, and whether a line began that way and said something else."""
     values, malformed, fenced = [], False, False
     for line in text.splitlines():
         if re.match(r"\s{0,3}(```|~~~)", line):
@@ -244,15 +363,28 @@ def parse_deploys(text):
             continue
         if fenced or re.match(r"\s{4,}|\t", line):
             continue
-        m = re.match(r" {0,3}Merge deploys:[ \t]*(\S.*?)?[ \t]*$", line)
+        m = re.match(r" {0,3}" + re.escape(key) + r":[ \t]*(\S.*?)?[ \t]*$", line)
         if not m:
             continue
-        value = (m.group(1) or "").lower()
-        if value in ("nothing", "dev", "prod"):
+        value = m.group(1) or ""
+        value = value.lower() if fold_case else value
+        if value in allowed:
             values.append(value)
         else:
             malformed = True
     return values, malformed
+
+
+def parse_deploys(text):
+    """The `Merge deploys:` values: (values, malformed), see parse_setting."""
+    return parse_setting(text, "Merge deploys", ("nothing", "dev", "prod"), True)
+
+
+def parse_prose(text):
+    """The `Merge prose rules:` opt-in: `yes` or `no` when every such line says the same, exactly and in
+    lowercase; None when there is none, any is something else, or two disagree. Only `yes` lifts anything."""
+    values, malformed = parse_setting(text, "Merge prose rules", ("yes", "no"), False)
+    return values[0] if values and not malformed and len(set(values)) == 1 else None
 
 
 # --- the checks ----------------------------------------------------------------------------------------
@@ -351,7 +483,8 @@ def gate(repo, number, api):
 def check(repo, number, api):
     """(verdict, merge_text): the verdict, and the PR's title and body for the squash message."""
     result = {"clears": False, "repo": repo, "pr": number, "head_sha": None, "base": None, "identity": None,
-              "tier": None, "risk_tags": [], "merge_deploys": None, "refusals": []}
+              "tier": None, "risk_tags": [], "merge_deploys": None, "merge_prose": None, "carved_out": [],
+              "refusals": []}
     try:
         refusals, text = read_facts(repo, number, api, result)
     except Exception as e:  # noqa: BLE001 - a gate fails closed: anything unreadable refuses
@@ -387,8 +520,11 @@ def read_facts(repo, number, api, result):
 
     tier, tags, tier_problem = parse_tier(pr.get("body"))
     deploys, malformed = parse_deploys(agents) if agents is not None else ([], False)
+    prose = parse_prose(agents) if agents is not None else None
+    floor, carved = floor_refusals(files, prose=prose == "yes")
     result.update(tier=f"[{tier}]" if tier else None, risk_tags=[f"[{t}]" for t in tags],
-                  merge_deploys=("prod" if "prod" in deploys else deploys[0]) if deploys else None)
+                  merge_deploys=("prod" if "prod" in deploys else deploys[0]) if deploys else None,
+                  merge_prose=prose, carved_out=carved)
 
     out = []
     if pr["state"] != "open" or pr.get("merged"):
@@ -423,7 +559,7 @@ def read_facts(repo, number, api, result):
         out.append(refuse("tier", detail="the PR's tier is [study]"))
     if tags:
         out.append(refuse("risk_tag", detail=short("risk tags: " + " ".join(f"[{t}]" for t in tags))))
-    out += floor_refusals(files)
+    out += floor
     if "prod" in deploys:
         out.append(refuse("deploys", detail=f"AGENTS.md on {default} says Merge deploys: prod"))
     elif malformed or not deploys or len(set(deploys)) > 1:
