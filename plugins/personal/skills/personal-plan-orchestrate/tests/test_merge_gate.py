@@ -665,6 +665,8 @@ NEW_PATTERNS = [
     ("*.pbxproj", "dependencies", "App.xcodeproj/project.pbxproj", "ios/Other.pbxproj"),
     ("apphosting.yaml", "deploy", "apphosting.yaml", "web/apphosting.yaml"),
     ("*secret*/**", "secrets", "my-secrets/token.txt", "config/Secret/a.yaml"),
+    # the review of the carve-out (m4.s6): this repo's enforcement under agents/
+    ("agents/**", "agent-rules", "agents/Makefile", "svc/agents/lib/x.sh"),
 ]
 
 
@@ -694,6 +696,8 @@ def the_new_patterns_do_not_catch_lookalikes():
                  "docs/pbxproj.md", "apphosting.md"):
         got = mg.floor_classes(path)
         assert not set(got) & {"migrations", "dependencies", "deploy", "secrets"}, f"{path}: {got}"
+    for path in ("src/my-agents/x.py", "agentsx/y.py", "src/agents.py"):
+        assert "agent-rules" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
 
 
 # --- the prose carve-out -------------------------------------------------------------------------------
@@ -784,6 +788,35 @@ for _cls in CARVE_CLEARS:
     test(carve_clears(_cls))
 for _cls in CARVE_STAYS:
     test(carve_stays(_cls))
+
+# This repo's enforcement, from `git ls-files agents plugins/personal/hooks .claude` and the plugin's own scripts. An explicit
+# list, kept by hand: when a new enforcement file lands there, it joins this list.
+REPO_ENFORCEMENT = [
+    "agents/Makefile", "agents/cursor/hooks/enforce-denylist.sh",
+    "agents/lib/actions-check.py", "agents/lib/allowlist.jq", "agents/lib/allowlists-test.sh", "agents/lib/allowlists.py",
+    "agents/lib/allowlists.sh", "agents/lib/blocks-test.sh", "agents/lib/blocks.sh", "agents/lib/claude-dirs.sh",
+    "agents/lib/context-budget.py", "agents/lib/cursor-core-rule.py", "agents/lib/docs-check.py", "agents/lib/extensions-test.sh",
+    "agents/lib/extensions.sh", "agents/lib/hooks-test.sh", "agents/lib/hooks.sh", "agents/lib/local-marketplace.sh",
+    "agents/lib/manifests-check.py", "agents/lib/roundtrip-test.sh",
+    "agents/org/Makefile", "agents/org/claude-managed-base.json", "agents/org/claude-managed-settings.json", "agents/org/render.sh",
+    "agents/org/settings.json", "agents/org/settings_issue.py", "agents/org/tests/test_settings_issue.py",
+    "agents/tests/test-claude-dirs.sh", "agents/tests/test-doctor.sh",
+    "agents/allowlists/personal.json", "agents/allowlists/README.md", "agents/AGENTS.md",
+    "plugins/personal/hooks/claude-hooks.json", "plugins/personal/hooks/cursor-hooks.json", "plugins/personal/hooks/hooks.json",
+    ".claude/settings.json",
+    "plugins/personal/scripts/archive_guard.py", "plugins/personal/scripts/card_guard.py", "plugins/personal/scripts/pr_create.py",
+    "plugins/personal/scripts/session-start.sh", f"{KIT}/scripts/merge_gate.py", f"{KIT}/scripts/worker_guard.py",
+    f"{KIT}/scripts/shell_scan.py", "plugins/personal/skills/personal-review-guide/scripts/pr_body_guard.py",
+]
+
+
+@test
+def this_repos_enforcement_paths_stay_on_the_floor_with_the_opt_in_on():
+    for path in REPO_ENFORCEMENT:
+        assert "agent-rules" in mg.floor_classes(path) and not mg.prose_path(path), (path, mg.floor_classes(path))
+        v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+        floors = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "agent-rules"]
+        assert floors and floors[0]["paths"] == [path] and v["carved_out"] == [], (path, v)
 
 
 @test

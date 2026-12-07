@@ -89,7 +89,10 @@ FLOOR = [
     ("agent-rules", "owner", [
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "REVIEW.md", ".claude/**", ".cursor/**", ".codex/**", ".agents/**",
         ".grok/**", ".gemini/**", "*-plugin/**", "**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**",
-        ".githooks/**", ".husky/**", "allowlists/**"]),
+        ".githooks/**", ".husky/**", "allowlists/**",
+        # This repo's enforcement outside plugins/ (the installer, its hooks, libs, tests and org settings) lives
+        # under agents/: lean wide, a hit only sends the PR to the Owner.
+        "agents/**"]),
 ]
 # The auth class matches the words of a path (see words()): an exact word in AUTH_WORDS, a word that starts
 # with a stem in AUTH_STEMS (`authenticate`, `passwords`, `tokens`, `sessionStore`), or one that has an

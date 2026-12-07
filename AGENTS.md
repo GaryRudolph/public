@@ -27,9 +27,11 @@ Inside a run the root merges what the merge gate clears
 (`plugins/personal/skills/personal-plan-orchestrate/scripts.md` "The merge
 gate"). Merging to `main` deploys only the Owner's dev environment, and the
 prose rules (standards and skills' Markdown, `core.md`, the Cursor rule) may
-merge by the root; the gate, the scripts, hooks, guards, tests and settings
-that enforce them, and this file stay with the Owner. The gate reads the two
-lines below from `main`, so each stays at the start of its own line.
+merge by the root; this repo's enforcement paths, which the gate's floor
+lists, stay with the Owner: the gate and the other scripts, hooks, guards
+and tests under `plugins/`, everything under `agents/`, `.claude/`
+settings, and this file. The gate reads the two lines below from `main`,
+so each stays at the start of its own line.
 
 Merge deploys: dev
 

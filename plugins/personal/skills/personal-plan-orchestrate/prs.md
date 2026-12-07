@@ -74,9 +74,10 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   gate").
 - **A repo with `Merge prose rules: yes`** beside that line lets its prose
   rules (standards and skills' Markdown, `core.md`, the Cursor rule) clear
-  the floor; the scripts, hooks, guards, tests, settings and `AGENTS.md`
-  that enforce them still refuse ([`scripts.md`](scripts.md) "The prose
-  carve-out"). The gate lists what that cleared in `carved_out`, and a
+  the floor; the enforcement paths the floor lists (`AGENTS.md`, `.claude/`
+  settings, allowlists, `agents/`, and the scripts, hooks, guards and tests
+  under `plugins/` and `skills/`) still refuse ([`scripts.md`](scripts.md)
+  "The prose carve-out"). A path the floor doesn't list was never on it. The gate lists what that cleared in `carved_out`, and a
   prose path it kept, with why, in the `agent-rules` entry's `not_carved`.
   The check-in summary names the `carved_out` paths of each PR the root
   merged, so the Owner sees which rule changes went in without them.

@@ -134,7 +134,7 @@ prose carve-out below, and only by its own opt-in.
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
 | `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**`, `apphosting.yaml` |
-| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**` |
+| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**`, `agents/**` (this repo's installer, hooks, libs, tests and org settings) |
 
 **The prose carve-out.** With `Merge prose
 rules: yes`, the prose rules (standards, skills' Markdown, `core.md`, the
@@ -151,11 +151,14 @@ class, and no other, from a path when all of these hold:
 | Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone. A frontmatter opens with a run of three or more dashes at line 1 and closes at the next bare `---`. The patch touches it when the two sides' line 1 disagree on whether one opens (a line added above the opener switches it off, a line deleted above an inert `---` block switches it on), when a changed line 1 is a dash run, when either side changes a line at or above its closer or changes a `---`, or when a change it can't place (no line 1 shown and no `---` above it) has a `---` after it in the same hunk. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`, a change the patch can't place below the frontmatter stays too, and so does a patch that shows line 1 on one side only (a whole file added or deleted) |
 
 Any other class the path hits still refuses: `standards/secrets/` stays on
-`secrets`, a skill's `CHANGELOG.md` on `release`. So everything else stays
-on the floor in every repo, opted in or not: `merge_gate.py` and the
-skill's other scripts, hooks and guards, `claude-agents/`, allowlists,
-`.claude/` settings, CI workflows, tests, manifests, templates and
-`AGENTS.md`, which holds both lines. The frontmatter test reads only the
+`secrets`, a skill's `CHANGELOG.md` on `release`. The carve-out only
+lifts paths the floor lists, so what stays with the Owner, opted in or
+not, is the rest of that class: `AGENTS.md`, which holds both lines,
+`.claude/` and the other harness folders, `allowlists/`, `agents/`, and
+under `plugins/` and `skills/` the scripts (`merge_gate.py` among them),
+hooks, guards, tests, templates, `claude-agents/` and manifests; and every
+other class, CI workflows among them. A path the floor doesn't list, such as
+a `tests/` folder or a `Makefile` elsewhere in a repo, was never on it. The frontmatter test reads only the
 patch the files list already carries, so it costs no call, and a
 `SKILL.md` or Cursor rule body edit further than three lines from a `---`
 stays with the Owner. A `core.md` edit regenerates the Cursor rule, so it
