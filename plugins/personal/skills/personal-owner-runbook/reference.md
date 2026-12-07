@@ -100,8 +100,12 @@ wait on that write: the send carries `sid` and `fullOutputDoc` only when the
 write for exactly that text landed. Otherwise (the write failed or is still
 running, the text changed since, or the doc is over 256 KiB and was refused)
 it carries `output` cut to fit with `truncated: true`, and the page tells the
-Owner whether the save is still running or failed. A failed save isn't
-retried until the text or its images change.
+Owner whether the save is still running, failed or was too large. A doc
+refused for its size (the store answers `invalid_argument` for a body at or
+near 256 KiB, which the page measures) isn't retried until the text or its
+images change. Any other failure (a network blip, a refusal by the rules or
+a quota) is retried once about 30 seconds later and again on each Send to
+chat, never on a re-render, so a Send a moment later can carry the doc.
 
 ## Writing Stop if
 

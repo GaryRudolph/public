@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Offline tests for personal-owner-runbook's page: the template's script parses, and
 # its paste check (check()) finds stop and expect patterns line by line,
-# payload() stays inside Send to chat's bounds, a refused save isn't retried on
-# every render, and a send during a save reads as still saving. Needs node;
+# payload() stays inside Send to chat's bounds, a save refused for its size isn't
+# retried, any other failed save is retried after 30 s and on Send but never on a
+# render, and a send during a save reads as still saving. Needs node;
 # prints "SKIP:" at column 0 and passes without it, so CI's skip guard fails the job.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -73,32 +74,79 @@ expectEq("a tick older than changedIn is not done", [isDone("A"), isDone("B"), i
 // current version marks the changed step done.
 ticks.A = "agent"; tickVer.A = 3;
 expectEq("an agent tick over a stale Owner tick counts", isDone("A"), true);
-// Saving: a refused save isn't uploaded again on every render, only once the text changes;
-// Send during a pending save reads as still saving. A fake db and a hand-run timer.
+// Saving: a size refusal isn't uploaded again on every render, only once the text changes;
+// any other failure is retried once about 30 s later and on each Send, never on a render;
+// Send during a pending save reads as still saving. A fake db (rejecting with the store's
+// {code, message}) and hand-run timers.
 eval(src.match(/const imgKey = .*;/)[0].replace("const", "var"));
-for (const name of ["wantsSave", "saveState", "savePaste", "scheduleSave", "resumeSave"]) eval(grab(name));
-var drafts = {}, saves = {}, saveTimers = {}, notes = [], timers = [], sets = [], refuse = true;
-var setTimeout = (fn) => { timers.push(fn); return timers.length; };
+eval(src.match(/const DOC_CAP = .*;/)[0].replace("const", "var"));
+eval(src.match(/const RETRY_MS = .*;/)[0].replace("const", "var"));
+for (const name of ["wantsSave", "saveState", "tooBig", "savePaste", "saveNow", "scheduleSave", "resumeSave", "saveOnSend"]) eval(grab(name));
+var drafts = {}, saves = {}, saveTimers = {}, retryTimers = {}, notes = [], timers = [], sets = [], refuse = null;
+var setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
 var clearTimeout = (id) => { if (id) timers[id - 1] = null; };
-var showNote = (msg, kind) => notes.push(kind);
-var clearNote = () => {};
-var db = { doc: () => ({ set: (v) => { sets.push(v.output); return refuse ? Promise.reject(new Error("over 256 KiB")) : Promise.resolve(); } }) };
-const runTimers = async () => { const due = timers.filter(Boolean); timers = []; due.forEach((fn) => fn()); await new Promise((r) => setImmediate(r)); };
+var showNote = (msg, kind) => notes.push(kind + (/too large/.test(msg) ? ":too-big" : ":retry"));
+var clearNote = (kind) => notes.push("clear " + kind);
+var db = { doc: () => ({ set: (v) => { sets.push(v.output.length > 99 ? "big" : v.output); return refuse ? Promise.reject({ code: refuse, message: "refused" }) : Promise.resolve(); } }) };
+const settle = () => new Promise((r) => setImmediate(r));
+// Runs the debounce timers (700 ms), or with `all` the 30 s retry ones too.
+const runTimers = async (all) => {
+  const due = [], keep = [];
+  timers.forEach((t, i) => { if (t) (all || t.ms <= 700 ? due : keep).push(t); });
+  timers = keep; due.forEach((t) => t.fn()); await settle();
+};
+const pending = () => timers.filter(Boolean).map((t) => t.ms);
 (async () => {
   const S = { id: "M1", title: "Analyze" };
-  drafts.M1 = "huge paste";
+  const huge = "x".repeat(300 * 1024);
+  // A paste over 256 KiB: refused once, reported, and never tried again for the same text.
+  drafts.M1 = huge; refuse = "invalid_argument";
   resumeSave(S); await runTimers();
-  for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(); }
-  expectEq("a refused save is tried once, however often the page re-renders", [sets, notes], [["huge paste"], ["save:M1"]]);
-  scheduleSave(S); await runTimers();
+  for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(true); }
+  expectEq("a size refusal is tried once however often the page re-renders, and is reported",
+    [sets, notes, saves.M1.tooBig, pending()], [["big"], ["save:M1:too-big"], true, []]);
+  scheduleSave(S); await runTimers(true);
   expectEq("the same text typed again isn't re-uploaded", sets.length, 1);
-  drafts.M1 = "shorter paste"; refuse = false;
+  expectEq("Send after a size refusal says too big and doesn't retry", [saveOnSend(S, huge), sets.length], ["too-big", 1]);
+  // Changed text: saved again.
+  drafts.M1 = "shorter paste"; refuse = null; notes = [];
   resumeSave(S); await runTimers();
-  expectEq("changed text is saved again", [sets, saves.M1.ok], [["huge paste", "shorter paste"], true]);
-  expectEq("Send during a save reads as still saving", [
+  expectEq("changed text is saved again", [sets.slice(1), saves.M1.ok, notes], [["shorter paste"], true, ["clear save:M1"]]);
+  // A success isn't re-uploaded: not on a render, not on typing the same text, not on Send.
+  for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(true); }
+  scheduleSave(S); await runTimers(true);
+  expectEq("a same-text success isn't re-uploaded", [sets.length, saveOnSend(S, "shorter paste"), sets.length], [2, "saved", 2]);
+  // A network blip (unavailable) or a small write refused by the rules (invalid_argument on a
+  // body under the cap): not on a render, once after 30 s, then on each Send.
+  for (const code of ["unavailable", "invalid_argument"]) {
+    sets = []; notes = []; saves = {}; timers = [];
+    drafts.M1 = "paste " + code; refuse = code;
+    resumeSave(S); await runTimers();
+    for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(); }
+    expectEq(code + ": a render doesn't retry, one retry waits about 30 s", [sets.length, saves.M1.tooBig, notes, pending()], [1, false, ["save:M1:retry"], [RETRY_MS]]);
+    await runTimers(true);
+    expectEq(code + ": the 30 s retry runs once and doesn't loop", [sets.length, pending()], [2, []]);
+    expectEq(code + ": Send retries it", [saveOnSend(S, drafts.M1), sets.length], ["retrying", 3]);
+    await settle();
+    refuse = null;
+    expectEq(code + ": Send retries again", [saveOnSend(S, drafts.M1), sets.length], ["retrying", 4]);
+    await settle();
+    expectEq(code + ": once it lands, Send doesn't upload it again", [saveOnSend(S, drafts.M1), sets.length, notes.slice(-1)], ["saved", 4, ["clear save:M1"]]);
+  }
+  const failedRec = { text: "t", imgs: "", ok: false, done: true };
+  expectEq("wantsSave: a retry asks again for a failure, never for a size refusal, a landed or a running save", [
+    wantsSave(failedRec, "t", "", true), wantsSave(failedRec, "t", "", false), wantsSave({ ...failedRec, tooBig: true }, "t", "", true),
+    wantsSave({ ...failedRec, ok: true }, "t", "", true), wantsSave({ ...failedRec, done: false }, "t", "", true), wantsSave(failedRec, "u", "", false)],
+    [true, false, false, false, false, true]);
+  expectEq("saveState: saving, failed, too-big and saved", [
     saveState(undefined, "t", true), saveState({ text: "t", ok: false, done: false }, "t", false), saveState({ text: "old", ok: true, done: true }, "t", true),
-    saveState({ text: "t", ok: false, done: true }, "t", false), saveState(undefined, "t", false), saveState({ text: "t", ok: true, done: true }, "t", false)],
-    ["saving", "saving", "saving", "failed", "failed", "saved"]);
+    saveState({ text: "t", ok: false, done: true }, "t", false), saveState({ text: "t", ok: false, done: true, tooBig: true }, "t", false),
+    saveState(undefined, "t", false), saveState({ text: "t", ok: true, done: true }, "t", false)],
+    ["saving", "saving", "saving", "failed", "too-big", "failed", "saved"]);
+  expectEq("tooBig: only an argument refusal of a body near the cap", [
+    tooBig({ code: "invalid_argument" }, { output: huge }), tooBig({ code: "transform_error" }, { output: huge }),
+    tooBig({ code: "unavailable" }, { output: huge }), tooBig({ code: "invalid_argument" }, { output: "small" }), tooBig(undefined, { output: huge })],
+    [true, true, false, false, false]);
   process.exit(failed ? 1 : 0);
 })();
 NODE
