@@ -35,9 +35,11 @@ change it: `<minutes>`.
    (`--filter=...[origin/main]`, `nx affected`). In other languages, keep the
    path-to-unit map by hand until it is wrong twice, then adopt a build tool
    with a dependency graph (Nx, Turborepo or Bazel).
-5. Add one aggregator job, `ci`, that passes when every job it needs passed
-   or was skipped, and make it the only required check. A workflow-level
-   `paths:` filter leaves a required check that never reports, and a matrix
+5. Add one aggregator job, `ci`, and make it the only required check. Give it
+   `if: always()` and have it fail when any `needs.*.result` is `failure` or
+   `cancelled`; passed and skipped are fine. Without `always()`, a failed
+   job skips `ci`, and GitHub counts a skipped required check as passing. A
+   workflow-level `paths:` filter leaves a required check that never reports, and a matrix
    skipped by `if:` reports under its unexpanded name.
 6. Run the full suite on pushes to `main` and in merge groups. That is the
    net for a dependency the map missed.

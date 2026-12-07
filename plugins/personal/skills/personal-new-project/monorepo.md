@@ -23,10 +23,13 @@ Create only the directories the product has today. An empty `apps/` or
 
 Each unit carries its own manifest, its own `Makefile` with the standard
 vocabulary (makefile.md leaf repo), its own tests and its own README. The
-root `Makefile` is a thin loop: `build`, `lint`, `test`, `ci` and `clean`
-run each unit's target from a `UNITS` list, and `ci` also runs `check-oss`.
-This is not makefile.md's "workspace repo", which orchestrates several git
-repos; here there is one repo and one `triage.yaml` naming every toolchain.
+root `Makefile` follows the leaf contract in full, `help`, `init` and
+`doctor` included (`doctor` runs the one root `triage.yaml`, which names
+every toolchain). Its `build`, `lint`, `format`, `test`, `ci` and `clean`
+loop over a `UNITS` list of the units that exist, calling each unit's own
+target. This is not makefile.md's "workspace repo", which orchestrates
+several git repos; here there is one repo. `ci` gains `check-oss` when
+`oss/` gets its first package, not before (see Import-clean).
 
 ## Workspace per language
 
@@ -57,14 +60,22 @@ scaffold a placeholder note, not a license) and a manifest whose name could
 be published. No hostnames, project ids, internal package names or ticket
 ids in its code, comments, tests or fixtures.
 
+It is also standalone: it does not inherit from the workspace root, so no
+`workspace = true` fields in Rust, no pnpm `catalog:` versions, no shared
+Gradle settings or version catalog. It carries its own lockfile (and its own
+`settings.gradle.kts` for Kotlin), which makes the copy below build against
+the pins it will publish with. Members outside `oss/` may inherit freely.
+
 The check is the definition: the package builds and tests alone. Add this
-to the root `Makefile` once `oss/` exists:
+to the root `Makefile` with the first `oss/` package, and add it to `ci`:
 
 ```make
 check-oss: ## Prove each oss/ package builds and tests on its own
 	@for p in oss/*/; do \
+	  [ -d "$$p" ] || continue; \
 	  d=$$(mktemp -d) || exit 1; cp -R "$$p". "$$d"; \
-	  $(MAKE) -C "$$d" build test || exit 1; rm -rf "$$d"; \
+	  $(MAKE) -C "$$d" build test; rc=$$?; rm -rf "$$d"; \
+	  [ $$rc -eq 0 ] || exit $$rc; \
 	done
 ```
 

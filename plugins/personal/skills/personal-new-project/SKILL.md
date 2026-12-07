@@ -82,11 +82,12 @@ or `Change` followed by a text question for what to change).
 
 ## 5. Scaffold to the standards
 
-Load only what the stack needs from `../personal-standards/standards/`:
+For a product, start with [`monorepo.md`](monorepo.md): the workspace layout
+per language, import-clean `oss/` packages and the `check-oss` target, and the
+`runbooks/monorepo.md` it copies in (affected-only CI, going public).
 
-- [`monorepo.md`](monorepo.md), for a product: the workspace layout per
-  language, import-clean `oss/` packages and the `check-oss` target, and the
-  `runbooks/monorepo.md` it copies in (affected-only CI, going public)
+Then load only what the stack needs from `../personal-standards/standards/`:
+
 - `architecture.md` plus `<language>/architecture.md`: layering, constructor
   injection with a single composition root, error handling; for an HTTP
   service or a deployed static site, the health document and its paths,
