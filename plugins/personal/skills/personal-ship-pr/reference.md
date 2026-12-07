@@ -118,11 +118,22 @@ land, `git fetch` and reset the local branch to it, and don't run
 PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
 (`../personal-plan-orchestrate/scripts/restack.py`) with `base_pr`'s
 `merge_commit_sha` and `head_sha`, and tier only what it leaves
-conflicted. Its `diff_changed` line says whether the layer's own diff
-changed: when it is true, rerun `/code-review` on the new head before
-reporting merge-ready, and say so in the report. Don't merge the default
-branch in by hand, which conflicts wherever this PR edited the base PR's
-lines again.
+conflicted. Its `diff_changed` line says whether the layer's own changed
+lines changed (context lines and line numbers don't count). After a clean
+restack, false means the earlier review stands. A resolved conflict is
+tiered whatever it prints: a resolution that keeps the layer's lines but
+moves them prints false too. Otherwise, on true, tier what changed as
+"Tier the resolution" below says,
+reading the layer's diff before against after instead of a remerge-diff
+(a restack's merge commit has the base PR's changes on one side, so its
+remerge-diff shows those too): `diff <(git diff -U0 <base> <head>)
+<(git diff -U0 <squash> <new_head>)`, with the shas from `restack.py`'s
+facts. The tiers and what each buys are the same as for any conflict:
+`[skip]` and `[check]` keep the earlier review and rerun no
+`/code-review` or `/security-review`; `[study]` is an exit, and the
+review reopens only once the Owner (in a run, the root) has decided the
+resolution. Don't merge the default branch in by hand, which conflicts
+wherever this PR edited the base PR's lines again.
 
 ## Tier the resolution
 

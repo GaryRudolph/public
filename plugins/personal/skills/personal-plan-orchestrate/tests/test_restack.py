@@ -135,7 +135,7 @@ def case_later_fix(tmp):
 
 
 def case_context_changed(tmp):
-    print("a clean restack whose context lines changed on main reports a changed diff")
+    print("a clean restack whose context lines changed on main leaves the layer's diff unchanged")
     repo = os.path.join(tmp, "repo")
     os.makedirs(repo)
     git(repo, "init", "-q", "-b", "main")
@@ -150,7 +150,65 @@ def case_context_changed(tmp):
     git(repo, "switch", "-q", "car2")
     code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 0 without conflicts", code == 0 and facts.get("result") == "restacked", err or facts)
+    check("only context moved: the layer's diff is unchanged", facts.get("diff_changed") == "false", facts)
+
+
+def list_conflict(tmp):
+    """A list both this layer and another PR on main appended to after the same entry."""
+    repo = os.path.join(tmp, "repo")
+    os.makedirs(repo)
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "F", **{"list.txt": lines("a", "b", "c"), "g.txt": lines("g")})
+    git(repo, "switch", "-q", "-c", "lower")
+    lower = commit(repo, "lower", **{"g.txt": lines("g", "lower")})
+    git(repo, "switch", "-q", "-c", "car2")
+    commit(repo, "car2", **{"list.txt": lines("a", "b", "x", "c")})
+    squash = squash_merge(repo, "lower", extra={"list.txt": lines("a", "b", "y", "c")})
+    git(repo, "switch", "-q", "car2")
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
+    check("exits 3 on the list", code == 3 and facts.get("conflicts") == "list.txt", facts)
+    return repo
+
+
+def case_conflict_keep_both(tmp):
+    print("a conflict resolved by keeping both sides' entries leaves the layer's diff unchanged")
+    repo = list_conflict(tmp)
+    write(repo, "list.txt", lines("a", "b", "y", "x", "c"))
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
+    check("the layer still adds just its entry", facts.get("diff_changed") == "false", facts)
+    check("reports the shas the interdiff needs", all(facts.get(k) for k in ("head", "base", "squash", "new_head")), facts)
+
+
+def case_conflict_combined(tmp):
+    print("a conflict resolved by writing a combined line changes the layer's diff")
+    repo = list_conflict(tmp)
+    write(repo, "list.txt", lines("a", "b", "xy", "c"))
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
     check("the layer's diff changed", facts.get("diff_changed") == "true", facts)
+
+
+def case_conflict_started_by_older_copy(tmp):
+    print("--finish on a restack an older copy started (no saved base) still finishes")
+    repo = list_conflict(tmp)
+    os.remove(os.path.join(git(repo, "rev-parse", "--absolute-git-dir"), "restack-base"))
+    write(repo, "list.txt", lines("a", "b", "y", "x", "c"))
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
+    check("with nothing to compare, says the diff changed", facts.get("diff_changed") == "true", facts)
+
+
+def case_stale_base_cleared(tmp):
+    print("a base left by a restack abandoned by hand is cleared by the next restack")
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower")
+    git(repo, "switch", "-q", "car2")
+    stale = os.path.join(git(repo, "rev-parse", "--absolute-git-dir"), "restack-base")
+    write(repo, ".git/restack-base", "deadbeef\n")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
+    check("exits 0", code == 0, err or facts)
+    check("the stale base is gone", not os.path.exists(stale))
 
 
 def case_conflict(tmp):
@@ -171,7 +229,7 @@ def case_conflict(tmp):
     git(repo, "add", "c.txt")
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
-    check("a resolved conflict always changes the diff", facts.get("diff_changed") == "true", facts)
+    check("a new file resolved into main's copy of it changes the diff", facts.get("diff_changed") == "true", facts)
     check("back on the branch", git(repo, "symbolic-ref", "--short", "HEAD") == "car2")
     parents = git(repo, "rev-list", "--parents", "-n1", "HEAD").split()[1:]
     check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
@@ -219,8 +277,9 @@ def main():
     if shutil.which("git") is None:
         print("SKIP: git not found")
         return 0
-    for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict, case_blank_context_and_setext,
-                 case_preconditions):
+    for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict_keep_both,
+                 case_conflict_combined, case_conflict_started_by_older_copy,
+                 case_stale_base_cleared, case_conflict, case_blank_context_and_setext, case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)
     print("restack: " + ("all passed" if failures == 0 else f"{failures} failed"))

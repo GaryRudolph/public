@@ -61,7 +61,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 | The gate | The root |
 | --- | --- |
-| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack's change to the diff was tiered `[study]` and not reviewed since, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
 | Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
 | Refuses, class `owner` (the risk floor, `[study]`, `[skip]` with carved-out prose, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
@@ -128,18 +128,24 @@ a PR that waits for the Owner.
    stacked directly on it the restack message. That driver retargets its
    PR, runs `restack.py`, reruns its checks and reports merge-ready again,
    saying whether the restack changed its diff (`restack.py` prints
-   `diff_changed`). With no driver alive the root restacks in a worktree of
-   that branch.
-5. **A restack that changed the layer's diff reopens its PR review**: the
-   driver reruns `/code-review` on the new head before reporting, and the
-   root merges nothing on the earlier review. A restack that only moved the
-   base keeps the review.
+   `diff_changed`, ignoring context lines) and, when it did, the change's
+   tier. With no driver alive the root restacks in a worktree of that
+   branch.
+5. **A restack keeps the PR review unless its change is `[study]`**: the
+   driver tiers what changed in the layer's diff as `personal-ship-pr`
+   reference.md "Restacking" says. `[skip]` or `[check]` (both sides kept,
+   or a few lines written to combine them) keeps the earlier review, with
+   no new `/code-review` or `/security-review`, like any conflict
+   resolution. `[study]` goes as "Conflicts" below says, and once the root
+   has decided it, the driver reruns `/code-review` on the new head before
+   the root merges.
 6. **Then the gate**, as for any PR. The root merges a low-risk layer
    itself.
 7. **When the walk changes a base**, the rework is the root's: a new step
    for the base's driver, then each layer above merges the lower branch in
    (a merge, never a rebase) and fixes what the change broke. A layer whose
-   diff changed has its review reopened.
+   diff the rework changed has its review reopened: that is new code, not a
+   conflict resolution.
 
 ## Conflicts
 
