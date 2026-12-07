@@ -404,7 +404,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
 | 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
 | 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
-| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
+| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s11 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
 
 ## Decision log
 
@@ -495,6 +495,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D30, reversible (Owner, 07:25 UTC): the root's merge command passes the prompt through an exact-parse allow hook (C11, option a).** "a but make sure claude code honors a hook's allow, if necessary do a quick check before we build it." The check: a live test failed to authenticate a nested `claude` on this runner, so the root read the hooks and permissions docs (via a docs subagent): a PreToolUse `allow` skips the prompt in default and acceptEdits, for plugin hooks too; deny and ask rules still win; plan mode ignores it; the auto-mode classifier case is undocumented. Every outcome fails closed, so the root built it: m4.s7, folded into PR 5. Undo: remove the hook; merges prompt again. PR 5.
 - **D31, reversible: r3's fix findings join the running PRs, by file.** PR 4 gets m4.s8 (gate fixes f2, f3, f6, f7, f24: they narrow what the gate clears, so they land with the carve-out that widens it); PR 5 gets m4.s9 (f13, f21, f22, f23: scripts and tests); PR 6 gets m4.s10 (f4, f10-f12, f14-f20, f25: prose, the runbook and the scaffold). Its decisions are C12-C16. Undo: split a step into its own PR. PRs 4-6.
 - **D32, reversible: the r3 register lives on the run branch until the closing PR.** `specs/reviews/2026-12-07-r3-incremental-findings.md`; its log row waits for C13, which decides where r3 sits against the unreviewed range. Undo: land it in its own PR.
+- **D33, reversible (Owner, 07:50 UTC): the "handed to" line becomes a standard.** "I like that 'handed to <session link>' as a clear baton pass. Can that be made a standard?" Any session whose work continues in a session it started ends on `🏁 Done: <what> handed to <session link>; archive this session`, with a 🏁 title and a "(handed to <what>)" suffix. m4.s11, PR 6. Undo: drop the clause from core.md "Say where a session stands".
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -745,6 +746,10 @@ r3.f13, f21, f22, f23 (D31).
 #### s10 - [exec] r3 prose, runbook and scaffold fixes
 State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:45 UTC, PR 6 (its driver).
 r3.f4, f10-f12, f14-f20, f25 (D31).
+
+#### s11 - [exec] The "handed to" line as a standard
+State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:50 UTC, PR 6 (its driver).
+core.md "Say where a session stands", ship-pr "Status", session-handover.md; personal-plan cites it (D33).
 
 #### s4 - [exec] OSS starts in its own repo (C5)
 State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
