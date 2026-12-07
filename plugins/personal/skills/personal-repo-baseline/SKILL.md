@@ -102,8 +102,9 @@ the Owner confirms the repo. Call out:
   directories without a `README.md` (candidates only), and no workflow
   running lychee
 - the `Merge deploys:` line: read `AGENTS.md` itself (the facts only say
-  whether it exists) and list each line that starts `Merge deploys:`,
-  skipping fenced and indented code, with its value. Report one of: none
+  whether it exists) and list each line that starts `Merge deploys:`
+  after at most three spaces (as the merge gate counts it), skipping fenced
+  code and lines indented four spaces or a tab, with its value. Report one of: none
   (root merges stay off), one valid line (correct, leave it), a line with
   an invalid value, or two or more lines that disagree. When `AGENTS.md`
   isn't on the default branch yet, say the line only counts once it is
@@ -223,8 +224,10 @@ fence, once, to the repo's `AGENTS.md`: an existing file gets it as a hand
 edit shown as a diff first, after its other sections; no `AGENTS.md` gets a
 new one holding the line (the `## Docs` section joins it from the docs map
 item). With no value, write nothing.
-`AGENTS.md` is on the merge gate's risk floor, so the line reaches the
-default branch in a PR the Owner merges; say so.
+`AGENTS.md` is on the merge gate's risk floor, so in an existing repo the
+line reaches the default branch in a PR the Owner merges; say so. A brand-new
+repo has no PR yet: the line goes in its first commit on `main`, when the Owner
+asks (core.md), and the gate counts it from there.
 
 **GitHub.** Read reference.md "Managed by an infrastructure repo", "GitHub"
 and "On a runner, don't send the PATCH" before sending anything. Send the
@@ -240,7 +243,7 @@ hand").
 
 Re-run `repo-facts.sh` on each changed repo and check every applied item now
 matches its template. Report anything that didn't take. For the merge
-deploys line, grep `AGENTS.md` for `^Merge deploys:` and confirm there is
+deploys line, grep `AGENTS.md` for `^ \{0,3\}Merge deploys:` and confirm there is
 exactly one, with the value the Owner chose, outside any code fence; or, after
 `Not now` or no answer, that there is none, and report "root merges stay off
 for this repo".

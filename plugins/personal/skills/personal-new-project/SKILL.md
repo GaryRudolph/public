@@ -37,7 +37,8 @@ organization's infrastructure repo in infrastructure.md), and name the
 exception in the stack proposal. OSS is one of them and starts as its own
 repo: a library, or the public half of open core, is scaffolded as a repo of
 its own (step 5), and the product's repo declares a dependency on its
-published package. Nothing that may go public goes in the monorepo.
+published package once a first release exists (until then the product pins a
+git reference to it). Nothing that may go public goes in the monorepo.
 
 Pick a boring, proven stack. If the request doesn't name it, propose one
 with a sentence of reasoning each, and wait for the Owner to confirm in a
@@ -137,7 +138,9 @@ repo's `AGENTS.md`. Never guess it: scaffolding a deploy workflow doesn't
 answer it. A declined, dismissed or missing answer leaves `AGENTS.md` with no
 line, which means root merges stay off for the repo and every merge waits for
 the Owner. This skill asks nothing of its own; make sure the question was
-asked before reporting done, and say which way it went.
+asked before reporting done, and say which way it went. When the baseline's
+dialog never ran (skipped, auto-resolved, or no dialog tool on a runner), report
+"no Merge deploys line, root merges off" instead of done.
 
 A brand-new repo starts on `main`, a shared branch, so commits wait until
 the Owner asks (core.md); a task branch can follow once `main` has its first

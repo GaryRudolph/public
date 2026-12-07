@@ -6,7 +6,8 @@ exceptions gets the single-package layout instead: no `services/`, `apps/`
 or `packages/` split, one manifest at the root. New OSS is one of those
 exceptions: a library, or the public half of open core, is scaffolded as a
 repo of its own with this single-package layout, and the product repo
-declares a dependency on its published package.
+declares a dependency on its published package once a first release exists
+(until then it pins a git reference to the library).
 
 Create only the directories the product has today. An empty `apps/` or
 `packages/` is scaffolding for a future nobody asked for.
