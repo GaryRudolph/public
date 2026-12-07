@@ -38,7 +38,7 @@ state, its head commit, its checks.
 | --- | --- |
 | `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
 | `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
-| `merged` | For the Owner's merge: records `merged`, sends the restack message to each PR stacked on it, and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
+| *(no report)* | A driver ends at merge-ready or blocked and archives with its report ([`waiting.md`](waiting.md)), so it never reports `merged`. For the Owner's merge the root finds it on GitHub at a wake, records `merged`, restacks each PR stacked on it, and starts what waited on the merge. Its own merge it already knows |
 
 ## Merging
 
@@ -124,13 +124,13 @@ a PR that waits for the Owner.
    branch.
 3. **Four layers at most.** A unit that would be the fifth stays `todo`
    until the bottom merges.
-4. **When a base merges**, by the root or by the Owner, send each driver
-   stacked directly on it the restack message. That driver retargets its
-   PR, runs `restack.py`, reruns its checks and reports merge-ready again,
-   saying whether the restack changed its diff (`restack.py` prints
-   `diff_changed`, ignoring context lines) and, when it did, the change's
-   tier. With no driver alive the root restacks in a worktree of that
-   branch.
+4. **When a base merges**, by the root or by the Owner, restack each PR
+   stacked directly on it. A driver still building it gets the restack
+   message and reports merge-ready again; with no driver alive, which is the
+   usual case, the root restacks in a worktree of that branch. Either way:
+   retarget the PR, run `restack.py`, rerun the checks and record whether
+   the restack changed the diff (`restack.py` prints `diff_changed`,
+   ignoring context lines) and, when it did, the change's tier.
 5. **A restack keeps the PR review unless its change is `[study]`**: the
    driver tiers what changed in the layer's diff as `personal-ship-pr`
    reference.md "Restacking" says. `[skip]` or `[check]` (both sides kept,
@@ -150,8 +150,9 @@ a PR that waits for the Owner.
 ## Conflicts
 
 Parallel units keep to separate files, so a conflict shows up at a restack
-or when a PR falls behind its base. The driver holding that PR resolves it
-and tiers the resolution as `personal-ship-pr` "Keeping up with the base"
+or when a PR falls behind its base. The driver building that PR resolves it,
+and the root does once the driver has ended (a replacement driver when it
+needs a build), and tiers the resolution as `personal-ship-pr` "Keeping up with the base"
 says:
 
 - `[skip]` or `[check]` (both sides kept, or a few lines written to combine
@@ -164,7 +165,7 @@ says:
 ## Flakes
 
 A check that fails for no reason the diff explains gets one re-run, by the
-PR's driver. If it fails again the driver reports `blocked`, and the root
+PR's driver while it builds, by the root after that. If it fails again the driver reports `blocked`, and the root
 adds a step that fixes the flake and runs it like any other; the same when
 one check flakes in a second PR. Nobody raises a timeout, loosens an
 assertion or skips the check to get a PR green, and a flake never goes to

@@ -87,8 +87,8 @@ scheduled wake), the root does these in order:
    ([`waves.md`](waves.md)); check in when one is due
    ([`checkin.md`](checkin.md)).
 5. **Leave.** Write the Status line, run `plan_state.py`, commit and push
-   the run branch, keep exactly one fallback wake while a child runs, and
-   end the turn. A wake that changed nothing gets one sentence and no commit.
+   the run branch, keep exactly one fallback wake while a child runs or a PR waits for the
+   Owner's merge, and end the turn. A wake that changed nothing gets one sentence and no commit.
 
 ## Phases
 

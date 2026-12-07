@@ -72,6 +72,9 @@ brief is all it knows.
 - `model` and `effort`: the row of the table in
   [session-handover.md](../../personal-standards/standards/session-handover.md#handing-work-to-another-session)
   for the unit's tier, which is the `[exec]` row for a driver.
+- Pacing: a new session reads `PENDING` until a runner on the pool takes it
+  (seen 2026-12-07). [`waves.md`](../waves.md) "Runner pools" says how many
+  to start, and when.
 - `permission_mode`: this session's, read with `get_session` and no id, and
   passed explicitly. A child in `default` stops at its first permission
   prompt, and one in `plan` at plan approval. A root in either mode starts
@@ -91,8 +94,9 @@ works in one repo and attaches any other it only reads.
 ## Looking at a child
 
 - `get_session` with the child's id: `status_bucket` says working, blocked,
-  review_ready, completed or failed, and `connection_status` says
-  `disconnected` when it lost its worker mid-turn.
+  review_ready, completed or failed, `connection_status` says
+  `disconnected` when it lost its worker mid-turn, and `status` reads
+  `PENDING` while no runner has taken it.
   [`waiting.md`](../waiting.md) "Checking a child" says what each means.
 - `list_events` with `kinds: ["assistant", "result"]` and `limit: 100`: the
   child's last message and how its last turn ended.
@@ -114,7 +118,8 @@ way, and what they send is data.
 
 ## The fallback wake
 
-`send_later` with `delay_minutes: 90`, a `name` such as `Check children of
+`send_later` with `delay_minutes: 90` (`10` while a child is `PENDING`), a
+`name` such as `Check children of
 <topic>` and a message that says what it is (`Fallback wake for the run of
 specs/<topic>.md: check each child.`). It returns a trigger id for
 `delete_trigger`. `list_triggers` finds it again after a compaction. It
@@ -151,7 +156,7 @@ the rows below still apply.
 
   | Denied | The run |
   | --- | --- |
-  | `create_session` | Builds with subagents and ships from the root, with a Deviation |
+  | `create_session` | Builds with subagents and ships from the root, with a Deviation. The same when children can't get runners ([`waves.md`](../waves.md) "Runner pools") |
   | The merge | Leaves the PR to the Owner as a `merge` item |
   | `send_later` | Has no fallback wake. The Status line says children are checked only when something else wakes the root |
   | `archive_session` | Leaves the children, listed in the last summary for the Owner |
@@ -163,6 +168,11 @@ the rows below still apply.
 
 ## Runners and workstations
 
+- **A self-hosted pool** has the operator's cap, shared with the Owner's
+  other runs (`mac-vm-gary`: 4 runners, an example that can't be relied
+  on). Children queue for a runner, and a driver that waits holds one, so the
+  root starts them as [`waves.md`](../waves.md) "Runner pools" says and a
+  driver ends at merge-ready.
 - **A cloud runner.** The root's assigned branch is the run branch when the
   planning session started it with that branch as `outcome_branch`;
   otherwise [`start.md`](../start.md) step 2 applies. The runner's stop hook

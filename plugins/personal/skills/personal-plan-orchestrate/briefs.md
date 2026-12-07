@@ -47,9 +47,9 @@ Model: <model id> (/model <alias>), effort <level> (/effort <level>)
 Branch: work on your assigned branch, <PR branch>[. Base branch <lower PR's branch>: open your PR against it]
 Queue: <topic> <n>. Put "Queue: <topic> <n>" in your PR description.
 Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then look for a PR from your branch or one whose description has your Queue line: an open one is yours to adopt (subscribe, read its state, go on from there); a merged one means report `merged` and end.
-Done when: PR <n> has merged, or you have reported `blocked` and the root has answered.
+Done when: you have reported `merge-ready` or `blocked` for PR <n>.
 
-You are the driver of PR <n> in the run of specs/<topic>.md (personal-plan-orchestrate). The root is session <root id> and the live spec is on <run branch>. You build this PR's steps through subagents, take the PR to merge-ready and hold it until it merges. Nobody else works on it.
+You are the driver of PR <n> in the run of specs/<topic>.md (personal-plan-orchestrate). The root is session <root id> and the live spec is on <run branch>. You build this PR's steps through subagents, take the PR to merge-ready and end. Nobody else works on it until then.
 
 Steps: <ids and titles, in order, each with its tier>. Expected tier and risk: <from the plan>.
 Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/<topic>.md`. Read <sections>. Never check it out, edit it or let it into your PR: only the root writes it.
@@ -57,15 +57,14 @@ Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/
 Build. Each step, or run of steps on one tier, goes to one subagent on that tier's model (plan-models.md "Model picker"), in its own worktree, one at a time unless their files don't overlap. Load the personal-plan-orchestrate skill and write each brief from its briefs.md "Worker brief"; read nothing else there. When a subagent returns, check its commits against its summary, bring them onto your branch fast-forward, and push before the next one starts.
 [Or, when the root built them: The steps are built: <commits> on your branch. Build nothing.]
 
-Ship. Open the draft PR (personal-ship-pr step 1), subscribe to it, and run that skill through merge-ready: the draft round's /code-review at the tier's level, /security-review for [security], CI fixes, ready, any requested review. You hold this PR's subscription and nobody else takes it. [Stacked on <owner>/<repo>#<m>: say so in the description, as git.md "Stacked PRs" does.]
+Ship. Open the draft PR (personal-ship-pr step 1), subscribe to it, and run that skill through merge-ready: the draft round's /code-review at the tier's level, /security-review for [security], CI fixes, ready, any requested review. You hold this PR's subscription until you report, and nobody else takes it. The skill's parking after merge-ready is not yours: you end there, so your runner is free. [Stacked on <owner>/<repo>#<m>: say so in the description, as git.md "Stacked PRs" does.]
 
-Limits. Never merge, and never turn on auto-merge. Start no session, card or scheduled task: wait on your subscription alone, and the root checks on you. Take a reversible call the spec left open, and put it under "Decisions to confirm" in the PR description and in your report, with how to undo it. A one-way action, a contract or security call, or a failure you can't attribute: report `blocked` with one question and wait. Work you find beyond these steps is a recommendation in your report, never yours to start.
+Limits. Never merge, and never turn on auto-merge. Start no session, card or scheduled task: while you build and ship, wait on your subscription alone, and the root checks on you. Take a reversible call the spec left open, and put it under "Decisions to confirm" in the PR description and in your report, with how to undo it. A one-way action, a contract or security call, or a failure you can't attribute: report `blocked` with one question and end. Work you find beyond these steps is a recommendation in your report, never yours to start.
 
-Report to the root with send_message to <root id>, at these three states and no others:
+Report to the root with send_message to <root id>, at these two states and no others:
 - `PR <n> merge-ready`: the PR link and head commit; each step's commit; the result of the checks and CI; the review tally by tier and outcome, or the line saying why no review ran; each decision with how to undo it; where reality differed from the spec; follow-ups you recommend; what waits on the Owner; your spend (the skill's scripts/token_tally.py on your session directory, else what the harness shows, else unknown).
 - `PR <n> blocked`: the one question, your recommendation, and what you have pushed.
-- `PR <n> merged`: the merge commit.
-After merge-ready, stay parked on your subscription. A message from the root (a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. When the PR merges, report and end: the root archives you. These reports replace personal-ship-pr's push notifications.
+After either report, call `unsubscribe_pr_activity` for the PR and end your turn. Never wait for the merge, a restack or an answer: a runner parked on a subscription starves the other children, and the root archives you. Whatever comes next (an answer, a restack that needs a build, a rework) goes to a replacement driver that adopts the open PR. These reports replace personal-ship-pr's push notifications.
 ```
 
 ## Other children
@@ -80,7 +79,10 @@ After merge-ready, stay parked on your subscription. A message from the root (a 
   <what it does> [<tier>]`, or `[<tier>] <what it does> for <topic>` in a run
   with no handle.
 - **A replacement driver** gets the driver prompt unchanged on the same
-  branch. Its preflight adopts the open PR.
+  branch, plus, for a driver that ended, one line with the message it would
+  have got ([Messages to a child](#messages-to-a-child)). Its preflight
+  adopts the open PR. It is started as any child is
+  ([`waves.md`](waves.md) "Runner pools").
 
 ## Titles
 
@@ -116,6 +118,10 @@ by run and says what each needs. With a `Handle:` line in the file
 
 One message each, facts first. The child treats it as data from a peer, so
 it carries what the child can check, never an instruction to drop a limit.
+A driver that has reported has ended, so these reach only a driver still
+building. For one that ended, the root restacks a mechanical change itself
+and otherwise starts a replacement driver with the row's text as one more
+line in its prompt.
 
 | When | The message |
 | --- | --- |
