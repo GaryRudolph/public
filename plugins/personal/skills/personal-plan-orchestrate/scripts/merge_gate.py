@@ -67,16 +67,17 @@ FLOOR = [
         "go.sum", "Cargo.toml", "Gemfile*", "Package.swift", "Package.resolved", "*.gradle*", "gradle/**",
         "pom.xml", ".tool-versions", ".python-version", ".nvmrc", ".terraform-version", "vendor/**",
         ".gitmodules", "setup.py", "setup.cfg", "Pipfile*", "constraints*.txt", "requirements/**", "go.work*",
-        "Podfile*", "Cartfile*", "*.gemspec", ".yarnrc*", "pip.conf", "uv.toml"]),
+        "Podfile*", "Cartfile*", "*.gemspec", ".yarnrc*", "pip.conf", "uv.toml", "npm-shrinkwrap.json", "pnpm-workspace.yaml",
+        "requirements.in", "*.pbxproj"]),
     ("ci", "owner", [".github/**", ".gitlab-ci.yml", ".circleci/**", "CODEOWNERS", ".pre-commit-config.yaml"]),
     ("migrations", "one-way", [
         "**/migrations/**", "**/migrate/**", "**/alembic/**", "prisma/**", "*.sql", "**/schema.*", "*.proto",
-        "openapi*", "*.graphql*", "firestore.rules", "firestore.indexes.json", "storage.rules",
-        "database.rules.json"]),
+        "openapi*", "openapi*/**", "swagger.*", "migrations.*", "*.graphql*", "firestore.rules",
+        "firestore.indexes.json", "storage.rules", "database.rules.json"]),
     ("auth", "owner", []),  # by word, see AUTH_WORDS
     ("secrets", "owner", [
         "secrets/**", ".sops.yaml", "*.sops.*", "access.map", ".env", ".env.*", "*.age", "*.pem", "*.key",
-        "*.p12", "*.keystore", "*secret*", "*.tfstate*", ".npmrc", ".netrc", ".pypirc", "id_rsa*", "id_ed25519*"]),
+        "*.p12", "*.keystore", "*secret*", "*secret*/**", "*.tfstate*", ".npmrc", ".netrc", ".pypirc", "id_rsa*", "id_ed25519*"]),
     ("release", "owner", ["version.txt", "VERSION", "CHANGELOG.md", ".goreleaser.*", "*release-please*"]),
     ("infrastructure", "owner", [
         "*.tf", "*.tfvars", "*.hcl", "terraform/**", "infra/**", "infrastructure/**", "k8s/**", "kubernetes/**",
@@ -84,14 +85,20 @@ FLOOR = [
     ("deploy", "owner", [
         "Dockerfile*", "*compose*.y*ml", "deploy/**", "deployment/**", "cloudbuild*", "app.yaml", "firebase.json",
         ".firebaserc", "fly.toml", "vercel.json", "netlify.toml", "wrangler.toml", "Procfile", "skaffold.yaml",
-        "fastlane/**"]),
+        "fastlane/**", "apphosting.yaml"]),
     ("agent-rules", "owner", [
         "AGENTS.md", "CLAUDE.md", "GEMINI.md", "REVIEW.md", ".claude/**", ".cursor/**", ".codex/**", ".agents/**",
         ".grok/**", ".gemini/**", "*-plugin/**", "**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**",
         ".githooks/**", ".husky/**", "allowlists/**"]),
 ]
+# The auth class matches the words of a path (see words()): an exact word in AUTH_WORDS, a word that starts
+# with a stem in AUTH_STEMS (`authenticate`, `passwords`, `tokens`, `sessionStore`), or one that has an
+# AUTH_CONTAINS stem anywhere in it (`encryption`, `decrypt`). Consecutive words are also tried joined, so
+# `sign-in`, `signIn` and `log_in` read as `signin` and `login`. Over-matching only sends a PR to the Owner.
 AUTH_WORDS = ("auth", "authn", "authz", "authentication", "authorization", "authorize", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
-              "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials")
+              "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials", "signin", "mfa", "totp")
+AUTH_STEMS = ("auth", "login", "passw", "credential", "permission", "session", "token", "passkey")
+AUTH_CONTAINS = ("crypt",)
 
 # The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`.
 # It lifts the agent-rules class, and nothing else, from a path when all of these hold:
@@ -199,12 +206,21 @@ def words(path):
     return [w.lower() for w in re.split(r"[^A-Za-z0-9]+", path) if w]
 
 
+def auth_path(path):
+    """Whether a word of the path, or two consecutive words joined, is an auth word or has an auth stem."""
+    ws = words(path)
+    for w in ws + [a + b for a, b in zip(ws, ws[1:])]:
+        if w in AUTH_WORDS or w.startswith(AUTH_STEMS) or any(c in w for c in AUTH_CONTAINS):
+            return True
+    return False
+
+
 def floor_classes(path):
     """The floor classes one path falls in, in table order."""
     hits = []
     for name, _, regexes in FLOOR_RES:
         if name == "auth":
-            if any(w in AUTH_WORDS for w in words(path)):
+            if auth_path(path):
                 hits.append(name)
         elif any(r.search(path) for r in regexes):
             hits.append(name)
@@ -217,6 +233,8 @@ def floor_table():
         row = {"floor": name, "class": action, "patterns": patterns}
         if name == "auth":
             row["words"] = list(AUTH_WORDS)
+            row["stems"] = list(AUTH_STEMS)
+            row["contains"] = list(AUTH_CONTAINS)
         rows.append(row)
     carve = {"opt_in": "Merge prose rules: yes", "lifts": "agent-rules", "lifted_patterns": list(LIFTED),
              "prose": PROSE, "never_under": list(NEVER_PROSE) + [".*"], "strict_frontmatter": list(STRICT_FRONTMATTER)}

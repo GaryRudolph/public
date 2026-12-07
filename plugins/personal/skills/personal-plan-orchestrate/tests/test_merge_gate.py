@@ -526,7 +526,7 @@ FLOOR_CASES = {
                     "plugins/personal/skills/x/SKILL.md", "pkg/skills/a.md", "pkg/rules/core.mdc", "plugins/p/README.md",
                     "standards/git.md", ".githooks/pre-commit", ".husky/pre-push", "agents/allowlists/personal.json"],
 }
-NOT_FLOOR = ["author.md", "authors.txt", "README.md", "src/app.py", ".changelog/1234-fix.md",
+NOT_FLOOR = ["README.md", "src/app.py", ".changelog/1234-fix.md",
              ".changelog/fragment.md", "docs/guide.md", "src/cauthority.go", "Makefile", "tests/test_app.py",
              "src/oauthy/x.go.bak2/readme", "web/index.html", "pkg/rules/core.md"]
 
@@ -593,6 +593,106 @@ def removed_files_count():
     assert [r["floor"] for r in v["refusals"]] == ["migrations"], v["refusals"]
 
 
+AUTH_STEM_CASES = {
+    "auth": ["src/authenticate.ts", "lib/authenticator.py", "api/authz_middleware.go", "AuthController.java", "web/authentication/form.tsx",
+             "src/authors.py", "AUTHORS"],
+    "login": ["web/login.tsx", "web/loginPage.tsx", "src/logins.py", "app/login_form.rb", "ui/log-in.swift", "ui/LogIn.swift"],
+    "passw": ["app/passwords.py", "lib/passwd.c", "src/PasswordReset.kt", "reset_passwords.sql.txt", "ui/passwordless.ts"],
+    "credential": ["lib/credentialStore.kt", "src/credentials.py", "src/Credential.swift", "credentialing/x.go"],
+    "permission": ["src/permissioning.py", "web/permissionsGate.tsx", "lib/Permission.kt"],
+    "crypt": ["src/encryption.py", "lib/decrypt.go", "src/Cryptography.swift", "util/crypt.c", "src/encrypt_file.rs", "cryptokit/x.swift"],
+    "session": ["api/session.go", "web/sessions.ts", "app/SessionStore.swift", "src/session_cache.py", "lib/sessionManager.kt"],
+    "token": ["lib/tokens.py", "src/token.go", "web/tokenizer.ts", "app/RefreshToken.kt", "api/tokenRefresh.ts", "src/access_tokens.rb"],
+    "passkey": ["web/passkey.ts", "lib/passkeys.py", "src/PasskeyManager.swift", "ui/passkeyPrompt.tsx"],
+}
+AUTH_EXACT_CASES = ["web/signin.tsx", "web/SignIn.tsx", "web/sign-in.tsx", "app/sign_in.rb", "lib/mfa.py", "src/MFA.kt", "lib/totp.go",
+                    "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js"]
+AUTH_LOOKALIKES = ["src/cauthority.go", "src/signature.py", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
+                   "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go"]
+
+
+def auth_stem_test(stem):
+    def run():
+        for path in AUTH_STEM_CASES[stem]:
+            assert "auth" in mg.floor_classes(path), f"{path} should be on the auth floor for the stem {stem}: {mg.floor_classes(path)}"
+        # a stem matches a directory name too, and without regard to case
+        assert "auth" in mg.floor_classes(f"src/{stem}s/handler.py"), stem
+        assert "auth" in mg.floor_classes(f"SRC/{stem.upper()}X/Handler.PY"), stem
+        v = verdict(files=[{"filename": p} for p in AUTH_STEM_CASES[stem][:2]])[0]
+        entry = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "auth"]
+        assert len(entry) == 1 and entry[0]["class"] == "owner", v["refusals"]
+    run.__name__ = f"auth_stem_{stem}"
+    return run
+
+
+for _stem in AUTH_STEM_CASES:
+    test(auth_stem_test(_stem))
+
+
+@test
+def auth_exact_words_and_split_forms_still_match():
+    for path in AUTH_EXACT_CASES:
+        assert "auth" in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
+
+
+@test
+def auth_stems_leave_unrelated_words_alone():
+    for path in AUTH_LOOKALIKES:
+        assert "auth" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
+
+
+@test
+def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
+    r = subprocess.run([sys.executable, "-I", str(scripts / "merge_gate.py"), "--floor"], capture_output=True, text=True)
+    auth = next(row for row in json.loads(r.stdout)["floor"] if row["floor"] == "auth")
+    assert {"oauth", "oidc", "saml", "sso", "iam", "rbac", "acl", "jwt", "signin", "mfa", "totp"} <= set(auth["words"]), auth
+    assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey"}, auth
+    assert auth["contains"] == ["crypt"], auth
+
+
+# one case per pattern the review found missing (r3.f6): path, class, and a variant that must hit too
+NEW_PATTERNS = [
+    ("openapi*/**", "migrations", "api/openapi/orders.yaml", "api/openapi-spec/orders.yaml"),
+    ("openapi*/**", "migrations", "openapi/v1/spec.json", "OpenAPI/x.yaml"),
+    ("swagger.*", "migrations", "swagger.yaml", "docs/Swagger.json"),
+    ("migrations.*", "migrations", "src/db/migrations.ts", "app/Migrations.py"),
+    ("npm-shrinkwrap.json", "dependencies", "npm-shrinkwrap.json", "web/npm-shrinkwrap.json"),
+    ("pnpm-workspace.yaml", "dependencies", "pnpm-workspace.yaml", "mono/pnpm-workspace.yaml"),
+    ("requirements.in", "dependencies", "requirements.in", "svc/requirements.in"),
+    ("*.pbxproj", "dependencies", "App.xcodeproj/project.pbxproj", "ios/Other.pbxproj"),
+    ("apphosting.yaml", "deploy", "apphosting.yaml", "web/apphosting.yaml"),
+    ("*secret*/**", "secrets", "my-secrets/token.txt", "config/Secret/a.yaml"),
+]
+
+
+def new_pattern_test(i):
+    pattern, cls, path, variant = NEW_PATTERNS[i]
+
+    def run():
+        table = {name: patterns for name, _, patterns in mg.FLOOR}
+        assert pattern in table[cls], f"{pattern} is not in the {cls} class"
+        for p in (path, variant):
+            assert cls in mg.floor_classes(p), f"{p} should be in {cls}: {mg.floor_classes(p)}"
+        v = verdict(files=[{"filename": path}])[0]
+        entry = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == cls]
+        assert len(entry) == 1 and entry[0]["paths"] == [path], v["refusals"]
+        assert entry[0]["class"] == ("one-way" if cls == "migrations" else "owner"), entry
+    run.__name__ = f"floor_pattern_{i}_{pattern.replace('*', 'star').replace('/', '_').replace('.', '_').replace('-', '_')}"
+    return run
+
+
+for _i in range(len(NEW_PATTERNS)):
+    test(new_pattern_test(_i))
+
+
+@test
+def the_new_patterns_do_not_catch_lookalikes():
+    for path in ("docs/swagger-ui.md", "src/migrations_helper.py", "src/shrinkwrap.md", "pnpm-lock-notes.md", "src/requirements.md",
+                 "docs/pbxproj.md", "apphosting.md"):
+        got = mg.floor_classes(path)
+        assert not set(got) & {"migrations", "dependencies", "deploy", "secrets"}, f"{path}: {got}"
+
+
 # --- the prose carve-out -------------------------------------------------------------------------------
 
 PROSE_ON = {"main": "# Rules\n\nMerge deploys: dev\n\nMerge prose rules: yes\n"}
@@ -621,7 +721,7 @@ CARVE_CLEARS = {  # with the opt-in on, each clears; off, each is an agent-rules
     "standards_markdown": [f"{STD}/standards/git.md", f"{STD}/standards/go/testing.md", "docs/standards/style.md"],
     "skill_md": [f"{KIT}/SKILL.md", "plugins/personal/skills/personal-walk/SKILL.md"],
     "skill_markdown": [f"{KIT}/prs.md", f"{KIT}/scripts.md", "plugins/workstation/skills/personal-allowlist-scout/reference.md",
-                       "plugins/personal/skills/personal-secrets/rotation.md"],
+                       "plugins/personal/skills/personal-release/setup.md"],
     "core_md": [f"{STD}/core.md"],
     "cursor_rule": ["plugins/personal/cursor/rules/personal-core.mdc"],
 }
@@ -745,7 +845,10 @@ def carve_out_reads_only_the_default_branch_agents_md():
 def carve_out_never_lifts_another_class():
     for path, cls in ((f"{STD}/standards/secrets/README.md", "secrets"), ("plugins/personal/skills/x/CHANGELOG.md", "release"),
                       (f"{STD}/standards/oauth.md", "auth"), ("plugins/personal/skills/x/migrations/notes.md", "migrations"),
-                      ("plugins/personal/skills/x/infra/notes.md", "infrastructure")):
+                      ("plugins/personal/skills/x/infra/notes.md", "infrastructure"),
+                      # a skill's folder named for secrets, and prose whose name has an auth stem (r3.f3, r3.f6)
+                      ("plugins/personal/skills/personal-secrets/rotation.md", "secrets"),
+                      (f"{STD}/standards/session-handover.md", "auth"), (f"{STD}/standards/plan-tokens.md", "auth")):
         assert mg.prose_path(path), path
         v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
         assert [r["floor"] for r in v["refusals"]] == [cls], (path, v["refusals"])

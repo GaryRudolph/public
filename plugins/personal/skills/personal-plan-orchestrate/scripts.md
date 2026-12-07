@@ -61,7 +61,7 @@ and none adds a clearance.
 prose opt-in's value (`yes`, `no`, or null when the
 line is absent, malformed or disagrees), `carved_out` the paths it cleared,
 and an `agent-rules` entry's `not_carved` the prose paths it kept, each with
-why. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
+why. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -126,14 +126,14 @@ prose carve-out below, and only by its own opt-in.
 
 | Class | Paths |
 | --- | --- |
-| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**`, `.gitmodules`, `setup.py`, `setup.cfg`, `Pipfile*`, `constraints*.txt`, `requirements/**`, `go.work*`, `Podfile*`, `Cartfile*`, `*.gemspec`, `.yarnrc*`, `pip.conf`, `uv.toml` |
+| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**`, `.gitmodules`, `setup.py`, `setup.cfg`, `Pipfile*`, `constraints*.txt`, `requirements/**`, `go.work*`, `Podfile*`, `Cartfile*`, `*.gemspec`, `.yarnrc*`, `pip.conf`, `uv.toml`, `npm-shrinkwrap.json`, `pnpm-workspace.yaml`, `requirements.in`, `*.pbxproj` |
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
-| `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
-| `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
-| `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore`, `*secret*`, `*.tfstate*`, `.npmrc`, `.netrc`, `.pypirc`, `id_rsa*`, `id_ed25519*` |
+| `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `openapi*/**` (a directory), `swagger.*`, `migrations.*` (a file, beside the `**/migrations/**` directory), `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
+| `auth` | A path with a word (split on punctuation, camelCase and letter/digit edges, so `src/Auth.swift` and `app/passwords.py` count) that is `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `signin`, `mfa`, `totp`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)`; or that starts with `auth`, `login`, `passw`, `credential`, `permission`, `session`, `token` or `passkey` (`authenticate`, `passwd`, `sessions`, `tokens`, `passkeys`); or that has `crypt` anywhere (`encryption`, `decrypt`). Two neighbouring words joined also count, so `sign-in` reads as `signin`. It goes wide on purpose: `AUTHORS`, `plan-tokens.md` and `session-handover.md` hit it, and a hit only sends the PR to the Owner |
+| `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore`, `*secret*`, `*secret*/**` (a directory), `*.tfstate*`, `.npmrc`, `.netrc`, `.pypirc`, `id_rsa*`, `id_ed25519*` |
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
-| `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**` |
+| `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**`, `apphosting.yaml` |
 | `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**` |
 
 **The prose carve-out.** With `Merge prose
@@ -162,7 +162,8 @@ Owner. `--floor` prints the table as `prose_carve_out`.
 
 Tests: one per `reason`, one per tier-line form (a risk tag at each position and
 in each case, the key's case, a tier word in prose, fenced and unclosed code),
-one per floor class, one per carve-out path class
+one per floor class, one per auth stem, one per later-added floor pattern, one
+per carve-out path class
 with the opt-in on and off, the opt-in's forms, renames, frontmatter
 patches, a clearing PR, `--merge` on a refusal merging nothing, and a head
 that moved between check and merge.
