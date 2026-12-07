@@ -3,9 +3,15 @@
 For a session whose prompt is `Execute specs/<topic>.md`: a plan small
 enough for one session
 ([solo.md](../personal-standards/standards/solo.md#execution-starts-fresh)).
-One session, on the model and effort its header names, works the steps in
-order. It starts no subagent, session or card, and keeps no run bookkeeping
-beyond the spec's step markers.
+One session, on the model and effort its header names (the model picker
+row of the plan's highest tier), works the steps in order. It starts no
+session or card, and keeps no run bookkeeping beyond the spec's step
+markers. It may use a subagent if it decides to; nothing in the plan or the
+prompt steers it either way, the per-step lines of a `this session with
+subagents` recommendation included. A subagent it starts gets its brief and
+git instruction as
+[Delegating execution to subagents](../personal-standards/standards/plan-execution.md#delegating-execution-to-subagents)
+says.
 
 1. **Preflight** as the header says
    ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)):
