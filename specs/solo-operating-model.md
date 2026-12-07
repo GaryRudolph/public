@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:16 UTC. PR 4 (#199) merged by the Owner (C25); PRs 7 and 8 building (drivers session_01BNKwNYmwAjKu4fDxSQLBfp and session_01BNKwNXeq12PVSJ4wjeo7nx). The m4 check-in walk continues at C26. Owner: needed, the m4 check-in walk.
+Status: check-in, 2026-12-07 09:16 UTC. PR 4 (#199) merged by the Owner (C25); PRs 7 and 8 building (drivers session_01BNKwNYmwAjKu4fDxSQLBfp and session_01BNKwNXeq12PVSJ4wjeo7nx). The m4 check-in walk continues at C26; the Owner is also defining a change in session_01BNKwNb4uS3WzC8zZj3Vp8Y. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, discussion child $2).
@@ -511,6 +511,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D43, reversible: PR 4's driver's seven decisions** (in #199's "Decisions to confirm", each with its undo; C27): the opt-in is `Merge prose rules: yes|no`, only an exact lowercase yes counts; a SKILL.md edit clears only when its patch shows the closing frontmatter `---` above it, so most skill-body edits still wait; the floor also names `agents/`, `bin/`, `dotfiles/`, `setup/`, `macos-launchers/`, `allowlists/` and bare symlink paths, in every repo; auth stems over-match on purpose, and plan-models.md never carves out; a carved-out PR needs `[skim]` or `[check]`, not `[skip]`; an unclosed fence in AGENTS.md makes `Merge deploys:` undeclared. It also edited checkin.md and file.md so a root merge records `carved_out`. Its question on `dev` is C26; its gate follow-ups are C28. Undo: per item in #199. PR 4.
 - **D44, one-way (Owner, 09:14 UTC): merge PR 4 (C25).** The Owner merged #199 while the walk was at C25, ahead of C26.
 - **D45, reversible: PR 7 narrowed to carve-out prose; its plan-models.md and `standards/secrets/` edits moved to PR 8.** D43 keeps plan-models.md and every `*secret*` path on the floor, so with them PR 7 could never be a root merge. Undo: move them back. PRs 7 and 8.
+- **D46, reversible: a second discussion child for another Owner change.** session_01BNKwNb4uS3WzC8zZj3Vp8Y (Opus high), as D40, until PR 8's `personal-plan-change` exists. Undo: none needed.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
