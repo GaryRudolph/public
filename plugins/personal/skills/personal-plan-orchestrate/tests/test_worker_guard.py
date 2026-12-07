@@ -477,13 +477,15 @@ def tool_input(agent, tool, **args):
     return inp
 
 
-def check_kit_copy(edit, path=AGENT_FILE):
-    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose file at path `edit` rewrote."""
+def check_kit_copy(edit, path=AGENT_FILE, more=None):
+    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose file at path `edit` rewrote, and
+    whose other files more ({path: edit}) rewrote."""
     with tempfile.TemporaryDirectory() as tmp:
         copy = Path(tmp) / ROOT.name
         shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
-        target = copy / path
-        target.write_text(edit(target.read_text()))
+        for where, change in {path: edit, **(more or {})}.items():
+            target = copy / where
+            target.write_text(change(target.read_text()))
         out = subprocess.run([sys.executable, "-I", str(scripts.parent / "tests" / "orchestrate_check.py"), str(copy)],
                              capture_output=True, text=True)
     return out.returncode, out.stderr
@@ -569,6 +571,50 @@ def the_guard_the_hook_and_the_agent_each_name_every_later_write_tool():
             name = f"mcp__{server}__{tool}"
             assert any(m.fullmatch(name) for m in matchers), name
             assert name in (worker_guard.deny_reason(tool_input(WORKERS[0], name)) or ""), name
+
+
+GUARD_FILE = Path("skills") / scripts.parent.name / "scripts" / "worker_guard.py"
+MUST_DENY = ("merge_pull_request", "enable_pr_auto_merge", "push_files", "create_or_update_file", "create_pull_request",
+             "update_pull_request", "pull_request_review_write", "add_issue_comment", "issue_write", "actions_run_trigger",
+             "disable_pr_auto_merge")
+
+
+def drop_write_tool(tool):
+    """The edits that take tool out of WRITE_TOOLS, the hook's matcher and the agent's disallowedTools alike, so the
+    three copies still agree with each other."""
+    def guard(text):
+        out, n = re.subn(rf'"{tool}",\s*', "", text, count=1)
+        assert n == 1, tool
+        return out
+
+    def hooks(text):
+        short = re.sub(rf"(?<=[(|]){tool}\||\|{tool}(?=\))", "", worker_guard.HOOK_MATCHER, count=1)
+        assert short != worker_guard.HOOK_MATCHER and worker_guard.HOOK_MATCHER in text, tool
+        return text.replace(worker_guard.HOOK_MATCHER, short, 1)
+
+    def agent(text):
+        out, n = re.subn(rf"mcp__github__{tool}, |, mcp__github__{tool}(?=\s*$)", "", text, count=1, flags=re.M)
+        assert n == 1, tool
+        return out
+
+    return {GUARD_FILE: guard, HOOKS_FILE: hooks, AGENT_FILE: agent}
+
+
+@case
+def the_kit_check_holds_a_must_deny_list_of_its_own():
+    # dropping a must-deny tool from WRITE_TOOLS, the matcher and the disallowedTools together, the count and the
+    # three copies agreeing, still fails the kit check (PR209 round 2)
+    for tool in MUST_DENY:
+        edits = drop_write_tool(tool)
+        code, err = check_kit_copy(edits.pop(GUARD_FILE), GUARD_FILE, edits)
+        lines = [line for line in err.splitlines() if f"mcp__github__{tool}" in line]
+        for what in ("worker_guard.py does not deny", "HOOK_MATCHER does not match", "hook's matcher does not match",
+                     "disallowedTools lacks"):  # each copy is checked on its own
+            assert code == 1 and any(what in line for line in lines), (tool, what, code, err)
+    # a write tool outside the must-deny list, dropped the same way, passes: the copies agree and nothing names it
+    edits = drop_write_tool("fork_repository")
+    code, err = check_kit_copy(edits.pop(GUARD_FILE), GUARD_FILE, edits)
+    assert code == 0, err
 
 
 PYTHON_MODULE_BAD = (

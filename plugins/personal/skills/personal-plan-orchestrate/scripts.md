@@ -378,7 +378,13 @@ scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
 `ScheduleWakeup`). `tests/orchestrate_check.py` derives both the
 frontmatter's GitHub names and the hook's matcher from `WRITE_TOOLS`, and
-fails when one is missing or the matcher differs.
+fails when one is missing or the matcher differs. Its own literal
+`MUST_DENY` list (`merge_pull_request`, `enable_pr_auto_merge`,
+`disable_pr_auto_merge`, `push_files`, `create_or_update_file`,
+`create_pull_request`, `update_pull_request`, `pull_request_review_write`,
+`add_issue_comment`, `issue_write`, `actions_run_trigger`) is checked
+against the guard, the matcher and the frontmatter each, so a tool dropped
+from `WRITE_TOOLS` and its copies together still fails.
 
 The guard sees an outward command however it is spelled. It reads a quoted
 or escaped word as the plain word (`git 'push'`, `"git" push`,
@@ -455,6 +461,8 @@ the one question.
 - `plan-worker` keeps `model: inherit` and disallows each of `WRITE_TOOLS`
   as `mcp__github__<tool>`, with the subagent, session, card and
   scheduled-task tools;
+- each tool in its literal `MUST_DENY` list is denied by the guard, matched
+  by `HOOK_MATCHER` and the registered hook, and disallowed by `plan-worker`;
 - every link in `SKILL.md` resolves;
 - the state, PR-state, header-state, decision-kind and queue-kind
   vocabularies in [`file.md`](file.md) equal `plan_state.py`'s, its fold
