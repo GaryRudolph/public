@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 08:00 UTC. PR 6 (#198) merge-ready at `[study]`, waits for the Owner (C18); PRs 4 (#199) and 5 (#200) in their draft rounds. Next: their reports, then the m4 check-in. Owner: not needed until the check-in.
+Status: running, 2026-12-07 08:12 UTC. PR 6 (#198) merged by the Owner at 08:09 UTC; PRs 4 (#199) and 5 (#200) in their draft rounds, both still merging cleanly onto `main`. Next: their reports, then the m4 check-in. Owner: not needed until the check-in.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$110 as of 08:00 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $9; PRs 4-5 drivers not yet reported).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$110 as of 08:00 UTC (root ~$17, m1-m3 children $63, main review $17, PR 6 driver $10; PRs 4-5 drivers not yet reported).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -404,7 +404,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | draft | session_01BNKwNa2KPQQcJePiTXETFF |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | draft | session_01BNKwNaQeYsWW1vuta1tqcr |
-| 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | ready, at `bcd124f`; waits for the Owner (C18) | session_01BNKwNYvDkMteqa2oLsRzrX |
+| 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
 
 ## Decision log
@@ -500,6 +500,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D34, reversible (Owner, 07:55 UTC): the approved plan merges to `main` before its run starts (C17, option a).** The plan PR merges first, the run branch is cut fresh from `main`, and the closing PR carries only what the run changed. Replaces solo.md "Main gets the spec once". This run keeps the old flow: its spec reaches `main` in its closing PR. m4.s12, PR 6. Undo: restore the run-branch-first flow in solo.md, personal-plan and start.md.
 - **D35, reversible: PR 6's driver's ten decisions** (in #198's "Decisions to confirm", each with its undo; C19): architecture.md gets solo.md's OSS edit; the baseline dialog adds `Not now` and recommends none; new OSS uses the single-package layout and pins a git reference until a first release; the deploys audit reads AGENTS.md itself; Execute plans keep the spec on their task branch (D34 is about run branches); the planning session cuts `run/<topic>` after the spec PR merges, start.md cuts it if absent; ✅ while the spec PR waits; the runbook send falls back to capped output; r3.f20 moved to PR 4; core.md's handoff bullets keep "a run's own state lives in its milestone file". Undo: per item in #198. PR 6.
 - **D36, reversible: PR 6's prose follow-ups become m4.s13 in a later PR 7.** The merge wait missing from solo.md "Sizing the ask", "baton" left in session-handover.md, plan-execution.md and solo.md, plan-models.md's "reviews" under the Opus row, `standards/secrets/` links out of `standards/` (a sibling of r3.f12). They touch files PRs 4 and 6 hold, so PR 7 is cut after both merge; as `[skim]` prose it is the carve-out's first real test. The driver's note that the closing PR now edits `specs/` is dropped: `specs/` is off the floor. Undo: drop the step.
+- **D37, one-way (Owner, 08:09 UTC): merge PR 6 (C18).** The Owner merged #198 before the m4 check-in. C19 and C20 stay queued.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -610,12 +611,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C18 Merge PR 6 (#198)
-Kind: merge
-Rec: (a) merge it (b) split the runbook page's contract change into its own PR first (its driver can move s10's runbook hunks out)
-Outcome: pending
-Note: `[study]`: the runbook page's send payload and the `checks`/`pastes` write rule (now owner-only). About 35 minutes to review. CI green on `bcd124f`.
 
 ### C19 PR 6's decisions to confirm (D35)
 Kind: decision
