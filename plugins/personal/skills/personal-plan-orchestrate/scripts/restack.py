@@ -38,7 +38,7 @@ was already in the branch, and true after `--finish` of a restack an older
 copy of this script started (it saved no base to compare against). Zero context, because a line another PR edited
 next to this layer's lines changes the layer's hunks without changing what
 the layer does. A caller tiers what changed when it is true (personal-ship-pr
-reference.md "Restacking"); it reopens the PR review only on a `[study]`.
+reference.md "Restacking"); the tier says who decides, and none reopens the PR review.
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a

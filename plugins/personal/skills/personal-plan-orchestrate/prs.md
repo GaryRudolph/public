@@ -27,7 +27,8 @@ says what each layer checks and when it is skipped. In a run:
   its judgment on decisions.
 - **A `[study]` PR, or one with an `[xdeep]` step, finishes its PR review
   before anything stacks on it.** The root reads "finished" as the driver's
-  merge-ready report, and applies the same test to every PR it stacks on.
+  merge-ready report. Any other PR takes a stack once it is built
+  ([Stacks](#stacks)).
 
 ## When a driver reports
 
@@ -37,6 +38,7 @@ state, its head commit, its checks.
 | Report | The root |
 | --- | --- |
 | `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
+| `built` | Checks the PR on GitHub: its draft is open and its checks are green on the reported head. Then cuts the next PR's branch from that head and starts its driver ([`waves.md`](waves.md) "Starting a child"). The row stays `draft`; the stacked row's `Base` names the branch |
 | `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
 | `merged` | For the Owner's merge: records `merged`, sends the restack message to each PR stacked on it, and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
 
@@ -61,7 +63,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 | The gate | The root |
 | --- | --- |
-| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack's change to the diff was tiered `[study]` and not reviewed since, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when the PR's own code changed beyond resolving a conflict and wasn't reviewed since, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
 | Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
 | Refuses, class `owner` (the risk floor, `[study]`, `[skip]` with carved-out prose, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
@@ -114,38 +116,54 @@ Stack by [git.md](../personal-standards/standards/git.md#stacked-prs), with
 replacement for the approval half of its condition 2: the root may stack on
 a PR that waits for the Owner.
 
-1. **Stack only on a PR whose driver has reported merge-ready**, and only
-   where the upper unit needs its code. A unit that depends on a decision
-   cuts from the default branch.
-2. **Cut the upper PR's branch from the lower PR's head**
-   ([`waves.md`](waves.md) "Starting a child") and give its driver the
-   prompt's `Base branch` part ([`briefs.md`](briefs.md)). In the PRs table
-   the lower PR's row comes first and the upper row's `Base` names its
-   branch.
+1. **Cut at built.** Cut the upper PR's branch from the lower PR's once the
+   lower PR is built: its draft is open and its checks are green. Don't wait
+   for its review round or its merge-ready report, and cut only where the
+   upper unit needs its code. A unit that depends on a decision cuts from
+   the default branch, and a `[study]` PR or one with an `[xdeep]` step
+   still finishes its review first ([Review layers](#review-layers)). The
+   lower PR's driver says when it is built: its prompt carries the built
+   report ([`briefs.md`](briefs.md) "Driver prompt"), and the root checks
+   the report on GitHub ("When a driver reports") before it cuts.
+2. **Cut the upper PR's branch from the lower PR's head** (the one its built
+   report names; [`waves.md`](waves.md) "Starting a child") and give its
+   driver the prompt's `Base branch` part ([`briefs.md`](briefs.md)). In the
+   PRs table the lower PR's row comes first and the upper row's `Base`
+   names its branch.
 3. **Four layers at most.** A unit that would be the fifth stays `todo`
    until the bottom merges.
-4. **When a base merges**, by the root or by the Owner, send each driver
-   stacked directly on it the restack message. That driver retargets its
-   PR, runs `restack.py`, reruns its checks and reports merge-ready again,
-   saying whether the restack changed its diff (`restack.py` prints
-   `diff_changed`, ignoring context lines) and, when it did, the change's
-   tier. With no driver alive the root restacks in a worktree of that
-   branch.
-5. **A restack keeps the PR review unless its change is `[study]`**: the
-   driver tiers what changed in the layer's diff as `personal-ship-pr`
-   reference.md "Restacking" says. `[skip]` or `[check]` (both sides kept,
-   or a few lines written to combine them) keeps the earlier review, with
-   no new `/code-review` or `/security-review`, like any conflict
-   resolution. `[study]` goes as "Conflicts" below says, and once the root
-   has decided it, the driver reruns `/code-review` on the new head before
-   the root merges.
+4. **Sync at merge-ready, and again after the base merges, never on a
+   review-fix push.** The upper branch takes the lower one in twice, and the
+   root tells its driver each time ([`briefs.md`](briefs.md) "Messages to a
+   child"). When the lower PR's driver reports merge-ready, each driver
+   stacked directly on it gets the sync message: merge the lower branch in
+   (a merge, never a rebase), fix what it broke, rerun the checks and
+   report merge-ready, which in turn is the sync point for the layer above.
+   When a base merges, by the root or by the Owner, each driver stacked
+   directly on it gets the restack message: retarget the PR, run
+   `restack.py` (it merges the default branch in), rerun the checks and
+   report merge-ready again, saying whether the restack changed its diff
+   (`restack.py` prints `diff_changed`, ignoring context lines) and, when it
+   did, the change's tier. In between, the lower PR's review-fix pushes stay
+   below: each sync costs a merge and a round of checks on every layer
+   above. With no driver alive the root syncs or restacks in a worktree of
+   that branch.
+5. **A conflict reopens no review.** Merging the lower branch or the default
+   branch into a PR and resolving its conflicts reruns the checks only: no
+   `/code-review` or `/security-review`, at any tier. The tier, which the
+   driver sets as `personal-ship-pr` reference.md "Restacking" says, decides
+   who resolves: `[skip]` or `[check]` (both sides kept, or a few lines
+   written to combine them) the driver, which reports the tier; `[study]`
+   goes as "Conflicts" below says, and once the root has decided it the
+   driver pushes the resolution without a new review round. Code of the
+   PR's own beyond a resolution still reopens its review (item 7).
 6. **Then the gate**, as for any PR. The root merges a low-risk layer
    itself.
 7. **When the walk changes a base**, the rework is the root's: a new step
-   for the base's driver, then each layer above merges the lower branch in
-   (a merge, never a rebase) and fixes what the change broke. A layer whose
-   diff the rework changed has its review reopened: that is new code, not a
-   conflict resolution.
+   for the base's driver, then, once that driver reports merge-ready again,
+   each layer above gets the sync message (item 4) and fixes what the change
+   broke. A layer whose own code the rework changed beyond the merge has its
+   review reopened: that is new code, not a conflict resolution.
 
 ## Conflicts
 
@@ -160,6 +178,9 @@ says:
   `[study]` area) is semantic. The driver reports `blocked`, and the
   resolution becomes a step the root decides by [`rubric.md`](rubric.md). It
   is never a child's call.
+
+Neither tier reopens the PR's review: a resolution reruns the checks only
+("Stacks" item 5). Code of the PR's own beyond the resolution still does.
 
 ## Flakes
 

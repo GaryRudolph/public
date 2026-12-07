@@ -17,7 +17,8 @@ Contents: [What can start](#what-can-start) · [How a unit runs](#how-a-unit-run
 A unit can start when all of these hold:
 
 - **Its steps are `todo` and what they depend on is `done`.** Code in a PR
-  that is merge-ready but not merged is no reason to wait: stack on it
+  that is built (its draft is open and its checks are green) is no reason to
+  wait, though it hasn't reached merge-ready or merged: stack on it
   ([`prs.md`](prs.md) "Stacks"). A step that depends on an open decision is
   `parked` with its queue item.
 - **Its files don't overlap a running unit's.** Take a unit's files from its
@@ -88,11 +89,12 @@ The root's checkout stays on the run branch, so no unit works in it
 
 1. Cut the PR's branch from its base and push it, without touching the
    checkout: `git push origin <base commit>:refs/heads/<PR branch>`. The
-   base is the default branch's head, or the lower PR's for a stacked one.
-   A child can only start from a revision the remote has, and the file then
+   base is the default branch's head, or the lower PR's for a stacked one
+   (the head its built report names). A child can only start from a revision the remote has, and the file then
    holds each PR's branch before its driver reports.
 2. Start it on that branch with the adapter's call and the prompt from
-   [`briefs.md`](briefs.md).
+   [`briefs.md`](briefs.md). A driver whose PR a later unit will stack on
+   gets the prompt's built-report part.
 3. Record it ([`file.md`](file.md)): the row's `Driver`, the steps
    `running`.
 4. Leave (`SKILL.md` "Every wake" step 5). The root never waits on a child
