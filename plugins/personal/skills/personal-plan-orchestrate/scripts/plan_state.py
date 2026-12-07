@@ -3,7 +3,8 @@
 
     plan_state.py <file>
 
-Prints one JSON object (the header, the steps with their run state, the PRs
+Prints one JSON object (the header, with `handle` null when there is no optional
+`Handle:` line, the steps with their run state, the PRs
 table, the Decision log, the Deviations count, the Check-in queue) and a
 `problems` list of shape faults. Exit 0 when `problems` is empty, 1 when it
 is not, 2 when the file can't be read.
@@ -27,6 +28,7 @@ QUEUE_KINDS = ("one-way", "merge", "decision", "finding", "fix")
 TIERS = ("xdeep", "deep", "exec", "fast")
 REVIEW_TIERS = ("[skip]", "[skim]", "[check]", "[study]")
 HEADER_LINES = ("Status", "Run branch", "Root", "Budget")
+HANDLE = re.compile(r"[a-z][a-z0-9]*")
 
 MARK = r"(?:(?:⬜|✅)\s+)?"  # the empty and checked boxes documentation.md puts before an id
 MILESTONE = re.compile(r"^#{2,4}\s+" + MARK + r"(m\d+)\s+-\s")
@@ -69,13 +71,20 @@ def sections(lines):
 def header(pre, problems):
     found = {}
     for n, line in pre:
-        m = re.match(r"^(Status|Run branch|Root|Budget):\s*(.*?)\s*$", line)
+        m = re.match(r"^(Status|Run branch|Root|Budget|Handle):\s*(.*?)\s*$", line)
         if m and m.group(1) not in found:
             found[m.group(1)] = (n, m.group(2))
     for name in HEADER_LINES:
         if name not in found or not found[name][1]:
             problems.append(f"missing header line `{name}:` before the first `##` heading")
-    out = {"status": None, "run_branch": None, "root": None, "budget": None}
+    out = {"status": None, "run_branch": None, "root": None, "budget": None, "handle": None}
+    if "Handle" in found:  # optional: a run with no `Handle:` line keeps today's titles
+        n, text = found["Handle"]
+        if HANDLE.fullmatch(text):
+            out["handle"] = text
+        else:
+            problems.append(f"line {n}: Handle `{text}` is not one short lowercase word (letters and digits, "
+                            "starting with a letter), since titles read `<handle>: ` and `<handle>/<id>: `")
     if "Status" in found:
         n, text = found["Status"]
         word = re.match(r"([A-Za-z-]+)", text)

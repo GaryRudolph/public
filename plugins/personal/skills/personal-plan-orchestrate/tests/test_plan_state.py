@@ -176,6 +176,27 @@ def a_missing_header_line_is_a_problem():
 
 
 @case
+def a_handle_line_is_optional_and_parsed():
+    assert parse(GOOD)["handle"] is None and parse(GOOD)["problems"] == []  # no `Handle:` line: still valid
+    with_handle = swap("Budget: about", "Handle: plover\nBudget: about")
+    out = parse(with_handle)
+    assert out["problems"] == [] and out["handle"] == "plover", out["problems"]
+    assert parse(swap("Budget: about", "Handle: plover2\nBudget: about"))["handle"] == "plover2"
+    # a Handle line below the first `##` heading is no header line
+    assert parse(swap("## Goal\n", "## Goal\n\nHandle: plover\n"))["handle"] is None
+
+
+@case
+def a_handle_that_is_not_one_short_word_is_a_problem():
+    for bad in ("Plover", "two words", "plover/pr8", "plover:", "9lives", "plo ver"):
+        out = parse(swap("Budget: about", f"Handle: {bad}\nBudget: about"))
+        assert out["handle"] is None, bad
+        assert any("Handle" in p and "one short lowercase word" in p for p in out["problems"]), (bad, out["problems"])
+    out = parse(swap("Budget: about", "Handle:\nBudget: about"))  # an empty value is the same fault
+    assert any("Handle" in p for p in out["problems"]), out["problems"]
+
+
+@case
 def a_status_state_outside_the_three_is_a_problem():
     has(swap("Status: running,", "Status: finished-ish,"), "Status state", "finished-ish")
     has(swap("Status: running,", "Status: paused,"), "Status state")

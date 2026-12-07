@@ -15,6 +15,7 @@ leaves out `## Run`.
     Status: draft, <date>. Next: the Owner's review. Owner: needed, approval.
     Run branch: `run/<topic>`
     Root: none yet
+    Handle: <one short lowercase word>
     Budget: about $<N> for the run (API-equivalent). Spent: none.
 
     ## Goal
@@ -121,8 +122,10 @@ Pick the way by [Handing work to another session](../personal-standards/standard
 - **`create_session`**: `source_url` the primary repo, `source_revision`
   and `outcome_branch` both the branch the prompt names, `model` and
   `effort` from the header, `permission_mode` this session's (`get_session`
-  with no id) and never `plan`, `title` `[<tier>] <spec title>` (`[deep]`
-  for an Orchestrate root, the plan's highest tier for Execute), `prompt`
+  with no id) and never `plan`, `title` `🔄 <handle>: <spec title> [<tier>]`
+  (`[deep]` for an Orchestrate root, the plan's highest tier for Execute;
+  `<handle>` is the header's `Handle:` line, and a plan whose header has none
+  takes `[<tier>] <spec title>`), `prompt`
   the prompt. Then `get_session` the new id and report its link.
 - **A card**: the same title and prompt, and a `tldr` that starts with the
   model and effort (`Opus high: run specs/<topic>.md on run/<topic>`). The
