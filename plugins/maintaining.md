@@ -42,7 +42,8 @@ harness's:
   input (the latest of a `set_session_title` call that names this session, a
   `get_session` result for it, or a `custom-title` row; a title set from
   outside and never read is unknown, and the block says to `get_session`
-  first). It does nothing in plan mode, when the
+  first). A ❓ line labelled `**Waiting on you:**` (a `personal-walk` item's
+  question) expects a 🚶 title instead. It does nothing in plan mode, when the
   turn has no status line, or where the session can't be renamed: no
   `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
   It writes no log; its only state is a once-per-turn marker in a per-user
