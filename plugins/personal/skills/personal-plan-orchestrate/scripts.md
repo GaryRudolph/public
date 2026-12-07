@@ -423,7 +423,9 @@ however the word is quoted, with the interpreter named by a path
 every module's operands, a reader's such as `-m doctest` too), behind a launcher
 (`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run`, past their value options
 such as `--python-preference`), as a program Python reads from stdin when the
-command names the gate, and with a glob or brace expansion that can name it;
+command names the gate, and with a glob or a brace expansion's comma list
+that can name it (up to 64 alternatives; a `{a..z}` sequence is not
+expanded);
 `merge_allow.py` stays silent for every subagent. The release-script check
 reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
 tools/release.py`, `python3 -m pdb scripts/release.py`, but not a module
@@ -443,7 +445,8 @@ are runs.
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside
-`$'...'`, a git alias in a config file and a launcher it doesn't list
+`$'...'`, a git alias in a config file, a brace sequence (`{a..z}`) in the
+gate's word and a launcher it doesn't list
 (`corepack`, `mise exec`, `asdf exec`, `conda run`) get past it. It is a deny list over
 `shell_scan.py`'s reading of the command, so the worker brief
 ([`briefs.md`](briefs.md)) still forbids every outward action and a worker

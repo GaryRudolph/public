@@ -62,29 +62,29 @@ default for marketplaces added this way.
   Claude manifest: one agent (`plan-worker`) and
   `hooks/claude-hooks.json` with five `PreToolUse` hooks (six entries) and a
   `Stop` hook.
-  The first `PreToolUse` hook, `worker_guard.py` on `Bash` as its own
+  The worker guard, `worker_guard.py` on `Bash` as its own
   entry, keeps the plan workers from outward commands such as `git push` or the repo's own publish, release and
-  deploy scripts without their dry-run form; a second entry runs the same
+  deploy scripts without their dry-run form; its write-tool entry runs the same
   script on the 25 GitHub write tools of any `mcp__*` server (merge,
   auto-merge, push, PR and issue edits, comments, reviews and review threads,
   Copilot hand-offs, workflow runs) and denies them for a plan worker; it is for
-  `personal-plan-orchestrate`, and the other tools ignore it. The second,
+  `personal-plan-orchestrate`, and the other tools ignore it. The PR-body guard,
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
   creating a PR whose body has no `## Review guide` heading or
   `Review tier:` line, or no `## Before and after` heading when the tier is
   `[study]` or `[check]` (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0`
   in the environment turns it off.
-  A third, `card_guard.py` on `spawn_task` and the cloud `create_session`,
+  The card guard, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
   `Model:` or `Preflight:` line;
-  `PERSONAL_CARD_GUARD=0` turns it off. A fourth, `archive_guard.py` on
+  `PERSONAL_CARD_GUARD=0` turns it off. The archive guard, `archive_guard.py` on
   the cloud `archive_session`, denies the first archive of each session
   with `personal-plan-orchestrate`'s archive check as the reason (work in
   the milestone file, or outside a run its PR merged or its report read; no
   open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
-  A fifth, `merge_allow.py` on `Bash`, lets the root's one merge command
+  The merge allow hook, `merge_allow.py` on `Bash`, lets the root's one merge command
   (`python3 -I <this plugin's merge_gate.py> --repo <o/r> --pr <n> --merge`)
   through without a prompt and says nothing about any other command or any
   subagent's call; `PERSONAL_MERGE_ALLOW=0` turns it off.

@@ -35,8 +35,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   lists), as a program Python reads from stdin (`python3 - --merge <
   merge_gate.py`, `cat merge_gate.py | python3 - --merge`, a process
   substitution) when the command names the gate anywhere, or with a glob or
-  brace expansion in the gate's word that can name it (`merge_g*.py`,
-  `merge_{gate,x}.py`): only the root merges what the gate clears, and no
+  a brace expansion's comma list in the gate's word that can name it
+  (`merge_g*.py`, `merge_{gate,x}.py`; up to 64 alternatives, and a `{a..z}`
+  sequence is not expanded): only the root merges what the gate clears, and no
   dry-run form lets a worker merge;
 - every one of those however the command is spelled: with global options
   before the subcommand (`git --git-dir . push`, `git -C d -c k=v push`,
@@ -108,7 +109,8 @@ tool's own option the OPTS pattern below reads wrong: one whose value starts
 with `-` or `+`, a launcher or interpreter option outside LAUNCH_VALUE_FLAGS or
 INTERPRETER_VALUE_FLAGS whose value is its own word, a shell string a launcher
 takes as an option (`npx -c 'cmd'`), a launcher LAUNCHER doesn't list
-(`corepack`, `mise exec`, `asdf exec`, `conda run`), and a glob in a release script's name
+(`corepack`, `mise exec`, `asdf exec`, `conda run`), a brace sequence (`merge_{a..z}ate.py`) or a comma list past its
+first 64 alternatives in the gate's word, and a glob in a release script's name
 (`bash scripts/rel*.sh`: what it expands to is on disk). The brief and the
 agent's `disallowedTools` cover what a hook can't.
 """
@@ -441,7 +443,8 @@ def stdin_sources(text):
 
 
 def expansions(word, limit=64):
-    """The words a shell's brace expansion makes of word (`merge_{gate,x}.py` is two), at most limit of them."""
+    """The words a shell's brace expansion makes of word's comma lists (`merge_{gate,x}.py` is two), at most limit of
+    them. A sequence (`{a..z}`, `{1..9}`) is not expanded."""
     m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
     if not m:
         return [word]
@@ -454,7 +457,8 @@ def expansions(word, limit=64):
 
 
 def could_be_gate(target):
-    """Whether a script or module operand may run merge_gate.py: its path (or a glob or brace expansion of it) ends in
+    """Whether a script or module operand may run merge_gate.py: its path (or a glob, or one of the first 64 words a
+    brace comma list makes of it) ends in
     merge_gate.py, or it is the module merge_gate under any package (`merge_gate`, `scripts.merge_gate`)."""
     for e in expansions(target):
         if fnmatch.fnmatchcase("merge_gate.py", name_of(e)) or re.fullmatch(r"(?:[\w.]*\.)?merge_gate", e):
