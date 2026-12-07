@@ -159,8 +159,16 @@ a PR that waits for the Owner.
    who resolves: `[skip]` or `[check]` (both sides kept, or a few lines
    written to combine them) the driver, which reports the tier; `[study]`
    goes as "Conflicts" below says, and once the root has decided it the
-   driver pushes the resolution without a new review round. Code of the
-   PR's own beyond a resolution still reopens its review (item 8).
+   driver pushes the resolution without a new review round. A resolution
+   edits the conflicted files: `restack.py`'s `outside_conflicts` names the
+   files whose own lines changed beyond them (a feature rebuilt on the
+   base's new version, say), and any file named there is the PR's own code,
+   which reopens its review whatever tier the resolution scored (item 8).
+   The driver's merge-ready report carries `outside_conflicts`, the
+   conflicted files and the four shas, and the root checks the claim
+   before the gate with the interdiff in `personal-ship-pr` reference.md
+   "Restacking": a hunk in a file the report didn't call conflicted
+   reopens the review.
 6. **Each layer's review fixes only its own diff.** A finding that sits in
    a lower PR's lines is declined on the layer (`belongs to PR <m>`) and goes
    to the root as a recommendation, which the lower driver takes up in its

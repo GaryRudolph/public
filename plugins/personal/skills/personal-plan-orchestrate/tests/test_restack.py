@@ -102,6 +102,7 @@ def case_clean(tmp):
     check("own files reported", facts.get("own_files") == "a.txt,c.txt", facts)
     check("message used", git(repo, "log", "-1", "--format=%s") == "Merge main into car2")
     check("the layer's own diff is unchanged", facts.get("diff_changed") == "false", facts)
+    check("no file rewritten outside conflicts", facts.get("outside_conflicts") == "-", facts)
     code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
     check("a second run is a no-op", code == 0 and facts.get("result") == "already-restacked", facts)
     check("a no-op changes no diff", facts.get("diff_changed") == "false", facts)
@@ -151,6 +152,7 @@ def case_context_changed(tmp):
     code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 0 without conflicts", code == 0 and facts.get("result") == "restacked", err or facts)
     check("only context moved: the layer's diff is unchanged", facts.get("diff_changed") == "false", facts)
+    check("so no file counts as rewritten", facts.get("outside_conflicts") == "-", facts)
 
 
 def list_conflict(tmp):
@@ -177,6 +179,8 @@ def case_conflict_keep_both(tmp):
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
     check("the layer still adds just its entry", facts.get("diff_changed") == "false", facts)
+    check("nothing rewritten outside the conflicted file", facts.get("outside_conflicts") == "-", facts)
+    check("names the file it treated as resolved", facts.get("conflicted") == "list.txt", facts)
     check("reports the shas the interdiff needs", all(facts.get(k) for k in ("head", "base", "squash", "new_head")), facts)
 
 
@@ -187,6 +191,7 @@ def case_conflict_combined(tmp):
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
     check("the layer's diff changed", facts.get("diff_changed") == "true", facts)
+    check("but only inside the conflicted file, so a resolution", facts.get("outside_conflicts") == "-", facts)
 
 
 def case_conflict_started_by_older_copy(tmp):
@@ -197,6 +202,7 @@ def case_conflict_started_by_older_copy(tmp):
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
     check("with nothing to compare, says the diff changed", facts.get("diff_changed") == "true", facts)
+    check("and says it cannot tell what was rewritten", facts.get("outside_conflicts") == "unknown", facts)
 
 
 def case_stale_base_cleared(tmp):
@@ -235,6 +241,21 @@ def case_conflict(tmp):
     check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
     check("resolution kept", read(repo, "c.txt") == lines("other", "sea"))
     check("tree clean", git(repo, "status", "--porcelain") == "")
+
+
+def case_rebuild(tmp):
+    print("a conflict whose fix also rewrites a file that never conflicted is the layer's own code")
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower", extra={"c.txt": lines("other")})
+    git(repo, "switch", "-q", "car2")
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
+    check("exits 3 on c.txt only", code == 3 and facts.get("conflicts") == "c.txt", facts)
+    write(repo, "c.txt", lines("other", "sea"))
+    write(repo, "a.txt", lines("one", "REBUILT", "three"))  # not conflicted: this is a rewrite, not a resolution
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
+    check("the rewritten file is named", facts.get("outside_conflicts") == "a.txt", facts)
+    check("the conflicted file is reported as resolved", facts.get("conflicted") == "c.txt", facts)
 
 
 def case_blank_context_and_setext(tmp):
@@ -278,7 +299,7 @@ def main():
         print("SKIP: git not found")
         return 0
     for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict_keep_both,
-                 case_conflict_combined, case_conflict_started_by_older_copy,
+                 case_conflict_combined, case_rebuild, case_conflict_started_by_older_copy,
                  case_stale_base_cleared, case_conflict, case_blank_context_and_setext, case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)

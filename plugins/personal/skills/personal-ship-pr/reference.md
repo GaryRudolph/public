@@ -132,7 +132,11 @@ facts. The tiers and what each buys are the same as for any conflict:
 `[skip]` and `[check]` keep the earlier review and rerun no
 `/code-review` or `/security-review`; `[study]` is an exit for the Owner
 (in a run, the root) to decide, and once decided it reopens no review
-either. Code of the PR's own beyond the resolution still does. Don't merge the default branch in by hand, which conflicts
+either. Code of the PR's own beyond the resolution still does:
+`restack.py`'s `outside_conflicts` names the files whose own lines changed
+that weren't conflicted (a feature rebuilt on the base's new version, say),
+and a PR with any of them reopens its review whatever tier the resolution
+scored. Report it with the conflicted files and the shas. Don't merge the default branch in by hand, which conflicts
 wherever this PR edited the base PR's lines again.
 
 ## Tier the resolution

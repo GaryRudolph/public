@@ -312,7 +312,17 @@ prints (a moved line prints false), and a clean restack on true. The tier
 says who decides; none reopens the layer's PR review ([`prs.md`](prs.md)
 "Stacks").
 `--finish` also prints `head`, `base`, `squash` and `new_head`, the shas
-the interdiff in `personal-ship-pr` reference.md "Restacking" needs.
+the interdiff in `personal-ship-pr` reference.md "Restacking" needs, and
+`conflicted`, the files it treated as resolved.
+
+    outside_conflicts=<files>|-|unknown
+
+The files whose own changed lines differ after the restack (a zero-context
+patch id per file) and that were not conflicted. A resolution edits the
+conflicted files, so a file named here was rewritten: it is the layer's own
+code and reopens its PR review ([`prs.md`](prs.md) "Stacks" item 5). `-`
+when there is none, `unknown` after `--finish` of a restack an older copy
+started.
 
 ## The spend tally
 
