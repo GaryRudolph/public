@@ -134,9 +134,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("status line in an earlier message of the turn only: allowed",
           run(transcript(turn("🔄", "🏁 **done** x"), assistant("m7", text("One more thing."))), tmp), False)
     check("last status line wins", run(turn("🔄", "🏁 **done** x\n🔄 **working** y"), tmp), False)
-    check("injected reminder row (isMeta, no origin) doesn't open a turn",
-          run(transcript(turn("🔄", "🏁 **done** x")[:-2], user("<skill/>", isMeta=True),
-                         assistant("m6", text("🏁 **done** x"))), tmp, {"session_id": "hook-4"}), True)
+    # rows after the status line that must not open a turn: if one did, the turn would hold no assistant message and
+    # no status line, and the stop would be allowed
+    check("injected reminder row (isMeta, no origin) after the status line doesn't open a turn",
+          run(transcript(turn("🔄", "🏁 **done** x"), user("<skill/>", isMeta=True)), tmp, {"session_id": "hook-4"}),
+          True)
+    check("a tool_result row after the status line doesn't open a turn",
+          run(transcript(turn("🔄", "🏁 **done** x"),
+                         assistant("m3", {"type": "tool_use", "id": "toolu_9", "name": "Bash", "input": {}}),
+                         [user(results=[("toolu_9", False)])]), tmp, {"session_id": "hook-4b"}), True)
     check("subagent rows are ignored",
           run(transcript(turn("🔄", "🔄 **working** s"),
                          [{**r, "isSidechain": True} for r in assistant("sub", text("🏁 **done** sub"))]), tmp),
@@ -223,8 +229,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a variation selector after the old emoji goes with it", run(rows_, tmp, ev_), True,
           ('"🏁 plover: x [exec]"',))
 
-    check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
-                                     {"PERSONAL_TITLE_GUARD": "0"}), False)
+    for i, word in enumerate(("0", "false", "no", "off", " OFF ", "False")):
+        check(f"off switch {word!r}: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": f"h12-{i}"},
+                                                  {"PERSONAL_TITLE_GUARD": word}), False)
+    for i, word in enumerate(("1", "", "on", "disabled")):
+        check(f"{word!r} isn't an off word: blocks", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": f"h12-on{i}"},
+                                                          {"PERSONAL_TITLE_GUARD": word}), True)
     check("bad JSON on stdin: fails open", run(None, tmp, raw="{not json"), False)
     check("empty stdin: fails open", run(None, tmp, raw=""), False)
     check("no transcript path: fails open", run(None, tmp, {"transcript_path": ""}), False)
