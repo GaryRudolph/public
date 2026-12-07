@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) and PR 3 (#195, m3) merge-ready, waiting for the Owner; m2 building in a child session, stacked on PR 1. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) and PR 3 (#195, m3) merge-ready, waiting for the Owner; PR 2 (#197, m2) in its draft round. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -377,7 +377,7 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent). Spent at 05:10 UTC: about $40 (m1 child $5.87, m3 child $2.36, m2 child $26.94 and still building, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
+Budget: about $60 for m1 through m3 (API-equivalent). Spent at 06:02 UTC: about $65 (m1 child $5.87, m3 child $2.36, m2 child $51.38 and still in its draft round, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
@@ -391,7 +391,7 @@ Merge order, bottom of each stack first.
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
-| 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending | building | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending the child's report | draft round | session_01BNKwNZYTan9nBgAdt1Qc4m |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
@@ -516,7 +516,8 @@ and what the root did:
 14. **Where the money went.** Section 2 puts the volume on cheap workers.
     In practice PR 2's Sonnet driver cost more than any worker: it sat on a
     265k context through its subagents' runs, re-reading it each turn (32M
-    cached tokens read by 05:10 UTC, $26.94). A driver that only ships,
+    cached tokens read by 05:10 UTC, $26.94; 130M and $51.38 at a 417k
+    context by 06:02 UTC). A driver that only ships,
     started after the build, or a builder that ends when its units return,
     would avoid that. Input for m2.s1's driver design.
 15. **The root's own file edits.** Two of the root's scripted edits to this
@@ -575,7 +576,7 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 
 ### m2 - Orchestrator and walk
 
-State: running (PR 2), stacked on PR 1.
+State: s1-s6 committed, PR 2 (#197) in its draft round, stacked on PR 1.
 
 #### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
 The worth-orchestrating call, per-wave choice (self, subagent, child session),
