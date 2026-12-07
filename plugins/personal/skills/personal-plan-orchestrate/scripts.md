@@ -1,44 +1,30 @@
 # Scripts, hooks and agents
 
-What this skill's code is for under the milestone-file design, and the
-interface each surviving piece must have. A run is a markdown file and a
-root with judgment, so the code is small: it gathers facts (core.md "Facts
-in script, judgment in agent"). The one verdict is the merge gate's, and it
-can only be declined.
+What this skill's code is for and the interface each piece has. A run is a
+markdown file and a root with judgment, so the code is small: it gathers
+facts (core.md "Facts in script, judgment in agent"). The one verdict is the
+merge gate's, and it can only be declined.
 
-This file is the decision record for the scripts rework. Once the rework
-lands it becomes the scripts' README: drop the Call column, keep the
-interfaces.
+`K` in the skill's commands is the absolute path of `scripts/`. Every script
+runs as `python3 -I "$K/<name>"` and needs Python 3.9 or later. The
+offline tests are `make -C agents test-orchestrate`.
 
 Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 [The file parser](#the-file-parser) · [The restack script](#the-restack-script) ·
-[The spend tally](#the-spend-tally) · [The consistency check and tests](#the-consistency-check-and-tests)
+[The spend tally](#the-spend-tally) · [The worker guard](#the-worker-guard) ·
+[The consistency check and tests](#the-consistency-check-and-tests)
 
 ## The pieces
 
-| Piece | Call | Why |
-| --- | --- | --- |
-| `scripts/merge_gate.py` | NEW | The only way the root merges. [The merge gate](#the-merge-gate) |
-| `scripts/plan_state.py` | CHANGE: rewrite as the file's parser and shape check | The file has one writer over many hours and three readers (a resumed root, `personal-walk`, the Owner), so its shape is worth checking at every write. Waves, gates, modes, the next action, the cost guard and the Kickoff prompt all go. [The file parser](#the-file-parser) |
-| `scripts/restack.py` | MOVE here from `personal-merge-train`, with `test_restack.py`; CHANGE: one more fact | A run stacks whenever a PR waits for the Owner, and the merge a restack needs can't be written safely by hand. [The restack script](#the-restack-script) |
-| `scripts/token_tally.py` | CHANGE: one session's spend, nothing else | A check-in reports spend against the budget, and the number must be measured. The Token log rows, parent windows, escalation rows, routing check and context probe go. [The spend tally](#the-spend-tally) |
-| `scripts/worker_guard.py`, its `Bash` hook entry | KEEP | Workers still never push, publish or deploy, and a rule that must hold every time is a hook. It keys on the `plan-worker` agent type, which roots and drivers both dispatch |
-| `scripts/shell_scan.py` | KEEP | `worker_guard.py` needs it. Drop what only the reviewer guard used |
-| `claude-agents/plan-worker.md` | CHANGE: prose only | It carries the unit limits into every dispatch and is what the guard keys on. Rewrite it to [`briefs.md`](briefs.md) "Worker brief": its own worktree, the fast-forward to the named base, the return list. Drop the artifact file, `newFiles`, the result statuses and "do not spawn subagents" (a worker may, inside its unit) |
-| `scripts/wave_end.py` | DELETE | It wrote the Review log, Token log, Kickoff Status and handoff. The root writes the file itself, and `plan_state.py` checks it |
-| `scripts/check_wave.py` | DELETE | Snapshots and step-shaped commit checks guarded one shared checkout. Each unit now has its own worktree, and the dispatcher reads `git log --stat` |
-| `scripts/orchestrate_gate.py`, its `Workflow` hook entry | DELETE | It checked a workflow launch against gates, modes and approvals. None of them exist |
-| `claude-workflows/plan-segment.js`, `tests/plan-segment-test.mjs`, the manifest's `workflows` field | DELETE | The unit runner for the gate design. A unit is now one subagent call or one child session |
-| `claude-agents/plan-reviewer.md`, `scripts/reviewer_guard.py`, its `Bash` hook entry | DELETE | The per-unit reviewer is gone ([`prs.md`](prs.md) "Review layers"), and no narrower job is left for it |
-| `scripts/cost_table.py` | DELETE | No Cost table, wave rows or guard. The one budget is the planner's estimate, written in the header |
-| `question.md` and the other gate-design phase files | DELETED | The kickoff question, its answer rules and the Kickoff prompt are gone with the modes |
-| `tests/orchestrate_check.py` | CHANGE | [The consistency check and tests](#the-consistency-check-and-tests) |
-
-Outside this skill, for whoever reworks them: `scripts/card_guard.py`'s
-exemption for the Kickoff prompt is dead (a driver prompt carries the tier,
-`Model:` and `Preflight:` it asks for). `scripts/archive_guard.py` stays
-as it is. `plugins/maintaining.md` and `agents/runbook.md` still describe
-the workflow, the two guards and `claude-code-ref.md`.
+| Piece | What it is |
+| --- | --- |
+| `scripts/merge_gate.py` | The only way the root merges. [The merge gate](#the-merge-gate) |
+| `scripts/plan_state.py` | The milestone file's parser and shape check. The file has one writer over many hours and three readers (a resumed root, `personal-walk`, the Owner), so its shape is checked at every write. [The file parser](#the-file-parser) |
+| `scripts/restack.py` | Moves a stacked branch onto the default branch after its base squash-merged. A run stacks whenever a PR waits for the Owner, and the merge a restack needs can't be written safely by hand. [The restack script](#the-restack-script) |
+| `scripts/token_tally.py` | One session's spend, which a check-in reports against the budget. [The spend tally](#the-spend-tally) |
+| `scripts/worker_guard.py`, `scripts/shell_scan.py`, the `Bash` entry in `hooks/claude-hooks.json` | Workers never push, publish or deploy, and a rule that must hold every time is a hook. [The worker guard](#the-worker-guard) |
+| `claude-agents/plan-worker.md` | The agent type a unit's subagent runs as. It carries the unit limits into every dispatch, follows [`briefs.md`](briefs.md) "Worker brief", and is what the guard keys on. Its model is `inherit`: the caller sets it |
+| `tests/orchestrate_check.py` and the suites beside it | [The consistency check and tests](#the-consistency-check-and-tests) |
 
 ## The merge gate
 
@@ -145,38 +131,51 @@ It parses the shape [`file.md`](file.md) defines and prints what it found:
      "queue": [{"id": "C1", "kind": "decision", "outcome": "pending", "title": "<title>"}],
      "problems": ["line 131: State `finished` is not one of todo, running, parked, done"]}
 
-`problems` are shape faults only:
+A step's `id` is its milestone's and its own (`m2.s1`), and its `line` is its
+heading's. `holder` is the first word after `running` (`root`, `subagent` or a
+session id), `item` is the `C<n>` a parked step names, and `pr` is the number
+after `PR` on a `done` line. A PR row's `steps` is its Steps cell with ranges
+(`m1.s1-s3`) expanded in file order; `tier` is the row's review tier and
+`risk_tags` the other bracketed tags; `driver` is null for `-`. Text inside a
+code fence is ignored, so an example in the plan is never a step.
 
-- a missing header line, or a `Status:` whose state isn't `running`,
-  `check-in` or `finished`;
-- a step whose `State:` word isn't in the vocabulary; a `done` step with no
-  commit, or whose heading and line disagree about done; a `running` step
-  with no holder; a `parked` step that names no queue item, or one that
-  isn't in the queue;
+`problems` are shape faults only, each with its line where it has one:
+
+- a missing header line, a `Status:` whose state isn't `running`,
+  `check-in` or `finished`, or one that doesn't end with an `Owner:` clause;
+- a step whose `State:` word isn't in the vocabulary, or isn't the first line
+  under the heading; a `done` step with no commit, or whose heading and line
+  disagree about done; a `running` step with no holder; a `parked` step that
+  names no queue item, or one that isn't in the queue;
 - a PR row with an unknown state, a step id that doesn't exist, or a step
   listed in two rows; a row that is `ready` or merged with a step that
   isn't `done`;
-- a duplicate `D`, `C` or row number; a `reversible` decision with no
-  `Undo:`; a queue item missing `Kind:`, `Rec:` or `Outcome:`, or with a
-  kind outside the five.
+- a duplicate `D`, `C` or row number; a Decision log entry with no `D<n>,
+  <kind>` opening or a kind outside `reversible` and `one-way`; a
+  `reversible` decision with no `Undo:`; a queue item missing `Kind:`,
+  `Rec:` or `Outcome:`, or with a kind outside the five.
 
 It says nothing about what to do next. A step with no `State:` line is
 `todo`, a missing run section is empty, and a step in no PR row is allowed
-(a decision or a note has no PR).
+(a decision or a note has no PR). A step heading may carry its milestone
+(`m2.s1`) or leave it to the milestone heading above it.
 
 ## The restack script
 
-`restack.py` is unchanged in what it does (its docstring, and
-[git.md](../personal-standards/standards/git.md#stacked-prs) "Merging"). One
-fact is added to its output:
+    restack.py --squash S --base-head T [--branch B] [--message M] [--repo DIR]
+    restack.py --finish [--repo DIR]
+
+What it does, and its exit codes, are in its docstring and in
+[git.md](../personal-standards/standards/git.md#stacked-prs) "Merging". It
+prints `key=value` facts and makes no judgment about the result. One of them
+is
 
     diff_changed=true|false
 
 True when the layer's own diff after the restack differs from its diff
-before (`git patch-id --stable` over base..HEAD against squash..result), and
-always true after `--finish`. [`prs.md`](prs.md) "Stacks" reopens the
-layer's PR review on it. The paths that cite the script (git.md "Stacked
-PRs", `personal-ship-pr`'s `reference.md` "Restacking") move with it.
+before (`git patch-id --stable` over base..HEAD against squash..new head),
+and always true after `--finish`. False when the squash was already in the
+branch. [`prs.md`](prs.md) "Stacks" reopens the layer's PR review on it.
 
 ## The spend tally
 
@@ -188,12 +187,34 @@ the price table in
 [plan-models.md](../personal-standards/standards/plan-models.md#model-price-table)
 at run time:
 
-    {"session": "<session id>", "usd": 9.4, "output_estimated": true,
+    {"session": "<session id>", "usd": 9.4, "output_estimated": true, "unpriced": [],
      "models": {"<model id>": {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "usd": 0.0}},
      "agents": [{"label": "m2.s2 worker", "model": "<model id>", "usd": 1.2}]}
 
-The `agents` rows let a dispatcher see a unit that ran on another model
-than the one it asked for. It prints no token lines and writes nothing.
+`<dir>` is the session's directory under `~/.claude/projects/<slug>/`; the
+script reads its sibling `<session id>.jsonl` and every `agent-*.jsonl` under
+`subagents/`. A call counts once, from its line with `stop_reason`; a call
+with none has its output estimated at 1,000 tokens and sets
+`output_estimated`. A model with no row in the table is listed under
+`unpriced` and left out of `usd`. The `agents` rows let a dispatcher see a
+unit that ran on another model than the one it asked for. It prints nothing
+else and writes nothing.
+
+## The worker guard
+
+`hooks/claude-hooks.json` registers `scripts/worker_guard.py` on
+`PreToolUse` `Bash`, as its own entry with no exit-2 fallback. It acts only
+when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
+drivers both dispatch, and it denies the clearly outward commands
+(`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write,
+a goreleaser release, package publishers) and a run of the repo's own
+publish, release or deploy script or make target without its dry-run form.
+Every other caller gets no output and exit 0, and so does any error of the
+hook's own: it sees every `Bash` call of every session, so it fails open.
+It is a deny list over `shell_scan.py`'s reading of the command, so the
+worker brief ([`briefs.md`](briefs.md)) still forbids every outward action
+and a worker reports any limit it broke. The denial tells the worker to stop
+and return the one question.
 
 ## The consistency check and tests
 
@@ -201,17 +222,16 @@ than the one it asked for. It prints no token lines and writes nothing.
 
 - the manifest lists exactly the agent files present (`plan-worker` alone),
   has no `workflows` field, and its hooks register `worker_guard.py` on
-  `Bash` as its own fail-open entry, with no entry for a deleted script;
+  `Bash` as its own fail-open entry, with no entry for a script that is gone;
 - `plan-worker` keeps `model: inherit`;
-- every phase file `SKILL.md` names exists;
-- the state, PR-state and queue-kind vocabularies in [`file.md`](file.md)
-  equal `plan_state.py`'s, and the reasons and floor classes above equal
-  `merge_gate.py`'s;
-- no file of the skill carries a model id or a tier-to-model table: the
-  picker is the one copy.
+- every link in `SKILL.md` resolves;
+- the state, PR-state, header-state, decision-kind and queue-kind
+  vocabularies in [`file.md`](file.md) equal `plan_state.py`'s;
+- the refusal reasons and risk-floor classes above appear in
+  `merge_gate.py` and its `--floor` output;
+- no file of the skill outside `tests/` carries a model id or a
+  tier-to-model table row: the picker is the one copy.
 
-`tests/test-orchestrate.sh` runs it with `test_plan_state.py` (rewritten),
-`test_merge_gate.py` (new), `test_restack.py` (moved) and
-`test_token_tally.py` (trimmed). `test_check_wave.py`,
-`test_orchestrate_gate.py`, `test_cost_table.py`, `test_wave_end.py` and
-`plan-segment-test.mjs` go with their scripts.
+`tests/test-orchestrate.sh` runs it with `test_plan_state.py`,
+`test_worker_guard.py`, `test_restack.py`, `test_token_tally.py` and
+`test_merge_gate.py`.
