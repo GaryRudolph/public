@@ -63,7 +63,7 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
 - An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
 - A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
-- A change that needs another open PR's code stacks on it only when the code truly depends on it, the lower PR's shape is settled, waiting would cost, and the stack stays small; stacks merge bottom first ([Stacked PRs](git.md#stacked-prs)).
+- A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). Stacks merge bottom first.
 
 ### [Review Guides](review.md)
 
@@ -79,7 +79,7 @@ How an agent hands a change to a human reviewer, so a person understands it in a
 Reviewing `main` after integration: what drifts across many merged changes and across repos.
 
 - Incremental reviews read every line since the last logged review, with the range recorded as commit SHAs on the default branch, so squash merges can't erase the anchor ([Anchors](codebase-review.md#anchors)).
-- A review is due on commits and changed lines, not on the calendar: 20 commits or about 8,000 lines since the last one ([When](codebase-review.md#when)).
+- A review is due on commits and changed lines, not on the calendar: 20 commits or about 8,000 lines since the last one ([When](codebase-review.md#when)). Inside a run the root runs one before each check-in instead ([solo.md](solo.md#review-in-three-layers-each-once)).
 
 ### [Versioning](versioning.md)
 
@@ -102,7 +102,7 @@ What to document, and who each doc is for.
 
 - Every doc has one reader, a person or an agent, never both. Human docs carry no agent instructions, and agent docs link the human ones instead of restating them ([Doc Audience](documentation.md#doc-audience)).
 - Docs form a ladder: each README gives the gist of its children and links down, and never copies them ([README Ladder](documentation.md#readme-ladder)).
-- A repo's `AGENTS.md` maps each kind of change to the docs it updates, and every PR is checked against that map before it's marked ready. A milestone step's PR also marks the step done in its spec, so the spec never says less than `main` has built ([Docs Map in AGENTS.md](documentation.md#docs-map-in-agentsmd), [Steps within a milestone](documentation.md#steps-within-a-milestone)).
+- A repo's `AGENTS.md` maps each kind of change to the docs it updates, and every PR is checked against that map before it's marked ready. Outside a run, a milestone step's PR also marks the step done in its spec, so the spec never says less than `main` has built. Inside a run only the root writes the spec, and it reaches `main` once, in the run's last PR ([Docs Map in AGENTS.md](documentation.md#docs-map-in-agentsmd), [Steps within a milestone](documentation.md#steps-within-a-milestone), [solo.md](solo.md#the-milestone-file)).
 
 ### [Plan Execution](plan-execution.md)
 
@@ -121,6 +121,13 @@ No Claude tier runs at `max`: it buys 1 to 3 points for about twice the cost.
 
 - When a step could be `[exec]` or `[deep]`, it is tagged `[exec]`: review catches a miss, and an unneeded `[deep]` tag costs 2.6 times as much on every such step ([Tiers](plan-tagging.md#tiers)).
 - A STOP gate needs an explicit yes. A timeout, an empty reply or a background-task notification is never approval ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
+
+### [Solo operating model](solo.md)
+
+How one Owner runs many agents: a root session runs an approved plan from its milestone file, and the Owner's attention is the budget.
+
+- Approving the plan approves the run. The root stops only for one-way actions and for what only the Owner can decide, and keeps going on anything reversible, logging it for the walk ([When it involves the Owner](solo.md#when-it-involves-the-owner)).
+- A script decides whether the root may merge; the root can only say no. The gate reads GitHub and the diff, never a label the author wrote ([PRs and merges](solo.md#prs-and-merges)).
 
 ### [Code Style](code-style.md)
 

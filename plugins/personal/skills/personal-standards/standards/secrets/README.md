@@ -12,6 +12,8 @@ public web keys) out of secret files: it's plaintext and committed
 | **Single repo** (the default for a private repo) | Values only one private repo uses, encrypted in that repo's `secrets/` folder | [single-repo.md](single-repo.md) |
 | **Estate** | Values two or more repos in an estate use, and any secret a public repo needs, in a private `<estate>-secrets` repo | [estate.md](estate.md), written as the differences from a single repo |
 
+A product is one repo by default ([solo.md](../solo.md#repos-monorepo-by-default)), so the estate is the exception: mainly an open-core product's public half, which needs values its private repo holds.
+
 A value lives in exactly one place. It starts in the repo that needs it and
 moves to the estate when a second repo needs it
 ([estate.md](estate.md#when-a-value-moves-to-the-estate)). A repo can use both

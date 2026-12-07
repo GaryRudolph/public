@@ -14,7 +14,7 @@ Contents:
 
 | Harness | `[xdeep]` | `[deep]` | `[exec]` | `[fast]` |
 |---|---|---|---|---|
-| Claude Code | `/model fable` (xhigh); audit-shaped under the passive driver: `/model opus` (xhigh) plus ultracode | `/model opus` (high) | `/model sonnet` (high) | `/model haiku` (medium) |
+| Claude Code | `/model fable` (xhigh); audit-shaped as a child session or under the passive driver: `/model opus` (xhigh) plus ultracode | `/model opus` (high) | `/model sonnet` (high) | `/model haiku` (medium) |
 | Grok Build Desktop | `claude-fable-5-2[effort=xhigh]` | `claude-opus-5-5[effort=high]` | `grok-4-7[effort=high,fast=false]` (alt: `claude-sonnet-5-5[effort=high]`) | `claude-haiku-5-5[effort=medium]` |
 | Codex | switch harness | `gpt-6.2-sol` (max) | `gpt-6.2-sol` (medium) | `gpt-6-luna` (low) |
 | Antigravity CLI | `gemini-4-neon` (xhigh) | `gemini-4-neon` (medium) | `gemini-4-hydrogen` (medium) | `gemini-4-hydrogen` (low) |

@@ -31,6 +31,8 @@ When scaffolding a new project, repo, package, or service, start on current vers
 
 Does not apply to existing repos — established projects follow their own upgrade cadence and version policy (see [versioning.md](versioning.md)).
 
+**Repo shape: a monorepo by default.** A product is one repo: services, apps, web, specs, and the release-relevant resources inside its projects (tables, indexes, schemas, queues, its own service config). The exceptions are the public half of open core, a narrowly targeted OSS library, and the organization's infrastructure repo ([infrastructure.md](infrastructure.md)). A package that may go public lives in the monorepo import-clean, and CI goes affected-only when CI time starts to hurt, not before ([solo.md](solo.md#repos-monorepo-by-default)).
+
 ## Toolchain Floor and Pin
 
 A runtime or build tool has two versions that mean different things, so they live in different files:
