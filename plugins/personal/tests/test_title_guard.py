@@ -64,7 +64,9 @@ def transcript(*parts):
     return rows
 
 
-def run(rows, tmp, event=None, env_extra=None, raw=None, write=True):
+def run(rows, tmp, event=None, env_extra=None, raw=None, write=True, stderr=None):
+    """The block's reason, or None when the stop is allowed. Any stderr is a failure unless a list is passed as
+    stderr, which then receives it."""
     path = os.path.join(tmp, f"t{next(_ids)}.jsonl")
     if write and rows is not None:
         with open(path, "w") as f:
@@ -77,7 +79,9 @@ def run(rows, tmp, event=None, env_extra=None, raw=None, write=True):
     env.update(env_extra or {})
     r = subprocess.run([sys.executable, "-I", GUARD], input=raw if raw is not None else json.dumps(ev),
                        capture_output=True, text=True, env=env)
-    if r.returncode != 0 or r.stderr:
+    if stderr is not None:
+        stderr.append(r.stderr)
+    if r.returncode != 0 or (r.stderr and stderr is None):
         return f"exit {r.returncode}: {r.stderr}"
     if not r.stdout.strip():
         return None
@@ -346,18 +350,42 @@ with tempfile.TemporaryDirectory() as tmp:
     os.mkdir(elsewhere)
     link = os.path.join(tmp, "linked-state")
     os.symlink(elsewhere, link)
+    err = []
     check("state dir that is a symlink: allowed, nothing written through it",
-          run(blocking[0], tmp, stop(blocking[1], session_id="m2"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": link}),
-          False)
+          run(blocking[0], tmp, stop(blocking[1], session_id="m2"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": link},
+              stderr=err), False)
+    check("  ... and one stderr line names it and the check",
+          None if err and err[0].count("\n") == 1 and link in err[0] and "symlink" in err[0] else err, False)
     check("  ... and its target stays empty", None if not os.listdir(elsewhere) else os.listdir(elsewhere), False)
 
     loose = os.path.join(tmp, "loose-state")
     os.mkdir(loose)
     os.chmod(loose, 0o777)
+    err = []
     check("state dir writable by others: allowed, no marker made",
-          run(blocking[0], tmp, stop(blocking[1], session_id="m3"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": loose}),
-          False)
+          run(blocking[0], tmp, stop(blocking[1], session_id="m3"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": loose},
+              stderr=err), False)
     check("  ... and it stays empty", None if not os.listdir(loose) else os.listdir(loose), False)
+    check("  ... and one stderr line names it and the check",
+          None if err and err[0].count("\n") == 1 and loose in err[0] and "0777" in err[0] else err, False)
+
+    tight_ok = os.path.join(tmp, "ok-state")
+    # PR209 round 2: a directory made under umask 002 (0775) turns the guard off, so the hook says so on stderr
+    grouped = os.path.join(tmp, "group-state")
+    os.mkdir(grouped)
+    os.chmod(grouped, 0o775)
+    err = []
+    check("state dir 0775 (umask 002): allowed",
+          run(blocking[0], tmp, stop(blocking[1], session_id="m3g"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": grouped},
+              stderr=err), False)
+    check("  ... with one stderr line naming the directory and the failed check",
+          None if err and err[0].count("\n") == 1 and grouped in err[0]
+          and "writable by group or others (mode 0775)" in err[0] else err, False)
+    check("  ... and no marker made", None if not os.listdir(grouped) else os.listdir(grouped), False)
+    err = []
+    run(blocking[0], tmp, stop(blocking[1], session_id="m3h"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tight_ok},
+        stderr=err)
+    check("a safe state dir writes nothing to stderr", None if err == [""] else err, False)
 
     tight = os.path.join(tmp, "tight-state")
     os.mkdir(tight, 0o700)

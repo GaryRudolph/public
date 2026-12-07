@@ -21,7 +21,8 @@ Where it does nothing (allows the stop):
   symlink) owned by this user and not writable by group or others, since on a shared host another user can pre-create
   a name in `/tmp`; the marker is created with `O_EXCL` and `O_NOFOLLOW`, and markers older than a week are pruned
   when a new one is made (only names of the marker's own shape on empty regular files, so other files in a
-  `PERSONAL_TITLE_GUARD_DIR` stay). A state directory that fails those checks allows the stop.
+  `PERSONAL_TITLE_GUARD_DIR` stay). A state directory that fails those checks allows the stop, and the hook writes
+  one line to stderr naming the directory and the check it failed (once per run), since that turns the guard off.
 - `permission_mode` is `plan` in the input: core.md leaves the title alone in plan mode.
 - The session can't be renamed (below).
 - The turn has no status line: a wake that changed nothing gets one sentence and no line, so there is nothing to match.
@@ -61,7 +62,8 @@ wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session st
 what it does, tier last). A title with no leading status emoji gets the emoji and a space in front of it, nothing else
 changed.
 
-The hook prints nothing when it allows a stop and writes no log. It reads stdin and writes stdout as UTF-8 bytes
+The hook prints nothing on stdout when it allows a stop and writes no log; stderr carries only the one line about a
+rejected state directory. It reads stdin and writes stdout as UTF-8 bytes
 whatever the locale, since the payload and the block carry emoji.
 
 What the transcript looks like, since the hook reads it directly: one JSON object per line; each content block of an
@@ -296,27 +298,49 @@ def default_state_dir():
     return os.path.join(tempfile.gettempdir(), "personal-title-guard-" + SAFE.sub("_", str(who)))
 
 
-def private_dir(d):
-    """d, made 0700 when missing, if it is a real directory (not a symlink) owned by this user and not writable by
-    group or others; else None. Another user on a shared host can pre-create any name in /tmp."""
+def dir_problem(d):
+    """Why d isn't safe to hold markers, or None when it is. d is made 0700 when missing; it must be a real directory
+    (not a symlink) owned by this user and not writable by group or others. Another user on a shared host can
+    pre-create any name in /tmp."""
     try:
         os.makedirs(d, 0o700, exist_ok=True)
         st = os.lstat(d)
-    except OSError:
-        return None
-    if not stat.S_ISDIR(st.st_mode) or st.st_mode & 0o022:
-        return None
+    except OSError as e:
+        return f"can't be made or read ({e.strerror or e})"
+    if stat.S_ISLNK(st.st_mode):
+        return "is a symlink"
+    if not stat.S_ISDIR(st.st_mode):
+        return "isn't a directory"
     if hasattr(os, "getuid") and st.st_uid != os.getuid():
-        return None
-    return d
+        return f"is owned by uid {st.st_uid}, not this user ({os.getuid()})"
+    if st.st_mode & 0o022:
+        return f"is writable by group or others (mode {stat.S_IMODE(st.st_mode):04o})"
+    return None
+
+
+_warned = False
+
+
+def warn_rejected(d, problem):
+    """One stderr line per hook run: the state directory was rejected, so this stop (and every stop until it is
+    fixed) is allowed. Without it the guard would be off with nothing saying why."""
+    global _warned
+    if _warned:
+        return
+    _warned = True
+    sys.stderr.write(f"personal title guard: state directory {d} {problem}; allowing the stop. Fix or remove it, or "
+                     "set PERSONAL_TITLE_GUARD_DIR to a private directory.\n")
+    sys.stderr.flush()
 
 
 def mark(state_dir, session, turn):
     """Create this turn's marker. True when it is new (block the stop); False when the turn was already blocked or
-    the state directory isn't safe to write (allow it)."""
-    d = private_dir(state_dir)
-    if d is None:
+    the state directory isn't safe to write (allow it, saying why on stderr)."""
+    problem = dir_problem(state_dir)
+    if problem:
+        warn_rejected(state_dir, problem)
         return False
+    d = state_dir
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
         fd = os.open(os.path.join(d, marker_name(session, turn)), flags, 0o600)
