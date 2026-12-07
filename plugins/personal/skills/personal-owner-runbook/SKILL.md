@@ -22,10 +22,12 @@ before the first row write.
 
 ## 1. Publish the page
 
-1. Load `artifact-capabilities`, then publish
-   [`templates/runbook.html`](templates/runbook.html) as an Artifact with
-   `capabilities: {db: {}, room: {}, assets: {}}`, titled `<topic> Runbook`.
-   One page per sequence; a new sequence is a new page.
+1. Load `artifact-capabilities`, copy
+   [`templates/runbook.html`](templates/runbook.html), set its `<title>` to
+   `<topic> Runbook` (the tag names the artifact; the page shows
+   `meta/run.title`), and publish it as an Artifact with
+   `capabilities: {db: {}, room: {}, assets: {}}`. One page per sequence; a
+   new sequence is a new page.
 2. Write the rows with `ArtifactData` `batch`: `meta/run`, `phases/*`,
    `steps/*`, `log/*` (reference.md "Rows"). Every later change is a row
    write, never a republish.
