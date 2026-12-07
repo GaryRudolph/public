@@ -359,7 +359,8 @@ a PR, or change what the merge gate reads (`create_or_update_file`,
 subagent can't run outside the guard and a worker does its unit itself; the
 session tools (`create_session`, `archive_session`, `unarchive_session`,
 `interrupt_session`, `send_message`, `switch_environment`,
-`request_computer_folder`, `add_repo`, `subscribe_pr_activity`, `watch_url`,
+`request_computer_folder`, `add_repo`, `subscribe_pr_activity`,
+`unsubscribe_pr_activity`, `watch_url`, `unwatch_url`,
 `create_environment`, `update_environment`), the card tool (`spawn_task`) and the
 scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
