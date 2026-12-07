@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: run the archive check before `archive_session`.
+"""Claude Code PreToolUse hook: put the archive check in front of `archive_session`.
 
-Archiving a session that still has an open child orphans the child, and archiving one with a step left for
-the Owner (a command to run, a workflow to dispatch, a deferred finding with no card) buries that step in
-an archived conversation. A session never archives itself on its own (personal-ship-pr "After the merge"): its
-parent archives it at 🏁, and the Owner archives one with no parent, now and then through an agent. The rules are in personal-ship-pr "Archive check"; this hook puts
-them in front of the agent at the moment it archives, when a long context has drifted furthest from them.
+Archiving a session that still has an open PR or a live child orphans them, and archiving one whose last
+report isn't in the milestone file buries that report in an archived conversation. Inside a run the root archives
+the children it started once their work is in the file (personal-plan-orchestrate waiting.md "Archiving"), and the
+Owner archives the root and the planning session. The rules are in that section; this hook puts them in front of the
+agent at the moment it archives, when a long context has drifted furthest from them.
 
 - The first `archive_session` call for a target in this session is denied, with the check as the reason.
   The agent runs the check on live state, and calls again only when it passes. The second call for the
@@ -35,37 +35,24 @@ TOOL = "mcp__claude-code-remote__archive_session"
 SAFE = re.compile(r"[^A-Za-z0-9_.-]")
 
 SELF_CHECK = (
-    "Run personal-ship-pr \"Archive check\" on live state, not memory, and write its line in your report. "
-    "Archive only when all of these hold: "
+    "Archive this session only when the Owner asked, and when nothing of it lives only in this transcript, "
+    "on live state, not memory: "
     "(1) no PR this session drives is still open; "
-    "(2) no child is open: `list_sessions` with `children: true`, then plain `list_sessions` (`mine: true`) "
-    "(paged back to this session's `created_at`) and `get_session` on each unarchived session created after "
-    "this one, keeping those whose current parent is this session; one is closed only when archived, "
-    "detached, or titled 🏁 (a child that can't be renamed: its last status line starts with 🏁) with a last "
-    "status line (`list_events` with `kinds: [\"assistant\"]`) that isn't a 📌 one, since plan mode can leave "
-    "a 🏁 title on a session that found work left; "
-    "(3) no card this session queued is still waiting to start; "
-    "(4) nothing is left for the Owner to do: no command to run, workflow to dispatch, branch or tag to "
-    "delete, setting or limit to change, apply by hand, manual check or decision asked for in your report "
-    "(a `Review due` line doesn't count); "
-    "(5) every follow-up and deferred finding has a card or sits in the PR; "
-    "(6) no check-in or watch is left (`list_triggers`), no question is pending, and nothing is uncommitted "
+    "(2) no session this one started is still live (`list_sessions` with `children: true`, then `get_session` on "
+    "each: archived or finished with its report applied counts as closed); "
+    "(3) nothing is left for the Owner that only this session's report names: no command to run, setting to "
+    "change, manual check or decision asked for; "
+    "(4) no scheduled wake is left (`list_triggers`), no question is pending, and nothing is uncommitted "
     "or unpushed in any repo this session touched (this hook reads only the working directory). "
-    "If any fails, don't archive: retitle 📌 and name what remains. A session archives itself only "
-    "when the Owner asked; then, if all pass, call archive_session again."
+    "If any fails, don't archive: say what remains. If all pass, call archive_session again."
 )
 
 CHILD_CHECK = (
-    "Archive a child only when `get_session` shows its title starting with 🏁 (or, for a child that can't be "
-    "renamed, its last status line does; its own archive check passed; "
-    "a 📌 child stays open), its last status line isn't a 📌 one (`list_events` with `kinds: [\"assistant\"]`: "
-    "plan mode can leave a 🏁 title on a session that found work left), its PR merged or closed, and no "
-    "unarchived session in plain `list_sessions` (`mine: true`, paged back to this session's `created_at`) "
-    "has it as its current parent (`get_session` "
-    "`client_metadata`: `displayParentSessionId`, else `suggestedFromSessionId`, else the "
-    "`parent_session_id` the list shows; empty means detached). If any fails, leave it and keep it in your "
-    "open children. Archive only a child of this session, or one the Owner asked for; then, if all pass, call "
-    "archive_session again."
+    "Archive a child only once its work is in the milestone file (personal-plan-orchestrate waiting.md "
+    "\"Archiving\"), checked on live state: its commits are on the remote, at the commit it last reported; "
+    "every decision, deviation and follow-up it reported is in the file; it holds no open PR (a driver's PR has "
+    "merged or closed) and started no session. Archive only a session this one started, or one the Owner "
+    "asked for. If any fails, leave it and apply its report first. Then, if all pass, call archive_session again."
 )
 
 
@@ -113,7 +100,7 @@ def decide(event, state_dir):
         unsaved = unsaved_work(event.get("cwd") or os.getcwd())
         if unsaved:
             return (f"personal archive guard: this session's working tree has {unsaved}. Commit and push "
-                    "or remove what can go before archiving; until then the session is 📌, not 🏁. If the Owner wants it "
+                    "or remove what can go before archiving. If the Owner wants it "
                     "archived as it is, they can set PERSONAL_ARCHIVE_GUARD=0.")
     seen = Path(state_dir) / SAFE.sub("_", str(event.get("session_id") or "unknown")) / SAFE.sub("_", target)
     if seen.exists():

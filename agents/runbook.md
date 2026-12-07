@@ -72,11 +72,11 @@ default for marketplaces added this way.
   in the environment turns it off.
   A third, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
-  `Model:` or `Preflight:` line (a Kickoff prompt is exempt from the header);
+  `Model:` or `Preflight:` line;
   `PERSONAL_CARD_GUARD=0` turns it off. A fourth, `archive_guard.py` on
   the cloud `archive_session`, denies the first archive of each session
-  with `personal-ship-pr`'s archive check as the reason (no open child, no
-  card waiting, nothing left for the Owner), and denies a session's own
+  with `personal-plan-orchestrate`'s archive check as the reason (work in
+  the milestone file, no open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
 - **Permissions for orchestrate.** The root's privileged calls

@@ -60,17 +60,17 @@ def lines(*xs):
     return "".join(x + "\n" for x in xs)
 
 
-def train(tmp):
-    """main F; car 1 edits a.txt line 2; car 2 (stacked on car 1) edits the same line again and adds c.txt."""
+def stack(tmp):
+    """main F; layer 1 edits a.txt line 2; layer 2 (stacked on layer 1) edits the same line again and adds c.txt."""
     repo = os.path.join(tmp, "repo")
     os.makedirs(repo)
     git(repo, "init", "-q", "-b", "main")
     commit(repo, "F", **{"a.txt": lines("one", "two", "three"), "b.txt": lines("bee")})
-    git(repo, "switch", "-q", "-c", "car1")
-    car1 = commit(repo, "car1", **{"a.txt": lines("one", "TWO", "three")})
+    git(repo, "switch", "-q", "-c", "lower")
+    lower = commit(repo, "lower", **{"a.txt": lines("one", "TWO", "three")})
     git(repo, "switch", "-q", "-c", "car2")
     commit(repo, "car2", **{"a.txt": lines("one", "TWO!", "three"), "c.txt": lines("sea")})
-    return repo, car1
+    return repo, lower
 
 
 def squash_merge(repo, branch, extra=None):
@@ -84,54 +84,54 @@ def squash_merge(repo, branch, extra=None):
 
 
 def case_clean(tmp):
-    print("restack after the car before squash-merges, same lines edited twice")
-    repo, car1 = train(tmp)
-    squash = squash_merge(repo, "car1", extra={"b.txt": lines("bee", "more")})
+    print("restack after the PR under it squash-merges, same lines edited twice")
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower", extra={"b.txt": lines("bee", "more")})
     git(repo, "switch", "-q", "car2")
     plain = subprocess.run(["git", "-C", repo, "merge-tree", "--write-tree", "car2", "main"], capture_output=True)
     check("a plain merge of main would conflict", plain.returncode == 1)
     pre = git(repo, "rev-parse", "HEAD")
-    code, facts, err = run(repo, "--squash", squash, "--base-head", car1, "--message", "Merge main into car2")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower, "--message", "Merge main into car2")
     check("exits 0", code == 0, err or facts)
     check("reports restacked", facts.get("result") == "restacked", facts)
     parents = git(repo, "rev-list", "--parents", "-n1", "HEAD").split()[1:]
     check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
-    check("keeps this car's edit", read(repo, "a.txt") == lines("one", "TWO!", "three"))
+    check("keeps this layer's edit", read(repo, "a.txt") == lines("one", "TWO!", "three"))
     check("brings main's other change", read(repo, "b.txt") == lines("bee", "more"))
-    check("diff against main is only this car's files", facts.get("files_vs_main") == "a.txt,c.txt", facts)
+    check("diff against main is only this layer's files", facts.get("files_vs_main") == "a.txt,c.txt", facts)
     check("own files reported", facts.get("own_files") == "a.txt,c.txt", facts)
     check("message used", git(repo, "log", "-1", "--format=%s") == "Merge main into car2")
-    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
-    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    check("the layer's own diff is unchanged", facts.get("diff_changed") == "false", facts)
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
     check("a second run is a no-op", code == 0 and facts.get("result") == "already-restacked", facts)
     check("a no-op changes no diff", facts.get("diff_changed") == "false", facts)
 
 
 def case_revert(tmp):
-    print("a car that reverts part of the car before keeps its revert")
-    repo, car1 = train(tmp)
+    print("a layer that reverts part of the PR under it keeps its revert")
+    repo, lower = stack(tmp)
     git(repo, "switch", "-q", "car2")
     commit(repo, "car2 reverts", **{"a.txt": lines("one", "two", "three")})
-    squash = squash_merge(repo, "car1")
+    squash = squash_merge(repo, "lower")
     git(repo, "switch", "-q", "car2")
-    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 0", code == 0, err or facts)
     check("revert kept", read(repo, "a.txt") == lines("one", "two", "three"))
-    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
+    check("the layer's own diff is unchanged", facts.get("diff_changed") == "false", facts)
 
 
 def case_later_fix(tmp):
-    print("the car before got a fix push after this car was cut")
-    repo, _ = train(tmp)
-    git(repo, "switch", "-q", "car1")
-    car1_final = commit(repo, "car1 fix", **{"b.txt": lines("bee", "fixed")})
-    squash = squash_merge(repo, "car1")
+    print("the PR under it got a fix push after this layer was cut")
+    repo, _ = stack(tmp)
+    git(repo, "switch", "-q", "lower")
+    car1_final = commit(repo, "lower fix", **{"b.txt": lines("bee", "fixed")})
+    squash = squash_merge(repo, "lower")
     git(repo, "switch", "-q", "car2")
     code, facts, err = run(repo, "--squash", squash, "--base-head", car1_final)
     check("exits 0", code == 0, err or facts)
     check("the later fix arrives", read(repo, "b.txt") == lines("bee", "fixed"))
-    check("this car's edit kept", read(repo, "a.txt") == lines("one", "TWO!", "three"))
-    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
+    check("this layer's edit kept", read(repo, "a.txt") == lines("one", "TWO!", "three"))
+    check("the layer's own diff is unchanged", facts.get("diff_changed") == "false", facts)
 
 
 def case_context_changed(tmp):
@@ -141,31 +141,31 @@ def case_context_changed(tmp):
     git(repo, "init", "-q", "-b", "main")
     body = [f"line{i}" for i in range(1, 11)]
     commit(repo, "F", **{"f.txt": lines(*body), "g.txt": lines("g")})
-    git(repo, "switch", "-q", "-c", "car1")
-    car1 = commit(repo, "car1", **{"g.txt": lines("g", "car1")})
+    git(repo, "switch", "-q", "-c", "lower")
+    lower = commit(repo, "lower", **{"g.txt": lines("g", "lower")})
     git(repo, "switch", "-q", "-c", "car2")
     commit(repo, "car2", **{"f.txt": lines(*[x if x != "line6" else "LINE6" for x in body])})
     near = [x if x != "line4" else "main4" for x in body]  # two lines away: merges cleanly, but the hunk's context differs
-    squash = squash_merge(repo, "car1", extra={"f.txt": lines(*near)})
+    squash = squash_merge(repo, "lower", extra={"f.txt": lines(*near)})
     git(repo, "switch", "-q", "car2")
-    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 0 without conflicts", code == 0 and facts.get("result") == "restacked", err or facts)
-    check("the car's diff changed", facts.get("diff_changed") == "true", facts)
+    check("the layer's diff changed", facts.get("diff_changed") == "true", facts)
 
 
 def case_conflict(tmp):
     print("a real conflict with another PR on main, resolved with --finish")
-    repo, car1 = train(tmp)
-    squash = squash_merge(repo, "car1", extra={"c.txt": lines("other")})
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower", extra={"c.txt": lines("other")})
     git(repo, "switch", "-q", "car2")
     pre = git(repo, "rev-parse", "HEAD")
-    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 3", code == 3, facts)
     check("names the conflicted file", facts.get("conflicts") == "c.txt", facts)
-    check("a.txt (the car before's lines) did not conflict", "TWO!" in read(repo, "a.txt"))
+    check("a.txt (the layer under's lines) did not conflict", "TWO!" in read(repo, "a.txt"))
     code, facts, _ = run(repo, "--finish")
     check("--finish refuses unresolved markers", code == 2, facts)
-    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
     check("a second restack refuses while one is in progress", code == 2 and facts.get("result") == "restack-in-progress", facts)
     write(repo, "c.txt", lines("other", "sea"))
     git(repo, "add", "c.txt")
@@ -185,30 +185,30 @@ def case_blank_context_and_setext(tmp):
     os.makedirs(repo)
     git(repo, "init", "-q", "-b", "main")
     commit(repo, "F", **{"d.md": lines("Title", "", "body", "", "", "", "end"), "e.md": lines("x")})
-    git(repo, "switch", "-q", "-c", "car1")
-    car1 = commit(repo, "car1", **{"e.md": lines("x", "car1")})
+    git(repo, "switch", "-q", "-c", "lower")
+    lower = commit(repo, "lower", **{"e.md": lines("x", "lower")})
     git(repo, "switch", "-q", "-c", "car2")
     commit(repo, "car2", **{"d.md": lines("Title", "", "BODY", "", "", "", "end")})
-    squash = squash_merge(repo, "car1", extra={"d.md": lines("Title", "", "Body", "", "", "", "end")})
+    squash = squash_merge(repo, "lower", extra={"d.md": lines("Title", "", "Body", "", "", "", "end")})
     git(repo, "switch", "-q", "car2")
-    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
     check("exits 3 with the conflict applied, not a corrupt patch", code == 3 and facts.get("conflicts") == "d.md", (code, facts, err))
     check("markers written", "<<<<<<< " in read(repo, "d.md"), read(repo, "d.md"))
     write(repo, "d.md", lines("Heading", "=======", "", "BODY", "", "", "", "end"))
     code, facts, err = run(repo, "--finish")
     check("a ======= line is not taken for a marker", code == 0, (facts, err))
-    check("car1's change still there", read(repo, "e.md") == lines("x", "car1"))
+    check("lower's change still there", read(repo, "e.md") == lines("x", "lower"))
 
 
 def case_preconditions(tmp):
     print("preconditions")
-    repo, car1 = train(tmp)
-    squash = squash_merge(repo, "car1")
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower")
     git(repo, "switch", "-q", "car2")
-    code, facts, _ = run(repo, "--squash", "deadbeef", "--base-head", car1)
+    code, facts, _ = run(repo, "--squash", "deadbeef", "--base-head", lower)
     check("unknown squash exits 2", code == 2 and facts.get("result") == "unknown-squash", facts)
     write(repo, "a.txt", "dirty\n")
-    code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
+    code, facts, _ = run(repo, "--squash", squash, "--base-head", lower)
     check("dirty tree exits 2", code == 2 and facts.get("result") == "dirty-tree", facts)
     git(repo, "checkout", "--", "a.txt")
     code, facts, _ = run(repo, "--finish")

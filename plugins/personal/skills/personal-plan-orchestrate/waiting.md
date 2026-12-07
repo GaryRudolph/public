@@ -76,9 +76,9 @@ in its transcript:
 - it holds no open PR and started no session.
 
 The plugin's archive guard (`scripts/archive_guard.py` at the plugin root)
-denies the first archive call for each session and hands back
-`personal-ship-pr`'s archive check as its reason. Expect the deny, run the
-check above, and call again: the second call goes through.
+denies the first archive call for each session and hands back this check as
+its reason. Expect the deny, run the check above, and call again: the second
+call goes through.
 
 The root and the planning session are the Owner's to archive.
 

@@ -4,25 +4,25 @@
     restack.py --squash S --base-head T [--branch B] [--message M] [--repo DIR]
     restack.py --finish [--repo DIR]
 
-A train car's branch was cut from the car before it, so it holds that car's
-own commits. When the car before squash-merges, main gets one new commit S
+A stacked branch was cut from the branch under it, so it holds that PR's
+own commits. When the PR under it squash-merges, main gets one new commit S
 with the same changes, and a plain `git merge main` conflicts wherever this
-car edited lines the car before also touched. This writes the merge that a
+layer edited lines the PR under it also touched. This writes the merge that a
 rebase onto S would have produced, without rewriting history (the PR's review
 threads and the commit a reviewer reviewed stay valid):
 
 1. base = merge-base(HEAD, T), where T is the merged PR's last head commit
-   (fetch `pull/<n>/head` if its branch is gone). The car's own changes
+   (fetch `pull/<n>/head` if its branch is gone). The layer's own changes
    are base..HEAD.
 2. The new tree is a three-way merge of S and HEAD over base: main as of S
-   plus this car's own changes. `git merge-tree --write-tree --merge-base`
+   plus this layer's own changes. `git merge-tree --write-tree --merge-base`
    computes it without touching the checkout.
 3. It commits that tree with parents HEAD and S and fast-forwards the branch
    to it. Nothing is pushed.
 
-Where this car's changes overlap with something else that reached main (not
-the car before: its changes are already in base), the merge conflicts. Then
-the checkout is left detached at S with this car's changes applied by
+Where this layer's changes overlap with something else that reached main (not
+the PR under it: its changes are already in base), the merge conflicts. Then
+the checkout is left detached at S with this layer's changes applied by
 `git apply --3way` and the conflict markers in place; resolve them, then run
 `--finish`, which stages the tracked changes (`git add -u`; add a new file
 yourself), commits the resolved tree with the same two parents and moves
@@ -30,15 +30,15 @@ the branch to it.
 
 Prints key=value facts and makes no judgment about the result: whether a
 resolution keeps both sides' intent is the agent's call (personal-ship-pr,
-"Tier the resolution"). `diff_changed=true|false` says whether the car's own
+"Tier the resolution"). `diff_changed=true|false` says whether the layer's own
 diff after the restack differs from its diff before (`git patch-id --stable`
 over base..HEAD against squash..new head); it is always true after `--finish`,
 and false when the squash was already in the branch. A caller reopens the
-car's PR review when it is true.
+layer's PR review when it is true.
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a
-restack already in progress), or `git apply` couldn't apply this car's
+restack already in progress), or `git apply` couldn't apply this layer's
 changes at all (the branch is left as it was). Exit 3: conflicts left in the checkout for
 `--finish`.
 """
@@ -213,10 +213,10 @@ def finish(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--repo", default=".", help="the car's checkout (default: .)")
-    parser.add_argument("--branch", help="the car's branch (default: the checked-out one)")
-    parser.add_argument("--squash", help="the squash commit the car before landed as on main")
-    parser.add_argument("--base-head", help="the car before's last head commit (its PR's head.sha)")
+    parser.add_argument("--repo", default=".", help="the layer's checkout (default: .)")
+    parser.add_argument("--branch", help="the layer's branch (default: the checked-out one)")
+    parser.add_argument("--squash", help="the squash commit the PR under it landed as on main")
+    parser.add_argument("--base-head", help="the layer under's last head commit (its PR's head.sha)")
     parser.add_argument("--message", help="the merge commit's message (default: a one-line summary)")
     parser.add_argument("--finish", action="store_true", help="commit a resolved conflict and move the branch")
     args = parser.parse_args()
