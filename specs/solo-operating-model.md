@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 19:44 UTC. The last walk is done (C32, C33: D77, D78). PR 11 (#209) is building r4's fixes and D78's prose (driver session_01BNKwNYMT1Ri71vYHR1edwi); it comes to the Owner to merge. Then the closing PR. Owner: not needed.
+Status: running, 2026-12-07 20:17 UTC. PR 11 (#209) is merge-ready and waits on the Owner (C34). Then the closing PR lands this file and both registers. This root's session ends at 20:21 UTC; resume with `On branch run/solo-operating-model. Orchestrate specs/solo-operating-model.md`. Owner: needed, C34 (merge #209).
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, root to about $63; about $270 in all.
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, PR 11 $51, root to about $66; about $325 in all.
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -411,7 +411,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
-| 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | draft, at b55b4cd; conflicts with #208 (9ea5511, outside the run, title_guard.py), the driver merges main | session_01BNKwNYMT1Ri71vYHR1edwi |
+| 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | ready, at 9a1a07a; waits on the Owner (C34); main merged in for #208 (59ed5ea) | session_01BNKwNYMT1Ri71vYHR1edwi |
 
 ## Decision log
 
@@ -548,6 +548,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D76, reversible (root, 17:50 UTC): the title guard's always-on trace comes out in PR 11.** D64 said to drop it once C23's cause was known; D70 closed C23 (the hook fires since the plugin refreshed after #203). Removing it also removes r4.f4's symlink-following trim in shared /tmp. Undo: restore the trace from #203.
 - **D77, reversible (Owner, 19:36 UTC): PR 10's four decisions stand (C32, option a).** The first, which plans the tagger sends to Execute, is as C33 settles it. Undo: per item in #207.
 - **D78, reversible (Owner, 19:44 UTC): Execute takes any direct-sized or one-PR plan, on its highest tier's model, and decides for itself whether to use a subagent (C33, r4.f7, r3.f5).** The Owner asked which models are required: Orchestrate's root is Opus high, its drivers Sonnet high, its workers their tiers' rows; Execute's one session runs on the plan's highest tier; the planning session isn't pinned. Execute's subagents are neither forbidden nor steered (no more "no subagents"). The Owner asked whether a `personal-plan-baton` skill (a session per tier, handing on) would pay: no, on the root's evaluation (a cold start of about $0.50-$2 per hand-off against at most about $12 saved on a one-PR plan, and it brings back STOP-and-swap's starts). solo.md "Execute or orchestrate", personal-plan step 4 and plan-tagging.md's mapping change in PR 11 (m4.s21, a running-step change). Undo: restore "one tier and one PR" and "no subagents".
+- **D79, reversible: PR 11's driver's eight decisions** (in #209, for the Owner with the merge, C34): the title guard's turn marker moves to a per-user 0700 dir, created O_EXCL|O_NOFOLLOW and pruned weekly (beyond D76); the auth floor's new stems are narrower than r4 asked (`access`, `sign`, `acl` as words) so accessibility and signal stay off it; f7 per D78 (Execute rules point at the tagger's rules 1, 3, 4; execute.md says Execute may use a subagent); "The baton pass" stays a cited row name; the runbook page pins a refusal over about 250 KiB and retries other save failures; a `-c`/`-e` code string naming the gate before `--merge` is denied; one linear-time test shrunk to 1000 repeats; f9 also reworded prs.md "The closing PR". Reported: the write-tool list is 25, not r4's 22; f1 took about 700 lines in worker_guard.py; 31 files, +1794 -290. Reviews: /code-review xhigh three times (11, 10, 9 findings, fixed but a few declined) and /security-review (nothing at confidence 8+). Spend $51.16. Undo: per item in #209.
+- **D80, reversible (root, 20:16 UTC): PR 11's follow-ups stay open for the next main review, not new steps.** archive_guard.py's shared-tmp state dir, review_facts.py's RISK_WORDS drift, the worker guard's documented gaps (a long tail: each /code-review round found more of the same deny-list class), the remaining SKIP-less skips, and the tagger's per-step subagent lines. A run that adds a fix step per round doesn't end; the worker guard is defense in depth behind the root's own rules. The closing PR lists them in r4's register as open. Undo: add a step and a PR for them.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -678,6 +680,12 @@ Kind: finding
 Rec: (a) map plan-tagging's rules 3 and 4 to Orchestrate, matching personal-plan and solo.md (b) let personal-plan give them Execute, matching plan-tagging (c) leave the two disagreeing
 Outcome: (b) as the Owner put it, 19:44 UTC: "no baton, and with the execute being left to it's own decision if it decides to use a subagent" (D78)
 Note: plan-tagging.md:131 sends a multi-tier, not-direct-sized, one-PR plan to Execute; personal-plan/SKILL.md:100 and solo.md:34 give Execute only to direct-sized or one-tier one-PR plans. The reviewer recommends (a). Prose; a running-step change to PR 11 if answered in time.
+
+### C34 Merge PR 11 (#209) and confirm its decisions (D79, D80)
+Kind: merge
+Rec: (a) merge #209 on GitHub as it stands, confirming its eight decisions and parking the follow-ups (D80) (b) revisit some first (name them) (c) hold
+Outcome: pending
+Note: [study] [security], so it's the Owner's. Head 9a1a07a, CI green, full validate test green, 31 files +1794 -290, most of it worker_guard.py (f1) and its tests. Read first: worker_guard.py's command parsing and the 25-tool write block (f6), then the auth stems (f2). Once it merges the root lands the closing PR.
 
 ## Steps
 
@@ -815,8 +823,8 @@ plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `w
 State: done `3e9bc5a`, PR 10. History file in prs.md and maintaining.md's worker list (`76f09f4`); personal-walk (`31ef789`); Execute runs unpaused (`c807be6`, `3e9bc5a`); briefs.md row and checkin.md cue (`f1be247`); plan-tagging modes (`f2d7cf6`); open questions through the walk (`f9e1275`); runbook threshold (`3bde5e1`); personal-core.mdc (`7eb5d6b`); README (`823d908`).
 Also (D68): prs.md says the closing PR carries `<topic>-history.md`; personal-walk SKILL.md and reference.md name the history file; plugins/maintaining.md's worker categories (about lines 64-71) name the environment and PR-watch tools. core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8); the runbook rule is three or more commands, a start-and-watch pair counting as one, in core.md, documentation.md and personal-owner-runbook (D63, r3.f9).
 
-#### s21 - [deep] Fix r4's findings
-State: running session_01BNKwNYMT1Ri71vYHR1edwi since 18:02 UTC, PR 11 (its driver).
+#### ✅ s21 - [deep] Fix r4's findings (done)
+State: done `9a1a07a`, PR 11. f1 `36639c0`, f2 `2f8a337`, f3 `841fd1c`, f4 `9ce95f4`, f5 `07571a2`, f6 `3955cc2` `3e3b590`, f7 `9d5e41d` (D78), f8-f21 `823066c`..`b4bf44a`; three /code-review rounds' fixes `ecc8f0c`..`9a1a07a`.
 Every r4 finding; f7 as D78 settles it (Execute for any direct-sized or one-PR plan, subagents at its own call); from specs/reviews/2026-12-07-r4-incremental-findings.md: the worker guard reads `merge_gate.py --merge` through pathed interpreters, `-m`, launchers and stdin (f1); one write-tool list feeds a PreToolUse hook on every `mcp__*` server and orchestrate_check (f6); the auth floor's missing stems (f2); pnpm `-w` (f3); the title guard's always-on trace comes out, which removes f4's trim (D76); the runbook page's save and tick bugs (f5, f13); the prose drift (f8-f12); the untested paths and silent skips (f14-f21). Each fix with its test (D75).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
