@@ -520,6 +520,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D50, reversible (Owner, 09:47 UTC): lighten the floor for prose in a carve-out repo (C27, option a).** Asked "is this light enough for the spirit of being a solo engineer?", the root answered no for this repo: the carve-out cleared about one PR in five. So in a repo with `Merge prose rules: yes`, the auth-name floor ignores Markdown, all agent-rule Markdown carves out (`SKILL.md` bodies, reference docs, READMEs), and only enforcement code (the gate, hooks, guards, allowlists, `.claude/` settings, CI), `SKILL.md` frontmatter and AGENTS.md stay on the floor. The gate reads strict files at the PR head to place frontmatter exactly (C28's first item). PR 4's other decisions stand. No new gate rules without a real miss. m4.s18, PR 9. Undo: restore #199's rules.
 - **D51, reversible (Owner, 09:50 UTC): defer the gate's remaining follow-ups (C28, option a).** Hardening the floor's `paths` and `not_carved` fields, counting a new prose file or symlink as a touch, and parsing Markdown-decorated tier lines all fail closed today; revisit only on a real miss (D50). Undo: add them as a step.
 - **D52, reversible (Owner, 09:52 UTC): block five more tools for workers; defer the Bash pattern gaps (C22, option a).** plan-worker's `disallowedTools` adds `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment` and `update_environment`; the escaped-quote, case-arm, function-body, `coproc` and `flock` bypasses wait for a real miss. test-doctor's node warning rides along. m4.s19, PR 9. Undo: remove the five names.
+- **D53, reversible (Owner, 09:54 UTC): live checks for PR 5's hooks without a workstation test (C23, option a).** PR 8 (m4.s14) finds why the title hook never fires, in any session, and fixes it; the merge allow is checked on the first root that runs in default mode, where a prompt would show (the root's 09:44 gate merge ran in auto mode, which can't tell the hook from the auto-mode check). Both hooks fail open. Undo: none needed.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -630,12 +631,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C23 Live checks for PR 5's hooks
-Kind: decision
-Rec: (a) the root checks in its own session once PR 5 is on `main` and the plugin resyncs: the title hook (a mismatched title draws one block), `${CLAUDE_PLUGIN_ROOT}` expanding in the hook entries, a Stop event carrying the last message; the merge allow on the first PR the gate clears (PR 7). It asks the Owner only for what it can't observe (b) the Owner checks on a workstation before merging PR 5
-Outcome: pending
-Note: 09:44 UTC: the root's `merge_gate.py --merge` on PR 7 ran with no prompt, but the root is in auto mode, so the allow hook and the auto-mode check can't be told apart there. From PR 5's driver. Each hook fails open, so an unverified one costs a prompt or a missing nudge, never an unwanted action. First result, 08:18 UTC: the plugin resynced into the root's session with both hooks, but the title hook didn't block a stop with a ❓ title under a ⏳ status, so hook entries don't register mid-session. A session started after PR 5 merged (session_01BNKwNXtF9awAP3tx3hz1qR, 08:28 UTC) ended its first turn on a ❓ status with an emoji-less title and was never asked to retitle, so the title hook may not fire at all: worth a look in m4.s14, which rewrites title_guard.py anyway.
 
 ### C24 PR 5's decisions to confirm (D38)
 Kind: decision
