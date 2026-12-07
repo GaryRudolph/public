@@ -102,7 +102,7 @@ Substantive project documents — product specs, technical designs, RFCs, and AD
 - Specs folder landing page (optional) → `specs/README.md` — a table of contents or short orientation for the folder. This is the one `ALL_CAPS.md` filename allowed inside `specs/` (see "Filename Case Conventions" bucket 1).
 - Milestone handoffs → `{project-root}/specs/handoffs/handoff-m{N}-{topic}.md` (see "Implementation Milestones" below)
 - Throwaway drafts, research, spikes → `.scratch/` (gitignored)
-- A runner session's plan, session handoff, and asked-for drafts or research, and the plan and session handoff of any `personal-plan-orchestrate` run on any machine → `{project-root}/specs/handoffs/` under their usual names, removed or promoted before the branch merges (a runner's `.scratch/` dies with the container; an orchestrate run commits and pushes them after every wave). See [git.md](git.md) "AI Agent Behavior"
+- A runner session's plan, session handoff, and asked-for drafts or research → `{project-root}/specs/handoffs/` under their usual names, removed or promoted before the branch merges (a runner's `.scratch/` dies with the container). A run's milestone file is not a handoff: it lives on the run branch ([solo.md](solo.md#the-milestone-file)). See [git.md](git.md) "AI Agent Behavior"
 
 Do not scatter spec-level docs across the repo root or language-specific folders. The only exception is when a tool expects a fixed filename at the root (e.g. `README.md`, `AGENTS.md`, `CLAUDE.md`).
 
@@ -181,13 +181,13 @@ When a milestone's plan has ordered steps, prefix them `s{N}` (lowercase). Step 
 - **Cross-references:** within the same milestone, write `s2` inline. To reference a step in a different milestone, qualify it as `m{N}.s{M}` (e.g. `m3.s2`). Don't write "Step 2" or "step two" for these.
 - **Commits and branches:** may reference the step alongside the milestone, e.g. `m3.s2 wire search results to view model` or `feature/m3-s2-search-results`
 - **Marking complete:** same convention as milestones: `#### ⬜ s2 - Wire search results` becomes `#### ✅ s2 - Wire search results (done)`. In a tagged plan the tag still follows the separator (`#### ✅ s2 - [exec] Wire search results (done)`); see "Marking steps done" and "Tag placement" in [plan-execution.md](plan-execution.md). Apply to checklists and TOC entries that enumerate steps.
-- **The spec moves with the step's PR.** (Inside a run only the root writes the spec, on the run branch, and the spec reaches `main` once, in the run's last PR: [solo.md](solo.md#the-milestone-file).) The plan leaves with its PR; the spec is what `main` keeps. So the PR that lands a step also updates the spec's status for it, the way it updates the plan's ` (done)` markers and `Status:` line ([plan-progress.md](plan-progress.md)): the step marked done, the PR that landed it (added once the PR is open), and, where the repo applies or releases after merge, that result (`apply: pending` until it runs; the next PR to touch the spec records it). A status line or table that summarizes the milestone ("nothing built", "s1 to s3 merged") changes in the same PR. A spec that says less than `main` has built is drift, the same as a stale doc.
+- **The spec moves with the step's PR.** (Inside a run only the root writes the spec, on the run branch, and the spec reaches `main` once, in the run's last PR: [solo.md](solo.md#the-milestone-file).) The plan leaves with its PR; the spec is what `main` keeps. So the PR that lands a step also updates the spec's status for it, the way it updates the plan's ` (done)` markers ([plan-progress.md](plan-progress.md)): the step marked done, the PR that landed it (added once the PR is open), and, where the repo applies or releases after merge, that result (`apply: pending` until it runs; the next PR to touch the spec records it). A status line or table that summarizes the milestone ("nothing built", "s1 to s3 merged") changes in the same PR. A spec that says less than `main` has built is drift, the same as a stale doc.
 
 Reserve plain "step" prose for procedural steps in user-facing docs (onboarding flows, tutorials, algorithm walk-throughs) — not for plan execution.
 
 ### Plan execution
 
-Model-tier tagging, the model picker and price table, STOP markers, kickoff and progress conventions, STOP-gate semantics, and subagent delegation are in [plan-execution.md](plan-execution.md).
+Model-tier tagging, the model picker and price table, progress marks, the fail-closed rule, and subagent delegation are in [plan-execution.md](plan-execution.md). A run's milestone file is [solo.md](solo.md#the-milestone-file).
 
 A plan that changes a contract, a flow, a schema, or a repo's review surface carries a **Shape of the change** section: the areas it touches with their expected review tags, and a before/after preview when one is cheap (else `Preview skipped: <reason>; before/after at completion`). See [review-visuals.md](review-visuals.md) "Plan-time preview".
 
@@ -197,7 +197,7 @@ When work transitions from one milestone to the next (m{N} → m{N+1}), the agen
 
 Handoff files go in version control; they are part of the project's working record.
 
-This rule supersedes the general-purpose `.scratch/handoff-{topic}-{word}.md` convention only for **milestone transitions on a project that has a `specs/` folder**. Ad-hoc handoffs (session wrap-ups, research, one-off spikes) still go to `.scratch/`. Two cases use `specs/handoffs/` instead, under their usual names, removed or promoted before the branch merges: a runner session, where `.scratch/` dies with the container (its plan, session handoff, and asked-for drafts), and any `personal-plan-orchestrate` run on any machine (its plan and session handoff). See [git.md](git.md) "AI Agent Behavior" and the `personal-handoff` skill.
+This rule supersedes the general-purpose `.scratch/handoff-{topic}-{word}.md` convention only for **milestone transitions on a project that has a `specs/` folder**. Ad-hoc handoffs (session wrap-ups, research, one-off spikes) still go to `.scratch/`. One case uses `specs/handoffs/` instead, under its usual names, removed or promoted before the branch merges: a runner session, where `.scratch/` dies with the container (its plan, session handoff, and asked-for drafts). See [git.md](git.md) "AI Agent Behavior" and the `personal-handoff` skill.
 
 ## Diagrams
 

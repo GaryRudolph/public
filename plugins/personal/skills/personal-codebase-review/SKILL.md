@@ -6,7 +6,7 @@ description: >-
   findings register in specs/reviews/. Use for "review main", "codebase
   review", "full review", "incremental review", "review since the last
   review", "estate review", "review across repos", "is a review due", or a
-  milestone's review gate.
+  the review before a milestone's check-in.
 ---
 
 # personal-codebase-review

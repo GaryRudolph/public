@@ -31,8 +31,8 @@ the three modes with its model and write it as the plan's `## Execution`
 section, print a short readout, and, when the Owner invoked it directly, ask
 which mode to run.
 
-**Does not:** write wave markers, a Kickoff block or a Cost table, or seed
-todos; the orchestrator owns those. It counts prospective waves with the
+**Does not:** write wave markers, a Kickoff block or a Cost table (a run has
+none), or seed todos. It counts prospective waves with the
 [no-thrash rule](../personal-standards/standards/plan-waves.md#no-thrash-rule)
 in memory only to pick a mode, and writes none of them down. It runs no step
 except on the Owner's answer in step 7.
@@ -105,8 +105,7 @@ Write the `## Shape` section the standard describes (§"Shape"): every file
 the plan will create, one per line with one line on why a new file is
 needed, and every file it will modify, bare. Read the repo to tell new from
 existing; a step that names no files gets your best guess, marked
-`(guess)`. Put it before the first milestone heading (below a Kickoff
-block and Cost table when those exist). If the plan already has one, keep
+`(guess)`. Put it before the first milestone heading. If the plan already has one, keep
 it and add a line per step added since; never remove a line the Owner trimmed.
 
 ### 5. Recommend how to run it

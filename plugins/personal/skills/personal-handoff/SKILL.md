@@ -71,5 +71,4 @@ durable, promote it to a spec in `specs/` or to a milestone handoff.
 - **Review**: `pending, after m{N}'s PR merges` until the codebase review of
   `m{N}` on `main` runs, then its `specs/reviews/` record and issue; the
   session starting `m{N+1}` runs a pending one before planning
-  ([codebase-review.md](../personal-standards/standards/codebase-review.md);
-  plan-execution.md "Review gate")
+  ([codebase-review.md](../personal-standards/standards/codebase-review.md) "When")
