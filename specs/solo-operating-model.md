@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in since 2026-12-07 06:50 UTC. All three PRs merge-ready and waiting for the Owner: #194 (m1), #197 (m2, on #194), #195 (m3, on #194). The Owner is needed: the check-in walk is open in the root session. Parked: m3.s2, m2 follow-ups pending C7 and C9. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: check-in walk open since 06:50 UTC. PR 1 (#194, m1) merged by the Owner at 06:21 UTC; the root restacked PR 2 (#197) and PR 3 (#195) onto `main` at 06:30 UTC, CI rerunning; both wait for the Owner. The Owner is needed: the walk is at C1. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -390,10 +390,9 @@ Merge order, bottom of each stack first.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
-| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
-| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | ready at `56f5c9e`, waits for the Owner; its restack onto `main` will conflict with #196 in `agents/Makefile` and `specs/README.md` (the child resolves it) | session_01BNKwNZYTan9nBgAdt1Qc4m |
-| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
-| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
+| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (done; archive refused by the guard, Deviations 18) |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | restacked onto `main` by the root at `8bf1a72` (two mechanical conflicts with #196 resolved, gate green locally), CI rerunning; waits for the Owner | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | restacked onto `main` by the root at `fb5df2d` (clean), CI rerunning; waits for the Owner | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
 ### Decision log
 
@@ -446,6 +445,15 @@ Merge order, bottom of each stack first.
   `oss/`; affected-only CI suggested past about 10 minutes median to green;
   the runbook prefers subtree split unless the monorepo must stay the
   source of truth, then Copybara.
+- **D10, reversible: the root restacked PR 2 and PR 3 itself.** Neither
+  child woke when #194 merged. Section 2 has the root resolve mechanical
+  conflicts at restack, and waking PR 2's 424k-context driver to do it
+  would cost more than the root doing it. `restack.py` onto the squash,
+  as a merge commit, fast-forward pushes; PR 2's two conflicts with #196
+  (`agents/Makefile` test lists, `specs/README.md` rows) kept both sides;
+  Cursor rule regenerated; `make -C agents -j4 -O validate test` green.
+  The diffs against `main` are unchanged, so no new review round. Undo:
+  reset either branch to its pre-restack head (`56f5c9e`, `2547b50`).
 - **D8, reversible: m3's recommended test for the `check-oss` recipe is
   m3.s2, parked until PR 2 merges.** It edits `agents/` beside m2's changes,
   so running it now would collide. Undo: drop the step.
@@ -523,9 +531,22 @@ and what the root did:
 16. **Main review at the check-in.** Spec: `personal-codebase-review`
     incremental on `main` once per check-in. Nothing from this run is on
     `main` yet, so there was nothing to review; it runs after the merges.
+17. **Who restacks.** git.md and ship-pr: the upper PR's session restacks
+    when the lower merges, watching the PR below. Spec: the root resolves
+    mechanical conflicts at restack. In practice the children never woke:
+    a merge of the PR below isn't an event on the upper PR's subscription.
+    The Owner noticed the conflicts first. Did: the root restacked (D10).
+    Input for the redesign: the root, which sees the whole graph, restacks
+    on its own wake after any merge; children don't watch other PRs.
+18. **Archiving children.** Spec: the root archives a child once its work
+    is in the file. The plugin's archive guard (the old rule, removed by
+    #197) refuses until the child's title starts with 🏁. Did: left m1's
+    child open rather than retitle it to get past the hook; the Owner or
+    the root archives it once #197 is on `main`.
 15. **The root's own file edits.** Two of the root's scripted edits to this
     file missed their anchors silently and dropped sections (the Check-in
-    queue and deviations 10-14 were missing from 04:20 to 05:15 UTC). A
+    queue and deviations 10-14 were missing from 04:20 to 05:15 UTC, and the
+    restore duplicated PR 3's row until 06:35 UTC). A
     file this hot wants edits that fail loudly, or a script that owns the
     Run sections; input for m2.s2.
 
@@ -541,7 +562,10 @@ One-way and security items first, then merges in order, then discussion.
   does the merge itself, so allowing that command allows only merges the
   gate clears); the raw merge tools stay prompting. Choices: (a) that,
   (b) all four including raw merges, (c) none yet.
-- **C2, merge: PR 1, #194 (m1, `[study]`).** Recommend merging it and PR 2
+- **C2, merge: PR 1, #194 (m1, `[study]`): answered (b), merge now,
+  by the Owner's merge at 06:21 UTC.** Until PR 2 merges, `main`'s core.md
+  points at a planning skill and a walk skill that don't exist yet.
+  Was: Recommend merging it and PR 2
   back to back, not alone: on its own core.md would send every session to a
   planning skill and a walk skill that don't exist until m2. Order: #194,
   then #197 once its child restacks it onto `main` and CI is green.
@@ -585,7 +609,7 @@ One-way and security items first, then merges in order, then discussion.
 
 ### m1 - Standards
 
-State: done, PR 1 (#194) merge-ready. s1 `a4ff0e3` (Opus subagent), s2
+State: done, PR 1 (#194) merged 06:21 UTC. s1 `a4ff0e3` (Opus subagent), s2
 `632a36b`, s3 `4bb8396` (Haiku subagent), review fixes `d77c02c`: solo.md,
 core.md bullets, conflicts 1-22 across the standards, docs map; conflict 23
 went to the check-in (C1).
