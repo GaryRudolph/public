@@ -19,8 +19,8 @@ The spec's milestone markdown (`specs/<topic>.md` with `### m{N}` and `#### s{N}
 **One writer, one branch.** The file is the hottest file in a run, so:
 
 - **Only the root writes it.** Workers and children report to the root (a subagent's return, a child's message) and the root applies the report. One writer means no conflicts on it.
-- **It lives on the run branch** (`run/<topic>`, or the branch the harness assigned the root), pushed at every change. The Status line and every check-in link it at a stable GitHub URL. Code PRs never touch the spec, so they never conflict with it or with each other over it.
-- **Main gets the spec once**, in the run's last PR. The run branch opens no PR before then: a branch whose PR merged becomes shared, and a catch-up PR per check-in would conflict on the Status line every time.
+- **It lives on the run branch** (`run/<topic>`, or the branch the harness assigned the root), pushed at every change. The planning session's approved spec is the run branch's first commit. The Status line and every check-in link it at a stable GitHub URL. Code PRs never touch the spec, so they never conflict with it or with each other over it.
+- **Main gets the spec once**, in the run's last PR, which is the only PR that adds the spec file to `main`. The run branch opens no PR before then: a branch whose PR merged becomes shared, and a catch-up PR per check-in would conflict on the Status line every time.
 - **The file records the root.** It names the run branch and the root session's id, so a resumed root and any child find the live copy, not main's stale one. A resume prompt names the run branch.
 
 Invoking the orchestrator on the file starts the run, or resumes it in a fresh session after a crash: the file says where to start and how to keep going.
@@ -103,10 +103,10 @@ Everything that needs the Owner's decision goes through one walk: one item per t
 
 **PRs are the review record, split by risk.** The plan groups steps into PRs so low-risk changes land on their own and `[study]` work stays small and separate. A PR's tier is its highest area ([PR tier](review.md#pr-tier)), so a mixed PR would hold everything for the Owner: one PR per milestone only when the milestone is one risk. A milestone too big for one review is split at plan time.
 
-**The merge-gate script decides whether the root may merge; the root can only say no.** The gate reads facts from GitHub and the diff, never a label the author wrote or a message someone sent. The root may merge a PR only when all of these hold:
+**The merge-gate script decides whether the root may merge; the root can only say no.** The gate reads facts from GitHub and the diff, never a label the author wrote or a message someone sent. Until the script exists, nothing clears and every merge waits for the Owner. The root may merge a PR only when all of these hold:
 
-- The diff touches nothing on the **risk floor** the script computes from paths: dependencies and lockfiles, CI workflows, migrations and schemas, auth, infrastructure, deploy config, and agent rules (`AGENTS.md`, skills, `.claude/` settings). Authors and the root may raise a PR's tier, never lower it below the floor.
-- The review tier is `[skim]` or `[check]`, with no [risk tag](review.md#risk-tags).
+- The diff touches nothing on the **risk floor** the script computes from paths: dependencies and lockfiles, CI workflows, migrations and schemas, auth, secrets (`secrets/`, SOPS config, access maps), release and version files, infrastructure, deploy config, and agent rules (`AGENTS.md`, skills, `.claude/` settings). Authors and the root may raise a PR's tier, never lower it below the floor.
+- The review tier is `[skim]` or `[check]`, with no [risk tag](review.md#risk-tags). The tier is author-set, so it only narrows what the floor already allows: a floor path blocks the merge whatever the tier says.
 - CI is green on the head, every review thread is resolved or answered, no requested review is pending, and the run's own identity authored the PR.
 - The merge deploys nothing beyond dev. On a repo where merging to main ships to prod, or when the diff runs a migration, the merge is a stop-the-line item. A repo that deploys main to dev and tags to prod qualifies.
 

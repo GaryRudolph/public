@@ -30,7 +30,7 @@ A step only earns `[xdeep]` if it is clearly `[deep]` work **and** at least one 
 - A `[deep]` attempt already failed it, or its review beat returned `CONCERNS` on the same design question twice.
 - A mistake would be expensive and quiet: a security boundary, auth or crypto design, a data migration that can't be rolled back, concurrency or consistency correctness.
 - The design is novel: nothing in the repo, the standards, or the dependencies to copy from, and it spans more than one system.
-- The step needs sustained reasoning over a very large context where a `[deep]` model loses the thread: a cross-repo plan, or an **audit-shaped** step (a whole-codebase or cross-repo audit, or a broad sweep over many files). Only audit-shaped steps take ultracode, and only under the passive driver: orchestrate runs `[xdeep]` without it.
+- The step needs sustained reasoning over a very large context where a `[deep]` model loses the thread: a cross-repo plan, or an **audit-shaped** step (a whole-codebase or cross-repo audit, or a broad sweep over many files). Only audit-shaped steps take ultracode, as a child session's prompt opener under orchestrate (or under the passive driver until it is retired); a step the root or a subagent runs gets none.
 
 None true → tag `[deep]`.
 
@@ -138,7 +138,7 @@ Every tagged plan says how to run it. There are three modes; "session" in their 
 The tagger picks one by the first rule that matches, counting prospective waves with the [no-thrash rule](plan-waves.md#no-thrash-rule) in memory (it writes no markers):
 
 1. Direct-sized ([Driver fit](#driver-fit)) → `this session`. It needs no subagent, so the harness doesn't matter.
-2. The work spans working directories, needs unattended hours, has independent chains, or lands as more than one PR (its milestones merge separately, a repo rule wants a merge or an apply between them, a PR would pass about 400 changed lines, or its fixes are independent) → `personal-plan-orchestrate`. Split PRs by risk and by merge, never by step: a step that only updates the plan, a spec's markers or a Done line rides in its work PR, and steps that share files or a design stay in one PR.
+2. The work spans working directories, needs unattended hours, has independent chains, or lands as more than one PR (its milestones merge separately, a repo rule wants a merge or an apply between them, a PR would pass about 400 changed lines, or its fixes are independent) → `personal-plan-orchestrate`, which runs an audit-shaped `[xdeep]` step as a child session whose prompt opens with `ultracode` ([session-handover.md](session-handover.md#handing-work-to-another-session) tier table). Split PRs by risk and by merge, never by step: a step that only updates the plan, a spec's markers or a Done line rides in its work PR, and steps that share files or a design stay in one PR.
 3. At least one step below the highest tier is worth delegating → `this session with subagents`. A step is worth it when its brief costs less than its work and it needs nothing only this session holds: a self-contained new file modeled on an existing one goes; three wording edits that apply evidence this session gathered stay.
 4. Otherwise → `this session`.
 
