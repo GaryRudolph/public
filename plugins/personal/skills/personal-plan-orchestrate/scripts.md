@@ -34,10 +34,11 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
     python3 -I $K/merge_gate.py --floor                                       print the path table and the prose carve-out
 
 `$K` is the absolute path of this skill's `scripts/` folder, written out.
-The root writes the merge in exactly the second form: a PreToolUse hook lets
-only that eight-word command skip the permission prompt, so any other
-spelling (extra flags, shell syntax, a relative path, `python3` without
-`-I`) will prompt. The check-only form is the same command without
+The root writes the merge in exactly the second form. Where the plugin's
+merge-allow hook is installed, only this exact spelling skips the permission
+prompt; any other spelling (extra flags, shell syntax, a relative path,
+`python3` without `-I`) prompts. Elsewhere every spelling prompts unless the
+Owner allowlists it. The check-only form is the same command without
 `--merge`.
 
 **Inputs.** The command line names the PR and nothing else. Everything the

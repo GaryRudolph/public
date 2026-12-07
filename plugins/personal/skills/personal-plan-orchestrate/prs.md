@@ -46,10 +46,11 @@ state, its head commit, its checks.
     python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge   check again, then merge
 
 `$K` is the absolute path of this skill's `scripts/` folder, written out.
-Write the merge in exactly that form: a PreToolUse hook lets only that
-eight-word command skip the permission prompt, so any other spelling (extra
-flags, shell syntax, a relative path, `python3` without `-I`) will prompt.
-The check-only form is the same command without `--merge`.
+Write the merge in exactly that form. Where the plugin's merge-allow hook is
+installed, only this exact spelling skips the permission prompt; any other
+spelling (extra flags, shell syntax, a relative path, `python3` without
+`-I`) prompts. Elsewhere every spelling prompts unless the Owner allowlists
+it. The check-only form is the same command without `--merge`.
 
 It prints one JSON object: `clears`, the `head_sha` it looked at, and one
 `refusals` entry per reason, each with a `class`. Exit 0 clears, exit 1

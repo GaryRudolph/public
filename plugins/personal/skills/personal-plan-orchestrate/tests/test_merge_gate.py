@@ -607,7 +607,7 @@ AUTH_STEM_CASES = {
     "session": ["api/session.go", "web/sessions.ts", "app/SessionStore.swift", "src/session_cache.py", "lib/sessionManager.kt"],
     "token": ["lib/tokens.py", "src/token.go", "web/tokenizer.ts", "app/RefreshToken.kt", "api/tokenRefresh.ts", "src/access_tokens.rb"],
     "passkey": ["web/passkey.ts", "lib/passkeys.py", "src/PasskeyManager.swift", "ui/passkeyPrompt.tsx"],
-    # the review of the carve-out (m4.s6 review3): siblings of the stems above
+    # siblings of the stems above: auth words a path carries that the first stem list let through
     "apikey": ["src/apikey.py", "src/api_key.py", "lib/ApiKeys.kt", "web/api-keys.ts", "svc/x_api_key_store.go"],
     "logout": ["web/logout.ts", "web/LogoutButton.tsx", "app/logouts.rb"],
     "signup": ["web/signup.ts", "web/SignupForm.tsx", "app/signups.rb"],
@@ -668,7 +668,8 @@ def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
     assert auth["contains"] == ["crypt"], auth
 
 
-# one case per pattern the review found missing (r3.f6): path, class, and a variant that must hit too
+# one case per pattern added after the first table, each for a kind of file the floor used to let through: path, class,
+# and a variant that must hit too
 NEW_PATTERNS = [
     ("openapi*/**", "migrations", "api/openapi/orders.yaml", "api/openapi-spec/orders.yaml"),
     ("openapi*/**", "migrations", "openapi/v1/spec.json", "OpenAPI/x.yaml"),
@@ -680,13 +681,13 @@ NEW_PATTERNS = [
     ("*.pbxproj", "dependencies", "App.xcodeproj/project.pbxproj", "ios/Other.pbxproj"),
     ("apphosting.yaml", "deploy", "apphosting.yaml", "web/apphosting.yaml"),
     ("*secret*/**", "secrets", "my-secrets/token.txt", "config/Secret/a.yaml"),
-    # the review of the carve-out (m4.s6): this repo's enforcement under agents/
+    # this repo's enforcement under agents/ (the installer, its hooks, libs and tests), which no other pattern covers
     ("agents/**", "agent-rules", "agents/Makefile", "svc/agents/lib/x.sh"),
     # a bare symlink named for a floor folder (this repo's root `standards` points into the standards skill)
     ("standards", "agent-rules", "standards", "docs/Standards"),
     ("plugins", "agent-rules", "plugins", "tools/plugins"),
     ("skills", "agent-rules", "skills", ".config/Skills"),
-    # the review of the carve-out (m4.s6 review3): this repo's executables and config that run on the Owner's machines
+    # this repo's executables and config that run on the Owner's machines
     ("bin/**", "agent-rules", "bin/rmm", "tools/bin/x.sh"),
     ("dotfiles/**", "agent-rules", "dotfiles/zshrc", "home/Dotfiles/fish/config.fish"),
     ("macos-launchers/**", "agent-rules", "macos-launchers/apps/claude.applescript", "x/macos-launchers/Makefile"),
@@ -833,7 +834,7 @@ REPO_ENFORCEMENT = [
     "plugins/personal/scripts/archive_guard.py", "plugins/personal/scripts/card_guard.py", "plugins/personal/scripts/pr_create.py",
     "plugins/personal/scripts/session-start.sh", f"{KIT}/scripts/merge_gate.py", f"{KIT}/scripts/worker_guard.py",
     f"{KIT}/scripts/shell_scan.py", "plugins/personal/skills/personal-review-guide/scripts/pr_body_guard.py",
-    # from `git ls-files bin dotfiles macos-launchers setup`: what runs on the Owner's machines (m4.s6 review3)
+    # from `git ls-files bin dotfiles macos-launchers setup`: what runs on the Owner's machines
     "bin/README.md", "bin/android", "bin/docker_clean", "bin/find-recursive", "bin/rmm",
     "dotfiles/Makefile", "dotfiles/zshrc", "dotfiles/gitconfig", "dotfiles/fish/config.fish", "dotfiles/fish/conf.d/20-env.fish",
     "dotfiles/git/lolay.gitconfig", "dotfiles/opencode/personal.json", "dotfiles/ghostty/config",
@@ -1036,7 +1037,8 @@ def carve_out_never_lifts_another_class():
     for path, cls in ((f"{STD}/standards/secrets/README.md", "secrets"), ("plugins/personal/skills/x/CHANGELOG.md", "release"),
                       (f"{STD}/standards/oauth.md", "auth"), ("plugins/personal/skills/x/migrations/notes.md", "migrations"),
                       ("plugins/personal/skills/x/infra/notes.md", "infrastructure"),
-                      # a skill's folder named for secrets, and prose whose name has an auth stem (r3.f3, r3.f6)
+                      # a skill's folder named for secrets, and prose whose name has an auth stem: each is prose, so
+                      # agent-rules lifts, and its own class still refuses
                       ("plugins/personal/skills/personal-secrets/rotation.md", "secrets"),
                       (f"{STD}/standards/session-handover.md", "auth"), (f"{STD}/standards/plan-tokens.md", "auth")):
         assert mg.prose_path(path), path
@@ -1103,18 +1105,19 @@ FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-i
     "a SKILL.md top insert with no context": (f"{KIT}/SKILL.md", hunk(0, "+Intro.", new_start=1)),
     # a change the patch can't place, with a `---` after it in the same hunk: that may be the closer
     "a standard's edit above a later --- in the hunk": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---", " # Git")),
-    # an edit the patch can't place, forgotten once a later hunk showed the closer (m4.s6 review3): a 30-line frontmatter
+    # an edit the patch can't place, which a gate that reset per hunk forgot once a later hunk showed the closer: a
+    # 30-line frontmatter
     "a standard's unplaced edit with the closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a12", " a13", " a14", "-a15",
                                                                    "+b15", " a16", " a17", " a18") + "\n"
                                                                    + hunk(28, " a28", " a29", " a30", " ---", "-# Git", "+# Git!",
                                                                           " ", " Text.")),
-    # a loader's `\s` takes any Unicode whitespace after the dashes (m4.s6 review3)
+    # a loader's `\s` takes Unicode whitespace after the dashes, not only space and tab
     "an NBSP after a SKILL.md's opener": (f"{KIT}/SKILL.md", hunk(1, " ---" + chr(0xA0), " name: x", "+model: opus", " ---")),
     "a U+2003 after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---" + chr(0x2003), " a: b", "+c: d", " ---", " # Git")),
     "a standard's edit above an NBSP closer": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---" + chr(0xA0), " # Git")),
     "a standard's edit above a U+2003 closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a", "-b", "+c", " d") + "\n"
                                                                 + hunk(30, " e", " ---" + chr(0x2003), "-# Git", "+# Git!")),
-    # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one (m4.s6 review3)
+    # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one
     "a SKILL.md symlink retarget": (f"{KIT}/SKILL.md", "@@ -1 +1 @@\n-../other/SKILL.md\n\\ No newline at end of file\n"
                                                        "+../../elsewhere/SKILL.md\n\\ No newline at end of file"),
     "a standard's symlink retarget": (f"{STD}/standards/git.md", hunk(1, "-../git.md", "+../../evil.md")),

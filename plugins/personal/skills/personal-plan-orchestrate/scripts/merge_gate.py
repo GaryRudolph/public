@@ -47,7 +47,7 @@ LIST_MAX = 50  # paths per risk_floor entry and its not_carved; a longer list ad
 CARVED_MAX = 200  # carved_out paths; a longer list adds carved_out_total
 
 TIERS = ("study", "check", "skim", "skip")
-CARVED_TIERS = ("skim", "check")  # the only tiers at which a PR with carved-out prose paths clears (D21)
+CARVED_TIERS = ("skim", "check")  # the only tiers at which a PR with carved-out prose clears: a person reads a rule edit
 RISK_TAGS = ("security", "financial", "pii", "concurrency", "hotspot")  # review.md "Risk tags"; orchestrate_check.py keeps them equal
 TAG = r"\[[ \t]*([A-Za-z-]+)[ \t]*\]"  # one bracketed tag; its name is the group
 PASSED = {"success", "neutral", "skipped"}  # any other conclusion (failure, cancelled, timed_out, ...) fails
@@ -730,8 +730,8 @@ def read_facts(repo, number, api, result):
     elif tier == "study":
         out.append(refuse("tier", detail="the PR's tier is [study]"))
     elif carved and tier not in CARVED_TIERS:
-        # D21: carved-out prose clears at [skim] or [check]. [skip] is for generated changes that trust the
-        # tooling, and a hand-written rule edit isn't one, so the author-set tier is the only gate left.
+        # Carved-out prose clears at [skim] or [check] only. [skip] is for generated changes that trust the
+        # tooling, and a hand-written rule edit isn't one; for these paths the author-set tier is the only gate left.
         out.append(refuse("tier", detail=f"the PR's tier is [{tier}], and its carved-out prose rule paths clear at "
                                          "[skim] or [check] only: a hand-written rule edit isn't a generated change"))
     if tags:
