@@ -60,9 +60,9 @@ default for marketplaces added this way.
 - Install **`personal`**. This is the one that has to be on the account.
   Besides skills it now carries pieces only Claude Code uses, named in the
   Claude manifest: one agent (`plan-worker`) and
-  `hooks/claude-hooks.json` with four `PreToolUse` hooks. The first,
-  `worker_guard.py` on `Bash` as its own entry, keeps the plan workers from
-  outward commands such as `git push` or the repo's own publish, release and
+  `hooks/claude-hooks.json` with four `PreToolUse` hooks and a `Stop` hook.
+  The first `PreToolUse` hook, `worker_guard.py` on `Bash` as its own
+  entry, keeps the plan workers from outward commands such as `git push` or the repo's own publish, release and
   deploy scripts without their dry-run form; it is for
   `personal-plan-orchestrate`, and the other tools ignore it. The second,
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
@@ -79,6 +79,9 @@ default for marketplaces added this way.
   the milestone file, no open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
+  The `Stop` hook, `title_guard.py`, blocks a stop once when the session's
+  title and the turn's last status line lead with different emoji, or the
+  title was never set; `PERSONAL_TITLE_GUARD=0` turns it off.
 - **Permissions for orchestrate.** The root's privileged calls
   (`create_session`, `archive_session`, `send_later` and the merge inside
   `merge_gate.py --merge`) may raise a prompt, and whether to allow them is
@@ -427,7 +430,8 @@ removed, so recheck), that the `agents` declare unsupported behavior and the
 Claude Code `plan-worker`, and Muse runs the passive skill. Muse also loads
 `hooks/claude-hooks.json`; its four `PreToolUse` hooks do nothing for a
 tool call that isn't a plan worker's Bash call, the creation of a PR, a
-session card or `create_session`, or `archive_session`. The
+session card or `create_session`, or `archive_session`, and its `Stop`
+hook (the title guard) does nothing where the session can't be renamed. The
 install steps below aren't confirmed; check them on first use:
 
 ```bash

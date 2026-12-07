@@ -44,7 +44,12 @@ harness's:
   rest.
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
-  `workflows` field.
+  `workflows` field. The agent's `disallowedTools` frontmatter (a
+  comma-separated string) names the GitHub merge, push-files and auto-merge
+  tools, `Agent` and `Task` (a worker does its unit itself: a subagent of its
+  own would run outside `worker_guard.py`), and the session, card and
+  scheduled-task tools; `tests/orchestrate_check.py` fails when one is
+  missing.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
 

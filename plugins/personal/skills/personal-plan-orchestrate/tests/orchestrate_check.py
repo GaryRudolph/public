@@ -5,7 +5,10 @@
   present (plan-worker alone), has no `workflows` field, and its hooks register
   worker_guard.py on PreToolUse Bash as its own fail-open entry (one hook, no
   exit-2 fallback) with no entry that names a script that is gone.
-- plan-worker keeps `model: inherit`, and no other agent file is left over.
+- plan-worker keeps `model: inherit`, lists in `disallowedTools` the GitHub
+  merge, push and auto-merge tools, Agent and Task (a worker's own subagents
+  would run outside the guard), and the session, card and scheduled-task
+  tools, and no other agent file is left over.
 - Every link in SKILL.md resolves to a file.
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
   in file.md equal plan_state.py's.
@@ -48,6 +51,24 @@ if set(agents) != {"plan-worker"}:
     errors.append(f"agent files {sorted(agents)} != ['plan-worker']")
 elif agents["plan-worker"].get("model") != "inherit":
     errors.append(f"plan-worker model {agents['plan-worker'].get('model')} != inherit")
+# disallowedTools is a comma-separated string (or a YAML list: front() reads the one-line form this file uses).
+REQUIRED_DISALLOWED = [
+    "mcp__github__merge_pull_request", "mcp__github__push_files", "mcp__github__enable_pr_auto_merge",
+    "Agent", "Task",
+    "mcp__claude-code-remote__create_session", "mcp__claude-code-remote__archive_session",
+    "mcp__claude-code-remote__unarchive_session", "mcp__claude-code-remote__interrupt_session",
+    "mcp__claude-code-remote__send_message", "mcp__claude-code-remote__switch_environment",
+    "mcp__claude-code-remote__request_computer_folder",
+    "mcp__ccd_session__spawn_task",
+    "mcp__claude-code-remote__send_later", "mcp__claude-code-remote__create_trigger",
+    "mcp__claude-code-remote__update_trigger", "mcp__claude-code-remote__delete_trigger",
+    "mcp__claude-code-remote__fire_trigger", "CronCreate", "CronDelete", "ScheduleWakeup",
+]
+if "plan-worker" in agents:
+    listed = {t.strip() for t in agents["plan-worker"].get("disallowedTools", "").split(",") if t.strip()}
+    missing = [t for t in REQUIRED_DISALLOWED if t not in listed]
+    if missing:
+        errors.append(f"plan-worker disallowedTools lacks {missing}")
 if (kit / "claude-workflows").exists():
     errors.append("claude-workflows/ is gone from the design and must not come back")
 

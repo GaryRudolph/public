@@ -211,7 +211,20 @@ a goreleaser release, package publishers) and a run of the repo's own
 publish, release or deploy script or make target without its dry-run form.
 Every other caller gets no output and exit 0, and so does any error of the
 hook's own: it sees every `Bash` call of every session, so it fails open.
-It is a deny list over `shell_scan.py`'s reading of the command, so the
+
+The guard reads Bash only, so `plan-worker.md`'s frontmatter closes the
+rest with `disallowedTools` (a comma-separated string, Claude Code's own
+field): the GitHub `merge_pull_request`, `push_files` and
+`enable_pr_auto_merge` tools; `Agent` and `Task`, so a worker's nested
+subagent can't run outside the guard and a worker does its unit itself; the
+session tools (`create_session`, `archive_session`, `unarchive_session`,
+`interrupt_session`, `send_message`, `switch_environment`,
+`request_computer_folder`), the card tool (`spawn_task`) and the
+scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
+`delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
+`ScheduleWakeup`). `tests/orchestrate_check.py` fails when one is missing.
+
+The guard is a deny list over `shell_scan.py`'s reading of the command, so the
 worker brief ([`briefs.md`](briefs.md)) still forbids every outward action
 and a worker reports any limit it broke. The denial tells the worker to stop
 and return the one question.
