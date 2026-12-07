@@ -421,9 +421,11 @@ function saveNow(s, retry) {
   });
 }
 // One debounced save per step, for every way text or images reach the Output box: typing,
-// the page-wide paste, a restored draft, an image added or removed.
+// the page-wide paste, a restored draft, an image added or removed. An emptied draft has
+// nothing to save, so its step's save note goes.
 function scheduleSave(s) {
-  if (!db || !drafts[s.id] || !drafts[s.id].trim()) return;
+  if (!db) return;
+  if (!drafts[s.id] || !drafts[s.id].trim()) { clearNote("save:" + s.id); return; }
   clearTimeout(saveTimers[s.id]);
   saveTimers[s.id] = setTimeout(() => { delete saveTimers[s.id]; saveNow(s, false); }, 700);
 }
@@ -440,6 +442,13 @@ function saveOnSend(s, text) {
   if (state !== "failed" || !db) return state;
   saveNow(s, true);
   return "retrying";
+}
+// Send to chat calls this from the click. Once sent, the status by the box says where the save
+// stands, so the step's save note goes; a truncated send also gets saveOnSend's state and,
+// after a failure, its fresh try, whose own failure shows the note again.
+function sendSave(s, text, truncated) {
+  clearNote("save:" + s.id);
+  return truncated ? saveOnSend(s, text) : "saved";
 }
 
 function outputBox(s) {
@@ -496,7 +505,7 @@ function outputBox(s) {
     // Called straight from the click, nothing awaited first, as the platform requires.
     const p = payload(s, text, saves[s.id]);
     const sent = room.sendToClaudeSession(p, { deliver: canSend === "available_if_summoned" ? "send" : "stage" });
-    const state = p.truncated ? saveOnSend(s, text) : "saved";
+    const state = sendSave(s, text, p.truncated);
     sent
       .then(() => { status.textContent = !p.truncated ? "In your chat. Add a note if you like, then send."
         : state === "saving" ? "In your chat, but only the first part of the output: the page is still saving it. Send again in a moment for all of it, or use Copy for chat."
@@ -672,8 +681,8 @@ function render() {
   }
 }
 // A note clears only on news about what it said: a loading note when the steps arrive, a
-// failed save's when that step's next save lands. Others stay through later snapshots,
-// since a render never retries a failed save to show its note again.
+// failed save's when that step's next save lands, its draft is emptied or it is sent. Others
+// stay through later snapshots, since a render never retries a failed save to show its note again.
 function showNote(msg, kind) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; n.dataset.kind = kind || ""; }
 function clearNote(kind) { const n = document.getElementById("db-note"); if (n.dataset.kind === kind) n.hidden = true; }
 

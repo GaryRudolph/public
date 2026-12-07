@@ -3,7 +3,8 @@
 # its paste check (check()) finds stop and expect patterns line by line,
 # payload() stays inside Send to chat's bounds, a save refused for its size isn't
 # retried, any other failed save is retried after 30 s and on Send but never on a
-# render, and a send during a save reads as still saving. Needs node;
+# render, its note goes when the draft is emptied or sent, and a send during a save
+# reads as still saving. Needs node;
 # prints "SKIP:" at column 0 and passes without it, so CI's skip guard fails the job.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -81,7 +82,7 @@ expectEq("an agent tick over a stale Owner tick counts", isDone("A"), true);
 eval(src.match(/const imgKey = .*;/)[0].replace("const", "var"));
 eval(src.match(/const DOC_CAP = .*;/)[0].replace("const", "var"));
 eval(src.match(/const RETRY_MS = .*;/)[0].replace("const", "var"));
-for (const name of ["wantsSave", "saveState", "tooBig", "savePaste", "saveNow", "scheduleSave", "resumeSave", "saveOnSend"]) eval(grab(name));
+for (const name of ["wantsSave", "saveState", "tooBig", "savePaste", "saveNow", "scheduleSave", "resumeSave", "saveOnSend", "sendSave"]) eval(grab(name));
 var drafts = {}, saves = {}, saveTimers = {}, retryTimers = {}, notes = [], timers = [], sets = [], refuse = null;
 var setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
 var clearTimeout = (id) => { if (id) timers[id - 1] = null; };
@@ -138,6 +139,21 @@ const pending = () => timers.filter(Boolean).map((t) => t.ms);
     await settle();
     expectEq(code + ": once it lands, Send doesn't upload it again", [saveOnSend(S, drafts.M1), sets.length, notes.slice(-1)], ["saved", 4, ["clear save:M1"]]);
   }
+  // A failed save's note goes when its step's draft is emptied (nothing is saved) or sent.
+  sets = []; notes = []; saves = {}; timers = [];
+  drafts.M1 = "paste to empty"; refuse = "unavailable";
+  scheduleSave(S); await runTimers();
+  drafts.M1 = "  "; scheduleSave(S); await runTimers(true);
+  expectEq("an emptied draft clears its step's save note and saves nothing", [notes, sets.length], [["save:M1:retry-soon", "clear save:M1"], 1]);
+  sets = []; notes = []; saves = {}; timers = [];
+  drafts.M1 = "short paste"; refuse = "unavailable";
+  scheduleSave(S); await runTimers();
+  expectEq("a sent short output clears its step's save note", [sendSave(S, "short paste", false), notes, sets.length], ["saved", ["save:M1:retry-soon", "clear save:M1"], 1]);
+  notes = [];
+  expectEq("a sent truncated output clears the note, retries, and a failed retry shows it again",
+    [sendSave(S, "short paste", true), notes[0], sets.length], ["retrying", "clear save:M1", 2]);
+  await settle();
+  expectEq("  ... with the Send-only wording", notes, ["clear save:M1", "save:M1:retry-send"]);
   const failedRec = { text: "t", imgs: "", ok: false, done: true };
   expectEq("wantsSave: a retry asks again for a failure, never for a size refusal, a landed or a running save", [
     wantsSave(failedRec, "t", "", true), wantsSave(failedRec, "t", "", false), wantsSave({ ...failedRec, tooBig: true }, "t", "", true),
