@@ -36,14 +36,15 @@ review, or whatever session the Owner asks for a PR's threads,
 
 ## Session title
 
-Where the session can be renamed, its title starts with 🚶 from the walk's
-first item until End, in place of ❓, so the Owner sees at a glance that
-it's a walk. Only the leading emoji changes (handle, tier and id stay). Any
-other state keeps its own emoji: 🛑 when the walk is blocked on the Owner for
-something other than an item (a push that won't land), 🏁 once End's actions
-are done. The status line under each message stays as core.md "Say where a
-session stands" has it; the plugin's `title_guard.py` Stop hook expects 🚶
-over a ❓ line while the walk runs.
+Where the session can be renamed, the turn that asks an item's question
+(the `❓ **Waiting on you:**` line) retitles the session 🚶 in place of ❓,
+so the Owner sees at a glance that it's a walk. Only the leading emoji
+changes (handle, tier and id stay). Any other line keeps its own emoji: 🔄
+while posting the outcomes, 🛑 when the walk is blocked on something other
+than an item (a push that won't land), ❓ for a plain `**Question:**`, 🏁
+once End's actions are done. Keep the `Waiting on you:` label for item
+questions and only those: the plugin's `title_guard.py` Stop hook reads it
+to expect 🚶.
 
 ## Start
 

@@ -221,48 +221,34 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a variation selector after the old emoji goes with it", run(rows_, tmp, ev_), True,
           ('"🏁 plover: x [exec]"',))
 
-    # a walk's ❓ turn wears 🚶 in the title; every other state is unchanged
-    def skill_call(call_id, name="personal:personal-walk"):
-        return {"type": "tool_use", "id": call_id, "name": "Skill", "input": {"skill": name}}
-
-    def walk(title_emoji, status_line, *, name="personal:personal-walk", errored=False, after=()):
-        rows = [user("walk me through the findings")] + noise() + assistant("w1", skill_call("sk1", name))
-        rows += [user(results=[("sk1", errored)])]
-        if title_emoji:
-            rows += assistant("w2", rename("toolu_1", f"{title_emoji} m4 title hook"))
-            rows += [user(results=[("toolu_1", False)])]
-        for i, line in enumerate(after):
-            rows += assistant(f"wa{i}", text(line))
-        return rows + assistant("w9", text(f"Item.\n\n{status_line}"))
-
-    q = "❓ **Waiting on you:** 1 of 3 · f1 (a) fix"
-    check("walk, ❓ line, 🚶 title: allowed", run(walk("🚶", q), tmp, {"session_id": "w1"}), False)
-    got = run(walk("❓", q), tmp, {"session_id": "w2"})
-    check("walk, ❓ line, ❓ title: blocks and asks for 🚶", got, True,
-          ('"🚶 m4 title hook"', "which a walk's title shows as 🚶"))
-    check("walk, ❓ line, 🔄 title: blocks and asks for 🚶",
-          run(walk("🔄", q), tmp, {"session_id": "w3"}), True, ('"🚶 m4 title hook"',))
-    check("walk, ❓ line, no title ever set: blocks and says 🚶",
-          run(walk(None, q), tmp, {"session_id": "w4"}), True, ("isn't in the transcript", "🚶"))
-    check("walk skill named without a plugin prefix: still a walk",
-          run(walk("🚶", q, name="personal-walk"), tmp, {"session_id": "w5"}), False)
-    check("another skill is no walk: ❓ title matches a ❓ line",
-          run(walk("❓", q, name="personal:personal-plan"), tmp, {"session_id": "w6"}), False)
-    check("another skill is no walk: a 🚶 title is a mismatch",
-          run(walk("🚶", q, name="personal:personal-plan"), tmp, {"session_id": "w7"}), True,
+    # a walk's question (❓ **Waiting on you:**) wears 🚶 in the title; every other line is unchanged
+    q = "❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** fix (recommended) **(b)** accept"
+    check("walk question, 🚶 title: allowed", run(turn("🚶", q), tmp, {"session_id": "w1"}), False)
+    got = run(turn("❓", q), tmp, {"session_id": "w2"})
+    check("walk question, ❓ title: blocks and asks for 🚶", got, True,
+          ('"🚶 m4 title hook"', "which a walk's title shows as 🚶", "(❓)"))
+    check("walk question, 🔄 title: blocks and asks for 🚶",
+          run(turn("🔄", q), tmp, {"session_id": "w3"}), True, ('"🚶 m4 title hook"',))
+    check("walk question, no title ever set: blocks and says 🚶",
+          run(turn(None, q), tmp, {"session_id": "w4"}), True, ("isn't in the transcript", "🚶"))
+    check("walk question labelled without the colon is still a walk question",
+          run(turn("🚶", "❓ **Waiting on you** 3 of 26"), tmp, {"session_id": "w5"}), False)
+    check("a plain question is no walk: ❓ title matches",
+          run(turn("❓", "❓ **Question:** which one?"), tmp, {"session_id": "w6"}), False)
+    check("a plain question is no walk: a 🚶 title is a mismatch",
+          run(turn("🚶", "❓ **Question:** which one?"), tmp, {"session_id": "w7"}), True,
           ('"❓ m4 title hook"',), ("walk's title",))
-    check("an errored walk skill call is no walk",
-          run(walk("❓", q, errored=True), tmp, {"session_id": "w8"}), False)
-    got = run(walk("🚶", "🏁 **Done:** walk handed to personal-plan"), tmp, {"session_id": "w9"})
+    check("a walk question quoted mid-message isn't the last status line",
+          run(turn("❓", f"{q}\n❓ **Question:** which one?"), tmp, {"session_id": "w8"}), False)
+    got = run(turn("🚶", "🏁 **Done:** walk handed to personal-plan"), tmp, {"session_id": "w9"})
     check("walk ends 🏁: a 🚶 title is rewritten to 🏁 like any other", got, True, ('"🏁 m4 title hook"',))
-    got = run(walk("🚶", "🛑 **Blocked:** push failed"), tmp, {"session_id": "w10"})
+    got = run(turn("🚶", "🛑 **Blocked:** push failed"), tmp, {"session_id": "w10"})
     check("walk blocked 🛑: a 🚶 title is rewritten to 🛑", got, True, ('"🛑 m4 title hook"',))
-    check("after the walk's 🏁, a later ❓ is an ordinary question: ❓ title matches",
-          run(walk("❓", q, after=("🏁 **Done:** walk done",)), tmp, {"session_id": "w11"}), False)
-    check("a walk run again after its 🏁 is a walk again",
-          run(transcript(walk("🚶", q, after=("🏁 **Done:** walk done",)), user("another walk"),
-                         assistant("w20", skill_call("sk2")), [user(results=[("sk2", False)])],
-                         assistant("w21", text(q))), tmp, {"session_id": "w12"}), False)
+    got = run(turn("🚶", "🔄 **Working:** posting the outcomes"), tmp, {"session_id": "w11"})
+    check("🔄 mid-walk: a 🚶 title is rewritten to 🔄", got, True, ('"🔄 m4 title hook"',))
+    rows_, ev_ = titled("🚶 plover: m6.2 check-in [deep]", "⏳ **Waiting** on CI", "w12")
+    check("🚶 is stripped whole from a run title when the state changes", run(rows_, tmp, ev_), True,
+          ('"⏳ plover: m6.2 check-in [deep]"',))
 
     check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
                                      {"PERSONAL_TITLE_GUARD": "0"}), False)

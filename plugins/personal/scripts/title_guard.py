@@ -51,11 +51,13 @@ read tolerantly. A `get_session` result is as old as the call: a rename from out
 the parent's) isn't seen until the next `get_session`, so the hook can block on a rename already done or allow a stop
 whose title is wrong.
 
-A walk's question. While `personal-walk` is running (the transcript holds a `Skill` call for it that no 🏁 status line
-has followed), a ❓ status line is expected to sit over a 🚶 title, so the walk shows at a glance. The title must lead
-with 🚶 then, and the block asks for it; ❓ in the title doesn't match. Every other status line works as before: 🚶 is
-a title emoji only, never a status line's, so a 🚶 title under a 🏁 or 🛑 line is a mismatch and is rewritten like any
-other. The walk is over at the next 🏁 status line, which `personal-walk`'s End gives it.
+A walk's question. `personal-walk` ends each item's message with a ❓ line labelled `**Waiting on you:**`. That label
+is the walk's own, so a last status line of the form `❓ **Waiting on you:** ...` is expected to sit over a 🚶 title,
+so the walk shows at a glance. The title must lead with 🚶 then, and the block asks for it; ❓ in the title doesn't
+match. The signal is the line itself, so it works however the walk started (a slash command, the `Skill` tool, a
+root's inline check-in) and stops with the walk: the next plain ❓ question (`❓ **Question:**`) or any other state
+expects its own emoji. 🚶 is a title emoji only, never a status line's, so a 🚶 title under any other line is a
+mismatch and is rewritten like any other.
 
 What it rewrites. Only the leading status emoji (🚶 counts as one in a title): a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
 wave 1 [deep]`, the rest of the title untouched (core.md "Say where a session stands" gives titles their shape: handle,
@@ -93,6 +95,7 @@ STATUS = "🔄⏳❓🛑✅🏁"
 WALK = "🚶"  # a title's emoji while personal-walk asks a question; never a status line's
 TITLE = STATUS + WALK
 STATUS_LINE = re.compile(r"^[ \t]*([" + STATUS + r"])️?[ \t]*\*\*")
+WALK_LINE = re.compile(r"^[ \t]*❓️?[ \t]*\*\*Waiting on you:?\*\*")
 SAFE = re.compile(r"[^A-Za-z0-9_.-]")
 DEFAULT_TOOL = "mcp__claude-code-remote__set_session_title"
 
@@ -233,23 +236,13 @@ def session_title(content, me):
     return None
 
 
-def walking(rows):
-    """Whether personal-walk is running: a `Skill` call for it (any plugin prefix) that didn't error, with no 🏁 status
-    line after it. The walk's End gives 🏁, so a ❓ after that is an ordinary question."""
-    errored = {b.get("tool_use_id") for r in rows if r.get("type") == "user" for b in blocks(r)
-               if b.get("type") == "tool_result" and b.get("is_error")}
-    on = False
-    for row in rows:
-        if row.get("type") != "assistant":
-            continue
-        for b in blocks(row):
-            if b.get("type") == "tool_use" and b.get("name") == "Skill" and b.get("id") not in errored:
-                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                if str(inp.get("skill") or "").split(":")[-1] == "personal-walk":
-                    on = True
-            elif b.get("type") == "text" and isinstance(b.get("text"), str) and status_emoji(b["text"]) == "🏁":
-                on = False
-    return on
+def walk_question(text):
+    """Whether the last status line in text is a personal-walk item's question: `❓ **Waiting on you:** ...`."""
+    last = None
+    for line in text.splitlines():
+        if STATUS_LINE.match(line):
+            last = line
+    return bool(last and WALK_LINE.match(last))
 
 
 def leading_emoji(title):
@@ -311,7 +304,7 @@ def decide(event, state_dir):
         return None, "allow:not-renamable"
     target = f"session_{remote}" if remote else sid
     line = emoji
-    if emoji == "❓" and walking(rows):
+    if emoji == "❓" and walk_question(text):
         emoji = WALK
     if leading_emoji(title) == emoji or not target:
         return None, "allow:title-matches"
