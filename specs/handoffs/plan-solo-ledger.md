@@ -192,8 +192,15 @@ calls the walk.
 - **`[study]` or risk-tagged PRs wait** and go to the top of the walk, in merge
   order. A repo whose `AGENTS.md` reserves merges (lolay/infrastructure) keeps
   its rule: project standards win.
-- A milestone too big for one review is split at plan time. Stacked PRs are the
-  fallback when a later milestone must build on an unmerged one.
+- A milestone too big for one review is split at plan time.
+- **Stack instead of waiting on the Owner.** When a PR waits for the Owner
+  (`[study]` or risk-tagged) and later steps depend on its code, the root
+  stacks their PR on it and keeps going, rather than parking. The file's PR
+  list shows the stack bottom first, so the walk merges it in order; once the
+  base merges, the root restacks and merges any low-risk layer above it
+  itself. If the walk changes the base, the root reworks the layers: agent
+  time, not the Owner's. A step that depends only on a decision, not code,
+  still cuts from the default branch.
 - **Flakes**: one re-run, then the root makes the fix a step instead of
   escalating.
 
@@ -237,6 +244,7 @@ customer asking). Plans don't add those controls before their trigger.
 | 13 | codebase-review.md "Estates", secrets estate, "one session per repo" | Estates become the exception (open core + its OSS) |
 | 14 | review-agent.md every `[security]` finding waits; Copilot template "security issues are always blocking" | Scoped as in section 7 |
 | 15 | plan-tokens.md / plan-cost.md (Token log, Cost table, cost-guard stop) | A budget line per milestone, crossing it is a check-in item; trim what nobody reads |
+| 16 | git.md "Stacked PRs" condition 2 (no stacking on a `[study]` PR a person hasn't approved) and core.md "Stack dependent PRs, sparingly" | Inside a run, the root may stack on a `[study]` PR waiting for the Owner; the rework risk is the root's |
 
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
@@ -251,7 +259,7 @@ The operating model above; core.md gets "Optimize for the Owner's time", the
 monorepo default, and the rewritten Queue sessions, approval, walk and merge
 bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-15 to the standards files
+#### s2 - [exec] Apply conflicts 1-16 to the standards files
 Link back to solo.md rather than restating it.
 
 #### s3 - [fast] Docs map and validation
