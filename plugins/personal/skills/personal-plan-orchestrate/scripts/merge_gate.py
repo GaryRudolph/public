@@ -7,7 +7,8 @@
 
 Prints one JSON object (scripts.md "The merge gate"): `clears`, the PR's
 `head_sha`, `base`, the run's `identity`, the PR body's `tier` and `risk_tags`,
-the `merge_deploys` and `merge_prose` values, the `carved_out` paths, and
+the `merge_deploys` and `merge_prose` values, the `carved_out` paths (and a
+`carved_out_total` when that list is cut short), and
 `refusals`: one entry per reason, each with a `class` that says what the root
 does (`not-ready`, `owner`, `one-way`). Exit 0 clears, 1 refuses, 2 means a
 read or the merge call failed (`refusals` then holds one `error` entry). With
@@ -42,8 +43,11 @@ PER_PAGE = 100
 MAX_PAGES = 100
 FILE_PAGES = 30  # GitHub lists at most 3,000 files of a PR
 DETAIL_MAX = 300
+LIST_MAX = 50  # paths per risk_floor entry and its not_carved; a longer list adds paths_total / not_carved_total
+CARVED_MAX = 200  # carved_out paths; a longer list adds carved_out_total
 
 TIERS = ("study", "check", "skim", "skip")
+CARVED_TIERS = ("skim", "check")  # the only tiers at which a PR with carved-out prose paths clears (D21)
 RISK_TAGS = ("security", "financial", "pii", "concurrency", "hotspot")  # review.md "Risk tags"; orchestrate_check.py keeps them equal
 TAG = r"\[[ \t]*([A-Za-z-]+)[ \t]*\]"  # one bracketed tag; its name is the group
 PASSED = {"success", "neutral", "skipped"}  # any other conclusion (failure, cancelled, timed_out, ...) fails
@@ -409,13 +413,18 @@ def floor_refusals(files, prose=False):
     for name, action, _ in FLOOR:
         if name not in hit:
             continue
-        entry = {"reason": "risk_floor", "class": action, "floor": name, "paths": sorted(hit[name])[:50]}
+        entry = {"reason": "risk_floor", "class": action, "floor": name, "paths": sorted(hit[name])[:LIST_MAX]}
+        if len(hit[name]) > LIST_MAX:
+            entry["paths_total"] = len(hit[name])
         if name == "agent-rules" and kept:
-            entry["not_carved"] = [{"path": p, "why": kept[p]} for p in sorted(kept)[:50]]
+            entry["not_carved"] = [{"path": p, "why": kept[p]} for p in sorted(kept)[:LIST_MAX]]
+            if len(kept) > LIST_MAX:
+                entry["not_carved_total"] = len(kept)
         out.append(entry)
     # Only paths the carve-out cleared outright: a lifted path that hits another class is still refused there.
+    # Every one is returned: the caller reports at most CARVED_MAX with the total.
     carved = {p for p in carved if not any(p in paths for paths in hit.values())}
-    return out, sorted(carved)[:200]
+    return out, sorted(carved)
 
 
 # --- text the gate reads ---------------------------------------------------------------------------
@@ -685,7 +694,9 @@ def read_facts(repo, number, api, result):
     floor, carved = floor_refusals(files, prose=prose == "yes")
     result.update(tier=f"[{tier}]" if tier else None, risk_tags=[f"[{t}]" for t in tags],
                   merge_deploys=("prod" if "prod" in deploys else deploys[0]) if deploys else None,
-                  merge_prose=prose, carved_out=carved)
+                  merge_prose=prose, carved_out=carved[:CARVED_MAX])
+    if len(carved) > CARVED_MAX:
+        result["carved_out_total"] = len(carved)
 
     out = []
     if pr["state"] != "open" or pr.get("merged"):
@@ -718,6 +729,11 @@ def read_facts(repo, number, api, result):
         out.append(refuse("tier", detail=tier_problem))
     elif tier == "study":
         out.append(refuse("tier", detail="the PR's tier is [study]"))
+    elif carved and tier not in CARVED_TIERS:
+        # D21: carved-out prose clears at [skim] or [check]. [skip] is for generated changes that trust the
+        # tooling, and a hand-written rule edit isn't one, so the author-set tier is the only gate left.
+        out.append(refuse("tier", detail=f"the PR's tier is [{tier}], and its carved-out prose rule paths clear at "
+                                         "[skim] or [check] only: a hand-written rule edit isn't a generated change"))
     if tags:
         out.append(refuse("risk_tag", detail=short("risk tags: " + " ".join(f"[{t}]" for t in tags))))
     out += floor

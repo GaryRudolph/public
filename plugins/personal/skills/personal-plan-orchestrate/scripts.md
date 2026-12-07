@@ -61,7 +61,10 @@ and none adds a clearance.
 prose opt-in's value (`yes`, `no`, or null when the
 line is absent, malformed or disagrees), `carved_out` the paths it cleared,
 and an `agent-rules` entry's `not_carved` the prose paths it kept, each with
-why. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
+why. No list is cut short silently: `carved_out` lists at most 200 paths and
+adds `carved_out_total` when there are more, and a `risk_floor` entry's
+`paths` and `not_carved` list at most 50 each and add `paths_total` and
+`not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -85,7 +88,7 @@ GitHub itself would refuse. The `class` says what the root does
 | `review_pending` | A requested review has no review on the head | `not-ready` |
 | `changes_requested` | A reviewer's latest review asks for changes | `owner` |
 | `author` | The PR's author isn't the identity | `owner` |
-| `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), the body reads differently with and without its line separators (see below), or the tier is `[study]` | `owner` |
+| `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), the body reads differently with and without its line separators (see below), the tier is `[study]`, or it is `[skip]` and the prose carve-out cleared a path (`carved_out` isn't empty) | `owner` |
 | `risk_tag` | A `Review tier:` line carries a risk tag: any leading tag that isn't a tier, or any of `[security]`, `[financial]`, `[pii]`, `[concurrency]`, `[hotspot]` anywhere on the line. Tags unite across lines | `owner` |
 | `risk_floor` | A changed path is on the floor, after "The prose carve-out" below where the repo opts in. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
 | `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, two that disagree, a code fence that never closes, or a control or separator character anywhere in the file | `owner` |
@@ -103,7 +106,10 @@ GitHub shows a lone `\r`, `\x0b`, `\x0c`, `\x1c`-`\x1e`, `\x85`, U+2028 or
 U+2029 inside one line, so the body is read twice, split on each of those and
 on `\n` alone, and a body whose tiers, tags or tier lines differ between the
 two (`Review tier: [check]` U+2028 `[security]`) refuses `tier`. Emoji and
-joiners are no separator.
+joiners are no separator. A PR with any `carved_out` path clears at `[skim]`
+or `[check]` only: at `[skip]` it refuses `tier`, since the author-set tier
+is the only gate on carved-out prose and `[skip]` is for generated changes
+that trust the tooling, which a hand-written rule edit isn't.
 
 **The deploy declaration.** A repo opts into root merges with one line in
 its `AGENTS.md` on the default branch:
@@ -156,7 +162,8 @@ prose carve-out below, and only by its own opt-in.
 
 **The prose carve-out.** With `Merge prose
 rules: yes`, the prose rules (standards, skills' Markdown, `core.md`, the
-generated Cursor rule) clear at `[skip]`, `[skim]` or `[check]` with green CI, and the
+generated Cursor rule) clear at `[skim]` or `[check]` with green CI (at `[skip]`
+they refuse `tier`), and the
 code that enforces them stays with the Owner. It lifts the `agent-rules`
 class, and no other, from a path when all of these hold:
 
@@ -189,8 +196,9 @@ per carve-out path class
 with the opt-in on and off, the opt-in's forms, renames, frontmatter
 patches, a seeded property test (random Markdown files and edits, long
 frontmatters among them, Unicode whitespace after the dashes, diffs at
-contexts 0 to 3: every edit that moves the real frontmatter is a touch), a
-clearing PR, `--merge` on a refusal merging nothing, and a head
+contexts 0 to 3: every edit that moves the real frontmatter is a touch),
+carved-out prose at each tier, 250 carved-out paths reporting their total,
+a clearing PR, `--merge` on a refusal merging nothing, and a head
 that moved between check and merge.
 
 ## The file parser

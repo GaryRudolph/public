@@ -55,7 +55,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 | --- | --- |
 | Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
 | Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
-| Refuses, class `owner` (the risk floor, `[study]`, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
+| Refuses, class `owner` (the risk floor, `[study]`, `[skip]` with carved-out prose, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
 | Exit 2 | Try again at the next wake. A second failure is class `owner`, with the error quoted in the item |
 
@@ -74,12 +74,15 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   gate").
 - **A repo with `Merge prose rules: yes`** beside that line lets its prose
   rules (standards and skills' Markdown, `core.md`, the Cursor rule) clear
-  the floor; the enforcement paths the floor lists (`AGENTS.md`, `.claude/`
+  the floor at `[skim]` or `[check]` only (a `[skip]` PR with a carved-out
+  path refuses `tier`); the enforcement paths the floor lists (`AGENTS.md`, `.claude/`
   settings, allowlists, `agents/`, and the scripts, hooks, guards and tests
   under `plugins/` and `skills/`) still refuse ([`scripts.md`](scripts.md)
   "The prose carve-out"). A path the floor doesn't list was never on it. The gate lists what that cleared in `carved_out`, and a
   prose path it kept, with why, in the `agent-rules` entry's `not_carved`.
-  The root copies the `carved_out` paths into the PR's row when it merges,
+  The root copies the `carved_out` paths into the PR's row when it merges
+  (past 200 the gate lists the first 200 and adds `carved_out_total`: the
+  row then ends `and N more`),
   and the check-in summary lists them under "Rule changes merged without
   you" ([`checkin.md`](checkin.md) "The summary"), so the Owner sees which
   rule changes went in without them.

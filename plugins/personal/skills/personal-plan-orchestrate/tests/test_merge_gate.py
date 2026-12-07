@@ -1328,6 +1328,50 @@ def carve_out_leaves_every_other_refusal_alone():
     assert rc == 1 and out["merged"] is False and out["merge_prose"] == "yes", out
 
 
+@test
+def carved_out_prose_clears_at_skim_or_check_only():
+    files = [changed(f"{STD}/standards/git.md"), changed(f"{KIT}/prs.md")]
+    for tier in ("skim", "check", "Check"):
+        v = verdict(agents=PROSE_ON, files=files, pr={"body": f"Review tier: [{tier}], because prose."})[0]
+        assert v["clears"] is True and v["carved_out"] == sorted(f["filename"] for f in files), (tier, v)
+    v = verdict(agents=PROSE_ON, files=files, pr={"body": "Review tier: [skip], because prose."})[0]
+    r = only(v, "tier")
+    assert r["class"] == "owner" and "[skip]" in r["detail"] and "[skim] or [check] only" in r["detail"], r
+    assert v["carved_out"] == sorted(f["filename"] for f in files) and v["tier"] == "[skip]", v
+    rc, out = cli(Fake(agents=PROSE_ON, files=files, pr={"body": "Review tier: [skip]"}), "--merge")
+    assert rc == 1 and out["merged"] is False, out
+    # [study] still refuses as [study], once
+    r = only(verdict(agents=PROSE_ON, files=files, pr={"body": "Review tier: [study]"})[0], "tier")
+    assert r["detail"] == "the PR's tier is [study]", r
+    # a [skip] PR with nothing carved out clears as before, with the opt-in on or off
+    for agents in (PROSE_ON, PROSE_OFF):
+        v = verdict(agents=agents, files=[changed("src/app.py")], pr={"body": "Review tier: [skip], because generated."})[0]
+        assert v["clears"] is True and v["carved_out"] == [], v
+    # a prose path the carve-out kept (it touches the frontmatter) is refused on the floor, not on the tier
+    fm = changed(f"{KIT}/SKILL.md", FRONTMATTER_TOUCHES["allowed-tools added"][1])
+    v = verdict(agents=PROSE_ON, files=[fm], pr={"body": "Review tier: [skip]"})[0]
+    assert reasons(v) == ["risk_floor"] and v["carved_out"] == [], v["refusals"]
+
+
+@test
+def long_path_lists_report_their_totals():
+    prose = [changed(f"{STD}/standards/p{i:03}.md") for i in range(250)]
+    v = verdict(agents=PROSE_ON, files=prose)[0]
+    assert v["clears"] is True and len(v["carved_out"]) == 200 and v["carved_out_total"] == 250, (len(v["carved_out"]), v.get("carved_out_total"))
+    assert v["carved_out"] == sorted(f["filename"] for f in prose)[:200], v["carved_out"][:3]
+    # opt-in off: one agent-rules entry with 50 paths and the total
+    r = only(verdict(agents=PROSE_OFF, files=prose)[0], "risk_floor")
+    assert len(r["paths"]) == 50 and r["paths_total"] == 250 and "not_carved" not in r, {k: r[k] for k in r if k != "paths"}
+    # opt-in on, every one kept by its frontmatter: 50 paths, 50 not_carved, and both totals
+    kept = [changed(f["filename"], FRONTMATTER_TOUCHES["a U+2003 after a standard's opener"][1]) for f in prose]
+    r = only(verdict(agents=PROSE_ON, files=kept)[0], "risk_floor")
+    assert (len(r["paths"]), r["paths_total"], len(r["not_carved"]), r["not_carved_total"]) == (50, 250, 50, 250), r["paths_total"]
+    # short lists carry no total
+    v = verdict(agents=PROSE_ON, files=prose[:3] + [changed(f"{KIT}/scripts/merge_gate.py")])[0]
+    r = only(v, "risk_floor")
+    assert "carved_out_total" not in v and "paths_total" not in r and len(v["carved_out"]) == 3, v
+
+
 # --- pagination ---------------------------------------------------------------------------------------
 
 @test
