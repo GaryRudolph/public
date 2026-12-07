@@ -1,6 +1,6 @@
 # Plan: Owner runbook pages
 
-Status: s1 done (mock published), waiting on the Owner's read of the mock.
+Status: s1 done (mock v5: stop-if, paste default, trusted Owner ticks), waiting on the Owner.
 
 ## Problem
 
@@ -21,11 +21,18 @@ it never repeats a command that's on the page.
   with a copy button, `Expect`, optional `If not`, the steps it waits on.
   A step whose commands depend on something not yet known says so instead of
   guessing them; the agent fills them when the gate clears.
-- **Ticks** live in the page's db (`checks/<id>`), so the agent reads them
-  with `ArtifactData` at the start of a turn instead of asking.
-- **Results**: tick when the output matches `Expect`. Paste in chat only when
-  it doesn't, or when the step is marked `paste back` (output that feeds a
-  decision: Move Analysis blockers, one-way moves, a plan listing).
+- **Locked steps**: until every step it waits on is ticked, a step's box and
+  copy buttons are disabled and it names what it waits on. (Owner: keep this.)
+- **Stop if (fail closed)**: every step that runs a command lists, in a red
+  callout, the output that means run nothing further, paste and wait. It
+  shows on the step and in the Next box. Covers traps the Owner can't see
+  from the command, like a fish loop continuing after its first failure.
+- **Results**: the Owner pastes the whole output in chat by default; the agent
+  checks it against `Expect` and ticks the step as `agent`. The Owner may tick
+  a step himself when it plainly matches; that tick is trusted and the agent
+  doesn't ask for the output.
+- **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
+  agent reads them with `ArtifactData` at the start of a turn instead of asking.
 - **Change log** at the bottom; a step changed since the Owner last ticked
   shows a `changed in vN` badge.
 
