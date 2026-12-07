@@ -6,6 +6,7 @@ Contents:
 
 - [Hand off the remediation](#hand-off-the-remediation): End, step 3.
 - [After a codebase review](#after-a-codebase-review): where the walk sits in its order.
+- [Where a run's decisions live](#where-a-runs-decisions-live): the history file.
 - [Don't](#dont): why the walk isn't a page.
 
 ## Hand off the remediation
@@ -43,6 +44,17 @@ findings), each with its own register. The review PR runs its ship loop
 alongside: its review threads are about the record, not the findings, so
 they are the agent's to work and the Owner only merges the PR when it
 reports merge-ready.
+
+## Where a run's decisions live
+
+In a run the root has folded each finished milestone out of the milestone
+file ([`file.md`](../personal-plan-orchestrate/file.md) "Folding a finished
+milestone"): its settled Decision log entries, its Deviations and every
+answered check-in item moved, whole, to `specs/<topic>-history.md`, under the
+same ids. When an item's `Rec:` or `Note:` cites a `D<n>`, a `C<n>` or a
+Deviation the file no longer holds, look in the history before asking the
+Owner again. The walk records new answers in the milestone file's queue
+only, never in the history: the root moves them there after the walk.
 
 ## Don't
 

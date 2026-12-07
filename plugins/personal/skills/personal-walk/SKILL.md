@@ -27,7 +27,11 @@ review, or whatever session the Owner asks for a PR's threads,
 - **Inside a run**, the items are the milestone file's `## Check-in queue`
   and each answer is written to that item's `Outcome:` and `Note:` lines on
   the run branch. There is no walk file. The root is the file's only
-  writer, so the root is the one that walks; a child never does.
+  writer, so the root is the one that walks; a child never does. An item
+  that cites a decision, deviation or earlier answer of a folded milestone
+  finds it in `specs/<topic>-history.md`, beside the file, under the same id
+  ([`file.md`](../personal-plan-orchestrate/file.md) "Folding a finished
+  milestone"); read it there and never re-ask what it records.
 - **Anywhere else**, a walk file (below).
 
 ## Start
