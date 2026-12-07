@@ -441,13 +441,13 @@ def parse_tier(body):
 
 def parse_setting(text, key, allowed, fold_case):
     """The `<key>:` values in AGENTS.md, ignoring fenced and indented code. Returns (values, malformed):
-    the recognized values, and whether a line began that way and said something else."""
-    values, malformed, fenced = [], False, False
-    for line in text.splitlines():
-        if re.match(r"\s{0,3}(```|~~~)", line):
-            fenced = not fenced
-            continue
-        if fenced or re.match(r"\s{4,}|\t", line):
+    the recognized values, and whether a line began that way and said something else. Fences are read by
+    unfenced_lines, the PR body's rule; a fence that never closes makes the setting malformed, so a line it
+    may hide (or a line read before it) never turns anything on."""
+    values, (lines, open_fence) = [], unfenced_lines(text)
+    malformed = open_fence
+    for line in lines:
+        if re.match(r"\s{4,}|\t", line):
             continue
         m = re.match(r" {0,3}" + re.escape(key) + r":[ \t]*(\S.*?)?[ \t]*$", line)
         if not m:
@@ -650,8 +650,8 @@ def read_facts(repo, number, api, result):
         out.append(refuse("deploys", detail=f"AGENTS.md on {default} says Merge deploys: prod"))
     elif malformed or not deploys or len(set(deploys)) > 1:
         # No line, a line that isn't nothing, dev or prod, or two lines that disagree: the Owner decides.
-        why = ("a Merge deploys line is not nothing, dev or prod, or two disagree" if deploys or malformed
-               else "it has no Merge deploys line")
+        why = ("a Merge deploys line is not nothing, dev or prod, two disagree, or a code fence never closes"
+               if deploys or malformed else "it has no Merge deploys line")
         out.append(refuse("deploys_undeclared", detail=f"AGENTS.md on {default}: {why}"
                           if agents is not None else f"{default} has no AGENTS.md"))
     if len(files) < changed:

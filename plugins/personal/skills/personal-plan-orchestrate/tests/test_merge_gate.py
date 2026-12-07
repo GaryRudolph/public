@@ -875,6 +875,38 @@ def carve_out_needs_an_exact_yes_on_the_default_branch():
 
 
 @test
+def agents_md_fences_are_read_by_the_pr_body_rule():
+    files = [changed(f"{STD}/standards/git.md")]
+    # a four-backtick block with an inner three-backtick line: the inner line neither closes nor reopens it
+    four = "Merge deploys: dev\n````md\n```\nMerge prose rules: yes\n```\n````\n"
+    v = verdict(agents={"main": four}, files=files)[0]
+    assert only(v, "risk_floor")["floor"] == "agent-rules" and v["merge_prose"] is None and v["carved_out"] == [], v
+    # a tilde fence isn't closed by backticks, nor by a shorter run
+    for text in ("Merge deploys: dev\n~~~~\n```\nMerge prose rules: yes\n~~~\n~~~~\n",
+                 "Merge deploys: dev\n```\n~~~\nMerge prose rules: yes\n~~~\n```\n"):
+        assert verdict(agents={"main": text}, files=files)[0]["merge_prose"] is None, text
+    # a closed fence before the line leaves it readable
+    v = verdict(agents={"main": "Merge deploys: dev\n````\nx\n````\nMerge prose rules: yes\n"}, files=files)[0]
+    assert v["clears"] is True and v["merge_prose"] == "yes", v
+
+
+@test
+def an_agents_md_fence_that_never_closes_turns_nothing_on():
+    files = [changed(f"{STD}/standards/git.md")]
+    # what the open fence hides is never an opt-in, and neither is a yes read before it: the file is malformed
+    for text in ("Merge deploys: dev\n```\nMerge prose rules: yes\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\n~~~\nMerge prose rules: no\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\n````\n```\n"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and v["carved_out"] == [], (text, v)
+        assert "risk_floor" in reasons(v) and "deploys_undeclared" in reasons(v), (text, v["refusals"])
+    # the deploys line is malformed too: a hidden `Merge deploys: prod` can't be ruled out, so the Owner decides
+    v = verdict(agents={"main": "Merge deploys: dev\n```\nMerge deploys: prod\n"})[0]
+    r = only(v, "deploys_undeclared")
+    assert "fence" in r["detail"] and v["merge_deploys"] == "dev", r
+
+
+@test
 def carve_out_reads_only_the_default_branch_agents_md():
     files = [changed(f"{STD}/standards/git.md")]
     # the PR's own AGENTS.md (its head and branch) opts in; the default branch doesn't

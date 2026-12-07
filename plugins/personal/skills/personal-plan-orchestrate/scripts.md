@@ -88,7 +88,7 @@ GitHub itself would refuse. The `class` says what the root does
 | `tier` | The body has no `Review tier:` line outside fenced code, a code fence never closes, the line's leading tags name no tier or two different ones (across lines too), or the tier is `[study]` | `owner` |
 | `risk_tag` | A `Review tier:` line carries a risk tag: any leading tag that isn't a tier, or any of `[security]`, `[financial]`, `[pii]`, `[concurrency]`, `[hotspot]` anywhere on the line. Tags unite across lines | `owner` |
 | `risk_floor` | A changed path is on the floor, after "The prose carve-out" below where the repo opts in. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
-| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, or two that disagree | `owner` |
+| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, two that disagree, or a code fence that never closes | `owner` |
 | `deploys` | That line says `prod` | `one-way` |
 | `files_incomplete` | GitHub listed fewer files than the PR changed | `owner` |
 | `error` | Any read failed | `owner` |
@@ -117,7 +117,11 @@ Only an exact lowercase `yes` turns it on. Both lines are read the same way:
 from `AGENTS.md` on the default branch's head, never the PR's copy; at the
 start of a line (up to three spaces), outside fenced and indented code. A
 missing line, any other value (`Yes`, `true`, `yes | no`), or two lines that
-disagree turn the carve-out off, and `merge_prose` reports null.
+disagree turn the carve-out off, and `merge_prose` reports null. Fences are
+read by the `Review tier:` rule: one closes only on the same character, at
+least as long. A fence in `AGENTS.md` that never closes makes both lines
+malformed, since it could hide either: the carve-out is off and
+`deploys_undeclared` refuses.
 
 **The risk floor.** A fixed table in the script, matched case-insensitively
 against every path the PR touches. `--floor` prints it, so the tests and
