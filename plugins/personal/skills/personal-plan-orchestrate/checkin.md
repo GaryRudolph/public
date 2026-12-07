@@ -76,6 +76,12 @@ given stand, the root goes on with everything that doesn't need the open
 items, and the rest come back when the Owner returns or at the next
 check-in.
 
+**The compact point.** When the last answer is recorded and the file is
+current, if the root's context is over about 150k tokens, the last walk turn
+says in one line that this is a good point to `/compact`. The root can't run
+it; the Owner does, and the root then takes
+[`waiting.md`](waiting.md) "Compaction".
+
 ## After the walk
 
 Apply each answered item in queue order, then move it out of the queue.
