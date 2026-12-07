@@ -1103,6 +1103,21 @@ FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-i
     "a SKILL.md top insert with no context": (f"{KIT}/SKILL.md", hunk(0, "+Intro.", new_start=1)),
     # a change the patch can't place, with a `---` after it in the same hunk: that may be the closer
     "a standard's edit above a later --- in the hunk": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---", " # Git")),
+    # an edit the patch can't place, forgotten once a later hunk showed the closer (m4.s6 review3): a 30-line frontmatter
+    "a standard's unplaced edit with the closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a12", " a13", " a14", "-a15",
+                                                                   "+b15", " a16", " a17", " a18") + "\n"
+                                                                   + hunk(28, " a28", " a29", " a30", " ---", "-# Git", "+# Git!",
+                                                                          " ", " Text.")),
+    # a loader's `\s` takes any Unicode whitespace after the dashes (m4.s6 review3)
+    "an NBSP after a SKILL.md's opener": (f"{KIT}/SKILL.md", hunk(1, " ---" + chr(0xA0), " name: x", "+model: opus", " ---")),
+    "a U+2003 after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---" + chr(0x2003), " a: b", "+c: d", " ---", " # Git")),
+    "a standard's edit above an NBSP closer": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---" + chr(0xA0), " # Git")),
+    "a standard's edit above a U+2003 closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a", "-b", "+c", " d") + "\n"
+                                                                + hunk(30, " e", " ---" + chr(0x2003), "-# Git", "+# Git!")),
+    # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one (m4.s6 review3)
+    "a SKILL.md symlink retarget": (f"{KIT}/SKILL.md", "@@ -1 +1 @@\n-../other/SKILL.md\n\\ No newline at end of file\n"
+                                                       "+../../elsewhere/SKILL.md\n\\ No newline at end of file"),
+    "a standard's symlink retarget": (f"{STD}/standards/git.md", hunk(1, "-../git.md", "+../../evil.md")),
     "no patch": (f"{STD}/standards/git.md", None),
     "an empty patch": (f"{STD}/standards/git.md", ""),
     "a cut-off patch": (f"{STD}/standards/git.md", "@@ -40,4 +40,4 @@\n The gate reads facts.\n-Old sentence.\n+New sentence."),
@@ -1141,9 +1156,42 @@ def frontmatter_touch_clears_what_the_patch_places_below_it():
         "a deleted standard": (hunk(1, "-# Old", "-Text.", new_start=0), False),
         "a trailing newline in the patch": (BODY + "\n", False),
         "no newline at end of file": (hunk(40, " a", "-b", "+c") + "\n\\ No newline at end of file", False),
+        "a SKILL.md edit below a U+2003 closer": (hunk(7, " text", " ---" + chr(0x2003), " ", "-# Old", "+# New"), True),
+        "a SKILL.md edit below an NBSP opener's closer": (hunk(1, " ---" + chr(0xA0), " name: x", " ---", "-# Old", "+# New"), True),
+        "a standard's unplaced edits, no --- in any hunk": (hunk(12, " a", "-b", "+c", " d") + "\n" + hunk(30, " e", "-f", "+g"), False),
+        "a standard's edit in a later hunk below a shown closer": (hunk(5, " a", " ---", "-b", "+c") + "\n" + hunk(40, " x", "-y", "+z"),
+                                                                     False),
     }
     for name, (patch, strict) in ok.items():
         assert mg.frontmatter_touch(patch, strict) is None, (name, mg.frontmatter_touch(patch, strict))
+
+
+@test
+def frontmatter_delimiters_take_any_unicode_whitespace_after_the_dashes():
+    for line in ("---", "--- ", "---\t", "---\r", "---" + chr(0xA0), "---" + chr(0x2003), "---\x0b", "---\x0c", "---" + chr(0x3000),
+                 chr(0xFEFF) + "---" + chr(0xA0), "----" + chr(0x2003), "-----"):
+        assert mg.opens_frontmatter(line), repr(line)
+    for line in ("-- ", "--- x", "---" + chr(0xA0) + "x", " ---", "---" + chr(0x200B), "***", ""):
+        assert not mg.opens_frontmatter(line), repr(line)
+    for line in ("---", "--- ", "---\r", "---" + chr(0xA0), "---" + chr(0x2003) + " "):
+        assert mg.closes_frontmatter(line), repr(line)
+    for line in ("----", "---x", chr(0xFEFF) + "---", " ---", "--"):
+        assert not mg.closes_frontmatter(line), repr(line)
+
+
+@test
+def a_symlink_retarget_refuses_and_a_normal_edit_still_clears():
+    retarget = "@@ -1 +1 @@\n-../a/SKILL.md\n\\ No newline at end of file\n+../b/SKILL.md\n\\ No newline at end of file"
+    for path in (f"{KIT}/SKILL.md", f"{STD}/standards/git.md", f"{STD}/core.md", "plugins/personal/cursor/rules/personal-core.mdc"):
+        r = only(verdict(agents=PROSE_ON, files=[changed(path, retarget)])[0], "risk_floor")
+        assert r["paths"] == [path] and "symlink" in r["not_carved"][0]["why"], (path, r)
+    # a one-line file's whole content swapped, without the no-newline marker, is the same patch shape
+    assert mg.frontmatter_touch(hunk(1, "-a", "+b"), False) is not None
+    # a multi-line edit, or a line-1 edit with its context, still clears
+    for path, patch in ((f"{STD}/standards/git.md", BODY), (f"{STD}/standards/git.md", hunk(1, "-# Git", "+# Git!", " ", " Text.")),
+                        (f"{KIT}/SKILL.md", SKILL_BODY)):
+        v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
 
 
 @test
@@ -1156,10 +1204,12 @@ def a_skill_md_and_a_cursor_rule_are_strict():
 
 # The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
 # single and multi-line edits, unified diffs from difflib at contexts 0 to 3. Seeded, so it is the same run every time.
-FM_OPENERS = ["---", "----", "--- ", "---\r", chr(0xFEFF) + "---"]
+NBSP, EMSP = chr(0xA0), chr(0x2003)
+FM_OPENERS = ["---", "----", "--- ", "---\r", chr(0xFEFF) + "---", "---" + NBSP, "---" + EMSP]
+FM_CLOSERS = ["---", "---", "---\r", "---" + NBSP, "--- " + EMSP]
 FM_FIELDS = ["name: x", "allowed-tools: Bash(*)", "model: opus", "hooks:", "disable-model-invocation: true", "alwaysApply: true",
              "globs: '*'", ""]
-FM_BODY = ["# Title", "text", "", "---", "- item", "----", "more text", "***", "## Part"]
+FM_BODY = ["# Title", "text", "", "---", "- item", "----", "more text", "***", "## Part", "---" + NBSP]
 FM_JUNK = ["junk", "", "# Above", " ---", "-- "]
 
 
@@ -1167,14 +1217,15 @@ def fm_file(rng):
     lines = [rng.choice(FM_JUNK) for _ in range(rng.randint(1, 2))] if rng.random() < 0.35 else []
     if rng.random() < 0.65:
         lines.append(rng.choice(FM_OPENERS))
-        lines += [rng.choice(FM_FIELDS) for _ in range(rng.randint(0, 3))]
+        # one in four frontmatters is long, so an edit in its middle shows neither line 1 nor the closer
+        lines += [rng.choice(FM_FIELDS) for _ in range(rng.randint(8, 30) if rng.random() < 0.25 else rng.randint(0, 3))]
         if rng.random() < 0.85:
-            lines.append(rng.choice(["---", "---", "---\r"]))
+            lines.append(rng.choice(FM_CLOSERS))
     return lines + [rng.choice(FM_BODY) for _ in range(rng.randint(0, 6))]
 
 
 def fm_edit(rng, lines):
-    new, pool = list(lines), FM_OPENERS + FM_FIELDS + FM_BODY + FM_JUNK
+    new, pool = list(lines), FM_OPENERS + FM_CLOSERS + FM_FIELDS + FM_BODY + FM_JUNK
     for _ in range(rng.randint(1, 3)):
         op, i, k = rng.choice(("insert", "delete", "replace")), rng.randint(0, len(new)), rng.randint(1, 2)
         if op == "insert" or not new:
@@ -1187,41 +1238,59 @@ def fm_edit(rng, lines):
     return new
 
 
+def fm_opener(line):
+    """A loader's `^-{3,}\\s*$` past a BOM, with Python's Unicode whitespace."""
+    return re.fullmatch(r"-{3,}\s*", line.lstrip(chr(0xFEFF))) is not None
+
+
+def fm_closer(line):
+    """A loader's `^---\\s*$`, with Python's Unicode whitespace."""
+    return re.fullmatch(r"---\s*", line) is not None
+
+
 def fm_region(lines):
     """The real frontmatter, from the whole text: a dash run of 3+ at line 1 up to the next bare `---` (or the end)."""
-    if not lines or not re.fullmatch(r"-{3,}[ \t]*", lines[0].rstrip("\r").lstrip(chr(0xFEFF))):
+    if not lines or not fm_opener(lines[0]):
         return None
     for i in range(1, len(lines)):
-        if lines[i].rstrip("\r") == "---":
+        if fm_closer(lines[i]):
             return lines[:i + 1]
     return lines
 
 
 @test
 def frontmatter_touch_misses_no_edit_that_changes_the_real_frontmatter():
-    rng, misses, cases, quiet = random.Random(20261207), [], 0, 0
-    for _ in range(4000):
+    rng, misses, cases, quiet, far = random.Random(20261207), [], 0, 0, 0
+    for _ in range(6000):
         old = fm_file(rng)
         new = fm_edit(rng, old)
         if new == old:
             continue
         moved = fm_region(old) != fm_region(new)
-        plain = fm_region(old) is None and fm_region(new) is None and "---" not in [x.rstrip("\r") for x in old + new]
+        plain = fm_region(old) is None and fm_region(new) is None and not any(fm_closer(x) for x in old + new)
         for ctx in range(4):
             patch = "\n".join(list(difflib.unified_diff(old, new, lineterm="", n=ctx))[2:])
             h = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch)
-            both_first_lines = h.group(1) == "1" and h.group(2) != "0" and h.group(3) == "1" and h.group(4) != "0"
+            old_first = h.group(1) == "1" and h.group(2) != "0"
+            new_first = h.group(3) == "1" and h.group(4) != "0"
+            both_first_lines = old_first and new_first
+            shown = [line[1:] for line in patch.split("\n") if not line.startswith("@@")]
+            unplaced_below_a_closer = not old_first and not new_first and any(fm_closer(t) for t in shown)
             cases += 1
+            far += moved and unplaced_below_a_closer
             # strict files: every edit that moves the frontmatter is a touch. Other prose: every one whose patch
-            # shows line 1 on both sides (a patch that shows neither may leave an unplaced change as body text).
+            # shows line 1 on both sides, or on neither side and a `---` anywhere (an unplaced change above a `---`
+            # in the same or a later hunk may be inside the frontmatter). A patch that shows line 1 on neither side
+            # and no `---`, or line 1 on one side only (context 0 alone), may leave an unplaced change as body.
             for strict in (True, False):
-                if moved and (strict or both_first_lines) and mg.frontmatter_touch(patch, strict) is None:
+                if moved and (strict or both_first_lines or unplaced_below_a_closer) and mg.frontmatter_touch(patch, strict) is None:
                     misses.append((strict, ctx, old, new))
-            # and a file with no frontmatter and no `---` on either side is never a touch for other prose
-            if plain:
+            # and a file with no frontmatter and no `---` on either side is never a touch for other prose, unless
+            # its patch is a whole one-line file replaced, which a symlink retarget looks like (over-refused)
+            if plain and not mg.one_line_swap(mg.patch_hunks(patch)):
                 quiet += 1
                 assert mg.frontmatter_touch(patch, False) is None, (old, new, patch)
-    assert cases > 10000 and quiet > 1000, (cases, quiet)
+    assert cases > 15000 and quiet > 1000 and far > 500, (cases, quiet, far)
     assert not misses, f"{len(misses)} misses, first {misses[:3]}"
 
 

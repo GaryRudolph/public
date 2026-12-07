@@ -166,7 +166,7 @@ class, and no other, from a path when all of these hold:
 | Never under | No folder on it is `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `adapters`, `templates`, `commands`, `workflows` or `bin`, or starts with a dot |
 | Only lifted patterns | Every `agent-rules` pattern it matches is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (so `standards/review.md`), `*-plugin/**` and `allowlists/**` keep it |
 | Both names | A rename is checked by its old and its new name, each on its own: a rename out of an enforcement path keeps the old name on the floor |
-| Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone. A frontmatter opens with a run of three or more dashes at line 1 and closes at the next bare `---`. The patch touches it when the two sides' line 1 disagree on whether one opens (a line added above the opener switches it off, a line deleted above an inert `---` block switches it on), when a changed line 1 is a dash run, when either side changes a line at or above its closer or changes a `---`, or when a change it can't place (no line 1 shown and no `---` above it) has a `---` after it in the same hunk. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`, a change the patch can't place below the frontmatter stays too, and so does a patch that shows line 1 on one side only (a whole file added or deleted) |
+| Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone. A frontmatter opens with a run of three or more dashes at line 1 and closes at the next bare `---`, each followed by nothing but whitespace, which is any Unicode whitespace (NBSP and U+2003 too), as a loader's `\s` reads it. The patch touches it when it replaces a whole one-line file (what a symlink retarget looks like: the files API gives no mode), when the two sides' line 1 disagree on whether one opens (a line added above the opener switches it off, a line deleted above an inert `---` block switches it on), when a changed line 1 is a dash run, when either side changes a line at or above its closer or changes a `---`, or when a change it can't place (no line 1 shown and no `---` above it) has a `---` after it, in the same hunk or a later one. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`, a change the patch can't place below the frontmatter stays too, and so does a patch that shows line 1 on one side only (a whole file added or deleted) |
 
 Any other class the path hits still refuses: `standards/secrets/` stays on
 `secrets`, a skill's `CHANGELOG.md` on `release`. The carve-out only
@@ -187,7 +187,8 @@ in each case, the key's case, a tier word in prose, fenced and unclosed code),
 one per floor class, one per auth stem, one per later-added floor pattern, one
 per carve-out path class
 with the opt-in on and off, the opt-in's forms, renames, frontmatter
-patches, a seeded property test (random Markdown files and edits, diffs at
+patches, a seeded property test (random Markdown files and edits, long
+frontmatters among them, Unicode whitespace after the dashes, diffs at
 contexts 0 to 3: every edit that moves the real frontmatter is a touch), a
 clearing PR, `--merge` on a refusal merging nothing, and a head
 that moved between check and merge.

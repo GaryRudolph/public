@@ -289,9 +289,31 @@ def patch_hunks(patch):
     return out or None
 
 
+def dashes_then_space(line, exact):
+    """Whether `line` is a run of dashes (exactly three when `exact`, else three or more) followed by nothing
+    but whitespace, read as str.isspace reads it (NBSP, U+2003, VT, FF, a CR: a loader's `\\s` takes them all)."""
+    m = re.match(r"---" if exact else r"-{3,}", line)
+    rest = line[m.end():] if m else None
+    return rest is not None and (rest == "" or rest.isspace())
+
+
 def opens_frontmatter(line):
-    """Whether a file whose line 1 is `line` opens a frontmatter: a run of three or more dashes."""
-    return re.fullmatch(r"-{3,}[ \t]*", line.rstrip("\r").lstrip(BOM)) is not None
+    """Whether a file whose line 1 is `line` opens a frontmatter: past a BOM, a run of three or more dashes."""
+    return dashes_then_space(line.lstrip(BOM), exact=False)
+
+
+def closes_frontmatter(line):
+    """Whether `line`, past line 1, is a frontmatter closer: a bare `---`, then only whitespace."""
+    return dashes_then_space(line, exact=True)
+
+
+def one_line_swap(hunks):
+    """Whether the patch replaces a whole one-line file: what a symlink retarget looks like (the files API
+    gives no mode, so the patch is just the old target and the new one)."""
+    if len(hunks) != 1 or hunks[0][0] != 1 or hunks[0][1] != 1:
+        return False
+    lines = hunks[0][2]
+    return sum(s != "+" for s, _ in lines) == 1 and sum(s != "-" for s, _ in lines) == 1
 
 
 def strict_frontmatter(path):
@@ -302,15 +324,17 @@ def strict_frontmatter(path):
 def frontmatter_touch(patch, strict):
     """None when the patch provably leaves any frontmatter alone, else why the path stays on the floor.
 
-    A frontmatter opens with a dash line (`---`, or any run of three or more) at line 1 and closes at the
-    first exact `---` after it, so an exact `---` past line 1 is at or below the closer. It touches the
-    frontmatter when:
+    A frontmatter opens with a dash line (`---`, or any run of three or more, then only whitespace) at line 1
+    and closes at the first `---` after it (then only whitespace), so such a `---` past line 1 is at or below
+    the closer. Whitespace is any str.isspace character (NBSP and U+2003 too), as a loader's `\\s` reads it.
+    It touches the frontmatter when:
+      - the patch replaces a whole one-line file (a symlink retarget looks like that);
       - the two sides' line 1 disagree on whether a frontmatter opens there (a line inserted above the
         opener switches it off; a line deleted above an inert `---` block switches it on), or a changed
         line 1 is itself a dash run;
       - on either side, read on its own, a changed line sits at or above the closer, or a `---` changed;
-      - a change the patch can't place (no line 1 and no `---` above it) has a `---` after it in the same
-        hunk: that `---` may be the closer.
+      - a change the patch can't place (no line 1 and no `---` above it) has a `---` after it, in the same
+        hunk or a later one: that `---` may be the closer.
     When `strict` (SKILL.md and the Cursor rule, whose frontmatter grants tools or sets when the rule
     applies), a change the patch can't place touches it, and so does a patch that shows line 1 on one side
     only (a top insert or delete with no context, or a whole file added or deleted)."""
@@ -319,6 +343,8 @@ def frontmatter_touch(patch, strict):
     hunks = patch_hunks(patch)
     if hunks is None:
         return "its patch is unreadable or cut off"
+    if one_line_swap(hunks):
+        return "it replaces a whole one-line file, which is what a symlink retarget looks like"
     first = []  # per side: line 1's text when the patch shows it, else None
     for sign, pick in (("-", 0), ("+", 1)):
         shown = [h[2] for h in hunks if h[pick] == 1 and any(s in (" ", sign) for s, _ in h[2])]
@@ -333,18 +359,20 @@ def frontmatter_touch(patch, strict):
         # until a `---` shows (the closer may sit in them: counting what follows as inside is the safe side);
         # body: past any frontmatter.
         state = "unknown"
+        # a change seen while the state was unknown, in this hunk or an earlier one: a `---` in any later
+        # hunk may be the closer, with the change above it inside the frontmatter
+        unplaced = False
         for hunk in hunks:
             start, lines = hunk[pick], [(t, s == sign) for s, t in hunk[2] if s in (" ", sign)]
             if not lines or state == "body":
                 continue
-            unplaced = False  # a change seen in this hunk while the state was unknown
             for i, (text, changed) in enumerate(lines):
-                n, text = start + i, text.rstrip("\r")
+                n = start + i
                 if n == 1:
                     state = "open" if opens_frontmatter(text) else "body"
                     if changed and state == "open":
                         return "it changes a frontmatter delimiter"
-                elif text == "---":
+                elif closes_frontmatter(text):
                     if changed:
                         return "it changes a `---` line at or above the frontmatter's end"
                     if unplaced:
