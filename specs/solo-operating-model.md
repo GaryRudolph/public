@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 20:17 UTC. PR 11 (#209) is merge-ready and waits on the Owner (C34). Then the closing PR lands this file and both registers. This root's session ends at 20:21 UTC; resume with `On branch run/solo-operating-model. Orchestrate specs/solo-operating-model.md`. Owner: needed, C34 (merge #209).
+Status: finished, 2026-12-07 21:17 UTC. m1-m4 done; PRs 1-11 merged (PR 7 and PR 10 by the root through the gate, the rest by the Owner or at the Owner's order); the closing PR (row 12) lands this file. Spent about $330 (Budget line). Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, PR 11 $51, root to about $66; about $325 in all.
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, PR 11 $51, root to about $68; about $330 in all, against $60 for m1-m3 (m4 was added by the Owner and run past budget, D18).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -412,6 +412,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
 | 11 | [#209](https://github.com/GaryRudolph/public/pull/209) | `fix/m4-r4-findings` | `main` | m4.s21 | `[study]` `[security]` | merged, `806954d` 21:17 UTC, ordered by the Owner in the walk (C34) | session_01BNKwNYMT1Ri71vYHR1edwi |
+| 12 | - | `run/solo-operating-model` | `main` | - | `[skim]` | -, the closing PR: this file, the r3 and r4 registers, their log rows | - |
 
 ## Decision log
 
@@ -660,6 +661,7 @@ and what the root did:
 24. **env: the root's clock notes ran fast.** The walk-answer times in D13-D23 and the 07:35 Status were the root's guesses, about 20 minutes ahead of the harness's stamps (the m4 children were created at 07:13 UTC). They order the events correctly; the exact minutes are off.
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 26. **The r4 register rides the closing PR.** checkin.md: a main review's register ships through a driver like any PR. Did: r4's register, like r3's, comes onto the run branch and lands in the closing PR, which adds both log rows to specs/reviews/README.md in order (D60). One PR instead of two for a prose file. Undo: ship it in its own PR.
+27. **No fold at the end.** checkin.md folds each finished milestone into `specs/<topic>-history.md` at a check-in's close (D47 B, PR 9). This run finished at that check-in, so a fold would move nearly the whole file into a history file in the same PR that lands both; nothing reads the file again. The closing PR lands it whole, and the first fold is the next run's. Undo: fold m1-m4 in a follow-up PR.
 25. **No fallback wake while only the Owner is awaited.** waiting.md keeps one fallback wake while a child runs. Here PR 9's driver is parked on its PR subscription and only C31 is open; three idle wakes (11:29 to 14:57 UTC) each re-read the root's context for nothing. The root's session already came back from an idle end at 12:21 UTC with the run intact, and the driver's report on merge wakes it, so the root stops the wakes until a child is working again. Undo: resume the 50-minute wake.
 
 ## Check-in queue
