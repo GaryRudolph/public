@@ -326,7 +326,8 @@ def default_state_dir():
 def dir_problem(d):
     """Why d isn't safe to hold markers, or None when it is. d is made 0700 when missing; it must be a real directory
     (not a symlink) owned by this user and not writable by group or others. Another user on a shared host can
-    pre-create any name in /tmp."""
+    pre-create any name in /tmp. The owner and mode checks are POSIX only: Windows has no os.getuid, ignores the 0700
+    and reports every directory as 0777, so the mode check there would turn the guard off for good."""
     try:
         os.makedirs(d, 0o700, exist_ok=True)
         st = os.lstat(d)
@@ -336,7 +337,9 @@ def dir_problem(d):
         return "is a symlink"
     if not stat.S_ISDIR(st.st_mode):
         return "isn't a directory"
-    if hasattr(os, "getuid") and st.st_uid != os.getuid():
+    if not hasattr(os, "getuid"):
+        return None
+    if st.st_uid != os.getuid():
         return f"is owned by uid {st.st_uid}, not this user ({os.getuid()})"
     if st.st_mode & 0o022:
         return f"is writable by group or others (mode {stat.S_IMODE(st.st_mode):04o})"

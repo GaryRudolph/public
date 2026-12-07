@@ -416,6 +416,34 @@ with tempfile.TemporaryDirectory() as tmp:
         stderr=err)
     check("a safe state dir writes nothing to stderr", None if err == [""] else err, False)
 
+    # PR209 round 3: on a platform without os.getuid (Windows reports every directory 0777 and ignores the 0700),
+    # the mode check is skipped, so the guard still marks the turn; on POSIX the same 0777 directory is rejected
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("title_guard_nouid", GUARD)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+
+    class NoUid:
+        def __getattr__(self, name):
+            if name == "getuid":
+                raise AttributeError(name)
+            return getattr(os, name)
+
+    winlike = os.path.join(tmp, "winlike-state")
+    os.mkdir(winlike)
+    os.chmod(winlike, 0o777)
+    check("POSIX: a 0777 state dir is rejected in-process too",
+          None if guard.dir_problem(winlike) == "is writable by group or others (mode 0777)"
+          else guard.dir_problem(winlike), False)
+    guard.os = NoUid()
+    try:
+        marked = guard.mark(winlike, "w1", "turn-1")
+    finally:
+        guard.os = os
+    check("no os.getuid: a 0777 state dir still takes the marker",
+          None if marked and os.listdir(winlike) == ["w1+turn-1"] else f"{marked!r} {os.listdir(winlike)!r}", False)
+
     tight = os.path.join(tmp, "tight-state")
     os.mkdir(tight, 0o700)
     victim = os.path.join(tmp, "victim.txt")
