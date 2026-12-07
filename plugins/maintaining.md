@@ -67,10 +67,11 @@ harness's:
   `workflows` field. The agent's `disallowedTools` frontmatter (a
   comma-separated string) names each GitHub write tool as
   `mcp__github__<tool>`: the tools that merge, push, open or edit a PR or an
-  issue, comment, review, hand work to Copilot, trigger a workflow or create a
+  issue, turn auto-merge on or off, comment, review, resolve or unresolve a
+  thread, hand work or a review to Copilot, trigger a workflow or create a
   repository (`merge_pull_request`, `create_pull_request`, `issue_write`,
-  `add_issue_comment` and the rest). `worker_guard.py`'s `WRITE_TOOLS` is the
-  one list: the hook entry above denies the same tools on any server's name,
+  `add_issue_comment` and the rest, 25 in all). `worker_guard.py`'s
+  `WRITE_TOOLS` is the one list: the hook entry above denies the same tools on any server's name,
   and `orchestrate_check.py` derives both the names it wants here and the
   hook's matcher from it, reading a string or a YAML list. It also names
   `Agent` and `Task` (a worker does its unit itself: a subagent of its

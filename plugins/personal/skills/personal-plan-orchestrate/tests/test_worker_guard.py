@@ -535,7 +535,7 @@ def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list
     line = re.search(r"^disallowedTools: (.*)$", agent, re.M)
     assert line, "plan-worker.md has no disallowedTools line"
     names = [n.strip() for n in line.group(1).split(",")]
-    assert len(worker_guard.WRITE_TOOLS) == 22, len(worker_guard.WRITE_TOOLS)
+    assert len(worker_guard.WRITE_TOOLS) == 25, len(worker_guard.WRITE_TOOLS)
     for tool in worker_guard.WRITE_TOOLS:
         assert f"mcp__github__{tool}" in names, tool
     assert check_kit_copy(lambda text: text)[0] == 0
@@ -548,6 +548,88 @@ def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list
     assert code == 1 and "mcp__github__fork_repository" in err and "Traceback" not in err, (code, err)
     code, err = check_kit_copy(lambda text: text.replace(line.group(0), "disallowedTools: [" + line.group(1) + "]"))
     assert code == 0, err  # a flow list
+
+
+# Write tools the GitHub MCP server exposes that the one list once missed (r4 review): named here, not read from
+# WRITE_TOOLS, so dropping one from the guard, the hook matcher or the agent's disallowedTools fails.
+LATER_WRITE_TOOLS = ("disable_pr_auto_merge", "request_copilot_review", "unresolve_review_thread")
+
+
+@case
+def the_guard_the_hook_and_the_agent_each_name_every_later_write_tool():
+    agent = (ROOT / AGENT_FILE).read_text()
+    disallowed = [n.strip() for n in re.search(r"^disallowedTools: (.*)$", agent, re.M).group(1).split(",")]
+    hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
+    matchers = [re.compile(e["matcher"]) for e in hooks
+                if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
+    for tool in LATER_WRITE_TOOLS:
+        assert tool in worker_guard.WRITE_TOOLS, tool
+        assert f"mcp__github__{tool}" in disallowed, tool
+        for server in SERVERS:
+            name = f"mcp__{server}__{tool}"
+            assert any(m.fullmatch(name) for m in matchers), name
+            assert name in (worker_guard.deny_reason(tool_input(WORKERS[0], name)) or ""), name
+
+
+PYTHON_MODULE_BAD = (
+    # a module that runs the script or module named after it (r4 review): cProfile, pdb, trace, runpy, coverage run
+    "python3 -m cProfile x/merge_gate.py --merge", "python3 -m cProfile -o out.prof x/merge_gate.py --repo o/r --pr 3 --merge",
+    "python3 -m trace --count x/merge_gate.py --merge", "python3 -m runpy merge_gate --merge",
+    "python3 -m coverage run x/merge_gate.py --merge", "python3 -m cProfile -m scripts.merge_gate --merge",
+    "uv run -m cProfile x/merge_gate.py --merge",
+    "python3 -m pdb scripts/release.py", "python3 -m cProfile tools/deploy.py", "python3 -m coverage run scripts/publish.py",
+    "python3 -m runpy tools.release", "python3 -m cProfile -m tools.release", "python3 -m pdb -c continue scripts/release.py",
+)
+PYTHON_MODULE_OK = (
+    "python3 -m pytest tests/", "python3 -m pytest tests/test_release.py", "python3 -m mypy scripts/release.py",
+    "python3 -m ruff check scripts/release.py", "python3 -m py_compile scripts/release.py", "python3 -m cProfile tools/check.py",
+    "python3 -m cProfile x/merge_gate.py --floor", "DRY_RUN=1 python3 -m pdb scripts/release.py",
+    "python3 -m pdb scripts/release.py --dry-run", "python3 -m pip install ./release-tools",
+)
+
+
+@case
+def a_python_module_that_runs_a_script_cannot_hide_the_gate_or_a_release_script():
+    for agent in WORKERS:
+        assert not missed(agent, PYTHON_MODULE_BAD), missed(agent, PYTHON_MODULE_BAD)
+        assert not wrongly_denied(agent, PYTHON_MODULE_OK), wrongly_denied(agent, PYTHON_MODULE_OK)
+    assert "merge_gate.py --merge" in guard_bash(WORKERS[0], PYTHON_MODULE_BAD[0])
+    assert "scripts/release.py" in guard_bash(WORKERS[0], "python3 -m pdb scripts/release.py")
+
+
+LATER_FORMS_BAD = (
+    # uv run's value options (r4 review): the word after each is its value, not the command
+    "uv run --python-preference only-system python3 x/merge_gate.py --merge",
+    "uv run --exclude-newer 2024-01-01 python3 scripts/release.py", "uv run --resolution lowest python3 scripts/release.py",
+    "uv run --prerelease allow python3 scripts/release.py", "uv run --link-mode copy python3 scripts/release.py",
+    "uv run --refresh-package x python3 scripts/release.py", "uv run --upgrade-package x python3 scripts/release.py",
+    "uv run --index-strategy unsafe-best-match python3 scripts/release.py",
+    # a process substitution feeding the release check (r4 review), and a command run inside one
+    "python3 <(cat scripts/release.py)", ". <(cat scripts/release.sh)", "source <(cat scripts/release.sh)",
+    "cat <(python3 x/merge_gate.py --merge)", "tee >(./scripts/release.sh)",
+    # an interpreter's own subcommand is not the script (r4 review)
+    "tsx watch scripts/release.ts", "tsx watch --include src scripts/release.ts", "deno task deploy", "deno task --cwd d release",
+    # a flag whose value is taken only after `=` (bun's -c and --config) or a flag that still runs (deno's -c, --check)
+    "deno run --lock scripts/release.ts", "deno run --lock deno.lock scripts/release.ts", "bun -c scripts/release.ts",
+    "bun --config scripts/release.ts", "deno run -c deno.json scripts/release.ts", "deno run --check scripts/release.ts",
+    "ruby -p scripts/release.rb", "perl -p scripts/release.pl", "perl -Mstrict scripts/release.pl",
+)
+LATER_FORMS_OK = (
+    "uv run --python-preference only-system python3 x/merge_gate.py --floor", "uv run --exclude-newer 2024-01-01 pytest",
+    "python3 <(cat tools/check.py)", ". <(cat scripts/env.sh)", "diff <(cat scripts/release.py) scripts/release.py.orig",
+    "tsx watch scripts/dev.ts", "deno task build", "deno task", "DRY_RUN=1 deno task deploy",
+    "deno run --lock=deno.lock scripts/build.ts", "bun -c bunfig.toml scripts/build.ts", "deno run --check scripts/build.ts",
+    "node -c scripts/release.js", "bun -e 'console.log(1)'", "ruby -c scripts/release.rb", "perl -c scripts/release.pl",
+)
+
+
+@case
+def a_launcher_value_a_process_substitution_or_an_interpreter_subcommand_cannot_hide_a_script():
+    for agent in WORKERS:
+        assert not missed(agent, LATER_FORMS_BAD), missed(agent, LATER_FORMS_BAD)
+        assert not wrongly_denied(agent, LATER_FORMS_OK), wrongly_denied(agent, LATER_FORMS_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "deno task deploy") is None, agent
 
 
 @case

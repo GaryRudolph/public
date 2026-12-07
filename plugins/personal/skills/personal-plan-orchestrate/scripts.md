@@ -350,15 +350,15 @@ hook's own: it sees every `Bash` call of every session, so it fails open.
 `worker_guard.py`'s `WRITE_TOOLS` is the one list of GitHub write tools a
 worker may not call: the tools that merge, push, open or edit a PR or an
 issue, or change what the merge gate reads (`merge_pull_request`,
-`enable_pr_auto_merge`, `push_files`, `create_or_update_file`, `delete_file`,
+`enable_pr_auto_merge`, `disable_pr_auto_merge`, `push_files`, `create_or_update_file`, `delete_file`,
 `create_branch`, `update_pull_request_branch`, `create_pull_request`,
 `create_pull_request_with_copilot`, `update_pull_request`,
 `pull_request_review_write`, `add_comment_to_pending_review`,
 `add_issue_comment`, `update_issue_comment`, `issue_write` (its update
 rewrites a PR's body and the `Review tier:` line the gate reads),
-`sub_issue_write`, `assign_copilot_to_issue`,
+`sub_issue_write`, `assign_copilot_to_issue`, `request_copilot_review`,
 `add_reply_to_pull_request_comment`, `resolve_review_thread`,
-`actions_run_trigger`, `create_repository`, `fork_repository`). A second
+`unresolve_review_thread`, `actions_run_trigger`, `create_repository`, `fork_repository`). A second
 `PreToolUse` entry in `hooks/claude-hooks.json` routes them to the guard on
 any MCP server's name (`mcp__.+__(...)`, the guard's `HOOK_MATCHER`), so a
 GitHub server under another name (`mcp__plugin_engineering_github__...`) is
@@ -411,18 +411,24 @@ separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
 push is read as one. A worker's `merge_gate.py --merge` is denied by any path,
 however the word is quoted, with the interpreter named by a path
 (`/usr/bin/python3`, `.venv/bin/python`), as a module (`-m merge_gate`,
-`-m scripts.merge_gate`), behind a launcher (`uv run`, `pipx run`,
-`poetry run`, `pdm run`), as a program Python reads from stdin when the
+`-m scripts.merge_gate`), under a module that runs it (`-m cProfile`,
+`-m pdb`, `-m trace`, `-m runpy`, `-m coverage run`), behind a launcher
+(`uv run`, `pipx run`, `poetry run`, `pdm run`, past their value options
+such as `--python-preference`), as a program Python reads from stdin when the
 command names the gate, and with a glob or brace expansion that can name it;
 `merge_allow.py` stays silent for every subagent. The release-script check
 reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
-tools/release.py`, `python3 < tools/release.py`), and a launcher in front of
-any outward command is taken out and the command checked as its own
+tools/release.py`, `python3 -m pdb scripts/release.py`,
+`python3 < tools/release.py`, `python3 <(cat scripts/release.py)`), past an
+interpreter's own subcommand (`tsx watch`, `deno run`, `deno task`, whose
+task name is read as a script's, so `deno task deploy` is denied), and a
+launcher in front of any outward command is taken out and the command checked as its own
 (`poetry run git push`, `npx changeset publish`).
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside
-`$'...'` and a git alias in a config file get past it. It is a deny list over
+`$'...'`, a git alias in a config file and a launcher it doesn't list
+(`corepack`, `mise exec`, `asdf exec`, `conda run`) get past it. It is a deny list over
 `shell_scan.py`'s reading of the command, so the worker brief
 ([`briefs.md`](briefs.md)) still forbids every outward action and a worker
 reports any limit it broke. The denial tells the worker to stop and return

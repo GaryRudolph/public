@@ -27,7 +27,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   --merg), by any path and with the path quoted or not, run directly or through
   python, a shell or a wrapper, with the interpreter named bare or by a path
   (`/usr/bin/python3`, `.venv/bin/python`, `/bin/bash`), as a module (`-m
-  merge_gate`, `-m scripts.merge_gate`, `-Im merge_gate`), behind a launcher
+  merge_gate`, `-m scripts.merge_gate`, `-Im merge_gate`), under a module
+  that runs it (`-m cProfile`, `-m pdb`, `-m trace`, `-m runpy`, `-m coverage
+  run`: any -m whose operands can name the gate), behind a launcher
   (`uv run`, `pipx run`, `poetry run`, `pdm run` and the others LAUNCHER
   lists), as a program Python reads from stdin (`python3 - --merge <
   merge_gate.py`, `cat merge_gate.py | python3 - --merge`, a process
@@ -63,8 +65,13 @@ so this hook denies, when the hook input's agent_type names a worker:
   shell script run past the shell's own options: `bash -o pipefail
   scripts/release.sh`, `bash -euo pipefail scripts/release.sh`; through an
   interpreter or shell named by a path, `/bin/bash scripts/release.sh`; behind
-  a launcher, `uv run python3 tools/release.py`; or fed to an interpreter on
-  stdin by a redirection or a pipe, `python3 < tools/release.py`), a make target whose name does (`make release`,
+  a launcher, `uv run python3 tools/release.py`; under a Python module that
+  runs it, `python3 -m pdb scripts/release.py` (not a test runner or linter
+  in READ_MODULES); past an interpreter's own subcommand, `tsx watch
+  scripts/release.ts`, with a deno task's name read as a script's, `deno task
+  deploy`; or fed to an interpreter on stdin by a redirection, a pipe or a
+  process substitution, `python3 < tools/release.py`, `.
+  <(cat scripts/release.sh)`), a make target whose name does (`make release`,
   `make deploy-prod`), and an npm, pnpm, yarn or bun run of such a package
   script (with global options, a workspace or a filter before it, each
   runner's own options read with their own values, so pnpm's boolean `-w` is
@@ -94,7 +101,8 @@ an escape inside `$'...'` (`$'\\x70ush'`), a git alias in a config file, a
 tool's own option the OPTS pattern below reads wrong: one whose value starts
 with `-` or `+`, a launcher or interpreter option outside LAUNCH_VALUE_FLAGS or
 INTERPRETER_VALUE_FLAGS whose value is its own word, a shell string a launcher
-takes as an option (`npx -c 'cmd'`), and a glob in a release script's name
+takes as an option (`npx -c 'cmd'`), a launcher LAUNCHER doesn't list
+(`corepack`, `mise exec`, `asdf exec`, `conda run`), and a glob in a release script's name
 (`bash scripts/rel*.sh`: what it expands to is on disk). The brief and the
 agent's `disallowedTools` cover what a hook can't.
 """
@@ -117,11 +125,12 @@ WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
 # PreToolUse entry in hooks/claude-hooks.json matches it on any MCP server's name (HOOK_MATCHER), so a GitHub server
 # under another name (mcp__plugin_engineering_github__...) is denied too. tests/orchestrate_check.py checks both against it.
 WRITE_TOOLS = (
-    "merge_pull_request", "enable_pr_auto_merge", "push_files", "create_or_update_file", "delete_file", "create_branch",
-    "update_pull_request_branch", "create_pull_request", "create_pull_request_with_copilot", "update_pull_request",
-    "pull_request_review_write", "add_comment_to_pending_review", "add_issue_comment", "update_issue_comment", "issue_write",
-    "sub_issue_write", "assign_copilot_to_issue", "add_reply_to_pull_request_comment", "resolve_review_thread",
-    "actions_run_trigger", "create_repository", "fork_repository",
+    "merge_pull_request", "enable_pr_auto_merge", "disable_pr_auto_merge", "push_files", "create_or_update_file",
+    "delete_file", "create_branch", "update_pull_request_branch", "create_pull_request", "create_pull_request_with_copilot",
+    "update_pull_request", "pull_request_review_write", "add_comment_to_pending_review", "add_issue_comment",
+    "update_issue_comment", "issue_write", "sub_issue_write", "assign_copilot_to_issue", "request_copilot_review",
+    "add_reply_to_pull_request_comment", "resolve_review_thread", "unresolve_review_thread", "actions_run_trigger",
+    "create_repository", "fork_repository",
 )
 HOOK_MATCHER = "mcp__.+__(" + "|".join(WRITE_TOOLS) + ")"
 WRITE_TOOL = re.compile(r"mcp__.+__(?:" + "|".join(WRITE_TOOLS) + r")")
@@ -208,17 +217,45 @@ SHELL_VALUE_FLAG = re.compile(r"--rcfile|--init-file|[-+](?!-)[A-Za-z]*[Oo]")
 PYTHON = re.compile(r"^(?:python|pypy)(?:\d+(?:\.\d+)?)?$")
 # Python's short options that take a value, attached or as the next word: -c and -m end the options (code, a module).
 PYTHON_VALUE_SHORTS = "cmWX"
+# The modules Python runs with -m that read the files named after them rather than run them as a program: a test runner,
+# a linter or a byte-compiler on tests/test_release.py or scripts/release.py is not a run of a release script.
+READ_MODULES = {"pytest", "py.test", "unittest", "nose2", "mypy", "pyright", "ruff", "black", "isort", "flake8", "pylint",
+                "pyflakes", "pycodestyle", "py_compile", "compileall", "tabnanny", "bandit", "vulture"}
 OTHER_INTERPRETERS = {"node", "ruby", "perl", "deno", "bun", "tsx", "ts-node"}
-# Their options that take the next word as a value, which sit before the script.
+# Their options that take the next word as a value, which sit before the script. A flag whose value is optional and
+# taken only after `=` (bun's -c and --config; deno's --check, --env-file and --reload) is not here: a bare one is a
+# flag alone, and the next word is the script. Perl's -M and -m take theirs attached (`-Mstrict`); a bare one is an error.
 INTERPRETER_VALUE_FLAGS = {
-    "node": {"-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions", "--env-file"},
-    "tsx": {"-r", "--require", "--import", "--tsconfig", "--env-file"},
-    "ts-node": {"-r", "--require", "-P", "--project", "-C", "--compiler", "-O", "--compiler-options"},
-    "deno": {"--config", "--import-map", "--lock", "--cert", "--location", "--seed"},
-    "bun": {"--cwd", "--config", "--env-file", "--preload", "-r"},
+    "node": {"-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions", "--env-file",
+             "--env-file-if-exists", "--input-type"},
+    "tsx": {"-r", "--require", "--import", "--tsconfig", "--env-file", "--env-file-if-exists", "--include", "--exclude"},
+    "ts-node": {"-r", "--require", "-P", "--project", "-C", "--compiler", "-O", "--compiler-options", "-I", "--ignore",
+                "-D", "--ignore-diagnostics", "--cwd", "--scope-dir", "--transpiler"},
+    "deno": {"-c", "--config", "--import-map", "--cert", "--location", "--seed", "--ext", "--preload", "--conditions",
+             "--inspect-publish-uid", "-L", "--log-level", "--cwd", "-f", "--filter"},
+    "bun": {"--cwd", "--env-file", "--preload", "-r"},
     "ruby": {"-I", "-r", "-C", "-E"},
-    "perl": {"-I", "-M", "-m"},
+    "perl": {"-I"},
 }
+# Their options whose value is optional but, when given, may be the next word (deno's `--lock [<FILE>]`): the next word
+# is that value unless it is a script file, so neither `deno run --lock scripts/release.ts` nor `deno run --lock
+# deno.lock scripts/release.ts` hides the script.
+INTERPRETER_OPTIONAL_FLAGS = {"deno": {"--lock"}}
+# Their options that run code given on the command line or only check the script, so the script is not run. Per
+# interpreter: node's -c is --check, but bun's and deno's -c is --config, and deno's --check type-checks and then runs.
+INTERPRETER_NO_RUN_FLAGS = {
+    "node": {"-e", "--eval", "-p", "--print", "-c", "--check"},
+    "tsx": {"-e", "--eval", "-p", "--print"},
+    "ts-node": {"-e", "--eval", "-p", "--print"},
+    "bun": {"-e", "--eval", "-p", "--print"},
+    "deno": set(),
+    "ruby": {"-e", "-c"},
+    "perl": {"-e", "-E", "-c"},
+}
+# The interpreter's own subcommand before the script or task it runs: `deno run x.ts`, `deno task deploy`, `bun run
+# x.ts`, `tsx watch x.ts`. A deno task's name is read as the script's, so an outward name (`deno task deploy`) is denied
+# like a release script.
+INTERPRETER_SUBCOMMANDS = {"deno": {"run", "task"}, "bun": {"run"}, "tsx": {"watch"}}
 # The interpreters that read their program from stdin when given none (`python3 < x.py`, `cat x.js | node`).
 STDIN_INTERPRETERS = {"node", "ruby", "perl"}
 # A script operand that is stdin, or a pipe the shell made (`-`, /dev/stdin, a process substitution's /dev/fd/63).
@@ -235,7 +272,14 @@ INPUT_MARK = "\0"
 LAUNCH_VALUE_FLAGS = ("--with|--with-editable|--with-requirements|-w|--env-file|--extra|--package|--group|--no-group|"
                       "--only-group|--index|--default-index|--index-url|-i|--extra-index-url|--find-links|-f|--python|-p|"
                       "--directory|--project|-P|--config-file|--cache-dir|--color|--spec|--pip-args|--from|--backend|"
-                      "--call|-c|-e|--env|--workspace|--filter|-F|--dir|-C|--cwd")
+                      "--call|-c|-e|--env|--workspace|--filter|-F|--dir|-C|--cwd|"
+                      # uv run's other value options (`uv run --help`, uv 0.13)
+                      "--no-extra|--no-editable-package|--python-platform|--index-strategy|--keyring-provider|"
+                      "--upgrade-package|--upgrade-group|--resolution|--prerelease|--prerelease-package|"
+                      "--fork-strategy|--exclude-newer|--exclude-newer-package|--no-sources-package|"
+                      "--reinstall-package|--link-mode|--config-setting|--config-settings-package|"
+                      "--no-build-isolation-package|--no-build-package|--no-binary-package|--refresh-package|"
+                      "--python-preference|--allow-insecure-host")
 # Each option word has one reading: a named value flag with its value, the module flag, or any other flag (alone, or
 # with its value after `=`), so a long run of them is scanned in linear time.
 LAUNCH_OPTS = (r"(?:\s+(?:" + LAUNCH_VALUE_FLAGS + r")\s+[^\s;&|]+|\s+(?P<module>-m|--module)(?=\s)"
@@ -268,31 +312,60 @@ def dry_flag(words):
     return any(w == "--dry-run" or (w.startswith("--dry-run=") and w.split("=", 1)[1].lower() in TRUE) for w in words)
 
 
-def python_target(args):
-    """What a Python command line runs: its script, a module (-m, attached or not, alone or ending a flag cluster like
-    `-Im`), "-" for stdin (`-`, or no script at all), or None for code given with -c."""
-    it = iter(args)
-    for a in it:
+def python_run(args):
+    """What a Python command line runs, as (target, module, rest): its script, a module (-m, attached or not, alone or
+    ending a flag cluster like `-Im`), "-" for stdin (`-`, or no script at all), or None for code given with -c; whether
+    the target is a module; and the words after the target."""
+    i = 0
+    while i < len(args):
+        a = args[i]
+        i += 1
         if a == "-":
-            return a
+            return a, False, args[i:]
         if a == "--":
-            return next(it, "-")
+            return (args[i] if i < len(args) else "-"), False, args[i + 1:]
         if a.startswith("--"):
             if a == "--check-hash-based-pycs":
-                next(it, None)
+                i += 1
             continue
         if a.startswith("-"):
-            for i, ch in enumerate(a[1:], 2):
+            for j, ch in enumerate(a[1:], 2):
                 if ch in PYTHON_VALUE_SHORTS:  # the rest of the word, or the next word, is its value
-                    value = a[i:] or next(it, None)
+                    value = a[j:]
+                    if not value:
+                        value = args[i] if i < len(args) else None
+                        i += 1
                     if ch == "c":
-                        return None
+                        return None, False, []
                     if ch == "m":
-                        return value
+                        return value, True, args[i:]
                     break
             continue
-        return a
-    return "-"
+        return a, False, args[i:]
+    return "-", False, []
+
+
+def python_target(args):
+    return python_run(args)[0]
+
+
+def module_operands(word, args):
+    """(the module, the words after it) when word runs Python with -m (`python3 -m cProfile x.py`), else (None, []). A
+    module such as cProfile, pdb, trace, runpy or coverage runs the script or module named after it as its program."""
+    if not PYTHON.match(name_of(word)):
+        return None, []
+    target, module, rest = python_run(args)
+    return (target, rest) if module and target else (None, [])
+
+
+def wrapped_scripts(module, rest):
+    """The scripts and modules a Python module run hands on as a program: each word after the module that is a script
+    file, a module after an -m of its own (`-m cProfile -m tools.release`, `-m coverage run -m pkg.mod`), or any word
+    runpy is given. None of them for a module in READ_MODULES (`-m pytest tests/test_release.py`)."""
+    if module in READ_MODULES:
+        return []
+    return [w for i, w in enumerate(rest)
+            if not w.startswith("-") and (SCRIPT_EXT.search(w) or module == "runpy" or (i and rest[i - 1] == "-m"))]
 
 
 def script_of(word, args):
@@ -315,15 +388,18 @@ def script_of(word, args):
     if PYTHON.match(base):
         return python_target(args)
     if base in OTHER_INTERPRETERS:
-        if {"-e", "-p", "-c", "--check", "--eval", "--print"} & set(args):
+        if INTERPRETER_NO_RUN_FLAGS[base] & set(args):
             return None
-        rest, it, values = [], iter(args), INTERPRETER_VALUE_FLAGS.get(base, set())
-        for a in it:
-            if a in values:
-                next(it, None)
+        rest, i, values, optional = [], 0, INTERPRETER_VALUE_FLAGS[base], INTERPRETER_OPTIONAL_FLAGS.get(base, set())
+        while i < len(args):
+            a = args[i]
+            i += 1
+            if a in values or (a in optional and i < len(args) and not args[i].startswith("-")
+                               and not SCRIPT_EXT.search(args[i])):
+                i += 1
             elif a == "-" or not a.startswith("-"):
                 rest.append(a)
-        if base in ("deno", "bun") and rest[:1] == ["run"]:
+        if rest[:1] and rest[0] in INTERPRETER_SUBCOMMANDS.get(base, ()):
             rest = rest[1:]
         return rest[0] if rest else ("-" if base in STDIN_INTERPRETERS else None)
     if "/" in word or SCRIPT_EXT.search(word):
@@ -453,7 +529,7 @@ def merge_problem(command):
     does not make a merge safe."""
     text = unquote_words(HEREDOC.sub(r"\1\4", command))
     text = QUOTED.sub(lambda m: "merge_gate.py" if GATE_WORD.fullmatch(m.group(0)) else "''", text)
-    text = PROC_SUB.sub(" /dev/fd/63 ", text)
+    text, _ = process_substitutions(text)
     for segment in SEPARATOR.split(REDIRECTION.sub(" ", text)):
         words = segment.split()
         words = words[split_prefix(words).index:]
@@ -467,13 +543,25 @@ def merge_problem(command):
                 return "merge_gate.py --merge read from stdin (only the root merges)"
         elif could_be_gate(script):
             return "merge_gate.py --merge (only the root merges)"
+        else:
+            module, rest = module_operands(words[0], words[1:])  # `python3 -m cProfile x/merge_gate.py --merge`
+            if module and any(could_be_gate(w) for w in rest):
+                return f"merge_gate.py --merge run by python -m {module} (only the root merges)"
     return None
+
+
+def process_substitutions(text):
+    """(text with each process substitution, `<(...)` or `>(...)`, as the /dev/fd path the shell passes and the command
+    inside it added as a line of its own, so it is still checked; the words inside them, which feed a /dev/fd script)."""
+    inner = [m.group(0)[2:-1] for m in PROC_SUB.finditer(text)]
+    return PROC_SUB.sub(" /dev/fd/63 ", text) + "".join("\n" + s for s in inner), [w for s in inner for w in s.split()]
 
 
 def named_problem(command, dry=False):
     """Why a worker may not run command because it runs a repo's own publish, release or deploy script or make target
     without a dry-run form, or None. dry is whether DRY_RUN is already on where command starts (a nested string)."""
     exported = dry
+    command, fed = process_substitutions(command)  # `python3 <(cat scripts/release.py)` runs /dev/fd/63, fed release.py
     for words, inputs in stdin_sources(command):
         at, env, _ = split_prefix(words)
         words = words[at:]
@@ -499,9 +587,14 @@ def named_problem(command, dry=False):
             continue
         script = script_of(word, args)
         if script and STDIN_SCRIPT.fullmatch(script):  # a program read from stdin: the script fed to it, if one is named
-            script = next((s for s in inputs if SCRIPT_EXT.search(s) and OUTWARD_NAME.search(name_of(s))), None)
+            sources = inputs + (fed if script.startswith("/dev/fd/") else [])
+            script = next((s for s in sources if SCRIPT_EXT.search(s) and OUTWARD_NAME.search(name_of(s))), None)
         if script and OUTWARD_NAME.search(name_of(script)) and not dry:
             return f"the repo script {script} without DRY_RUN=1 or --dry-run"
+        module, rest = module_operands(word, args)  # `python3 -m pdb scripts/release.py`
+        wrapped = next((w for w in wrapped_scripts(module, rest) if OUTWARD_NAME.search(name_of(w))), None)
+        if wrapped and not dry:
+            return f"the repo script {wrapped} run by python -m {module} without DRY_RUN=1 or --dry-run"
     return None
 
 

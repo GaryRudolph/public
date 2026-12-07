@@ -65,9 +65,9 @@ default for marketplaces added this way.
   The first `PreToolUse` hook, `worker_guard.py` on `Bash` as its own
   entry, keeps the plan workers from outward commands such as `git push` or the repo's own publish, release and
   deploy scripts without their dry-run form; a second entry runs the same
-  script on the GitHub write tools of any `mcp__*` server (merge, push, PR
-  and issue edits, comments, workflow runs) and denies them for a plan
-  worker; it is for
+  script on the 25 GitHub write tools of any `mcp__*` server (merge,
+  auto-merge, push, PR and issue edits, comments, reviews and review threads,
+  Copilot hand-offs, workflow runs) and denies them for a plan worker; it is for
   `personal-plan-orchestrate`, and the other tools ignore it. The second,
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
   creating a PR whose body has no `## Review guide` heading or
