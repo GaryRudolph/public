@@ -152,12 +152,14 @@ recommendation wins.
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
 
-❓ **Waiting on you:** r1.f17 **(a)** per-dir install (recommended) **(b)** single dir **(c)** defer **(d)** later, or something else?
+❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** per-dir install (recommended) **(b)** single dir **(c)** defer **(d)** later, or something else?
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
   kind, severity, title; then the location, and
-  `At head:` when the code moved since the review.
+  `At head:` when the code moved since the review. The status line repeats
+  the position and ID, so progress shows at the bottom of the message, where
+  the Owner is reading when they answer.
 - **Problem**: where and how bad, in a short paragraph.
 - **Options**: for a plain fix with no real alternative, what the fix
   touches and what accepting it as is would cost. Apply review-agent.md's
