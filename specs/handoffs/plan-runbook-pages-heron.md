@@ -1,6 +1,6 @@
 # Plan: Owner runbook pages
 
-Status: s1 done (mock v6: run-order layout, paste box, collapsible done steps), waiting on the Owner.
+Status: s1 done (mock v7: plain stop conditions, two-line callouts, page-side paste check, images), waiting on the Owner.
 
 ## Problem
 
@@ -24,6 +24,9 @@ it never repeats a command that's on the page.
 - **Layout, in run order**: before the commands, the why, the gate and
   anything not yet known; then the commands; then, after them, what you may
   see while it runs (amber), Stop if (red), Expect (green), and the paste box.
+- **Callouts** (heads-up, Stop if, Expect) show two lines at most; More opens
+  the detail. Each is self-contained: it says what to look for in the output
+  (the literal text) and what it means, never "3.2" or another plan reference.
 - **Done steps** collapse to their title, with a Show/Hide toggle to reread them.
 - **Locked steps**: until every step it waits on is ticked, a step's box and
   copy buttons are disabled and it names what it waits on. (Owner: keep this.)
@@ -38,6 +41,17 @@ it never repeats a command that's on the page.
   checks it against `Expect` and ticks the step as `agent`. The Owner may tick
   a step himself when it plainly matches; that tick is trusted and the agent
   doesn't ask for the output.
+- **Checking a paste cheaply**: each step carries `checks` (stop and expect
+  regexes, line by line, with an `unless`). The page runs them on the paste
+  and shows a verdict on the spot. Send to chat carries only the verdict, the
+  matching lines and line numbers, plus the whole output when it's under
+  1.5 KB. The agent ticks an `ok` verdict without reading more; on `stop` or
+  `unclear` it saves `pastes/<step>` with `ArtifactData` `out_dir` and greps
+  the file instead of loading it. Output pasted straight into chat is
+  already in context, so the page path is the one that saves it.
+- **Images**: a paste can carry screenshots (pasted or picked), uploaded to the
+  page's asset store; the send lists their URLs, the agent fetches them with
+  `Artifact` read `path`.
 - **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
   agent reads them with `ArtifactData` at the start of a turn instead of asking.
 - **Change log** at the bottom; a step changed since the Owner last ticked
@@ -59,7 +73,11 @@ runbook page, ticks in localStorage only.
   owning skill's reference.md.
 - Docs per AGENTS.md "Docs": the skill's README section and plugins/README.md row.
 
-Open: which skill owns it (new `personal-runbook` vs folded into an existing one).
+Recommended: a new skill, `personal-owner-runbook` (bare "runbook" collides
+with documentation.md "Runbooks", which are repo docs), carrying the template,
+the row schema and the agent's reading protocol, plus one core.md bullet so
+agents reach for it unprompted. Other skills (ship-pr, merge-train,
+plan-orchestrate) cite it for any step that's the Owner's to run.
 
 #### s3 - Try it on a live sequence `[fast]`
 
