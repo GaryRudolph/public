@@ -21,12 +21,13 @@ approved plan needs no edit before its run starts.
 
 ### Header
 
-Four lines right under the title, each on its own line, before the first
-`##` heading:
+Four lines, and an optional fifth, right under the title, each on its own
+line, before the first `##` heading:
 
     Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.
     Run branch: `run/<topic>`
     Root: session_01ABC https://claude.ai/code/session_01ABC
+    Handle: plover
     Budget: about $60 API-equiv. Spent ~$14 as of check-in 1 (root $5, children $9).
 
 - `Status:` opens with the state (`draft`, `approved`, `running`, `check-in`, `finished`) and
@@ -36,6 +37,14 @@ Four lines right under the title, each on its own line, before the first
 - `Run branch:` and `Root:` are how a resumed root and every child find the
   live copy and the session to report to. `Root:` is also the lock
   (`SKILL.md` "Every wake").
+- `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
+  titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
+  the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child
+  ([`briefs.md`](briefs.md) "Titles"). It is picked once, by `personal-plan`
+  when it writes the header or by the root's start
+  ([`start.md`](start.md) step 4), and never changes. It is optional: a file
+  with no `Handle:` line is valid, its sessions keep the titles without one,
+  and nothing adds a line to a run already going.
 - `Budget:` holds the plan's one budget and, after each check-in, the spend
   against it ([`waiting.md`](waiting.md) "Budget").
 

@@ -55,6 +55,10 @@ branch or card title, never a plan section, doc heading or process word
 ("plan", "tiers", "execution"): the Owner should know the work from the
 title alone.
 
+A run's session carries the run's shape instead (`🔄 plover/pr8: <what it
+does> [exec]`, core.md "Say where a session stands"): keep its handle, id and
+tier, and change only the leading emoji with each status line.
+
 A 🏁 handed-to line (core.md "Say where a session stands") gets a short
 suffix on the title: `🏁 Soloproneur engineering guidance for Lolay (handed
 to orchestrator)`.

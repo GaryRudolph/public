@@ -49,13 +49,25 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
 
    | The line names | Do |
    | --- | --- |
-   | Nobody | A new run. Write this session's id and link, and the run branch |
+   | Nobody | A new run. Write this session's id and link, the run branch, and the handle if the file has none (below) |
    | This session | A wake after a compaction or a restart. Go on |
    | Another session that the harness shows failed, disconnected, archived or gone | Take the run over (below) |
    | Another session, and the prompt names the run branch or says to resume or take over | The Owner is moving the run here. Take it over |
    | Another session that looks healthy, and a prompt that does neither | A second start of the same run. Do nothing. Say `Run <topic> has a live root, <id>.` with the resume prompt below, and end |
 
    A healthy root is idle at every wait, so an idle root alone is no crash.
+
+   **The handle.** On a new run, a file that already has a `Handle:` line
+   keeps it (`personal-plan` writes one with the header). One without it gets
+   one now: a short lowercase word of the root's choosing (a bird or a river:
+   `plover`) that no other live run's session titles already carry,
+   written as the header's `Handle:` line ([`file.md`](file.md) "Header") in
+   this step's commit and never changed. A resumed or taken-over run whose
+   file has no `Handle:` line stays without one: nothing migrates a run
+   already going, and its sessions keep the titles without a handle
+   ([`briefs.md`](briefs.md) "Titles"). Once the file has a handle, the
+   root retitles itself to `<emoji> <handle>: <what it does> [<tier>]` with
+   the status emoji it holds.
 
    **Taking over.** Write this session on the `Root:` line (and the `Run
    branch:` line when step 2 moved it), log a Deviation naming the old root

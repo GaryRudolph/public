@@ -21,7 +21,7 @@ files.
 | "what's next?" | Checks the live state first (what merged, what another session already did), then answers with a numbered list: who acts, what can run in parallel, and every prompt ready to paste. |
 | "review main" | Reviews every line merged since the last logged review, logs the range, opens a tracking issue for what it found, closes earlier ones the fix review finds finished (in the PR, so my merge does it), and, when there's something to walk and I didn't ask for the fixes unattended, walks me through it one item at a time once its PR is merge-ready. |
 | "set up secrets for this repo" | Sets up SOPS and age from a tested kit, with its own key for CI and for any privileged job such as `terraform apply`. |
-| nothing at all | Ends every turn with a status line and, outside plan mode, prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |
+| nothing at all | Ends every turn with a status line and, outside plan mode, prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. In a run the title also carries the run's handle and the tier (`⏳ plover: m6.2 wave 1 [deep]`), and only the emoji changes. |
 
 ## What the standards get right the first time
 
@@ -73,6 +73,7 @@ from what you say; you rarely name one.
 | [personal-plan](personal/README.md#personal-plan) | Write the plan for big work, take my review, and start its run in a fresh session |
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
 | [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run an approved plan from its milestone file: one root, a driver per PR, merges through a gate, check-ins with a walk |
+| [personal-plan-change](personal/README.md#personal-plan-change) | Change a running plan from any session: discuss it, then send the run's root one message |
 | [personal-handoff](personal/README.md#personal-handoff) | Write a handoff or plan file the next session can pick up |
 
 **Reviewing**

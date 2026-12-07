@@ -10,6 +10,7 @@ an `origin`, and `tools-used`, `attachment` and `system` rows around them.
 import itertools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -111,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
           (f"`{SET}`", f'session_id "session_{ME}"', '"🏁 m4 title hook"', "🏁", "🔄 m4 title hook"))
 
     got = run(turn(None, "🔄 **working** on s2"), tmp)
-    check("never set: blocks and names the call", got, True, (f"`{SET}`", "no title set", "🔄", f"session_{ME}"))
+    check("never set: blocks and names the call", got, True, (f"`{SET}`", "isn't in the transcript", "🔄", f"session_{ME}"))
 
     rows = transcript(turn("🔄", "🏁 **done** x"))
     first = run(rows, tmp, {"session_id": "hook-2"})
@@ -143,7 +144,7 @@ with tempfile.TemporaryDirectory() as tmp:
           True)
     check("errored rename doesn't count as a title", run(
         transcript([user("go")], assistant("m1", rename("toolu_1", "🏁 old")), [user(results=[("toolu_1", True)])],
-                   assistant("m2", text("🏁 **done** x"))), tmp, {"session_id": "hook-6"}), True, ("no title set",))
+                   assistant("m2", text("🏁 **done** x"))), tmp, {"session_id": "hook-6"}), True, ("isn't in the transcript",))
     check("latest rename wins", run(
         transcript([user("go")], assistant("m1", rename("t1", "🏁 old")), [user(results=[("t1", False)])],
                    assistant("m1b", rename("t2", "🔄 new")), [user(results=[("t2", False)])],
@@ -189,13 +190,36 @@ with tempfile.TemporaryDirectory() as tmp:
     check("only a child's rename: this session has no title",
           run(transcript([user("go")], assistant("m1", rename("t2", "🔄 child", "session_CHILD")),
                          [user(results=[("t2", False)])], assistant("m2", text("🔄 **working** x"))),
-              tmp, {"session_id": "h17"}), True, ("no title set", f'session_id "session_{ME}"'))
+              tmp, {"session_id": "h17"}), True, ("isn't in the transcript", f'session_id "session_{ME}"'))
     check("a custom-title row still counts as the own title", run(
         transcript([user("go")], assistant("m1", rename("t2", "🏁 child", "session_CHILD")), [user(results=[("t2", False)])],
                    [{"type": "custom-title", "customTitle": "🔄 by hand", "sessionId": "t"}],
                    assistant("m2", text("🔄 **working** x"))), tmp, {"session_id": "h18"}), False)
     check("no session id in the env: today's behavior, the last call is the title",
           run(retitled("🔄 mine", "🏁 child", "🏁 **done** x"), tmp, {"session_id": "h19"}, local), False)
+
+    # D41: only the leading emoji is rewritten, whatever shape the rest of the title has
+    def titled(title, status, sess="t"):
+        return transcript([user("go")], assistant("m1", rename("t1", title)), [user(results=[("t1", False)])],
+                          assistant("m2", text(status))), {"session_id": sess}
+
+    rows_, ev_ = titled("⏳ plover: m6.2 wave 1 [deep]", "❓ **question** which one?", "d1")
+    check("run root title: only the leading emoji changes", run(rows_, tmp, ev_), True,
+          ('"❓ plover: m6.2 wave 1 [deep]"', "only the leading emoji changes"))
+    rows_, ev_ = titled("🔄 plover/pr8: Run-handle titles [exec]", "✅ **merge-ready** PR 8", "d2")
+    check("run child title: handle, id and trailing tier kept", run(rows_, tmp, ev_), True,
+          ('"✅ plover/pr8: Run-handle titles [exec]"',))
+    rows_, ev_ = titled("⏳ plover: m6.2 wave 1 [deep]", "⏳ **waiting** on CI", "d3")
+    check("run root title with the right emoji: allowed", run(rows_, tmp, ev_), False)
+    rows_, ev_ = titled("[exec] Drive owner/repo PR 8: Titles", "🔄 **working** x", "d4")
+    check("a title with no status emoji gets one in front, the rest as it is", run(rows_, tmp, ev_), True,
+          ('"🔄 [exec] Drive owner/repo PR 8: Titles"', "(no status emoji)"))
+    rows_, ev_ = titled("🔥 plover: hot fix [fast]", "🔄 **working** x", "d5")
+    check("another leading symbol is part of the rest of the title", run(rows_, tmp, ev_), True,
+          ('"🔄 🔥 plover: hot fix [fast]"',))
+    rows_, ev_ = titled("✅️ plover: x [exec]", "🏁 **done** x", "d6")
+    check("a variation selector after the old emoji goes with it", run(rows_, tmp, ev_), True,
+          ('"🏁 plover: x [exec]"',))
 
     check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
                                      {"PERSONAL_TITLE_GUARD": "0"}), False)
@@ -209,6 +233,121 @@ with tempfile.TemporaryDirectory() as tmp:
         f.write("not json\n[1,2]\n{\n")
     check("transcript that isn't JSON rows: allowed", run(None, tmp, {"transcript_path": garbage}, write=False), False)
     check("input that isn't an object: fails open", run(None, tmp, raw="[1]"), False)
+
+    # A Stop payload and transcript as a real Claude Code 2.1.337 cloud session writes them: tests/fixtures/
+    # stop-real-2.1.337.jsonl holds that session's own rows (a seeded prompt carrying an `origin`, a Bash call, a
+    # get_session call whose result is the text block `{"ccr": {"id": "session_...", "title": ...}}`), trimmed. The
+    # session was started by its parent with a title no rename call ever set, which is where the hook can only see
+    # the title through a get_session result.
+    here = os.path.dirname(os.path.abspath(__file__))
+    real_me = "cse_01FIXTUREfixtureFIXTUREfi"
+    real_env = {"CLAUDE_CODE_REMOTE_SESSION_ID": real_me}
+
+    def real_rows(title=None, session=None, drop_get_session=False):
+        rows = [json.loads(line) for line in open(os.path.join(here, "fixtures", "stop-real-2.1.337.jsonl"))]
+        getter = next(b["id"] for r in rows if r.get("type") == "assistant" for b in r["message"]["content"]
+                      if b.get("name", "").endswith("get_session"))
+        out = []
+        for r in rows:
+            blocks_ = (r.get("message") or {}).get("content")
+            blocks_ = blocks_ if isinstance(blocks_, list) else []
+            if any(b.get("id") == getter or b.get("tool_use_id") == getter for b in blocks_):
+                if drop_get_session:
+                    continue
+                for b in blocks_:
+                    if b.get("tool_use_id") == getter:
+                        data = json.loads(b["content"][0]["text"])
+                        data["ccr"]["title"] = title if title is not None else data["ccr"]["title"]
+                        data["ccr"]["id"] = session or data["ccr"]["id"]
+                        b["content"][0]["text"] = json.dumps(data)
+            out.append(r)
+        return out
+
+    def stop(last, **extra):
+        return {"session_id": "00000000-0000-4000-8000-000000000001", "cwd": "/scratch/workspace/GaryRudolph/public",
+                "permission_mode": "auto", "hook_event_name": "Stop", "stop_hook_active": False,
+                "last_assistant_message": last, "background_tasks": [], "session_crons": [], **extra}
+
+    got = run(real_rows(), tmp, stop("Pushed.\n\n🔄 **Working:** on the hook", session_id="r1"), real_env)
+    check("real session, title only in get_session: blocks on it, the rest as it is", got, True,
+          ('"🔄 [exec] Drive GaryRudolph/public PR 8: Run-handle titles and personal-plan-change"',
+           'session_id "session_01FIXTUREfixtureFIXTUREfi"'))
+    rows_ = real_rows("⏳ plover/pr8: Run-handle titles [exec]")
+    check("real session, get_session title agrees with the status: allowed",
+          run(rows_, tmp, stop("⏳ **Waiting:** on CI", session_id="r2"), real_env), False)
+    check("real session, get_session title differs: only the emoji changes",
+          run(rows_, tmp, stop("✅ **Merge-ready:** PR 8", session_id="r3"), real_env), True,
+          ('"✅ plover/pr8: Run-handle titles [exec]"',))
+    got = run(real_rows(drop_get_session=True), tmp, stop("🔄 **Working:** x", session_id="r4"), real_env)
+    check("real session, title nowhere in the transcript: says to read it with get_session first", got, True,
+          ("`mcp__claude-code-remote__get_session`", "isn't in the transcript", "only its leading status emoji"))
+    check("a get_session for another session isn't this session's title",
+          run(real_rows(session="session_OTHER"), tmp, stop("🔄 **Working:** x", session_id="r5"), real_env), True,
+          ("isn't in the transcript",))
+    later = real_rows("🏁 early") + assistant("m9", rename("t9", "🔄 later", f"session_{real_me[4:]}")) + [
+        user(results=[("t9", False)])]
+    check("a rename after the get_session wins over it",
+          run(later, tmp, stop("🔄 **Working:** x", session_id="r6"), real_env), False)
+    earlier = transcript([user("go")], assistant("m1", rename("t1", "🏁 old", f"session_{real_me[4:]}")),
+                         [user(results=[("t1", False)])], real_rows("🔄 fresh"))
+    check("a get_session after the rename wins over it",
+          run(earlier, tmp, stop("🔄 **Working:** x", session_id="r7"), real_env), False)
+    check("no remote id: a get_session result isn't read (whose title it is can't be told)",
+          run(real_rows("🔄 fresh"), tmp, stop("🏁 **Done:** x", session_id="r8"), {"CLAUDE_CODE_REMOTE_SESSION_ID": ""}),
+          False)
+
+    # raw UTF-8 on stdin and stdout, whatever the locale (the payload and the block carry emoji)
+    def run_utf8(ev, env_extra):
+        env = {k: v for k, v in os.environ.items() if k not in ("PERSONAL_TITLE_GUARD", "CLAUDE_CODE_REMOTE_SESSION_ID")}
+        env.update({"PERSONAL_TITLE_GUARD_DIR": os.path.join(tmp, "state-utf8")})
+        env.update(env_extra)
+        r = subprocess.run([sys.executable, "-I", GUARD], input=json.dumps(ev, ensure_ascii=False).encode("utf-8"),
+                           capture_output=True, env=env)
+        return r.returncode, r.stdout.decode("utf-8"), r.stderr.decode("utf-8", "replace")
+
+    path_ = os.path.join(tmp, "utf8.jsonl")
+    with open(path_, "w") as f:
+        f.write("\n".join(json.dumps(r, ensure_ascii=False) for r in real_rows("⏳ plover: x [deep]")) + "\n")
+    for loc in ({"LC_ALL": "C"}, {"LC_ALL": "POSIX", "LANG": ""}, {"LC_ALL": "", "LANG": ""}):
+        code, out, err = run_utf8(stop("❓ **Question:** which?", transcript_path=path_, session_id="u" + str(len(loc))),
+                                  {**real_env, **loc})
+        ok = code == 0 and not err and '"❓ plover: x [deep]"' in json.loads(out)["reason"]
+        check(f"raw UTF-8 in and out under {loc}", None if ok else f"exit {code} {err!r} {out!r}", False)
+        shutil.rmtree(os.path.join(tmp, "state-utf8"), ignore_errors=True)
+
+    # the trace: one line per run, so a silent stop can be told from a hook that never ran
+    tdir = os.path.join(tmp, "trace-state")
+    for sid_, why_rows, last in (("tr1", real_rows("🔄 now"), "🔄 **Working:** x"),
+                                 ("tr2", real_rows("🔄 now"), "🏁 **Done:** x"),
+                                 ("tr3", real_rows("🔄 now"), "No status line here."),
+                                 ("tr4", real_rows("🔄 now"), "🏁 **Done:** x")):
+        run(why_rows, tmp, stop(last, session_id=sid_), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr5", stop_hook_active=True),
+        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr6", permission_mode="plan"),
+        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    run(None, tmp, {"session_id": "tr7", "transcript_path": ""}, {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    run(None, tmp, raw="{not json", env_extra={**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    run(None, tmp, {"session_id": "tr8", "transcript_path": os.path.join(tmp, "none.jsonl")},
+        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir}, write=False)
+    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr9"),
+        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir, "PERSONAL_TITLE_GUARD": "0"})
+    lines = open(os.path.join(tdir, "trace.log"), encoding="utf-8").read().splitlines()
+    whys = [ln.split(" ", 1)[1] for ln in lines]
+    want = ["session=tr1 allow:title-matches", "session=tr2 block:🏁", "session=tr3 allow:no-status-line",
+            "session=tr4 block:🏁", "session=tr5 allow:stop-hook-active", "session=tr6 allow:plan-mode",
+            "session=tr7 allow:no-transcript", "session=unknown error:JSONDecodeError",
+            "session=tr8 error:FileNotFoundError"]
+    check("trace.log has one line per run, with why", None if whys == want else f"{whys!r}", False)
+    check("a trace line starts with a UTC time", None if all(len(ln.split(" ", 1)[0]) == 20 for ln in lines) else lines,
+          False)
+    big = os.path.join(tdir, "trace.log")
+    with open(big, "w") as f:
+        f.write(("x" * 99 + "\n") * 700)
+    run(real_rows("🔄 now"), tmp, stop("🔄 **Working:** x", session_id="tr10"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
+    trimmed = open(big, encoding="utf-8").read().splitlines()
+    check("a trace past 64 KiB is trimmed to its last lines", None if 90 < len(trimmed) < 110 else len(trimmed), False)
+    check("the off switch leaves no trace line", None if not any("session=tr9" in ln for ln in lines) else lines, False)
 
 if failures:
     print(f"{failures} title_guard test(s) failed", file=sys.stderr)

@@ -6,7 +6,8 @@ output), so a brief spells its limits out. Fill the angle brackets, keep or
 drop each square-bracketed part, and point at files instead of pasting them.
 
 Contents: [Worker brief](#worker-brief) · [Driver prompt](#driver-prompt) ·
-[Other children](#other-children) · [Messages to a child](#messages-to-a-child)
+[Other children](#other-children) · [Titles](#titles) ·
+[Messages to a child](#messages-to-a-child)
 
 ## Worker brief
 
@@ -32,8 +33,9 @@ it ended, quoted.
 
 ## Driver prompt
 
-For the child session that carries one PR. Title: `[exec] Drive
-<owner>/<repo> PR <n>: <PR title>`. The header and preflight are
+For the child session that carries one PR. Title: [Titles](#titles)'
+`<emoji> <handle>/pr<n>: <PR title> [exec]`, or `[exec] Drive
+<owner>/<repo> PR <n>: <PR title>` in a run with no handle. The header and preflight are
 [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)'s;
 the model and effort are its table's `[exec]` row. The `Queue:` line orders
 nothing here (the root does that): it is the PR's identity, so a preflight
@@ -74,9 +76,41 @@ After merge-ready, stay parked on your subscription. A message from the root (a 
   audit-shaped step (session-handover.md's table). `Done when: you have
   reported once.` Then the unit, the worker brief's Spec, Limits, Verify and
   Return lines, and `Report to the root once with send_message to <root
-  id>, then end.` Title: `[<tier>] <what it does> for <topic>`.
+  id>, then end.` Title: [Titles](#titles)' `<emoji> <handle>/<step id>:
+  <what it does> [<tier>]`, or `[<tier>] <what it does> for <topic>` in a run
+  with no handle.
 - **A replacement driver** gets the driver prompt unchanged on the same
   branch. Its preflight adopts the open PR.
+
+## Titles
+
+A run's sessions are named by the run, so the Owner's session list groups
+by run and says what each needs. With a `Handle:` line in the file
+([`file.md`](file.md) "Header"):
+
+| Session | Title |
+| --- | --- |
+| The root | `⏳ plover: m6.2 wave 1 [deep]` (`<emoji> <handle>: <what it does> [<tier>]`) |
+| A driver | `🔄 plover/pr8: Run-handle titles and personal-plan-change [exec]` (`<emoji> <handle>/pr<PR row>: <the PR's title> [<tier>]`) |
+| Another child | `🔄 plover/m4.s14: <what it does> [<tier>]` (`<emoji> <handle>/<step id>: ...`) |
+
+- The emoji is the session's status (core.md "Say where a session stands"):
+  a child starts `🔄`, and the root's call to `create_session` titles it so.
+  Each session changes it with its status line, and the Stop hook
+  (`title_guard.py`) rewrites only that leading emoji, so the handle, the id,
+  what it does and the tier stay as they are.
+- The tier goes last, as a bracketed token. The card guard accepts it
+  anywhere in the title, and the tier is still what the model row is picked
+  from.
+- The numbered prefix (`2 after 1 [exec]: ...`) is for card sets outside a
+  run ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)
+  "Order"), and a run's children don't wait on each other's cards, so they
+  carry none.
+- A file with no `Handle:` line gets the titles it always had
+  (`[exec] Drive <owner>/<repo> PR <n>: <PR title>`, `[<tier>] <what it does>
+  for <topic>`), and the hook still puts the emoji in front.
+- A title says what the session does, never a path, a role or a tag: no
+  `m4/s14`, no `driver` or `root` word, no session tags.
 
 ## Messages to a child
 

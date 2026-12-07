@@ -77,7 +77,7 @@ Standard list rates in USD per million tokens for every model in the picker. Gro
 | Model | Used by | Input | Cached input | Output |
 |---|---|---|---|---|
 | `claude-fable-5-2` | `[xdeep]`: Claude Code `fable`, Grok Build Desktop | $8.00 | $0.20 | $40.00 |
-| `claude-opus-5-5` | `[deep]`, reviews, audit-shaped `[xdeep]`: Claude Code `opus`, Grok Build Desktop | $4.00 | $0.20 | $20.00 |
+| `claude-opus-5-5` | `[deep]`, audit-shaped `[xdeep]`: Claude Code `opus`, Grok Build Desktop | $4.00 | $0.20 | $20.00 |
 | `claude-sonnet-5-5` | `[exec]`: Claude Code `sonnet`, Grok Build Desktop alt | $2.00 | $0.10 | $10.00 |
 | `claude-haiku-5-5` | `[fast]`: Claude Code `haiku` (prompts of 100k tokens or less; $0.50 / $0.05 / $2.50 above) | $0.10 | $0.01 | $0.50 |
 | `claude-haiku-4-5` | older token lines | $1.00 | $0.10 | $5.00 |

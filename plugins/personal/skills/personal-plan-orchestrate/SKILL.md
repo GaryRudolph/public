@@ -104,6 +104,7 @@ Read each file when its phase starts, and not before.
 | A driver's report, a merge, a stack or restack, a conflict, a flake, the closing PR | [`prs.md`](prs.md) |
 | Ending a turn while a child runs, a child that looks wrong, archiving, the budget | [`waiting.md`](waiting.md) |
 | A milestone boundary, or every remaining step parked | [`checkin.md`](checkin.md) |
+| A peer message asking to change the run (from `personal-plan-change`) | [`changes.md`](changes.md) |
 | A subagent, session, wake or archive call | The harness adapter ([Harness](#harness)) |
 | Changing a script or a hook of this skill | [`scripts.md`](scripts.md) |
 
