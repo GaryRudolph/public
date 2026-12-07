@@ -142,7 +142,10 @@ task branch this session works on, then push:
   run/<topic>`; exit 2 is absent): if it is, stop, because it is another
   run. Ask whether to resume it (its own `Orchestrate` prompt) or pick
   another topic. Then open a PR whose only change is the spec file, as
-  `personal-ship-pr` says, and wait for the Owner to merge it. An approval
+  `personal-ship-pr` says, and wait for the Owner to merge it. On a runner
+  the task branch also holds the drafts under `specs/handoffs/`: the push
+  before ready removes them (git.md "Merging"), so the merged PR carries
+  only the spec. An approval
   that said to start ("go", "start it") does not skip the wait. The wait
   is not a question and the Owner's merge is the PR's own step, so the
   status line is the merge-ready one (Status below). Once it is merged, cut `run/<topic>` fresh from the

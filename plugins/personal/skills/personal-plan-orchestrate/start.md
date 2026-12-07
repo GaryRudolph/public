@@ -18,7 +18,8 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      default branch (the Owner merged the spec PR before the run started,
      [solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
      so cut `run/<topic>` fresh from `origin/<default>` and push it (on a
-     runner, the assigned branch is the run branch: the next bullet). If
+     runner, the assigned branch is the run branch: fast-forward it to
+     `origin/<default>` instead of cutting, as the next bullet does). If
      `specs/<topic>.md` is not on the default branch, stop and say the plan
      has not merged.
    - On a runner the root works on its assigned branch. When the live file

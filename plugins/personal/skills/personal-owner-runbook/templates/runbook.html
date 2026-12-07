@@ -493,13 +493,15 @@ function renderStrip() {
 }
 
 function toggleTick(s, on) {
-  const v = Number(data.meta.version) || 0;
-  if (on) { ticks[s.id] = "you"; tickVer[s.id] = v; } else { delete ticks[s.id]; delete tickVer[s.id]; }
+  // A tick without a version stands, so an unloaded meta must not store 0.
+  const v = Number(data.meta && data.meta.version);
+  const known = Number.isFinite(v) && data.meta.version != null;
+  if (on) { ticks[s.id] = "you"; if (known) tickVer[s.id] = v; else delete tickVer[s.id]; } else { delete ticks[s.id]; delete tickVer[s.id]; }
   render();
   document.getElementById("cb-" + s.id)?.focus();
   if (!db) return;
   const ref = db.doc("checks/" + s.id);
-  (on ? ref.set({ by: "you", v, at: new Date().toString() }) : ref.delete())
+  (on ? ref.set(known ? { by: "you", v, at: new Date().toString() } : { by: "you", at: new Date().toString() }) : ref.delete())
     .catch(() => showNote("That tick wasn't saved: only the page's Owner can tick. It shows here until you reload."));
 }
 

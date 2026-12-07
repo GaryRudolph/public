@@ -91,7 +91,7 @@ text was saved; when the save failed the page sends `output` cut to fit with
 - **`stop` or `unclear`:** `ArtifactData` `get` of `fullOutputDoc` with
   `out_dir`. The doc holds one send's paste, so first check that
   `jq -r .sid <file>` equals the payload's `sid`; if it doesn't, it is
-  another send's, so don't read it. Then
+  another send's, so don't read it and ask the Owner to send again. Then
   `jq -r .output <file> | grep -n '<pattern>'` (the saved file is
   pretty-printed JSON whose `output` is one escaped string, so grep on the
   file returns all of it); read only the lines that decide it.
