@@ -189,6 +189,16 @@ def case_conflict_combined(tmp):
     check("the layer's diff changed", facts.get("diff_changed") == "true", facts)
 
 
+def case_conflict_started_by_older_copy(tmp):
+    print("--finish on a restack an older copy started (no saved base) still finishes")
+    repo = list_conflict(tmp)
+    os.remove(os.path.join(git(repo, "rev-parse", "--absolute-git-dir"), "restack-base"))
+    write(repo, "list.txt", lines("a", "b", "y", "x", "c"))
+    code, facts, err = run(repo, "--finish")
+    check("--finish exits 0", code == 0, err or facts)
+    check("with nothing to compare, says the diff changed", facts.get("diff_changed") == "true", facts)
+
+
 def case_conflict(tmp):
     print("a real conflict with another PR on main, resolved with --finish")
     repo, lower = stack(tmp)
@@ -256,7 +266,7 @@ def main():
         print("SKIP: git not found")
         return 0
     for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict_keep_both,
-                 case_conflict_combined, case_conflict, case_blank_context_and_setext, case_preconditions):
+                 case_conflict_combined, case_conflict_started_by_older_copy, case_conflict, case_blank_context_and_setext, case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)
     print("restack: " + ("all passed" if failures == 0 else f"{failures} failed"))

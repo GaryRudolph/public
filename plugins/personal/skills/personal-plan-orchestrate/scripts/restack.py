@@ -34,7 +34,8 @@ resolution keeps both sides' intent is the agent's call (personal-ship-pr,
 changed lines after the restack differ from its changed lines before (`git
 patch-id --stable` of a zero-context diff, base..HEAD against squash..new
 head), after a clean restack or a resolved one; it is false when the squash
-was already in the branch. Zero context, because a line another PR edited
+was already in the branch, and true after `--finish` of a restack an older
+copy of this script started (it saved no base to compare against). Zero context, because a line another PR edited
 next to this layer's lines changes the layer's hunks without changing what
 the layer does. A caller tiers what changed when it is true (personal-ship-pr
 reference.md "Restacking"); it reopens the PR review only on a `[study]`.
@@ -52,6 +53,8 @@ import subprocess
 import sys
 
 STATE = "restack-state"
+# The layer's base, beside STATE rather than in it, so a restack started by an older copy still finishes.
+BASE = "restack-base"
 
 
 def git(repo, *args, check=True, input_text=None):
@@ -180,7 +183,9 @@ def restack(args):
         print(f"error: git apply --3way: {applied.stderr.strip()}", file=sys.stderr)
         stop(2, "apply-failed")
     with open(state_path(repo), "w") as fh:
-        fh.write("\n".join([branch, head, squash, base, ",".join(conflicts), message]) + "\n")
+        fh.write("\n".join([branch, head, squash, ",".join(conflicts), message]) + "\n")
+    with open(os.path.join(os.path.dirname(state_path(repo)), BASE), "w") as fh:
+        fh.write(base + "\n")
     fact("conflicts", ",".join(conflicts) or "-")
     stop(3, "conflicts")
 
@@ -190,7 +195,7 @@ def finish(args):
     path = state_path(repo)
     if not os.path.exists(path):
         stop(2, "no-restack-in-progress")
-    branch, head, squash, base, conflicted, message = open(path).read().split("\n", 5)
+    branch, head, squash, conflicted, message = open(path).read().split("\n", 4)
     message = message.rstrip("\n")
     # `git add -u` marks every unmerged path resolved, so read the index's own list of them first: the files
     # git left conflicted are scanned for markers along with the ones merge-tree named.
@@ -208,11 +213,18 @@ def finish(args):
     git(repo, "update-ref", f"refs/heads/{branch}", new, head)
     git(repo, "switch", branch)
     os.remove(path)
+    base_file = os.path.join(os.path.dirname(path), BASE)
+    base = open(base_file).read().strip() if os.path.exists(base_file) else ""
+    if base:
+        os.remove(base_file)
     fact("branch", branch)
     fact("new_head", new)
-    fact("base", base)
     fact("files_vs_main", changed_files(repo, squash, new))
-    fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
+    if base:
+        fact("base", base)
+        fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
+    else:  # started before the base was saved: nothing to compare against, so say it changed
+        fact("diff_changed", "true")
     stop(0, "restacked")
 
 
