@@ -13,8 +13,14 @@ When reviewing a pull request:
   future change sets it"); a guard for it is code to maintain for nothing.
 - Skip findings that need a hostile caller of an internal tool, a malformed
   file the code itself writes, or concurrency a single-user tool doesn't
-  have, unless they're security issues.
-- Security issues are always `blocking:`.
+  have, unless they're product security issues.
+- Product security issues (a flaw in what the code does for its users:
+  injection, broken auth, leaked data) are `blocking:`. Code-access and
+  build hardening (required approvals, CODEOWNERS, signed commits,
+  provenance, extra trust pools) is not a finding while one human has
+  write access, unless the change closes off the path to adding it later.
+  Leave it out, or note it as a `nit:` naming its trigger: a second human
+  with write access, or a customer asking.
 - The PR description's review guide tags each area `[study]`, `[check]`,
   `[skim]` or `[skip]`. Spend your attention in that order, and flag an
   area whose code doesn't match its tag.
