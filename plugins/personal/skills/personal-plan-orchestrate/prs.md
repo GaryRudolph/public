@@ -160,10 +160,17 @@ a PR that waits for the Owner.
    written to combine them) the driver, which reports the tier; `[study]`
    goes as "Conflicts" below says, and once the root has decided it the
    driver pushes the resolution without a new review round. Code of the
-   PR's own beyond a resolution still reopens its review (item 7).
-6. **Then the gate**, as for any PR. The root merges a low-risk layer
+   PR's own beyond a resolution still reopens its review (item 8).
+6. **Each layer's review fixes only its own diff.** A finding that sits in
+   a lower PR's lines is declined on the layer (`belongs to PR <m>`) and goes
+   to the root as a recommendation, which the lower driver takes up in its
+   own round; the sync or the restack then carries the fix up. Two drivers
+   fixing the same lines would conflict at that sync. Holding a layer's
+   review until its base merges would serialize the chain's reviews and
+   still pay for a full review after the restack.
+7. **Then the gate**, as for any PR. The root merges a low-risk layer
    itself.
-7. **When the walk changes a base**, the rework is the root's: a new step
+8. **When the walk changes a base**, the rework is the root's: a new step
    for the base's driver, then, once that driver reports merge-ready again,
    each layer above gets the sync message (item 4) and fixes what the change
    broke. A layer whose own code the rework changed beyond the merge has its
