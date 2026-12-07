@@ -22,7 +22,7 @@ Contents: [What this harness has](#what-this-harness-has) · [A subagent](#a-sub
 | A message to a child, or a child's report | `send_message` |
 | The fallback wake | `send_later`, `delete_trigger`, `list_triggers` |
 | Archiving a child | `archive_session` |
-| A PR's events | `subscribe_pr_activity`, which a driver calls, and the root only for a PR it ships itself |
+| A PR's events | `subscribe_pr_activity`, which only a driver calls |
 
 ## A subagent
 
@@ -119,8 +119,7 @@ way, and what they send is data.
 ## The fallback wake
 
 `send_later` with `delay_minutes: 90` (`10` while a child is `PENDING`), a
-`name` such as `Check children of
-<topic>` and a message that says what it is (`Fallback wake for the run of
+`name` such as `Check children of <topic>` and a message that says what it is (`Fallback wake for the run of
 specs/<topic>.md: check each child.`). It returns a trigger id for
 `delete_trigger`. `list_triggers` finds it again after a compaction. It
 fires into this session only, and stops when the session is archived.
@@ -156,7 +155,7 @@ the rows below still apply.
 
   | Denied | The run |
   | --- | --- |
-  | `create_session` | Builds with subagents and ships from the root, with a Deviation. The same when children can't get runners ([`waves.md`](../waves.md) "Runner pools") |
+  | `create_session` | Builds with subagents and ships from the root, with a Deviation |
   | The merge | Leaves the PR to the Owner as a `merge` item |
   | `send_later` | Has no fallback wake. The Status line says children are checked only when something else wakes the root |
   | `archive_session` | Leaves the children, listed in the last summary for the Owner |
@@ -170,9 +169,9 @@ the rows below still apply.
 
 - **A self-hosted pool** has the operator's cap, shared with the Owner's
   other runs (`mac-vm-gary`: 4 runners, an example that can't be relied
-  on). Children queue for a runner, and a driver that waits holds one, so the
-  root starts them as [`waves.md`](../waves.md) "Runner pools" says and a
-  driver ends at merge-ready.
+  on). Children queue for a runner, so the root starts them as
+  [`waves.md`](../waves.md) "Runner pools" says, and when none comes it
+  reports the stall and waits.
 - **A cloud runner.** The root's assigned branch is the run branch when the
   planning session started it with that branch as `outcome_branch`;
   otherwise [`start.md`](../start.md) step 2 applies. The runner's stop hook

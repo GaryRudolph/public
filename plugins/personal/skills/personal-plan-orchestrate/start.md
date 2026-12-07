@@ -93,8 +93,7 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      has no number: opened, marked ready, merged by the Owner, closed. A
      merge the root didn't make is `merged`; restack what sat on it
      ([`prs.md`](prs.md) "Stacks").
-   - **The fallback wake.** One while a child runs or a PR waits for the
-     Owner's merge, none otherwise.
+   - **The fallback wake.** One while a child runs, none otherwise.
 6. **On a first start only**, read the repo's `AGENTS.md` and rulesets on
    the default branch for what an agent may do there: merges reserved, PR
    bases restricted, pushes limited to one branch. A forbidden action is

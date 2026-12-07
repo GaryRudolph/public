@@ -53,9 +53,8 @@ CHILD_CHECK = (
     "Archive a child only once its work is safe outside its transcript, checked on live state: for a run's child, "
     "its work is in the milestone file (personal-plan-orchestrate waiting.md \"Archiving\") and every decision, "
     "deviation and follow-up it reported is there; outside a run, its PR merged or its report read. Either way its "
-    "commits are on the remote, at the commit it last reported; it has no open PR left to work (a driver ends at "
-    "merge-ready, so its PR may stay open for the root) and holds no subscription, and it started no session. "
-    "Archive only a session this one started, or one the Owner asked for. "
+    "commits are on the remote, at the commit it last reported; it holds no open PR (a driver's PR has merged or "
+    "closed) and started no session. Archive only a session this one started, or one the Owner asked for. "
     "If any fails, leave it and apply its report first. Then, if all pass, call archive_session again."
 )
 

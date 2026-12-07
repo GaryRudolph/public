@@ -27,7 +27,7 @@ progress. It stops only at an exit, or when the Owner said "draft only" or
 (solo.md "PRs and merges").
 
 **In a run** the driver prompt wins where it differs: the loop reports to the
-root at its two states (merge-ready, blocked), ends there instead of parking, sends no push
+root at its three states (merge-ready, blocked, merged), sends no push
 notification, and starts no session, card or scheduled task (solo.md
 "Sessions and worktrees"). Whatever lies beyond the PR's steps is a
 recommendation in the report.
@@ -282,8 +282,8 @@ review round; `[study]` is an exit.
 conflict from a later merge gets fixed before anyone finds it. For a
 stacked PR the same watch ends when its base PR merges (on the web,
 `subscribe_pr_activity` on the base PR too), so that merge starts the
-restack. In a run the driver ends at merge-ready and does not park, so the root
-restacks (personal-plan-orchestrate `prs.md` "Stacks").
+restack. In a run the root also sends the restack message
+(personal-plan-orchestrate `briefs.md` "Messages to a child").
 
 Run the watch as reference.md "Parking" says. Stop parking when the PR
 merges or closes, or the Owner says stop.

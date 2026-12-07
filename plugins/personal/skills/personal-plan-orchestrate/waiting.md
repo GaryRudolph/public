@@ -24,25 +24,20 @@ Owner's own message is.
   wake the PR's driver.
 - **Workers end with their unit.** A subagent returns its summary and is
   gone; nothing on a costly tier stays alive to watch CI.
-- **Drivers report two states only** (merge-ready, blocked), so a driver's
-  fix round wakes nobody, and each ends after its report: it never parks
-  on a subscription, which would hold a runner while it only waits
-  ([solo.md](../personal-standards/standards/solo.md#waiting-cheaply)). An
-  Owner's merge reaches the root at a wake, not as a report.
+- **Drivers report three states only** (merge-ready, blocked, merged), so a
+  driver's fix round wakes nobody.
 
 ## The fallback wake
 
-A child that ends cleanly may never report, and an Owner's merge sends no
-report, so while any child session runs or any PR waits for the Owner's
-merge the root keeps exactly one scheduled wake for itself, about 90 minutes
-out, or about 10 minutes out while a child is `PENDING`
-([`waves.md`](waves.md) "Runner pools"). At that wake it reads each waiting
-PR's state on GitHub ([`file.md`](file.md) "After each event").
+A child that ends cleanly may never report, so while any child session runs
+the root keeps exactly one scheduled wake for itself, about 90 minutes out,
+or about 10 minutes out while a child is `PENDING`
+([`waves.md`](waves.md) "Runner pools").
 
 - At the end of every turn with a child running: delete the pending wake and
   schedule a new one, so it always counts from the last time the root
   looked.
-- With no child running and no PR waiting for the Owner: delete it. A wake with nothing to look at costs a
+- With no child running: delete it. A wake with nothing to look at costs a
   full read of the context.
 - After a compaction or a restart, find it in the harness's list instead of
   trusting memory.
@@ -63,7 +58,7 @@ adapter has the calls.
 | Idle or finished, with no report | Reads its last message and applies it as the report. If that says nothing final, sends "check and report" ([`briefs.md`](briefs.md)) |
 | Waiting on a question | Treats it as a blocked child ([`rubric.md`](rubric.md)) |
 | Waiting on a permission prompt | Can't answer it. Queues a `decision` item naming the call, and runs the unit another way if one exists |
-| `PENDING`, no runner yet | Under about 20 minutes: leaves it, with the short wake. Past it: stops further starts, says so in its own chat and goes on with subagents ([`waves.md`](waves.md) "Runner pools") |
+| `PENDING`, no runner yet | Under about 20 minutes: leaves it, with the short wake. Past it: stops further starts and says the run is stalled, in its own chat and on the Status line. It takes nothing over ([`waves.md`](waves.md) "Runner pools") |
 | Failed, or disconnected | Reads its last events. Its pushed branch holds its work. Sends one message to restart it. Still down at the next wake: start a replacement on the same branch (paced as any start), archive the dead one, log a Deviation |
 | Working, with nothing new since the last fallback wake: no event, no commit on its branch, no change on its PR | Reads its last events. A loop (a rate limit, a retry) is interrupted and messaged once, then replaced |
 
@@ -72,9 +67,8 @@ A child's status line and title are its own. The Owner reads the file.
 ## Archiving
 
 The root archives every session it started, once that session's work is in
-the file: a driver once its merge-ready or blocked report is applied (it
-ended with the report, so its runner frees at the archive; its PR may stay
-open, and the root carries it from there), any other child after its one report is applied, a replaced child at once.
+the file: a driver after its `merged` report is applied or its PR is closed,
+any other child after its one report is applied, a replaced child at once.
 Nothing waits for the Owner to say recheck.
 
 Before the call, check on live state that nothing of the child lives only
@@ -82,7 +76,7 @@ in its transcript:
 
 - its commits are on the remote, at the commit it last reported;
 - every decision, deviation and follow-up it reported is in the file;
-- it has no open PR left to work, holds no subscription and started no session.
+- it holds no open PR and started no session.
 
 The plugin's archive guard (`scripts/archive_guard.py` at the plugin root)
 denies the first archive call for each session and hands back this check as

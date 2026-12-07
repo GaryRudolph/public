@@ -89,9 +89,8 @@ stack first:
   reported merge-ready and GitHub agrees.
 - `Tier, risk` is the plan's expected tier until the PR opens, then the PR's
   own `Review tier:` line.
-- `Driver` is the child session that builds and ships the PR (it ends at
-  merge-ready, and the root archives it), or `root` on a harness with no
-  child sessions or when the pool is tight.
+- `Driver` is the child session that holds the PR, or `root` on a harness
+  with no child sessions.
 - A PR closed without merging leaves the table, with a Deviation saying why.
 
 ### `## Decision log`
@@ -151,8 +150,8 @@ section, then four lines:
 | It starts a unit | Each step `running` with who holds it. For a child: the PR row's `Driver` |
 | A subagent unit returns, pushed | Each step `done` with its commit. Each call the worker made: a Decision log entry and a `decision` item, or undone now. Follow-ups: a new step, a `fix` item, or dropped with the reason as a Deviation ([`rubric.md`](rubric.md)) |
 | A unit returns unfinished, or dies | The step back to `todo`, or `parked` with its item. A Deviation when it changes what happens next |
-| A driver reports merge-ready | After checking GitHub: the row's PR link, tier and `ready`; its steps `done`; its decisions, deviations and follow-ups as above; its spend, kept for the budget line. The driver has ended: archive it |
-| A driver reports blocked | The answer as a Decision log entry, or the step `parked` with its item. The driver has ended: archive it, and a replacement driver carries the answer |
+| A driver reports merge-ready | After checking GitHub: the row's PR link, tier and `ready`; its steps `done`; its decisions, deviations and follow-ups as above; its spend, kept for the budget line |
+| A driver reports blocked | The answer as a Decision log entry, or the step `parked` with its item |
 | A PR changes on GitHub (opened, merged by the Owner, closed) | The row. `merged` when the root didn't merge it |
 | The root merges a PR | The row `merged by root` with the merge commit in its note, then the gate's `carved_out` paths when it lists any (`merged by root, abc1234, carved out: plugins/p/skills/s/prs.md`); `Base` of each row that was stacked on it |
 | The gate leaves a PR to the Owner | A `merge` item; the row's note `waits for the Owner (C<n>)` |
