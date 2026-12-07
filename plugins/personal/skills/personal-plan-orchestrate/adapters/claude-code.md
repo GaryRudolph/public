@@ -155,7 +155,7 @@ the rows below still apply.
 
   | Denied | The run |
   | --- | --- |
-  | `create_session` | Builds with subagents and ships from the root, with a Deviation |
+  | `create_session` | Builds with subagents and ships from the root, with a Deviation. A child that never leaves `PENDING` ends the same way ([`waves.md`](../waves.md) "Runner pools") |
   | The merge | Leaves the PR to the Owner as a `merge` item |
   | `send_later` | Has no fallback wake. The Status line says children are checked only when something else wakes the root |
   | `archive_session` | Leaves the children, listed in the last summary for the Owner |
@@ -171,7 +171,8 @@ the rows below still apply.
   other runs (`mac-vm-gary`: 4 runners, an example that can't be relied
   on). Children queue for a runner, so the root starts them as
   [`waves.md`](../waves.md) "Runner pools" says, and when none comes it
-  reports the stall and waits.
+  treats the pool as constrained and builds with subagents, which hold no
+  runner.
 - **A cloud runner.** The root's assigned branch is the run branch when the
   planning session started it with that branch as `outcome_branch`;
   otherwise [`start.md`](../start.md) step 2 applies. The runner's stop hook

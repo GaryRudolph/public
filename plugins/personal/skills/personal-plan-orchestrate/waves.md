@@ -61,12 +61,13 @@ CI and review event off the root and off the costlier models.
   root builds them in a worktree of the PR's branch;
 - their result decides what the next wave is, so a subagent in this turn
   beats a child's cold start;
-- the harness has no child sessions.
+- the harness has no child sessions, or the pool is constrained
+  ([Runner pools](#runner-pools)).
 
 Push the commits to the PR's branch, then start the driver with the prompt's
 "the steps are built" line: it only ships. Where the harness has child
-sessions a PR always gets its driver, so the subscription never lands on the
-root.
+sessions and runners come, a PR always gets its driver, so the subscription
+never lands on the root. With no driver, the root ships the PR itself.
 
 ## Worktrees
 

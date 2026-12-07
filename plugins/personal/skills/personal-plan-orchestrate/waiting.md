@@ -58,7 +58,7 @@ adapter has the calls.
 | Idle or finished, with no report | Reads its last message and applies it as the report. If that says nothing final, sends "check and report" ([`briefs.md`](briefs.md)) |
 | Waiting on a question | Treats it as a blocked child ([`rubric.md`](rubric.md)) |
 | Waiting on a permission prompt | Can't answer it. Queues a `decision` item naming the call, and runs the unit another way if one exists |
-| `PENDING`, no runner yet | Under about 20 minutes: leaves it, with the short wake. Past it: stops further starts and says the run is stalled, in its own chat and on the Status line. It takes nothing over ([`waves.md`](waves.md) "Runner pools") |
+| `PENDING`, no runner yet | Under about 20 minutes: leaves it, with the short wake. Past it: treats the pool as constrained, starts no more children, says so in its own chat and on the Status line, and uses subagents for new units ([`waves.md`](waves.md) "Runner pools") |
 | Failed, or disconnected | Reads its last events. Its pushed branch holds its work. Sends one message to restart it. Still down at the next wake: start a replacement on the same branch (paced as any start), archive the dead one, log a Deviation |
 | Working, with nothing new since the last fallback wake: no event, no commit on its branch, no change on its PR | Reads its last events. A loop (a rate limit, a retry) is interrupted and messaged once, then replaced |
 
