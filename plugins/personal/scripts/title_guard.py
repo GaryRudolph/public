@@ -34,8 +34,11 @@ the last such call, if the transcript has one) with this session's id: `session_
 
 The current title. Nothing in the Stop input or the environment gives it (`get_session` is a tool call the hook can't
 make), so it is derived from the transcript, newest first: the `title` of the last `set_session_title` call that didn't
-come back as an error, or a `custom-title` row's `customTitle` if one is later. An `ai-title` row's `aiTitle` (the
-harness's own auto-title, which never carries a status emoji) counts only when neither of those exists. The `title`
+come back as an error and names this session (its `session_id`, compared without a `cse_` or `session_` prefix, matches
+`CLAUDE_CODE_REMOTE_SESSION_ID`: a root that renamed a child after its own rename must not read the child's title as
+its own; with the variable unset every call counts), or a `custom-title` row's `customTitle` if one is later. An
+`ai-title` row's `aiTitle` (the harness's own auto-title, which never carries a status emoji) counts only when neither
+of those exists. The `title`
 input of a `set_session_title` call is what this harness really records (a `tool_use` block, one row per content
 block, with a matching `tool_result` row); the `custom-title` and `ai-title` rows are what other Claude Code
 versions are known to write and weren't seen in this harness's transcripts, so they are read tolerantly.
@@ -141,8 +144,10 @@ def status_emoji(text):
     return found
 
 
-def titles(rows):
-    """(title or None, tool name, session id of the last good rename call, whether a good call exists)."""
+def titles(rows, me=""):
+    """(title or None, tool name, session id of the last good rename call, whether a good call exists). When me (this
+    session's bare id) is set, only a call naming this session counts: a root that retitles a child after its own
+    rename would otherwise read the child's title as its own. With me empty, every call counts."""
     errored = set()
     for row in rows:
         if row.get("type") == "user":
@@ -159,6 +164,8 @@ def titles(rows):
                 name = b.get("name") or ""
                 if b.get("type") == "tool_use" and name.endswith("set_session_title") and b.get("id") not in errored:
                     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    if me and bare(inp.get("session_id")) != me:
+                        continue
                     called, tool, sid = True, name, inp.get("session_id") or sid
                     if isinstance(inp.get("title"), str):
                         custom = inp["title"]
@@ -213,8 +220,8 @@ def decide(event, state_dir):
     emoji = status_emoji(text)
     if not emoji:
         return None
-    title, tool, sid, called = titles(rows)
     remote = bare(os.environ.get("CLAUDE_CODE_REMOTE_SESSION_ID"))
+    title, tool, sid, called = titles(rows, remote)
     if not remote and not called:
         return None
     target = f"session_{remote}" if remote else sid

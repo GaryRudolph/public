@@ -172,6 +172,31 @@ with tempfile.TemporaryDirectory() as tmp:
     check("tool name follows the transcript's server", run(other, tmp, {"session_id": "h11"}, local), True,
           ("`mcp__alt__set_session_title`", 'session_id "session_OTHER"'))
 
+    # a root that retitles a child after its own rename: only the calls naming THIS session are its title
+    def retitled(own, child, status, own_id=f"session_{ME}"):
+        return transcript([user("go")], assistant("m1", rename("t1", own, own_id)), [user(results=[("t1", False)])],
+                          assistant("m1b", rename("t2", child, "session_CHILD")), [user(results=[("t2", False)])],
+                          assistant("m2", text(status)))
+    check("own rename, then a child's: the own title is the one compared (agrees: allowed)",
+          run(retitled("🔄 mine", "🏁 child", "🔄 **working** x"), tmp, {"session_id": "h13"}), False)
+    check("own rename, then a child's: the own title is the one compared (differs: blocks on it)",
+          run(retitled("🏁 mine", "🔄 child", "🔄 **working** x"), tmp, {"session_id": "h14"}), True,
+          ('"🏁 mine"', f'session_id "session_{ME}"'), ("child",))
+    check("the own call may name the session bare or with cse_",
+          run(retitled("🔄 mine", "🏁 child", "🔄 **working** x", ME), tmp, {"session_id": "h15"}), False)
+    check("the own call may name the session as cse_",
+          run(retitled("🔄 mine", "🏁 child", "🔄 **working** x", f"cse_{ME}"), tmp, {"session_id": "h16"}), False)
+    check("only a child's rename: this session has no title",
+          run(transcript([user("go")], assistant("m1", rename("t2", "🔄 child", "session_CHILD")),
+                         [user(results=[("t2", False)])], assistant("m2", text("🔄 **working** x"))),
+              tmp, {"session_id": "h17"}), True, ("no title set", f'session_id "session_{ME}"'))
+    check("a custom-title row still counts as the own title", run(
+        transcript([user("go")], assistant("m1", rename("t2", "🏁 child", "session_CHILD")), [user(results=[("t2", False)])],
+                   [{"type": "custom-title", "customTitle": "🔄 by hand", "sessionId": "t"}],
+                   assistant("m2", text("🔄 **working** x"))), tmp, {"session_id": "h18"}), False)
+    check("no session id in the env: today's behavior, the last call is the title",
+          run(retitled("🔄 mine", "🏁 child", "🏁 **done** x"), tmp, {"session_id": "h19"}, local), False)
+
     check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
                                      {"PERSONAL_TITLE_GUARD": "0"}), False)
     check("bad JSON on stdin: fails open", run(None, tmp, raw="{not json"), False)
