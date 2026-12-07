@@ -54,7 +54,7 @@ Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
 | Add or remove a top-level directory | the root `README.md` "Everything else" table, and a landing `README.md` in it |
 | Add, remove or repurpose a file in `dotfiles/`, `setup/` or `bin/` | that folder's `README.md` |
 | Change what the `agents/` installer writes | `agents/README.md` and `agents/runbook.md` |
-| Change the merge gate's floor, its prose carve-out, or this file's `## Merging` lines | `personal-plan-orchestrate/scripts.md` "The merge gate", solo.md "PRs and merges", and the `personal-plan-orchestrate` section of `plugins/personal/README.md` |
+| Change the merge gate's floor, its prose carve-out, or this file's `## Merging` lines | `personal-plan-orchestrate/scripts.md` "The merge gate" and `prs.md` "Merging", solo.md "PRs and merges", and the `personal-plan-orchestrate` section of `plugins/personal/README.md` |
 | Add, rename or replace a file in `resume/` (a new resume version, a bio, the photo) | the table in `resume/README.md`, and the resume PDF link in `user-manual/README.md` |
 
 Links inside `standards/` stay inside it: the folder is also reached through
