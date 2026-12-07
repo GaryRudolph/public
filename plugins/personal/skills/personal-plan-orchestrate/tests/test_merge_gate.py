@@ -394,7 +394,7 @@ FLOOR_CASES = {
     "migrations": ["db/migrations/001.py", "app/migrate/x.rb", "svc/alembic/env.py", "prisma/schema.prisma", "q.sql",
                    "api/schema.json", "api/v1/orders.proto", "openapi.yaml", "openapi-v2.json", "api.graphql",
                    "schema.graphqls", "firestore.rules", "firestore.indexes.json", "storage.rules", "database.rules.json"],
-    "auth": ["src/auth/login.py", "oauth_client.go", "OAuthClient.java", "lib/oidc.ts", "saml.xml", "sso-config.yml",
+    "auth": ["src/authorization/policy.py", "src/authorize.py", "src/auth/login.py", "oauth_client.go", "OAuthClient.java", "lib/oidc.ts", "saml.xml", "sso-config.yml",
              "loginForm.tsx", "iam/roles.tf", "rbac.yaml", "acl.go", "permissions.py", "permission_map.go", "crypto/aes.go",
              "jwt-verify.js", "reset_password.py", "credentials.json", "authn/x.go", "authz.go", "src/Auth.swift"],
     "secrets": ["secrets/prod.yaml", "x/secrets/a.txt", ".sops.yaml", "prod.sops.yaml", "access.map", ".env", ".env.local",
@@ -411,7 +411,7 @@ FLOOR_CASES = {
                     "plugins/personal/skills/x/SKILL.md", "pkg/skills/a.md", "pkg/rules/core.mdc", "plugins/p/README.md",
                     "standards/git.md", ".githooks/pre-commit", ".husky/pre-push"],
 }
-NOT_FLOOR = ["author.md", "authors.txt", "src/authorize.py", "README.md", "src/app.py", ".changelog/1234-fix.md",
+NOT_FLOOR = ["author.md", "authors.txt", "README.md", "src/app.py", ".changelog/1234-fix.md",
              ".changelog/fragment.md", "docs/guide.md", "src/cauthority.go", "Makefile", "tests/test_app.py",
              "src/oauthy/x.go.bak2/readme", "web/index.html", "pkg/rules/core.md"]
 

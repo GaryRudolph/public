@@ -82,7 +82,7 @@ FLOOR = [
         ".grok/**", ".gemini/**", "*-plugin/**", "**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**",
         ".githooks/**", ".husky/**"]),
 ]
-AUTH_WORDS = ("auth", "authn", "authz", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
+AUTH_WORDS = ("auth", "authn", "authz", "authentication", "authorization", "authorize", "oauth", "oidc", "saml", "sso", "login", "iam", "rbac", "acl",
               "permission", "permissions", "crypto", "jwt", "password", "credential", "credentials")
 
 
