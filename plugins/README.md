@@ -98,6 +98,7 @@ from what you say; you rarely name one.
 | [personal-standards](personal/README.md#personal-standards) | The standards themselves, loaded by topic |
 | [personal-my-voice](personal/README.md#personal-my-voice) | Draft email, Slack and one-pagers the way I write them |
 | [personal-media-preview](personal/README.md#personal-media-preview) | Phone-sized previews of renders, video and 3D before showing them |
+| [personal-owner-runbook](personal/README.md#personal-owner-runbook) | Commands for me to run by hand as a page of steps to copy, check and tick |
 | [personal-allowlist-scout](workstation/README.md#personal-allowlist-scout) | Find safe build commands to stop permission prompts for (`workstation`) |
 
 ## Install
