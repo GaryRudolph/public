@@ -1,6 +1,9 @@
 # The n=1 operating model
 
-Status: check-in walk done 07:20 UTC (C1-C10 answered). Next: the main review of #194, #197 and #195, then m4 on the new orchestrator. Owner not needed until m4's PRs. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: running, 2026-12-07 07:35 UTC. m1-m3 merged; check-in walk done (D13-D23). Starting m4 as PRs 4-6 and the main review, in parallel. Next: their reports. Owner: not needed.
+Run branch: `run/solo-operating-model`
+Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$83 as of the check-in walk (root $15, m1 child $7, m2 child $54, m3 child $2, before the m3 close-out).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -375,26 +378,35 @@ Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
 merge and apply rules.
 
-## Run
-
-Budget: about $60 for m1 through m3 (API-equivalent). Spent through the merges: about $72 (m1 child $6.93, m2 child $54.05, m3 child $2.36 before its close-out, root about $8). m2 by model: Fable $28.20 (the s1 worker), Sonnet $20.48 (the driver plus its Sonnet workers), Opus $5.38 (s4 and the security review). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
+## Trial
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
 follows this spec where the two differ and the harness allows. Every merge
 waits for the Owner (the root-merge gate script doesn't exist yet).
 
-### PRs
+## Shape
 
-Merge order, bottom of each stack first.
+m4's files, by PR, so units that overlap run one after the other:
 
-| # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
+- **PR 4** (m4.s6): `plugins/personal/skills/personal-plan-orchestrate/scripts/merge_gate.py`, its tests, `scripts.md` and `prs.md` where they describe the floor, solo.md "PRs and merges", and this repo's `AGENTS.md` (the `Merge deploys: dev` line and the carve-out's opt-in).
+- **PR 5** (m4.s1-s3): `agents/allowlists/`, `plugins/personal/hooks/`, `plugins/personal/scripts/` (a new title hook), `worker_guard.py` and `claude-agents/plan-worker.md` with their tests, `agents/Makefile` test targets, `plugins/maintaining.md`.
+- **PR 6** (m4.s4-s5): solo.md "Repos: monorepo by default", core.md "One repo per product" and the Cursor rule, `personal-new-project/`, `personal-repo-baseline/`, `personal-owner-runbook/templates/runbook.html`, `specs/owner-runbook.md`.
+
+solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most, resolved by the root.
+
+## PRs
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (archived) |
-| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | merged by the Owner, 06:32 UTC (`29d4653`), CI green on `8bf1a72` | session_01BNKwNZYTan9nBgAdt1Qc4m (archived) |
-| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | merged by the Owner, 06:32 UTC (`4c0c1cd`), CI green on `fb5df2d` | session_01BNKwNb8RWdPayThmcQkRHS (archived) |
+| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
+| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6 | `[study]` `[security]` | - | - |
+| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3 | `[check]` `[security]` | - | - |
+| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5 | `[check]` | - | - |
 
-### Decision log
+## Decision log
 
 - **D1, reversible: run branch `run/solo-operating-model`.** The harness
   surfaced no assigned branch to this root, so it cut the spec's fallback
@@ -420,14 +432,14 @@ Merge order, bottom of each stack first.
   `personal-repo-baseline`'s "security issues are always blocking"). They
   are skill edits, m2's ground, so they joined m2 as a step rather than a
   card or a new PR. Undo: split s6 into its own PR.
-- **D6, reversible: m2 fills in the names m1 left as roles.** m1 wrote "the
+- **D6, reversible: m2 fills in the names m1 left as roles.** Undo: restore the role wording; PR 2. m1 wrote "the
   planning entry skill", "the walk skill" and "the merge-gate script" so its
   PR passes validation without skills that don't exist yet; m2.s2-s4 name
   them in core.md and solo.md when they create them.
-- **D7, reversible: m2 doesn't touch the allowlist.** Conflict 23 widens
+- **D7, reversible: m2 doesn't touch the allowlist.** Undo: none needed; D13 later answered it. Conflict 23 widens
   unprompted permissions; m1's child declined it as a security boundary and
   the root agrees, so it's check-in item C1, not a step.
-- **m1's own decisions** (reversible, in #194's "Decisions to confirm"):
+- **D11, reversible: m1's own decisions** Undo: per item in #194's "Decisions to confirm"; PR 1. (in #194's "Decisions to confirm"; confirmed by D16):
   STOP, Kickoff, token and cost sections kept with "inside a run, solo.md
   wins" notes instead of deleted (m2.s5 now deletes what only the retired
   skills used); secrets and release/version files added to the risk floor,
@@ -437,7 +449,7 @@ Merge order, bottom of each stack first.
   first commit; audit-shaped `[xdeep]` steps run as a child session with
   `ultracode`; "Pause after each step" folded into "Wait for approval", and
   the walk bullet renamed "Walk decisions one item at a time".
-- **m3's own decisions** (reversible, in #195's "Decisions to confirm"):
+- **D12, reversible: m3's own decisions** Undo: per item in #195's "Decisions to confirm"; PR 3. (in #195's "Decisions to confirm"; superseded in part by D17):
   import-clean proved by a `check-oss` target that builds each `oss/`
   package alone from a copy; `oss/` packages standalone with their own
   lockfile, no workspace inheritance; directories only when the product has
@@ -464,8 +476,24 @@ Merge order, bottom of each stack first.
   into PR 1 with no conflict, the regenerated Cursor rule matches, and
   `#196`'s core.md change is one additive bullet. PR 1 stays as is (core.md
   "merge `main` in only on a conflict"). Undo: merge `main` in.
+- **D13, reversible (Owner, 07:00 UTC): the root's allowlist (C1).** Undo: drop the entries from `agents/allowlists/`; PR 5. Allowlist `create_session`, `archive_session`, scheduled wakes and exactly the Bash command `merge_gate.py --merge`; raw merge tools (`merge_pull_request`, `gh pr merge`, the merge API, auto-merge) keep prompting. m4.s1, PR 5.
+- **D14, one-way (Owner, 06:21 UTC): merge PR 1 alone (C2).** The Owner merged #194 before PR 2, rather than back to back.
+- **D15, one-way (Owner, 06:32 UTC): merge PRs 2 and 3 (C3).** After the root's restack (D10).
+- **D16, reversible (Owner, 06:58 UTC): confirm m1's decisions (C4).** Undo: as D11. D11 stands.
+- **D17, reversible (Owner, 07:05 UTC): OSS starts in its own repo (C5).** Undo: restore `oss/` from PR 3; PR 6. Commercial depends on its published package (the nowline pattern); `oss/`, `check-oss` and solo.md's "may go public lives in the monorepo" go; a two-line note covers an unplanned carve-out. Reverses spec section 6's middle case. m3.s2 dropped. m4.s4, PR 6.
+- **D18, reversible (Owner, 05:15 UTC): continue past the $60 budget (C6).** Undo: set a cap and stop units that would cross it.
+- **D19, reversible (Owner, 06:55 UTC): close the worker guard's gaps (C7).** Undo: revert PR 5's guard commits. `disallowedTools` on `plan-worker` first, then the Bash pattern fixes. m4.s3, PR 5.
+- **D20, reversible (Owner, 07:10 UTC): confirm m2's decisions (C8).** Undo: per item in #197's "Decisions to confirm"; PR 2. Root merges opt in per repo with `Merge deploys:`; the gate merges itself; and the rest of #197's "Decisions to confirm".
+- **D21, reversible (Owner, 07:15 UTC): m2's follow-ups (C9).** Undo: change the `Merge deploys:` line or drop the opt-in; PRs 4 and 6. This repo is `Merge deploys: dev` (the Owner's call over the root's `prod`: `main` is the Owner's dev environment and a bad merge is one revert). A per-repo carve-out lets this repo's prose rules merge by the root, enforcement files staying on the floor (m4.s6). Writing the line (m4.s5), the cosmetic fix, the main review now, and m4 on the new orchestrator.
+- **D22, reversible (Owner, 06:45 UTC): a hook keeps a session's title on its status (C10).** Undo: remove the hook from `claude-hooks.json`; PR 5. Over the root's "root sets children's titles": standalone sessions have no root. m4.s2, PR 5.
+- **D23, reversible (Owner, 07:20 UTC): no walk batching.** Undo: none needed. The root proposed sending pick-only items on one reply line; the Owner declined. The walk stays one item per turn.
+- **D24, reversible: m4 as three PRs, all from `main`, in parallel.** PR 4 is the gate carve-out alone (`[study]`, `[security]`: it changes "a repo can't lower the floor"); PR 5 bundles the enforcement steps (allowlist, title hook, worker guard: all floor paths, all the Owner's merge); PR 6 is the prose (OSS repo rule, the `Merge deploys:` writers). Fewer PRs than one per step, because the Owner merges every floor PR anyway and said PR overhead is the cost to cut. Undo: split a PR.
+- **D25, reversible: this repo's `Merge deploys: dev` line goes in PR 4, not PR 6.** `AGENTS.md` stays on the floor, and PR 4 waits for the Owner anyway; with the line and the carve-out on `main`, PR 6 is the first PR the root can try to merge itself. Undo: move the line.
+- **D26, reversible: the main review runs as its own `[deep]` child beside m4.** Its findings become steps or walk items; one that lands in a running PR's files goes to that PR's driver. Undo: none needed.
+- **D28, reversible: the main review returns its register entry instead of committing it.** `personal-codebase-review` logs each review in `specs/reviews/`; a note-only child has no PR to land it in, so the root carries the entry into the closing PR with this file. Undo: land it in its own PR.
+- **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
-### Deviations
+## Deviations
 
 Where `personal-plan-orchestrate` (as it stands) and this spec disagreed,
 and what the root did:
@@ -529,6 +557,12 @@ and what the root did:
     grew to 430k through its subagents' runs (97M cached Sonnet tokens), so
     a driver started after the build, or a builder that ends when its units
     return, would still save most of the Sonnet line.
+15. **The root's own file edits.** Two of the root's scripted edits to this
+    file missed their anchors silently and dropped sections (the Check-in
+    queue and deviations 10-14 were missing from 04:20 to 05:15 UTC, and the
+    restore duplicated PR 3's row until 06:35 UTC). A
+    file this hot wants edits that fail loudly, or a script that owns the
+    Run sections; input for m2.s2.
 16. **Main review at the check-in.** Spec: `personal-codebase-review`
     incremental on `main` once per check-in. Nothing from this run is on
     `main` yet, so there was nothing to review; it runs after the merges.
@@ -562,192 +596,103 @@ and what the root did:
     #197 merged, so m3's archive met #197's new guard (work in the file),
     not the 🏁-title one m1 and m2 met. A run that changes its own
     tooling sees both halves.
-15. **The root's own file edits.** Two of the root's scripted edits to this
-    file missed their anchors silently and dropped sections (the Check-in
-    queue and deviations 10-14 were missing from 04:20 to 05:15 UTC, and the
-    restore duplicated PR 3's row until 06:35 UTC). A
-    file this hot wants edits that fail loudly, or a script that owns the
-    Run sections; input for m2.s2.
+22. **The run moved to the new skill mid-run.** m2 merged the redesigned `personal-plan-orchestrate`, and the plugin resynced into this session. Per D21 the root resumed under it at 07:30 UTC: `start.md`, then this file reshaped to its `file.md` shape (header lines, top-level run sections, `State:` per step, the walk's answers as D13-D23). Deviations 1-21 describe the old skill against the spec; from here the file is the new skill's.
+23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
-### Check-in queue
+## Check-in queue
 
-One-way and security items first, then merges in order, then discussion.
-
-- **C1, security boundary: the root's allowlist (conflict 23): answered
-  (a), the Owner, 06:45 UTC.** Becomes m4.s1. Was: Adding
-  `merge_pull_request`, `create_session`, `archive_session` and scheduled
-  wakes to `agents/allowlists/` so an unattended root doesn't stall on a
-  prompt. Recommend: allowlist `create_session`, `archive_session` and wakes
-  now, plus exactly the Bash command `merge_gate.py --merge` (m2's gate
-  does the merge itself, so allowing that command allows only merges the
-  gate clears); the raw merge tools stay prompting. Choices: (a) that,
-  (b) all four including raw merges, (c) none yet.
-- **C2, merge: PR 1, #194 (m1, `[study]`): answered (b), merge now,
-  by the Owner's merge at 06:21 UTC.** Until PR 2 merges, `main`'s core.md
-  points at a planning skill and a walk skill that don't exist yet.
-  Was: Recommend merging it and PR 2
-  back to back, not alone: on its own core.md would send every session to a
-  planning skill and a walk skill that don't exist until m2. Order: #194,
-  then #197 once its child restacks it onto `main` and CI is green.
-  Choices: (a) merge with PR 2, (b) merge now, (c) changes first.
-- **C3, merge: PR 3, #195 (m3, `[check]`): answered (a), by the
-  Owner's merge at 06:32 UTC.** Was: After PR 1 (it restacks onto
-  `main` itself). Recommend: merge once restacked and green. Choices: (a)
-  merge after PR 1, (b) changes first.
-- **C4, discussion: m1's decisions to confirm: answered (a), confirm
-  all, the Owner, 06:58 UTC.** Was: (Decision log). Recommend
-  confirming all; the risk-floor additions (secrets, release and version
-  files) are the one worth a look.
-- **C5, where OSS code lives: answered (a), the Owner, 07:05 UTC.** OSS
-  gets its own repo from day one and commercial depends on its published
-  package (the nowline pattern); `oss/`, `check-oss` and solo.md's "may go
-  public lives in the monorepo" rule go; a two-line note covers an
-  unplanned carve-out. m3.s2 dropped. Becomes m4.s4. This reverses spec
-  section 6's middle case. Was (m3's decisions to confirm): (Decision log). Recommend
-  confirming all; standalone `oss/` packages (own lockfile) is the one with
-  a real trade-off: simpler carve-out, two dependency trees to update.
-- **C7, security boundary: the worker guard covers only Bash: answered
-  (a), the Owner, 06:55 UTC.** Becomes m4.s3. Was: From
-  #197's `/security-review`: a worker's MCP calls (`merge_pull_request`,
-  `push_files`) and nested subagents bypass it, and quoting or option
-  tricks (`git 'push'`, `git --git-dir . push`, `npm --registry=x
-  publish`) slip its regexes. The guard predates #197. Recommend: (a) a new
-  step and PR after #197, a `disallowedTools` list on `plan-worker` first,
-  then the regex fixes; (b) fold it into #197; (c) defer.
-- **C8, discussion: m2's decisions to confirm: answered (a), confirm
-  all, the Owner, 07:10 UTC.** Was (in #197): The one that
-  matters: root merges are opt-in per repo through a `Merge deploys:
-  nothing|dev|prod` line in AGENTS.md (absent means the gate never
-  clears), and `merge_gate.py --merge` does the merge itself. Others:
-  stack only on a merge-ready base, main review as its own `[deep]` unit,
-  no milestone handoff file in a run, codebase-review walks in its own
-  session, `personal-plan` cuts the run branch by git plumbing, plan-cost
-  driver figures are estimates. m2 also edited standards beyond the name
-  fill-ins and deleted plan-markers.md, because the retired skills made
-  them wrong. Recommend confirming all.
-- **C9, discussion: m2's follow-ups: answered (a), the Owner, 07:15
-  UTC,** with this repo at `Merge deploys: dev` (the Owner's call over the
-  root's `prod`, then `nothing`: every session's plugin syncs from `main`,
-  which is the Owner's dev environment, and a bad merge is one revert).
-  Becomes m4.s5 (write the line), the cosmetic fix folded into a skills
-  PR, the main review now, then m4 on the new orchestrator. The floor
-  carve-out: answered (a), m4.s6. Walk batching (proposed as m4.s7): answered (b), not added; the walk stays one item per turn. Was: Also from m2's (c) report: #196's
-  `personal-owner-runbook/templates/runbook.html` and `specs/owner-runbook.md`
-  still mention the deleted merge-train digest (cosmetic, one line each). Recommend steps, after #197 merges:
-  `personal-repo-baseline` and m3's scaffold write the `Merge deploys:`
-  line; a re-run of `/code-review` over the stack once it's on `main`
-  (the restack reopens the review round anyway when the diff changes).
-  Not tested: a live orchestrated run, real `create_session` and
-  `archive_session`, `merge_gate.py` against live GitHub.
-- **C10, the session-title rule: answered, a hook.** The root recommended
-  the root setting its children's titles; the Owner prefers a hook,
-  because standalone sessions (an Execute session, a planning session, the
-  root itself, any ad hoc session) have no root to retitle them. The root
-  agrees: a root-side fix covers children only. Becomes m4.s2.
-- **C6, budget: answered (a), accept.** The Owner, in chat: "continue even
-  with the budget overage". The check-in still reports spend.
+None open. The walk's answers are D13-D23.
 
 ## Steps
 
-### m1 - Standards
+### ✅ m1 - Standards (done)
 
-State: done, PR 1 (#194) merged 06:21 UTC. s1 `a4ff0e3` (Opus subagent), s2
-`632a36b`, s3 `4bb8396` (Haiku subagent), review fixes `d77c02c`: solo.md,
-core.md bullets, conflicts 1-22 across the standards, docs map; conflict 23
-went to the check-in (C1).
-
-#### s1 - [deep] Write `standards/solo.md` and the core.md bullets
+#### ✅ s1 - [deep] Write `standards/solo.md` and the core.md bullets (done)
+State: done `a4ff0e3`, PR 1. solo.md and the core.md bullets, by an Opus subagent.
 The operating model above; core.md gets "Optimize for the Owner's time",
 "Size the ask", the monorepo default, and the rewritten Queue sessions,
 approval, walk and merge bullets; Cursor rule regenerated.
 
-#### s2 - [exec] Apply conflicts 1-23 to the standards files
+#### ✅ s2 - [exec] Apply conflicts 1-23 to the standards files (done)
+State: done `632a36b`, PR 1. Conflicts 1-22 across the standards; 23 went to the walk (D13).
 Link back to solo.md rather than restating it.
 
-#### s3 - [fast] Docs map and validation
+#### ✅ s3 - [fast] Docs map and validation (done)
+State: done `4bb8396`, PR 1. The docs map, by a Haiku subagent; review fixes `d77c02c`.
 standards/README.md, plugins/README.md examples, README.md, `make -C agents
 -j4 -O validate test`.
 
-### m2 - Orchestrator and walk
+### ✅ m2 - Orchestrator and walk (done)
 
-State: done, PR 2 (#197) merged 06:32 UTC (`29d4653`), 103 files. s1 orchestrate
-redesigned around the milestone file (Fable xhigh subagent); s2 `merge_gate.py`
-with 49 tests, `plan_state.py` as the file's parser, gate-era scripts
-deleted; s3 `personal-walk`; s4 `personal-plan` (Opus subagent); s5
-model-tiers, merge-train, plan-markers.md and ship-pr's baton retired; s6
-skills aligned. `/code-review` high 7 fixed; `/security-review` 2 fixed, 1
-to the walk (C7).
-
-#### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
+#### ✅ s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file (done)
+State: done `db01951`, PR 2. The skill rebuilt around this file, by a Fable xhigh subagent.
 The worth-orchestrating call, per-wave choice (self, subagent, child session),
 worktree per unit, start and crash-resume from the file, the per-PR Sonnet
 driver, review layers, check-in walk, child checks at each wake, child
 archive, merge-train's rubric folded in.
 
-#### s2 - [exec] Scripts and tests
+#### ✅ s2 - [exec] Scripts and tests (done)
+State: done `bb0aae8`, PR 2. `merge_gate.py` with 49 tests, `plan_state.py` as the file parser, the gate-era scripts deleted.
 Every orchestrate script that encodes today's gates (`plan_state.py`,
 `wave_end.py`, `worker_guard`, `reviewer_guard`, `orchestrate_gate`,
 `check_wave`, `cost_table`, `token_tally`): keep, change or delete each, with
 tests. Add the merge-gate script (path risk floor, GitHub facts, deploy
 check) with a test per refusal.
 
-#### s3 - [exec] `personal-walk`
+#### ✅ s3 - [exec] `personal-walk` (done)
+State: done `fef4d8f`, PR 2. `personal-walk`; the codebase review walks itself, no card.
 Rename and generalize review-walk; `personal-codebase-review` calls it.
 
-#### s4 - [deep] `personal-plan`
+#### ✅ s4 - [deep] `personal-plan` (done)
+State: done `efcddc0`, PR 2. The planning entry skill, by an Opus subagent.
 The entry skill: spec with milestones, tier tags through
 `personal-plan-tag-tiers`, the Owner's review, the Execute or Orchestrate
 call, "Start the orchestrator now?", the fresh session, then 🏁.
 
-#### s5 - [exec] Retire what's folded in
+#### ✅ s5 - [exec] Retire what's folded in (done)
+State: done `459c574`, PR 2. model-tiers, merge-train and plan-markers.md gone; ship-pr's baton stripped.
 Delete `personal-plan-model-tiers` and `personal-merge-train` (and
 `personal-plan-segment` if unused); strip ship-pr's baton and recheck paths;
 `card_guard.py` if it only served session-per-PR; plugin README rows.
 
-#### s6 - [exec] Align the skills m1's standards contradict
+#### ✅ s6 - [exec] Align the skills m1's standards contradict (done)
+State: done `a1fc94c`, PR 2. tag-tiers, ship-pr and the Copilot template aligned; review fixes `56f5c9e`.
 Follow-up from m1 (D5): `personal-plan-tag-tiers`' mode ladder and
 ultracode rule, `personal-ship-pr`'s "Pause after each step" citation and
 merge text, `personal-repo-baseline`'s Copilot security line (conflict 14).
 
-### m3 - Repo shape
+### ✅ m3 - Repo shape (done)
 
-State: s1 done, PR 3 (#195) merged 06:32 UTC (`4c0c1cd`): repo shape first, a
-per-language workspace layout (`monorepo.md`), a runbook template; s2
-parked until PR 2 merges.
-
-#### s1 - [exec] `personal-new-project` scaffolds a monorepo
+#### ✅ s1 - [exec] `personal-new-project` scaffolds a monorepo (done)
+State: done `2547b50`, PR 3. Repo shape first, a per-language workspace layout, a runbook template.
 Workspace layout per language, import-clean `oss/` packages, and a short
 runbook for the day CI time hurts (affected-only CI) and the day a package
 goes public (subtree split or Copybara).
 
-#### s2 - [fast] Test the `check-oss` recipe
-Dropped: C5 removes `check-oss`.
-
-Each milestone is one PR. m1 runs here; m2 and m3 run under the new model once
-m2 lands, which is also its first test.
-
-### m4 - Follow-ups from the run
-
-State: todo; grouped into PRs after the walk, by risk.
+### ⬜ m4 - Follow-ups from the run
 
 #### s1 - [exec] Allowlist the root's calls (C1)
+State: todo, PR 5.
 `agents/allowlists/`: `create_session`, `archive_session`, scheduled
 wakes, and exactly the Bash command `merge_gate.py --merge`; raw merge
 tools keep prompting. Tests per the allowlist suite. `[security]`.
 
 #### s2 - [exec] A hook that keeps a session's title on its status
+State: todo, PR 5.
 Deviation 19, C10. Where a session can be renamed, a Stop hook compares
 the emoji of the turn's last status line with the title's, and when they
 differ, or the title was never set, it blocks the stop once with the
 retitle to make. Covers every session, root or not.
 
 #### s3 - [exec] Close the worker guard's gaps (C7)
+State: todo, PR 5.
 `disallowedTools` on `plan-worker` first (`merge_pull_request`,
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
 
 #### s4 - [exec] OSS starts in its own repo (C5)
+State: todo, PR 6.
 solo.md "Repos: monorepo by default" and core.md "One repo per product":
 OSS is its own repo from day one, consumed by the commercial repo as a
 published package (the nowline pattern); drop "a package that may go
@@ -757,17 +702,20 @@ public lives in the monorepo"; a two-line note for an unplanned carve-out
 half; point new OSS at its own scaffold.
 
 #### s5 - [exec] Write the `Merge deploys:` line (C9)
+State: todo, PR 6.
 `personal-repo-baseline` and `personal-new-project` ask the Owner for the
-value per repo and write it, never guessing; this repo's AGENTS.md gets
-`Merge deploys: dev`. Fold in the cosmetic fix: #196's runbook template and
+value per repo and write it, never guessing (this repo's own line is in
+m4.s6, D25). Fold in the cosmetic fix: #196's runbook template and
 `specs/owner-runbook.md` stop mentioning the merge-train digest.
 
 #### s6 - [deep] Root-mergeable prose rules in this repo (C9)
+State: todo, PR 4.
 A per-repo opt-in in `merge_gate.py`: prose rules (standards and skills'
 Markdown, core.md) clear at `[skim]`/`[check]` with green CI; the gate
 itself, hooks, guards, `agents/allowlists/`, `.claude/` settings, CI and
 `AGENTS.md` (it holds the merge setting) stay on the floor. A test per
-path class. `[security]`; changes the gate's "a repo can't lower it"
+path class. This repo's `AGENTS.md` gets `Merge deploys: dev` and the
+opt-in (D25). `[security]`; changes the gate's "a repo can't lower it"
 contract, so `[study]`.
 
 ## Open questions
