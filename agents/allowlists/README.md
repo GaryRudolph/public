@@ -63,7 +63,8 @@ Owner seeing the hop. The five root calls cost more, for the same reason:
 - `send_later` queues a message into the calling session, which a steered
   session can use to keep itself awake. `delete_trigger` can delete any
   scheduled task on the account, the Owner's own included, with its run
-  history. `list_triggers` only reads.
+  history, and deleting a scheduled task also deletes every session that task
+  started. `list_triggers` only reads.
 
 Interrupting sessions, the other trigger writers (`create_trigger`,
 `update_trigger`, `fire_trigger`) and every raw merge route (the GitHub MCP

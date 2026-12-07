@@ -211,7 +211,7 @@ else and writes nothing.
 when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
 drivers both dispatch, and it denies the clearly outward commands
 (`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write, a `gh api` call that isn't a GET,
-a goreleaser release, package publishers) and a run of the repo's own
+a goreleaser release, package publishers, and `merge_gate.py` with `--merge`: only the root merges) and a run of the repo's own
 publish, release or deploy script or make target without its dry-run form.
 Every other caller gets no output and exit 0, and so does any error of the
 hook's own: it sees every `Bash` call of every session, so it fails open.
@@ -219,7 +219,13 @@ hook's own: it sees every `Bash` call of every session, so it fails open.
 The guard reads Bash only, so `plan-worker.md`'s frontmatter closes the
 rest with `disallowedTools` (a comma-separated string, Claude Code's own
 field): the GitHub `merge_pull_request`, `push_files` and
-`enable_pr_auto_merge` tools; `Agent` and `Task`, so a worker's nested
+`enable_pr_auto_merge` tools and the GitHub write tools that push, open or edit
+a PR, or change what the merge gate reads (`create_or_update_file`,
+`delete_file`, `create_branch`, `update_pull_request_branch`,
+`create_pull_request`, `update_pull_request`, `pull_request_review_write`,
+`add_issue_comment`, `add_reply_to_pull_request_comment`,
+`resolve_review_thread`, `actions_run_trigger`, `create_repository`,
+`fork_repository`); `Agent` and `Task`, so a worker's nested
 subagent can't run outside the guard and a worker does its unit itself; the
 session tools (`create_session`, `archive_session`, `unarchive_session`,
 `interrupt_session`, `send_message`, `switch_environment`,
@@ -248,7 +254,13 @@ subcommand, so `npm --registry x publish --dry-run` passes and
 `npm publish --dry-run=false` doesn't. A package script named
 `release`, `publish` or `deploy` is caught behind `npm --prefix d run`,
 `pnpm --filter p run`, `yarn workspace p` and a bare `pnpm release`, and a
-script behind `bash -o pipefail`.
+script behind `bash -o pipefail` or `bash -euo pipefail` (a short-flag cluster
+ending in `o` or `O` takes the next word). A subcommand ends at whitespace or a
+separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
+`git -c push.default=x status` and `git -C push status` pass, as does a quoted
+`-c alias.l='log --oneline'`; only an alias value that began with `!` or is a
+push is read as one. A worker's `merge_gate.py --merge` is denied by any path,
+however the word is quoted; `merge_allow.py` stays silent for every subagent.
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside

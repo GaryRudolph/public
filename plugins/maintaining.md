@@ -37,7 +37,7 @@ harness's:
   with different emoji, or the title was never set, and names the
   `set_session_title` call to make. It reads the transcript, since the
   current title isn't in the hook's input (the last `set_session_title`
-  call, or a `custom-title` row). It does nothing in plan mode, when the
+  call that names this session, or a `custom-title` row). It does nothing in plan mode, when the
   turn has no status line, or where the session can't be renamed: no
   `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
   `PERSONAL_TITLE_GUARD=0` turns it off; the script's docstring has the
@@ -45,7 +45,8 @@ harness's:
   lets the root's merge command through without a prompt (D30): it prints an
   `allow` only for exactly `python3 -I <this plugin's merge_gate.py> --repo
   <owner/repo> --pr <digits> --merge`, after refusing any shell syntax and
-  splitting with `shlex`, and prints nothing for everything else, never a
+  splitting with `shlex`, and prints nothing for everything else (a call from
+  any subagent, whose hook input has an `agent_type`, included), never a
   `deny` or `ask`, so the usual prompt decides. `PERSONAL_MERGE_ALLOW=0`
   turns it off. What the Claude Code hooks and permissions docs say of an
   `allow`: it skips the permission prompt in default and acceptEdits modes,
@@ -57,7 +58,10 @@ harness's:
   agent, named in the Claude manifest's `agents` field. The manifest has no
   `workflows` field. The agent's `disallowedTools` frontmatter (a
   comma-separated string) names the GitHub merge, push-files and auto-merge
-  tools, `Agent` and `Task` (a worker does its unit itself: a subagent of its
+  tools and the GitHub write tools that push, open or edit a PR or comment
+  (`create_or_update_file`, `create_pull_request`, `add_issue_comment` and the
+  rest; `orchestrate_check.py` holds the list and reads a string or a YAML
+  list), `Agent` and `Task` (a worker does its unit itself: a subagent of its
   own would run outside `worker_guard.py`), and the session, card and
   scheduled-task tools; `tests/orchestrate_check.py` fails when one is
   missing.

@@ -60,7 +60,7 @@ default for marketplaces added this way.
 - Install **`personal`**. This is the one that has to be on the account.
   Besides skills it now carries pieces only Claude Code uses, named in the
   Claude manifest: one agent (`plan-worker`) and
-  `hooks/claude-hooks.json` with four `PreToolUse` hooks and a `Stop` hook.
+  `hooks/claude-hooks.json` with five `PreToolUse` hooks and a `Stop` hook.
   The first `PreToolUse` hook, `worker_guard.py` on `Bash` as its own
   entry, keeps the plan workers from outward commands such as `git push` or the repo's own publish, release and
   deploy scripts without their dry-run form; it is for
@@ -80,13 +80,20 @@ default for marketplaces added this way.
   open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
+  A fifth, `merge_allow.py` on `Bash`, lets the root's one merge command
+  (`python3 -I <this plugin's merge_gate.py> --repo <o/r> --pr <n> --merge`)
+  through without a prompt and says nothing about any other command or any
+  subagent's call; `PERSONAL_MERGE_ALLOW=0` turns it off.
   The `Stop` hook, `title_guard.py`, blocks a stop once when the session's
   title and the turn's last status line lead with different emoji, or the
   title was never set; `PERSONAL_TITLE_GUARD=0` turns it off.
 - **Permissions for orchestrate.** The root's privileged calls
   (`create_session`, `archive_session`, `send_later` and the merge inside
-  `merge_gate.py --merge`) may raise a prompt, and whether to allow them is
-  the Owner's call. A headless run (`claude -p`, the SDK) has no one to
+  `merge_gate.py --merge`) don't raise a prompt on an account with the
+  allowlist: `create_session`, `archive_session` and `send_later` are on it
+  (D13), and the merge command passes through `merge_allow.py`. Without the
+  allowlist or the hook each one may raise a prompt, and whether to allow
+  them is the Owner's call. A headless run (`claude -p`, the SDK) has no one to
   answer, so a call it doesn't allow is denied and the run falls back as the
   adapter says. Allow `git add`, `git commit`, `git push` and the repo's test
   commands there, and leave `gh pr`, tag and deploy commands out.
@@ -429,9 +436,11 @@ and hooks. It warned, when the manifest still had a `workflows` field (since
 removed, so recheck), that the `agents` declare unsupported behavior and the
 `workflows` are ignored. The remaining `agents` entry is the orchestrate kit's
 Claude Code `plan-worker`, and Muse runs the passive skill. Muse also loads
-`hooks/claude-hooks.json`; its four `PreToolUse` hooks do nothing for a
+`hooks/claude-hooks.json`; its five `PreToolUse` hooks do nothing for a
 tool call that isn't a plan worker's Bash call, the creation of a PR, a
-session card or `create_session`, or `archive_session`, and its `Stop`
+session card or `create_session`, or `archive_session`, apart from
+`merge_allow.py`, which looks at every Bash call and prints nothing unless
+it is exactly the root's merge command, and its `Stop`
 hook (the title guard) does nothing where the session can't be renamed. The
 install steps below aren't confirmed; check them on first use:
 
