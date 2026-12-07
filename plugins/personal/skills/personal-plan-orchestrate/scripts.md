@@ -422,8 +422,9 @@ however the word is quoted, with the interpreter named by a path
 `-m pdb`, `-m trace`, `-m runpy`, `-m coverage run`; the gate check reads
 every module's operands, a reader's such as `-m doctest` too), behind a launcher
 (`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run`, past their value options
-such as `--python-preference`), as a program Python reads from stdin when the
-command names the gate, and with a glob or a brace expansion's comma list
+such as `--python-preference`), as a program Python reads from stdin or as
+code given with `-c` or `-e` (`python3 -c "exec(open('x/merge_gate.py').read())"
+--merge`) when the command names the gate, and with a glob or a brace expansion's comma list
 that can name it (up to 64 alternatives; a `{a..z}` sequence is not
 expanded);
 `merge_allow.py` stays silent for every subagent. The release-script check

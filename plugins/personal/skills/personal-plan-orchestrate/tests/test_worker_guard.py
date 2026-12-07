@@ -389,8 +389,8 @@ MERGE_OK = (
     "cat x/merge_gate.py", "grep -n merge x/merge_gate.py", "grep -n -- --merge x/merge_gate.py", "python3 -m pytest tests/test_merge_gate.py",
     "python3 tests/test_merge_gate.py --merge", "shellcheck x/merge_gate.py --merge", "git add x/merge_gate.py && git commit -m 'm1.s1 Fix merge_gate.py --merge'",
     "echo 'merge_gate.py --merge'", "python3 -I x/merge_gate.py --repo o/r --pr 3 --mergeable", "python3 -I x/merge_gate.py --repo o/r --pr 3 --floor",
-    "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate' --merge",
-    "/usr/bin/python3 x/merge_gate.py --repo o/r --pr 3", ".venv/bin/python -c 'import merge_gate' --merge", "python3 -m merge_gate --floor",
+    "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate'",
+    "/usr/bin/python3 x/merge_gate.py --repo o/r --pr 3", ".venv/bin/python -c 'print(1)' --merge", "python3 -m merge_gate --floor",
     "python3 -m merge_gatekeeper --merge", "uv run python3 x/merge_gate.py --repo o/r --pr 3", "uv run pytest tests/test_merge_gate.py --merge",
     "poetry run python -m pytest", "python3 - --merge < x/other.py", "echo hi | python3 - --merge", "cat x/merge_gate.py | python3 -c 'print(1)'",
     "python3 x/merge_{a,b}.py --merge", "python3 -I x/*_test.py --merge",
@@ -756,6 +756,27 @@ def python_by_any_build_name_or_uv_tool_run_and_a_read_only_module():
         assert not wrongly_denied(agent, PYTHON_NAME_OK), wrongly_denied(agent, PYTHON_NAME_OK)
         assert not wrongly_denied(agent, READ_MODULE_OK), wrongly_denied(agent, READ_MODULE_OK)
         assert not missed(agent, READ_MODULE_GATE_BAD), missed(agent, READ_MODULE_GATE_BAD)  # the gate check reads every module
+
+
+CODE_GATE_BAD = (
+    # code given on the command line that names the gate, with a merge flag after it (PR209 round 3)
+    "python3 -c \"import runpy; runpy.run_path('scripts/merge_gate.py', run_name='__main__')\" --merge --repo o/r --pr 3",
+    "python3 -c \"exec(open('scripts/merge_gate.py').read())\" --merge", "perl -e 'do \"scripts/merge_gate.py\"' --merge",
+    "python3 -c 'import merge_gate; merge_gate.main()' --merge", ".venv/bin/python -c 'import merge_gate' --merge",
+    "perl -le 'do \"scripts/merge_gate.py\"' --merge", "bash -c 'python3 x/merge_gate.py \"$@\"' _ --merge",
+)
+CODE_GATE_OK = ("python3 -c \"print(1)\" --merge", "python3 -c \"exec(open('scripts/merge_gate.py').read())\" --floor",
+                "perl -e 'print 1' --merge", "node -e 'console.log(1)' --merge")
+
+
+@case
+def code_given_on_the_command_line_cannot_run_the_gate_with_merge():
+    for agent in WORKERS:
+        assert not missed(agent, CODE_GATE_BAD), missed(agent, CODE_GATE_BAD)
+        assert not wrongly_denied(agent, CODE_GATE_OK), wrongly_denied(agent, CODE_GATE_OK)
+    assert "merge_gate.py --merge run by code" in guard_bash(WORKERS[0], CODE_GATE_BAD[0])
+    for agent in OTHERS:
+        assert guard_bash(agent, CODE_GATE_BAD[0]) is None, agent
 
 
 DEEP_BRACES = "{," * 1000 + "}" * 1000  # past Python's default recursion limit (PR209 round 3)

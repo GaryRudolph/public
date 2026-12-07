@@ -34,7 +34,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   (`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run` and the others LAUNCHER
   lists), as a program Python reads from stdin (`python3 - --merge <
   merge_gate.py`, `cat merge_gate.py | python3 - --merge`, a process
-  substitution) when the command names the gate anywhere, or with a glob or
+  substitution) or as code given on the command line (`python3 -c
+  "exec(open('x/merge_gate.py').read())" --merge`, `perl -e 'do "x/merge_gate.py"'
+  --merge`) when the command names the gate anywhere, or with a glob or
   a brace expansion's comma list in the gate's word that can name it
   (`merge_g*.py`, `merge_{gate,x}.py`; up to 64 alternatives, and a `{a..z}`
   sequence is not expanded): only the root merges what the gate clears, and no
@@ -541,11 +543,24 @@ TOKEN = re.compile(r"[^\s;&|()<>`'\"=]+")
 MAY_NAME_GATE = re.compile(r"merge_|[*?\[{]")
 
 
+def names_gate(command):
+    """Whether any word of command, its quoted strings read too, can name the gate: a program read from stdin or code
+    given on the command line (`python3 -c "exec(open('x/merge_gate.py').read())" --merge`) can run it from there."""
+    return any(MAY_NAME_GATE.search(t) and could_be_gate(t) for t in TOKEN.findall(unquote_words(command)))
+
+
+def runs_code(word):
+    """Whether word is a Python, another interpreter or a shell, which runs code given on the command line when
+    script_of() finds no script (or only a quoted string) after it."""
+    base = name_of(word)
+    return bool(PYTHON.match(base)) or base in OTHER_INTERPRETERS or base in SHELLS
+
+
 def merge_problem(command):
     """Why a worker may not run command because it runs merge_gate.py with --merge, or None: by any path, quoted or not,
     named by a glob or brace expansion, as a module (`-m merge_gate`, `-m scripts.merge_gate`), or as a program read from
-    stdin (`python3 - --merge < merge_gate.py`, `cat merge_gate.py | python3 - --merge`) when the command names the gate
-    anywhere. A launcher (`uv run`) is read by problem(). Only the root merges what the gate clears, and a dry-run form
+    stdin (`python3 - --merge < merge_gate.py`, `cat merge_gate.py | python3 - --merge`) or as code given with -c or -e
+    (`python3 -c "exec(open('x/merge_gate.py').read())" --merge`) when the command names the gate anywhere. A launcher (`uv run`) is read by problem(). Only the root merges what the gate clears, and a dry-run form
     does not make a merge safe."""
     text = unquote_words(HEREDOC.sub(r"\1\4", command))
     text = QUOTED.sub(lambda m: "merge_gate.py" if GATE_WORD.fullmatch(m.group(0)) else "''", text)
@@ -556,10 +571,12 @@ def merge_problem(command):
         if not words or not any(MERGE_FLAG.fullmatch(a) for a in words[1:]):
             continue
         script = script_of(words[0], words[1:])
-        if not script:
+        if script in (None, "''"):  # code given on the command line (`-c`, `-e`, `--eval`, `-p`), set aside as ''
+            if runs_code(words[0]) and names_gate(command):
+                return "merge_gate.py --merge run by code given on the command line (only the root merges)"
             continue
         if STDIN_SCRIPT.fullmatch(script):  # a program read from stdin: the gate named anywhere feeds it
-            if any(MAY_NAME_GATE.search(t) and could_be_gate(t) for t in TOKEN.findall(unquote_words(command))):
+            if names_gate(command):
                 return "merge_gate.py --merge read from stdin (only the root merges)"
         elif could_be_gate(script):
             return "merge_gate.py --merge (only the root merges)"
