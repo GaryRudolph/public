@@ -2,6 +2,8 @@
 
 What a plan is expected to cost before it runs, and the Cost table that compares the estimate with the actuals. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (review gate, STOP gate semantics, delegating).
 
+Inside a run, [solo.md](solo.md) wins where it differs. A run keeps one budget in the milestone file's header and no Cost table or cost-guard stop: crossing the budget is a check-in item ([solo.md](solo.md#waiting-cheaply)). The tables below stay for estimating a plan and for a run made the old way until the orchestrator rework retires its scripts.
+
 Contents:
 
 - [Expected cost](#expected-cost)
@@ -52,7 +54,7 @@ The [Cost table](#cost-table) budgets each wave at kickoff from per-step anchors
 
 **Kickoff row** (passive driver). The kickoff chat reads the skill and plan, tags, and writes the markers, the Kickoff and the Cost table, the same work as the orchestrator's kickoff part below: about 1.5M and $1.0 on Opus 5.5 (high).
 
-**Orchestrator row** (orchestrate only). The parent runs Sonnet 5.5 (high) by default, or Opus 5.5 (high) under `parent opus`. Its work is resending its own context, not writing, so its tokens don't change with the model and its dollars follow the rates: Sonnet is half of Opus at every rate ([Model price table](plan-models.md#model-price-table)). Where its review is inline (Grok Build Desktop, until its phase 3) the review is part of its wave share below; where it is a subagent, the wave's row carries it:
+**Orchestrator row** (orchestrate only). The parent runs Sonnet 5.5 (high) by default, or Opus 5.5 (high) under `parent opus`; in a run the root is always Opus high ([solo.md](solo.md#how-the-root-runs-a-wave)). Its work is resending its own context, not writing, so its tokens don't change with the model and its dollars follow the rates: Sonnet is half of Opus at every rate ([Model price table](plan-models.md#model-price-table)). Where its review is inline (Grok Build Desktop, until its phase 3) the review is part of its wave share below; where it is a subagent, the wave's row carries it:
 
 | Part | ~Tokens | ~$ Sonnet high | ~$ Opus high |
 |---|---|---|---|

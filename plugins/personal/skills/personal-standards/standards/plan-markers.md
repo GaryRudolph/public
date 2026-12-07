@@ -2,6 +2,8 @@
 
 The STOP marker and Kickoff templates a passive driver writes into a plan. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (review gate, STOP gate semantics, delegating).
 
+Inside a run, [solo.md](solo.md) wins where it differs. A run has no STOP marker, Kickoff block or `mode:` line: nothing stops for a model swap, approval is the plan's, and state lives in the milestone file. These templates stay until the orchestrator rework retires the skills that write them.
+
 Contents:
 
 - [STOP marker template](#stop-marker-template)

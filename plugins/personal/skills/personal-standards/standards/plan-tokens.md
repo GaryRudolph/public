@@ -2,6 +2,8 @@
 
 Where a run's token counts come from and how they're written into the plan. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (review gate, STOP gate semantics, delegating).
 
+Inside a run, [solo.md](solo.md) wins where it differs. A run keeps one token budget in the milestone file's header, reports spend against it at each check-in, and treats crossing it as a check-in item ([solo.md](solo.md#waiting-cheaply)). The Token log below is for a plan run the old way and stays until the orchestrator rework retires its scripts.
+
 Contents:
 
 - [Token accounting — source precedence](#token-accounting--source-precedence)
