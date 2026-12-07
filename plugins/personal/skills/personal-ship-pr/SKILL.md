@@ -2,7 +2,7 @@
 name: personal-ship-pr
 description: >-
   Takes a finished change from draft PR to merge-ready (review guide,
-  /code-review, CI, requested reviews), then stops for the Owner to merge.
+  /code-review, CI, requested reviews), then stops: the Owner or the root merges.
   Use for "open a PR", "PR this", "ship it", "ship it fast", "punch it
   chewie", "make it so" (as the whole message), "get this ready to merge",
   when task-branch work is done or a PR just opened, and for "fix the
@@ -11,7 +11,7 @@ description: >-
 
 # personal-ship-pr
 
-The loop around a PR, from draft to the Owner's merge. This file adds the
+The loop around a PR, from draft to merge-ready. This file adds the
 order, the waits and the exits to [`review-agent.md`](../personal-standards/standards/review-agent.md)
 "Agent reviews on a PR" (the triage) and [`git.md`](../personal-standards/standards/git.md)
 "Pull Requests" (the description, tagalongs); read those sections only.
@@ -21,13 +21,13 @@ The loop has standing approval however it started: the Owner's "ship it",
 after a PR opened, or an orchestrate run completing. The go-ahead phrases
 count only as the whole message or a closer after a finished change ("make
 it so the retry backs off" is a feature request). It's one step for
-core.md's "Pause after each step" and "Wait for approval": don't stop
-between its steps to ask or show progress. It stops only at an exit, or
-when the Owner said "draft only" or "hold" for this PR. It never merges:
-the Owner does.
+core.md's "Wait for approval": don't stop between its steps to ask or show
+progress. It stops only at an exit, or when the Owner said "draft only" or
+"hold" for this PR. It never merges: the Owner does, or, in a run, the root
+(solo.md "PRs and merges").
 
 Before each wait, check the fast lane (below): a trivial change skips
-the waits it lists and goes where it says.
+the waits it lists.
 
 When the Owner asks to fix a conflict on an open PR ("fix the conflict",
 "resolve conflicts"), whether this session drove it or not, go straight to
@@ -44,7 +44,7 @@ that reserves a step for the Owner, a draft the repo refuses, or the round
 cap. At every exit and at step 5, report as step 5 says and send one push
 notification where the harness has one (Claude Code's `PushNotification`):
 the PR, then the state or what's needed, in a line (`acme/orders#124 merge-ready: 3 fixed, 1 declined`, `acme/orders#124
-blocked, needs you: CI red on main too`). At an exit, cancel
+blocked, needs you: CI red on main`). At an exit, cancel
 any check-in or watch you started for this PR; at step 5, parking takes
 over.
 
@@ -57,8 +57,7 @@ latest base branch first, and rerun the checks if that brought anything
 in: this is the last time the branch is rebased (see "Keeping up with
 the base").
 
-Fold related follow-ons in as tagalongs, before the draft or in a later
-round, unless a git.md split criterion holds ("Related work rides along");
+Fold related follow-ons in as tagalongs, before the draft or later, unless a git.md split criterion holds ("Related work rides along");
 split-out work goes to a card.
 
 Run `personal-review-guide` in `walkthrough` mode, then `pr` mode, with the
@@ -93,8 +92,9 @@ loop starts (step 4).
   tally by tier and outcome, with the why for a decline.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
-  here: that's an exit. Leave the PR in draft and report the failure (red
-  on the base too, or which service it names).
+  here: that's an exit. A job failing with no link to the change gets one
+  re-run, then the report names it (red on the base too, or which service)
+  as a fix step for the root (solo.md "Flakes").
 
 Batch the fixes into one push. Run the review once; run it again only when
 the fixes rewrote a `[study]` area, or a finding's tier raised the PR's
@@ -224,10 +224,9 @@ finding tier, deepest first (`/code-review: [check] 2 fixed. Copilot:
 [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why),
 1 deferred (card)`, or `/code-review: skipped ([skim], no risk tags)`;
 a reviewer's part only when the repo requested it),
-any tagalongs, follow-on
-work queued as cards with the criterion that split each one out, whether
-an approval stands, and what waits on the Owner. Don't merge. The Owner
-merges, or says "merge it", and then git.md "Merging" applies.
+any tagalongs, follow-on work queued as cards with the criterion that split each out, whether
+an approval stands, and what waits on the Owner. Don't merge: the Owner
+merges, or says "merge it" (git.md "Merging"); in a run, the root does.
 
 Set this session's digest row `ready` (reference.md "The set digest").
 
@@ -247,10 +246,9 @@ tagalong) for `pr_state.py`'s `since_green` diff, not the push alone.
 
 The Owner can also call it ("fast lane", "just merge it", "skip
 Copilot", or "ship it fast" when the work is done) on a PR that doesn't
-qualify. That's the Owner's bypass, not a
-claim that the change is trivial: on a change tiered `[check]` or
-deeper, or with a risk tag, say so once in a line, then do it. "Full
-loop" turns the fast lane off for the PR.
+qualify. That's a bypass, not a claim that the change is trivial: on a
+change tiered `[check]` or deeper, or with a risk tag, say so once in a
+line, then do it. "Full loop" turns it off for the PR.
 
 When it applies, run it as reference.md "Running the fast lane" says
 (new PR, push, "ship it fast", `fast_lane.py`, the report).
