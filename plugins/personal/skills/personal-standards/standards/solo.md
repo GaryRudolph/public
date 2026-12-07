@@ -16,6 +16,8 @@ The spec's milestone markdown (`specs/<topic>.md` with `### m{N}` and `#### s{N}
 - **Check-in queue**: the items for the next walk, each with a recommendation.
 - **Budget**: one token budget for the run, in the header.
 
+At a check-in, finished milestones' bodies, settled decisions, deviations and answered items move to `specs/<topic>-history.md` beside it (`personal-plan-orchestrate` file.md "Folding a finished milestone"), and ids stay global across the two.
+
 **One writer, one branch.** The file is the hottest file in a run, so:
 
 - **Only the root writes it.** Workers and children report to the root (a subagent's return, a child's message) and the root applies the report. One writer means no conflicts on it.
