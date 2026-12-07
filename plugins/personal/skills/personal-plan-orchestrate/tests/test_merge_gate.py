@@ -1331,6 +1331,33 @@ def a_symlink_shaped_or_missing_patch_keeps_any_lifted_markdown():
             assert v["clears"] is True and v["carved_out"] == [path], (path, patch, v)
 
 
+# r4.f20: two hunks whose first disagrees with its header. Each is cut off or spliced in the middle, so a later hunk
+# that reads well must not hide it. An over-long hunk drives a count below zero, and no count ever rises again, so the
+# next header's check and the end's check also refuse it: dropping the below-zero check alone changes no result, and
+# OVER_LONG fails only once the header check goes too.
+TWO_HUNKS = hunk(40, " a", "-b", "+c", " d") + "\n" + hunk(60, " x", "-y", "+z", " w")
+SHORT_MIDDLE = ["@@ -40,3 +40,3 @@\n a\n-b\n+c\n" + hunk(60, " x", "-y", "+z", " w"),  # owes a line on both sides
+                "@@ -40,2 +40,3 @@\n a\n-b\n+c\n" + hunk(60, " x", "-y", "+z", " w")]  # owes the head side one
+OVER_LONG = ["@@ -40,2 +40,3 @@\n a\n-b\n-c\n+d\n+e\n" + hunk(60, " x", "-y", "+z", " w", new_start=61),  # base side over
+             "@@ -40,3 +40,2 @@\n a\n+b\n+c\n-d\n-e\n" + hunk(60, " x", "-y", "+z", " w", new_start=59),  # head side over
+             "@@ -40,1 +40,2 @@\n-a\n-b\n+c\n+d"]  # the last hunk
+
+
+@test
+def a_hunk_that_disagrees_with_its_header_mid_patch_is_unreadable():
+    assert mg.changed_lines(TWO_HUNKS) == [41, 41, 61, 61], mg.changed_lines(TWO_HUNKS)
+    for patch in SHORT_MIDDLE + OVER_LONG:
+        assert mg.changed_lines(patch) is None, (patch, mg.changed_lines(patch))
+    # and so a lifted Markdown file, or a strict one, with such a patch stays on the floor (markdown_patch, frontmatter_touch)
+    for path in (f"{STD}/standards/git.md", f"{KIT}/SKILL.md", "docs/login-flow.md"):
+        v = verdict(agents=PROSE_ON, files=[changed(path, TWO_HUNKS)], heads=heads(path))[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+        for patch in SHORT_MIDDLE + OVER_LONG[:2]:
+            v = verdict(agents=PROSE_ON, files=[changed(path, patch)], heads=heads(path))[0]
+            r = only(v, "risk_floor")
+            assert v["carved_out"] == [] and "cut off" in r["not_carved"][0]["why"], (path, patch, r)
+
+
 @test
 def a_skill_md_and_a_cursor_rule_are_strict():
     for path in (f"{KIT}/SKILL.md", "x/skill.md", "plugins/personal/cursor/rules/personal-core.mdc", "pkg/rules/a.MDC"):
