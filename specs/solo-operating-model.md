@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 11:18 UTC. PR 9 (#206) is merge-ready and waits on the Owner (C31: merge it on GitHub). Then PR 10 (prose, root-mergeable), then the closing PR. Owner: needed, C31 (merge #206).
+Status: running, 2026-12-07 14:58 UTC. Waiting on the Owner. PR 9 (#206) is merge-ready (C31: merge it on GitHub); its driver reports the merge and that wakes the root (Deviation 25). Then PR 10 (prose, root-mergeable), then the closing PR. Resume if needed: `On branch run/solo-operating-model. Orchestrate specs/solo-operating-model.md`. Owner: needed, C31 (merge #206).
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $22, root to about $55.
@@ -647,6 +647,7 @@ and what the root did:
 22. **The run moved to the new skill mid-run.** m2 merged the redesigned `personal-plan-orchestrate`, and the plugin resynced into this session. Per D21 the root resumed under it at 07:30 UTC: `start.md`, then this file reshaped to its `file.md` shape (header lines, top-level run sections, `State:` per step, the walk's answers as D13-D23). Deviations 1-21 describe the old skill against the spec; from here the file is the new skill's.
 24. **env: the root's clock notes ran fast.** The walk-answer times in D13-D23 and the 07:35 Status were the root's guesses, about 20 minutes ahead of the harness's stamps (the m4 children were created at 07:13 UTC). They order the events correctly; the exact minutes are off.
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
+25. **No fallback wake while only the Owner is awaited.** waiting.md keeps one fallback wake while a child runs. Here PR 9's driver is parked on its PR subscription and only C31 is open; three idle wakes (11:29 to 14:57 UTC) each re-read the root's context for nothing. The root's session already came back from an idle end at 12:21 UTC with the run intact, and the driver's report on merge wakes it, so the root stops the wakes until a child is working again. Undo: resume the 50-minute wake.
 
 ## Check-in queue
 
