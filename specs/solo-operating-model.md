@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) merge-ready, waiting for the Owner; m2 and m3 building in child sessions, stacked on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: running since 2026-12-07 04:16 UTC. PR 1 (#194, m1) and PR 3 (#195, m3) merge-ready, waiting for the Owner; m2 building in a child session, stacked on PR 1. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -392,7 +392,7 @@ Merge order, bottom of each stack first.
 |---|---|---|---|---|---|---|---|
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | ready, waits for the Owner | session_01BNKwNYTRRvBS2e3QSm1uiZ (holds the subscription) |
 | 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | pending | building | session_01BNKwNZYTan9nBgAdt1Qc4m |
-| 3 | not yet | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | pending | building | session_01BNKwNb8RWdPayThmcQkRHS |
+| 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | ready, waits for the Owner; restacks onto `main` after PR 1 | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
 ### Decision log
 
@@ -437,6 +437,17 @@ Merge order, bottom of each stack first.
   first commit; audit-shaped `[xdeep]` steps run as a child session with
   `ultracode`; "Pause after each step" folded into "Wait for approval", and
   the walk bullet renamed "Walk decisions one item at a time".
+- **m3's own decisions** (reversible, in #195's "Decisions to confirm"):
+  import-clean proved by a `check-oss` target that builds each `oss/`
+  package alone from a copy; `oss/` packages standalone with their own
+  lockfile, no workspace inheritance; directories only when the product has
+  something for them; layout names `services/`, `apps/`, `packages/`,
+  `oss/`; affected-only CI suggested past about 10 minutes median to green;
+  the runbook prefers subtree split unless the monorepo must stay the
+  source of truth, then Copybara.
+- **D8, reversible: m3's recommended test for the `check-oss` recipe is
+  m3.s2, parked until PR 2 merges.** It edits `agents/` beside m2's changes,
+  so running it now would collide. Undo: drop the step.
 
 ### Deviations
 
@@ -537,12 +548,19 @@ merge text, `personal-repo-baseline`'s Copilot security line (conflict 14).
 
 ### m3 - Repo shape
 
-State: running (PR 3), stacked on PR 1.
+State: s1 done, PR 3 (#195) merge-ready, `2547b50`: repo shape first, a
+per-language workspace layout (`monorepo.md`), a runbook template; s2
+parked until PR 2 merges.
 
 #### s1 - [exec] `personal-new-project` scaffolds a monorepo
 Workspace layout per language, import-clean `oss/` packages, and a short
 runbook for the day CI time hurts (affected-only CI) and the day a package
 goes public (subtree split or Copybara).
+
+#### s2 - [fast] Test the `check-oss` recipe
+Follow-up from m3 (D8): a test that renders the scaffold's `check-oss`
+recipe. Parked: it edits `agents/` beside PR 2's changes, so it waits for
+PR 2 to merge.
 
 Each milestone is one PR. m1 runs here; m2 and m3 run under the new model once
 m2 lands, which is also its first test.
