@@ -103,7 +103,7 @@ this file read one copy. A repo can't lower it.
 
 | Class | Paths |
 | --- | --- |
-| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**` |
+| `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**`, `.gitmodules`, `setup.py`, `setup.cfg`, `Pipfile*`, `constraints*.txt`, `requirements/**`, `go.work*`, `Podfile*`, `Cartfile*`, `*.gemspec`, `.yarnrc*`, `pip.conf`, `uv.toml` |
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
 | `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
 | `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
@@ -206,7 +206,7 @@ else and writes nothing.
 `PreToolUse` `Bash`, as its own entry with no exit-2 fallback. It acts only
 when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
 drivers both dispatch, and it denies the clearly outward commands
-(`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write,
+(`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write, a `gh api` call that isn't a GET,
 a goreleaser release, package publishers) and a run of the repo's own
 publish, release or deploy script or make target without its dry-run form.
 Every other caller gets no output and exit 0, and so does any error of the

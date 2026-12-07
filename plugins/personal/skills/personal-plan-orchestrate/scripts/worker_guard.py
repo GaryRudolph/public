@@ -57,6 +57,11 @@ OUTWARD = [
     (re.compile(START + r"gh\s+pr\s+(?:create|merge|close|reopen|ready|review|comment|edit)\b"), "a gh pr command that writes"),
     (re.compile(START + r"gh\s+release\s+(?:create|upload|edit|delete|delete-asset)\b"), "a gh release command that writes"),
     (re.compile(START + r"gh\s+workflow\s+run\b"), "gh workflow run"),
+    # `gh api` writes (a merge, a ref, file contents) would get around merge_gate.py: an explicit method other than
+    # GET, or request fields with no explicit GET (fields make it a POST).
+    (re.compile(START + r"gh\s+api\b[^;&|\n]*\s(?:-X|--method)[=\s]*(?![Gg][Ee][Tt]\b)\S"), "a gh api write"),
+    (re.compile(START + r"gh\s+api\b(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
+                r"[^;&|\n]*\s(?:-f|-F|--field|--raw-field|--input)\b"), "a gh api write"),
 ]
 PUBLISH = re.compile(START + r"(npm\s+publish|pnpm\s+publish|yarn\s+(?:npm\s+)?publish|cargo\s+publish|twine\s+upload|"
                      r"docker" + DOCKER_OPTS + r"\s+(?:image\s+)?push|gem\s+push|poetry\s+publish|uv\s+publish)\b([^;&|\n]*)")

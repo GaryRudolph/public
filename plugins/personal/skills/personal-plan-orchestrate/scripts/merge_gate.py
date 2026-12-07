@@ -59,7 +59,9 @@ FLOOR = [
     ("dependencies", "owner", [
         "package.json", "*.lock", "*-lock.*", "bun.lock*", "pyproject.toml", "requirements*.txt", "go.mod",
         "go.sum", "Cargo.toml", "Gemfile*", "Package.swift", "Package.resolved", "*.gradle*", "gradle/**",
-        "pom.xml", ".tool-versions", ".python-version", ".nvmrc", ".terraform-version", "vendor/**"]),
+        "pom.xml", ".tool-versions", ".python-version", ".nvmrc", ".terraform-version", "vendor/**",
+        ".gitmodules", "setup.py", "setup.cfg", "Pipfile*", "constraints*.txt", "requirements/**", "go.work*",
+        "Podfile*", "Cartfile*", "*.gemspec", ".yarnrc*", "pip.conf", "uv.toml"]),
     ("ci", "owner", [".github/**", ".gitlab-ci.yml", ".circleci/**", "CODEOWNERS", ".pre-commit-config.yaml"]),
     ("migrations", "one-way", [
         "**/migrations/**", "**/migrate/**", "**/alembic/**", "prisma/**", "*.sql", "**/schema.*", "*.proto",

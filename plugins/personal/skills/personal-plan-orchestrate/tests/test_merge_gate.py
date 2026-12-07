@@ -396,7 +396,9 @@ def error_on_a_response_it_cannot_read():
 # --- one test per floor class ------------------------------------------------------------------------
 
 FLOOR_CASES = {
-    "dependencies": ["package.json", "web/package.json", "yarn.lock", "Cargo.lock", "package-lock.json", "bun.lockb",
+    "dependencies": [".gitmodules", "setup.cfg", "setup.py", "Pipfile.lock", "constraints-dev.txt", "requirements/prod.txt",
+                     "go.work", "ios/Podfile", "Cartfile.resolved", "x.gemspec", ".yarnrc.yml", "pip.conf", "uv.toml",
+                     "package.json", "web/package.json", "yarn.lock", "Cargo.lock", "package-lock.json", "bun.lockb",
                      "pyproject.toml", "requirements.txt", "requirements-dev.txt", "go.mod", "go.sum", "Cargo.toml",
                      "Gemfile", "Gemfile.lock", "Package.swift", "Package.resolved", "build.gradle.kts", "settings.gradle",
                      "gradle/wrapper/gradle-wrapper.properties", "pom.xml", ".tool-versions", ".python-version", ".nvmrc",

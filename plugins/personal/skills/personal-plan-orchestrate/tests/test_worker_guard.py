@@ -70,13 +70,17 @@ def a_workers_clearly_outward_commands_are_denied_and_its_other_bash_is_untouche
     for agent in WORKERS:
         for ok in ("git commit --allow-empty -m 'm1.s1 Check'", "git add a && git commit -F - <<'EOF'\nm1.s2 Doc git push\n\nAssisted-by: Claude Code\nEOF",
                    "make ci > /tmp/log 2>&1", "echo 'never git push here'", "gh pr view 3", "gh release view v1 --json tagName",
+                   "gh api repos/o/r/pulls/3", "gh api -X GET search/code -f q=foo", "gh api --method GET repos/o/r/issues -F state=open",
                    "goreleaser check", "goreleaser release --snapshot --clean", "goreleaser release --clean --skip=announce,publish",
                    "npm publish --dry-run", "docker --context prod build -t x .", "docker --context prod images",
                    "docker image ls", "cat > docs/release.md <<'EOF'\ngit push origin v1.2.3\ngh release create v1.2.3\nEOF"):
             assert guard_bash(agent, ok) is None, (agent, ok)
         for bad in ("git push", "git -C /r push origin HEAD", "cd /r && DRY_RUN=0 git push --tags", "make ci\ngit push",
                     "gh pr create --fill", "gh pr merge 3 --squash", "gh release create v1.0.0", "gh release upload v1 x.tgz",
-                    "gh workflow run release.yml", "goreleaser release --clean", "goreleaser --clean", "goreleaser publish",
+                    "gh workflow run release.yml", "gh api -X PUT repos/o/r/pulls/3/merge -f merge_method=squash",
+                    "gh api --method=POST repos/o/r/git/refs", "gh api repos/o/r/git/refs -f ref=x -f sha=y",
+                    "gh api repos/o/r/pulls/3/merge --input body.json", "gh api -XDELETE repos/o/r/git/refs/heads/x",
+                    "goreleaser release --clean", "goreleaser --clean", "goreleaser publish",
                     "npm publish", "FOO=1 cargo publish", "docker push ghcr.io/x/y", "$(git push)",
                     "docker --context prod push ghcr.io/x/y", "DOCKER_CONFIG=/tmp/d docker --config /tmp/d push x",
                     "docker -H tcp://h:2376 push x", "docker --debug push x", "docker image push x",
