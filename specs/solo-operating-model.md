@@ -531,6 +531,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D60, reversible (Owner, 09:57 UTC): log r3 with its exact range; the unreviewed gap goes to the Owner's schedule (C13, option a).** The closing PR adds r3's row to specs/reviews/README.md as `e236150..4c0c1cd`, with a note that `0dcb5e6..e236150` (#111-#193) and r2's fix review are still owed, outside this run. Undo: run r4 and reorder the rows.
 - **D61, reversible (Owner, 09:59 UTC): plan-tagging's mode table maps to Execute or Orchestrate (C14, r3.f5, option a).** The three-mode table stays only for `personal-plan-tag-tiers` run on its own. m4.s20, PR 10. Undo: restore the "this session with subagents" mode.
 - **D62, reversible (Owner, 10:01 UTC): a plan's open questions go through `personal-walk` (C15, r3.f8, option a).** personal-plan step 5 routes them one per turn in chat, not the choice dialog. m4.s20, PR 10. Undo: restore the dialog.
+- **D63, reversible (Owner, 10:03 UTC): the runbook threshold is three commands, and a start-and-watch pair counts as one (C16, r3.f9, answered in the Owner's own terms).** "the rule should be 3 or more, and probably workflow dispatch/watch are a combo and should be considered one. There's a lot of things like this where you kick it off and monitor and I would consider that a combo." So: three or more commands for the Owner to run, or one whose output decides what's next, go on a runbook page; a command that starts something plus the command that watches it (a workflow dispatch and `gh run watch`, a deploy and its status, a job and its log tail) count as one. core.md, documentation.md and personal-owner-runbook SKILL.md agree. m4.s20, PR 10. Undo: back to two commands, no combos.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -645,12 +646,6 @@ and what the root did:
 ### C30 PR 8's decisions to confirm (D58)
 Kind: decision
 Rec: (a) confirm all (b) revisit some (name them)
-Outcome: pending
-Note:
-
-### C16 A workflow dispatch's two commands vs the runbook rule (r3.f9)
-Kind: decision
-Rec: (a) core.md's runbook rule carves out a workflow dispatch and its watch, mirrored in documentation.md (b) dispatches go on a runbook page too
 Outcome: pending
 Note:
 
@@ -788,7 +783,7 @@ plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `w
 
 #### s20 - [exec] Prose from the main review's decisions
 State: todo, PR 10, after PR 9 merges (its lighter floor lets the root merge this one).
-core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8).
+core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8); the runbook rule is three or more commands, a start-and-watch pair counting as one, in core.md, documentation.md and personal-owner-runbook (D63, r3.f9).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
 State: done `213254e`, PR 8. Titles by handle, status first, tier last; an optional `Handle:` header line (`7e46617`); the title hook reads titles from get_session results and writes a trace line per run (`337ed98`); D45's two edits (`9cf3e05`); D49's session-handover.md edits (`d427d56`). Review fixes `bac06ed`.
