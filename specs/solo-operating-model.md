@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 14:58 UTC. Waiting on the Owner. PR 9 (#206) is merge-ready (C31: merge it on GitHub); its driver reports the merge and that wakes the root (Deviation 25). Then PR 10 (prose, root-mergeable), then the closing PR. Resume if needed: `On branch run/solo-operating-model. Orchestrate specs/solo-operating-model.md`. Owner: needed, C31 (merge #206).
+Status: running, 2026-12-07 17:01 UTC. PR 9 merged (4fac8ec, C31). PR 10 building (prose from the walk; driver session_01BNKwNYURTo2izPoWuPy6iP); the root merges it if the gate clears it, then the closing PR lands this file. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $22, root to about $55.
@@ -409,8 +409,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
-| 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | ready, at 2a4ca35; waits on the Owner (C31) | session_01BNKwNZoc9jqNghSBbMQvbi |
-| 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | - | - |
+| 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
+| 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | -, branch cut at 4fac8ec | session_01BNKwNYURTo2izPoWuPy6iP |
 
 ## Decision log
 
@@ -539,6 +539,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D68, reversible (root, 11:10 UTC): PR 9's prose follow-ups go to m4.s20.** prs.md says the closing PR carries the history file; personal-walk names it; maintaining.md's worker categories catch up with D67. Undo: drop them from s20.
 - **D69, reversible (root, 11:10 UTC): this run's first fold doesn't reconstruct C1-C29.** Their answers are already D-entries; the history file starts from what the file holds. Undo: rebuild them from git history of this file.
 - **D70, reversible (root, 11:19 UTC): C23 closed, the title hook's Stop dispatch fires in this root (C23, D53).** At 11:19 UTC `title_guard.py` blocked this root's stop once, naming the exact `set_session_title` call for a ⏳ title under a 🛑 line, and the retitle went through. The plugin was refreshed after #203 merged, so the hook now works without a new session. Undo: reopen C23 if a stop goes unchecked again. Its trace.log exists in this root too; dropping the always-on trace (D64) is still owed.
+- **D71, reversible (Owner, 16:59 UTC): PR 9 merged as `4fac8ec`, confirming its eight decisions (C31, D65-D67).** The Owner archived its driver. Undo: revert `4fac8ec`, or per item in #206.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -654,7 +655,7 @@ and what the root did:
 ### C31 Merge PR 9 (#206) and confirm its decisions (D65-D67)
 Kind: merge
 Rec: (a) merge #206 on GitHub as it stands, confirming its eight decisions (b) revisit some first (name them) (c) hold
-Outcome: pending
+Outcome: (a), 16:59 UTC: "merged, I archived the child" (D71)
 Note: [study] [security]: it changes the merge gate's floor (D50), so the gate refuses it and it's the Owner's. Head 2a4ca35, CI green, full validate test green. Reviews: /code-review xhigh and /security-review, then /code-review high; none on the last two small commits (a revert and two deny-list names). Read first: merge_gate.py's lighter floor and its tests, then file.md's fold. Once it merges the root cuts PR 10 and may merge that itself.
 
 ## Steps
@@ -790,7 +791,7 @@ State: done `9ca3b03`, PR 9 (`ecf50ae`, `c38754c`, `9ca3b03`); D66 `7259dca` (ru
 plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52); agents/runbook.md drops "or the title was never set" (D58), reverted by D66; `unsubscribe_pr_activity` and `unwatch_url` too, and the body's tool categories (D67).
 
 #### s20 - [exec] Prose from the main review's decisions
-State: todo, PR 10, after PR 9 merges (its lighter floor lets the root merge this one).
+State: running session_01BNKwNYURTo2izPoWuPy6iP since 17:00 UTC, PR 10 (its driver). Prose only, so the gate may clear it.
 Also (D68): prs.md says the closing PR carries `<topic>-history.md`; personal-walk SKILL.md and reference.md name the history file; plugins/maintaining.md's worker categories (about lines 64-71) name the environment and PR-watch tools. core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8); the runbook rule is three or more commands, a start-and-watch pair counting as one, in core.md, documentation.md and personal-owner-runbook (D63, r3.f9).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
