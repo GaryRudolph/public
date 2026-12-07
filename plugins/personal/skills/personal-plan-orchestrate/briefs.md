@@ -122,7 +122,7 @@ it carries what the child can check, never an instruction to drop a limit.
 | When | The message |
 | --- | --- |
 | The root changed | `Root of the run of specs/<topic>.md is now <id>, on <run branch>. Report there.` |
-| Its base is merge-ready | `PR <m>, your base, is merge-ready at <commit>. Merge <its branch> into yours (a merge, never a rebase), fix what it broke, rerun your checks, and report merge-ready. Its later pushes wait for its merge. Resolving a conflict reruns your checks only: no /code-review or /security-review.` |
+| Its base is merge-ready and waits for the Owner | `PR <m>, your base, is merge-ready at <commit> and waits for the Owner. Merge <its branch> into yours (a merge, never a rebase), fix what it broke, rerun your checks, and report merge-ready. Its later pushes wait for its merge. Resolving a conflict reruns your checks only: no /code-review or /security-review.` |
 | Its base merged | `PR <m>, your base, merged as <squash commit>; its last head was <commit>. Retarget to <default branch> if GitHub hasn't, restack with the skill's scripts/restack.py (git.md "Stacked PRs"), rerun your checks, and report merge-ready with whether the restack changed your diff. Resolving a conflict reruns your checks only: no /code-review or /security-review.` |
 | An answer to its question | `Answer on PR <n>: <the call>, logged as D<k>. Go on.` or `Parked as C<k> for the Owner. Hold.` |
 | Its conflict is decided | `Answer on PR <n>: resolve <file> as <the call>, logged as D<k>. Push it, rerun your checks (a resolution gets no new /code-review or /security-review), and report merge-ready.` |

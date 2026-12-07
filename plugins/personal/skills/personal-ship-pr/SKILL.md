@@ -285,7 +285,7 @@ conflict from a later merge gets fixed before anyone finds it. For a
 stacked PR the same watch ends when its base PR merges (on the web,
 `subscribe_pr_activity` on the base PR too), so that merge starts the
 restack. In a run the root also sends the sync message, when the PR below
-reports merge-ready, and the restack message
+reports merge-ready and waits for the Owner, and the restack message
 (personal-plan-orchestrate `briefs.md` "Messages to a child"); between
 them the PR below's review-fix pushes aren't merged in.
 

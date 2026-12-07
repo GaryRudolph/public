@@ -132,14 +132,18 @@ a PR that waits for the Owner.
    names its branch.
 3. **Four layers at most.** A unit that would be the fifth stays `todo`
    until the bottom merges.
-4. **Sync at merge-ready, and again after the base merges, never on a
-   review-fix push.** The upper branch takes the lower one in twice, and the
-   root tells its driver each time ([`briefs.md`](briefs.md) "Messages to a
-   child"). When the lower PR's driver reports merge-ready, each driver
-   stacked directly on it gets the sync message: merge the lower branch in
-   (a merge, never a rebase), fix what it broke, rerun the checks and
-   report merge-ready, which in turn is the sync point for the layer above.
-   When a base merges, by the root or by the Owner, each driver stacked
+4. **Sync at merge-ready when the base will wait, and again after it
+   merges, never on a review-fix push.** The upper branch takes the lower one
+   in at most twice, and the root tells its driver each time
+   ([`briefs.md`](briefs.md) "Messages to a child"). When the lower PR's
+   driver reports merge-ready and the gate refuses it as class `owner` (it
+   will sit for the Owner), each driver stacked directly on it gets the sync
+   message: merge the lower branch in (a merge, never a rebase), fix what it
+   broke, rerun the checks and report merge-ready, which in turn is the sync
+   point for the layer above. When the root is about to merge the lower PR
+   itself, it sends no sync: the restack follows within the same wake, and a
+   sync first would pay a merge and a round of checks twice. When a base
+   merges, by the root or by the Owner, each driver stacked
    directly on it gets the restack message: retarget the PR, run
    `restack.py` (it merges the default branch in), rerun the checks and
    report merge-ready again, saying whether the restack changed its diff
