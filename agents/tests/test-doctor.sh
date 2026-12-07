@@ -31,7 +31,7 @@ assert "severity" not in m.group(1), "a floor must be an error, not a warning"
 PY
     then pass "$tool: error below $floor"; else fail "$tool: no error floor of $floor in triage.yaml"; fi
 done
-for tool in sops age; do
+for tool in sops age node; do
     if python3 - "$config" "$tool" <<'PY'
 import re, sys
 m = re.search(rf"- tool: {sys.argv[2]}\n((?:\s+[a-z_]+:.*\n)*)", open(sys.argv[1]).read())
