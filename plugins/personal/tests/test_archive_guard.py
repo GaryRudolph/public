@@ -73,6 +73,9 @@ with tempfile.TemporaryDirectory() as root:
     state = os.path.join(root, "state2")
     check("child, first call: denied with the child check", run(archive(f"session_{CHILD}", work), state), True,
           (f"session_{CHILD}", "waiting.md", "milestone file", "on the remote", "open PR"))
+    check("child check also reads for a session outside a run",
+          run(archive("session_01NONRUN", work, "hook-7"), os.path.join(root, "state2b")), True,
+          ("outside a run, its PR merged or its report read", "for a run's child, its work is in the milestone file"))
     check("child, second call: allowed", run(archive(f"session_{CHILD}", work), state), False)
     check("another target is checked on its own", run(archive("session_01OTHER", work), state), True)
     check("another hook session starts over", run(archive(f"session_{CHILD}", work, "hook-9"), state), True)

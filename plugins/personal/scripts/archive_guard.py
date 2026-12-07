@@ -4,7 +4,9 @@
 Archiving a session that still has an open PR or a live child orphans them, and archiving one whose last
 report isn't in the milestone file buries that report in an archived conversation. Inside a run the root archives
 the children it started once their work is in the file (personal-plan-orchestrate waiting.md "Archiving"), and the
-Owner archives the root and the planning session. The rules are in that section; this hook puts them in front of the
+Owner archives the root and the planning session. Outside a run a session may still start children (core.md "Queue
+sessions"); the child check reads for either: a run's child has its work in the milestone file, any other child has
+its PR merged or its report read. The rules are in that section; this hook puts them in front of the
 agent at the moment it archives, when a long context has drifted furthest from them.
 
 - The first `archive_session` call for a target in this session is denied, with the check as the reason.
@@ -48,11 +50,12 @@ SELF_CHECK = (
 )
 
 CHILD_CHECK = (
-    "Archive a child only once its work is in the milestone file (personal-plan-orchestrate waiting.md "
-    "\"Archiving\"), checked on live state: its commits are on the remote, at the commit it last reported; "
-    "every decision, deviation and follow-up it reported is in the file; it holds no open PR (a driver's PR has "
-    "merged or closed) and started no session. Archive only a session this one started, or one the Owner "
-    "asked for. If any fails, leave it and apply its report first. Then, if all pass, call archive_session again."
+    "Archive a child only once its work is safe outside its transcript, checked on live state: for a run's child, "
+    "its work is in the milestone file (personal-plan-orchestrate waiting.md \"Archiving\") and every decision, "
+    "deviation and follow-up it reported is there; outside a run, its PR merged or its report read. Either way its "
+    "commits are on the remote, at the commit it last reported; it holds no open PR (a driver's PR has merged or "
+    "closed) and started no session. Archive only a session this one started, or one the Owner asked for. "
+    "If any fails, leave it and apply its report first. Then, if all pass, call archive_session again."
 )
 
 

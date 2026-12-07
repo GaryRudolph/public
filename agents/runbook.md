@@ -76,7 +76,8 @@ default for marketplaces added this way.
   `PERSONAL_CARD_GUARD=0` turns it off. A fourth, `archive_guard.py` on
   the cloud `archive_session`, denies the first archive of each session
   with `personal-plan-orchestrate`'s archive check as the reason (work in
-  the milestone file, no open PR, no live child), and denies a session's own
+  the milestone file, or outside a run its PR merged or its report read; no
+  open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
   The `Stop` hook, `title_guard.py`, blocks a stop once when the session's
