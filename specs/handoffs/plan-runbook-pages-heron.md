@@ -1,6 +1,6 @@
 # Plan: Owner runbook pages
 
-Status: s1 done (mock v7: plain stop conditions, two-line callouts, page-side paste check, images), waiting on the Owner.
+Status: s1 done (mock v7: plain stop conditions, two-line callouts, page-side paste check, images), holding: Owner said don't build yet.
 
 ## Problem
 
@@ -73,11 +73,16 @@ runbook page, ticks in localStorage only.
   owning skill's reference.md.
 - Docs per AGENTS.md "Docs": the skill's README section and plugins/README.md row.
 
-Recommended: a new skill, `personal-owner-runbook` (bare "runbook" collides
-with documentation.md "Runbooks", which are repo docs), carrying the template,
+Recommended: a new skill carrying the template,
 the row schema and the agent's reading protocol, plus one core.md bullet so
 agents reach for it unprompted. Other skills (ship-pr, merge-train,
 plan-orchestrate) cite it for any step that's the Owner's to run.
+
+Name open. `personal-owner-runbook` recommended. Bare `personal-runbook`
+collides with documentation.md "Runbooks" (`runbooks/{topic}.md` repo docs,
+and this repo's `agents/runbook.md`), so "write a runbook" would trigger it.
+"Operator" is a defined term in infrastructure.md (the identity holding the
+bootstrap grants). Owner: hold building until told.
 
 #### s3 - Try it on a live sequence `[fast]`
 
