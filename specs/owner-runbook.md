@@ -1,6 +1,7 @@
-# Plan: Owner runbook pages
+# Owner runbook pages
 
-Status: s1 done (mock v7: plain stop conditions, two-line callouts, page-side paste check, images), holding: Owner said don't build yet.
+Why `personal-owner-runbook` exists and how its page came to look the way it
+does. The skill holds the rules; this is the reasoning and the record.
 
 ## Problem
 
@@ -9,7 +10,7 @@ session_01BNKwNZNMsFa8baTDBXfv9s is the example), they live only in chat.
 Each reply restates the sequence with small changes, the Owner loses track of
 what ran, and nothing says which version of a command is current.
 
-## Decision so far
+## Decisions
 
 Commands for the Owner go on one runbook page per sequence, an Artifact in
 the merge-train digest's family. Chat refers to steps by id and links the page;
@@ -69,33 +70,16 @@ it never repeats a command that's on the page.
 - **Change log** at the bottom; a step changed since the Owner last ticked
   shows a `changed in vN` badge.
 
-## Steps
+## How it was built
 
-#### s1 - Mock the page `[fast]` (done)
+Mocked first as a published page of m2 step 3's real commands, then
+reworked over ten versions from the Owner's reads: copy buttons locked on a
+waiting step, Stop if in plain words with the literal text to look for, two
+lines per callout, the run order after the commands, a collapsible done
+step, an Output box with a page-side check, drag and drop and ⌘V anywhere,
+step-named sends. The mock's Send to chat, image upload and drag and drop
+were tried by the Owner on the published page (2026-12-07); the paste check
+has offline tests in the skill.
 
-[Mock](https://claude.ai/artifact/FdmgX6hitzdM6LijyZLdMm): m2 step 3 as a
-runbook page, ticks in localStorage only.
-
-#### s2 - Template and rule `[exec]`
-
-- `templates/runbook.html` from the mock, rows in db (`meta/run`, `steps/*`,
-  `checks/*`, `log/*`), like `personal-merge-train/templates/digest.html`.
-- The rule: a core.md bullet ("Hand me commands on a runbook page"), the
-  detail beside documentation.md "Shell Snippets", the row schema in the
-  owning skill's reference.md.
-- Docs per AGENTS.md "Docs": the skill's README section and plugins/README.md row.
-
-Recommended: a new skill carrying the template,
-the row schema and the agent's reading protocol, plus one core.md bullet so
-agents reach for it unprompted. Other skills (ship-pr, merge-train,
-plan-orchestrate) cite it for any step that's the Owner's to run.
-
-Name: `personal-owner-runbook` (Owner's pick). Bare `personal-runbook`
-collides with documentation.md "Runbooks" (`runbooks/{topic}.md` repo docs,
-and this repo's `agents/runbook.md`), so "write a runbook" would trigger it.
-"Operator" is a defined term in infrastructure.md (the identity holding the
-bootstrap grants). Owner: hold building until told.
-
-#### s3 - Try it on a live sequence `[fast]`
-
-Use it for the rest of m2 step 3 and adjust the template from what goes wrong.
+Adding the skill took the plugin's descriptions past the 6,000-character
+cap ([context-budget.md](context-budget.md)), so the cap is 6,300.

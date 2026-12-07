@@ -215,3 +215,15 @@ Makes phone-sized previews of renders, video and 3D before I see them.
 **Example:** `python3 scripts/preview.py clip render.mp4 -o render-clip.mp4` writes a clip of 8 MB or less.
 
 **More:** [`SKILL.md`](skills/personal-media-preview/SKILL.md), [`media.md`](skills/personal-standards/standards/media.md).
+
+## personal-owner-runbook
+
+Puts the commands I have to run by hand on one page instead of in chat, so I can see what ran and which version of a command is current.
+
+**You say:** "give me the commands", "what do I run", "instructions I can check off", or nothing: any sequence that's mine to run lands there.
+
+**You get:** a page with one row per step under stable ids (`P1`, `M2`), each with its account, the fish commands and a copy button, then what happens after you run it: a heads-up (amber), a **Stop if** (red) naming the literal text that means run nothing further, and an Expect (green), each two lines with More for the rest. A step waiting on another stays locked, copy buttons included. After running, I press ⌘V anywhere on the page and the output lands in that step's Output box, screenshots too (dropped or pasted, shrunk before upload). The page checks it against the step's patterns on the spot, and Send to chat hands the agent only the verdict and the lines that matter, labelled with the step. The agent ticks what checks out; my own tick is trusted. Chat names step ids and never repeats a command; a changed step is marked on the page and in its change log.
+
+**Example:** I paste M1's output; the page shows `Stop: found a blockers: section on line 6`, and my chat gets one attachment, `M1 Analyze the dev projects: output, STOP`, with that line. The agent reads only those lines and the saved output it needs, not the whole paste.
+
+**More:** [`SKILL.md`](skills/personal-owner-runbook/SKILL.md), [`reference.md`](skills/personal-owner-runbook/reference.md).

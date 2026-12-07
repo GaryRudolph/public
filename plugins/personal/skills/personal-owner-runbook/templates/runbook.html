@@ -1,0 +1,555 @@
+<title>Runbook</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* personal-owner-runbook template. VOICE work: an operator checklist, same family as the merge-train digest
+   IDEA a pilot's checklist: read, do, tick; gates lock what comes after
+   PICTURE the step list itself, with a phase strip at the top
+   COLOUR digest tokens; amber = heads-up, red = stop, green = expect
+   TYPE IBM Plex Sans + IBM Plex Mono (the digest's)
+   LAYOUT one reading column: title, next box, phase strip, steps, change log */
+:root {
+  --bg: #f6f7f4; --surface: #ffffff; --fg: #1d2420; --muted: #5d6862; --line: #d9ded8;
+  --accent: #2f6f5e; --accent-soft: #e2efe9; --warn: #9a5b12; --warn-soft: #f8ecd9; --done: #7f8a84;
+  --code-bg: #f0f2ee; --stop: #b3261e; --stop-soft: #fbe9e7;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #9aa59f; --line: #2f3632;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2b064; --warn-soft: #3a2d1a; --done: #6b756f; --code-bg: #232926; --stop: #f2a59c; --stop-soft: #3a1f1c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141816; --surface: #1c211e; --fg: #e3e8e4; --muted: #9aa59f; --line: #2f3632;
+  --accent: #7cc4ad; --accent-soft: #1f3a32; --warn: #e2b064; --warn-soft: #3a2d1a; --done: #6b756f; --code-bg: #232926; --stop: #f2a59c; --stop-soft: #3a1f1c; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5; overflow-x: clip; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 600; margin: 0; line-height: 1.1; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; font-weight: 600; margin: 0; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+code { font-family: var(--mono); font-size: 0.88em; overflow-wrap: anywhere; }
+.sub { color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.db-note { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 8px 12px; border-radius: 4px; font-size: 13px; }
+.next { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 12px 14px; border-radius: 4px; display: grid; gap: 6px; }
+.next b { font-weight: 600; }
+.rule { font-size: 14px; color: var(--muted); }
+.rule b { color: var(--fg); font-weight: 600; }
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
+.seg { border: 1px solid var(--line); background: var(--surface); border-radius: 5px; padding: 6px 8px; font-size: 12px; display: grid; gap: 4px; text-decoration: none; color: var(--fg); }
+.seg .bar { height: 5px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.seg .bar i { display: block; height: 100%; background: var(--accent); }
+.seg .n { font-family: var(--mono); color: var(--muted); }
+.seg.locked { border-style: dashed; color: var(--muted); }
+section.phase { display: grid; gap: 10px; scroll-margin-top: 12px; }
+.phase-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.phase-head span { color: var(--muted); font-size: 13px; }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: 28px 1fr; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; scroll-margin-top: 12px; }
+.row > input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); cursor: pointer; }
+.row > input:disabled { cursor: not-allowed; opacity: 0.4; }
+.row.is-next { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.row.done .title-text { text-decoration: line-through; color: var(--done); }
+.row.done:not(.open) .body, .row.superseded:not(.open) .body { display: none; }
+.row.blocked { background: transparent; border-style: dashed; }
+.row.superseded { opacity: 0.6; background: transparent; }
+.row.superseded .title-text { text-decoration: line-through; }
+.title { font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.step { font-family: var(--mono); font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 1px 7px; border-radius: 3px; }
+.state { font-family: var(--mono); font-size: 12px; padding: 1px 7px; border-radius: 3px; font-weight: 400; }
+.state.ready { color: var(--accent); background: var(--accent-soft); }
+.state.blocked { color: var(--muted); border: 1px dashed var(--line); }
+.state.done, .state.superseded { color: var(--done); border: 1px solid var(--line); }
+.state.changed { color: var(--warn); background: var(--warn-soft); }
+.stop-badge { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--stop); border: 1px solid var(--stop); padding: 0 6px; border-radius: 3px; }
+.by { font-family: var(--mono); font-size: 12px; color: var(--done); font-weight: 400; }
+.toggle { margin-left: auto; font: 500 12px var(--sans); color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 2px 9px; cursor: pointer; min-height: 26px; }
+.toggle:hover { border-color: var(--accent); }
+.body { display: grid; gap: 8px; margin-top: 6px; }
+.why { color: var(--muted); font-size: 14px; }
+.cmd { position: relative; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; }
+.cmd pre { margin: 0; padding: 10px 12px; padding-right: 64px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.45; white-space: pre; }
+.cmd button { position: absolute; top: 6px; right: 6px; font: 500 12px var(--sans); color: var(--accent); background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; cursor: pointer; min-height: 28px; }
+.cmd button:hover { border-color: var(--accent); }
+.cmd button:disabled { color: var(--muted); cursor: not-allowed; border-color: var(--line); }
+.blocked .cmd { opacity: 0.55; }
+.after-run { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 2px; }
+/* The three callouts: two lines at most, More opens the rest. */
+.callout { border-radius: 4px; padding: 8px 12px; font-size: 14px; border-left: 4px solid; display: grid; gap: 4px; }
+.callout .head { display: flex; gap: 10px; align-items: baseline; }
+.callout .head b { font-weight: 600; }
+.callout .short { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.callout .more-btn { margin-left: auto; font: 500 12px var(--sans); background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline; color: inherit; }
+.callout .more { display: grid; gap: 8px; padding-top: 4px; }
+.callout pre { margin: 0; padding: 8px 10px; background: var(--surface); border-radius: 4px; overflow-x: auto; font: 12.5px/1.4 var(--mono); }
+.note { background: var(--warn-soft); border-color: var(--warn); }
+.note .head b { color: var(--warn); }
+.stop { background: var(--stop-soft); border: 1px solid var(--stop); border-left-width: 4px; }
+.stop .head b { color: var(--stop); }
+.expect { background: var(--accent-soft); border-color: var(--accent); }
+.expect .head b { color: var(--accent); }
+.item { display: grid; gap: 2px; }
+.item .see { font-weight: 500; }
+.item .means { color: var(--muted); }
+details.paste { border: 1px dashed var(--line); border-radius: 5px; padding: 6px 10px; }
+details.paste.drag { border: 2px solid var(--accent); background: var(--accent-soft); }
+details.paste summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 500; }
+details.paste textarea { width: 100%; min-height: 110px; margin-top: 8px; font: 13px/1.4 var(--mono); color: var(--fg); background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; resize: vertical; }
+.verdict { margin-top: 8px; border-radius: 4px; padding: 8px 12px; font-size: 14px; display: grid; gap: 4px; border-left: 4px solid; }
+.verdict.v-stop { background: var(--stop-soft); border-color: var(--stop); }
+.verdict.v-ok { background: var(--accent-soft); border-color: var(--accent); }
+.verdict.v-unclear { background: var(--warn-soft); border-color: var(--warn); }
+.verdict pre { margin: 0; padding: 6px 8px; background: var(--surface); border-radius: 4px; overflow-x: auto; font: 12.5px/1.4 var(--mono); }
+.paste-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.paste-actions button, .paste-actions label.btn { font: 500 13px var(--sans); border-radius: 4px; padding: 5px 12px; cursor: pointer; min-height: 32px; border: 1px solid var(--accent); display: inline-flex; align-items: center; }
+.paste-actions .primary { background: var(--accent); color: var(--surface); }
+.paste-actions .secondary, .paste-actions label.btn { background: var(--surface); color: var(--accent); }
+.paste-status { font-size: 13px; color: var(--muted); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.thumb { position: relative; width: 96px; height: 72px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--code-bg); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb button { position: absolute; top: 2px; right: 2px; font: 600 11px var(--sans); background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; cursor: pointer; }
+.thumb span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+details.log { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
+details.log summary { cursor: pointer; font-weight: 500; }
+details.log ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
+.status-line { font-size: 13px; color: var(--muted); }
+@media (max-width: 520px) { .row { grid-template-columns: 22px 1fr; gap: 10px; padding: 10px 12px; } }
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1 id="title">Runbook</h1>
+    <p class="sub" id="subtitle">Loading…</p>
+    <div class="meta" id="meta"></div>
+    <p class="db-note" id="db-note" hidden></p>
+  </header>
+
+  <div class="next" id="next" hidden></div>
+
+  <p class="rule"><b>Copy a command, run it, come back and press ⌘V</b> anywhere on the page: the output lands in that step's Output box (or the first runnable step's, if you copied nothing). Drop screenshots on the box. The page checks the output right there; Send to chat hands the agent that verdict and the lines that matter, and the full text waits here if it needs more. Tick a step yourself when it plainly matches: your tick is trusted.</p>
+
+  <nav class="strip" id="strip" aria-label="Phases"></nav>
+
+  <div id="phases" style="display:grid;gap:28px"></div>
+
+  <details class="log" id="log-section" hidden>
+    <summary>Changes to this page</summary>
+    <ul id="log"></ul>
+  </details>
+
+  <p class="status-line" id="updated"></p>
+</div>
+
+<script>
+{
+// personal-owner-runbook page. The agent writes meta/run, phases/*, steps/* and log/*
+// (reference.md "Rows"); the Owner's ticks and the agent's go to checks/<id> {by};
+// Send to chat writes pastes/<id>. Drafts and attached images are this browser's only.
+const data = { meta: {}, phases: [], steps: [], log: [] };
+let ticks = {};
+let db = null, room = null, assets = null, canSend = "off";
+const SENDABLE = ["available", "available_if_summoned", "available_if_opened"];
+
+const KEY = "owner-runbook";
+function load(k, d) { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch (e) { return d; } }
+function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+let drafts = load(KEY + "-drafts", {});
+let images = load(KEY + "-images", {});
+const opened = new Set(), expanded = new Set();
+let lastCopied = null;
+
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; }
+// Backticks in row text become <code>; everything is set as text, never markup.
+function rich(text) { const f = document.createDocumentFragment(); String(text ?? "").split("`").forEach((part, i) => f.append(i % 2 ? el("code", null, part) : document.createTextNode(part))); return f; }
+function safeLink(url, text) { if (typeof url !== "string" || !url.startsWith("https://")) return el("span", null, text); const a = el("a", null, text); a.href = url; return a; }
+function regex(src, flags) { try { return new RegExp(String(src), flags); } catch (e) { return null; } }
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0);
+const list = (v) => (Array.isArray(v) ? v : []);
+
+const steps = () => data.steps.slice().sort(byOrder);
+const live = () => steps().filter((s) => !s.superseded);
+function stateOf(s) {
+  if (s.superseded) return "superseded";
+  if (ticks[s.id]) return "done";
+  if (list(s.after).some((a) => !ticks[a])) return "blocked";
+  return "ready";
+}
+const nextStep = () => live().find((s) => stateOf(s) === "ready");
+
+function callout(kind, heading, key, shortText, fillMore) {
+  const box = el("div", "callout " + kind);
+  const head = el("div", "head"); head.append(el("b", null, heading)); box.append(head);
+  const short = el("div", "short"); short.append(rich(shortText)); box.append(short);
+  if (fillMore) {
+    const isOpen = expanded.has(key);
+    const btn = el("button", "more-btn", isOpen ? "Less" : "More"); btn.type = "button";
+    btn.setAttribute("aria-expanded", String(isOpen));
+    btn.addEventListener("click", () => { isOpen ? expanded.delete(key) : expanded.add(key); render(); });
+    head.append(btn);
+    if (isOpen) { const more = el("div", "more"); fillMore(more); box.append(more); }
+  }
+  return box;
+}
+function noteBox(s) {
+  const n = s.note;
+  return callout("note", "Heads-up", s.id + ":note", n.short, n.more || n.code ? (m) => {
+    if (n.more) { const p = el("p"); p.append(rich(n.more)); m.append(p); }
+    if (n.code) m.append(cmdBlock(n.code, false));
+  } : null);
+}
+function stopBox(s) {
+  const st = s.stop;
+  return callout("stop", "Stop if", s.id + ":stop", st.short, (m) => {
+    for (const it of list(st.items)) {
+      const d = el("div", "item");
+      d.append(el("span", "see", "Look for: " + (it.see || "")), el("span", "means", it.means || ""));
+      if (it.example) { const pre = el("pre"); pre.textContent = it.example; d.append(pre); }
+      m.append(d);
+    }
+    m.append(el("span", "sub", "Run nothing further. Paste the output and wait."));
+  });
+}
+function expectBox(s) {
+  const ex = s.expect;
+  return callout("expect", "Expect", s.id + ":expect", ex.short, ex.more || ex.ifNot ? (m) => {
+    if (ex.more) { const p = el("p"); p.append(rich(ex.more)); m.append(p); }
+    if (ex.ifNot) { const p = el("p"); p.append(document.createTextNode("If not: "), rich(ex.ifNot)); m.append(p); }
+  } : null);
+}
+
+function cmdBlock(text, disabled, stepId) {
+  const wrap = el("div", "cmd");
+  const pre = el("pre"); pre.append(el("code", null, text));
+  const b = el("button", null, "Copy"); b.type = "button"; b.disabled = disabled;
+  b.addEventListener("click", async () => {
+    if (stepId) lastCopied = stepId;
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch (e) { b.textContent = "Select it"; }
+    setTimeout(() => (b.textContent = "Copy"), 1400);
+  });
+  wrap.append(pre, b);
+  return wrap;
+}
+
+// The page's own check: the step's patterns, line by line. It reports matches;
+// the agent decides.
+function check(s, text) {
+  const lines = text.split(/\r?\n/);
+  const stops = [{ re: "^ERROR:", label: "an ERROR: line" }, ...list(s.checks && s.checks.stop)];
+  const hits = [];
+  for (const c of stops) {
+    const re = regex(c.re), un = c.unless ? regex(c.unless) : null;
+    if (!re) continue;
+    lines.forEach((ln, i) => { if (re.test(ln) && !(un && un.test(ln))) hits.push({ label: String(c.label || c.re), line: i + 1, text: ln.trim().slice(0, 200) }); });
+  }
+  const expects = list(s.checks && s.checks.expect);
+  const missing = expects.filter((c) => { const re = regex(c.re, "m"); return !re || !re.test(text); }).map((c) => String(c.label || c.re));
+  const verdict = hits.length ? "stop" : expects.length && !missing.length ? "ok" : "unclear";
+  return { verdict, hits: hits.slice(0, 8), missing, lineCount: lines.length };
+}
+
+function verdictBox(s, text) {
+  const r = check(s, text);
+  const box = el("div", "verdict v-" + r.verdict);
+  if (r.verdict === "stop") {
+    box.append(el("b", null, "Stop: found " + r.hits[0].label + " on line " + r.hits[0].line + ". Run nothing further."));
+    const pre = el("pre"); pre.textContent = r.hits.map((h) => h.line + ": " + h.text).join("\n"); box.append(pre);
+  } else if (r.verdict === "ok") {
+    box.append(el("b", null, "Matches Expect, no stop pattern found."), el("span", "sub", "Tick it yourself, or send it and the agent confirms."));
+  } else {
+    box.append(el("b", null, "Can't tell from the patterns."), el("span", "sub", r.missing.length ? "Not found: " + r.missing.join(", ") + ". Send it to the agent." : "Send it to the agent."));
+  }
+  return box;
+}
+
+const VERDICT_WORD = { ok: "matches Expect", stop: "STOP", unclear: "unclear" };
+function payload(s, text) {
+  const r = check(s, text);
+  const imgs = list(images[s.id]).filter((x) => x.url).map((x) => x.url);
+  // The label is the one line the platform shows on the attachment, so it names the step.
+  const p = { label: (s.id + " " + (s.title || "") + ": output, " + VERDICT_WORD[r.verdict]).slice(0, 120), step: s.id, title: String(s.title || ""),
+    verdict: r.verdict, stopHits: r.hits, expectMissing: r.missing, lines: r.lineCount, fullOutputDoc: "pastes/" + s.id };
+  if (imgs.length) p.images = imgs;
+  // Short output rides along whole; long output stays in the db for the agent to grep.
+  if (text.length <= 1500) p.output = text;
+  const enc = new TextEncoder();
+  while (enc.encode(JSON.stringify(p)).length > 3800 && p.stopHits.length) p.stopHits.pop();
+  return p;
+}
+
+// Screenshots shrink to 1600px wide before upload: readable, and far cheaper for the agent to look at.
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / bmp.width);
+    if (scale === 1) return file;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob((b) => res(b || file), "image/png"));
+  } catch (e) { return file; }
+}
+async function addImage(s, file, rerender) {
+  if (!assets || !file || !file.type.startsWith("image/")) return;
+  const arr = images[s.id] = list(images[s.id]);
+  const slot = { pending: true }; arr.push(slot); rerender();
+  try { const a = await assets.upload(await shrink(file)); slot.id = a.id; slot.url = a.url; delete slot.pending; }
+  catch (e) { arr.splice(arr.indexOf(slot), 1); }
+  store(KEY + "-images", images); rerender();
+}
+
+function outputBox(s) {
+  const d = el("details", "paste");
+  if (drafts[s.id] || list(images[s.id]).length || expanded.has(s.id + ":out")) d.open = true;
+  d.addEventListener("toggle", () => { d.open ? expanded.add(s.id + ":out") : expanded.delete(s.id + ":out"); });
+  d.append(el("summary", null, "Output"));
+  const ta = el("textarea"); ta.id = "out-" + s.id; ta.value = drafts[s.id] || "";
+  ta.placeholder = "The whole output of " + s.id + (assets ? ". Screenshots can be pasted or dropped here too." : "");
+  ta.setAttribute("aria-label", "Output of " + s.id);
+  const verdictSlot = el("div"), thumbs = el("div", "thumbs"), status = el("span", "paste-status");
+  const drawVerdict = () => { verdictSlot.replaceChildren(); if (ta.value.trim()) verdictSlot.append(verdictBox(s, ta.value)); };
+  const drawThumbs = () => {
+    thumbs.replaceChildren();
+    for (const img of list(images[s.id])) {
+      const t = el("div", "thumb");
+      if (img.pending) t.append(el("span", null, "Uploading"));
+      else if (typeof img.url === "string" && (img.url.startsWith("https://") || img.url.startsWith("/_blob/"))) { const im = el("img"); im.src = img.url; im.alt = "Attached screenshot"; t.append(im); }
+      const x = el("button", null, "x"); x.type = "button"; x.setAttribute("aria-label", "Remove image");
+      x.addEventListener("click", () => {
+        images[s.id] = list(images[s.id]).filter((i) => i !== img); store(KEY + "-images", images); drawThumbs();
+        if (img.id && assets) assets.delete(img.id).catch(() => {});
+      });
+      t.append(x); thumbs.append(t);
+    }
+  };
+  ta.addEventListener("input", () => { drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict(); });
+  ta.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length && assets) { e.preventDefault(); files.forEach((f) => addImage(s, f, drawThumbs)); }
+  });
+  if (assets) {
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+    d.addEventListener("dragover", (e) => { if (!hasFiles(e)) return; e.preventDefault(); d.classList.add("drag"); d.open = true; });
+    d.addEventListener("dragleave", (e) => { if (!d.contains(e.relatedTarget)) d.classList.remove("drag"); });
+    d.addEventListener("drop", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); d.classList.remove("drag");
+      [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")).forEach((f) => addImage(s, f, drawThumbs));
+    });
+  }
+
+  const actions = el("div", "paste-actions");
+  const send = el("button", "primary", "Send to chat"); send.type = "button";
+  send.hidden = !(room && SENDABLE.includes(canSend));
+  send.addEventListener("click", () => {
+    const text = ta.value.trim();
+    if (!text && !list(images[s.id]).length) { status.textContent = "Nothing to send yet."; return; }
+    // Called straight from the click, nothing awaited first, as the platform requires.
+    room.sendToClaudeSession(payload(s, text), { deliver: canSend === "available_if_summoned" ? "send" : "stage" })
+      .then(() => { status.textContent = "In your chat. Add a note if you like, then send."; })
+      .catch((e) => { status.textContent = "Couldn't reach the chat (" + ((e && e.code) || "error") + "). Use Copy for chat."; });
+    if (db) db.doc("pastes/" + s.id).set({ step: s.id, output: text, images: list(images[s.id]).map((i) => i.id).filter(Boolean), verdict: check(s, text).verdict, at: new Date().toString() }).catch(() => {});
+  });
+  const copy = el("button", "secondary", "Copy for chat"); copy.type = "button";
+  copy.addEventListener("click", async () => {
+    const text = ta.value.trim();
+    if (!text) { status.textContent = "Nothing to copy yet."; return; }
+    try { await navigator.clipboard.writeText("Output of " + s.id + " " + (s.title || "") + " (page check: " + check(s, text).verdict + "):\n```\n" + text + "\n```"); status.textContent = "Copied with its step id and title."; }
+    catch (e) { status.textContent = "Copy was blocked. Select the text and copy it."; }
+  });
+  actions.append(send, copy);
+  if (assets) {
+    const lab = el("label", "btn", "Add image"); const inp = el("input"); inp.type = "file"; inp.accept = "image/*"; inp.multiple = true; inp.hidden = true;
+    inp.addEventListener("change", () => { [...inp.files].forEach((f) => addImage(s, f, drawThumbs)); inp.value = ""; });
+    lab.append(inp); actions.append(lab);
+  }
+  actions.append(status);
+  d.append(ta, verdictSlot, thumbs, actions);
+  drawVerdict(); drawThumbs();
+  return d;
+}
+
+function renderHeader() {
+  const m = data.meta;
+  document.getElementById("title").textContent = m.title || "Runbook";
+  document.title = m.title || "Runbook";
+  document.getElementById("subtitle").textContent = m.subtitle || "";
+  const meta = document.getElementById("meta");
+  meta.replaceChildren();
+  for (const link of list(m.links)) {
+    const s = el("span");
+    s.append(document.createTextNode((link.label || "") + " "), safeLink(link.url, link.text || link.url));
+    meta.append(s);
+  }
+  const all = live();
+  meta.append(el("span", null, all.filter((s) => ticks[s.id]).length + "/" + all.length + " done"));
+  if (m.version) meta.append(el("span", null, "v" + m.version));
+  document.getElementById("updated").textContent = m.updated ? "Last updated " + m.updated : "";
+}
+
+function renderNext() {
+  const box = document.getElementById("next");
+  box.replaceChildren();
+  box.hidden = !data.steps.length;
+  if (!data.steps.length) return;
+  const n = nextStep();
+  if (!n) { box.append(el("b", null, live().every((s) => ticks[s.id]) ? "Every step is done." : "Nothing is runnable: everything left waits on a step above.")); return; }
+  const line = el("div");
+  const a = el("a", null, "jump"); a.href = "#" + n.id;
+  line.append(el("b", null, "Next: " + n.id + ". " + (n.title || "") + " "), a);
+  box.append(line);
+  if (n.stop && n.cmds) box.append(stopBox(n));
+  const others = live().filter((s) => stateOf(s) === "ready" && s !== n).map((s) => s.id);
+  if (others.length) box.append(el("div", "sub", "Also runnable now: " + others.join(", ")));
+}
+
+function renderStrip() {
+  const strip = document.getElementById("strip");
+  strip.replaceChildren();
+  for (const p of data.phases.slice().sort(byOrder)) {
+    const ps = live().filter((s) => s.phase === p.id);
+    const done = ps.filter((s) => ticks[s.id]).length;
+    const a = el("a", "seg" + (ps.length && ps.every((s) => stateOf(s) === "blocked") ? " locked" : ""));
+    a.href = "#ph-" + p.id;
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (ps.length ? 100 * done / ps.length : 0) + "%"; bar.append(fill);
+    a.append(el("span", null, p.title || p.id), bar, el("span", "n", done + "/" + ps.length));
+    strip.append(a);
+  }
+}
+
+function toggleTick(s, on) {
+  if (on) ticks[s.id] = "you"; else delete ticks[s.id];
+  render();
+  document.getElementById("cb-" + s.id)?.focus();
+  if (!db) return;
+  const ref = db.doc("checks/" + s.id);
+  (on ? ref.set({ by: "you", at: new Date().toString() }) : ref.delete())
+    .catch(() => showNote("That tick wasn't saved: you may not have edit access. It shows here until you reload."));
+}
+
+function renderStep(s, nextId) {
+  const st = stateOf(s);
+  const li = el("li", "row " + st + (s.id === nextId ? " is-next" : "") + (opened.has(s.id) ? " open" : ""));
+  li.id = s.id;
+  const box = document.createElement("input");
+  box.type = "checkbox"; box.id = "cb-" + s.id; box.checked = !!ticks[s.id];
+  box.disabled = st === "blocked" || st === "superseded";
+  box.addEventListener("change", () => toggleTick(s, box.checked));
+  const main = el("div");
+  const t = el("div", "title"); t.id = "lbl-" + s.id; box.setAttribute("aria-labelledby", t.id);
+  t.append(el("span", "step", s.id), el("span", "title-text", s.title || ""), el("span", "state " + st, st === "superseded" ? "replaced by " + s.superseded : st));
+  if (s.changedIn && st !== "done" && st !== "superseded") t.append(el("span", "state changed", "changed in v" + s.changedIn));
+  if (s.stop && s.cmds && st !== "done" && st !== "superseded") t.append(el("span", "stop-badge", "stop if"));
+  if (st === "done") t.append(el("span", "by", ticks[s.id] === "agent" ? "agent ticked from your output" : "you ticked it"));
+  if (st === "done" || st === "superseded") {
+    const tg = el("button", "toggle", opened.has(s.id) ? "Hide ▾" : "Show ▸"); tg.type = "button";
+    tg.setAttribute("aria-expanded", String(opened.has(s.id)));
+    tg.addEventListener("click", () => { opened.has(s.id) ? opened.delete(s.id) : opened.add(s.id); render(); });
+    t.append(tg);
+  }
+  main.append(t);
+  const body = el("div", "body");
+  if (s.why) { const p = el("p", "why"); p.append(rich(s.why)); body.append(p); }
+  if (st === "blocked") {
+    const w = el("p", "why"); w.append(document.createTextNode("Waits on "));
+    list(s.after).filter((a) => !ticks[a]).forEach((a, i) => { if (i) w.append(document.createTextNode(", ")); const l = el("a", null, a); l.href = "#" + a; w.append(l); });
+    w.append(document.createTextNode(".")); body.append(w);
+  }
+  if (s.pending) { const p = el("p", "why"); p.append(rich(s.pending)); body.append(p); }
+  if (st !== "superseded") {
+    const cmds = list(s.cmds);
+    for (const c of cmds) body.append(cmdBlock(String(c), st === "blocked", s.id));
+    if (s.note || s.stop || s.expect) body.append(el("div", "after-run", cmds.length ? "After you run it" : "When it's done"));
+    if (s.note) body.append(noteBox(s));
+    if (s.stop) body.append(stopBox(s));
+    if (s.expect) body.append(expectBox(s));
+    if (cmds.length && st !== "blocked") body.append(outputBox(s));
+  }
+  main.append(body);
+  li.append(box, main);
+  return li;
+}
+
+function renderPhases() {
+  const root = document.getElementById("phases");
+  root.replaceChildren();
+  if (!data.steps.length) {
+    root.append(el("p", "sub", db ? "No steps yet. The agent writes them right after it publishes this page." : ""));
+    return;
+  }
+  const nextId = nextStep()?.id;
+  const phases = data.phases.slice().sort(byOrder);
+  const known = new Set(phases.map((p) => p.id));
+  const orphans = steps().filter((s) => !known.has(s.phase));
+  if (orphans.length) phases.push({ id: "_other", title: "Other steps" });
+  for (const p of phases) {
+    const own = p.id === "_other" ? orphans : steps().filter((s) => s.phase === p.id);
+    if (!own.length) continue;
+    const sec = el("section", "phase"); sec.id = "ph-" + p.id;
+    const head = el("div", "phase-head");
+    head.append(el("h2", null, p.title || p.id));
+    if (p.who) head.append(el("span", null, "as " + p.who));
+    const ol = el("ol", "steps");
+    for (const s of own) ol.append(renderStep(s, nextId));
+    sec.append(head, ol);
+    root.append(sec);
+  }
+}
+
+function renderLog() {
+  const rows = data.log.slice().sort((a, b) => byOrder(b, a));
+  document.getElementById("log-section").hidden = !rows.length;
+  document.getElementById("log").replaceChildren(...rows.map((r) => el("li", null, r.text || "")));
+}
+
+function render() { renderHeader(); renderNext(); renderStrip(); renderPhases(); renderLog(); }
+function showNote(msg) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; }
+
+// ⌘V outside a text box goes to the step you copied from last, else the first runnable
+// step with commands. Text appends to that step's Output; images upload like a drop.
+document.addEventListener("paste", (e) => {
+  const a = document.activeElement;
+  if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return;
+  const byCopy = data.steps.find((s) => s.id === lastCopied && stateOf(s) === "ready");
+  const n = byCopy || live().find((s) => list(s.cmds).length && stateOf(s) === "ready");
+  if (!n) return;
+  const text = e.clipboardData?.getData("text/plain") || "";
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (!text && !files.length) return;
+  e.preventDefault();
+  if (text) { drafts[n.id] = (drafts[n.id] ? drafts[n.id].replace(/\s*$/, "\n") : "") + text; store(KEY + "-drafts", drafts); }
+  expanded.add(n.id + ":out");
+  render();
+  if (assets) files.forEach((f) => addImage(n, f, render));
+  document.getElementById(n.id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+
+render();
+
+(async () => {
+  const use = (n) => Promise.resolve(window.claude?.use?.(n)).catch(() => null);
+  [db, room, assets] = await Promise.all([use("db"), use("room"), use("assets")]);
+  if (room) { try { canSend = await room.canSendToClaudeSession(); } catch (e) { canSend = "off"; } }
+  if (!db) {
+    showNote("The steps live in this page's database, which this view can't reach.");
+    document.getElementById("subtitle").textContent = "";
+    render();
+    return;
+  }
+  const timer = setTimeout(() => showNote("The steps can't be reached yet; this shows what has loaded."), 10000);
+  const done = () => { clearTimeout(timer); document.getElementById("db-note").hidden = true; };
+  const fail = () => { clearTimeout(timer); showNote("The steps couldn't load. Reload to try again."); };
+  db.doc("meta/run").onSnapshot((snap) => { done(); data.meta = snap.data() || {}; render(); }, fail);
+  for (const name of ["phases", "steps", "log"]) {
+    db.collection(name).onSnapshot((snap) => { done(); data[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, fail);
+  }
+  db.collection("checks").onSnapshot((snap) => {
+    ticks = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && v.by) ticks[d.id] = v.by; }
+    render();
+  }, () => {});
+})();
+}
+</script>
