@@ -108,7 +108,7 @@ the push before ready removes the `specs/handoffs/` files, the
 `*-review/` image folders included (git.md "Merging"; the description's
 image links are pinned to a commit, so they keep working), so a review
 the ready triggers sees the change that will merge. On any
-machine, it also removes a `personal-review-walk` file
+machine, it also removes a `personal-walk` file
 (`specs/handoffs/walk-*.md`) whose walk has ended, and any
 `specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the

@@ -2,9 +2,13 @@
 """Where a review walk stands, read from its walk file, as JSON.
 
     walk_state.py <walk-file.md> [--write-status]
+    walk_state.py <milestone-file.md> --section "Check-in queue"
 
 Each `## <id> <title>` section is one item (every `## ` heading is), in walk order, with its `Kind:`,
-`Outcome:` and `Note:` lines. It prints:
+`Outcome:` and `Note:` lines. With `--section <heading>` the file is a run's milestone file: the items are
+the headings one level below that section's heading (`### C1 <title>` under `## Check-in queue`),
+the rest of the file is ignored, and `--write-status` is refused (the Status line is the root's).
+It prints:
 
 - `total` and `counts`: items by outcome, each outcome keyed by its first
   word (`decided`, `fix`, `accepted`, `deferred`, `pending`, `skipped`,
@@ -55,15 +59,46 @@ def outcome_kind(text):
     return None
 
 
-def parse(text):
+HEADING_RE = re.compile(r"^(#+)\s+(.*?)\s*$")
+
+
+def section_range(text, name):
+    """(level, first line, last line) of the section headed `name`, 1-based, or None when absent."""
+    start, level, fence = None, 0, False
+    lines = text.splitlines()
+    for no, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        m = None if fence else HEADING_RE.match(line)
+        if not m:
+            continue
+        if start is None:
+            if m.group(2).lower() == name.lower():
+                start, level = no, len(m.group(1))
+        elif len(m.group(1)) <= level:
+            return level, start, no - 1
+    return None if start is None else (level, start, len(lines))
+
+
+def parse(text, section=None):
     items, header, fence = [], {}, False
+    item_re, first, last = ITEM_RE, 1, None
+    if section is not None:
+        found = section_range(text, section)
+        if found is None:
+            raise ValueError(f"no section headed {section!r}")
+        level, first, last = found
+        item_re = re.compile(r"^#{%d} (\S+)\s*(.*?)\s*$" % (level + 1))
     for no, line in enumerate(text.splitlines(), 1):
+        if no < first or (last is not None and no > last):
+            continue
         if line.lstrip().startswith("```"):
             fence = not fence
             continue
         if fence:
             continue
-        m = ITEM_RE.match(line)
+        m = item_re.match(line)
         if m:
             items.append({"id": m.group(1), "title": m.group(2), "line": no, "kind": None, "outcome": None, "note": None})
             continue
@@ -72,7 +107,7 @@ def parse(text):
             items[-1][f.group(1).lower()] = f.group(2)
             continue
         for key in ("Source", "Order", "Status", "End"):
-            if not items and line.startswith(key + ":"):
+            if section is None and not items and line.startswith(key + ":"):
                 header[key.lower()] = {"text": line.strip(), "line": no}
     return items, header
 
@@ -118,10 +153,11 @@ def fix_groups(items):
     return list(groups.values())
 
 
-def state(text):
-    items, header = parse(text)
+def state(text, section=None):
+    items, header = parse(text, section)
     if not items:
-        raise ValueError("no items (## <id> <title> sections)")
+        raise ValueError("no items (## <id> <title> sections)" if section is None
+                         else f"no items under {section!r} (### <id> <title> headings)")
     kinds = [outcome_kind(i["outcome"] or "") for i in items]
     counts = {}
     for k in kinds:
@@ -155,14 +191,23 @@ def write_status(text, status):
 
 def main():
     args = sys.argv[1:]
+    section = None
+    if "--section" in args:
+        at = args.index("--section")
+        if at + 1 >= len(args):
+            sys.exit("walk_state: --section needs a heading")
+        section = args[at + 1]
+        del args[at:at + 2]
     write = "--write-status" in args
     paths = [a for a in args if a != "--write-status"]
     if len(paths) != 1 or paths[0].startswith("--"):
-        sys.exit("Usage: walk_state.py <walk-file.md> [--write-status]")
+        sys.exit('Usage: walk_state.py <walk-file.md> [--write-status] | <milestone-file.md> --section "Check-in queue"')
+    if write and section is not None:
+        sys.exit("walk_state: --write-status is for walk files; in a run the Status line is the root's")
     path = Path(paths[0])
     try:
         text = path.read_text()
-        out = state(text)
+        out = state(text, section)
     except (OSError, ValueError) as e:
         print(f"walk_state: {e}", file=sys.stderr)
         return 1

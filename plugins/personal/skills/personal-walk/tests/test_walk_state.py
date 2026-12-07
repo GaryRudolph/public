@@ -88,5 +88,56 @@ check("a current Status line is left alone", s["status_current"] is True, s)
 rc, s, err, _ = run("# Walk\n\nSource: #1\n\n```\n## x inside a fence\n```\n")
 check("no items: exit 1, says why", rc == 1 and "no items" in err, (rc, err))
 
+# A run's milestone file: the items are the ### headings under "## Check-in queue", the rest is ignored.
+spec = """# Spec
+
+Status: running, root session_x
+
+## Steps
+
+### m1 - Standards
+#### s1 - [deep] Thing
+Outcome: not a walk item
+
+## Check-in queue
+
+### C1 Merge #195 (touches AGENTS.md)
+Kind: merge
+Rec: (a) merge as is
+Outcome: decided: merge now
+Note: ok
+
+### C2 Which CI image
+Kind: decision
+Outcome: pending
+
+```
+### C9 inside a fence
+```
+
+## Decision log
+
+### D1 not an item
+Outcome: decided: nope
+"""
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "spec.md")
+    open(p, "w").write(spec)
+    r = subprocess.run([sys.executable, "-I", SCRIPT, p, "--section", "Check-in queue"], capture_output=True, text=True)
+    s = json.loads(r.stdout) if r.stdout.strip() else None
+    check("--section: items are the ### headings under the section, nothing outside it or inside a fence",
+          r.returncode == 0 and s["total"] == 2 and s["recorded"] == 1 and s["next"]["id"] == "C2"
+          and s["problems"] == [] and s["end"] is None, (r.returncode, s, r.stderr))
+    r = subprocess.run([sys.executable, "-I", SCRIPT, p, "--section", "Check-in queue", "--write-status"],
+                       capture_output=True, text=True)
+    check("--section refuses --write-status and leaves the file alone",
+          r.returncode != 0 and "Status line is the root's" in r.stderr and open(p).read() == spec, (r.returncode, r.stderr))
+    r = subprocess.run([sys.executable, "-I", SCRIPT, p, "--section", "Nope"], capture_output=True, text=True)
+    check("--section with no such heading: exit 1, says why", r.returncode == 1 and "no section headed" in r.stderr,
+          (r.returncode, r.stderr))
+    open(p, "w").write("# Spec\n\n## Check-in queue\n\nNothing yet.\n")
+    r = subprocess.run([sys.executable, "-I", SCRIPT, p, "--section", "Check-in queue"], capture_output=True, text=True)
+    check("--section with an empty queue: exit 1, no items", r.returncode == 1 and "no items under" in r.stderr, r.stderr)
+
 print("all walk_state tests passed" if not failures else f"{failures} walk_state test(s) failed")
 sys.exit(1 if failures else 0)

@@ -114,23 +114,23 @@ Reviews `main` rather than a diff.
 
 **You say:** "review main", "full review", "review since the last review", "estate review", "is a review due".
 
-**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, drafts the review PR and a tracking issue, queues a card that walks me through the findings (unless there are none, or I've asked for the fixes unattended), and ends with the order to take them in. When its fix review finds every item on an earlier review's tracking issue final, the review PR says `Closes #N` for it, so my merge closes the issue and the agent never does. Fixing is a separate job, unless I ask for the fixes too: then `personal-merge-train` runs them once the record is pushed.
+**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, drafts the review PR and a tracking issue, walks me through the findings itself once its PR is merge-ready (unless there are none, or I've asked for the fixes unattended), and ends with the order to take them in. When its fix review finds every item on an earlier review's tracking issue final, the review PR says `Closes #N` for it, so my merge closes the issue and the agent never does. Fixing is a separate job: the walk hands the fixes to `personal-plan`, and when I ask for them unattended, `personal-plan` runs on the register once the record is pushed.
 
 **Example:** a first full review lands as branch `review/r1-full` with a register such as `specs/reviews/2026-11-04-r1-full-findings.md`.
 
 **More:** [`SKILL.md`](skills/personal-codebase-review/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
 
-## personal-review-walk
+## personal-walk
 
-Goes through a review's findings and decisions with me one at a time.
+Goes through whatever needs my call with me one item at a time: a run's check-in queue, a review's findings, PR threads, a plan's open questions.
 
-**You say:** "walk me through the findings", "triage the review", "let's go through issue #45", "where were we".
+**You say:** "walk me through the findings", "check-in", "triage the review", "let's go through issue #45", "where were we".
 
-**You get:** after a codebase review, a `[deep] Walk r{N} findings` card the review queues for me, so the walk runs in its own session. For each item, one message: `3 of 26 · r1.f17 · decision · medium`, the problem, the options and their trade-offs, and a before/after when it helps, then a reply line (**(a)** fix (recommended) **(b)** accept **(c)** defer **(d)** later, or something else?) I answer with a letter or my own words, since a dialog can hide the item in the app. I can attach screenshots as I go. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and a remediation session per fix group. It never fixes anything itself.
+**You get:** the session that holds the items runs the walk itself, with no card queued: the orchestrator at a check-in, or the codebase review once its PR is merge-ready. For each item, one message: `3 of 26 · r1.f17 · decision · medium`, the problem, the options and their trade-offs, and a before/after when it helps, then a reply line (**(a)** fix (recommended) **(b)** accept **(c)** defer **(d)** later, or something else?) I answer with a letter or my own words, since a dialog can hide the item in the app. I can attach screenshots as I go. Each answer is saved before the next item (in a run, on the item in the milestone file; elsewhere in a walk file, committed), so a new session resumes at the first open item. It ends with a tally and, outside a run, a summary posted on the source and the fixes handed to `personal-plan`. It never fixes anything itself.
 
 **Example:** a walk file entry reads `## r1.f18 No CI runs make test on agent-authored PRs`, `Outcome: decided: required test.yml on Ubuntu with sops and age`.
 
-**More:** [`SKILL.md`](skills/personal-review-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
+**More:** [`SKILL.md`](skills/personal-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
 
 ## personal-new-project
 

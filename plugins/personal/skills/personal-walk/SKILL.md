@@ -1,46 +1,55 @@
 ---
-name: personal-review-walk
+name: personal-walk
 description: >-
-  Walks the Owner through a review's outcomes one item per turn, recording
-  each answer in a committed walk file; never fixes. Sources: a codebase
-  review's issue, PR review comments, /code-review output, a plan's open
-  questions. Use for "walk me through the findings", "go through the
-  decisions", "go through issue #N", "one by one", "triage the review",
-  "continue the walk", "where were we".
+  Walks the Owner through decisions one item per turn, recording each
+  answer before the next; never fixes. Sources: an orchestrator check-in
+  queue, a codebase review, PR comments, /code-review output, a plan's open
+  questions. Use for "walk me through the findings", "check-in", "one by
+  one", "triage the review", "continue the walk", "where were we".
 ---
 
-# personal-review-walk
+# personal-walk
 
 The Owner decides; this skill paces it. One item per turn, so each answer
 gets the Owner's full attention and nothing is decided in a batch by
 default. It runs in chat, where the Owner can push back and attach
-screenshots. After a codebase review it runs in a session of its own, so
-the walk's turns don't re-send the review's long context.
+screenshots. It is the mechanism of the check-in ([solo.md](../personal-standards/standards/solo.md#the-walk))
+and of every other review walk: one skill, whoever hands it items.
 
 ## Where this sits
 
-In the review session, don't walk: queue the card instead
-(`personal-codebase-review` "Show it"). A walk over a PR's threads,
-`/code-review` output or a plan's questions runs in whatever session the
-Owner asks. Read reference.md "Where this sits" for the order after a
-codebase review.
+Whoever holds the items runs the walk in its own session, and nothing
+queues a card for it: the orchestrator root at a check-in
+(`personal-plan-orchestrate`), `personal-codebase-review` at the end of a
+review, or whatever session the Owner asks for a PR's threads,
+`/code-review` output or a plan's questions. Two homes for the state:
+
+- **Inside a run**, the items are the milestone file's `## Check-in queue`
+  and each answer is written to that item's `Outcome:` and `Note:` lines on
+  the run branch. There is no walk file. The root is the file's only
+  writer, so the root is the one that walks; a child never does.
+- **Anywhere else**, a walk file (below).
 
 ## Start
 
-`scripts/walk_state.py <walk file>` prints where a walk stands: counts by
+`scripts/walk_state.py <walk file>` (in a run,
+`walk_state.py <milestone file> --section "Check-in queue"`) prints where a walk stands: counts by
 outcome, the `phase` (first pass, second pass over `skipped` items, end),
 the `next` item with its `n of N` position, the `fix_groups`, the Status
 line the file should carry, and `problems` (an outcome the table below
 doesn't allow, a missing reason). Facts only; the calls stay yours.
 
-1. **Find a walk already under way.** Look for `specs/handoffs/walk-*.md`
-   and `.scratch/walk-*.md` whose `Source:`
+1. **Find a walk already under way.** In a run, the queue's items with an
+   outcome are done; a queue with `pending` items is the walk. Elsewhere look
+   for `specs/handoffs/walk-*.md` and `.scratch/walk-*.md` whose `Source:`
    matches. If one exists, this is a resume: run `walk_state.py` and go to
    "Each item" at its `next`, or to "End" at phase `end`. Trust the file,
    not the conversation: a
    respawned or summarized session may remember answers the file never got,
    and the file wins.
-2. **Collect the items.** From a tracking issue, its checkboxes, with each
+2. **Collect the items.** From a run's check-in queue, its items as the root
+   wrote them (`### C<n> <title>` with `Kind:` and `Rec:`); the root makes
+   the queue complete before it starts. From a tracking issue, its checkboxes, with each
    finding's full entry from the register it links (on the review branch if
    the review PR hasn't merged). From a PR, its unresolved review threads
    and the findings only in a review's body, where they need the Owner's
@@ -51,10 +60,12 @@ doesn't allow, a missing reason). Facts only; the calls stay yours.
    plan, its open questions. Skip items that already have an outcome at the
    source (a ticked box with a PR link, a resolved thread).
 3. **Order them.** The source's order when it gives one (a tracking issue
-   lists decisions first, then fixes in its stated order). Otherwise
+   lists decisions first, then fixes in its stated order). A run's check-in
+   goes one-way items first (kind `one-way`, and merges of `[study]` or
+   risk-tagged PRs in merge order), then discussion items. Otherwise
    decisions first, then by severity, keeping items that touch the same
    files next to each other.
-4. **Write the walk file** before the first question, every item snapshotted
+4. **Write the walk file** (not in a run: the queue is already durable) before the first question, every item snapshotted
    as pending, so the order survives a respawn. Where the source isn't
    durable (`/code-review` output, a plan's questions held only in the
    conversation), copy each item's location, evidence or failure scenario,
@@ -66,6 +77,9 @@ doesn't allow, a missing reason). Facts only; the calls stay yours.
 
 ## The walk file
 
+Outside a run only. In a run the items live in the milestone file and the
+outcome table below applies to each item's `Outcome:` line unchanged.
+
 `{project-root}/specs/handoffs/walk-{topic}-{word}.md`, named like a
 handoff (`personal-handoff`; `{topic}` such as `r1-full`). On a
 workstation's shared branch, where nothing gets committed without a yes,
@@ -75,10 +89,10 @@ mid-walk, move the file to `specs/handoffs/` and commit it there.
 Which branch: a task branch with no open PR, or, when the items are a PR's
 own review threads, that PR's branch. Never a review PR's branch: nothing
 else rides in a review PR (codebase-review.md), and it can merge mid-walk.
-After `personal-codebase-review`, that's the walk card's own assigned branch
-(on a workstation, a task branch cut for the walk), never the review
-session's. The walk file there is resume state only: what lasts is the
-outcomes comment on the source, and the branch ends with no net change.
+After `personal-codebase-review`, that's a task branch cut for the walk off
+the default branch, not the review PR's. The walk file there is resume
+state only: what lasts is the outcomes comment on the source, and the
+branch ends with no net change.
 
 ```markdown
 # Walk: r1 full review
@@ -104,7 +118,7 @@ and `skipped` is the walk's own and never leaves it:
 
 | Outcome | Meaning | Register |
 | --- | --- | --- |
-| `decided: <choice>` | A decision taken; the choice in a few words | `decided` |
+| `decided: <choice>` | A decision taken; the choice in a few words. In a run, a merge, a rework or a stop-the-line call is a `decided` too: the root acts on it after the walk | `decided` |
 | `fix` or `fix: with <id>` | Queue a remediation; `with` groups items that land in one PR | `open` |
 | `accepted: <reason>` | Won't change; the reason is required. A finding the Owner thinks is wrong is `accepted: not a defect, <why>` | `accepted` |
 | `deferred: <reason>; revisit when <trigger>` | Later, with what brings it back | `deferred` |
@@ -190,9 +204,11 @@ After each answer and before the next item's message:
 
 1. Update the item's `Outcome:` and `Note:` lines, then run
    `walk_state.py <walk file> --write-status`, which sets the `Status:`
-   line, and fix anything it lists under `problems`.
-2. On a task branch (always, on a runner), commit only the walk file:
-   `record r1.f18 outcome: decided` (72-character subject).
+   line, and fix anything it lists under `problems`. In a run, rerun it with
+   `--section` for the `problems` only: the Status line is the root's.
+2. On a task branch (always, on a runner), commit only the walk file, or in
+   a run only the milestone file on the run branch: `record r1.f18 outcome:
+   decided` (72-character subject).
 3. On a runner, push. A rejected push gets the usual retries; if it still
    fails, stop and say so before asking anything else, since an unpushed
    answer dies with the container.
@@ -206,10 +222,14 @@ committed; the `.scratch/` file holds the state.
 1. **Skipped items.** In `walk_state.py`'s second pass, walk each
    `skipped` item once more. A second skip records `skipped twice`.
 2. **Tally.** Its `counts` and `fix_groups`, as one short block.
-3. **What happens next**, as numbered questions in one message, each
+3. **What happens next.** In a run, the walk is over: hand the tally back
+   to the root's check-in procedure (`personal-plan-orchestrate`), which acts
+   on every outcome (merges what the Owner chose, reworks, adds steps, logs
+   decisions) and clears the queue; ask nothing more here. Elsewhere, ask
+   what happens next as numbered questions in one message, each
    with the reply line's bold-letter choices, ending `❓ Waiting on you:`
    with an example reply (`1a, 2a start now`). Record the answers, and each action as it's done with its link (the
-   comment, the cards), on an `End:` line under `Status:`, committed (on a
+   comment, the plan), on an `End:` line under `Status:`, committed (on a
    runner, pushed) like an answer, so a respawn finishes only what's left:
    - Post the outcomes to the source: on a tracking issue, one comment
      (in an estate, one per issue, each listing only its own items)
@@ -222,10 +242,11 @@ committed; the `.scratch/` file holds the state.
      before a comment) beats this default: offer the gated path or a file
      the Owner posts, never an edit that gets around the gate.
    - Hand off the remediation: the `fix` groups and the `decided` items
-     that need work, with the options and prompts in reference.md
-     "Hand off the remediation" (read it on reaching End),
-     `Not now` among them. A walk over a PR's own threads skips the
-     question and makes its `fix` items in that PR, after the walk.
+     that need work go to `personal-plan` as a set of fixes, as
+     reference.md "Hand off the remediation" says (read it on reaching
+     End), `Not now` among the options. A walk over a PR's own threads
+     skips the question and makes its `fix` items in that PR, after the
+     walk.
    - Record a decision that sets a lasting rule as an ADR or a spec edit,
      on the walk's task branch, shipped with `personal-ship-pr`. A walk
      that ran on a workstation's shared branch proposes a task branch
@@ -238,22 +259,21 @@ committed; the `.scratch/` file holds the state.
    removes it in its last push; `personal-ship-pr`'s merge-ready check
    catches one left behind. If the branch ends with no net change, say so:
    deleting it is the Owner's call.
-5. **Status.** 🏁 once every `End:` action is done and no session this
-   walk started is open. A session it started (the planner, a fix)
-   leaves it 📌 naming that child; when the child is done, the walk goes
-   🏁 and pings its parent as `personal-ship-pr` reference.md "Child
-   sessions" says. The walk never hands its remediation up to the parent.
+5. **Status.** 🏁 once every `End:` action is done. A session the walk
+   started (a planning session, through `personal-plan`) is not a reason to
+   wait: the plan's session is standalone and the walk never hands its
+   remediation up to a parent. In a run the root's own status line stands, not the walk's.
 
 ## Don't
 
 - Don't put two items in one turn, or decide one the Owner skipped.
 - Don't run the walk through a page (reference.md "Don't" says why).
-- Don't fix anything in the walk session, mid-walk or at the end, and
-  don't plan the remediation here either. A `fix` outcome queues work; the
-  walk keeps going, and the work runs in sessions started for it, each at
-  its own tier. The one exception is a walk over a PR's own threads,
-  whose fixes land in that PR after the walk (End, step 3). The walk's context is long and every call re-sends it, so
-  a fresh session is the cheaper place to plan and fix.
+- Don't fix anything in the walk session, mid-walk or at the end. A `fix`
+  outcome queues work; the walk keeps going, and at the end the work goes to
+  `personal-plan`, which hands execution to a fresh session. The one
+  exception is a walk over a PR's own threads, whose fixes land in that PR
+  after the walk (End, step 3). The walk's context is long and every call
+  re-sends it, so a fresh session is the cheaper place to fix.
 - Don't edit `specs/reviews/`. The register's status is the next review's
   call; the walk's outcomes reach it through the source.
 - Don't post to GitHub item by item. The commits carry the state; the

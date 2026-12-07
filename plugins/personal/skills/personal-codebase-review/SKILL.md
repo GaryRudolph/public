@@ -151,9 +151,9 @@ print the terminal summary (reference.md). Commit the record on the task
 branch (on a runner, push). Then, without asking (codebase-review.md
 "Outputs"), in this order: open the tracking issue, which follows
 reference.md "Issue"; put its number in the log row and commit (on a runner,
-push); queue the walk card (below), so the Owner can start walking while
-the PR's loop runs; and only then open the review PR as a draft and run
-[`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it. Opening the PR
+push); then open the review PR as a draft and run
+[`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it, and when it
+reports merge-ready, walk the findings (below). Opening the PR
 starts the ship loop, so every commit the record needs lands before it.
 The PR body is the summary, with its `Review tier: [skim]` line and,
 after it, the step 5 list as `Closes #<n>` lines (reference.md "Summary").
@@ -161,30 +161,30 @@ The PR body guard needs both the `## Review guide` heading and the
 `Review tier:` line; the summary template has them. An estate changes this order: reference.md
 "Estate".
 
-The walk, queued without asking: one card,
-`[deep] Walk r{N} findings`, that runs
-[`personal-review-walk`](../personal-review-walk/SKILL.md) over the
-tracking issue in a session of its own (reference.md "Walk card" has the
-prompt). `[deep]` because the walk is back and forth and its calls are
-design and security judgment. A card, not a started session, even on a
-runner with `create_session` (core.md "Queue sessions"): the walk waits on
-the Owner from its first message, so starting it early buys nothing. This session doesn't walk, even when asked:
-its context is long and every turn re-sends it, so point at the card. A
-review with no decisions and no checklist findings skips the card and says
-so. On a workstation without cards, offer to start the walk in a new
-session, and print the prompt.
+The walk, started without asking once the review PR is merge-ready: run
+[`personal-walk`](../personal-walk/SKILL.md) over the tracking issue in
+this session, with the register's full entries as its items (reference.md
+"Walk" has what to hand it). No card is queued: the walk is the
+mechanism of the check-in and of every other review, and the review
+session is its home. The walk takes the decisions first, then the
+checklist findings. A review with no decisions and no checklist findings
+skips the walk and says so. The ship loop holds the session while CI
+runs, which is why the walk follows it; the walk's items don't depend on
+the PR, so the Owner may merge the PR mid-walk.
 
 End the report with the "Next" block (reference.md "Terminal summary"), so
-the Owner knows the order: the walk card, the review PR's ship loop (its
-review threads are the agent's; the Owner only merges), then what the walk
+the Owner knows the order: the review PR's ship loop (its review threads
+are the agent's; the Owner only merges), the walk, then what the walk
 hands off.
 
-No fixes here. If the Owner asked for them too ("fix them unattended",
-"make everything merge ready"), run
-[`personal-merge-train`](../personal-merge-train/SKILL.md) once the record
-is pushed, with the register and the tracking issue as its source, and
-queue no walk card; otherwise the walk hands off remediation
-(codebase-review.md "Outputs").
+No fixes here. The walk hands the remediation to `personal-plan` as a set
+of fixes (codebase-review.md "Outputs"), which asks "Start the
+orchestrator now?" and runs it in a fresh session. If the Owner asked for
+the fixes unattended too ("fix them unattended", "make everything merge
+ready"), run `personal-plan` on the register and the tracking issue once
+the record is pushed instead of walking, with the register's own
+recommendations as the plan's decisions: reversible ones go ahead, and
+the one-way ones reach the Owner's walk at the run's first check-in.
 
 ## Don't
 
