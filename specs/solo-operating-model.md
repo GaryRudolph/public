@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:45 UTC. PR 7 (#202) merged by root through the gate at 09:44 UTC, the run's first root merge; PR 8 building; PR 9 waits for PR 8. The m4 check-in walk is at C27. Owner: needed, the m4 check-in walk.
+Status: check-in, 2026-12-07 09:52 UTC. PR 8 (#203) merge-ready, waits for the Owner (C29); PR 9 waits for it, PR 10 for PR 9. The m4 check-in walk is at C13. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, discussion children $3).
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3).
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -408,7 +408,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
-| 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
+| 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | ready, at `bac06ed`; waits for the Owner (C29) | session_01BNKwNXeq12PVSJ4wjeo7nx |
 | 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | - | - |
 | 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | - | - |
 
@@ -526,6 +526,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D55, reversible (Owner, 09:58 UTC): confirm PR 6's ten decisions (C19).** D35 stands, including Execute plans keeping their spec in their one PR. Undo: per item in #198.
 - **D56, reversible (Owner, 10:00 UTC): leave runbook pastes readable at view until a page is first shared (C20, option a).** Runbook pages are private Artifacts unless the Owner shares one; the trigger to make `pastes` owner-readable is the first shared runbook page (solo.md "Security in reviews and plans"). Undo: make the read rule owner-only.
 - **D57, reversible (Owner, 10:02 UTC): an Execute session runs its approved plan without pausing (C12, r3.f1, option a).** One clause in core.md "Wait for approval" and plan-execution.md: an `Execute specs/<topic>.md` session runs as a `Done when` line would. m4.s20, PR 10. Undo: remove the clause.
+- **D58, reversible: PR 8's driver's decisions** (in #203's "Decisions to confirm", each with its undo; C30): a driver's handle id is `pr<row>` (`plover/pr8`), another child's its step id; the root retitles itself once when start.md writes a handle; personal-plan writes `Handle:` in its skeleton, start.md fills it for new runs only (this run has none); a handle is `[a-z][a-z0-9]{0,11}`; the title hook's trace log is always on (`PERSONAL_TITLE_GUARD=0` stops it); it blocks once per turn on a child whose title it can't find; changes.md routes a change that drops merged work through the one-way test, needs a sender it can look up that isn't a run child, and parks steps that run supplied commands or touch the floor. Title hook cause (C23, D53): not a registration bug; the harness logs the plugin's hooks as registered and its PreToolUse entries fire, but no Stop dispatch has been observed; the fixed hook writes `trace.log` under `$TMPDIR/personal-title-guard/`, the live check after merge. Follow-ups: `agents/runbook.md`'s stale line goes to m4.s19 (PR 9, `agents/` is on the floor); a briefs.md row for a running-step change and the measurable 150k cue (`get_session`'s context size) go to m4.s20 (PR 10). Undo: per item in #203. PR 8.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -636,6 +637,18 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
+
+### C29 Merge PR 8 (#203)
+Kind: merge
+Rec: (a) merge it, then the root starts PR 9 (b) hold
+Outcome: pending
+Note: `[check]`: run-handle titles, the title hook's fix and trace, `personal-plan-change` and changes.md. `/code-review` medium 7 nits, 6 fixed, 1 declined (moved to m4.s20). CI green on `bac06ed`. The floor keeps it for the Owner (hooks, a SKILL.md, the plugin READMEs).
+
+### C30 PR 8's decisions to confirm (D58)
+Kind: decision
+Rec: (a) confirm all (b) revisit some (name them)
+Outcome: pending
+Note:
 
 ### C13 Review the unreviewed range before r3 is logged (r3.f26)
 Kind: decision
@@ -791,18 +804,18 @@ merge_gate.py and its tests, scripts.md's floor table, solo.md "PRs and merges":
 
 #### s19 - [fast] Five more tools off the worker's list
 State: todo, PR 9.
-plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52).
+plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52); agents/runbook.md drops "or the title was never set" (D58).
 
 #### s20 - [exec] Prose from the main review's decisions
 State: todo, PR 10, after PR 9 merges (its lighter floor lets the root merge this one).
-core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1).
+core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58).
 
-#### s14 - [exec] Run-handle session titles
-State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver). Also finds why the title hook doesn't fire (C23), and carries D45's two moved edits.
+#### ✅ s14 - [exec] Run-handle session titles (done)
+State: done `213254e`, PR 8. Titles by handle, status first, tier last; an optional `Handle:` header line (`7e46617`); the title hook reads titles from get_session results and writes a trace line per run (`337ed98`); D45's two edits (`9cf3e05`); D49's session-handover.md edits (`d427d56`). Review fixes `bac06ed`.
 core.md "Say where a session stands" (then the Cursor rule), session-handover.md (tier position), orchestrate briefs.md, start.md, file.md "Header" (a `Handle:` line; plan_state.py parses it), adapters/claude-code.md, title_guard.py (rewrite only the leading emoji), card_guard.py if it checks position; tests: a status change on `⏳ plover: x [deep]` keeps `plover: x [deep]`, card_guard accepts a trailing tier (D41).
 
-#### s15 - [exec] `personal-plan-change` and the root's intake
-State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver), after m4.s14.
+#### ✅ s15 - [exec] `personal-plan-change` and the root's intake (done)
+State: done `ba9a439`, PR 8. `personal-plan-change` (`d02a129`), orchestrate changes.md (`02e2a05`), a solo.md line (`d230c2b`), the docs map.
 The skill (discussion side, as D42 says), personal-plan-orchestrate `changes.md` linked from its SKILL.md, one line in solo.md "When it involves the Owner", the docs map (`## personal-plan-change` in plugins/personal/README.md, its row in plugins/README.md "Skills"); `make -C agents -j4 -O validate test` green (D42).
 
 #### ✅ s4 - [exec] OSS starts in its own repo (C5) (done)
