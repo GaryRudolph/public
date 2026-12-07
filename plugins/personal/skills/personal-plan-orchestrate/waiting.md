@@ -87,9 +87,14 @@ The root and the planning session are the Owner's to archive.
 The root sheds context by compacting, never by handing the run to a new
 session
 ([solo.md](../personal-standards/standards/solo.md#sessions-and-worktrees)).
-After a compaction, the harness's or its own, it re-reads `SKILL.md` and the
-file's header, runs `plan_state.py`, and goes on at "Every wake". Whatever
-the summary says it remembers, the file wins.
+The point is the close of a check-in walk, when the file is current and
+every answer is recorded: if the root's context is over about 150k tokens,
+its last walk turn tells the Owner in one line that this is a good point to
+`/compact`, and the Owner runs it. The root can't run `/compact` itself, and
+it never compacts on a timer or hands the run to a successor. The harness's
+own auto-compact is the other point. After a compaction, whichever ran, it
+re-reads `SKILL.md` and the file's header, runs `plan_state.py`, and goes on
+at "Every wake". Whatever the summary says it remembers, the file wins.
 
 ## Budget
 
