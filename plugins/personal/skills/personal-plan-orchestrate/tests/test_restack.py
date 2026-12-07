@@ -101,8 +101,10 @@ def case_clean(tmp):
     check("diff against main is only this car's files", facts.get("files_vs_main") == "a.txt,c.txt", facts)
     check("own files reported", facts.get("own_files") == "a.txt,c.txt", facts)
     check("message used", git(repo, "log", "-1", "--format=%s") == "Merge main into car2")
+    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
     code, facts, _ = run(repo, "--squash", squash, "--base-head", car1)
     check("a second run is a no-op", code == 0 and facts.get("result") == "already-restacked", facts)
+    check("a no-op changes no diff", facts.get("diff_changed") == "false", facts)
 
 
 def case_revert(tmp):
@@ -115,6 +117,7 @@ def case_revert(tmp):
     code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
     check("exits 0", code == 0, err or facts)
     check("revert kept", read(repo, "a.txt") == lines("one", "two", "three"))
+    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
 
 
 def case_later_fix(tmp):
@@ -128,6 +131,26 @@ def case_later_fix(tmp):
     check("exits 0", code == 0, err or facts)
     check("the later fix arrives", read(repo, "b.txt") == lines("bee", "fixed"))
     check("this car's edit kept", read(repo, "a.txt") == lines("one", "TWO!", "three"))
+    check("the car's own diff is unchanged", facts.get("diff_changed") == "false", facts)
+
+
+def case_context_changed(tmp):
+    print("a clean restack whose context lines changed on main reports a changed diff")
+    repo = os.path.join(tmp, "repo")
+    os.makedirs(repo)
+    git(repo, "init", "-q", "-b", "main")
+    body = [f"line{i}" for i in range(1, 11)]
+    commit(repo, "F", **{"f.txt": lines(*body), "g.txt": lines("g")})
+    git(repo, "switch", "-q", "-c", "car1")
+    car1 = commit(repo, "car1", **{"g.txt": lines("g", "car1")})
+    git(repo, "switch", "-q", "-c", "car2")
+    commit(repo, "car2", **{"f.txt": lines(*[x if x != "line6" else "LINE6" for x in body])})
+    near = [x if x != "line4" else "main4" for x in body]  # two lines away: merges cleanly, but the hunk's context differs
+    squash = squash_merge(repo, "car1", extra={"f.txt": lines(*near)})
+    git(repo, "switch", "-q", "car2")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", car1)
+    check("exits 0 without conflicts", code == 0 and facts.get("result") == "restacked", err or facts)
+    check("the car's diff changed", facts.get("diff_changed") == "true", facts)
 
 
 def case_conflict(tmp):
@@ -148,6 +171,7 @@ def case_conflict(tmp):
     git(repo, "add", "c.txt")
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
+    check("a resolved conflict always changes the diff", facts.get("diff_changed") == "true", facts)
     check("back on the branch", git(repo, "symbolic-ref", "--short", "HEAD") == "car2")
     parents = git(repo, "rev-list", "--parents", "-n1", "HEAD").split()[1:]
     check("merge commit with parents (old head, squash)", parents == [pre, squash], parents)
@@ -195,7 +219,7 @@ def main():
     if shutil.which("git") is None:
         print("SKIP: git not found")
         return 0
-    for case in (case_clean, case_revert, case_later_fix, case_conflict, case_blank_context_and_setext,
+    for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict, case_blank_context_and_setext,
                  case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)

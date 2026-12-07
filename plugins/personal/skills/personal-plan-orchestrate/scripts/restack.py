@@ -30,7 +30,11 @@ the branch to it.
 
 Prints key=value facts and makes no judgment about the result: whether a
 resolution keeps both sides' intent is the agent's call (personal-ship-pr,
-"Tier the resolution").
+"Tier the resolution"). `diff_changed=true|false` says whether the car's own
+diff after the restack differs from its diff before (`git patch-id --stable`
+over base..HEAD against squash..new head); it is always true after `--finish`,
+and false when the squash was already in the branch. A caller reopens the
+car's PR review when it is true.
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a
@@ -110,6 +114,12 @@ def has_markers(path):
         return False
 
 
+def patch_id(repo, a, b):
+    """The stable patch id of the diff a..b, or "" for an empty diff."""
+    diff = git(repo, "diff", "--no-ext-diff", "--no-color", a, b).stdout
+    return git(repo, "patch-id", "--stable", input_text=diff).stdout.split(" ", 1)[0] if diff else ""
+
+
 def commit_merge(repo, tree, head, squash, message):
     return out(repo, "commit-tree", tree, "-p", head, "-p", squash, "-m", message)
 
@@ -133,6 +143,7 @@ def restack(args):
     fact("head", head)
     fact("squash", squash)
     if is_ancestor(repo, squash, head):
+        fact("diff_changed", "false")
         stop(0, "already-restacked")
     proc = git(repo, "merge-base", head, base_head, check=False)
     if proc.returncode != 0:
@@ -149,6 +160,7 @@ def restack(args):
         git(repo, "merge", "--ff-only", new)
         fact("new_head", new)
         fact("files_vs_main", changed_files(repo, squash, new))
+        fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
         stop(0, "restacked")
     if tree.returncode != 1:
         raise GitError(f"git merge-tree: {tree.stderr.strip()}")
@@ -195,6 +207,7 @@ def finish(args):
     fact("branch", branch)
     fact("new_head", new)
     fact("files_vs_main", changed_files(repo, squash, new))
+    fact("diff_changed", "true")
     stop(0, "restacked")
 
 
