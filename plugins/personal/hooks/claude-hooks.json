@@ -8,6 +8,12 @@
         ]
       },
       {
+        "matcher": "mcp__.+__(merge_pull_request|enable_pr_auto_merge|push_files|create_or_update_file|delete_file|create_branch|update_pull_request_branch|create_pull_request|create_pull_request_with_copilot|update_pull_request|pull_request_review_write|add_comment_to_pending_review|add_issue_comment|update_issue_comment|issue_write|sub_issue_write|assign_copilot_to_issue|add_reply_to_pull_request_comment|resolve_review_thread|actions_run_trigger|create_repository|fork_repository)",
+        "hooks": [
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/skills/personal-plan-orchestrate/scripts/worker_guard.py", "timeout": 10 }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/scripts/merge_allow.py", "timeout": 10 }

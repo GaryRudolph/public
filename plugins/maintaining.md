@@ -22,6 +22,8 @@ harness's:
 - `hooks/claude-hooks.json`, which the Claude manifest's `hooks` field loads
   beside `hooks/hooks.json`: a `PreToolUse` guard on `Bash` keeping
   orchestrate's workers from outward commands (its own fail-open entry),
+  and the same guard on the GitHub write tools of any MCP server
+  (`mcp__.+__(...)`, `worker_guard.py`'s `HOOK_MATCHER`),
   plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
   when its tier is `[study]` or `[check]` (on `Bash` and MCP
@@ -63,11 +65,15 @@ harness's:
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
   `workflows` field. The agent's `disallowedTools` frontmatter (a
-  comma-separated string) names the GitHub merge, push-files and auto-merge
-  tools and the GitHub write tools that push, open or edit a PR or comment
-  (`create_or_update_file`, `create_pull_request`, `add_issue_comment` and the
-  rest; `orchestrate_check.py` holds the list and reads a string or a YAML
-  list), `Agent` and `Task` (a worker does its unit itself: a subagent of its
+  comma-separated string) names each GitHub write tool as
+  `mcp__github__<tool>`: the tools that merge, push, open or edit a PR or an
+  issue, comment, review, hand work to Copilot, trigger a workflow or create a
+  repository (`merge_pull_request`, `create_pull_request`, `issue_write`,
+  `add_issue_comment` and the rest). `worker_guard.py`'s `WRITE_TOOLS` is the
+  one list: the hook entry above denies the same tools on any server's name,
+  and `orchestrate_check.py` derives both the names it wants here and the
+  hook's matcher from it, reading a string or a YAML list. It also names
+  `Agent` and `Task` (a worker does its unit itself: a subagent of its
   own would run outside `worker_guard.py`), the session, card and
   scheduled-task tools, the environment tools (`add_repo`,
   `create_environment`, `update_environment`) and the PR-watch tools

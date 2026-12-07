@@ -23,7 +23,7 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 | `scripts/plan_state.py` | The milestone file's parser and shape check. The file has one writer over many hours and three readers (a resumed root, `personal-walk`, the Owner), so its shape is checked at every write. [The file parser](#the-file-parser) |
 | `scripts/restack.py` | Moves a stacked branch onto the default branch after its base squash-merged. A run stacks whenever a PR waits for the Owner, and the merge a restack needs can't be written safely by hand. [The restack script](#the-restack-script) |
 | `scripts/token_tally.py` | One session's spend, which a check-in reports against the budget. [The spend tally](#the-spend-tally) |
-| `scripts/worker_guard.py`, `scripts/shell_scan.py`, the `Bash` entry in `hooks/claude-hooks.json` | Workers never push, publish or deploy, and a rule that must hold every time is a hook. [The worker guard](#the-worker-guard) |
+| `scripts/worker_guard.py`, `scripts/shell_scan.py`, the `Bash` and GitHub write-tool entries in `hooks/claude-hooks.json` | Workers never push, publish or deploy, and a rule that must hold every time is a hook. [The worker guard](#the-worker-guard) |
 | `claude-agents/plan-worker.md` | The agent type a unit's subagent runs as. It carries the unit limits into every dispatch, follows [`briefs.md`](briefs.md) "Worker brief", and is what the guard keys on. Its model is `inherit`: the caller sets it |
 | `tests/orchestrate_check.py` and the suites beside it | [The consistency check and tests](#the-consistency-check-and-tests) |
 
@@ -337,7 +337,8 @@ else and writes nothing.
 ## The worker guard
 
 `hooks/claude-hooks.json` registers `scripts/worker_guard.py` on
-`PreToolUse` `Bash`, as its own entry with no exit-2 fallback. It acts only
+`PreToolUse` `Bash`, as its own entry with no exit-2 fallback, and on the
+GitHub write tools (below). It acts only
 when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
 drivers both dispatch, and it denies the clearly outward commands
 (`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write, a `gh api` call that isn't a GET,
@@ -346,16 +347,27 @@ publish, release or deploy script or make target without its dry-run form.
 Every other caller gets no output and exit 0, and so does any error of the
 hook's own: it sees every `Bash` call of every session, so it fails open.
 
-The guard reads Bash only, so `plan-worker.md`'s frontmatter closes the
-rest with `disallowedTools` (a comma-separated string, Claude Code's own
-field): the GitHub `merge_pull_request`, `push_files` and
-`enable_pr_auto_merge` tools and the GitHub write tools that push, open or edit
-a PR, or change what the merge gate reads (`create_or_update_file`,
-`delete_file`, `create_branch`, `update_pull_request_branch`,
-`create_pull_request`, `update_pull_request`, `pull_request_review_write`,
-`add_issue_comment`, `add_reply_to_pull_request_comment`,
-`resolve_review_thread`, `actions_run_trigger`, `create_repository`,
-`fork_repository`); `Agent` and `Task`, so a worker's nested
+`worker_guard.py`'s `WRITE_TOOLS` is the one list of GitHub write tools a
+worker may not call: the tools that merge, push, open or edit a PR or an
+issue, or change what the merge gate reads (`merge_pull_request`,
+`enable_pr_auto_merge`, `push_files`, `create_or_update_file`, `delete_file`,
+`create_branch`, `update_pull_request_branch`, `create_pull_request`,
+`create_pull_request_with_copilot`, `update_pull_request`,
+`pull_request_review_write`, `add_comment_to_pending_review`,
+`add_issue_comment`, `update_issue_comment`, `issue_write` (its update
+rewrites a PR's body and the `Review tier:` line the gate reads),
+`sub_issue_write`, `assign_copilot_to_issue`,
+`add_reply_to_pull_request_comment`, `resolve_review_thread`,
+`actions_run_trigger`, `create_repository`, `fork_repository`). A second
+`PreToolUse` entry in `hooks/claude-hooks.json` routes them to the guard on
+any MCP server's name (`mcp__.+__(...)`, the guard's `HOOK_MATCHER`), so a
+GitHub server under another name (`mcp__plugin_engineering_github__...`) is
+denied too; any other tool that reaches it passes, and a non-worker always
+passes.
+
+`plan-worker.md`'s frontmatter closes the rest with `disallowedTools` (a
+comma-separated string, Claude Code's own field): each of `WRITE_TOOLS` on the
+`github` server (`mcp__github__<tool>`); `Agent` and `Task`, so a worker's nested
 subagent can't run outside the guard and a worker does its unit itself; the
 session tools (`create_session`, `archive_session`, `unarchive_session`,
 `interrupt_session`, `send_message`, `switch_environment`,
@@ -364,7 +376,9 @@ session tools (`create_session`, `archive_session`, `unarchive_session`,
 `create_environment`, `update_environment`), the card tool (`spawn_task`) and the
 scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
-`ScheduleWakeup`). `tests/orchestrate_check.py` fails when one is missing.
+`ScheduleWakeup`). `tests/orchestrate_check.py` derives both the
+frontmatter's GitHub names and the hook's matcher from `WRITE_TOOLS`, and
+fails when one is missing or the matcher differs.
 
 The guard sees an outward command however it is spelled. It reads a quoted
 or escaped word as the plain word (`git 'push'`, `"git" push`,
@@ -420,8 +434,11 @@ the one question.
 
 - the manifest lists exactly the agent files present (`plan-worker` alone),
   has no `workflows` field, and its hooks register `worker_guard.py` on
-  `Bash` as its own fail-open entry, with no entry for a script that is gone;
-- `plan-worker` keeps `model: inherit`;
+  `Bash` as its own fail-open entry and once with `HOOK_MATCHER`, with no
+  entry for a script that is gone;
+- `plan-worker` keeps `model: inherit` and disallows each of `WRITE_TOOLS`
+  as `mcp__github__<tool>`, with the subagent, session, card and
+  scheduled-task tools;
 - every link in `SKILL.md` resolves;
 - the state, PR-state, header-state, decision-kind and queue-kind
   vocabularies in [`file.md`](file.md) equal `plan_state.py`'s, its fold

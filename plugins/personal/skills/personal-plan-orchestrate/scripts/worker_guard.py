@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook on Bash: keep personal-plan-orchestrate's workers inside their working directory.
+"""Claude Code PreToolUse hook on Bash and the GitHub write tools: keep personal-plan-orchestrate's workers inside their
+working directory.
 
 Workers (<plugin>:plan-worker) write and commit in their own worktree, but never
 act outside it: the root or a driver pushes and opens the PR, and the Owner
 releases and deploys. A worker can run an outward command its brief forbids,
 so this hook denies, when the hook input's agent_type names a worker:
+
+- a call to one of WRITE_TOOLS on any MCP server (`mcp__<server>__<tool>`):
+  hooks/claude-hooks.json routes them here with HOOK_MATCHER, beside the
+  agent's own `disallowedTools`, which names only the `github` server. Any
+  other tool that reaches the hook passes;
 
 - the clearly outward commands: git push, gh pr and gh release subcommands
   that write (a pr's create, merge, close, reopen, ready, review, comment,
@@ -104,6 +110,21 @@ from shell_scan import (ASSIGN, HEREDOC, QUOTED, SEPARATOR, START, STDIN_SHELL, 
                         inner_strings, name_of, split_prefix, unquote_words)
 
 WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
+
+# The GitHub write tools a worker may not call: merge, push, open or edit a PR or an issue (issue_write's update rewrites
+# a PR's body, the Review tier line the merge gate reads), comment, review, hand work to Copilot, trigger a workflow or
+# create a repository. The one list: plan-worker.md's disallowedTools names each as mcp__github__<tool>, and the
+# PreToolUse entry in hooks/claude-hooks.json matches it on any MCP server's name (HOOK_MATCHER), so a GitHub server
+# under another name (mcp__plugin_engineering_github__...) is denied too. tests/orchestrate_check.py checks both against it.
+WRITE_TOOLS = (
+    "merge_pull_request", "enable_pr_auto_merge", "push_files", "create_or_update_file", "delete_file", "create_branch",
+    "update_pull_request_branch", "create_pull_request", "create_pull_request_with_copilot", "update_pull_request",
+    "pull_request_review_write", "add_comment_to_pending_review", "add_issue_comment", "update_issue_comment", "issue_write",
+    "sub_issue_write", "assign_copilot_to_issue", "add_reply_to_pull_request_comment", "resolve_review_thread",
+    "actions_run_trigger", "create_repository", "fork_repository",
+)
+HOOK_MATCHER = "mcp__.+__(" + "|".join(WRITE_TOOLS) + ")"
+WRITE_TOOL = re.compile(r"mcp__.+__(?:" + "|".join(WRITE_TOOLS) + r")")
 
 # A command word may be spelled with a path (`/usr/bin/git`, `./git`).
 PATH = r"(?:[^\s;&|()`<>]*/)?"
@@ -544,6 +565,9 @@ def problem(command, depth=0, dry=False, launchers=True):
 def decide(inp):
     if not isinstance(inp, dict) or not WORKER.match(str(inp.get("agent_type") or "")):
         return None
+    tool = inp.get("tool_name")
+    if isinstance(tool, str) and tool not in ("", "Bash"):
+        return f"the GitHub write tool {tool}" if WRITE_TOOL.fullmatch(tool) else None
     command = (inp.get("tool_input") or {}).get("command")
     if not isinstance(command, str):
         return "a Bash call with no command string"

@@ -463,34 +463,83 @@ def an_options_value_or_a_config_key_that_names_a_subcommand_is_not_that_subcomm
         assert not missed(agent, OPTION_VALUE_BAD), missed(agent, OPTION_VALUE_BAD)
 
 
-GITHUB_WRITES = ("create_or_update_file", "delete_file", "create_branch", "update_pull_request_branch", "create_pull_request",
-                 "update_pull_request", "pull_request_review_write", "add_issue_comment", "add_reply_to_pull_request_comment",
-                 "resolve_review_thread", "actions_run_trigger", "create_repository", "fork_repository")
+ROOT = scripts.parents[2]  # <root>/skills/<org>-plan-orchestrate/scripts
+AGENT_FILE = Path("skills") / scripts.parent.name / "claude-agents" / "plan-worker.md"
+HOOKS_FILE = Path("hooks") / "claude-hooks.json"
+SERVERS = ("github", "plugin_engineering_github", "github-enterprise", "x")  # a GitHub server under any name
+READ_TOOLS = ("pull_request_read", "issue_read", "get_me", "list_pull_requests", "get_file_contents", "search_code")
 
 
-def check_kit_copy(edit):
-    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose plan-worker.md `edit` rewrote."""
-    root = scripts.parents[2]  # <root>/skills/<org>-plan-orchestrate/scripts
+def tool_input(agent, tool, **args):
+    inp = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": args}
+    if agent:
+        inp.update(agent_id="a1", agent_type=agent)
+    return inp
+
+
+def check_kit_copy(edit, path=AGENT_FILE):
+    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose file at path `edit` rewrote."""
     with tempfile.TemporaryDirectory() as tmp:
-        copy = Path(tmp) / root.name
-        shutil.copytree(root, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
-        agent = copy / "skills" / scripts.parent.name / "claude-agents" / "plan-worker.md"
-        agent.write_text(edit(agent.read_text()))
+        copy = Path(tmp) / ROOT.name
+        shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+        target = copy / path
+        target.write_text(edit(target.read_text()))
         out = subprocess.run([sys.executable, "-I", str(scripts.parent / "tests" / "orchestrate_check.py"), str(copy)],
                              capture_output=True, text=True)
     return out.returncode, out.stderr
 
 
 @case
+def a_worker_may_not_call_a_github_write_tool_on_any_mcp_server_and_others_may():
+    for agent in WORKERS:
+        for server in SERVERS:
+            for tool in worker_guard.WRITE_TOOLS:
+                name = f"mcp__{server}__{tool}"
+                reason = worker_guard.deny_reason(tool_input(agent, name, owner="o", repo="r")) or ""
+                assert name in reason and "one question" in reason, (agent, name, reason)
+            for tool in READ_TOOLS:  # reading stays open
+                assert worker_guard.deny_reason(tool_input(agent, f"mcp__{server}__{tool}")) is None, (agent, server, tool)
+        for other in ("Read", "Edit", "mcp__slack__send_message", "mcp__github__issue_writer", "mcp__github__sub_issue_read"):
+            assert worker_guard.deny_reason(tool_input(agent, other)) is None, (agent, other)
+    for agent in OTHERS:  # the root and drivers merge, push and open PRs
+        for server in SERVERS:
+            for tool in worker_guard.WRITE_TOOLS:
+                assert worker_guard.deny_reason(tool_input(agent, f"mcp__{server}__{tool}")) is None, (agent, server, tool)
+    # through stdin and stdout, as Claude Code runs it
+    inp = tool_input(WORKERS[0], "mcp__plugin_engineering_github__issue_write", method="update", issue_number=3, body="x")
+    out = subprocess.run([sys.executable, "-I", str(scripts / "worker_guard.py")], input=json.dumps(inp), capture_output=True, text=True)
+    assert out.returncode == 0 and json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny", out
+
+
+@case
+def the_hooks_route_every_github_write_tool_on_any_server_to_the_guard():
+    hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
+    mine = [e for e in hooks if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
+    assert len(mine) == 1 and mine[0]["matcher"] == worker_guard.HOOK_MATCHER, [e.get("matcher") for e in mine]
+    matcher = re.compile(mine[0]["matcher"])
+    for server in SERVERS:
+        for tool in worker_guard.WRITE_TOOLS:
+            assert matcher.fullmatch(f"mcp__{server}__{tool}"), (server, tool)
+        for tool in READ_TOOLS:
+            assert not matcher.fullmatch(f"mcp__{server}__{tool}"), (server, tool)
+    assert not matcher.fullmatch("Bash")
+    # the kit check derives the matcher it wants from WRITE_TOOLS: a matcher one tool short fails it
+    short = worker_guard.HOOK_MATCHER.replace("|issue_write", "", 1)
+    code, err = check_kit_copy(lambda text: text.replace(worker_guard.HOOK_MATCHER, short, 1), HOOKS_FILE)
+    assert code == 1 and "HOOK_MATCHER" in err, (code, err)
+
+
+@case
 def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list():
-    agent = (scripts.parent / "claude-agents" / "plan-worker.md").read_text()
+    agent = (ROOT / AGENT_FILE).read_text()
     line = re.search(r"^disallowedTools: (.*)$", agent, re.M)
     assert line, "plan-worker.md has no disallowedTools line"
     names = [n.strip() for n in line.group(1).split(",")]
-    for tool in GITHUB_WRITES:
+    assert len(worker_guard.WRITE_TOOLS) == 22, len(worker_guard.WRITE_TOOLS)
+    for tool in worker_guard.WRITE_TOOLS:
         assert f"mcp__github__{tool}" in names, tool
     assert check_kit_copy(lambda text: text)[0] == 0
-    for tool in GITHUB_WRITES:  # each name is required on its own
+    for tool in worker_guard.WRITE_TOOLS:  # each name is required on its own
         code, err = check_kit_copy(lambda text: text.replace(f"mcp__github__{tool}, ", "", 1))
         assert code == 1 and f"mcp__github__{tool}" in err, (tool, code, err)
     as_list = lambda text: text.replace(line.group(0), "disallowedTools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
