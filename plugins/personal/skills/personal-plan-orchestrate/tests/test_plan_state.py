@@ -501,6 +501,32 @@ def a_folded_looking_bullet_outside_a_milestone_is_prose():
     assert "m2.s8" not in {s["id"] for s in out["steps"]} and out["problems"] == [], out["problems"]
 
 
+@case
+def a_heading_at_the_folded_milestones_level_ends_its_scope():
+    # a `###` that is not a milestone, right after the folded m1 (also `###`), ends m1: its bullets are prose, so a
+    # plain bullet is no "doesn't parse" problem and a folded-looking `- ✅ s1` line is no second m1.s1
+    notes = "### Notes\n\n- a plain bullet\n- ✅ s1 - [exec] Not a step: `abcdef1`, PR 1\n\n### m2 - Orchestrator\n"
+    text = swap("### m2 - Orchestrator\n", notes, FOLDED)
+    out = parse(text, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    assert [s["id"] for s in out["steps"]] == ["m1.s1", "m1.s2", "m2.s1", "m2.s2", "m2.s3", "m2.s4"], out["steps"]
+    assert {s["commit"] for s in out["steps"] if s["id"] == "m1.s1"} == {"a1b2c3d"}
+    # a deeper heading stays inside the folded milestone, so the bullets under it are still read
+    deeper = swap("### Notes\n", "#### Notes\n", text)
+    assert any("doesn't parse" in p for p in parse(deeper, HISTORY)["problems"])
+
+
+@case
+def a_folded_line_with_two_shas_reads_the_last_as_its_commit():
+    # the title may hold a backticked sha of its own; the step's commit is the one after the title's colon
+    text = swap("- ✅ s1 - [xdeep] Write the model: `a1b2c3d`, PR 1",
+                "- ✅ s1 - [xdeep] Revert `0f1e2d3` in the model: `a1b2c3d`, PR 1", FOLDED)
+    out = parse(text, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    steps = {s["id"]: s for s in out["steps"]}
+    assert (steps["m1.s1"]["commit"], steps["m1.s1"]["pr"]) == ("a1b2c3d", 1), steps["m1.s1"]
+
+
 # The run's own file, at the m4 check-in, before and after folding m1-m3 (tests/fixtures/fold, see its note).
 FOLD = Path(__file__).resolve().parent / "fixtures" / "fold"
 RUN_UNFOLDED = (FOLD / "unfolded" / "solo-operating-model.md").read_text()
