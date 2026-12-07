@@ -164,7 +164,7 @@ Resolution [skip]. Merge once CI is green; no review round needed.`
   --timeout 6600` in a background Bash with `timeout` 7200000, so the
   script's own deadline comes first. It costs no context until it exits.
   Exit 3 (nothing yet): re-arm it. Exit 0: if the PR merged or closed,
-  stop and report the final status ("Status", "After the merge"), with a
+  stop and report the final status ("Status", "When it merges"), with a
   notification; if
   it's `dirty` or `behind`, or its base PR merged, handle it as above,
   wait for CI, and report and notify again.

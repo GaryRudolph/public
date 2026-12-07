@@ -1,10 +1,10 @@
 # Plan waves
 
-How tagged steps become waves: the no-thrash rule. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating). A run has no wave markers, wave titles or per-wave review: the milestone file records steps and PRs ([`file.md`](../../personal-plan-orchestrate/file.md)), and the reviews are [solo.md](solo.md#review-in-three-layers-each-once)'s.
+How tagged steps become waves: the no-thrash rule. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating). A run has no wave markers, wave titles or per-wave review: the milestone file records steps and PRs (`personal-plan-orchestrate`'s `file.md`), and the reviews are [solo.md](solo.md#review-in-three-layers-each-once)'s.
 
 ## No-thrash rule
 
-The no-thrash rule runs at the **execution-grouping layer**, not the tagging layer. Tagging (owned by `personal-plan-tag-tiers`) records the honest complexity of each step and is **never** rewritten for thrash reasons, so a `[fast]` step stays `[fast]` in the plan so the true shape of the work stays visible. The no-thrash rule only decides how the tagged steps are grouped into **execution waves** and which model tier each wave runs on. The root applies it when it chooses how each wave runs (`personal-plan-orchestrate`, [`waves.md`](../../personal-plan-orchestrate/waves.md)); the tagging skill counts prospective waves with it only to pick a mode.
+The no-thrash rule runs at the **execution-grouping layer**, not the tagging layer. Tagging (owned by `personal-plan-tag-tiers`) records the honest complexity of each step and is **never** rewritten for thrash reasons, so a `[fast]` step stays `[fast]` in the plan so the true shape of the work stays visible. The no-thrash rule only decides how the tagged steps are grouped into **execution waves** and which model tier each wave runs on. The root applies it when it chooses how each wave runs (`personal-plan-orchestrate`'s `waves.md`); the tagging skill counts prospective waves with it only to pick a mode.
 
 Walk the tagged steps in order and collect consecutive same-tier steps into candidate waves. Then decide wave boundaries:
 

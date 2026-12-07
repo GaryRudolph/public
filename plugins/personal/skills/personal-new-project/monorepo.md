@@ -45,7 +45,7 @@ Floor goes in each unit's manifest and the pin in one file at the root
 | Node / TypeScript | `pnpm-workspace.yaml` | globs for `services/*`, `apps/*`, `packages/*` |
 | Python | root `pyproject.toml` with `[tool.uv.workspace]`, one `uv.lock` | `members` list |
 | Go | committed `go.work` | one `go.mod` per module, `use` each |
-| Rust | root `Cargo.toml` with `[workspace]`, one `Cargo.lock` | `members` list |
+| Rust | root `Cargo.toml` with `[workspace]` and `resolver = "3"` (a virtual workspace gets no resolver from its members' edition), one `Cargo.lock` | `members` list |
 | Kotlin | `settings.gradle.kts`, version catalog in `gradle/libs.versions.toml` | `include(...)` each project |
 | Swift | one `Package.swift` per package; the app project references them | local packages |
 

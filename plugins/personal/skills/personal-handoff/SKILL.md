@@ -24,9 +24,8 @@ files" and "Runner scratch rides the branch".
   harness says the session is remote): write to `specs/handoffs/` (create it
   if needed), and commit and push before every turn that waits (core.md
   "Runner scratch rides the branch").
-- **A `personal-plan-orchestrate` run** keeps its plan and handoff in
-  `specs/handoffs/` on any machine; that skill owns their fields, timing and
-  its one exception ("Files a run keeps").
+- **A `personal-plan-orchestrate` run** keeps no handoff file; its milestone
+  file is its handoff (that skill's `checkin.md`).
 
 ## Naming
 

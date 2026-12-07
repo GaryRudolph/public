@@ -35,7 +35,7 @@ Contents:
 | --- | --- |
 | A repo adopts this standard (no log yet) | `full` |
 | `m{N}` lands on the default branch and `m{N+1}` follows | `incremental`, run by the session that starts `m{N+1}`, before planning it ([solo.md](solo.md#review-in-three-layers-each-once) in a run, where the root runs it before each check-in) |
-| A plan that shipped as one PR merges | `incremental`, from the plan's Completion summary |
+| A plan that shipped as one PR merges | `incremental`, from the anchor |
 | More than about 8,000 changed lines since the anchor | `incremental`, split into path slices ([Large ranges](#large-ranges)) |
 | Before a major release, or after a large migration | `full` |
 | Repos that coordinate each reached a milestone, or the cross-repo shape changed | `estate` |

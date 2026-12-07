@@ -2,7 +2,7 @@
 
 Who marks a plan's progress and how. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating).
 
-Inside a run, [solo.md](solo.md#the-milestone-file) wins: only the root writes the milestone file, whose `State:` lines, Status line and PR list are the progress record ([`file.md`](../../personal-plan-orchestrate/file.md)), and a worker or child reports to the root instead of marking anything. The heading marks below apply in both: the root writes them in a run, and outside one the session that runs the step (an `Execute` session or a plan run directly) marks its own. A todo list in the harness is the session's own aid and needs no convention.
+Inside a run, [solo.md](solo.md#the-milestone-file) wins: only the root writes the milestone file, whose `State:` lines, Status line and PR list are the progress record (`personal-plan-orchestrate`'s `file.md`), and a worker or child reports to the root instead of marking anything. The heading marks below apply in both: the root writes them in a run, and outside one the session that runs the step (an `Execute` session or a plan run directly) marks its own. A todo list in the harness is the session's own aid and needs no convention.
 
 ## Marking steps done
 

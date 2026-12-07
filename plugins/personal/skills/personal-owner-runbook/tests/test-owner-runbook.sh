@@ -50,9 +50,23 @@ eval(src.match(/const clean = .*;/)[0].replace("const", "var"));
 var images = {};
 eval(grab("payload"));
 const enc = new TextEncoder();
-const box = payload({ id: "M1", title: "Analyze" }, "\u2502".repeat(1450));
-expectEq("long non-ASCII output is dropped, not sent over 4 KiB", [enc.encode(JSON.stringify(box)).length <= 3800, "output" in box], [true, false]);
-const ansi = payload({ id: "M1", title: "Analyze" }, "\u001b[31mERROR:\u001b[0m denied\u200b\u0007");
+const longText = "\u2502".repeat(1450);
+const rec = { ok: true, sid: "abc123", text: longText };
+const box = payload({ id: "M1", title: "Analyze" }, longText, rec);
+expectEq("saved long non-ASCII output is dropped, not sent over 4 KiB", [enc.encode(JSON.stringify(box)).length <= 3800, "output" in box, box.sid, box.fullOutputDoc], [true, false, "abc123", "pastes/M1"]);
+const ansi = payload({ id: "M1", title: "Analyze" }, "\u001b[31mERROR:\u001b[0m denied\u200b\u0007", { ok: true, sid: "s1", text: "\u001b[31mERROR:\u001b[0m denied\u200b\u0007" });
 expectEq("ANSI codes and control and format characters are stripped", [ansi.output, ansi.verdict], ["ERROR: denied", "stop"]);
+// A failed, pending or stale save: no pointer, the output rides along cut to fit, flagged.
+for (const [name, r] of [["a failed save", { ok: false, sid: "x", text: longText }], ["no save", undefined], ["a save of other text", { ok: true, sid: "x", text: "older" }]]) {
+  const u = payload({ id: "M1", title: "Analyze" }, longText, r);
+  expectEq(name + " keeps a capped output with truncated and no pointer", [enc.encode(JSON.stringify(u)).length <= 3800, typeof u.output, u.truncated, "fullOutputDoc" in u, "sid" in u], [true, "string", true, false, false]);
+}
+const short = payload({ id: "M1", title: "Analyze" }, "ok done", undefined);
+expectEq("a short unsaved output is whole and not truncated", [short.output, "truncated" in short], ["ok done", false]);
+// isDone(): a tick counts unless the step changed after it.
+var ticks = { A: "you", B: "you", C: "agent", D: "you" }, tickVer = { A: 2, B: 2, C: 1 };
+const data = { steps: [{ id: "A", changedIn: 3 }, { id: "B", changedIn: 2 }, { id: "C" }, { id: "D", changedIn: 9 }] };
+eval(grab("isDone"));
+expectEq("a tick older than changedIn is not done", [isDone("A"), isDone("B"), isDone("C"), isDone("D"), isDone("Z")], [false, true, true, true, false]);
 process.exit(failed ? 1 : 0);
 NODE

@@ -146,10 +146,12 @@ details.log ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-
 <script>
 {
 // personal-owner-runbook page. The agent writes meta/run, phases/*, steps/* and log/*
-// (reference.md "Rows"); the Owner's ticks and the agent's go to checks/<id> {by};
-// Send to chat writes pastes/<id>. Drafts and attached images are this browser's only.
+// (reference.md "Rows"); the Owner's ticks and the agent's go to checks/<id> {by, v};
+// the page saves each paste to pastes/<id> with a send id. Drafts and attached images
+// are this browser's only.
 const data = { meta: {}, phases: [], steps: [], log: [] };
-let ticks = {};
+let ticks = {}, tickVer = {};
+const saves = {};
 let db = null, room = null, assets = null, canSend = "off";
 const SENDABLE = ["available", "available_if_summoned", "available_if_opened"];
 
@@ -186,10 +188,18 @@ function waitsOn(s) {
   }
   return out;
 }
+// A tick counts only while its step is unchanged since: a step whose changedIn is newer
+// than the version stored with the tick is not done, so it shows its "changed" badge. A
+// tick with no version (written before ticks stored one) can't be compared and stands.
+function isDone(id) {
+  if (!ticks[id]) return false;
+  const s = data.steps.find((x) => x.id === id);
+  return !(s && s.changedIn != null && tickVer[id] != null && Number(s.changedIn) > Number(tickVer[id]));
+}
 function stateOf(s) {
   if (s.superseded) return "superseded";
-  if (ticks[s.id]) return "done";
-  if (waitsOn(s).some((a) => !ticks[a])) return "blocked";
+  if (isDone(s.id)) return "done";
+  if (waitsOn(s).some((a) => !isDone(a))) return "blocked";
   return "ready";
 }
 const nextStep = () => live().find((s) => stateOf(s) === "ready");
@@ -212,7 +222,7 @@ function noteBox(s) {
   const n = s.note;
   return callout("note", "Heads-up", s.id + ":note", n.short, n.more || n.code ? (m) => {
     if (n.more) { const p = el("p"); p.append(rich(n.more)); m.append(p); }
-    if (n.code) m.append(cmdBlock(n.code, false));
+    if (n.code) m.append(cmdBlock(n.code, stateOf(s) === "blocked"));
   } : null);
 }
 function stopBox(s) {
@@ -283,22 +293,38 @@ const VERDICT_WORD = { ok: "matches Expect", stop: "STOP", unclear: "unclear" };
 // A send is refused whole for control characters (other than tab, newline, CR) or
 // invisible format characters, so strip them, ANSI colour codes first. pastes/<id> keeps the raw text.
 const clean = (v) => String(v ?? "").replace(/\u001b\[[0-9;?]*[ -\/]*[@-~]/g, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\p{Cf}/gu, "");
-function payload(s, raw) {
+// rec is the save record (saves[step]) for exactly this text, when its write landed: then
+// the send carries its id and points at the doc. Otherwise the doc can't be trusted to hold
+// this text, so the send keeps the output itself, cut to fit, with `truncated` when it was.
+function payload(s, raw, rec) {
   const text = clean(raw);
+  const saved = !!(rec && rec.ok && rec.text === raw);
   const r = check(s, text);
   r.hits.forEach((h) => { h.text = clean(h.text); h.label = clean(h.label); });
   r.missing = r.missing.map(clean);
   const imgs = list(images[s.id]).filter((x) => x.url).map((x) => x.url);
   // The label is the one line the platform shows on the attachment, so it names the step.
   const p = { label: clean(s.id + " " + (s.title || "") + ": output, " + VERDICT_WORD[r.verdict]).slice(0, 120), step: clean(s.id), title: clean(s.title),
-    verdict: r.verdict, stopHits: r.hits, expectMissing: r.missing, lines: r.lineCount, fullOutputDoc: "pastes/" + s.id };
+    verdict: r.verdict, stopHits: r.hits, expectMissing: r.missing, lines: r.lineCount };
+  if (saved) { p.sid = rec.sid; p.fullOutputDoc = "pastes/" + s.id; }
   if (imgs.length) p.images = imgs;
-  // Short output rides along whole; long output stays in the db for the agent to grep.
-  if (text.length <= 1500) p.output = text;
   const enc = new TextEncoder();
   const size = () => enc.encode(JSON.stringify(p)).length;
-  // The full text is in pastes/<id>: drop it first, then hits, then images.
-  if (size() > 3800) delete p.output;
+  if (saved) {
+    // Short output rides along whole; long output stays in the db for the agent to read.
+    if (text.length <= 1500) p.output = text;
+    // The full text is in pastes/<id>: drop it first, then hits, then images.
+    if (size() > 3800) delete p.output;
+  } else if (text) {
+    // Nothing to point at: keep what fits, dropping hits and images before output.
+    p.output = text;
+    while (size() > 3800 && p.stopHits.length) p.stopHits.pop();
+    while (size() > 3800 && p.images && p.images.length) p.images.pop();
+    let n = text.length;
+    while (size() > 3800 && n > 0) { n = Math.floor(n * 0.9); p.output = text.slice(0, n); p.truncated = true; }
+    if (!p.output) delete p.output;
+    return p;
+  }
   while (size() > 3800 && p.stopHits.length) p.stopHits.pop();
   while (size() > 3800 && p.images && p.images.length) p.images.pop();
   return p;
@@ -325,6 +351,21 @@ async function addImage(s, file, rerender) {
   store(KEY + "-images", images); render();
 }
 
+// Saves the paste to pastes/<step> under a fresh send id and records whether the write
+// landed (docs over 256 KiB are refused). Send to chat can't wait on this, since the
+// platform needs it called straight from the click, so the page saves as the Owner pastes
+// and a send points at the doc only for text whose write is known to have landed.
+function savePaste(s, text) {
+  if (!db || !text) return Promise.resolve(true);
+  const prev = saves[s.id];
+  if (prev && prev.text === text && prev.ok) return Promise.resolve(true);
+  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, ok: false };
+  return db.doc("pastes/" + s.id)
+    .set({ step: s.id, sid: rec.sid, output: text, images: list(images[s.id]).map((i) => i.id).filter(Boolean), verdict: check(s, text).verdict, at: new Date().toString() })
+    .then(() => { rec.ok = true; return true; })
+    .catch(() => false);
+}
+
 function outputBox(s) {
   const d = el("details", "paste");
   if (drafts[s.id] || list(images[s.id]).length || expanded.has(s.id + ":out")) d.open = true;
@@ -349,7 +390,14 @@ function outputBox(s) {
       t.append(x); thumbs.append(t);
     }
   };
-  ta.addEventListener("input", () => { drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict(); });
+  let saveTimer = null;
+  ta.addEventListener("input", () => {
+    drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => savePaste(s, ta.value.trim()).then((ok) => {
+      if (!ok) status.textContent = "The full output couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.";
+    }), 700);
+  });
   ta.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
     if (files.length && assets) { e.preventDefault(); files.forEach((f) => addImage(s, f, drawThumbs)); }
@@ -372,10 +420,10 @@ function outputBox(s) {
     const text = ta.value.trim();
     if (!text && !list(images[s.id]).length) { status.textContent = "Nothing to send yet."; return; }
     // Called straight from the click, nothing awaited first, as the platform requires.
-    room.sendToClaudeSession(payload(s, text), { deliver: canSend === "available_if_summoned" ? "send" : "stage" })
-      .then(() => { status.textContent = "In your chat. Add a note if you like, then send."; })
+    const p = payload(s, text, saves[s.id]);
+    room.sendToClaudeSession(p, { deliver: canSend === "available_if_summoned" ? "send" : "stage" })
+      .then(() => { status.textContent = p.truncated ? "In your chat, but only the first part of the output (it couldn't be saved to the page). Use Copy for chat for all of it." : "In your chat. Add a note if you like, then send."; })
       .catch((e) => { status.textContent = "Couldn't reach the chat (" + ((e && e.code) || "error") + "). Use Copy for chat."; });
-    if (db) db.doc("pastes/" + s.id).set({ step: s.id, output: text, images: list(images[s.id]).map((i) => i.id).filter(Boolean), verdict: check(s, text).verdict, at: new Date().toString() }).catch(() => {});
   });
   const copy = el("button", "secondary", "Copy for chat"); copy.type = "button";
   copy.addEventListener("click", async () => {
@@ -409,7 +457,7 @@ function renderHeader() {
     meta.append(s);
   }
   const all = live();
-  meta.append(el("span", null, all.filter((s) => ticks[s.id]).length + "/" + all.length + " done"));
+  meta.append(el("span", null, all.filter((s) => isDone(s.id)).length + "/" + all.length + " done"));
   if (m.version) meta.append(el("span", null, "v" + m.version));
   document.getElementById("updated").textContent = m.updated ? "Last updated " + m.updated : "";
 }
@@ -420,7 +468,7 @@ function renderNext() {
   box.hidden = !data.steps.length;
   if (!data.steps.length) return;
   const n = nextStep();
-  if (!n) { box.append(el("b", null, live().every((s) => ticks[s.id]) ? "Every step is done." : "Nothing is runnable: everything left waits on a step above.")); return; }
+  if (!n) { box.append(el("b", null, live().every((s) => isDone(s.id)) ? "Every step is done." : "Nothing is runnable: everything left waits on a step above.")); return; }
   const line = el("div");
   const a = el("a", null, "jump"); a.href = "#" + n.id;
   line.append(el("b", null, "Next: " + n.id + ". " + (n.title || "") + " "), a);
@@ -435,7 +483,7 @@ function renderStrip() {
   strip.replaceChildren();
   for (const p of data.phases.slice().sort(byOrder)) {
     const ps = live().filter((s) => s.phase === p.id);
-    const done = ps.filter((s) => ticks[s.id]).length;
+    const done = ps.filter((s) => isDone(s.id)).length;
     const a = el("a", "seg" + (ps.length && ps.every((s) => stateOf(s) === "blocked") ? " locked" : ""));
     a.href = "#ph-" + p.id;
     const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (ps.length ? 100 * done / ps.length : 0) + "%"; bar.append(fill);
@@ -445,13 +493,14 @@ function renderStrip() {
 }
 
 function toggleTick(s, on) {
-  if (on) ticks[s.id] = "you"; else delete ticks[s.id];
+  const v = Number(data.meta.version) || 0;
+  if (on) { ticks[s.id] = "you"; tickVer[s.id] = v; } else { delete ticks[s.id]; delete tickVer[s.id]; }
   render();
   document.getElementById("cb-" + s.id)?.focus();
   if (!db) return;
   const ref = db.doc("checks/" + s.id);
-  (on ? ref.set({ by: "you", at: new Date().toString() }) : ref.delete())
-    .catch(() => showNote("That tick wasn't saved: you may not have edit access. It shows here until you reload."));
+  (on ? ref.set({ by: "you", v, at: new Date().toString() }) : ref.delete())
+    .catch(() => showNote("That tick wasn't saved: only the page's Owner can tick. It shows here until you reload."));
 }
 
 function renderStep(s, nextId) {
@@ -459,7 +508,7 @@ function renderStep(s, nextId) {
   const li = el("li", "row " + st + (s.id === nextId ? " is-next" : "") + (opened.has(s.id) ? " open" : ""));
   li.id = s.id;
   const box = document.createElement("input");
-  box.type = "checkbox"; box.id = "cb-" + s.id; box.checked = !!ticks[s.id];
+  box.type = "checkbox"; box.id = "cb-" + s.id; box.checked = isDone(s.id);
   box.disabled = st === "blocked" || st === "superseded";
   box.addEventListener("change", () => toggleTick(s, box.checked));
   const main = el("div");
@@ -479,7 +528,7 @@ function renderStep(s, nextId) {
   if (s.why) { const p = el("p", "why"); p.append(rich(s.why)); body.append(p); }
   if (st === "blocked") {
     const w = el("p", "why"); w.append(document.createTextNode("Waits on "));
-    waitsOn(s).filter((a) => !ticks[a]).forEach((a, i) => { if (i) w.append(document.createTextNode(", ")); const l = el("a", null, a); l.href = "#" + a; w.append(l); });
+    waitsOn(s).filter((a) => !isDone(a)).forEach((a, i) => { if (i) w.append(document.createTextNode(", ")); const l = el("a", null, a); l.href = "#" + a; w.append(l); });
     w.append(document.createTextNode(".")); body.append(w);
   }
   if (s.pending) { const p = el("p", "why"); p.append(rich(s.pending)); body.append(p); }
@@ -581,8 +630,8 @@ render();
     db.collection(name).onSnapshot((snap) => { done(); data[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, fail);
   }
   db.collection("checks").onSnapshot((snap) => {
-    ticks = {};
-    for (const d of snap.docs) { const v = d.data(); if (v && v.by) ticks[d.id] = v.by; }
+    ticks = {}; tickVer = {};
+    for (const d of snap.docs) { const v = d.data(); if (v && v.by) { ticks[d.id] = v.by; if (typeof v.v === "number") tickVer[d.id] = v.v; } }
     render();
   }, () => {});
 })();

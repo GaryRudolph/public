@@ -79,7 +79,7 @@ ready for review: that's an exit.
 A fresh-context review before the PR is ready, and the only review this
 loop starts (step 4).
 
-- **The review:** the harness's own, at the level review.md "Review
+- **The review:** the harness's own, at the level review-agent.md "Review
   levels" sets from the PR's tier and risk tags: on Claude Code
   `/code-review <level> --max-findings all <number>`, without `--comment`
   or `--fix`; elsewhere the harness's range review on merge-base`..HEAD`
