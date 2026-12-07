@@ -392,6 +392,7 @@ m4's files, by PR, so units that overlap run one after the other:
 - **PR 4** (m4.s6): `plugins/personal/skills/personal-plan-orchestrate/scripts/merge_gate.py`, its tests, `scripts.md` and `prs.md` where they describe the floor, solo.md "PRs and merges", and this repo's `AGENTS.md` (the `Merge deploys: dev` line and the carve-out's opt-in).
 - **PR 5** (m4.s1-s3): `agents/allowlists/`, `plugins/personal/hooks/`, `plugins/personal/scripts/` (a new title hook), `worker_guard.py` and `claude-agents/plan-worker.md` with their tests, `agents/Makefile` test targets, `plugins/maintaining.md`.
 - **PR 8** (m4.s14-s15): core.md "Say where a session stands", session-handover.md, orchestrate briefs.md, start.md, file.md, changes.md (new), adapters/claude-code.md, `plugins/personal/scripts/title_guard.py`, `card_guard.py`, plan_state.py, a new `personal-plan-change/`, both plugin READMEs. Cut after PR 4 merges (briefs.md, start.md).
+- **PR 9** (m4.s17): orchestrate file.md, checkin.md, plan_state.py, merge_gate.py, orchestrate_check.py, personal-walk's walk_state.py, their tests. After PR 8 (file.md, plan_state.py); PR 7's checkin.md edit is prose in another section.
 - **PR 6** (m4.s4-s5): solo.md "Repos: monorepo by default", core.md "One repo per product" and the Cursor rule, `personal-new-project/`, `personal-repo-baseline/`, `personal-owner-runbook/templates/runbook.html`, `specs/owner-runbook.md`.
 
 solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most, resolved by the root.
@@ -406,8 +407,9 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | merged, by the Owner 09:14 UTC (`f4a708f`) | session_01BNKwNa2KPQQcJePiTXETFF, archived |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
-| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | session_01BNKwNYmwAjKu4fDxSQLBfp |
+| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | - | session_01BNKwNYmwAjKu4fDxSQLBfp |
 | 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
+| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17 | `[study]` | - | - |
 
 ## Decision log
 
@@ -512,6 +514,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D44, one-way (Owner, 09:14 UTC): merge PR 4 (C25).** The Owner merged #199 while the walk was at C25, ahead of C26.
 - **D45, reversible: PR 7 narrowed to carve-out prose; its plan-models.md and `standards/secrets/` edits moved to PR 8.** D43 keeps plan-models.md and every `*secret*` path on the floor, so with them PR 7 could never be a root merge. Undo: move them back. PRs 7 and 8.
 - **D46, reversible: a second discussion child for another Owner change.** session_01BNKwNb4uS3WzC8zZj3Vp8Y (Opus high), as D40, until PR 8's `personal-plan-change` exists. Undo: none needed.
+- **D47, reversible (Owner, 09:30 UTC, via session_01BNKwNb4uS3WzC8zZj3Vp8Y): compact points and folded milestones for week-long runs.** "When planning exceptionally long plans that can take a week+ ... have areas where a /compact is recommended ... or use a baton pass ... or something else", settled as "both compact points plus finished milestones", no baton. (A) The check-in walk's close tells the Owner to /compact when the root's context is over about 150k: m4.s16, prose, folded into PR 7 to stay root-mergeable (the discussion child had proposed its own PR). (B) At a milestone's check-in close the root folds each finished milestone: its steps to one line with PR links, its decisions, deviations and walked items to `specs/<topic>-history.md`, ids kept global: m4.s17, PR 9, after PR 8 (both touch file.md and plan_state.py). Decided against: a routine successor root, splitting long plans into runs, compacting on a timer. Undo: (A) a prose revert; (B) stop folding and paste the history back. PRs 7 and 9.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -816,6 +819,14 @@ solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6,
 #### s13 - [fast] Prose follow-ups from PR 6
 State: running session_01BNKwNYmwAjKu4fDxSQLBfp since 09:15 UTC, PR 7 (its driver). Narrowed by D45.
 solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`; solo.md, plan-models.md, plan-execution.md and git.md stop saying a worker may fan out to subagents (PR 5 disallowed it, D38).
+
+#### s16 - [exec] Compact points for long runs
+State: running session_01BNKwNYmwAjKu4fDxSQLBfp since 09:30 UTC, PR 7 (its driver), after m4.s13.
+solo.md "Sessions and worktrees", orchestrate checkin.md (the walk's close names the /compact prompt over about 150k) and waiting.md "Compaction" (when, and who runs it); session-handover.md cross-reference if needed (D47 A).
+
+#### s17 - [deep] Fold finished milestones into a history file
+State: todo, PR 9, waits for PR 8 to merge (file.md, plan_state.py).
+file.md (the format and the fold), checkin.md (when to fold), `specs/<topic>-history.md` beside the spec, ids global; plan_state.py, merge_gate.py, walk_state.py and orchestrate_check.py tolerate a folded milestone and keep a merged PR's row the gate needs; tests with a folded fixture; the file's size bounded by its open milestones (D47 B).
 
 #### s14 - [exec] Run-handle session titles
 State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver). Also finds why the title hook doesn't fire (C23), and carries D45's two moved edits.
