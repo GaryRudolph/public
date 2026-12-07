@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:52 UTC. PR 8 (#203) merge-ready, waits for the Owner (C29); PR 9 waits for it, PR 10 for PR 9. The m4 check-in walk is at C13. Owner: needed, the m4 check-in walk.
+Status: check-in, 2026-12-07 09:55 UTC. PR 8 (#203) merged by the Owner (C29); PR 9 building (driver session_01BNKwNZoc9jqNghSBbMQvbi), likely past this root's 12:14 UTC end; PR 10 waits for PR 9. The m4 check-in walk is at C13. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3).
@@ -408,8 +408,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
-| 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | ready, at `bac06ed`; waits for the Owner (C29) | session_01BNKwNXeq12PVSJ4wjeo7nx |
-| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | - | - |
+| 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
+| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | - | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | - | - |
 
 ## Decision log
@@ -527,6 +527,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D56, reversible (Owner, 10:00 UTC): leave runbook pastes readable at view until a page is first shared (C20, option a).** Runbook pages are private Artifacts unless the Owner shares one; the trigger to make `pastes` owner-readable is the first shared runbook page (solo.md "Security in reviews and plans"). Undo: make the read rule owner-only.
 - **D57, reversible (Owner, 10:02 UTC): an Execute session runs its approved plan without pausing (C12, r3.f1, option a).** One clause in core.md "Wait for approval" and plan-execution.md: an `Execute specs/<topic>.md` session runs as a `Done when` line would. m4.s20, PR 10. Undo: remove the clause.
 - **D58, reversible: PR 8's driver's decisions** (in #203's "Decisions to confirm", each with its undo; C30): a driver's handle id is `pr<row>` (`plover/pr8`), another child's its step id; the root retitles itself once when start.md writes a handle; personal-plan writes `Handle:` in its skeleton, start.md fills it for new runs only (this run has none); a handle is `[a-z][a-z0-9]{0,11}`; the title hook's trace log is always on (`PERSONAL_TITLE_GUARD=0` stops it); it blocks once per turn on a child whose title it can't find; changes.md routes a change that drops merged work through the one-way test, needs a sender it can look up that isn't a run child, and parks steps that run supplied commands or touch the floor. Title hook cause (C23, D53): not a registration bug; the harness logs the plugin's hooks as registered and its PreToolUse entries fire, but no Stop dispatch has been observed; the fixed hook writes `trace.log` under `$TMPDIR/personal-title-guard/`, the live check after merge. Follow-ups: `agents/runbook.md`'s stale line goes to m4.s19 (PR 9, `agents/` is on the floor); a briefs.md row for a running-step change and the measurable 150k cue (`get_session`'s context size) go to m4.s20 (PR 10). Undo: per item in #203. PR 8.
+- **D59, one-way (Owner, 09:52 UTC): merge PR 8 (C29).** The root started PR 9 at once. The title hook's trace (`$TMPDIR/personal-title-guard/trace.log`) was absent in the root's session right after the merge: no Stop dispatch yet, as expected before a session loads the new entry.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -637,12 +638,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C29 Merge PR 8 (#203)
-Kind: merge
-Rec: (a) merge it, then the root starts PR 9 (b) hold
-Outcome: pending
-Note: `[check]`: run-handle titles, the title hook's fix and trace, `personal-plan-change` and changes.md. `/code-review` medium 7 nits, 6 fixed, 1 declined (moved to m4.s20). CI green on `bac06ed`. The floor keeps it for the Owner (hooks, a SKILL.md, the plugin READMEs).
 
 ### C30 PR 8's decisions to confirm (D58)
 Kind: decision
@@ -795,15 +790,15 @@ State: done `deee541`, PR 7. The /compact prompt at a check-in walk's close over
 solo.md "Sessions and worktrees", orchestrate checkin.md (the walk's close names the /compact prompt over about 150k) and waiting.md "Compaction" (when, and who runs it); session-handover.md cross-reference if needed (D47 A).
 
 #### s17 - [deep] Fold finished milestones into a history file
-State: todo, PR 9, waits for PR 8 to merge (file.md, plan_state.py).
+State: running session_01BNKwNZoc9jqNghSBbMQvbi since 09:53 UTC, PR 9 (its driver).
 file.md (the format and the fold), checkin.md (when to fold), `specs/<topic>-history.md` beside the spec, ids global; plan_state.py, merge_gate.py, walk_state.py and orchestrate_check.py tolerate a folded milestone and keep a merged PR's row the gate needs; tests with a folded fixture; the file's size bounded by its open milestones (D47 B).
 
 #### s18 - [deep] A lighter floor for prose in a carve-out repo
-State: todo, PR 9, after m4.s17 (both edit merge_gate.py).
+State: running session_01BNKwNZoc9jqNghSBbMQvbi since 09:53 UTC, PR 9 (its driver), after m4.s17.
 merge_gate.py and its tests, scripts.md's floor table, solo.md "PRs and merges": with `Merge prose rules: yes`, auth-name matching skips Markdown; agent-rule Markdown carves out whole; enforcement code, `SKILL.md` frontmatter (read at the PR head) and AGENTS.md stay on the floor. A test per class (D50).
 
 #### s19 - [fast] Five more tools off the worker's list
-State: todo, PR 9.
+State: running session_01BNKwNZoc9jqNghSBbMQvbi since 09:53 UTC, PR 9 (its driver).
 plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52); agents/runbook.md drops "or the title was never set" (D58).
 
 #### s20 - [exec] Prose from the main review's decisions
