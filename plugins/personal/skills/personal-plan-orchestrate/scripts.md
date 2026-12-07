@@ -134,7 +134,7 @@ prose carve-out below, and only by its own opt-in.
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
 | `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**`, `apphosting.yaml` |
-| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**`, `agents/**` (this repo's installer, hooks, libs, tests and org settings) |
+| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**`, `agents/**` (this repo's installer, hooks, libs, tests and org settings); and a file named bare `standards`, `plugins` or `skills`, such as this repo's root `standards` symlink |
 
 **The prose carve-out.** With `Merge prose
 rules: yes`, the prose rules (standards, skills' Markdown, `core.md`, the

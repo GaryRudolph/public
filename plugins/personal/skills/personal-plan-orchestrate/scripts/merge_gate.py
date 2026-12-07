@@ -92,7 +92,9 @@ FLOOR = [
         ".githooks/**", ".husky/**", "allowlists/**",
         # This repo's enforcement outside plugins/ (the installer, its hooks, libs, tests and org settings) lives
         # under agents/: lean wide, a hit only sends the PR to the Owner.
-        "agents/**"]),
+        "agents/**",
+        # A bare name is the folder itself as a file: the repo-root `standards` symlink, retargeted, swaps every rule.
+        "standards", "plugins", "skills"]),
 ]
 # The auth class matches the words of a path (see words()): an exact word in AUTH_WORDS, a word that starts
 # with a stem in AUTH_STEMS (`authenticate`, `passwords`, `tokens`, `sessionStore`), or one that has an

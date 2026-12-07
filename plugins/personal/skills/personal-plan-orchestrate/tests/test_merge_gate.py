@@ -667,6 +667,10 @@ NEW_PATTERNS = [
     ("*secret*/**", "secrets", "my-secrets/token.txt", "config/Secret/a.yaml"),
     # the review of the carve-out (m4.s6): this repo's enforcement under agents/
     ("agents/**", "agent-rules", "agents/Makefile", "svc/agents/lib/x.sh"),
+    # a bare symlink named for a floor folder (this repo's root `standards` points into the standards skill)
+    ("standards", "agent-rules", "standards", "docs/Standards"),
+    ("plugins", "agent-rules", "plugins", "tools/plugins"),
+    ("skills", "agent-rules", "skills", ".config/Skills"),
 ]
 
 
@@ -696,7 +700,8 @@ def the_new_patterns_do_not_catch_lookalikes():
                  "docs/pbxproj.md", "apphosting.md"):
         got = mg.floor_classes(path)
         assert not set(got) & {"migrations", "dependencies", "deploy", "secrets"}, f"{path}: {got}"
-    for path in ("src/my-agents/x.py", "agentsx/y.py", "src/agents.py"):
+    for path in ("src/my-agents/x.py", "agentsx/y.py", "src/agents.py", "docs/standards.txt", "src/plugins.py", "skills.txt",
+                 "src/myskills"):
         assert "agent-rules" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
 
 
@@ -801,13 +806,22 @@ REPO_ENFORCEMENT = [
     "agents/org/Makefile", "agents/org/claude-managed-base.json", "agents/org/claude-managed-settings.json", "agents/org/render.sh",
     "agents/org/settings.json", "agents/org/settings_issue.py", "agents/org/tests/test_settings_issue.py",
     "agents/tests/test-claude-dirs.sh", "agents/tests/test-doctor.sh",
-    "agents/allowlists/personal.json", "agents/allowlists/README.md", "agents/AGENTS.md",
+    "agents/allowlists/personal.json", "agents/allowlists/README.md", "agents/AGENTS.md", "standards",
     "plugins/personal/hooks/claude-hooks.json", "plugins/personal/hooks/cursor-hooks.json", "plugins/personal/hooks/hooks.json",
     ".claude/settings.json",
     "plugins/personal/scripts/archive_guard.py", "plugins/personal/scripts/card_guard.py", "plugins/personal/scripts/pr_create.py",
     "plugins/personal/scripts/session-start.sh", f"{KIT}/scripts/merge_gate.py", f"{KIT}/scripts/worker_guard.py",
     f"{KIT}/scripts/shell_scan.py", "plugins/personal/skills/personal-review-guide/scripts/pr_body_guard.py",
 ]
+
+
+@test
+def retargeting_a_bare_floor_folder_symlink_refuses_with_the_opt_in_on():
+    for name in ("standards", "plugins", "skills"):
+        assert name not in mg.LIFTED and not mg.prose_path(name), name
+    link = changed("standards", hunk(1, "-plugins/personal/skills/personal-standards/standards", "+elsewhere/standards"))
+    r = only(verdict(agents=PROSE_ON, files=[link])[0], "risk_floor")
+    assert r["floor"] == "agent-rules" and r["paths"] == ["standards"] and "not_carved" not in r, r
 
 
 @test
