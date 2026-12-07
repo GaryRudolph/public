@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: approved 2026-12-07, handed to the orchestrator; m1 todo. Run branch: the root session's assigned branch. Root: (set by the root)
+Status: running since 2026-12-07 04:16 UTC. m1 starting in a child session; m2 and m3 wait for m1's PR review, then stack on it. Owner not needed until the check-in walk. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -377,27 +377,90 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent).
+Budget: about $60 for m1 through m3 (API-equivalent). Spent: root only so far.
+
+This run is also the first trial of the model above, before the skills
+implement it: the root runs `personal-plan-orchestrate` as it stands and
+follows this spec where the two differ and the harness allows. Every merge
+waits for the Owner (the root-merge gate script doesn't exist yet).
 
 ### PRs
 
-None yet. Merge order, tier, risk tags and state go here.
+Merge order, bottom of each stack first.
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
+|---|---|---|---|---|---|---|---|
+| 1 | not yet | `feature/m1-solo-standards` | `main` | m1.s1-s3 | pending | building | starting |
+| 2 | not yet | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s5 | pending | waits for 1's PR review | not started |
+| 3 | not yet | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | pending | waits for 1's PR review | not started |
 
 ### Decision log
 
-None yet.
+- **D1, reversible: run branch `run/solo-operating-model`.** The harness
+  surfaced no assigned branch to this root, so it cut the spec's fallback
+  name. Undo: rename the branch and the Status line.
+- **D2, reversible: one child session per milestone PR, a Sonnet high
+  driver that sends each step to a subagent on its tier's model.** Section 2
+  has a builder on the tier's model plus a Sonnet driver per PR; merging the
+  two into one Sonnet session per PR keeps one assigned branch per PR (the
+  runner opens PRs reliably only from one) and keeps the subscription off
+  Opus and Fable. Undo: start separate builder and driver sessions.
+- **D3, reversible: m2 and m3 stack on m1's PR once its PR review is done,
+  and run in parallel with each other.** m1 rewrites core.md and the
+  standards both cite; it touches agent rules, so it waits for the Owner, and
+  section 5 says stack rather than park. Its `[study]` review finishes first
+  (section 2). Undo: rebase either onto `main` after m1 merges.
+- **D4, reversible: children's branches set with `outcome_branch`.**
+  session-handover.md says leave it out for new work; this runner didn't
+  surface the root's own assigned branch, so naming it is the only way the
+  root knows each PR's branch before the child reports. Undo: none needed.
 
 ### Deviations
 
-None yet.
+Where `personal-plan-orchestrate` (as it stands) and this spec disagreed,
+and what the root did:
 
-### Check-in queue
-
-None yet.
-
+1. **Parent model.** Skill: parent on Sonnet high, Opus reviewer subagent
+   for escalations (`parent sonnet`). Spec: root on Opus high, no advisor.
+   Did: Opus high root, no escalation subagent.
+2. **Kickoff question and mode line.** Skill: a kickoff question (gated or
+   unattended) and a Kickoff block with a `mode:` line written into the
+   plan. Spec: approving the plan approves the run. Did: no kickoff
+   question, no Kickoff block; the session prompt's `Done when` and the
+   spec's approval are the go.
+3. **Run files.** Skill: `specs/handoffs/plan-{topic}-{word}.md` plus a
+   handoff file, Review and Token logs, snapshot files. Spec: the spec's own
+   Run sections are the one source of truth. Did: the Run sections only, on
+   the run branch.
+4. **Dispatch unit and branch.** Skill: one `plan-segment` workflow per wave
+   in the parent's working directory, all on one task branch, one draft PR
+   at completion. Spec: one PR per milestone, each driven by its own child;
+   the run branch never opens a PR until the end. Did: a child session per
+   milestone PR on its own branch (the runner opens PRs reliably only from
+   a session's assigned branch, git.md); no `plan_state.py`, `check_wave.py`
+   or `wave_end.py` (they read a Kickoff-shaped plan this spec isn't).
+5. **Who opens PRs.** Skill: workers never take an outward action; the
+   parent opens one draft PR at completion. Spec: each PR's driver opens and
+   ships it. Did: each child opens its draft PR and runs
+   `personal-ship-pr` to merge-ready.
+6. **Who starts sessions.** Skill and core.md "Queue sessions": ask the
+   Owner "Start N sessions now", then a baton pass between sessions. Spec:
+   the plan's approval covers it, only the root starts sessions, no baton.
+   Did: started children without asking; children are told never to start
+   sessions, cards or scheduled tasks, and to report to the root.
+7. **Stacking on a `[study]` PR.** git.md "Stacked PRs" condition 2 forbids
+   it before a person approves; spec section 5 and conflict 16 allow it in a
+   run. Did: stack m2 and m3 on m1 after m1's PR review finishes.
+8. **Scope of this run.** Spec, under Steps: "m2 and m3 run under the new
+   model once m2 lands". The Owner's prompt for this run covers m1 through
+   m3 now. Did: the prompt.
+9. **Merges.** Spec: the root merges what the merge-gate script clears.
+   Script doesn't exist. Did: every merge is a check-in item.
 ## Steps
 
 ### m1 - Standards
+
+State: m1 running (PR 1).
 
 #### s1 - [deep] Write `standards/solo.md` and the core.md bullets
 The operating model above; core.md gets "Optimize for the Owner's time",
@@ -412,6 +475,8 @@ standards/README.md, plugins/README.md examples, README.md, `make -C agents
 -j4 -O validate test`.
 
 ### m2 - Orchestrator and walk
+
+State: todo, waits for PR 1's review.
 
 #### s1 - [xdeep] Redesign `personal-plan-orchestrate` around the milestone file
 The worth-orchestrating call, per-wave choice (self, subagent, child session),
@@ -440,6 +505,8 @@ Delete `personal-plan-model-tiers` and `personal-merge-train` (and
 `card_guard.py` if it only served session-per-PR; plugin README rows.
 
 ### m3 - Repo shape
+
+State: todo, waits for PR 1's review.
 
 #### s1 - [exec] `personal-new-project` scaffolds a monorepo
 Workspace layout per language, import-clean `oss/` packages, and a short
