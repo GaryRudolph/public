@@ -377,7 +377,7 @@ merge and apply rules.
 
 ## Run
 
-Budget: about $60 for m1 through m3 (API-equivalent). Spent at the check-in: about $70 or more (m1 child $5.87, m3 child $2.36, m2 child $51.38 at 06:02 UTC plus its draft round, root a few dollars, not shown by the harness). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
+Budget: about $60 for m1 through m3 (API-equivalent). Spent through the merges: about $72 (m1 child $6.93, m2 child $54.05, m3 child $2.36 before its close-out, root about $8). m2 by model: Fable $28.20 (the s1 worker), Sonnet $20.48 (the driver plus its Sonnet workers), Opus $5.38 (s4 and the security review). Over budget is likely; the Owner accepted the overage at 05:1x UTC (C6, answered).
 
 This run is also the first trial of the model above, before the skills
 implement it: the root runs `personal-plan-orchestrate` as it stands and
@@ -390,8 +390,8 @@ Merge order, bottom of each stack first.
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
 |---|---|---|---|---|---|---|---|
-| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (done; archive refused by the guard, Deviations 18) |
-| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | merged by the Owner, 06:32 UTC (`29d4653`), CI green on `8bf1a72` | session_01BNKwNZYTan9nBgAdt1Qc4m |
+| 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]`, no risk tags (agent rules: floor blocks a root merge) | merged by the Owner, 2026-12-07 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ (archived) |
+| 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `feature/m1-solo-standards` | m2.s1-s6 | `[study]`, `[security]` | merged by the Owner, 06:32 UTC (`29d4653`), CI green on `8bf1a72` | session_01BNKwNZYTan9nBgAdt1Qc4m (archived) |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `feature/m1-solo-standards` | m3.s1 | `[check]`, no risk tags (a skill: floor blocks a root merge) | merged by the Owner, 06:32 UTC (`4c0c1cd`), CI green on `fb5df2d` | session_01BNKwNb8RWdPayThmcQkRHS (holds the subscription) |
 
 ### Decision log
@@ -521,13 +521,14 @@ and what the root did:
     merge-ready, as the spec asks. m1's report was also the root's cue to
     stack m2 and m3 (section 2 has a `[study]` PR finish its review first),
     a use the spec's terminal-states list doesn't name.
-14. **Where the money went.** Section 2 puts the volume on cheap workers.
-    In practice PR 2's Sonnet driver cost more than any worker: it sat on a
-    265k context through its subagents' runs, re-reading it each turn (32M
-    cached tokens read by 05:10 UTC, $26.94; 130M and $51.38 at a 417k
-    context by 06:02 UTC). A driver that only ships,
-    started after the build, or a builder that ends when its units return,
-    would avoid that. Input for m2.s1's driver design.
+14. **Where the money went.** PR 2's child cost $54.05: Fable $28.20 for
+    the one `[xdeep]` worker, Sonnet $20.48 for the driver and its Sonnet
+    workers, Opus $5.38. The root first read the driver as the main cost
+    from its running total; the per-model split corrects that: the Fable
+    worker was the largest line. The driver still re-read a context that
+    grew to 430k through its subagents' runs (97M cached Sonnet tokens), so
+    a driver started after the build, or a builder that ends when its units
+    return, would still save most of the Sonnet line.
 16. **Main review at the check-in.** Spec: `personal-codebase-review`
     incremental on `main` once per check-in. Nothing from this run is on
     `main` yet, so there was nothing to review; it runs after the merges.
@@ -540,9 +541,18 @@ and what the root did:
     on its own wake after any merge; children don't watch other PRs.
 18. **Archiving children.** Spec: the root archives a child once its work
     is in the file. The plugin's archive guard (the old rule, removed by
-    #197) refuses until the child's title starts with 🏁. Did: left m1's
-    child open rather than retitle it to get past the hook; the Owner or
-    the root archives it once #197 is on `main`.
+    #197 but still loaded in this session) refuses until the child's title
+    starts with 🏁 and its last status line isn't 📌. Did: once each child
+    had reported its PR merged and ended with a 🏁 status line, the root
+    set the 🏁 title the child never set (19) and archived it (m1, m2).
+19. **Children never retitled.** core.md "Say where a session stands" and
+    ship-pr "Status" have every session carry its status emoji in its
+    title. None of the three children ever renamed itself: m1's child
+    confirmed `set_session_title` was loaded, never called, and its status
+    lines (🔄 ⏳ ✅ 🏁) went only to chat. A rule buried in a long standard
+    is skipped under a long task. Input for a follow-up: the root sets its
+    children's titles from their reports (spec conflict 9 already makes the
+    root's status what the Owner reads), or a hook enforces it.
 15. **The root's own file edits.** Two of the root's scripted edits to this
     file missed their anchors silently and dropped sections (the Check-in
     queue and deviations 10-14 were missing from 04:20 to 05:15 UTC, and the
