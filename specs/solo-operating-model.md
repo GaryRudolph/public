@@ -410,7 +410,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
 | 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | merged, `4fac8ec` by the Owner 16:53 UTC; driver archived by the Owner | session_01BNKwNZoc9jqNghSBbMQvbi |
-| 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | -, branch cut at 4fac8ec | session_01BNKwNYURTo2izPoWuPy6iP |
+| 10 | [#207](https://github.com/GaryRudolph/public/pull/207) | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | merged by root, `f334cef` at 17:17 UTC; gate cleared it, all 15 files carved out (prose) | session_01BNKwNYURTo2izPoWuPy6iP |
 
 ## Decision log
 
@@ -540,6 +540,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D69, reversible (root, 11:10 UTC): this run's first fold doesn't reconstruct C1-C29.** Their answers are already D-entries; the history file starts from what the file holds. Undo: rebuild them from git history of this file.
 - **D70, reversible (root, 11:19 UTC): C23 closed, the title hook's Stop dispatch fires in this root (C23, D53).** At 11:19 UTC `title_guard.py` blocked this root's stop once, naming the exact `set_session_title` call for a ⏳ title under a 🛑 line, and the retitle went through. The plugin was refreshed after #203 merged, so the hook now works without a new session. Undo: reopen C23 if a stop goes unchecked again. Its trace.log exists in this root too; dropping the always-on trace (D64) is still owed.
 - **D71, reversible (Owner, 16:59 UTC): PR 9 merged as `4fac8ec`, confirming its eight decisions (C31, D65-D67).** The Owner archived its driver. Undo: revert `4fac8ec`, or per item in #206.
+- **D72, reversible: PR 10's driver's four decisions** (in #207, for the last walk, C32): `this session with subagents` maps to Execute under personal-plan, since Execute starts no subagent; core.md's unattended sentence covers an Execute prompt, and plan-execution.md and session-handover.md say an Execute prompt runs unpaused with no `Done when`; the dispatch bullet and documentation.md count dispatch-and-watch as one command; personal-walk/reference.md gains "Where a run's decisions live" and plugins/personal/README.md says the closing PR carries the history file. No /code-review ([skim], no risk). Spend $2.39. Undo: per item in #207.
+- **D73, reversible (root, 17:17 UTC): the root merged PR 10 through the gate.** It cleared with every file carved out as prose (D50, D65); the root read core.md's, plan-tagging.md's and personal-plan's diffs against D57, D61-D63 first. The first root merge under the lighter floor. Undo: revert `f334cef`.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -790,8 +792,8 @@ merge_gate.py and its tests, scripts.md's floor table, solo.md "PRs and merges":
 State: done `9ca3b03`, PR 9 (`ecf50ae`, `c38754c`, `9ca3b03`); D66 `7259dca` (runbook clause restored), D67 `2a4ca35`.
 plan-worker.md's `disallowedTools` gains `add_repo`, `subscribe_pr_activity`, `watch_url`, `create_environment`, `update_environment`, with its test; agents/tests/test-doctor.sh asserts node is a warning (D52); agents/runbook.md drops "or the title was never set" (D58), reverted by D66; `unsubscribe_pr_activity` and `unwatch_url` too, and the body's tool categories (D67).
 
-#### s20 - [exec] Prose from the main review's decisions
-State: running session_01BNKwNYURTo2izPoWuPy6iP since 17:00 UTC, PR 10 (its driver). Prose only, so the gate may clear it.
+#### ✅ s20 - [exec] Prose from the main review's decisions (done)
+State: done `3e9bc5a`, PR 10. History file in prs.md and maintaining.md's worker list (`76f09f4`); personal-walk (`31ef789`); Execute runs unpaused (`c807be6`, `3e9bc5a`); briefs.md row and checkin.md cue (`f1be247`); plan-tagging modes (`f2d7cf6`); open questions through the walk (`f9e1275`); runbook threshold (`3bde5e1`); personal-core.mdc (`7eb5d6b`); README (`823d908`).
 Also (D68): prs.md says the closing PR carries `<topic>-history.md`; personal-walk SKILL.md and reference.md name the history file; plugins/maintaining.md's worker categories (about lines 64-71) name the environment and PR-watch tools. core.md "Wait for approval" and plan-execution.md: an Execute session runs without pausing (D57, r3.f1); briefs.md "Messages to a child" gains a row for a running-step change; checkin.md's 150k cue says the root reads its context size from `get_session` (D58); plan-tagging.md's mode table maps to Execute or Orchestrate, the three-mode table kept for tag-tiers on its own (D61, r3.f5); personal-plan routes open questions through personal-walk (D62, r3.f8); the runbook rule is three or more commands, a start-and-watch pair counting as one, in core.md, documentation.md and personal-owner-runbook (D63, r3.f9).
 
 #### ✅ s14 - [exec] Run-handle session titles (done)
