@@ -148,7 +148,7 @@ class, and no other, from a path when all of these hold:
 | Never under | No folder on it is `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `adapters`, `templates`, `commands`, `workflows` or `bin`, or starts with a dot |
 | Only lifted patterns | Every `agent-rules` pattern it matches is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (so `standards/review.md`), `*-plugin/**` and `allowlists/**` keep it |
 | Both names | A rename is checked by its old and its new name, each on its own: a rename out of an enforcement path keeps the old name on the floor |
-| Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone: no changed line at or above the first `---` after a dash line at line 1, and no changed `---`. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, a change the patch can't place below the frontmatter (a hunk past line 1 with no `---` above it) stays too |
+| Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone. A frontmatter opens with a run of three or more dashes at line 1 and closes at the next bare `---`. The patch touches it when the two sides' line 1 disagree on whether one opens (a line added above the opener switches it off, a line deleted above an inert `---` block switches it on), when a changed line 1 is a dash run, when either side changes a line at or above its closer or changes a `---`, or when a change it can't place (no line 1 shown and no `---` above it) has a `---` after it in the same hunk. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, and a Cursor rule (`*.mdc`), whose frontmatter sets `alwaysApply` and `globs`, a change the patch can't place below the frontmatter stays too, and so does a patch that shows line 1 on one side only (a whole file added or deleted) |
 
 Any other class the path hits still refuses: `standards/secrets/` stays on
 `secrets`, a skill's `CHANGELOG.md` on `release`. So everything else stays
@@ -157,15 +157,18 @@ skill's other scripts, hooks and guards, `claude-agents/`, allowlists,
 `.claude/` settings, CI workflows, tests, manifests, templates and
 `AGENTS.md`, which holds both lines. The frontmatter test reads only the
 patch the files list already carries, so it costs no call, and a
-`SKILL.md` body edit further than three lines from a `---` stays with the
-Owner. `--floor` prints the table as `prose_carve_out`.
+`SKILL.md` or Cursor rule body edit further than three lines from a `---`
+stays with the Owner. A `core.md` edit regenerates the Cursor rule, so it
+usually stays with the Owner too. `--floor` prints the table as `prose_carve_out`.
 
 Tests: one per `reason`, one per tier-line form (a risk tag at each position and
 in each case, the key's case, a tier word in prose, fenced and unclosed code),
 one per floor class, one per auth stem, one per later-added floor pattern, one
 per carve-out path class
 with the opt-in on and off, the opt-in's forms, renames, frontmatter
-patches, a clearing PR, `--merge` on a refusal merging nothing, and a head
+patches, a seeded property test (random Markdown files and edits, diffs at
+contexts 0 to 3: every edit that moves the real frontmatter is a touch), a
+clearing PR, `--merge` on a refusal merging nothing, and a head
 that moved between check and merge.
 
 ## The file parser

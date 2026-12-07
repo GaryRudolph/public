@@ -115,7 +115,9 @@ NEVER_PROSE = ("scripts", "hooks", "tests", "test", "testdata", "fixtures", "all
                "adapters", "templates", "commands", "workflows", "bin")
 LIFTED = ("**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**")
 BOM = chr(0xFEFF)
-STRICT_FRONTMATTER = ("skill.md",)  # file names whose frontmatter a harness reads for allowed-tools, hooks, model
+# Files whose frontmatter a harness reads: a SKILL.md's allowed-tools, hooks and model; a Cursor rule's
+# alwaysApply and globs.
+STRICT_FRONTMATTER = ("SKILL.md", "*.mdc")
 
 
 class ApiError(Exception):
@@ -196,6 +198,7 @@ if not set(LIFTED) <= set(AGENT_RULES):  # not an assert: `python -O` would drop
     raise RuntimeError("LIFTED names a pattern that isn't in the agent-rules class")
 KEPT_RES = [glob_regex(p) for p in AGENT_RULES if p not in LIFTED]
 PROSE_RES = {".md": [glob_regex(p) for p in PROSE_MD], ".mdc": [glob_regex(p) for p in PROSE_MDC]}
+STRICT_RES = [glob_regex(p) for p in STRICT_FRONTMATTER]
 
 
 def words(path):
@@ -275,19 +278,45 @@ def patch_hunks(patch):
     return out or None
 
 
+def opens_frontmatter(line):
+    """Whether a file whose line 1 is `line` opens a frontmatter: a run of three or more dashes."""
+    return re.fullmatch(r"-{3,}[ \t]*", line.rstrip("\r").lstrip(BOM)) is not None
+
+
+def strict_frontmatter(path):
+    """Whether a harness reads this file's frontmatter for what an agent may do (STRICT_FRONTMATTER)."""
+    return any(r.search(path) for r in STRICT_RES)
+
+
 def frontmatter_touch(patch, strict):
     """None when the patch provably leaves any frontmatter alone, else why the path stays on the floor.
 
     A frontmatter opens with a dash line (`---`, or any run of three or more) at line 1 and closes at the
-    first exact `---` after it, so an exact `---` past line 1 is at or below the closer. Each side of the
-    diff is read on its own: a changed line at or above the closer, or a changed `---`, touches it. A change
-    the patch can't place (its hunk starts past line 1 and shows no `---` above it) touches it when
-    `strict` (a SKILL.md, whose frontmatter grants tools), and is body text otherwise."""
+    first exact `---` after it, so an exact `---` past line 1 is at or below the closer. It touches the
+    frontmatter when:
+      - the two sides' line 1 disagree on whether a frontmatter opens there (a line inserted above the
+        opener switches it off; a line deleted above an inert `---` block switches it on), or a changed
+        line 1 is itself a dash run;
+      - on either side, read on its own, a changed line sits at or above the closer, or a `---` changed;
+      - a change the patch can't place (no line 1 and no `---` above it) has a `---` after it in the same
+        hunk: that `---` may be the closer.
+    When `strict` (SKILL.md and the Cursor rule, whose frontmatter grants tools or sets when the rule
+    applies), a change the patch can't place touches it, and so does a patch that shows line 1 on one side
+    only (a top insert or delete with no context, or a whole file added or deleted)."""
     if not isinstance(patch, str) or not patch.strip():
         return "no patch to check its frontmatter"
     hunks = patch_hunks(patch)
     if hunks is None:
         return "its patch is unreadable or cut off"
+    first = []  # per side: line 1's text when the patch shows it, else None
+    for sign, pick in (("-", 0), ("+", 1)):
+        shown = [h[2] for h in hunks if h[pick] == 1 and any(s in (" ", sign) for s, _ in h[2])]
+        first.append(next(t for s, t in shown[0] if s in (" ", sign)) if shown else None)
+    if first[0] is not None and first[1] is not None:
+        if opens_frontmatter(first[0]) != opens_frontmatter(first[1]):
+            return "it switches a frontmatter on or off: the two sides disagree on whether line 1 opens one"
+    elif (first[0] is not None or first[1] is not None) and strict:
+        return "its patch shows line 1 on one side only, so it can't show the frontmatter is unchanged"
     for sign, pick in (("-", 0), ("+", 1)):
         # unknown: not placed yet; open: inside a frontmatter, which stays open across unseen lines
         # until a `---` shows (the closer may sit in them: counting what follows as inside is the safe side);
@@ -297,20 +326,25 @@ def frontmatter_touch(patch, strict):
             start, lines = hunk[pick], [(t, s == sign) for s, t in hunk[2] if s in (" ", sign)]
             if not lines or state == "body":
                 continue
+            unplaced = False  # a change seen in this hunk while the state was unknown
             for i, (text, changed) in enumerate(lines):
                 n, text = start + i, text.rstrip("\r")
                 if n == 1:
-                    state = "open" if re.fullmatch(r"-{3,}[ \t]*", text.lstrip(BOM)) else "body"
+                    state = "open" if opens_frontmatter(text) else "body"
                     if changed and state == "open":
                         return "it changes a frontmatter delimiter"
                 elif text == "---":
                     if changed:
                         return "it changes a `---` line at or above the frontmatter's end"
+                    if unplaced:
+                        return "it changes a line above a `---` that may close the frontmatter"
                     state = "body"
                 elif changed and state == "open":
                     return "it changes the frontmatter"
-                elif changed and strict and state == "unknown":
-                    return "its patch can't show the change is below the frontmatter"
+                elif changed and state == "unknown":
+                    if strict:
+                        return "its patch can't show the change is below the frontmatter"
+                    unplaced = True
                 if state == "body":
                     break
     return None
@@ -322,7 +356,7 @@ def floor_refusals(files, prose=False):
     hit, kept, carved = {}, {}, set()
     for f in files:
         names = [p for p in (f.get("filename"), f.get("previous_filename")) if p]
-        strict = any(p.rsplit("/", 1)[-1].lower() in STRICT_FRONTMATTER for p in names)
+        strict = any(strict_frontmatter(p) for p in names)
         why = frontmatter_touch(f.get("patch"), strict) if prose and any(prose_path(p) for p in names) else None
         for path in names:
             for name in floor_classes(path):

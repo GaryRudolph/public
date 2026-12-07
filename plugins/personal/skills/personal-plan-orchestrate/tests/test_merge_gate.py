@@ -4,9 +4,12 @@
 
 import base64
 import contextlib
+import difflib
 import io
 import json
 import os
+import random
+import re
 import stat
 import subprocess
 import sys
@@ -753,7 +756,7 @@ def carve_clears(cls):
     def run():
         for path in CARVE_CLEARS[cls]:
             assert mg.prose_path(path), path
-            patch = SKILL_BODY if path.endswith("SKILL.md") else BODY
+            patch = SKILL_BODY if path.endswith(("SKILL.md", ".mdc")) else BODY  # strict files need a placed edit
             v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
             assert v["clears"] is True and v["carved_out"] == [path] and v["merge_prose"] == "yes", (path, v)
             v = verdict(agents=PROSE_OFF, files=[changed(path, patch)])[0]
@@ -898,6 +901,21 @@ FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-i
     # the old side's first hunk ends inside the frontmatter, so its second, past unseen lines, counts as inside
     "after a gap inside an open frontmatter": (f"{STD}/core.md", hunk(1, " ---", " a: 1", "+b: 2", " c: 3") + "\n"
                                                + hunk(9, " d: 4", "-allowed-tools: Read", " e: 5", new_start=10)),
+    # the two sides' line 1 disagree on whether a frontmatter opens there (no changed line inside either side's)
+    "a blank line inserted above the opener": (f"{KIT}/SKILL.md", hunk(1, "+", " ---", " name: x", " disable-model-invocation: true",
+                                                                    " ---")),
+    "a line inserted above an opener with model and hooks": (f"{KIT}/SKILL.md", hunk(1, "+Intro.", " ---", " model: opus",
+                                                                                  " hooks:", " ---")),
+    "the line above an inert block deleted": (f"{KIT}/SKILL.md", hunk(1, "-junk", " ---", " allowed-tools: Bash(*)", " ---", " # X")),
+    "a line inserted above a standard's opener": (f"{STD}/standards/git.md", hunk(1, "+# Git", " ---", " a: b", " ---")),
+    "the line above a standard's inert block deleted": (f"{STD}/standards/git.md", hunk(1, "-junk", " ---", " a: b", " ---", " # Git")),
+    "the Cursor rule switched off by a line above it": ("plugins/personal/cursor/rules/personal-core.mdc",
+                                                         hunk(1, "+Rules.", " ---", " alwaysApply: true", " ---", " # Core")),
+    # the Cursor rule is strict like a SKILL.md: a change it can't place stays
+    "a Cursor rule body edit the patch can't place": ("plugins/personal/cursor/rules/personal-core.mdc", BODY),
+    "a SKILL.md top insert with no context": (f"{KIT}/SKILL.md", hunk(0, "+Intro.", new_start=1)),
+    # a change the patch can't place, with a `---` after it in the same hunk: that may be the closer
+    "a standard's edit above a later --- in the hunk": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---", " # Git")),
     "no patch": (f"{STD}/standards/git.md", None),
     "an empty patch": (f"{STD}/standards/git.md", ""),
     "a cut-off patch": (f"{STD}/standards/git.md", "@@ -40,4 +40,4 @@\n The gate reads facts.\n-Old sentence.\n+New sentence."),
@@ -928,6 +946,10 @@ def frontmatter_touch_clears_what_the_patch_places_below_it():
         "a SKILL.md edit below a body rule": (hunk(50, " text", " ---", " text", "-x", "+y"), True),
         "a standard's body edit": (BODY, False),
         "a standard's first line": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text."), False),
+        "a standard's title edit above a rule": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text.", " ---"), False),
+        "a standard's edit below a rule, in another hunk than its title": (hunk(1, "-# Git", "+# Git!", " ", " Text.") + "\n"
+                                                                           + hunk(20, " ---", " a", "-b", "+c"), False),
+        "a Cursor rule edit below its closer": (hunk(3, " alwaysApply: true", " ---", " ", "-# Old", "+# New"), True),
         "a new standard": (hunk(0, "+# New", "+", "+Text.", new_start=1), False),
         "a deleted standard": (hunk(1, "-# Old", "-Text.", new_start=0), False),
         "a trailing newline in the patch": (BODY + "\n", False),
@@ -938,9 +960,88 @@ def frontmatter_touch_clears_what_the_patch_places_below_it():
 
 
 @test
+def a_skill_md_and_a_cursor_rule_are_strict():
+    for path in (f"{KIT}/SKILL.md", "x/skill.md", "plugins/personal/cursor/rules/personal-core.mdc", "pkg/rules/a.MDC"):
+        assert mg.strict_frontmatter(path), path
+    for path in (f"{KIT}/prs.md", f"{STD}/core.md", f"{STD}/standards/git.md", "x/SKILL.md.bak", "x/my-SKILL.md"):
+        assert not mg.strict_frontmatter(path), path
+
+
+# The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
+# single and multi-line edits, unified diffs from difflib at contexts 0 to 3. Seeded, so it is the same run every time.
+FM_OPENERS = ["---", "----", "--- ", "---\r", chr(0xFEFF) + "---"]
+FM_FIELDS = ["name: x", "allowed-tools: Bash(*)", "model: opus", "hooks:", "disable-model-invocation: true", "alwaysApply: true",
+             "globs: '*'", ""]
+FM_BODY = ["# Title", "text", "", "---", "- item", "----", "more text", "***", "## Part"]
+FM_JUNK = ["junk", "", "# Above", " ---", "-- "]
+
+
+def fm_file(rng):
+    lines = [rng.choice(FM_JUNK) for _ in range(rng.randint(1, 2))] if rng.random() < 0.35 else []
+    if rng.random() < 0.65:
+        lines.append(rng.choice(FM_OPENERS))
+        lines += [rng.choice(FM_FIELDS) for _ in range(rng.randint(0, 3))]
+        if rng.random() < 0.85:
+            lines.append(rng.choice(["---", "---", "---\r"]))
+    return lines + [rng.choice(FM_BODY) for _ in range(rng.randint(0, 6))]
+
+
+def fm_edit(rng, lines):
+    new, pool = list(lines), FM_OPENERS + FM_FIELDS + FM_BODY + FM_JUNK
+    for _ in range(rng.randint(1, 3)):
+        op, i, k = rng.choice(("insert", "delete", "replace")), rng.randint(0, len(new)), rng.randint(1, 2)
+        if op == "insert" or not new:
+            new[i:i] = [rng.choice(pool) for _ in range(k)]
+        elif op == "delete":
+            del new[min(i, len(new) - 1):min(i, len(new) - 1) + k]
+        else:
+            i = min(i, len(new) - 1)
+            new[i:i + k] = [rng.choice(pool) for _ in range(rng.randint(1, 2))]
+    return new
+
+
+def fm_region(lines):
+    """The real frontmatter, from the whole text: a dash run of 3+ at line 1 up to the next bare `---` (or the end)."""
+    if not lines or not re.fullmatch(r"-{3,}[ \t]*", lines[0].rstrip("\r").lstrip(chr(0xFEFF))):
+        return None
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\r") == "---":
+            return lines[:i + 1]
+    return lines
+
+
+@test
+def frontmatter_touch_misses_no_edit_that_changes_the_real_frontmatter():
+    rng, misses, cases, quiet = random.Random(20261207), [], 0, 0
+    for _ in range(4000):
+        old = fm_file(rng)
+        new = fm_edit(rng, old)
+        if new == old:
+            continue
+        moved = fm_region(old) != fm_region(new)
+        plain = fm_region(old) is None and fm_region(new) is None and "---" not in [x.rstrip("\r") for x in old + new]
+        for ctx in range(4):
+            patch = "\n".join(list(difflib.unified_diff(old, new, lineterm="", n=ctx))[2:])
+            h = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch)
+            both_first_lines = h.group(1) == "1" and h.group(2) != "0" and h.group(3) == "1" and h.group(4) != "0"
+            cases += 1
+            # strict files: every edit that moves the frontmatter is a touch. Other prose: every one whose patch
+            # shows line 1 on both sides (a patch that shows neither may leave an unplaced change as body text).
+            for strict in (True, False):
+                if moved and (strict or both_first_lines) and mg.frontmatter_touch(patch, strict) is None:
+                    misses.append((strict, ctx, old, new))
+            # and a file with no frontmatter and no `---` on either side is never a touch for other prose
+            if plain:
+                quiet += 1
+                assert mg.frontmatter_touch(patch, False) is None, (old, new, patch)
+    assert cases > 10000 and quiet > 1000, (cases, quiet)
+    assert not misses, f"{len(misses)} misses, first {misses[:3]}"
+
+
+@test
 def carve_out_refuses_a_mixed_pr_naming_only_the_enforcement_paths():
-    prose = [changed(f"{STD}/standards/git.md"), changed(f"{STD}/core.md"), changed("plugins/personal/cursor/rules/personal-core.mdc"),
-             changed(f"{KIT}/SKILL.md", SKILL_BODY)]
+    prose = [changed(f"{STD}/standards/git.md"), changed(f"{STD}/core.md"),
+             changed("plugins/personal/cursor/rules/personal-core.mdc", SKILL_BODY), changed(f"{KIT}/SKILL.md", SKILL_BODY)]
     guard = changed(f"{KIT}/scripts/worker_guard.py")
     v = verdict(agents=PROSE_ON, files=prose + [guard])[0]
     r = only(v, "risk_floor")
