@@ -1796,6 +1796,61 @@ EOF_SEGS
 fi
 
 # ---------------------------------------------------------------------------
+# T58 (m4.s1, D13): the root's session and scheduled-task calls are allowed
+# by name; no raw merge route is allowed anywhere, and each still prompts.
+# ---------------------------------------------------------------------------
+printf '[T58] real personal.json: root session calls allowed, raw merge routes never allowed\n'
+H58=$(mk_home t58)
+run_al "$H58" "$REAL_META" install >/dev/null
+claude_render "$REAL_META" > "$TEST_DIR/t58.claude.json"
+
+# Every rule each target would auto-approve, one per line: the installers'
+# output and the committed managed settings the Owner pastes.
+{
+    jq -r '.terminalAllowlist[], .mcpAllowlist[]' "$H58/.cursor/permissions.json"
+    jq -r '.allow[]' "$H58/.grok/.managed_config.${ORG}-managed.json"
+    jq -r '.permissions.allow[]' "$TEST_DIR/t58.claude.json"
+    jq -r '.permissions.allow[]' "$AGENTS_DIR/org/claude-managed-settings.json"
+    cat "$H58/.gemini/policies/${ORG}-managed.toml"
+} > "$TEST_DIR/t58.rendered"
+
+# D13: these are allowed, one rule per tool, never a server wildcard.
+for tool in create_session archive_session send_later delete_trigger list_triggers; do
+    jq -e --arg e "claude-code-remote:$tool" '.mcp.allow | index($e)' "$REAL_META" >/dev/null \
+        || fail "T58: claude-code-remote:$tool is not in personal.json mcp.allow"
+    grep -qxF -- "mcp__claude-code-remote__$tool" "$TEST_DIR/t58.rendered" \
+        || fail "T58: mcp__claude-code-remote__$tool is not rendered for Claude Code"
+    jq -e --arg e "mcp__claude-code-remote__$tool" '.permissions.allow | index($e)' \
+        "$AGENTS_DIR/org/claude-managed-settings.json" >/dev/null \
+        || fail "T58: mcp__claude-code-remote__$tool is not in the committed managed settings"
+done
+for form in 'claude-code-remote:*' 'mcp__claude-code-remote__*' 'MCPTool(claude-code-remote__*)'; do
+    grep -qxF -- "$form" "$TEST_DIR/t58.rendered" && fail "T58: server wildcard $form is auto-approved"
+done
+
+# The raw merge routes: GitHub MCP merge_pull_request and enable_pr_auto_merge
+# (whatever the server is called), gh pr merge, the merge API and the
+# auto_merge endpoint, as the tokens any rule for one would hold. Not
+# allowed in any rendered allow, in any target.
+for token in merge_pull_request enable_pr_auto_merge auto_merge auto-merge 'pr merge' 'gh api' 'pulls/'; do
+    if grep -iF -- "$token" "$TEST_DIR/t58.rendered"; then
+        fail "T58: a rendered allow holds the raw merge route token '$token'"
+    fi
+    if jq -e --arg t "$token" '[.mcp.allow[], .shell.allow[], .webfetch.allow[]] | any(ascii_downcase | contains($t))' \
+        "$REAL_META" >/dev/null; then
+        fail "T58: personal.json allows the raw merge route token '$token'"
+    fi
+done
+# Each is still a prompt, as before D13: on no list at all, so no deny
+# was added or dropped for it either.
+for token in merge_pull_request enable_pr_auto_merge auto_merge auto-merge 'pr merge' 'gh api' 'pulls/'; do
+    if jq -e --arg t "$token" '[.mcp.deny[]?, .shell.deny[]?, .webfetch.deny[]?] | any(ascii_downcase | contains($t))' \
+        "$REAL_META" >/dev/null; then
+        fail "T58: the raw merge route token '$token' is on a deny list; its prompt state changed"
+    fi
+done
+
+# ---------------------------------------------------------------------------
 # Final report
 # ---------------------------------------------------------------------------
 if [ "$FAILED" -eq 0 ]; then
