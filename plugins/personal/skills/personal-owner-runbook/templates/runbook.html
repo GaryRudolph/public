@@ -349,6 +349,7 @@ async function addImage(s, file, rerender) {
   try { const a = await assets.upload(await shrink(file)); slot.id = a.id; slot.url = a.url; delete slot.pending; }
   catch (e) { arr.splice(arr.indexOf(slot), 1); }
   store(KEY + "-images", images); render();
+  scheduleSave(s);
 }
 
 // Saves the paste to pastes/<step> under a fresh send id and records whether the write
@@ -357,13 +358,24 @@ async function addImage(s, file, rerender) {
 // and a send points at the doc only for text whose write is known to have landed.
 function savePaste(s, text) {
   if (!db || !text) return Promise.resolve(true);
+  const imgIds = list(images[s.id]).map((i) => i.id).filter(Boolean);
   const prev = saves[s.id];
-  if (prev && prev.text === text && prev.ok) return Promise.resolve(true);
-  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, ok: false };
+  if (prev && prev.text === text && prev.ok && prev.imgs === imgIds.join(",")) return Promise.resolve(true);
+  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, imgs: imgIds.join(","), ok: false };
   return db.doc("pastes/" + s.id)
-    .set({ step: s.id, sid: rec.sid, output: text, images: list(images[s.id]).map((i) => i.id).filter(Boolean), verdict: check(s, text).verdict, at: new Date().toString() })
+    .set({ step: s.id, sid: rec.sid, output: text, images: imgIds, verdict: check(s, text).verdict, at: new Date().toString() })
     .then(() => { rec.ok = true; return true; })
     .catch(() => false);
+}
+// One debounced save per step, for every way text or images reach the Output box: typing,
+// the page-wide paste, a restored draft, an image added or removed.
+const saveTimers = {};
+function scheduleSave(s) {
+  if (!db || !drafts[s.id] || !drafts[s.id].trim()) return;
+  clearTimeout(saveTimers[s.id]);
+  saveTimers[s.id] = setTimeout(() => savePaste(s, drafts[s.id].trim()).then((ok) => {
+    if (!ok) showNote("The full output of " + s.id + " couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.");
+  }), 700);
 }
 
 function outputBox(s) {
@@ -386,18 +398,16 @@ function outputBox(s) {
       x.addEventListener("click", () => {
         images[s.id] = list(images[s.id]).filter((i) => i !== img); store(KEY + "-images", images); drawThumbs();
         if (img.id && assets) assets.delete(img.id).catch(() => {});
+        scheduleSave(s);
       });
       t.append(x); thumbs.append(t);
     }
   };
-  let saveTimer = null;
   ta.addEventListener("input", () => {
     drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict();
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => savePaste(s, ta.value.trim()).then((ok) => {
-      if (!ok) status.textContent = "The full output couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.";
-    }), 700);
+    scheduleSave(s);
   });
+  if (drafts[s.id] && !(saves[s.id] && saves[s.id].ok)) scheduleSave(s);
   ta.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
     if (files.length && assets) { e.preventDefault(); files.forEach((f) => addImage(s, f, drawThumbs)); }
@@ -605,7 +615,7 @@ document.addEventListener("paste", (e) => {
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
   if (!text && !files.length) return;
   e.preventDefault();
-  if (text) { drafts[n.id] = (drafts[n.id] ? drafts[n.id].replace(/\s*$/, "\n") : "") + text; store(KEY + "-drafts", drafts); }
+  if (text) { drafts[n.id] = (drafts[n.id] ? drafts[n.id].replace(/\s*$/, "\n") : "") + text; store(KEY + "-drafts", drafts); scheduleSave(n); }
   expanded.add(n.id + ":out");
   render();
   if (assets) files.forEach((f) => addImage(n, f, render));

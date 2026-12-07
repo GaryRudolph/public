@@ -95,8 +95,9 @@ text was saved; when the save failed the page sends `output` cut to fit with
   `jq -r .output <file> | grep -n '<pattern>'` (the saved file is
   pretty-printed JSON whose `output` is one escaped string, so grep on the
   file returns all of it); read only the lines that decide it.
-- **`truncated: true`, or no `fullOutputDoc`:** `output` is all there is,
-  and the page told the Owner the full text wasn't saved. If it doesn't
+- **`truncated: true`, or no `fullOutputDoc`:** `output` is all there is.
+  The page saves as the Owner pastes, so this means a save failed (the page
+  told the Owner) or hadn't landed when they sent. If it doesn't
   decide the step, ask the Owner for the rest through Copy for chat or
   pasted in chat.
 - **Images:** `Artifact` `read` with the asset id as `path`, then
