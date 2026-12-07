@@ -27,7 +27,9 @@ progress. It stops only at an exit, or when the Owner said "draft only" or
 (solo.md "PRs and merges").
 
 **In a run** the driver prompt wins where it differs: the loop reports to the
-root at its three states (merge-ready, blocked, merged), sends no push
+root at its three states (merge-ready, blocked, merged) and, when the
+prompt says a later PR is cut from this branch, once at built (draft open,
+checks green, before step 2's review), sends no push
 notification, and starts no session, card or scheduled task (solo.md
 "Sessions and worktrees"). Whatever lies beyond the PR's steps is a
 recommendation in the report.
