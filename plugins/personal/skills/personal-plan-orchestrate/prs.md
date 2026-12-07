@@ -80,14 +80,18 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   branch never clears. The root queues one `decision` item for that repo,
   asking the Owner to declare it ([`scripts.md`](scripts.md) "The merge
   gate").
-- **A repo with `Merge prose rules: yes`** beside that line lets its prose
-  rules (standards and skills' Markdown, `core.md`, the Cursor rule) clear
-  the floor at `[skim]` or `[check]` only (a `[skip]` PR with a carved-out
-  path refuses `tier`); the enforcement paths the floor lists (`AGENTS.md`, `.claude/`
-  settings, allowlists, `agents/`, and the scripts, hooks, guards and tests
-  under `plugins/` and `skills/`) still refuse ([`scripts.md`](scripts.md)
-  "The prose carve-out"). A path the floor doesn't list was never on it. The gate lists what that cleared in `carved_out`, and a
-  prose path it kept, with why, in the `agent-rules` entry's `not_carved`.
+- **A repo with `Merge prose rules: yes`** beside that line lets its
+  agent-rule Markdown (standards, `core.md`, `SKILL.md` bodies, reference
+  docs, READMEs, the Cursor rule) clear the floor at `[skim]` or `[check]`
+  only (a `[skip]` PR with a carved-out path refuses `tier`), and an
+  auth-looking name never holds back Markdown there; enforcement code
+  (`.claude/` settings, allowlists, `agents/`, CI, and the scripts, hooks,
+  guards and tests under `plugins/` and `skills/`), a `SKILL.md` or Cursor
+  rule frontmatter edit (placed by reading the file at the PR head) and
+  `AGENTS.md` still refuse ([`scripts.md`](scripts.md) "The prose
+  carve-out"). A path the floor doesn't list was never on it. The gate
+  lists what that cleared in `carved_out`, and a Markdown path it kept,
+  with why, in its `risk_floor` entry's `not_carved`.
   The root copies the `carved_out` paths into the PR's row when it merges
   (past 200 the gate lists the first 200 and adds `carved_out_total`: the
   row then ends `and N more`, N being `carved_out_total` minus the 200
