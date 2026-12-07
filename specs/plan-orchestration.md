@@ -1,5 +1,7 @@
 # Plan orchestration
 
+**Superseded 2026-12-07.** This is the history of the gate design (Kickoff block, modes, waves, the per-wave workflow). `personal-plan-orchestrate` now runs from the plan's milestone file ([solo.md](../plugins/personal/skills/personal-standards/standards/solo.md), [`SKILL.md`](../plugins/personal/skills/personal-plan-orchestrate/SKILL.md)); the links below describe the retired design where they name kickoff, gates, the Cost table or `personal-plan-model-tiers`.
+
 How `personal-plan-orchestrate` runs a tagged plan: a `[deep]` parent dispatches each wave to subagents on the tier's model, checks and records the result, and pauses only where the plan's recorded mode says to stop. This spec is the design and its reasons. The procedure is in the skill, and this spec points there rather than repeating it:
 
 - [`SKILL.md`](../plugins/personal/skills/personal-plan-orchestrate/SKILL.md): the harness-neutral loop (detection, kickoff, gates, each unit, the handoff, the worker contract).
