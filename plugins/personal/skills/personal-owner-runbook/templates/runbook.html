@@ -352,20 +352,33 @@ async function addImage(s, file, rerender) {
   scheduleSave(s);
 }
 
+const imgKey = (s) => list(images[s.id]).map((i) => i.id).filter(Boolean).join(",");
+// A save is due unless the last one was for this same text and images, whether it landed,
+// is still running or was refused. A refused one (a doc over 256 KiB) isn't retried until
+// the text or images change, so a re-render doesn't upload it again.
+function wantsSave(rec, text, imgs) {
+  return !(rec && rec.text === text && rec.imgs === imgs);
+}
+// Where this text's save stands when Send is pressed: "saved", "saving" (its write, or the
+// debounce before it, is still running) or "failed" (refused, or never started).
+function saveState(rec, text, waiting) {
+  if (rec && rec.text === text) return rec.ok ? "saved" : rec.done ? "failed" : "saving";
+  return waiting ? "saving" : "failed";
+}
 // Saves the paste to pastes/<step> under a fresh send id and records whether the write
 // landed (docs over 256 KiB are refused). Send to chat can't wait on this, since the
 // platform needs it called straight from the click, so the page saves as the Owner pastes
 // and a send points at the doc only for text whose write is known to have landed.
+// Resolves true or false for a write it made, null when no write was due.
 function savePaste(s, text) {
-  if (!db || !text) return Promise.resolve(true);
+  if (!db || !text) return Promise.resolve(null);
   const imgIds = list(images[s.id]).map((i) => i.id).filter(Boolean);
-  const prev = saves[s.id];
-  if (prev && prev.text === text && prev.ok && prev.imgs === imgIds.join(",")) return Promise.resolve(true);
-  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, imgs: imgIds.join(","), ok: false };
+  if (!wantsSave(saves[s.id], text, imgIds.join(","))) return Promise.resolve(null);
+  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, imgs: imgIds.join(","), ok: false, done: false };
   return db.doc("pastes/" + s.id)
     .set({ step: s.id, sid: rec.sid, output: text, images: imgIds, verdict: check(s, text).verdict, at: new Date().toString() })
-    .then(() => { rec.ok = true; return true; })
-    .catch(() => false);
+    .then(() => { rec.ok = rec.done = true; return true; })
+    .catch(() => { rec.done = true; return false; });
 }
 // One debounced save per step, for every way text or images reach the Output box: typing,
 // the page-wide paste, a restored draft, an image added or removed.
@@ -373,9 +386,20 @@ const saveTimers = {};
 function scheduleSave(s) {
   if (!db || !drafts[s.id] || !drafts[s.id].trim()) return;
   clearTimeout(saveTimers[s.id]);
-  saveTimers[s.id] = setTimeout(() => savePaste(s, drafts[s.id].trim()).then((ok) => {
-    if (!ok) showNote("The full output of " + s.id + " couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.");
-  }), 700);
+  saveTimers[s.id] = setTimeout(() => {
+    delete saveTimers[s.id];
+    if (!drafts[s.id] || !drafts[s.id].trim()) return;
+    savePaste(s, drafts[s.id].trim()).then((ok) => {
+      if (ok === false) showNote("The full output of " + s.id + " couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.", "save:" + s.id);
+      else if (ok) clearNote("save:" + s.id);
+    });
+  }, 700);
+}
+// Each render calls this for a draft restored from this browser. Every snapshot re-renders,
+// so it starts a save only when none is waiting and the last one wasn't for this same text.
+function resumeSave(s) {
+  const text = drafts[s.id] && drafts[s.id].trim();
+  if (text && !saveTimers[s.id] && wantsSave(saves[s.id], text, imgKey(s))) scheduleSave(s);
 }
 
 function outputBox(s) {
@@ -407,7 +431,7 @@ function outputBox(s) {
     drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict();
     scheduleSave(s);
   });
-  if (drafts[s.id] && !(saves[s.id] && saves[s.id].ok)) scheduleSave(s);
+  resumeSave(s);
   ta.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
     if (files.length && assets) { e.preventDefault(); files.forEach((f) => addImage(s, f, drawThumbs)); }
@@ -431,8 +455,11 @@ function outputBox(s) {
     if (!text && !list(images[s.id]).length) { status.textContent = "Nothing to send yet."; return; }
     // Called straight from the click, nothing awaited first, as the platform requires.
     const p = payload(s, text, saves[s.id]);
+    const saving = saveState(saves[s.id], text, !!saveTimers[s.id]) === "saving";
     room.sendToClaudeSession(p, { deliver: canSend === "available_if_summoned" ? "send" : "stage" })
-      .then(() => { status.textContent = p.truncated ? "In your chat, but only the first part of the output (it couldn't be saved to the page). Use Copy for chat for all of it." : "In your chat. Add a note if you like, then send."; })
+      .then(() => { status.textContent = !p.truncated ? "In your chat. Add a note if you like, then send."
+        : saving ? "In your chat, but only the first part of the output: the page is still saving it. Send again in a moment for all of it, or use Copy for chat."
+        : "In your chat, but only the first part of the output (it couldn't be saved to the page). Use Copy for chat for all of it."; })
       .catch((e) => { status.textContent = "Couldn't reach the chat (" + ((e && e.code) || "error") + "). Use Copy for chat."; });
   });
   const copy = el("button", "secondary", "Copy for chat"); copy.type = "button";
@@ -601,7 +628,11 @@ function render() {
     if (sel && back.setSelectionRange) { try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
   }
 }
-function showNote(msg) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; }
+// A note clears only on news about what it said: a loading note when the steps arrive, a
+// failed save's when that step's next save lands. Others stay through later snapshots,
+// since a failed save isn't retried to show its note again.
+function showNote(msg, kind) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; n.dataset.kind = kind || ""; }
+function clearNote(kind) { const n = document.getElementById("db-note"); if (n.dataset.kind === kind) n.hidden = true; }
 
 // ⌘V outside a text box goes to the step you copied from last, else the first runnable
 // step with commands. Text appends to that step's Output; images upload like a drop.
@@ -634,9 +665,9 @@ render();
     render();
     return;
   }
-  const timer = setTimeout(() => showNote("The steps can't be reached yet; this shows what has loaded."), 10000);
-  const done = () => { clearTimeout(timer); document.getElementById("db-note").hidden = true; };
-  const fail = () => { clearTimeout(timer); showNote("The steps couldn't load. Reload to try again."); };
+  const timer = setTimeout(() => showNote("The steps can't be reached yet; this shows what has loaded.", "loading"), 10000);
+  const done = () => { clearTimeout(timer); clearNote("loading"); };
+  const fail = () => { clearTimeout(timer); showNote("The steps couldn't load. Reload to try again.", "loading"); };
   db.doc("meta/run").onSnapshot((snap) => { done(); data.meta = snap.data() || {}; render(); }, fail);
   for (const name of ["phases", "steps", "log"]) {
     db.collection(name).onSnapshot((snap) => { done(); data[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, fail);

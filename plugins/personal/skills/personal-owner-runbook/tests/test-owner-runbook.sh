@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Offline tests for personal-owner-runbook's page: the template's script parses, and
-# its paste check (check()) finds stop and expect patterns line by line, and
-# payload() stays inside Send to chat's bounds. Needs node;
+# its paste check (check()) finds stop and expect patterns line by line,
+# payload() stays inside Send to chat's bounds, a refused save isn't retried on
+# every render, and a send during a save reads as still saving. Needs node;
 # prints "SKIP:" at column 0 and passes without it, so CI's skip guard fails the job.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -68,5 +69,32 @@ var ticks = { A: "you", B: "you", C: "agent", D: "you" }, tickVer = { A: 2, B: 2
 const data = { steps: [{ id: "A", changedIn: 3 }, { id: "B", changedIn: 2 }, { id: "C" }, { id: "D", changedIn: 9 }] };
 eval(grab("isDone"));
 expectEq("a tick older than changedIn is not done", [isDone("A"), isDone("B"), isDone("C"), isDone("D"), isDone("Z")], [false, true, true, true, false]);
-process.exit(failed ? 1 : 0);
+// Saving: a refused save isn't uploaded again on every render, only once the text changes;
+// Send during a pending save reads as still saving. A fake db and a hand-run timer.
+eval(src.match(/const imgKey = .*;/)[0].replace("const", "var"));
+for (const name of ["wantsSave", "saveState", "savePaste", "scheduleSave", "resumeSave"]) eval(grab(name));
+var drafts = {}, saves = {}, saveTimers = {}, notes = [], timers = [], sets = [], refuse = true;
+var setTimeout = (fn) => { timers.push(fn); return timers.length; };
+var clearTimeout = (id) => { if (id) timers[id - 1] = null; };
+var showNote = (msg, kind) => notes.push(kind);
+var clearNote = () => {};
+var db = { doc: () => ({ set: (v) => { sets.push(v.output); return refuse ? Promise.reject(new Error("over 256 KiB")) : Promise.resolve(); } }) };
+const runTimers = async () => { const due = timers.filter(Boolean); timers = []; due.forEach((fn) => fn()); await new Promise((r) => setImmediate(r)); };
+(async () => {
+  const S = { id: "M1", title: "Analyze" };
+  drafts.M1 = "huge paste";
+  resumeSave(S); await runTimers();
+  for (let i = 0; i < 3; i++) { resumeSave(S); await runTimers(); }
+  expectEq("a refused save is tried once, however often the page re-renders", [sets, notes], [["huge paste"], ["save:M1"]]);
+  scheduleSave(S); await runTimers();
+  expectEq("the same text typed again isn't re-uploaded", sets.length, 1);
+  drafts.M1 = "shorter paste"; refuse = false;
+  resumeSave(S); await runTimers();
+  expectEq("changed text is saved again", [sets, saves.M1.ok], [["huge paste", "shorter paste"], true]);
+  expectEq("Send during a save reads as still saving", [
+    saveState(undefined, "t", true), saveState({ text: "t", ok: false, done: false }, "t", false), saveState({ text: "old", ok: true, done: true }, "t", true),
+    saveState({ text: "t", ok: false, done: true }, "t", false), saveState(undefined, "t", false), saveState({ text: "t", ok: true, done: true }, "t", false)],
+    ["saving", "saving", "saving", "failed", "failed", "saved"]);
+  process.exit(failed ? 1 : 0);
+})();
 NODE

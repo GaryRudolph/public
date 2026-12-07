@@ -96,7 +96,8 @@ wait on that write: the send carries `sid` and `fullOutputDoc` only when the
 write for exactly that text landed. Otherwise (the write failed or is still
 running, the text changed since, or the doc is over 256 KiB and was refused)
 it carries `output` cut to fit with `truncated: true`, and the page tells the
-Owner.
+Owner whether the save is still running or failed. A failed save isn't
+retried until the text or its images change.
 
 ## Writing Stop if
 
