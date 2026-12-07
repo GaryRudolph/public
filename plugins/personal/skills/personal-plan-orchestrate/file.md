@@ -29,8 +29,8 @@ Four lines right under the title, each on its own line, before the first
     Root: session_01ABC https://claude.ai/code/session_01ABC
     Budget: about $60 API-equiv. Spent ~$14 as of check-in 1 (root $5, children $9).
 
-- `Status:` opens with the state (`running`, `check-in` or `finished`) and
-  the time of the last write, then says what is running and what comes
+- `Status:` opens with the state (`draft`, `approved`, `running`, `check-in`, `finished`) and
+  the time of the last write (`personal-plan` writes the first two, before any root exists; the root's start sets `running`), then says what is running and what comes
   next, and ends with `Owner: not needed.` or `Owner: needed, <for what>.`
   It is one line, and it is what the Owner reads.
 - `Run branch:` and `Root:` are how a resumed root and every child find the

@@ -18,7 +18,7 @@ import re
 import sys
 from pathlib import Path
 
-HEADER_STATES = ("running", "check-in", "finished")
+HEADER_STATES = ("draft", "approved", "running", "check-in", "finished")
 STEP_STATES = ("todo", "running", "parked", "done")
 PR_STATES = ("-", "draft", "ready", "merged by root", "merged")
 MERGED_STATES = ("merged by root", "merged")

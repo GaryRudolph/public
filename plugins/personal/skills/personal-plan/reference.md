@@ -12,7 +12,9 @@ leaves out `## Run`.
 
     # <Title>
 
-    Status: draft, not approved. Run branch: `run/<topic>`. Root: none yet.
+    Status: draft, <date>. Next: the Owner's review. Owner: needed, approval.
+    Run branch: `run/<topic>`
+    Root: none yet
     Budget: about $<N> for the run (API-equivalent). Spent: none.
 
     ## Goal
@@ -29,26 +31,22 @@ leaves out `## Run`.
 
     <personal-plan-tag-tiers writes this; Chosen: goes in on approval>
 
-    ## Run
+    ## PRs
 
-    ### PRs
-
-    Merge order, bottom of each stack first.
-
-    | # | PR | Branch | Base | Steps | Tier, risk | State | Child session |
+    | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
     |---|---|---|---|---|---|---|---|
-    | 1 | not yet | `feature/m1-<slug>` | `main` | m1.s1-s2 | `[check]`, no risk tags | not opened | |
-    | 2 | not yet | `feature/m2-<slug>` | PR 1 | m2.s1 | `[study]` `[security]` | not opened | |
+    | 1 | - | `feature/m1-<slug>` | `main` | m1.s1-s2 | `[check]` | - | |
+    | 2 | - | `feature/m2-<slug>` | `feature/m1-<slug>` | m2.s1 | `[study]` `[security]` | - | |
 
-    ### Decision log
-
-    None yet.
-
-    ### Deviations
+    ## Decision log
 
     None yet.
 
-    ### Check-in queue
+    ## Deviations
+
+    None yet.
+
+    ## Check-in queue
 
     None yet.
 
@@ -56,22 +54,26 @@ leaves out `## Run`.
 
     ### ⬜ m1 - <Title>
 
-    State: todo. <The deliverable, in a line.>
+    <The deliverable, in a line.>
 
-    #### ⬜ s1 - <Title>
+    #### ⬜ s1 - [tier] <Title>
 
-    State: todo. <What changes, in which files, and the checks that prove it
-    done.>
+    <What changes, in which files, and the checks that prove it done.>
 
     ## Open questions
 
     - **Q1. <The question.>** (a) <option> (Recommended): <why>. (b) <option>.
 
-The Status line moves from `draft, not approved` to `approved <date>, not
-started` at step 6; after that only the run's own session writes it. An
-answered question keeps its text and gains `Answered: (a), <date>.` Branch
-names in the PRs table are a proposal; the root may change them and records
-it.
+The header and the run sections are the shape
+`personal-plan-orchestrate`'s [file.md](../personal-plan-orchestrate/file.md)
+checks with `plan_state.py`, so an approved plan needs no edit before its run
+starts. A step with no `State:` line is `todo`; the root adds the lines.
+
+The Status line moves from `draft, <date>` to `approved <date>, not started.
+Owner: not needed.` at step 6; after that only the run's own session writes
+it. An answered question keeps its text and gains `Answered: (a), <date>.`
+Branch names in the PRs table are a proposal; the root may change them and
+records it.
 
 ## Cutting the run branch
 

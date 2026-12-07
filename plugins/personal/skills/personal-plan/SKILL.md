@@ -99,8 +99,9 @@ Make the call by solo.md [Execute or orchestrate](../personal-standards/standard
 - **Orchestrate** otherwise: the root runs on Opus at high effort, on
   `run/<topic>` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
 
-An `Execute` plan drops the skeleton's Run section: its one PR and its
-step markers are all its bookkeeping. The call goes in the step 5 summary,
+An `Execute` plan drops the skeleton's run sections (PRs, Decision log,
+Deviations, Check-in queue): its one PR and its step markers are all its
+bookkeeping. The call goes in the step 5 summary,
 and into `## Execution` on approval as `Chosen: this session (Execute),
 <model> (<date>)` or `Chosen: personal-plan-orchestrate, Opus high
 (<date>)` ([Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)).
@@ -131,8 +132,8 @@ back to step 3 or this step, as it needs.
 
 ## 6. Commit, push, ask to start
 
-On approval, set the Status line to `approved <date>, not started` with
-the branch, add the `Chosen:` line, and commit the spec:
+On approval, set the Status line to `approved <date>, not started. Owner: not
+needed.` with the branch, add the `Chosen:` line, and commit the spec:
 
 - **Orchestrate**: the approved spec is the first commit of `run/<topic>`,
   cut from the freshly fetched default branch (reference.md "Cutting the
