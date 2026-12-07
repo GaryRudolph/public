@@ -614,7 +614,8 @@ One-way and security items first, then merges in order, then discussion.
   publish`) slip its regexes. The guard predates #197. Recommend: (a) a new
   step and PR after #197, a `disallowedTools` list on `plan-worker` first,
   then the regex fixes; (b) fold it into #197; (c) defer.
-- **C8, discussion: m2's decisions to confirm** (in #197). The one that
+- **C8, discussion: m2's decisions to confirm: answered (a), confirm
+  all, the Owner, 07:10 UTC.** Was (in #197): The one that
   matters: root merges are opt-in per repo through a `Merge deploys:
   nothing|dev|prod` line in AGENTS.md (absent means the gate never
   clears), and `merge_gate.py --merge` does the merge itself. Others:
