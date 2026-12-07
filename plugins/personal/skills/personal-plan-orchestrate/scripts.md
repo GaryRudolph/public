@@ -55,7 +55,7 @@ and none adds a clearance.
      "refusals": [{"reason": "risk_floor", "class": "owner", "floor": "agent-rules", "paths": ["AGENTS.md"]},
                   {"reason": "ci", "class": "not-ready", "detail": "check test is pending"}]}
 
-`clears` is true only when `refusals` is empty. Exit 0 clears, 1 refuses, 2
+`clears` is true only when `refusals` is empty. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words"]}]}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -73,7 +73,7 @@ GitHub itself would refuse. The `class` says what the root does
 | `not_open` | The PR is closed or merged | `not-ready` |
 | `draft` | It is a draft | `not-ready` |
 | `base` | Its base isn't the default branch | `not-ready` |
-| `conflict` | GitHub can't merge it: dirty, behind, or not yet computed | `not-ready` |
+| `conflict` | GitHub can't merge it: dirty, behind, blocked, or not yet computed | `not-ready` |
 | `ci` | A check or status on the head is pending, failed or cancelled, or none ran | `not-ready` |
 | `threads` | A review thread isn't resolved and its last comment isn't the identity's. Where REST can't show resolved, the last comment alone decides | `not-ready` |
 | `review_pending` | A requested review has no review on the head | `not-ready` |
@@ -106,7 +106,7 @@ this file read one copy. A repo can't lower it.
 | `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**` |
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
 | `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
-| `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
+| `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
 | `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore` |
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
