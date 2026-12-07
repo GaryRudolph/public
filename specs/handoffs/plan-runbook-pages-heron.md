@@ -1,0 +1,52 @@
+# Plan: Owner runbook pages
+
+Status: s1 done (mock published), waiting on the Owner's read of the mock.
+
+## Problem
+
+When a session hands the Owner commands to run (m2 step 3 in
+session_01BNKwNZNMsFa8baTDBXfv9s is the example), they live only in chat.
+Each reply restates the sequence with small changes, the Owner loses track of
+what ran, and nothing says which version of a command is current.
+
+## Decision so far
+
+Commands for the Owner go on one runbook page per sequence, an Artifact in
+the merge-train digest's family. Chat refers to steps by id and links the page;
+it never repeats a command that's on the page.
+
+- **Steps** have stable ids (`P1`, `M2`, `V3`) that never renumber. A
+  replaced step stays, struck through, pointing at its replacement.
+- **Each step** carries: the account it runs as, a one-line why, fish blocks
+  with a copy button, `Expect`, optional `If not`, the steps it waits on.
+  A step whose commands depend on something not yet known says so instead of
+  guessing them; the agent fills them when the gate clears.
+- **Ticks** live in the page's db (`checks/<id>`), so the agent reads them
+  with `ArtifactData` at the start of a turn instead of asking.
+- **Results**: tick when the output matches `Expect`. Paste in chat only when
+  it doesn't, or when the step is marked `paste back` (output that feeds a
+  decision: Move Analysis blockers, one-way moves, a plan listing).
+- **Change log** at the bottom; a step changed since the Owner last ticked
+  shows a `changed in vN` badge.
+
+## Steps
+
+#### s1 - Mock the page `[fast]` (done)
+
+[Mock](https://claude.ai/artifact/FdmgX6hitzdM6LijyZLdMm): m2 step 3 as a
+runbook page, ticks in localStorage only.
+
+#### s2 - Template and rule `[exec]`
+
+- `templates/runbook.html` from the mock, rows in db (`meta/run`, `steps/*`,
+  `checks/*`, `log/*`), like `personal-merge-train/templates/digest.html`.
+- The rule: a core.md bullet ("Hand me commands on a runbook page"), the
+  detail beside documentation.md "Shell Snippets", the row schema in the
+  owning skill's reference.md.
+- Docs per AGENTS.md "Docs": the skill's README section and plugins/README.md row.
+
+Open: which skill owns it (new `personal-runbook` vs folded into an existing one).
+
+#### s3 - Try it on a live sequence `[fast]`
+
+Use it for the rest of m2 step 3 and adjust the template from what goes wrong.
