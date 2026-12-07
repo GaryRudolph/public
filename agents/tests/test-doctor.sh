@@ -31,7 +31,7 @@ assert "severity" not in m.group(1), "a floor must be an error, not a warning"
 PY
     then pass "$tool: error below $floor"; else fail "$tool: no error floor of $floor in triage.yaml"; fi
 done
-for tool in sops age node; do
+for tool in sops age; do
     if python3 - "$config" "$tool" <<'PY'
 import re, sys
 m = re.search(rf"- tool: {sys.argv[2]}\n((?:\s+[a-z_]+:.*\n)*)", open(sys.argv[1]).read())
@@ -45,7 +45,7 @@ grep -qE '^doctor:' "$repo/agents/Makefile" && pass "agents/Makefile defines a d
 if command -v triage >/dev/null 2>&1; then
     make -s -C "$repo/agents" doctor >"$work/out" 2>&1; rc=$?
     [ "$rc" = 0 ] && pass "doctor passes on this machine (floors met)" || { fail "doctor exit $rc"; sed 's/^/        /' "$work/out" >&2; }
-    for tool in python3 git jq make claude sops age node; do
+    for tool in python3 git jq make claude sops age; do
         grep -q "$tool" "$work/out" && pass "  ...checks $tool" || fail "  ...does not check $tool"
     done
     # A floor above the installed version is an error (exit 1), not a warning.

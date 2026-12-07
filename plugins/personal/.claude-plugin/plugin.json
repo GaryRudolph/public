@@ -6,9 +6,7 @@
   },
   "homepage": "https://github.com/GaryRudolph/public",
   "agents": [
-    "./skills/personal-plan-orchestrate/claude-agents/plan-worker.md",
-    "./skills/personal-plan-orchestrate/claude-agents/plan-reviewer.md"
+    "./skills/personal-plan-orchestrate/claude-agents/plan-worker.md"
   ],
-  "workflows": "./skills/personal-plan-orchestrate/claude-workflows/",
   "hooks": "./hooks/claude-hooks.json"
 }

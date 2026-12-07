@@ -19,7 +19,7 @@ files.
 | "tag the tiers" on a plan | Marks each step `[xdeep]`, `[deep]`, `[exec]` or `[fast]` and says how to run it, so the mechanical steps go to a cheaper model. |
 | "yes" to "Start the orchestrator now?" | Starts one fresh session on the approved plan, working from its milestone file. It merges only what the merge gate clears, stops at each check-in with one summary and a walk of what it queued, and stops in between only for a one-way action or a call only I can make ([solo operating model](personal/skills/personal-standards/standards/solo.md)). |
 | "what's next?" | Checks the live state first (what merged, what another session already did), then answers with a numbered list: who acts, what can run in parallel, and every prompt ready to paste. |
-| "review main" | Reviews every line merged since the last logged review, logs the range, opens a tracking issue for what it found, closes earlier ones the fix review finds finished (in the PR, so my merge does it), and, when there's something to walk and I didn't ask for the fixes unattended, queues a card that walks me through it one item at a time. |
+| "review main" | Reviews every line merged since the last logged review, logs the range, opens a tracking issue for what it found, closes earlier ones the fix review finds finished (in the PR, so my merge does it), and, when there's something to walk and I didn't ask for the fixes unattended, walks me through it one item at a time once its PR is merge-ready. |
 | "set up secrets for this repo" | Sets up SOPS and age from a tested kit, with its own key for CI and for any privileged job such as `terraform apply`. |
 | nothing at all | Ends every turn with a status line and, outside plan mode, prefixes the session title with it (🔄 working, ❓ question, ✅ merge-ready), so I can tell from my phone which sessions need me. |
 
@@ -62,8 +62,7 @@ from what you say; you rarely name one.
 
 | Skill | What it does |
 | --- | --- |
-| [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, rounds on requested reviews. Never merges |
-| [personal-merge-train](personal/README.md#personal-merge-train) | Fix a set of findings unattended as PRs off `main` in merge order, stacked only where one needs another's code, with a digest to merge from |
+| [personal-ship-pr](personal/README.md#personal-ship-pr) | Draft PR to merge-ready: code review, CI, rounds on requested reviews. Never merges itself: the Owner does, or the run's root |
 | [personal-review-guide](personal/README.md#personal-review-guide) | A PR description a reviewer can read on a phone in two minutes |
 | [personal-release](personal/README.md#personal-release) | Cut a SemVer release or hotfix and tag it |
 
@@ -71,9 +70,9 @@ from what you say; you rarely name one.
 
 | Skill | What it does |
 | --- | --- |
+| [personal-plan](personal/README.md#personal-plan) | Write the plan for big work, take my review, and start its run in a fresh session |
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
-| [personal-plan-model-tiers](personal/README.md#personal-plan-model-tiers) | Run a plan with a stop at each model change |
-| [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run a plan by sending each wave to subagents on the right model |
+| [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run an approved plan from its milestone file: one root, a driver per PR, merges through a gate, check-ins with a walk |
 | [personal-handoff](personal/README.md#personal-handoff) | Write a handoff or plan file the next session can pick up |
 
 **Reviewing**
@@ -81,7 +80,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-codebase-review](personal/README.md#personal-codebase-review) | Review `main`: every line since the last review, the architecture, or duplication across repos |
-| [personal-review-walk](personal/README.md#personal-review-walk) | Go through a review's findings with me one at a time |
+| [personal-walk](personal/README.md#personal-walk) | Go through decisions with me one at a time: a check-in, a review's findings, PR threads |
 
 **Setting up repos**
 

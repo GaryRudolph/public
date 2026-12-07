@@ -12,27 +12,15 @@ agent picks one from what you say.
 
 ## personal-ship-pr
 
-Takes a finished change from draft PR to merge-ready, and never merges.
+Takes a finished change from draft PR to merge-ready. It never merges itself: outside a run I merge, inside a run it reports to the root.
 
 **You say:** "ship it", "open a PR", "get this ready to merge", or "ship it fast" for the shortcut: opened ready, no code review or review round, merge-ready once CI's first run is green.
 
-**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, the repo's docs map checked against the diff (a row the change matches gets its docs updated before the PR is marked ready), then the comments from any review the repo's rulesets request (Copilot's, say) worked in rounds until each has an outcome. It never requests a review itself: whether Copilot reviews is the GitHub organization's setting. It waits on CI and reviews itself and stops with a report for me to merge. A large session hands the waiting to a small one, and after I merge it closes itself out: it starts any sessions waiting on this PR and stays 📌 while one it started is still open, then marks itself 🏁 only once a check on live state finds no child session open, no card waiting to start and no step left for me; until then it names what's left. When its prompt carries a set digest, it keeps its row there current: draft, merge-ready, merged, and what it cost. It never archives itself: a parent session archives its 🏁 children, and one with no parent waits for me.
+**You get:** a draft PR whose description is the review guide, a code review at the depth the PR's tier and risk tags call for, CI fixed, the repo's docs map checked against the diff (a row the change matches gets its docs updated before the PR is marked ready), then the comments from any review the repo's rulesets request (Copilot's, say) worked in rounds until each has an outcome. It never requests a review itself: whether Copilot reviews is the GitHub organization's setting. It waits on CI and reviews itself and stops with a report: for me to merge, or, inside a run, for the root, which merges only what the merge-gate script clears. It then parks on the PR for a conflict until it merges, restacking a stacked PR when the PR below it merges. It starts no session and queues no card: what it finds beyond the PR comes back in its report, and the root decides.
 
 **Example:** each finding is tiered before it's acted on. A reply on its thread opens with the tier (`` `[check]` blocking: fixed in a1b2c3d ``); a finding only in the review's body is counted in the tally instead. The closing tally reads `/code-review: [check] 2 fixed. Copilot: [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why)`. A small docs PR reads `/code-review: skipped ([skim], no risk tags)`. A typo fix on a PR whose CI already went green takes the fast lane: no new round, its CI runs and any pending Copilot request cancelled by `scripts/fast_lane.py`, which reports what it cancelled or was refused, and the report says `merge or bypass`. At the end, `scripts/pr_state.py` supplies the merge-ready facts (checks, reviews, threads, mergeable state, leftover handoff files) and the agent judges them.
 
 **More:** [`SKILL.md`](skills/personal-ship-pr/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
-
-## personal-merge-train
-
-Fixes a set of findings or issues unattended and hands back PRs to merge in order.
-
-**You say:** "fix them unattended", "make everything merge ready and chain the branches", "decide for me and keep a digest".
-
-**You get:** a digest page as soon as the train is planned, then one round of questions up front for the calls that are mine, including any place the repo's own agent rules rule out part of the train (each with options, a recommendation, and why when it goes against the skill), then PRs in merge order, each cut from `main` unless it needs an earlier PR's code, in which case it's stacked on that PR so its diff is only its own change (a train can hold several stacks, and the digest boxes each one as "Stack A", "Stack B"), each built on its tier's model and driven to merge-ready. Where the runner can start sessions and I say yes, each PR is its own session that starts the PRs waiting on it when it merges, and the train's own session ends once the first ones are running, so nothing sits open over the set; otherwise the train runs them itself and ends at each long wait with a line to resume from the digest. The digest shows the PR to merge next, the whole order, and every decision it made for me with how to undo it, each with a checkbox. When I merge one, the next is brought up to date with `main` by a merge commit so it merges cleanly: a restack for a stacked car, a plain merge for one cut from `main`.
-
-**Example:** after I merge car 3, `restack.py` prints `result=restacked` and `files_vs_main=specs/dsl.md,packages/core/src/validator.ts`, and the digest moves "Next to merge" to car 4 once its CI is green.
-
-**More:** [`SKILL.md`](skills/personal-merge-train/SKILL.md), [`reference.md`](skills/personal-merge-train/reference.md).
 
 ## personal-review-guide
 
@@ -58,13 +46,25 @@ Cuts a SemVer release or a hotfix and tags it.
 
 **More:** [`SKILL.md`](skills/personal-release/SKILL.md), [`versioning.md`](skills/personal-standards/standards/versioning.md).
 
+## personal-plan
+
+Writes the plan for work too big for one go, takes my review, and starts the run in a fresh session.
+
+**You say:** "/personal-plan search-ui", "plan this", "refine the plan", "break this down into milestones". Any session that finds an ask plan-sized starts it too.
+
+**You get:** `specs/<topic>.md` with milestones, steps tagged by `personal-plan-tag-tiers`, the PRs grouped by risk in merge order, a budget and the open questions, which it asks in a dialog or walks one at a time. Once I approve, it commits the spec (as the first commit of `run/<topic>` for an orchestrated run), asks "Start the orchestrator now?" and on yes starts one session on `Orchestrate specs/<topic>.md`, or `Execute specs/<topic>.md` for a plan one session can run, then marks itself 🏁. A list of findings becomes a plan with one milestone per group.
+
+**Example:** "plan the search UI" ends with a six-step, two-PR plan, a short summary and the file's link; "go" starts an Opus root on `run/search-ui` and the planning session reports its link and finishes.
+
+**More:** [`SKILL.md`](skills/personal-plan/SKILL.md), [`solo.md`](skills/personal-standards/standards/solo.md).
+
 ## personal-plan-tag-tiers
 
 Tags each step of a plan by how hard it is and recommends how to run the plan.
 
 **You say:** "tag the tiers", "show how complex this plan is", "how should I run this plan".
 
-**You get:** every executable step marked `[xdeep]`, `[deep]`, `[exec]` or `[fast]`, a Shape section listing the files the plan will create and modify, and an `## Execution` section recommending one of five ways to run it, with the model and effort. A plan that lands as several PRs gets one session per PR, each on its own model. The tags stay honest: they never change to suit a model swap. It runs no step itself.
+**You get:** every executable step marked `[xdeep]`, `[deep]`, `[exec]` or `[fast]`, a Shape section listing the files the plan will create and modify, and an `## Execution` section recommending one of three ways to run it (this session, this session with subagents, or the orchestrator), with the model and effort. A plan that lands as several PRs is one orchestrator run, with the PR split noted in the recommendation. When `personal-plan` or the orchestrator calls it, it returns after the readout; when I call it, it asks which way to run. The tags stay honest: they never change to suit a model swap. It runs no step itself.
 
 **Example:** the readout prints the tier sequence, such as `xdeep, deep, exec, exec, fast, fast, deep`, with a one-line reason for each `[deep]` step.
 
@@ -72,29 +72,17 @@ Which model and effort each tier runs, and what each step up buys, is in the [Pl
 
 **More:** [`SKILL.md`](skills/personal-plan-tag-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
 
-## personal-plan-model-tiers
-
-Runs a tagged plan with a stop at every model change, so I swap the model by hand.
-
-**You say:** "split a plan by model tier", "stop when the model should change", "STOP-and-swap".
-
-**You get:** the steps grouped into waves so a short cheap run doesn't force a model swap, a STOP marker at each tier boundary naming the next model, and a copy-pasteable handoff prompt to start the next wave. I use it when the harness can't set a model per subagent. It tags the plan first if nobody has.
-
-**Example:** a plan with a `[deep]` design wave then `[exec]` build waves gets one STOP between them, with the prompt to paste after switching models.
-
-**More:** [`SKILL.md`](skills/personal-plan-model-tiers/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
-
 ## personal-plan-orchestrate
 
-Runs a tagged plan automatically: a Sonnet parent sends each wave to subagents on the tier's model, and hands gate calls and re-plans to an Opus subagent. Say `parent opus` for an Opus parent.
+Runs an approved plan from its milestone file, for hours, without me.
 
-**You say:** "orchestrate this plan", "run the plan unattended", "delegate exec groups".
+**You say:** "Orchestrate specs/<topic>.md" (the planning session usually starts it for me), "run the plan", "resume the run".
 
-**You get:** a run on a task branch that commits and pushes the plan and a handoff after every wave. In gated mode it pauses at every STOP gate. In unattended mode it pauses only for questions, failures, premium work and the cost guard. On Claude Code it launches a workflow with hooks that check each launch and keep reviewers read-only; on Grok Build Desktop it dispatches subagents.
+**You get:** one root session on Opus high that works `specs/<topic>.md` on its own `run/<topic>` branch. It builds each wave itself, in subagents on each step's model, or in child sessions, each in its own worktree. Every PR gets one Sonnet driver that opens it, runs code review and CI fixes, and reports back only when it is merge-ready, blocked or merged. The root merges only what the merge-gate script clears, stacks on a PR that waits for me instead of stopping, and logs every call the plan didn't make with how to undo it. I'm needed at a check-in: one summary, then a walk of the queue, one item per turn. If the root dies, a fresh session resumes from the file. `Execute specs/<topic>.md` runs a plan small enough for one session, with none of that.
 
-**Example:** the plan and handoff land at `specs/handoffs/plan-{topic}-{word}.md` and `specs/handoffs/handoff-{topic}-{word}.md`, so a new session resumes from the plan's Kickoff prompt. A parent past about 150k tokens of context prints that prompt beside every question it stops on, so you can answer hours later in a fresh session instead of paying to rebuild the old one; at the end it opens the draft PR and hands the PR to a Sonnet session to see through review.
+**Example:** the file opens with `Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.`, and its `## PRs` table lists every PR in merge order with its tier and its state (`draft`, `ready`, `merged by root`, `merged`).
 
-**More:** [`SKILL.md`](skills/personal-plan-orchestrate/SKILL.md), [`plan-execution.md`](skills/personal-standards/standards/plan-execution.md).
+**More:** [`SKILL.md`](skills/personal-plan-orchestrate/SKILL.md), [`solo.md`](skills/personal-standards/standards/solo.md).
 
 ## personal-handoff
 
@@ -114,23 +102,23 @@ Reviews `main` rather than a diff.
 
 **You say:** "review main", "full review", "review since the last review", "estate review", "is a review due".
 
-**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, drafts the review PR and a tracking issue, queues a card that walks me through the findings (unless there are none, or I've asked for the fixes unattended), and ends with the order to take them in. When its fix review finds every item on an earlier review's tracking issue final, the review PR says `Closes #N` for it, so my merge closes the issue and the agent never does. Fixing is a separate job, unless I ask for the fixes too: then `personal-merge-train` runs them once the record is pushed.
+**You get:** one of four modes. `status` reports whether a review is due. `incremental` reviews every line since the last logged review. `full` reviews architecture, contracts, boundaries and hotspots at one commit. `estate` looks across repos that coordinate. Each writes a findings register and a PR-shaped summary to `specs/reviews/`, logs the commit range so the next incremental knows where to start, drafts the review PR and a tracking issue, walks me through the findings itself once its PR is merge-ready (unless there are none, or I've asked for the fixes unattended), and ends with the order to take them in. When its fix review finds every item on an earlier review's tracking issue final, the review PR says `Closes #N` for it, so my merge closes the issue and the agent never does. Fixing is a separate job: the walk hands the fixes to `personal-plan`, and when I ask for them unattended, `personal-plan` runs on the register once the record is pushed.
 
 **Example:** a first full review lands as branch `review/r1-full` with a register such as `specs/reviews/2026-11-04-r1-full-findings.md`.
 
 **More:** [`SKILL.md`](skills/personal-codebase-review/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
 
-## personal-review-walk
+## personal-walk
 
-Goes through a review's findings and decisions with me one at a time.
+Goes through whatever needs my call with me one item at a time: a run's check-in queue, a review's findings, PR threads, a plan's open questions.
 
-**You say:** "walk me through the findings", "triage the review", "let's go through issue #45", "where were we".
+**You say:** "walk me through the findings", "check-in", "triage the review", "let's go through issue #45", "where were we".
 
-**You get:** after a codebase review, a `[deep] Walk r{N} findings` card the review queues for me, so the walk runs in its own session. For each item, one message: `3 of 26 · r1.f17 · decision · medium`, the problem, the options and their trade-offs, and a before/after when it helps, then a reply line (**(a)** fix (recommended) **(b)** accept **(c)** defer **(d)** later, or something else?) I answer with a letter or my own words, since a dialog can hide the item in the app. I can attach screenshots as I go. Each answer is saved in a walk file and committed, so a new session resumes at the first open item. It ends with a tally, a summary posted on the source, and a remediation session per fix group. It never fixes anything itself.
+**You get:** the session that holds the items runs the walk itself, with no card queued: the orchestrator at a check-in, or the codebase review once its PR is merge-ready. For each item, one message: `3 of 26 · r1.f17 · decision · medium`, the problem, the options and their trade-offs, and a before/after when it helps, then a reply line (**(a)** fix (recommended) **(b)** accept **(c)** defer **(d)** later, or something else?) I answer with a letter or my own words, since a dialog can hide the item in the app. I can attach screenshots as I go. Each answer is saved before the next item (in a run, on the item in the milestone file; elsewhere in a walk file, committed), so a new session resumes at the first open item. It ends with a tally and, outside a run, a summary posted on the source and the fixes handed to `personal-plan`. It never fixes anything itself.
 
 **Example:** a walk file entry reads `## r1.f18 No CI runs make test on agent-authored PRs`, `Outcome: decided: required test.yml on Ubuntu with sops and age`.
 
-**More:** [`SKILL.md`](skills/personal-review-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
+**More:** [`SKILL.md`](skills/personal-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
 
 ## personal-new-project
 

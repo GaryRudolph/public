@@ -6,16 +6,11 @@ each one at the point it applies; read only that section.
 Contents:
 
 - Status lines and titles
-- The set digest
-- Starting a dependent at step 5
 - Running the fast lane
 - Restacking
 - Tier the resolution
 - Parking
-- After the merge
-- Archive check
-- Child sessions
-- Handing the watch on
+- When it merges
 - The hook
 
 ## Status lines and titles
@@ -31,11 +26,7 @@ status line carry the state. In plan mode,
 leave the title as it is: plan mode prompts before any tool that isn't
 read-only, whatever the allowlist says. Retitle on the first turn after
 plan mode ends (the plan-mode reminder is gone, or `ExitPlanMode` was
-approved). A session still titled 🏁 that finds work left while plan
-mode blocks the retitle says so in its line (`📌 **Done, not
-archivable:** ...; title still 🏁, plan mode blocks the retitle`), so the
-Owner doesn't archive from the sidebar. Only a question or a block needs
-the Owner.
+approved). Only a question or a block needs the Owner.
 
 Write the line when the state changes, and at the end of a turn that
 answers the Owner. A wake that changes nothing (an event for an older
@@ -63,28 +54,6 @@ phrase says what is being changed, taken from the PR,
 branch or card title, never a plan section, doc heading or process word
 ("plan", "tiers", "execution"): the Owner should know the work from the
 title alone.
-
-## The set digest
-
-When this session's prompt header carries a
-`Digest: <URL>` line, its row there is this session's to keep
-(session-handover.md "Handing work to another session", "The set digest"):
-`draft` and the PR's link when the draft opens, `ready` at step 5, and
-`merged` with this session's cost at "After the merge". Each is one
-`ArtifactData` `update` on `cars/c-<n>` (`n` from the header's `Queue:`
-line, or the prompt's `Digest row:` line in a session handed a PR's watch)
-plus `meta/run.updated`; a write that fails is retried once, then
-named in the report, and never holds the loop.
-
-## Starting a dependent at step 5
-
-If this session's prompt carries a `Then start:` block, a dependent whose
-only prerequisite is this PR and that will stack on it can start now, out
-of draft and stackable as it is (git.md "Stacked PRs"), with
-`create_session` and the fields as written, unless it has started already
-(the check in "After the merge" step 2), then writes its digest row
-(`session`, `working`), with the same failure handling as there. The rest
-wait for the merge.
 
 ## Running the fast lane
 
@@ -129,21 +98,23 @@ leave the bypass to them.
 
 ## Restacking
 
-**A stacked PR's base PR merged** (any stacked PR, a
-  [`personal-merge-train`](../personal-merge-train/SKILL.md) car or not):
-  `pr_state.py`'s `base_pr` says when it has merged (without `gh`, read
-  the base PR with `pull_request_read` at every wake), since a retained
-  base branch can leave this PR looking `clean`. Retarget this PR to the
-  default branch if GitHub didn't (`update_pull_request` with `base`),
-  then restack as git.md "Stacked PRs" says. In a GitHub
-  native stack (the PR page shows the stack, or the Owner said they made
-  one), GitHub rebases it instead: wait for that rebase to land, `git
-  fetch` and reset the local branch to it, and don't run `restack.py`.
-  Otherwise: fetch the
-  default branch and `pull/<base PR>/head`, run `restack.py` with
-  `base_pr`'s `merge_commit_sha` and `head_sha`, and tier only what it
-  leaves conflicted. Don't merge the default branch in by hand, which
-  conflicts wherever this PR edited the base PR's lines again.
+**A stacked PR's base PR merged** (`pr_state.py`'s `base_pr` says when it
+has merged; without `gh`, read the base PR with `pull_request_read` at
+every wake), since a retained base branch can leave this PR looking
+`clean`. Retarget this PR to the default branch if GitHub didn't
+(`update_pull_request` with `base`), then restack as git.md "Stacked PRs"
+says. In a GitHub native stack (the PR page shows the stack, or the Owner
+said they made one), GitHub rebases it instead: wait for that rebase to
+land, `git fetch` and reset the local branch to it, and don't run
+`restack.py`. Otherwise: fetch the default branch and `pull/<base
+PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
+(`../personal-plan-orchestrate/scripts/restack.py`) with `base_pr`'s
+`merge_commit_sha` and `head_sha`, and tier only what it leaves
+conflicted. Its `diff_changed` line says whether the layer's own diff
+changed: when it is true, rerun `/code-review` on the new head before
+reporting merge-ready, and say so in the report. Don't merge the default
+branch in by hand, which conflicts wherever this PR edited the base PR's
+lines again.
 
 ## Tier the resolution
 
@@ -197,84 +168,21 @@ Resolution [skip]. Merge once CI is green; no review round needed.`
   notification; if
   it's `dirty` or `behind`, or its base PR merged, handle it as above,
   wait for CI, and report and notify again.
-- On the web: a `send_later` check-in every two hours that reads
-  `mergeable_state` and does the same, for 24 hours at most. Then stop
-  parking and say so in the status line; the Owner can say "keep
-  watching".
+- On the web: `subscribe_pr_activity` is the watch, on this PR and, for a
+  stacked one, its base PR. Each event wakes the session: read
+  `mergeable_state` and do the same. The loop schedules no check-in.
 
-## After the merge
+## When it merges
 
-When the PR merges, close the session out without waiting on the Owner
-(session-handover.md "Session lifetime and context"), in this order:
+When the PR merges or closes, close the loop out without waiting on the
+Owner, in this order:
 
-1. Stop parking: cancel any check-in (`delete_trigger`) and unsubscribe
-   from the PR (`unsubscribe_pr_activity`). Set this session's digest row
-   `merged` with its cost ("The set digest" above).
-2. **Pass the baton.** If this session's prompt carries a `Then start:`
-   block, start each dependent listed there for which this PR is the last
-   of its prerequisites to merge (latest `merged_at`, a tie to the lowest
-   queue number) and that hasn't started yet, with `create_session` and
-   the fields as written (session-handover.md "Handing work to another
-   session", "The baton pass"). Started means the set digest's row for it
-   names a session, or `list_sessions` (`mine: true`) shows a session with
-   its title whose first prompt (`list_events`, `kinds: ["user"]`, the
-   oldest page) carries its own `Queue: <set> <n>` line; a same-titled
-   session without that line is another set's and doesn't count, and so
-   does a claimed session that `get_session` shows failed, archived or
-   detached with no PR carrying its queue line: it died before its work,
-   so start the dependent again. When that PR exists, don't restart (the
-   new session would find the PR, call the work done and stop): if the PR
-   is open, hand it to a ship session as "Handing the watch on" (below) describes
-   (`create_session` on the PR's branch, Sonnet high, a prompt that runs
-   `personal-ship-pr` on that PR from the step it reached, carrying the
-   dead session's `Then start:` block, the set digest's `Digest:` line
-   and `Digest row: c-<n>`, never the `Queue:` line), and write the
-   digest row's `session` to the new session; a merged or closed PR means
-   nothing starts. Right
-   after the call, write the dependent's digest row (`session`,
-   `working`). The row is the Owner's view, not a lock: exactly one
-   session is ever eligible to start a dependent (the last of its
-   prerequisites to merge, or its single stack prerequisite, whose own
-   turns run one at a time), so two starters never race for it. A dependent with
-   other prerequisites still open is theirs to start. A dependent that
-   stacks on this PR alone may already have started at step 5. If
-   `create_session` fails or times out, check for it the same way (title
-   and queue line; for a ship session, its `[exec] Ship` title and
-   `Digest row: c-<n>` line, since it has no queue line) before anything
-   else, since a timeout may still have started it;
-   only when no such session exists, try once more, check again the same
-   way, and if it still isn't there, queue the dependent as a card instead (its title, a `tldr` that starts with its
-   model and effort, its prompt) and name it in the final report. The card
-   lives in this session, so it stays 📌 until the card starts ("Archive
-   check").
-3. Run the "Archive check" (below) and write the final report with its
-   line. When it passes, retitle 🏁, ping the parent if this is the last
-   of its siblings ("Child sessions"), and stop there: a session never
-   archives itself. Otherwise (a dependent this session started is still
-   open, a card not yet started, a step left for the Owner, say) stay 📌
-   naming what remains, and ping no one until its children's ping, the
-   Owner's `recheck` or the Owner saying the step is done finds nothing
-   left, running the check again then.
-4. **Don't archive yourself.** A session with a parent is archived by
-   that parent; one with no parent stays at 🏁 for the Owner. An idle 🏁
-   session costs nothing until something wakes it, and by the check
-   nothing will.
-
-A parent treats a child as closed from live state, as the "Archive check"
-reads it: archived, detached, or `get_session` shows its title starting
-with 🏁; a 📌 child stays open. A child that can't be renamed has no
-title to read, so its last status line (`list_events`) starting with 🏁
-stands for the title, read live each time so a resumed child shows
-open. The last-sibling ping is only the wake-up.
-On it, a parent archives each 🏁 child that `archive_session` can reach,
-children before their parents: it reruns the child-side items of the
-check from live state first (its title still 🏁, its last status line
-not a 📌 one (`list_events` with `kinds: ["assistant"]`, since plan mode can leave a 🏁 title on a
-session that found work left), its PR merged or closed, no unarchived
-session with it as current parent). The plugin's archive guard denies the first
-`archive_session` for each target with those items as its reason, and a
-session's own archive while its tree has unsaved work. The parent itself
-then waits for its own parent, or the Owner.
+1. Stop parking: end the background `pr_state.py` and unsubscribe from the
+   PR (`unsubscribe_pr_activity`).
+2. Write the final report and the 🏁 status line (a driver in a run sends
+   `PR <n> merged` to the root as its prompt says). The session starts no
+   session and queues no card for what the merge unblocks: the root or the
+   Owner does that. It never archives itself.
 
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
@@ -282,131 +190,12 @@ is due, where the repo keeps a `specs/reviews/` log: run
 and read its `since_anchor:` line. At 20 or more `commits=`, or more than
 about 8,000 `changed_lines=`, add `Review due: <count> commits, <lines>
 changed lines on <default> since r<id>` (codebase-review.md "When"). It's
-information for the Owner: don't start a review, queue a card for one, or
-count it against "done, archivable".
+information for the Owner: don't start a review or queue a card for one.
 
-Skip the line when the PR is part of a plan, since the milestone gate
-covers it: the PR's description names a plan (`Plan: specs/...`) or a
-milestone (`m{N}`), or this session ran it under
+Skip the line when the PR is part of a plan, since the main review at the
+run's check-in covers it: the PR's description names a plan
+(`Plan: specs/...`) or a milestone (`m{N}`), or this session ran under
 `personal-plan-orchestrate`.
-
-## Archive check
-
-Run it right before 🏁 on live state: tool results from this turn, never a list held in context
-that a compaction may have cut. Each item fails the check:
-
-1. **A PR this session drives is still open**, a car of a train included.
-2. **A child is open.** `list_sessions` with `children: true`, then plain
-   `list_sessions` (`mine: true`, paged back to this session's
-   `created_at`) and `get_session` on each unarchived session created
-   after this one, keeping those whose current parent ("Child sessions")
-   is this session. One is closed only when it's archived, detached, or
-   titled 🏁 (a child that can't be renamed has no title: its last
-   status line starts with 🏁) with a last status line (`list_events`
-   with `kinds: ["assistant"]`) that isn't a 📌 one: plan mode can leave a 🏁
-   title on a session that found work left.
-3. **A card this session queued hasn't started.** It sits in this
-   session, and archiving buries it. A `list_sessions` row with its
-   title closes it as a card (it's a child
-   from then on), and so does the Owner saying they dismissed it.
-4. **A step is left for the Owner.** Read the final report as the Owner
-   would: a command to run, a workflow to dispatch, a branch or tag to
-   delete, a setting or limit to change, an apply by hand, a manual check,
-   a decision asked for. `Review due` is information, not a step. A step
-   the Owner can't miss elsewhere (a tracking issue's open box, an
-   issue filed for it) passes; one that lives only in this report fails.
-5. **A follow-up has no home.** Every deferred finding, leftover or
-   "needs a card" is on a card (item 3 then applies), in the PR's
-   threads, or on an issue; none is only in this session.
-6. **Something is still running or unsaved.** A check-in or watch for
-   this session (`list_triggers`, `CronList`, a background `pr_state.py`),
-   a question to the Owner, or anything uncommitted or unpushed in any
-   repo this session touched.
-
-The final report carries one line with the result: `Archive check:
-passed (0 children, 0 cards waiting, no steps for you, tree clean, no
-check-ins)`, or the items that failed, which the 📌 line then names
-(`📌 **Done, not archivable:** run the gcloud binding removal above;
-card "[exec] Fix audit" not started`).
-
-## Child sessions
-
-A child is a session started with `create_session` or `start_session`
-from this one, or from a card this one queued. Every wake of the parent
-re-sends its whole context (a parent at 500k tokens pays dollars a
-wake), so children wake it once, when the last of them is done, and the
-parent finds them from live state rather than from pings it kept.
-`personal-plan-orchestrate`'s workers are subagents, not sessions, and
-ping no one.
-
-- **Child: find the parent.** `get_session` with no id returns
-  `client_metadata`. The current parent is `displayParentSessionId` when
-  that key is present (empty means detached: no parent), else
-  `suggestedFromSessionId`, else the `parent_session_id` that
-  `list_sessions` shows for this session; with none, there's no parent.
-  A detached child pings no one, and neither does one whose parent
-  `get_session` shows archived.
-- **Child: ping once, last.** On reaching 🏁 (after the retitle, so a
-  sibling finishing at the same moment sees it), find the siblings: plain
-  `list_sessions` (`mine: true`, paged back to the parent's
-  `created_at`), then `get_session` on each unarchived session created
-  after the parent, keeping those whose current parent is the same. If
-  none is open (open means not archived, not titled 🏁, not detached),
-  `send_message` the parent one line: `children of <parent id> done (last:
-  <id>)`. Otherwise send nothing: the last sibling will. Two siblings
-  finishing together can't both miss: each retitles before it scans, so
-  whichever scans later sees the other's 🏁 (both may ping, which is
-  harmless: the parent's check is the same either way). A child that
-  can't be renamed has no 🏁 title for a sibling to see, so it sends
-  `child <id> done` itself as the wake-up; the parent still reads whether
-  it's closed from its last status line, never from the ping. No ping
-  on starting, and none on leaving 🏁: a resumed child is unarchived and
-  names its parent, so the parent's own archive check, and the check
-  before its parent archives it, find the child open from live state, and
-  it pings again when it's the last back at 🏁.
-- **Parent: wake, check, archive.** On that ping, or when the Owner says
-  `recheck`, run the "Archive check". Archive each child it finds at 🏁
-  (a child that can't be renamed counts at 🏁 by its last status line),
-  children before their parents, then set this session's own state: 🏁
-  if the check passes, else 📌 naming what's left. A ping that lands while
-  this session is still working changes nothing until its own work ends,
-  when it runs the check anyway.
-- **Parent: no list to keep.** The check rebuilds the children from live
-  state, so a compaction loses nothing. The 📌 line names the open
-  children and unstarted cards (`; children open: <title>; cards not
-  started: <title>`) for the Owner, not as the record.
-
-The child names and the tails belong to the status line in chat, never
-the title: the title takes only the state's emoji in front of the
-session's own subject (`📌 Ship #122: ...`), so the sidebar still says
-what the session is about.
-
-Never poll for this: no check-in or watch exists only to re-check
-children. A detach, a dismissed card, or a child that stays 📌 wakes no
-one, so the parent stays 📌 until the Owner says `recheck`.
-
-## Handing the watch on
-
-Every wake
-re-reads this session's whole context, so a session over about 150k
-tokens (`get_session` with no id shows `context_usage`) hands the loop to
-a small one before its first wait (session-handover.md "Session lifetime and
-context"): on a runner with `create_session`, start a session with
-`source_revision` and `outcome_branch` the PR's branch, `model` `claude-sonnet-5-5`, `effort`
-`high`, `permission_mode` this session's (`get_session` with no id), title
-`[exec] Ship <owner>/<repo>#<n>`,
-and a prompt with the header and preflight that says to run
-`personal-ship-pr` on that PR from the step this one reached, carrying any
-`Then start:` block over verbatim and, when this session's header has a `Digest:` line, that line and `Digest row: c-<n>` in the body (not its `Queue:` line, whose done check would find this PR and stop the child), and first subscribing to the PR (a PR's
-events go to one session at a time: if another session still holds it,
-wait a minute and subscribe again). Only once that call succeeds, let go
-of the PR here (cancel any check-in, `unsubscribe_pr_activity`), say so,
-and end, 📌 with that session as its open child until its ping
-("Child sessions"). If it fails, keep the loop here. Keep it here too when
-this session's mode isn't one the child can run the loop in unattended
-(`auto`, `acceptEdits` or `bypassPermissions`), or when `create_session`
-refuses that mode: a child in `default` stops at a permission prompt on
-its first tool call, and one in `plan` at plan approval. Elsewhere, keep the loop.
 
 ## The hook
 

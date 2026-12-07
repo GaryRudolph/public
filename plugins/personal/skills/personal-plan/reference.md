@@ -1,0 +1,174 @@
+# personal-plan reference
+
+Read the section `SKILL.md` names, when it names it.
+
+## Skeleton
+
+What `specs/<topic>.md` starts as. The sections are the ones solo.md "The
+milestone file" lists; the planning session fills Goal, Steps, the planned
+PRs and Open questions, `personal-plan-tag-tiers` writes Shape and
+Execution, and the root fills the rest as the run goes. An `Execute` plan
+leaves out `## Run`.
+
+    # <Title>
+
+    Status: draft, <date>. Next: the Owner's review. Owner: needed, approval.
+    Run branch: `run/<topic>`
+    Root: none yet
+    Budget: about $<N> for the run (API-equivalent). Spent: none.
+
+    ## Goal
+
+    <What done looks like and why, in a paragraph. For a set of fixes: the
+    source (issue, PR, review record) and a "Not planned" line per declined
+    item with its reason.>
+
+    ## Shape
+
+    <personal-plan-tag-tiers writes this>
+
+    ## Execution
+
+    <personal-plan-tag-tiers writes this; Chosen: goes in on approval>
+
+    ## PRs
+
+    | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
+    |---|---|---|---|---|---|---|---|
+    | 1 | - | `feature/m1-<slug>` | `main` | m1.s1-s2 | `[check]` | - | |
+    | 2 | - | `feature/m2-<slug>` | `feature/m1-<slug>` | m2.s1 | `[study]` `[security]` | - | |
+
+    ## Decision log
+
+    None yet.
+
+    ## Deviations
+
+    None yet.
+
+    ## Check-in queue
+
+    None yet.
+
+    ## Steps
+
+    ### ⬜ m1 - <Title>
+
+    <The deliverable, in a line.>
+
+    #### ⬜ s1 - [tier] <Title>
+
+    <What changes, in which files, and the checks that prove it done.>
+
+    ## Open questions
+
+    - **Q1. <The question.>** (a) <option> (Recommended): <why>. (b) <option>.
+
+The header and the run sections are the shape
+`personal-plan-orchestrate`'s [file.md](../personal-plan-orchestrate/file.md)
+checks with `plan_state.py`, so an approved plan needs no edit before its run
+starts. A step with no `State:` line is `todo`; the root adds the lines.
+
+The Status line moves from `draft, <date>` to `approved <date>, not started.
+Owner: not needed.` at step 6; after that only the run's own session writes
+it. An answered question keeps its text and gains `Answered: (a), <date>.`
+Branch names in the PRs table are a proposal; the root may change them and
+records it.
+
+## Cutting the run branch
+
+The planning session never switches branches or adds a worktree (core.md
+"Stay on the current branch"), so it builds the run branch's first commit
+with plumbing and pushes it straight to the remote. `<default>` is the
+default branch.
+
+    git fetch origin <default>
+    git ls-remote --exit-code --heads origin run/<topic>    # exit 2: absent, go on; a hit: stop (SKILL.md step 6)
+    export GIT_INDEX_FILE="$TMPDIR/run-<topic>.index"
+    git read-tree origin/<default>
+    git update-index --add --cacheinfo "100644,$(git hash-object -w specs/<topic>.md),specs/<topic>.md"
+    tree=$(git write-tree)
+    unset GIT_INDEX_FILE
+    commit=$(git commit-tree "$tree" -p origin/<default> -F <message file>)
+    git push origin "$commit:refs/heads/run/<topic>"
+
+The message is `Add the <topic> plan`, with the trailers the session's
+commit rules add. The run branch then holds the default branch plus exactly
+the approved spec, whatever drafts this session's own branch carries.
+
+## The prompt
+
+The header and preflight of [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session),
+then the one line. For an Orchestrate run:
+
+    Repos: <owner>/<repo> (primary)[, <owner>/<repo>]
+    Model: claude-opus-5-5 (/model opus), effort high (/effort high)
+    On branch run/<topic>.
+    Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the run isn't running already: if the spec's Status line on run/<topic> names a root session that get_session shows running, say so in one line and stop.
+    Orchestrate specs/<topic>.md
+
+For `Execute`, the `Model:` line is the session-handover.md tier table's
+row for the plan's highest tier, the branch is the task branch the spec was
+committed on, the done check reads `if the spec's steps are all done, say
+so in one line and stop`, and the last line is `Execute specs/<topic>.md`.
+
+No `Done when:`, `Queue:` or `Digest:` line, no `Then start:` block: the
+plan's approval is the go, and the file holds the rest (solo.md "Execution
+starts fresh").
+
+## Starting the session
+
+Pick the way by [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session)
+"Pick the way", with the Owner's yes to the start question as the one ask:
+
+- **`create_session`**: `source_url` the primary repo, `source_revision`
+  and `outcome_branch` both the branch the prompt names, `model` and
+  `effort` from the header, `permission_mode` this session's (`get_session`
+  with no id) and never `plan`, `title` `[<tier>] <spec title>` (`[deep]`
+  for an Orchestrate root, the plan's highest tier for Execute), `prompt`
+  the prompt. Then `get_session` the new id and report its link.
+- **A card**: the same title and prompt, and a `tldr` that starts with the
+  model and effort (`Opus high: run specs/<topic>.md on run/<topic>`). The
+  card's session takes this session's model until the Owner changes it
+  under Options; the preflight catches one started as it came.
+- **Neither tool**: the printed prompt is the hand-over.
+
+Print the prompt every time as well ([Printing a prompt in chat](../personal-standards/standards/session-handover.md#printing-a-prompt-in-chat)),
+for when a card is dismissed or the session fails to start: the title and
+`/model`, `/effort` as prose above a `text` fence holding the whole prompt.
+
+## A set of fixes
+
+A list of items (a codebase review's issue, PR review comments,
+`/code-review` output, a pasted list) becomes an ordinary plan, one
+milestone per group:
+
+1. **Read each item and the code it names.** Record the source in Goal.
+   An item the code doesn't bear out, or that repeats an accepted finding,
+   is declined: a "Not planned" line in Goal with the reason, shown in the
+   review summary.
+2. **One step per item**, or per handful of items that change the same
+   lines. The step title carries the item's id (`#### ⬜ s2 - r9.f3 Retry
+   the upload once`), so the preflight's done check and the PR find it. An
+   item that needs a design before code gets a design step ahead of its
+   fix, as `personal-plan-tag-tiers` "Propose splits" shapes it. An item
+   that is a decision, not a fix, keeps its options and recommendation in
+   its step; the plan doesn't decide it. The root does, at run time, by
+   `personal-plan-orchestrate`'s reversible or one-way rule, and logs it.
+3. **Group the steps.** Items that touch the same files or share a design
+   go together; a group past about 400 changed lines, or one that mixes a
+   `[study]` area with low-risk ones, splits (solo.md "PRs and merges").
+   Each group is a milestone, and each milestone one PR.
+4. **Order the milestones in merge order**: records and rules before the
+   code that cites them, shared helpers before their users, then low risk
+   before high, with `[study]` and risk-tagged groups last so a slow one
+   holds nothing behind it. A group that needs another's code stacks on it
+   (solo.md "Stack instead of waiting on the Owner"); every other group's
+   base is the default branch.
+5. **Tier, review and start** as SKILL.md steps 3 to 6 say.
+
+"Fix them unattended" approves the plan built from the list only when the
+plan fixes exactly the listed items, declines none, and has no open
+question: then step 5's approval and step 6's start question are both
+answered, so commit, push and start without asking. Anything else goes
+through the review as usual.

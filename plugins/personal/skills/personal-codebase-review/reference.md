@@ -12,7 +12,7 @@ Contents:
 - Issue
 - Fix claim
 - Terminal summary
-- Walk card
+- Walk
 - Reviewers
 - Dimension prompts
 - Slices
@@ -201,11 +201,10 @@ Title: `r7 incremental review: 1 high, 4 medium, 2 decisions`. Body:
 ```markdown
 Review record: <link to the summary on the review PR's branch, then on main>
 
-Next: walk these in the "[deep] Walk r7 findings" session (one item per
-turn), and merge the review PR (branch review/r7-incremental) when its
-ship loop reports merge-ready; its review threads are about the record,
-not these findings. The walk posts its
-outcomes here and queues the fixes.
+Next: walk these in the review session (one item per turn), and merge the
+review PR (branch review/r7-incremental) when its ship loop reports
+merge-ready; its review threads are about the record, not these findings.
+The walk posts its outcomes here and hands the fixes to a plan.
 
 Decisions
 - [ ] r7.f3 Retry policy lives in two places (recommendation: consolidate)
@@ -261,52 +260,38 @@ Record: specs/reviews/2026-11-03-r7-incremental.md (branch review/r7-incremental
 PR: #<n> (draft), issue: #<n>
 
 Next
-1. You: open the card "[deep] Walk r7 findings" (queued). One item per
-   turn; Later skips one to the end.
-2. Agent: PR #<n> is in its ship loop. Its review threads are about the
+1. Agent: PR #<n> is in its ship loop. Its review threads are about the
    record, not the findings; skip them. Merge it when it reports
-   merge-ready. Runs alongside 1.
-3. Walk card, at its end: outcomes posted to issue #<n>, then the fix sessions
-   (or a [deep] planning session when the fixes are plan-sized).
-4. Agent: the fixes, in the sessions step 3 starts.
+   merge-ready.
+2. Walk, in this session once 1 reports merge-ready: one item per turn;
+   Later skips one to the end.
+3. Walk, at its end: outcomes posted to issue #<n>, then the fixes go to
+   personal-plan, which asks "Start the orchestrator now?".
+4. Agent: the fixes, in the session step 3 starts.
 ```
 
-Drop step 1 and renumber when the review has no decisions and no checklist
-findings; replace steps 1 and 3 with `personal-merge-train` when the Owner
-asked for the fixes unattended.
+Drop steps 2 and 3 and renumber when the review has no decisions and no
+checklist findings; replace them with `personal-plan` over the register when
+the Owner asked for the fixes unattended.
 
-## Walk card
+## Walk
 
-Titled `[deep] Walk r{N} findings`, queued as core.md "Queue sessions" says
-(its `tldr` starting with the `[deep]` row's model and effort), with this
-prompt behind the header and preflight (session-handover.md "Handing work to
-another session"):
+[`personal-walk`](../personal-walk/SKILL.md) runs in the review session, over
+the tracking issue, after the review PR reports merge-ready. Hand it:
 
-```markdown
-Run personal-review-walk over the r7 incremental review's tracking issue,
-#<issue> in <owner>/<repo>.
-
-- Register: specs/reviews/2026-11-03-r7-incremental-findings.md on branch
-  review/r7-incremental at <sha> (on main once the review PR from that
-  branch merges).
-- Order: decisions first, then fixes in the issue's order. <Any order
-  between fixes, e.g. "r7.f4 before r7.f1".>
-- The review PR's branch is not yours: keep the walk file on your own
-  assigned branch. Nothing else rides in the review PR, and it may merge
+- the tracking issue, `#<issue>` in `<owner>/<repo>`;
+- the register, `specs/reviews/2026-11-03-r7-incremental-findings.md`, on the
+  review branch at `<sha>` (on main once the review PR merges);
+- the order: decisions first, then fixes in the issue's order, plus any order
+  between fixes (for example "r7.f4 before r7.f1");
+- the walk file's branch: a task branch cut for the walk off the default
+  branch, never the review PR's, which gets nothing else and may merge
   mid-walk.
-- One item per message in the skill's layout ("n of N" header, Problem,
-  Options, Before / after when it helps), then the dialog with Later last.
-- At the end, the skill's End: one outcomes comment on #<issue>, then the
-  remediation hand-off, planning session first when plan-sized.
-```
 
-The card is queued before the review PR opens, so the prompt names the
-review branch, never the PR's number. In an estate it's queued last, once
-the member issues exist, and the prompt also lists
-each member issue with delegated findings (`<member repo>#<n>`, its register
-on its own review branch): the walk takes the home issue's items, then each
-member's, and posts one outcomes comment per issue. One card covers the
-estate.
+In an estate the walk also takes each member issue with delegated findings
+(`<member repo>#<n>`, its register on its own review branch) after the home
+issue's items, and posts one outcomes comment per issue. One walk covers the
+estate, run last, once every member issue exists.
 
 ## Reviewers
 
@@ -395,9 +380,10 @@ The record, the log and the outputs are the same everywhere.
 A monthly scheduled task runs this skill in `status` mode on each repo (or
 `estate` status on the home repo) and, only when a review is due, runs it
 through step 6, then the first half of step 7: it pushes the task branch,
-opens the draft PR and the issue, queues the walk card, and reports with
-the "Next" block. A review PR that sits unread is
-the signal that the cadence is wrong.
+opens the issue and the draft PR, and reports with the "Next" block; it
+doesn't walk, since nobody is there to answer. The Owner walks in that
+session ("walk me through the findings") when they read it. A review PR that
+sits unread is the signal that the cadence is wrong.
 
 ## Estate
 
@@ -438,6 +424,5 @@ above), add its `Contained:` line in the home, and write each member's
 In an estate, the home issue and PR first, then one PR per member, each with its log row and delegated register, a body
 from "Member PR" above, and the member's own issue for its
 delegated findings. Delegated findings get their remediation in their
-member, like any finding there. An estate queues the walk card last, once
-every member issue exists, since the card lists them; not before the home
-PR.
+member, like any finding there. An estate walks last, once every member
+issue exists, since the walk lists them; not before the home PR.

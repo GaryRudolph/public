@@ -2,7 +2,7 @@
 name: personal-ship-pr
 description: >-
   Takes a finished change from draft PR to merge-ready (review guide,
-  /code-review, CI, requested reviews), then stops for the Owner to merge.
+  /code-review, CI, requested reviews), then stops: the Owner or the root merges.
   Use for "open a PR", "PR this", "ship it", "ship it fast", "punch it
   chewie", "make it so" (as the whole message), "get this ready to merge",
   when task-branch work is done or a PR just opened, and for "fix the
@@ -11,23 +11,29 @@ description: >-
 
 # personal-ship-pr
 
-The loop around a PR, from draft to the Owner's merge. This file adds the
+The loop around a PR, from draft to merge-ready. This file adds the
 order, the waits and the exits to [`review-agent.md`](../personal-standards/standards/review-agent.md)
 "Agent reviews on a PR" (the triage) and [`git.md`](../personal-standards/standards/git.md)
 "Pull Requests" (the description, tagalongs); read those sections only.
 
 The loop has standing approval however it started: the Owner's "ship it",
 "punch it chewie" or "make it so", the work being done, the plugin's hook
-after a PR opened, or an orchestrate run completing. The go-ahead phrases
+after a PR opened, or a driver prompt from a run's root. The go-ahead phrases
 count only as the whole message or a closer after a finished change ("make
 it so the retry backs off" is a feature request). It's one step for
-core.md's "Pause after each step" and "Wait for approval": don't stop
-between its steps to ask or show progress. It stops only at an exit, or
-when the Owner said "draft only" or "hold" for this PR. It never merges:
-the Owner does.
+core.md's "Wait for approval": don't stop between its steps to ask or show
+progress. It stops only at an exit, or when the Owner said "draft only" or
+"hold" for this PR. It never merges: the Owner does, or, in a run, the root
+(solo.md "PRs and merges").
+
+**In a run** the driver prompt wins where it differs: the loop reports to the
+root at its three states (merge-ready, blocked, merged), sends no push
+notification, and starts no session, card or scheduled task (solo.md
+"Sessions and worktrees"). Whatever lies beyond the PR's steps is a
+recommendation in the report.
 
 Before each wait, check the fast lane (below): a trivial change skips
-the waits it lists and goes where it says.
+the waits it lists.
 
 When the Owner asks to fix a conflict on an open PR ("fix the conflict",
 "resolve conflicts"), whether this session drove it or not, go straight to
@@ -42,11 +48,11 @@ didn't cause, a finding that needs the Owner's call, a conflict that needs
 one, a ruleset
 that reserves a step for the Owner, a draft the repo refuses, or the round
 cap. At every exit and at step 5, report as step 5 says and send one push
-notification where the harness has one (Claude Code's `PushNotification`):
-the PR, then the state or what's needed, in a line (`acme/orders#124 merge-ready: 3 fixed, 1 declined`, `acme/orders#124
-blocked, needs you: CI red on main too`). At an exit, cancel
-any check-in or watch you started for this PR; at step 5, parking takes
-over.
+notification where the harness has one (Claude Code's `PushNotification`),
+outside a run only: the PR, then the state or what's needed, in a line
+(`acme/orders#124 merge-ready: 3 fixed, 1 declined`, `acme/orders#124
+blocked, needs you: CI red on main`). At an exit, end any background watch
+you started for this PR; at step 5, parking takes over.
 
 ## 1. Open the draft
 
@@ -57,9 +63,9 @@ latest base branch first, and rerun the checks if that brought anything
 in: this is the last time the branch is rebased (see "Keeping up with
 the base").
 
-Fold related follow-ons in as tagalongs, before the draft or in a later
-round, unless a git.md split criterion holds ("Related work rides along");
-split-out work goes to a card.
+Fold related follow-ons in as tagalongs, before the draft or later, unless a git.md split criterion holds ("Related work rides along");
+split-out work goes in the report as a recommendation, or outside a run
+queues as core.md "Queue sessions" says.
 
 Run `personal-review-guide` in `walkthrough` mode, then `pr` mode, with the
 PR opened as a draft. The walkthrough is shown, not a stop: carry on to
@@ -67,9 +73,6 @@ step 2 in the same turn. It also sets the PR tier, which decides step 2,
 and updates any doc the repo's docs map calls for (its `Docs:` line). If
 the repo can't take a draft (the API refuses one), ask before opening it
 ready for review: that's an exit.
-
-**The set digest.** With a `Digest:` line in the prompt header, keep
-this session's row: reference.md "The set digest".
 
 ## 2. Draft round: `/code-review` and CI
 
@@ -93,8 +96,9 @@ loop starts (step 4).
   tally by tier and outcome, with the why for a decline.
 - **CI:** wait for the checks on the head commit (see "Waiting") and fix
   what this change broke. A failure the change didn't cause isn't fixed
-  here: that's an exit. Leave the PR in draft and report the failure (red
-  on the base too, or which service it names).
+  here: that's an exit. A job failing with no link to the change gets one
+  re-run, then the report names it (red on the base too, or which service)
+  as a fix step for the root (solo.md "Flakes").
 
 Batch the fixes into one push. Run the review once; run it again only when
 the fixes rewrote a `[study]` area, or a finding's tier raised the PR's
@@ -103,12 +107,11 @@ review level or added a risk tag (then at the new level, plus
 
 ## 3. Mark it ready
 
-On a runner, or after a `personal-plan-orchestrate` run on any machine,
-the push before ready removes the `specs/handoffs/` files, the
+On a runner, the push before ready removes the `specs/handoffs/` files, the
 `*-review/` image folders included (git.md "Merging"; the description's
 image links are pinned to a commit, so they keep working), so a review
 the ready triggers sees the change that will merge. On any
-machine, it also removes a `personal-review-walk` file
+machine, it also removes a `personal-walk` file
 (`specs/handoffs/walk-*.md`) whose walk has ended, and any
 `specs/handoffs/*-review/` image folder. From here
 the PR's description and threads hold the state; later turns skip the
@@ -122,8 +125,8 @@ When CI is green on that commit, mark the PR ready (`update_pull_request`
 with `draft: false`). If a ruleset reserves that for the Owner, that's an
 exit. A stacked PR whose repo runs no CI on PRs that don't target the
 default branch has no checks to wait for: its local gate stands in, and
-CI runs once it's moved onto the default branch
-(`personal-merge-train` step 4).
+CI runs once it's restacked onto the default branch
+(reference.md "Restacking").
 
 ## 4. Requested reviews
 
@@ -133,7 +136,7 @@ its rulesets, not this skill's: never request a review (no
 repo asks for.
 
 1. About two minutes after the ready or a push (`pr_state.py --pr <n>
-   --wait-until change --timeout 120`; on the web, one `send_later`),
+   --wait-until change --timeout 120`; on the web, at the next event),
    read the PR (`pr_state.py`, or `pull_request_read`): its
    `requested_reviewers`, the reviews on the head, and `pr_state.py`'s
    `review_requests` with no `answered_at` (the timeline; a later
@@ -144,7 +147,7 @@ repo asks for.
    has nothing to do: go to step 5. A review whose findings are only in
    its body may send no event, so check the PR's reviews rather than
    trusting an event to come. If a requested review doesn't post within
-   about 30 minutes, go to step 5, where the missing review is reported
+   about 30 minutes (on the web, by the time the next event arrives), go to step 5, where the missing review is reported
    as waiting on the Owner.
 2. Collect every finding from each of them: the inline threads and the
    review body, where a reviewer like Copilot lists findings it has no
@@ -222,17 +225,12 @@ bypass or GitHub's update button. A conflict goes through "Keeping up with the b
 Then report: the PR link, the tier, CI status, the tally grouped by
 finding tier, deepest first (`/code-review: [check] 2 fixed. Copilot:
 [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why),
-1 deferred (card)`, or `/code-review: skipped ([skim], no risk tags)`;
+1 deferred (recommended)`, or `/code-review: skipped ([skim], no risk tags)`;
 a reviewer's part only when the repo requested it),
-any tagalongs, follow-on
-work queued as cards with the criterion that split each one out, whether
-an approval stands, and what waits on the Owner. Don't merge. The Owner
-merges, or says "merge it", and then git.md "Merging" applies.
-
-Set this session's digest row `ready` (reference.md "The set digest").
-
-With a `Then start:` block, a dependent stacking on this PR alone may
-start now: reference.md "Starting a dependent at step 5".
+any tagalongs, follow-on work with the criterion that split each out, whether
+an approval stands, and what waits on the Owner. Don't merge: the Owner
+merges, or says "merge it" (git.md "Merging"); in a run, the root does.
+A driver in a run sends this report to the root as its prompt says.
 
 Then park: watch for a conflict until the PR merges or closes ("Keeping up
 with the base").
@@ -247,10 +245,9 @@ tagalong) for `pr_state.py`'s `since_green` diff, not the push alone.
 
 The Owner can also call it ("fast lane", "just merge it", "skip
 Copilot", or "ship it fast" when the work is done) on a PR that doesn't
-qualify. That's the Owner's bypass, not a
-claim that the change is trivial: on a change tiered `[check]` or
-deeper, or with a risk tag, say so once in a line, then do it. "Full
-loop" turns the fast lane off for the PR.
+qualify. That's a bypass, not a claim that the change is trivial: on a
+change tiered `[check]` or deeper, or with a risk tag, say so once in a
+line, then do it. "Full loop" turns it off for the PR.
 
 When it applies, run it as reference.md "Running the fast lane" says
 (new PR, push, "ship it fast", `fast_lane.py`, the report).
@@ -282,23 +279,21 @@ reference.md "Tier the resolution". `[skip]` and `[check]` buy no
 review round; `[study]` is an exit.
 
 **Parked.** After step 5, watch until the PR merges or closes, so a
-conflict from a later merge gets fixed before the Owner finds it. For a
+conflict from a later merge gets fixed before anyone finds it. For a
 stacked PR the same watch ends when its base PR merges (on the web,
 `subscribe_pr_activity` on the base PR too), so that merge starts the
-restack.
+restack. In a run the root also sends the restack message
+(personal-plan-orchestrate `briefs.md` "Messages to a child").
 
-Run the watch as reference.md "Parking" says (with `gh`, a background
-`pr_state.py --wait-until conflict`; on the web, a two-hourly check-in for
-24 hours at most).
+Run the watch as reference.md "Parking" says. Stop parking when the PR
+merges or closes, or the Owner says stop.
 
-Stop parking when the PR merges or closes, or the Owner says stop, and
-cancel the pending check-in (`delete_trigger`) when you do.
+## When it merges
 
-## After the merge
-
-When the PR merges, read reference.md "After the merge" and do it in
-order, without waiting on the Owner: stop parking, pass the baton, run
-the "Archive check", write the final report. Never archive yourself.
+Stop parking, unsubscribe from the PR, and write the final report: reference.md
+"When it merges". The session then ends. Its parent or the Owner archives
+it; it never archives itself, starts a session or queues a card for the
+merge.
 
 ## Status
 
@@ -319,34 +314,11 @@ be renamed: reference.md "Status lines and titles".
 | 🛑 | 🛑 **Blocked:** \<what's wrong and what's needed from you\> | An exit that needs the Owner to act: CI red on the base too, a refused draft, a ruleset step |
 | ✅ | ✅ **Merge-ready:** parked for conflicts until you merge | Step 5, parked |
 | ✅ | ✅ **Merge-ready:** fast lane; CI and Copilot request cancelled, merge or bypass | Step 5 in the fast lane, parked |
-| 🏁 | 🏁 **Done:** archivable | See below |
-| 📌 | 📌 **Done, not archivable:** \<what remains\> | The PR merged or closed and the "Archive check" failed: child sessions (`2 child sessions open: <titles>`), a card not started, a step left for the Owner |
-
-🏁 means everything in the "Archive check" passes: archiving would orphan
-no child and bury no step. Parents archive their 🏁 children; a session never
-archives itself, so one with no parent waits for the Owner ("After the
-merge" step 4).
-To stop a merge-ready session's parking, say stop before archiving it:
-on the web a check-in already scheduled still fires after an archive.
-
-### Archive check
-
-Right before 🏁, on live state, run reference.md "Archive check" and
-put its line in the final report.
-
-### Child sessions
-
-A child (a session started from this one or its card) pings its parent
-once, as the last sibling to reach 🏁; the parent archives 🏁 children
-from live state (reference.md "Child sessions").
+| 🏁 | 🏁 **Done:** merged | The PR merged or closed |
 
 ## Waiting
 
-Waiting on CI or a review never ends the loop on the Owner. Every wake
-re-reads this session's whole context: over about 150k tokens
-(`get_session` shows `context_usage`), hand the loop to a small session
-before the first wait, as reference.md "Handing the watch on" says.
-Elsewhere, keep the loop. Then pick the first
+Waiting on CI or a review never ends the loop on the Owner. Pick the first
 way the harness offers:
 
 - **Claude Code with `gh`** (a workstation, a self-hosted runner): run
@@ -364,11 +336,10 @@ way the harness offers:
   what failed and why is your call. Without `--wait-until` it prints the
   state once.
 - **Claude Code on the web** (no `gh`): `subscribe_pr_activity` delivers
-  CI and review events. Before ending a turn to wait, also schedule one
-  check-in about 30 minutes out (`send_later`), since a body-only review
-  can arrive with no event; on waking, read the PR with the GitHub MCP
-  tools and carry on. Cancel it (`delete_trigger`) when an event wakes you
-  first or the loop ends.
+  CI and review events, and a PR's events go to one session at a time. A
+  body-only review can arrive with no event, so on every wake read the PR's
+  reviews with the GitHub MCP tools rather than trusting an event to come.
+  The loop schedules no wake of its own.
 - **Any other harness** with no way to wake itself: say what you're
   waiting for (CI, a requested review) and end the turn. Pick the loop up at
   that step when the Owner says it has landed.

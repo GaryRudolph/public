@@ -59,37 +59,35 @@ default for marketplaces added this way.
 
 - Install **`personal`**. This is the one that has to be on the account.
   Besides skills it now carries pieces only Claude Code uses, named in the
-  Claude manifest: two agents (`plan-worker`, `plan-reviewer`), the
-  `plan-segment` workflow (so `personal:plan-segment`), and
-  `hooks/claude-hooks.json` with six `PreToolUse` hooks: a gate on
-  `Workflow` (`orchestrate_gate.py`, which denies an orchestrate launch
-  unless the plan, the approval and the branch check out) and two guards on
-  `Bash`, each its own entry: `reviewer_guard.py` keeps the plan reviewers
-  read-only, and `worker_guard.py` keeps the plan workers from outward
-  commands such as `git push` or the repo's own publish, release and deploy
-  scripts without their dry-run form. Those three are for
-  `personal-plan-orchestrate`; the other tools ignore them. The fourth,
+  Claude manifest: one agent (`plan-worker`) and
+  `hooks/claude-hooks.json` with four `PreToolUse` hooks. The first,
+  `worker_guard.py` on `Bash` as its own entry, keeps the plan workers from
+  outward commands such as `git push` or the repo's own publish, release and
+  deploy scripts without their dry-run form; it is for
+  `personal-plan-orchestrate`, and the other tools ignore it. The second,
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
   creating a PR whose body has no `## Review guide` heading or
   `Review tier:` line, or no `## Before and after` heading when the tier is
   `[study]` or `[check]` (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0`
   in the environment turns it off.
-  A fifth, `card_guard.py` on `spawn_task` and the cloud `create_session`,
+  A third, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
-  `Model:` or `Preflight:` line (a Kickoff prompt is exempt from the header);
-  `PERSONAL_CARD_GUARD=0` turns it off. A sixth, `archive_guard.py` on
+  `Model:` or `Preflight:` line;
+  `PERSONAL_CARD_GUARD=0` turns it off. A fourth, `archive_guard.py` on
   the cloud `archive_session`, denies the first archive of each session
-  with `personal-ship-pr`'s archive check as the reason (no open child, no
-  card waiting, nothing left for the Owner), and denies a session's own
+  with `personal-plan-orchestrate`'s archive check as the reason (work in
+  the milestone file, no open PR, no live child), and denies a session's own
   archive while its tree has uncommitted or unpushed work;
   `PERSONAL_ARCHIVE_GUARD=0` turns it off.
-- **Permissions for orchestrate.** An interactive session offers "don't ask
-  again" for the plugin workflow. A headless run (`claude -p`, the SDK) has
-  no one to ask, so allow `Workflow(personal:plan-segment)` in its settings,
-  with `git add`, `git commit`, `git push` and the repo's test commands, and
-  leave `gh pr`, tag and deploy commands out. The orchestrate adapter,
-  `plugins/personal/skills/personal-plan-orchestrate/adapters/claude-code-ref.md`
-  "Permissions", has the rest.
+- **Permissions for orchestrate.** The root's privileged calls
+  (`create_session`, `archive_session`, `send_later` and the merge inside
+  `merge_gate.py --merge`) may raise a prompt, and whether to allow them is
+  the Owner's call. A headless run (`claude -p`, the SDK) has no one to
+  answer, so a call it doesn't allow is denied and the run falls back as the
+  adapter says. Allow `git add`, `git commit`, `git push` and the repo's test
+  commands there, and leave `gh pr`, tag and deploy commands out.
+  `plugins/personal/skills/personal-plan-orchestrate/adapters/claude-code.md`
+  "Permissions" has the rest.
 - Leave **`workstation`** off the account and install it locally in m3.s4,
   so cloud and runner sessions don't carry a Mac-only skill description.
   The whisper skills Cowork runs live in the notes repo (see their
@@ -423,13 +421,13 @@ by the tools. Treat the first install of each as the real validation.
 Muse Code reads Claude-format plugins, so the plugin is the first route.
 `muse plugins validate` (checked on Muse Code 1.3.0, without installing)
 reports `plugins/personal` as a valid Claude-compatible plugin with its skills
-and hooks. It warns that the manifest's `agents` declare unsupported behavior
-and that `workflows` are ignored, which is expected: those are the orchestrate
-kit's Claude Code pieces, and Muse runs the passive skill. Muse also loads
-`hooks/claude-hooks.json`; its six `PreToolUse` hooks do nothing for a
-tool call that isn't a plan-segment launch, a plan reviewer's or worker's
-Bash call, the creation of a PR, a session card or `create_session`, or
-`archive_session`. The
+and hooks. It warned, when the manifest still had a `workflows` field (since
+removed, so recheck), that the `agents` declare unsupported behavior and the
+`workflows` are ignored. The remaining `agents` entry is the orchestrate kit's
+Claude Code `plan-worker`, and Muse runs the passive skill. Muse also loads
+`hooks/claude-hooks.json`; its four `PreToolUse` hooks do nothing for a
+tool call that isn't a plan worker's Bash call, the creation of a PR, a
+session card or `create_session`, or `archive_session`. The
 install steps below aren't confirmed; check them on first use:
 
 ```bash

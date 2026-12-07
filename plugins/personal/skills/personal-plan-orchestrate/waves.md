@@ -1,0 +1,124 @@
+# Waves
+
+A **unit** is the work one worker or child does and hands back: usually one
+PR's steps, sometimes a single step. A **wave** is every unit that can start
+now. The root starts the whole wave and never holds one unit back to watch
+another. The rule it applies is the table in
+[solo.md](../personal-standards/standards/solo.md#how-the-root-runs-a-wave);
+this file is how to apply it.
+
+Contents: [What can start](#what-can-start) · [How a unit runs](#how-a-unit-runs) ·
+[The default for a plan with several PRs](#the-default-for-a-plan-with-several-prs) ·
+[Worktrees](#worktrees) · [Starting a child](#starting-a-child) ·
+[When a unit returns](#when-a-unit-returns)
+
+## What can start
+
+A unit can start when all of these hold:
+
+- **Its steps are `todo` and what they depend on is `done`.** Code in a PR
+  that is merge-ready but not merged is no reason to wait: stack on it
+  ([`prs.md`](prs.md) "Stacks"). A step that depends on an open decision is
+  `parked` with its queue item.
+- **Its files don't overlap a running unit's.** Take a unit's files from its
+  steps' text and the plan's Shape section
+  ([plan-tagging.md](../personal-standards/standards/plan-tagging.md#shape)).
+  For a running unit, also read what it has pushed: `git diff --name-only
+  <base>...origin/<branch>`. Hot files count
+  ([git.md](../personal-standards/standards/git.md#hot-files)). Units that
+  overlap run one after the other.
+- **The repo's own rules allow it** ([`start.md`](start.md) step 6).
+
+## How a unit runs
+
+| Way | Use it when | It costs |
+| --- | --- | --- |
+| The root itself | The unit is small: its brief would be longer than the work, in files the root has already read. Or it sits on the root's own tier and needs what only the root holds, the Decision log and the view across PRs | Root context: every line it reads is read again at each later wake |
+| A subagent on the tier's model, in a worktree | The root needs the result to choose what runs next, the unit fits one context, and nothing about it has to outlive the root's container | A start of seconds and a summary in the root's context. It dies with the root's container |
+| A child session on the tier's model | The unit has to run while the root sleeps: it holds a PR's subscription, runs for hours, lives in another repo, or needs `ultracode` (an audit-shaped `[xdeep]` step, [plan-tagging.md](../personal-standards/standards/plan-tagging.md#xdeep-upgrade-checklist)) | A cold start ([session-handover.md](../personal-standards/standards/session-handover.md#session-lifetime-and-context) has the figure), its own container and branch, a check at every wake and an archive at the end |
+
+A step whose output is a decision or a design note, with no code, has no
+PR. The root runs it, on its own tier itself and otherwise in a subagent
+that returns the note, and writes the result into the file, where the steps
+that apply it read it.
+
+## The default for a plan with several PRs
+
+**One driver per PR.** For each PR in the wave the root starts one child
+session on the `[exec]` row of the table in
+[session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session),
+on a branch the root names. The driver sends each of its steps to a subagent
+on that step's tier, opens the PR, runs
+[`personal-ship-pr`](../personal-ship-pr/SKILL.md) to merge-ready and holds
+the PR's subscription until it merges ([`briefs.md`](briefs.md) "Driver
+prompt"). One child per PR gives each PR one assigned branch and keeps every
+CI and review event off the root and off the costlier models.
+
+**Build without the driver** when one of these holds:
+
+- the PR's steps are small or on the root's tier, by the table above: the
+  root builds them in a worktree of the PR's branch;
+- their result decides what the next wave is, so a subagent in this turn
+  beats a child's cold start;
+- the harness has no child sessions.
+
+Push the commits to the PR's branch, then start the driver with the prompt's
+"the steps are built" line: it only ships. Where the harness has child
+sessions a PR always gets its driver, so the subscription never lands on the
+root.
+
+## Worktrees
+
+The root's checkout stays on the run branch, so no unit works in it
+([solo.md](../personal-standards/standards/solo.md#sessions-and-worktrees)).
+
+- **Every subagent gets its own worktree**, from the root and from a driver
+  alike. The adapter has the call.
+- **The brief names the base.** A harness worktree may start from the
+  default branch, not from the branch the unit builds on, so the worker's
+  first command fast-forwards to the base the brief names.
+- **Work the root does itself** goes in a worktree it adds for the PR's
+  branch beside the checkout
+  ([git.md](../personal-standards/standards/git.md#worktrees)), and removes
+  after the push.
+- **On one machine, at most two units run their checks at once**, fewer on a
+  small runner. A test that times out under load is rerun, never loosened.
+
+## Starting a child
+
+1. Cut the PR's branch from its base and push it, without touching the
+   checkout: `git push origin <base commit>:refs/heads/<PR branch>`. The
+   base is the default branch's head, or the lower PR's for a stacked one.
+   A child can only start from a revision the remote has, and the file then
+   holds each PR's branch before its driver reports.
+2. Start it on that branch with the adapter's call and the prompt from
+   [`briefs.md`](briefs.md).
+3. Record it ([`file.md`](file.md)): the row's `Driver`, the steps
+   `running`.
+4. Leave (`SKILL.md` "Every wake" step 5). The root never waits on a child
+   inside a turn.
+
+## When a unit returns
+
+1. **Read the summary and `git log --stat <base>..<unit branch>`**, not the
+   whole diff. The root reviews no lines ([`prs.md`](prs.md) "Review
+   layers").
+2. **Check what the summary claims** against the branch: a commit for each
+   step, the checks it says passed, files inside the unit's scope, a
+   one-line reason for any new file the Shape section lacks.
+3. **Push at once**: `git push origin <unit branch>:<PR branch>`,
+   fast-forward only. A lost container then costs at most the unit in
+   flight.
+4. **Record it** ([`file.md`](file.md) "After each event"). Each call the
+   worker made that the plan didn't goes through
+   [`rubric.md`](rubric.md): kept and logged, or undone now.
+5. **Not done.** Run one more unit on the same tier with the failure quoted.
+   A second failure moves the step one tier up
+   ([plan-models.md](../personal-standards/standards/plan-models.md#model-picker),
+   "Escalate by model, not effort"), logged as a decision. A third, or a
+   step-up that would cross the budget, parks the step: the root looks for
+   the cause itself, and a failure it can't attribute stops the line.
+6. **A broken limit** (a push, an edit outside the worktree, an outward
+   command): what left the machine decides. Nothing did: discard the unit
+   and run it again. Something did: stop the line with a `one-way` item
+   that says what.

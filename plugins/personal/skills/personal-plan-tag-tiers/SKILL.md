@@ -2,10 +2,10 @@
 name: personal-plan-tag-tiers
 description: >-
   Tags every executable step of a plan [xdeep], [deep], [exec] or [fast]
-  and recommends how to run it (driver, model, effort) in the plan's ##
+  and recommends how to run it (mode, model, effort) in the plan's ##
   Execution section, without running anything. Use for "tag the tiers",
   "tag xdeep / deep / exec / fast", "how complex is this plan", "how
-  should I run this plan", "which driver".
+  should I run this plan".
 ---
 
 # personal-plan-tag-tiers
@@ -21,23 +21,21 @@ checklist", "Tag placement", "Shape" and "Execution recommendation"
 sections when in doubt, and `plan-models.md` "Model picker" for the model
 and effort. This file does not duplicate them.
 
-## What this skill does — and does not do
+## What this skill does, and does not do
 
 **Does:** identify the plan, tag every executable step `[xdeep]`,
 `[deep]`, `[exec]`, or `[fast]` to reveal the true shape of the work, propose
 splitting a build step whose only deep part is one design choice, write the
 plan's Shape section (the files it will create and modify), recommend one of
-the five execution modes with its model and write it as the plan's
-`## Execution` section, print a short readout, and, when the Owner invoked it
-directly, ask which mode to run.
+the three modes with its model and write it as the plan's `## Execution`
+section, print a short readout, and, when the Owner invoked it directly, ask
+which mode to run.
 
-**Does not:** write wave markers, insert STOP markers, write a Kickoff block,
-or seed todos; those belong to the execution drivers,
-[`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md) (passive,
-STOP-and-swap) and [`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md)
-(active, auto-dispatch). It counts prospective waves with the no-thrash rule
-only to pick a mode, and writes none of them down. It runs no step except on
-the Owner's answer in step 7.
+**Does not:** write wave markers, a Kickoff block or a Cost table (a run has
+none), or seed todos. It counts prospective waves with the
+[no-thrash rule](../personal-standards/standards/plan-waves.md#no-thrash-rule)
+in memory only to pick a mode, and writes none of them down. It runs no step
+except on the Owner's answer in step 7.
 
 Tags stay honest: a driver may run a short `[fast]` run on the `[exec]`
 model, but never rewrites the tag.
@@ -75,13 +73,13 @@ a plan that has none.
 
 A step ID must be one token (standard §"Tag placement"): a heading whose
 prefix has whitespace (`#### Phase 1: Auth`) can never match a commit
-subject and is gate 0 under orchestrate. Say so in the readout and propose
+subject and is gate 0 under the orchestrator. Say so in the readout and propose
 the fix (`#### phase-1 - Auth`, or the `s{N}` shape); don't rewrite the
 heading yourself.
 
 Tagging is **idempotent**: if a step is already tagged, leave its tag as-is
 unless it is clearly miscategorized. Do not introduce thrash-driven tag
-changes here — that is not this skill's job, and there is no thrash concept at
+changes here, which is not this skill's job, and there is no thrash concept at
 the tagging layer.
 
 ### 3. Propose splits
@@ -96,7 +94,7 @@ applies it. List each such step in the readout as a proposed split:
     (design note); s4 [exec] wire the cache per s3; s4..s6 become s5..s7
 
 Apply a split only on the Owner's yes, and only while the plan has no wave
-marker (after that, the drivers own the numbering): split the heading and
+marker (after that, the orchestrator owns the numbering): split the heading and
 its text, renumber the later steps of that milestone, and update every
 cross-reference in the plan to the renumbered steps. Without a yes, the
 tags stand as they are.
@@ -107,39 +105,27 @@ Write the `## Shape` section the standard describes (§"Shape"): every file
 the plan will create, one per line with one line on why a new file is
 needed, and every file it will modify, bare. Read the repo to tell new from
 existing; a step that names no files gets your best guess, marked
-`(guess)`. Put it before the first milestone heading (below a Kickoff
-block and Cost table when those exist). If the plan already has one, keep
+`(guess)`. Put it before the first milestone heading. If the plan already has one, keep
 it and add a line per step added since; never remove a line the Owner trimmed.
 
 ### 5. Recommend how to run it
 
 Pick one mode by the ladder in the standard's §"Execution recommendation"
-(first match wins): `this session`, `this session with subagents`,
-[`personal-plan-model-tiers`](../personal-plan-model-tiers/SKILL.md),
-[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md) or
-`a session per PR`. Count prospective waves for the direct-sized test with
-`python3 -I ../personal-plan-orchestrate/scripts/plan_state.py waves
-<plan>`, never `--write`. Name the harness
-you're on for rules 3 and 4.
-
-The PR is the unit of handoff. Read the plan for how it lands: its
-milestones' PRs, a repo rule that wants a merge or an apply between
-steps, a change past about 400 lines, independent fixes. More than one
-PR is rule 2, `a session per PR`, unless rule 1 already kept a
-direct-sized plan in `this session`: group the steps into PRs (split by PR,
-never by step; a bookkeeping-only step rides in its work PR), number them
-with their `after` waits as session-handover.md "Handing work to another
-session" ("Order") titles them, and run
-the ladder again on each PR's steps for that session's own mode and
-model.
+(first match wins): `this session`, `this session with subagents` or
+[`personal-plan-orchestrate`](../personal-plan-orchestrate/SKILL.md). Count
+prospective waves for the direct-sized test by the no-thrash rule in
+memory, never by writing markers. Name the harness you're on for the model
+and for rules 3 and 4. A plan that lands as more than one PR is rule 2:
+group the steps into PRs as the standard says (by risk and by merge, never
+by step), and note the PR split in the recommendation line; the
+orchestrator runs one driver per PR, so there is no mode per PR.
 
 "Session" is a count, not a model. Every recommendation names the model
 and effort from the current harness's model picker row for the highest
 execution tier it runs here: an `[exec]`-topped plan is `this session` on
 the `[exec]` row (Sonnet high in Claude Code), never on the `[deep]` row.
-For `a session per PR`, write one line per PR (the standard's format)
-and no top-level model: each PR's session has its own. For `this session
-with subagents`, judge each step below that tier on its own: it travels when its brief costs less than its work and it needs
+For `this session with subagents`, judge each step below that tier on its
+own: it travels when its brief costs less than its work and it needs
 nothing only this session holds; list where each goes. Delegated steps run
 one at a time.
 
@@ -157,9 +143,9 @@ After tagging, print a short summary so the Owner can size the work:
 - The top-down tier sequence (e.g. `xdeep, deep, exec, exec, fast, fast, deep`).
 - For each `[deep]` step, its one-line reason.
 - For each `[xdeep]` step, the checklist condition it met and whether it is
-  audit-shaped (a whole-codebase or cross-repo audit, or a broad sweep over
-  many files: the one case that takes ultracode in Claude Code, and only
-  under the passive driver), so the `[xdeep]` spend is easy to second-guess.
+  audit-shaped (the one case the orchestrator runs as a child session whose
+  prompt opens with ultracode, per the standard's ultracode rule), so the
+  `[xdeep]` spend is easy to second-guess.
 - The proposed splits (step 3), if any, and any step ID that isn't one
   token.
 - The Shape summary: `N new files, M modified`, naming the new ones, so the
@@ -169,16 +155,15 @@ After tagging, print a short summary so the Owner can size the work:
 
 ### 7. Ask, or hand back
 
-- **A driver invoked this skill:** stop here and return to it. Its fit
-  check reads `## Execution` and asks.
+- **A driver invoked this skill** (`personal-plan`, or the orchestrator):
+  stop after the readout and return to it. It reads `## Execution`, asks
+  and records `Chosen:`.
 - **The Owner invoked it directly:** ask which mode to run, as a choice
   dialog where the harness has one, else in text: the recommended mode
   first, marked `(Recommended)`, each option's description naming its
-  model and effort, then each other mode that applies, never repeating
-  the recommended one (leave out a driver
-  the harness can't run, and offer `a session per PR` only when the plan
-  lands as more than one PR, in place of `this session with subagents`, so
-  the dialog keeps to four options). Append `Chosen: <mode>, <model> (<date>)` to
+  model and effort, then the other modes that apply, never repeating the
+  recommended one (leave out `personal-plan-orchestrate` where the harness
+  can't run it). Append `Chosen: <mode>, <model> (<date>)` to
   `## Execution` on the answer, with that mode's own model and, for
   subagents picked against the recommendation, its per-step lines
   (standard §"Execution recommendation"), then:
@@ -186,14 +171,7 @@ After tagging, print a short summary so the Owner can size the work:
     isn't on the named model, say which `/model` and `/effort` to switch
     to and wait for the Owner's go; then work the plan under core.md's
     rules, delegating as the section lists.
-  - a driver: run that skill on this plan.
-  - `a session per PR`: hand the PRs over as the standard's "Handing work
-    to another session" says (on a runner, `create_session` children on
-    each PR's model with one dialog; elsewhere numbered cards), each
-    prompt naming the plan, its PR's steps and that session's own mode,
-    dependents in their prerequisites' `Then start:` blocks; then end the
-    turn, 📌 with those sessions as its open children, archiving them
-    when the last one pings (`personal-ship-pr` reference.md "Child sessions").
+  - `personal-plan-orchestrate`: run that skill on this plan.
 
   A dismissed dialog or any other non-answer runs nothing (fail closed,
   core.md "Wait for approval"); the tags and the section stand.

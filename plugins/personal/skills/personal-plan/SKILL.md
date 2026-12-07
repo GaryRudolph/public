@@ -1,0 +1,178 @@
+---
+name: personal-plan
+description: >-
+  Plans work into specs/<topic>.md and starts its run. Use for "plan this",
+  "write the plan for", "/personal-plan", "refine the plan", "break this
+  down into milestones".
+---
+
+# personal-plan
+
+The planning entry skill of [solo.md](../personal-standards/standards/solo.md#sizing-the-ask):
+it turns an ask into a milestone file, takes the Owner's review, hands the
+approved run to one fresh session, and ends. It follows solo.md and the
+plan standards it links and restates none of them; read solo.md "The
+milestone file", "Execution starts fresh" and "PRs and merges" before the
+first write. [reference.md](reference.md) holds the file's skeleton, the
+handover prompt and how a set of fixes becomes a plan.
+
+Invoked as `/personal-plan <topic>`, or by "plan this", "write the plan
+for", "refine the plan", or core.md "Size the ask" when an ask is
+plan-sized. It runs no step of the plan it writes.
+
+## 1. Size it
+
+Before writing anything, read what the ask touches and size it by the
+direct-sized test in [Driver fit](../personal-standards/standards/plan-tagging.md#driver-fit).
+
+- **Direct-sized**: say `Direct-sized: <why, in a line>; doing it here`
+  and do it under core.md's rules, with no spec. When another skill or
+  session sent the ask, hand it back with that line instead. The Owner's
+  "plan it anyway" plans it, and step 4 will give it `Execute`.
+- **More than one run**: an ask that spans several products (a product is
+  one repo, solo.md "Repos: monorepo by default") is one spec and one run
+  per product. Say so, list the runs, ask in the choice dialog which to
+  plan first, and plan only that one. Several repos of one product (an
+  open core and its OSS half) stay one run.
+- **A set of fixes** (a list of findings, review items, "fix them
+  unattended"): build the plan as reference.md "A set of fixes" says, then
+  continue at step 3.
+- Otherwise plan it.
+
+## 2. Write or refine the file
+
+The file is `specs/<topic>.md`, `<topic>` in kebab case with no `-spec`
+suffix. Plan from the code, not from memory: read the files the work
+touches, the repo's `AGENTS.md` and the specs it links before writing a
+step. Write it from reference.md "Skeleton". In it:
+
+- **Milestones and steps** follow [Implementation Milestones](../personal-standards/standards/documentation.md#implementation-milestones):
+  `### ⬜ m{N} - Title`, each a deliverable someone could use, and
+  `#### ⬜ s{N} - Title` under it, each naming the files it changes and
+  the checks that prove it done (the worker's Verify layer, solo.md
+  "Review in three layers, each once").
+- **PRs** group the steps by risk as solo.md "PRs and merges" says, split
+  where [Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)
+  rule 2 splits them. Each row names its expected [PR tier](../personal-standards/standards/review.md#pr-tier)
+  and [risk tags](../personal-standards/standards/review.md#risk-tags),
+  its steps, and its base (the default branch, or the PR it stacks on). A
+  milestone too big for one review splits now.
+- **Budget**: one figure for the run in the header, from the steps' tiers
+  and the root by [Expected cost](../personal-standards/standards/plan-cost.md#expected-cost), rounded up.
+- **Open questions**: only what the Owner must answer before the run can
+  start, each with its options and a recommendation: a one-way call, scope,
+  a security boundary. A reversible call the root can take goes in its
+  step's text with the recommendation, for the root to log (solo.md "When
+  it involves the Owner").
+- A plan that changes a contract, a flow, a schema or a repo's review
+  surface also gets its "Shape of the change" from `personal-review-guide`
+  in `plan` mode.
+
+**Refining** an existing file: read it whole, keep the Owner's edits and
+every answered question, and change only what the ask changes. A file whose
+Status line names a root is a live run, and only its root writes it
+(solo.md "One writer, one branch"): say so, hand the change over as a
+message for the root or a walk item, and stop.
+
+On a runner, commit and push the draft to this session's own branch before
+every turn that waits on the Owner (core.md "Runner scratch rides the
+branch"), so a dead container loses nothing. Draft commits never reach an
+Orchestrate run branch. In plan mode, draft in the plan file the harness allows and
+write `specs/<topic>.md` once the approval prompt passes (core.md "Stay in
+the conversation").
+
+## 3. Tier it
+
+Run `personal-plan-tag-tiers` on the file, as a driver: it tags every
+step, writes `## Shape` and `## Execution`, and returns. This skill never
+carries a copy of the tiers. Its proposed splits go to the Owner in step 5;
+re-run it whenever the steps change.
+
+## 4. Execute or Orchestrate
+
+Make the call by solo.md [Execute or orchestrate](../personal-standards/standards/solo.md#execution-starts-fresh):
+
+- **Execute** when the plan is direct-sized, or has one tier and one PR.
+  One session runs it on the [model picker](../personal-standards/standards/plan-models.md#model-picker)
+  row of its highest tier, on the task branch this session works on (the
+  harness's assigned branch on a runner).
+- **Orchestrate** otherwise: the root runs on Opus at high effort, on
+  `run/<topic>` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
+
+An `Execute` plan drops the skeleton's run sections (PRs, Decision log,
+Deviations, Check-in queue): its one PR and its step markers are all its
+bookkeeping. The call goes in the step 5 summary,
+and into `## Execution` on approval as `Chosen: this session (Execute),
+<model> (<date>)` or `Chosen: personal-plan-orchestrate, Opus high
+(<date>)` ([Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)).
+
+## 5. The Owner's review
+
+Show the plan in chat, short enough to read on a phone:
+
+- The goal in a line; the milestones with each one's tier sequence; the PRs
+  in merge order with tier and risk; Execute or Orchestrate with its model
+  and effort; the budget; `N new files, M modified` from Shape, naming the
+  new ones; tag-tiers' proposed splits.
+- The file's link: on a runner, the pushed draft's GitHub URL; elsewhere
+  its path.
+- The open questions. One to four with fixed answers go in the choice
+  dialog (core.md "Ask fixed choices in a dialog"), the recommendation
+  first. More, or open-ended ones, go through `personal-walk` on the file's
+  Open questions, one per turn. Each answer is written into the file (the
+  question marked `Answered:`, the steps it changes) before the next.
+
+Then ask for approval, saying what it covers: approving the plan approves
+the run, and the run stops only at check-ins and stop-the-line items
+(solo.md "When it involves the Owner"). Approval is the Owner's yes to the
+file as it stands, with every open question answered. Fail closed (core.md
+"Wait for approval"): an unanswered question, a dismissed dialog or a reply
+that changes the plan is no approval. A change goes into the file, then
+back to step 3 or this step, as it needs.
+
+## 6. Commit, push, ask to start
+
+On approval, set the Status line to `approved <date>, not started. Owner: not
+needed.` with the branch, add the `Chosen:` line, and commit the spec:
+
+- **Orchestrate**: the approved spec is the first commit of `run/<topic>`,
+  cut from the freshly fetched default branch (reference.md "Cutting the
+  run branch"). If `run/<topic>` already exists on the remote, stop: it is
+  another run. Ask whether to resume it (its own `Orchestrate` prompt) or
+  pick another topic.
+- **Execute**: commit it on the task branch this session works on.
+
+Push, then ask in the choice dialog `Start the orchestrator now?` (or
+`Start the Execute session now?`): `Start now (Recommended)`, its
+description naming repos, model, effort, branch and title, and `Not now`.
+An approval that already said to start ("go", "start it") answers this
+question too: skip it.
+
+- **Yes**: start the session as reference.md "Starting the session" says
+  (a `create_session` child where the harness has it, else a card whose
+  `tldr` names the model), confirm it with `get_session`, report its link,
+  and end 🏁. From here the session's root, or the Execute session, owns
+  the file: this session doesn't touch it again.
+- **No**: the plan stays committed and the run doesn't start. Print the
+  prompt (reference.md "The prompt") with how to start it later: a new
+  session on the header's model with that prompt, or "start it" here.
+- **No answer** (dismissed, timed out, anything else): nothing starts; the
+  question stands. Say how to start it later, as for no.
+
+No set digest, per-session handoffs, queue lines, Kickoff block or STOP
+markers: the file carries everything (solo.md "Execution starts fresh").
+
+## Status
+
+Status lines and titles follow core.md "Say where a session stands" and
+`personal-ship-pr` "Status"; the title's phrase is the spec's title.
+
+| Line | When |
+| --- | --- |
+| 🔄 **Working:** \<reading, drafting, tiering, starting\> | Any turn that works |
+| ❓ **Question:** \<the question\> | The review, an open question, the start question, or a start question left unanswered |
+| 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
+| 🏁 **Done:** \<topic\> handed to \<session link\>; archive this session | The session started (solo.md "Execution starts fresh") |
+| 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |
+
+The Owner archives this session; it never archives itself.

@@ -1,0 +1,153 @@
+# PRs, reviews and merges
+
+What the root does once a PR exists. The rules are
+[solo.md](../personal-standards/standards/solo.md#prs-and-merges) and
+[git.md](../personal-standards/standards/git.md#stacked-prs); this file is
+who does what, and in which order.
+
+Contents: [Review layers](#review-layers) · [When a driver reports](#when-a-driver-reports) ·
+[Merging](#merging) · [Stacks](#stacks) · [Conflicts](#conflicts) ·
+[Flakes](#flakes) · [The closing PR](#the-closing-pr)
+
+## Review layers
+
+[solo.md](../personal-standards/standards/solo.md#review-in-three-layers-each-once)
+says what each layer checks and when it is skipped. In a run:
+
+| Layer | Who runs it | At what level |
+| --- | --- | --- |
+| Verify | Whoever built the unit: a worker before it returns, the root for work it did itself | The repo's checks and the unit's acceptance criteria. No review skill |
+| PR review | The PR's driver, in [`personal-ship-pr`](../personal-ship-pr/SKILL.md) steps 2 and 4 | `/code-review` at the level [review-agent.md](../personal-standards/standards/review-agent.md#agent-reviews-on-a-pr) "Review levels" gives the PR's tier and risk tags, `/security-review` for `[security]`, and any review a ruleset requests |
+| Main review | The root, once per check-in ([`checkin.md`](checkin.md)) | [`personal-codebase-review`](../personal-codebase-review/SKILL.md) incremental, at the level the same table gives for `main` |
+
+- **The reviewers are the harness's own.** This skill ships no reviewer.
+  The PR review reads each diff once, and a per-unit reviewer in front of it
+  would pay for the same reading twice.
+- **The root reviews no lines.** It reads reports and diff stats, and spends
+  its judgment on decisions.
+- **A `[study]` PR, or one with an `[xdeep]` step, finishes its PR review
+  before anything stacks on it.** The root reads "finished" as the driver's
+  merge-ready report, and applies the same test to every PR it stacks on.
+
+## When a driver reports
+
+A report is a claim. Check it on GitHub before it reaches the file: the PR's
+state, its head commit, its checks.
+
+| Report | The root |
+| --- | --- |
+| `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
+| `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
+| `merged` | For the Owner's merge: records `merged`, sends the restack message to each PR stacked on it, and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
+
+## Merging
+
+    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number>
+
+It prints one JSON object: `clears`, the `head_sha` it looked at, and one
+`refusals` entry per reason, each with a `class`. Exit 0 clears, exit 1
+refuses, and exit 2 means it couldn't check, which refuses too. The gate
+reads GitHub, the diff and the base branch itself, and the root passes it
+only the PR, so nothing the root believes or was told can clear one. The
+conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
+
+| The gate | The root |
+| --- | --- |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, which checks again and squash-merges that head. Record `merged by root`, send the restack message to each PR stacked on it, and start what waited on the merge |
+| Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
+| Refuses, class `owner` (the risk floor, `[study]`, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
+| Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
+| Exit 2 | Try again at the next wake. A second failure is class `owner`, with the error quoted in the item |
+
+- **A stacked PR always gets `base`** until its base merges and it has
+  restacked. Run the gate on it anyway when its driver reports, and read
+  the other reasons: an `owner` or `one-way` one is queued now, right after
+  its base's item, so one walk covers the whole stack. With `base` alone
+  the row says `ready, stacked on PR <m>`, and the root merges it itself
+  after the restack.
+- **No other route.** On its own authority the root never calls a merge API
+  or `gh pr merge`, never turns on auto-merge and never asks a child to
+  merge. Only the Owner answers a refusal.
+- **A repo with no `Merge deploys:` line** in its `AGENTS.md` on the default
+  branch never clears. The root queues one `decision` item for that repo,
+  asking the Owner to declare it ([`scripts.md`](scripts.md) "The merge
+  gate").
+- **The Owner's merges** happen on GitHub, or in the walk, where the Owner
+  orders one PR's merge and the root carries it out
+  ([`checkin.md`](checkin.md) "After the walk"). Either way the file says
+  `merged`.
+
+## Stacks
+
+Stack by [git.md](../personal-standards/standards/git.md#stacked-prs), with
+[solo.md](../personal-standards/standards/solo.md#prs-and-merges)'s
+replacement for its condition 2: the root may stack on a PR that waits for
+the Owner.
+
+1. **Stack only on a PR whose driver has reported merge-ready**, and only
+   where the upper unit needs its code. A unit that depends on a decision
+   cuts from the default branch.
+2. **Cut the upper PR's branch from the lower PR's head**
+   ([`waves.md`](waves.md) "Starting a child") and give its driver the
+   prompt's `Base branch` part ([`briefs.md`](briefs.md)). In the PRs table
+   the lower PR's row comes first and the upper row's `Base` names its
+   branch.
+3. **Four layers at most.** A unit that would be the fifth stays `todo`
+   until the bottom merges.
+4. **When a base merges**, by the root or by the Owner, send each driver
+   stacked directly on it the restack message. That driver retargets its
+   PR, runs `restack.py`, reruns its checks and reports merge-ready again,
+   saying whether the restack changed its diff (`restack.py` prints
+   `diff_changed`). With no driver alive the root restacks in a worktree of
+   that branch.
+5. **A restack that changed the layer's diff reopens its PR review**: the
+   driver reruns `/code-review` on the new head before reporting, and the
+   root merges nothing on the earlier review. A restack that only moved the
+   base keeps the review.
+6. **Then the gate**, as for any PR. The root merges a low-risk layer
+   itself.
+7. **When the walk changes a base**, the rework is the root's: a new step
+   for the base's driver, then each layer above merges the lower branch in
+   (a merge, never a rebase) and fixes what the change broke. A layer whose
+   diff changed has its review reopened.
+
+## Conflicts
+
+Parallel units keep to separate files, so a conflict shows up at a restack
+or when a PR falls behind its base. The driver holding that PR resolves it
+and tiers the resolution as `personal-ship-pr` "Keeping up with the base"
+says:
+
+- `[skip]` or `[check]` (both sides kept, or a few lines written to combine
+  them) is mechanical. The driver resolves it and reports the tier.
+- `[study]` (a change dropped, one behavior picked over another, or a
+  `[study]` area) is semantic. The driver reports `blocked`, and the
+  resolution becomes a step the root decides by [`rubric.md`](rubric.md). It
+  is never a child's call.
+
+## Flakes
+
+A check that fails for no reason the diff explains gets one re-run, by the
+PR's driver. If it fails again the driver reports `blocked`, and the root
+adds a step that fixes the flake and runs it like any other; the same when
+one check flakes in a second PR. Nobody raises a timeout, loosens an
+assertion or skips the check to get a PR green, and a flake never goes to
+the Owner as a question.
+
+## The closing PR
+
+`main` gets the spec once, at the end
+([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
+When every step is `done` and every PR is merged, or closed with a
+Deviation:
+
+1. Run the last check-in ([`checkin.md`](checkin.md)) and apply its answers.
+2. Add the closing PR's own row to the table and write the final header:
+   `Status: finished, <time>.` with the spend. Commit and push. The file is
+   not written again.
+3. Start one driver on the run branch, with the prompt's "the steps are
+   built" line. It opens the PR that adds the spec to the default branch and
+   ships it like any other.
+4. The gate decides whether the root merges it. When it has merged, archive
+   the driver and tell the Owner the run is done, with the PR's link. The
+   root and the planning session are the Owner's to archive.

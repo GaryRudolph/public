@@ -87,14 +87,11 @@ check("create_session with an empty prompt", run(card("[exec] " + TITLE, "", CRE
 check("uppercase tier is not a tier", run(card("[DEEP] " + TITLE, HEADER + BODY)), True, ("tier tag",))
 check("create_session with no prompt, tiered title", run(card("[exec] " + TITLE, None, CREATE)), False)
 check("wave title, tier mid-title", run(card("Wave 1 of 3 [exec] m1 s1-s3", HEADER + BODY)), False)
-check("orchestrate kickoff title", run(card("[deep] Orchestrate plan-x", HEADER + BODY, CREATE)), False)
+check("orchestrate title", run(card("[deep] Orchestrate plan-x", HEADER + BODY, CREATE)), False)
 check("another server's create_session is ignored", run(card(TITLE, None, "mcp__browserbase__create_session")), False)
 check("create_session with a header", run(card("[xdeep] " + TITLE, HEADER + BODY, CREATE)), False)
 kick = "In lolay/nowline, read specs/handoffs/plan-x.md.\nOn branch x (task branch): commit each step.\nRun in gated mode.\nBegin.\n"
-check("Kickoff prompt, no header", run(card("1 [deep]: Orchestrate plan x", kick)), False)
-check("Kickoff prompt, unattended line", run(card("[deep] x", kick.replace("gated", "unattended"))), False)
-check("Kickoff prompt still needs a tier in the title", run(card(TITLE, kick)), True, ("tier tag",), ("`Model:`",))
-check("a mode phrase mid-sentence is not a Kickoff", run(card("[deep] x", "Please Run in gated mode. ok\n")), True)
+check("a prompt with a mode line gets no header exemption", run(card("1 [deep]: Orchestrate plan x", kick)), True, ("`Model:`", "`Preflight:`"))
 check("unrelated tool", run({"tool_name": "Bash", "tool_input": {"command": "ls"}}), False)
 check("other session tool", run({"tool_name": "mcp__ccd_session__start_session", "tool_input": {"title": "x"}}), False)
 

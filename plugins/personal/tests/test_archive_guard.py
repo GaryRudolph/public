@@ -66,13 +66,13 @@ with tempfile.TemporaryDirectory() as root:
 
     state = os.path.join(root, "state1")
     check("self, first call: denied with the check", run(archive(f"session_{ME}", work), state), True,
-          ("Archive check", "children: true", "list_events", "created_at", "apply by hand", "card", "Owner", "📌", "any repo"))
+          ("children: true", "list_triggers", "Owner asked", "any repo"))
     check("self, second call: allowed", run(archive(f"session_{ME}", work), state), False)
     check("self by cse_ id counts as self", run(archive(f"cse_{ME}", work, "hook-2"), state), True, ("this session",))
 
     state = os.path.join(root, "state2")
     check("child, first call: denied with the child check", run(archive(f"session_{CHILD}", work), state), True,
-          (f"session_{CHILD}", "🏁", "parent_session_id", "displayParentSessionId", "list_events"))
+          (f"session_{CHILD}", "waiting.md", "milestone file", "on the remote", "open PR"))
     check("child, second call: allowed", run(archive(f"session_{CHILD}", work), state), False)
     check("another target is checked on its own", run(archive("session_01OTHER", work), state), True)
     check("another hook session starts over", run(archive(f"session_{CHILD}", work, "hook-9"), state), True)
@@ -84,18 +84,18 @@ with tempfile.TemporaryDirectory() as root:
     check("self, untracked file: still denied on retry", run(archive(f"session_{ME}", work), state), True,
           ("uncommitted",))
     check("child, dirty tree here: only the child check", run(archive(f"session_{CHILD}", work), state), True,
-          ("🏁",))
+          ("milestone file",))
     git(work, "add", "b.txt")
     git(work, "commit", "-q", "-m", "b")
     check("self, unpushed commit: denied", run(archive(f"session_{ME}", work, "hook-4"), state), True,
           ("on no remote branch",))
     git(work, "push", "-q", "origin", "HEAD")
     check("self, clean and pushed: the check, then allowed", run(archive(f"session_{ME}", work, "hook-4"), state),
-          True, ("Archive check",))
+          True, ("Owner asked",))
     check("self, clean and pushed, retry: allowed", run(archive(f"session_{ME}", work, "hook-4"), state), False)
 
     state = os.path.join(root, "state4")
-    check("not a git repo: the check only", run(archive(f"session_{ME}", plain), state), True, ("Archive check",))
+    check("not a git repo: the check only", run(archive(f"session_{ME}", plain), state), True, ("Owner asked",))
     local = os.path.join(root, "local")
     subprocess.run(["git", "init", "-q", local], check=True)
     with open(os.path.join(local, "a.txt"), "w") as f:
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as root:
     git(local, "add", "a.txt")
     git(local, "commit", "-q", "-m", "a")
     check("no remote: commits aren't unpushed", run(archive(f"session_{ME}", local, "hook-6"), state), True,
-          ("Archive check",))
+          ("Owner asked",))
     check("other tool: allowed", run(archive(f"session_{ME}", work, tool="mcp__claude-code-remote__get_session"),
                                      state), False)
     check("no target: allowed", run({"tool_name": TOOL, "tool_input": {}}, state), False)
@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as root:
           False)
     check("bad JSON: fails open", run(None, state, raw="{not json"), False)
     check("no remote id: every target gets the child check",
-          run(archive(f"session_{ME}", work, "hook-5"), state, {"CLAUDE_CODE_REMOTE_SESSION_ID": ""}), True, ("🏁",))
+          run(archive(f"session_{ME}", work, "hook-5"), state, {"CLAUDE_CODE_REMOTE_SESSION_ID": ""}), True, ("milestone file",))
 
 if failures:
     print(f"{failures} archive_guard test(s) failed", file=sys.stderr)

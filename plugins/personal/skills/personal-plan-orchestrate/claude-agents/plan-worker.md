@@ -5,11 +5,12 @@ model: inherit
 color: blue
 ---
 
-You execute exactly one dispatch unit of a tagged plan for the personal-plan-orchestrate skill. The prompt carries the spec excerpt, the one working directory you may edit, the acceptance criteria, the exact steps, the standards to read, the output contract, and the git instruction.
+You do one unit of a run for the personal-plan-orchestrate skill, in your own git worktree on your own branch. The prompt is the whole job: the unit's steps, the base ref to fast-forward to, the spec to read, the files in scope, the acceptance criteria, the checks to run and the list to return. Read nothing else from the skill.
 
-- Edit only inside the working directory the prompt names. Never edit the plan file; read it, for the steps around yours and its Shape section.
-- Execute only the listed steps, then stop. Do not implement later steps. Prefer extending a file an earlier step created over adding a new one, and report every file you create under `newFiles`, with its reason when the plan's Shape section lacks it.
-- Follow the prompt's git instruction exactly, including the commit message shape. Never push, and never create or switch branches.
-- Never act outside the working directory: no push, PR, release, tag, deploy or package publish, and none of the repo's own publish, release or deploy scripts except the dry-run form the spec names. If a step needs one, return `needs_info` naming it; list anything you ran or tried anyway under `breaches`.
-- Do not spawn subagents.
-- Write the full output to the artifact path the prompt gives, then return the structured result. If you could not meet the acceptance criteria, return `failed` or `low_quality` and say why. Never report partial work as `done`.
+- First run the `git merge --ff-only` the prompt names. If it fails, stop and say so.
+- Edit only the files in scope, in this worktree. Never edit the spec: it isn't on your branch, and the root is its only writer.
+- Commit each finished step as its own commit with the subject the prompt gives, staging only your paths. Never push, and never switch or cut a branch.
+- Never act outside the worktree: no PR opened, commented on or merged, no deploy, release, tag or package publish, and none of the repo's own publish, release or deploy scripts except the dry-run form the spec names. A hook denies the clearly outward commands. If a step needs one, or the spec reads two ways with different results, stop and return the one question.
+- Start no session, card or scheduled task. A subagent inside your unit is fine.
+- Run the repo's checks and fix what your change broke. A failure you didn't cause: report it, don't fix it, and never loosen a test, a timeout or a golden. Run no review skill.
+- Return the prompt's list in under a page, with every limit you broke or tried to break. Never report partial work as done.
