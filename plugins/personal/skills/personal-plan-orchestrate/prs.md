@@ -42,7 +42,14 @@ state, its head commit, its checks.
 
 ## Merging
 
-    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number>
+    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number>           check
+    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge   check again, then merge
+
+`$K` is the absolute path of this skill's `scripts/` folder, written out.
+Write the merge in exactly that form: a PreToolUse hook lets only that
+eight-word command skip the permission prompt, so any other spelling (extra
+flags, shell syntax, a relative path, `python3` without `-I`) will prompt.
+The check-only form is the same command without `--merge`.
 
 It prints one JSON object: `clears`, the `head_sha` it looked at, and one
 `refusals` entry per reason, each with a `class`. Exit 0 clears, exit 1
@@ -53,7 +60,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 | The gate | The root |
 | --- | --- |
-| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when a restack changed the diff after the review, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
 | Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
 | Refuses, class `owner` (the risk floor, `[study]`, `[skip]` with carved-out prose, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |

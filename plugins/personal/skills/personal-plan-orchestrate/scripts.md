@@ -6,7 +6,8 @@ facts (core.md "Facts in script, judgment in agent"). The one verdict is the
 merge gate's, and it can only be declined.
 
 `K` in the skill's commands is the absolute path of `scripts/`. Every script
-runs as `python3 -I "$K/<name>"` and needs Python 3.9 or later. The
+runs as `python3 -I "$K/<name>"` (the merge gate's merge in the exact form
+[The merge gate](#the-merge-gate) gives) and needs Python 3.9 or later. The
 offline tests are `make -C agents test-orchestrate`.
 
 Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
@@ -28,9 +29,16 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 
 ## The merge gate
 
-    merge_gate.py --repo <owner>/<repo> --pr <number>           check
-    merge_gate.py --repo <owner>/<repo> --pr <number> --merge   check again, then squash-merge that head if it clears
-    merge_gate.py --floor                                       print the path table and the prose carve-out
+    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number>           check
+    python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge   check again, then squash-merge that head if it clears
+    python3 -I $K/merge_gate.py --floor                                       print the path table and the prose carve-out
+
+`$K` is the absolute path of this skill's `scripts/` folder, written out.
+The root writes the merge in exactly the second form: a PreToolUse hook lets
+only that eight-word command skip the permission prompt, so any other
+spelling (extra flags, shell syntax, a relative path, `python3` without
+`-I`) will prompt. The check-only form is the same command without
+`--merge`.
 
 **Inputs.** The command line names the PR and nothing else. Everything the
 verdict rests on the script reads itself, through `gh api` (REST only: a

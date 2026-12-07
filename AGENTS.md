@@ -29,8 +29,13 @@ gate"). Merging to `main` deploys only the Owner's dev environment, and the
 prose rules (standards and skills' Markdown, `core.md`, the Cursor rule) may
 merge by the root; this repo's enforcement paths, which the gate's floor
 lists, stay with the Owner: the gate and the other scripts, hooks, guards
-and tests under `plugins/`, everything under `agents/`, `.claude/`
-settings, and this file. The gate reads the two lines below from `main`,
+and tests under `plugins/`, everything under `agents/`, `bin/`, `dotfiles/`,
+`macos-launchers/` and `setup/`, `.claude/` settings, and this file. In
+practice standards and other skills' Markdown clear at `[skim]` or
+`[check]`; a `SKILL.md` edit waits for the Owner unless its patch shows the
+frontmatter's closing `---` above the change, and so does any PR that
+touches a plugin's `README.md` (a skill-behavior change updates it), which
+isn't prose. The gate reads the two lines below from `main`,
 so each stays at the start of its own line.
 
 Merge deploys: dev
