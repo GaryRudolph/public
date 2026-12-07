@@ -12,7 +12,9 @@
   tools, and no other agent file is left over.
 - Every link in SKILL.md resolves to a file.
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
-  in file.md equal plan_state.py's.
+  in file.md equal plan_state.py's, each folded step line in file.md's fold
+  example is one plan_state.py reads, and the example history's sections are
+  its HISTORY_SECTIONS.
 - The refusal reasons and risk-floor classes scripts.md lists appear in
   merge_gate.py (and its `--floor` output), and review.md's risk tags equal its
   RISK_TAGS. A missing merge_gate.py, one that doesn't import, and a missing
@@ -167,6 +169,20 @@ for what, theirs, ours_ in (
         ("queue kind", first_cells(section(filemd, "`## Check-in queue`")), plan_state.QUEUE_KINDS)):
     if tuple(theirs) != tuple(ours_):
         errors.append(f"file.md {what}s {tuple(theirs)} != plan_state.py's {tuple(ours_)}")
+
+# file.md's fold example: each one-line step is a folded `done` step to plan_state.py, and the history's sections
+# are the ones it reads.
+fold = section(filemd, "Folding a finished milestone")
+folded_lines = re.findall(r"^    ([-*] ✅ .*)$", fold, re.M)
+if not folded_lines:
+    errors.append("file.md \"Folding a finished milestone\" has no folded step line example")
+for line in folded_lines:
+    m = plan_state.FOLDED_STEP.match(line)
+    if not m or not plan_state.COMMIT.search(m.group(3)) or not re.search(r"\bPR\s+\d+", m.group(3)):
+        errors.append(f"file.md's folded step example `{line[:60]}` is not one plan_state.py reads (id, tier, commit, PR)")
+history_sections = tuple(re.findall(r"^    ## (.+)$", fold, re.M))
+if history_sections != plan_state.HISTORY_SECTIONS:
+    errors.append(f"file.md history sections {history_sections} != plan_state.py's {plan_state.HISTORY_SECTIONS}")
 
 # scripts.md's merge gate reasons and floor classes appear in merge_gate.py.
 gate = kit / "scripts/merge_gate.py"

@@ -223,15 +223,18 @@ that moved between check and merge.
 
     plan_state.py <file>     one JSON object; exit 1 when `problems` is non-empty, 2 when the file can't be read
 
-It parses the shape [`file.md`](file.md) defines and prints what it found:
+It parses the shape [`file.md`](file.md) defines, and `<topic>-history.md`
+beside the file when it exists, and prints what it found:
 
     {"status": {"state": "running", "owner_needed": false, "text": "<the line>"},
      "run_branch": "run/topic", "root": {"id": "<session id>", "url": "<link>"}, "budget": "<the line>",
-     "steps": [{"id": "m2.s1", "tier": "xdeep", "state": "done", "commit": "a1b2c3d", "pr": 2, "holder": null, "item": null, "line": 120}],
+     "steps": [{"id": "m2.s1", "tier": "xdeep", "state": "done", "commit": "a1b2c3d", "pr": 2, "holder": null, "item": null, "line": 120, "folded": false}],
      "prs": [{"n": 2, "number": 201, "branch": "<branch>", "base": "<branch>", "steps": ["m2.s1"], "tier": "[study]", "risk_tags": [], "state": "ready", "driver": "<session id>"}],
      "decisions": [{"id": "D4", "kind": "reversible"}],
      "deviations": 9,
      "queue": [{"id": "C1", "kind": "decision", "outcome": "pending", "title": "<title>"}],
+     "folded": ["m1"],
+     "history": {"milestones": ["m1"], "decisions": ["D3"], "deviations": [1, 2], "items": ["C2"]},
      "problems": ["line 131: State `finished` is not one of todo, running, parked, done"]}
 
 A step's `id` is its milestone's and its own (`m2.s1`), and its `line` is its
@@ -240,7 +243,12 @@ session id), `item` is the `C<n>` a parked step names, and `pr` is the number
 after `PR` on a `done` line. A PR row's `steps` is its Steps cell with ranges
 (`m1.s1-s3`) expanded in file order; `tier` is the row's review tier and
 `risk_tags` the other bracketed tags; `driver` is null for `-`. Text inside a
-code fence is ignored, so an example in the plan is never a step.
+code fence is ignored, so an example in the plan is never a step. A folded
+milestone's one-line steps (`- ✅ s1 - [exec] <title>: `<sha>`, PR 2 (<link>)`,
+inside the milestone) are `done` steps with `folded` true, their commit the
+line's last backticked sha; `folded` lists those milestones. `history` is null
+when there is no history file, else its folded milestones, Decision log ids,
+deviation numbers and `## Check-in items` ids.
 
 `problems` are shape faults only, each with its line where it has one:
 
@@ -256,7 +264,13 @@ code fence is ignored, so an example in the plan is never a step.
 - a duplicate `D`, `C` or row number; a Decision log entry with no `D<n>,
   <kind>` opening or a kind outside `reversible` and `one-way`; a
   `reversible` decision with no `Undo:`; a queue item missing `Kind:`,
-  `Rec:` or `Outcome:`, or with a kind outside the five.
+  `Rec:` or `Outcome:`, or with a kind outside the five;
+- a folded step with no commit; a milestone that mixes folded lines with
+  step headings; a row that isn't merged naming a folded step; a folded
+  milestone with no history beside the file, or one its history's
+  `## Steps` lacks; a `D`, `C` or deviation number in both the file and its
+  history; and the history's own Decision log and item faults, prefixed
+  `history`.
 
 It says nothing about what to do next. A step with no `State:` line is
 `todo`, a missing run section is empty, and a step in no PR row is allowed
@@ -383,7 +397,9 @@ the one question.
 - `plan-worker` keeps `model: inherit`;
 - every link in `SKILL.md` resolves;
 - the state, PR-state, header-state, decision-kind and queue-kind
-  vocabularies in [`file.md`](file.md) equal `plan_state.py`'s;
+  vocabularies in [`file.md`](file.md) equal `plan_state.py`'s, its fold
+  example's step lines parse as folded steps, and its history's sections
+  are the ones `plan_state.py` reads;
 - the refusal reasons and risk-floor classes above appear in
   `merge_gate.py` and its `--floor` output, its risk tags equal
   [review.md](../personal-standards/standards/review.md#risk-tags)'s table,
@@ -399,3 +415,8 @@ missing `merge_gate.py` fails the check and a missing `test_merge_gate.py`
 fails the run. That suite pins that each separator and hiding character in
 `AGENTS.md` hides no opt-in and refuses `deploys_undeclared`, that a CRLF
 file still opts in, and that a body whose two readings differ refuses `tier`.
+`tests/fixtures/fold/` holds a real run's milestone file at a check-in,
+unfolded and folded with its history: `test_plan_state.py` checks both parse,
+that the fold keeps every PR row and leaves no finished milestone's body, and
+that every id resolves in the file or its history; personal-walk's suite walks
+both queues and the history's items.

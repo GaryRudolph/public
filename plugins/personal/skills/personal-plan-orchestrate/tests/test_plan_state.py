@@ -2,6 +2,7 @@
 """Tests for plan_state.py, the milestone file's parser and shape check. Usage: test_plan_state.py <scripts-dir>"""
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -324,6 +325,205 @@ def problems_name_their_line_in_file_order():
     got = problems(text)
     n = next(i for i, l in enumerate(text.splitlines(), 1) if "finished subagent" in l)
     assert got[0].startswith(f"line {n}:"), got
+
+
+# A fold of GOOD's m1 (file.md "Folding a finished milestone"): its steps one line each, its body, a decision, a
+# deviation and a walked item in the history beside it.
+M1 = """### m1 - Standards
+
+#### s1 - [xdeep] Write the model (done)
+State: done `a1b2c3d`, PR 1. The standards landed.
+
+#### s2 - [deep] Cite it (done)
+State: done `b2c3d4e`, PR 1. Cited.
+"""
+M1_FOLDED = """### ✅ m1 - Standards (done)
+
+Folded into [`solo-history.md`](solo-history.md).
+
+- ✅ s1 - [xdeep] Write the model: `a1b2c3d`, PR 1 ([#194](https://github.com/o/r/pull/194))
+- ✅ s2 - [deep] Cite `x` and `cafe` here: `b2c3d4e`, PR 1 ([#194](https://github.com/o/r/pull/194))
+"""
+FOLDED = swap("| ready, waits for the Owner (C1) |", "| merged |", swap(M1, M1_FOLDED))
+HISTORY = f"""# Plan: Solo orchestrator: history
+
+Finished milestones folded out of [`solo.md`](solo.md) at its check-ins. Ids are the run's own.
+
+## Steps
+
+{M1.replace("### m1 - Standards", "### ✅ m1 - Standards (done)")}
+## Decision log
+
+- **D3, reversible: m1 stacks nothing.** Undo: none needed. PR 1.
+
+## Deviations
+
+3. **Late start.** Plan: 04:00. Reality: 04:20.
+
+## Check-in items
+
+### C3 Confirm m1's decisions
+Kind: decision
+Rec: (a) confirm all
+Outcome: decided: (a) confirm all
+Note: yes
+"""
+
+
+@case
+def a_folded_milestones_lines_are_done_steps_the_pr_rows_still_name():
+    out = parse(FOLDED, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    assert out["folded"] == ["m1"]
+    steps = {s["id"]: s for s in out["steps"]}
+    assert list(steps) == ["m1.s1", "m1.s2", "m2.s1", "m2.s2", "m2.s3", "m2.s4"], list(steps)
+    assert steps["m1.s1"] == {"id": "m1.s1", "tier": "xdeep", "state": "done", "commit": "a1b2c3d", "pr": 1, "holder": None,
+                              "item": None, "line": steps["m1.s1"]["line"], "folded": True}, steps["m1.s1"]
+    assert steps["m1.s2"]["commit"] == "b2c3d4e"  # the last backticked sha, after any code in the title
+    assert not steps["m2.s1"]["folded"]
+    assert out["prs"][0]["steps"] == ["m1.s1", "m1.s2"] and out["prs"][0]["state"] == "merged"
+    assert out["history"] == {"milestones": ["m1"], "decisions": ["D3"], "deviations": [3], "items": ["C3"]}, out["history"]
+
+
+@case
+def a_file_with_nothing_folded_needs_no_history():
+    out = parse(GOOD)
+    assert out["folded"] == [] and out["history"] is None and out["problems"] == []
+    assert all(s["folded"] is False for s in out["steps"])
+
+
+@case
+def a_folded_milestone_needs_its_history():
+    has(FOLDED, "milestone m1 is folded", "no `<topic>-history.md`")
+    got = parse(FOLDED, HISTORY.replace("### ✅ m1 - Standards (done)", "### ✅ m9 - Standards (done)"))["problems"]
+    assert any("m1 heading under `## Steps`" in p for p in got), got
+
+
+@case
+def an_id_in_the_file_and_its_history_is_a_problem():
+    for old, new, needle in (("- **D3, reversible", "- **D2, reversible", "decision D2"),
+                             ("### C3 Confirm", "### C2 Confirm", "queue item C2"),
+                             ("3. **Late start.**", "1. **Late start.**", "deviation 1")):
+        got = parse(FOLDED, HISTORY.replace(old, new))["problems"]
+        assert any(needle in p and "never reused" in p for p in got), (needle, got)
+
+
+@case
+def the_historys_own_shape_faults_are_named_as_the_historys():
+    got = parse(FOLDED, HISTORY.replace(" Undo: none needed. PR 1.", ""))["problems"]
+    assert any(p.startswith("history line") and "D3" in p and "Undo:" in p for p in got), got
+
+
+@case
+def a_folded_step_needs_a_commit():
+    text = swap("Write the model: `a1b2c3d`, PR 1", "Write the model, PR 1", FOLDED)
+    got = parse(text, HISTORY)["problems"]
+    assert any("folded step m1.s1 has no commit" in p for p in got), got
+
+
+@case
+def a_milestone_is_folded_whole_or_not_at_all():
+    text = swap("- ✅ s2 - [deep] Cite `x` and `cafe` here: `b2c3d4e`, PR 1 ([#194](https://github.com/o/r/pull/194))\n",
+                "\n#### s2 - [deep] Cite it (done)\nState: done `b2c3d4e`, PR 1. Cited.\n", FOLDED)
+    got = parse(text, HISTORY)["problems"]
+    assert any("milestone m1 mixes folded step lines with step headings" in p for p in got), got
+
+
+@case
+def a_milestone_folds_only_once_its_prs_merged():
+    text = swap("| merged |", "| ready, waits for the Owner (C1) |", FOLDED)
+    got = parse(text, HISTORY)["problems"]
+    assert any("PR row 1 is ready, not merged, but step m1.s1 is folded" in p for p in got), got
+    assert parse(swap("| merged |", "| merged by root, abc1234 |", FOLDED), HISTORY)["problems"] == []
+
+
+@case
+def a_folded_looking_bullet_outside_a_milestone_is_prose():
+    text = swap("Prose. A fenced", "- ✅ s7 - [exec] Not a step: `abcdef1`, PR 1\n\nProse. A fenced")
+    assert "s7" not in {s["id"] for s in parse(text)["steps"]} and problems(text) == []
+    text = swap("## PRs\n", "## PRs\n\n- ✅ s8 - [exec] Not one either: `abcdef1`\n", FOLDED)
+    out = parse(text, HISTORY)
+    assert "m2.s8" not in {s["id"] for s in out["steps"]} and out["problems"] == [], out["problems"]
+
+
+# The run's own file, at the m4 check-in, before and after folding m1-m3 (tests/fixtures/fold, see its note).
+FOLD = Path(__file__).resolve().parent / "fixtures" / "fold"
+RUN_UNFOLDED = (FOLD / "unfolded" / "solo-operating-model.md").read_text()
+RUN_FOLDED = (FOLD / "folded" / "solo-operating-model.md").read_text()
+RUN_HISTORY = (FOLD / "folded" / "solo-operating-model-history.md").read_text()
+
+
+@case
+def the_runs_own_file_parses_before_and_after_its_fold():
+    before, after = parse(RUN_UNFOLDED), parse(RUN_FOLDED, RUN_HISTORY)
+    assert before["problems"] == [] and before["folded"] == [], before["problems"]
+    assert after["problems"] == [] and after["folded"] == ["m1", "m2", "m3"], after["problems"]
+    assert [s["id"] for s in after["steps"]] == [s["id"] for s in before["steps"]]
+    for b, a in zip(before["steps"], after["steps"]):
+        assert (a["state"], a["commit"], a["pr"], a["tier"]) == (b["state"], b["commit"], b["pr"], b["tier"]), (b, a)
+    # every PR row stays, merged or open, so the gate's next PR and the table the Owner reviews from are whole
+    assert after["prs"] == before["prs"], [(b, a) for b, a in zip(before["prs"], after["prs"]) if b != a]
+    assert [p["n"] for p in after["prs"] if p["state"] not in ("merged", "merged by root")] == [9, 10]
+    assert {k: after[k] for k in ("status", "run_branch", "root", "budget", "handle")} == \
+        {k: before[k] for k in ("status", "run_branch", "root", "budget", "handle")}
+    # without its history beside it, the folded file says so
+    assert any("no `<topic>-history.md`" in p for p in parse(RUN_FOLDED)["problems"])
+
+
+def run_sections(text):
+    """`## <name>` -> body, for the run's sections."""
+    parts = re.split(r"^## (.*)$", text, flags=re.M)
+    return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
+
+
+@case
+def the_folded_file_is_bounded_by_its_open_milestones():
+    before, after = len(RUN_UNFOLDED.encode()), len(RUN_FOLDED.encode())
+    assert after < 0.85 * before, (after, before)
+    moved = len(RUN_HISTORY.encode())
+    assert before - after > 0.8 * moved, (before - after, moved)  # what left the file is what the history holds
+    b, a = run_sections(RUN_UNFOLDED), run_sections(RUN_FOLDED)
+    assert len(a["Deviations"]) < 0.15 * len(b["Deviations"])
+    # no finished milestone keeps its body: no step heading or State line between m1 and m4
+    folded = a["Steps"].split("### ⬜ m4")[0]
+    assert not re.search(r"^#{4} |^State:", folded, re.M), folded
+    assert folded.count("\n- ✅ s") == 10
+    # the open milestone and the plan's own sections are untouched
+    assert a["Steps"].split("### ⬜ m4")[1] == b["Steps"].split("### ⬜ m4")[1]
+    for name in ("Goal", "The model", "Shape", "PRs", "Open questions"):
+        assert a[name] == b[name], name
+
+
+@case
+def ids_stay_global_and_resolve_in_the_history():
+    before, after = parse(RUN_UNFOLDED), parse(RUN_FOLDED, RUN_HISTORY)
+    hist = after["history"]
+    assert "D11" in hist["decisions"] and "C4" in hist["items"], hist
+    assert re.search(r"^- \*\*D11, reversible", RUN_HISTORY, re.M) and re.search(r"^### C4 ", RUN_HISTORY, re.M)
+    for kind, was, now, there in (("decision", before["decisions"], after["decisions"], hist["decisions"]),
+                                  ("item", before["queue"], after["queue"], hist["items"])):
+        held = {x["id"] for x in was}
+        here = {x["id"] for x in now}
+        assert held == here | set(there) and not here & set(there), (kind, held ^ (here | set(there)))
+    assert before["deviations"] == after["deviations"] + len(hist["deviations"])
+    # a D the folded file still names resolves in the file or its history (an open step names C5, folded away)
+    named = set(re.findall(r"\bD\d+\b", RUN_FOLDED))
+    assert named <= {d["id"] for d in after["decisions"]} | set(hist["decisions"]), named
+    assert "C5" in re.search(r"^#### ✅ s4 - .*$", RUN_FOLDED, re.M).group(0) and "C5" in hist["items"]
+
+
+@case
+def the_script_reads_the_history_beside_the_file():
+    with tempfile.TemporaryDirectory() as d:
+        spec, beside = Path(d) / "solo-operating-model.md", Path(d) / "solo-operating-model-history.md"
+        spec.write_text(RUN_FOLDED)
+        run = lambda: subprocess.run([sys.executable, "-I", str(scripts / "plan_state.py"), str(spec)], capture_output=True, text=True)
+        r = run()
+        assert r.returncode == 1 and any("history" in p for p in json.loads(r.stdout)["problems"]), (r.returncode, r.stdout[-300:])
+        beside.write_text(RUN_HISTORY)
+        r = run()
+        out = json.loads(r.stdout)
+        assert r.returncode == 0 and out["problems"] == [] and out["history"]["milestones"] == ["m1", "m2", "m3"], r.stdout[-300:]
 
 
 @case
