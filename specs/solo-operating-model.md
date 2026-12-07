@@ -589,7 +589,12 @@ One-way and security items first, then merges in order, then discussion.
   all, the Owner, 06:58 UTC.** Was: (Decision log). Recommend
   confirming all; the risk-floor additions (secrets, release and version
   files) are the one worth a look.
-- **C5, discussion: m3's decisions to confirm** (Decision log). Recommend
+- **C5, where OSS code lives: answered (a), the Owner, 07:05 UTC.** OSS
+  gets its own repo from day one and commercial depends on its published
+  package (the nowline pattern); `oss/`, `check-oss` and solo.md's "may go
+  public lives in the monorepo" rule go; a two-line note covers an
+  unplanned carve-out. m3.s2 dropped. Becomes m4.s4. This reverses spec
+  section 6's middle case. Was (m3's decisions to confirm): (Decision log). Recommend
   confirming all; standalone `oss/` packages (own lockfile) is the one with
   a real trade-off: simpler carve-out, two dependency trees to update.
 - **C7, security boundary: the worker guard covers only Bash: answered
@@ -700,9 +705,7 @@ runbook for the day CI time hurts (affected-only CI) and the day a package
 goes public (subtree split or Copybara).
 
 #### s2 - [fast] Test the `check-oss` recipe
-Follow-up from m3 (D8): a test that renders the scaffold's `check-oss`
-recipe. Parked: it edits `agents/` beside PR 2's changes, so it waits for
-PR 2 to merge.
+Dropped: C5 removes `check-oss`.
 
 Each milestone is one PR. m1 runs here; m2 and m3 run under the new model once
 m2 lands, which is also its first test.
@@ -727,6 +730,15 @@ retitle to make. Covers every session, root or not.
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
+
+#### s4 - [exec] OSS starts in its own repo (C5)
+solo.md "Repos: monorepo by default" and core.md "One repo per product":
+OSS is its own repo from day one, consumed by the commercial repo as a
+published package (the nowline pattern); drop "a package that may go
+public lives in the monorepo"; a two-line note for an unplanned carve-out
+(`git subtree split` into its own repo). `personal-new-project`: remove
+`oss/`, `check-oss`, the import-clean table and the runbook's carve-out
+half; point new OSS at its own scaffold.
 
 ## Open questions
 
