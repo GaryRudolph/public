@@ -111,8 +111,8 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 Stack by [git.md](../personal-standards/standards/git.md#stacked-prs), with
 [solo.md](../personal-standards/standards/solo.md#prs-and-merges)'s
-replacement for its condition 2: the root may stack on a PR that waits for
-the Owner.
+replacement for the approval half of its condition 2: the root may stack on
+a PR that waits for the Owner.
 
 1. **Stack only on a PR whose driver has reported merge-ready**, and only
    where the upper unit needs its code. A unit that depends on a decision
