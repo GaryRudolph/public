@@ -41,7 +41,12 @@ it never repeats a command that's on the page.
 - **Results**: the Owner pastes the whole output by default, in chat or in
   the step's Output box. Send to chat stages it in the chat beside the page
   (`room.sendToClaudeSession`, 4 KiB cap, step id attached) and keeps the
-  full text in db `pastes/<step>`; Copy for chat is the fallback. the agent
+  full text in db `pastes/<step>`; Copy for chat is the fallback. Both name
+  the step: the send's `label` (the one line the platform shows on the
+  attachment) reads `M2 Analyze the prod projects: output, unclear`, and the
+  copy opens `Output of M2 Analyze the prod projects (page check: ...)`.
+  The page can't write the chat message itself, so the agent's reply opens
+  with the step id and title too. the agent
   checks it against `Expect` and ticks the step as `agent`. The Owner may tick
   a step himself when it plainly matches; that tick is trusted and the agent
   doesn't ask for the output.
