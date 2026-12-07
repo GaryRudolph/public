@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:15 UTC. PR 4 (#199) merge-ready, waits for the Owner (C25); PRs 7 and 8 wait for it. PRs 5 and 6 merged. The m4 check-in walk is open. Owner: needed, the m4 check-in walk.
+Status: check-in, 2026-12-07 09:16 UTC. PR 4 (#199) merged by the Owner (C25); PRs 7 and 8 building (drivers session_01BNKwNYmwAjKu4fDxSQLBfp and session_01BNKwNXeq12PVSJ4wjeo7nx). The m4 check-in walk continues at C26. Owner: needed, the m4 check-in walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, discussion child $2).
@@ -403,11 +403,11 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
-| 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | ready, at `ce53f16`; waits for the Owner (C25) | session_01BNKwNa2KPQQcJePiTXETFF |
+| 4 | [#199](https://github.com/GaryRudolph/public/pull/199) | `feature/m4-gate-prose-carveout` | `main` | m4.s6, m4.s8 | `[study]` `[security]` | merged, by the Owner 09:14 UTC (`f4a708f`) | session_01BNKwNa2KPQQcJePiTXETFF, archived |
 | 5 | [#200](https://github.com/GaryRudolph/public/pull/200) | `feature/m4-enforcement` | `main` | m4.s1-s3, m4.s7, m4.s9 | `[check]` `[security]` | merged, by the Owner 08:17 UTC (`273a650`) | session_01BNKwNaQeYsWW1vuta1tqcr, archived |
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
-| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | - |
-| 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | - |
+| 7 | - | `feature/m4-prose-followups` | `main` | m4.s13 | `[skim]` | - | session_01BNKwNYmwAjKu4fDxSQLBfp |
+| 8 | - | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | - | session_01BNKwNXeq12PVSJ4wjeo7nx |
 
 ## Decision log
 
@@ -509,6 +509,8 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D41, reversible (Owner, 08:47 UTC, via session_01BNKwNXtF9awAP3tx3hz1qR): run-handle session titles.** "a prefix approach for the titles, and still allow room for a session to update the part after the prefix", agreed as status emoji, then the run's handle (`plover:` for the root, `plover/<id>:` for a child), then what it does, with the tier last: `⏳ plover: m6.2 wave 1 [deep]`. The handle is the run's word, picked at start and kept in the file's header. title_guard rewrites only the leading emoji; card_guard accepts a trailing tier; session-handover.md's numbered card prefix stays for sets outside runs. m4.s14, PR 8. Undo: restore the tier-first shape.
 - **D42, reversible (Owner, 08:47 UTC, same session): `personal-plan-change` and the root's intake.** "a way we can have personal-plan-orchestrate be able to accept new definitions and plan changes ... that would get sent back to the orchestrator to update its execution." A new skill discusses a change with the Owner from any session, finds the root from the file's `Root:` line, writes nothing, and sends the root one message (the Owner's words, files and acceptance, a recommendation, what was decided against); the Owner's "send it" approves it. The root's new `changes.md` classifies it as a new step, a change to a running step, a Decision log entry or a re-plan of a milestone not started; one-way parts go to the queue. A finished run routes to `personal-plan`. Decided against: an addendum file, the names "change request" and "addendum", a role emoji, path ids, session tags, the tier first, folding it into PR 7. m4.s15, PR 8. Undo: delete the skill and changes.md.
 - **D43, reversible: PR 4's driver's seven decisions** (in #199's "Decisions to confirm", each with its undo; C27): the opt-in is `Merge prose rules: yes|no`, only an exact lowercase yes counts; a SKILL.md edit clears only when its patch shows the closing frontmatter `---` above it, so most skill-body edits still wait; the floor also names `agents/`, `bin/`, `dotfiles/`, `setup/`, `macos-launchers/`, `allowlists/` and bare symlink paths, in every repo; auth stems over-match on purpose, and plan-models.md never carves out; a carved-out PR needs `[skim]` or `[check]`, not `[skip]`; an unclosed fence in AGENTS.md makes `Merge deploys:` undeclared. It also edited checkin.md and file.md so a root merge records `carved_out`. Its question on `dev` is C26; its gate follow-ups are C28. Undo: per item in #199. PR 4.
+- **D44, one-way (Owner, 09:14 UTC): merge PR 4 (C25).** The Owner merged #199 while the walk was at C25, ahead of C26.
+- **D45, reversible: PR 7 narrowed to carve-out prose; its plan-models.md and `standards/secrets/` edits moved to PR 8.** D43 keeps plan-models.md and every `*secret*` path on the floor, so with them PR 7 could never be a root merge. Undo: move them back. PRs 7 and 8.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -619,12 +621,6 @@ and what the root did:
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
-
-### C25 Merge PR 4 (#199)
-Kind: merge
-Rec: (a) merge it, then the root starts PRs 7 and 8 (b) hold it for C26
-Outcome: pending
-Note: `[study]` `[security]`: the gate's prose carve-out, this repo's `Merge deploys: dev` and `Merge prose rules: yes`, and r3's gate fixes. `/code-review` xhigh three times (5 important fixed, 2 declined with reasons), `/security-review` one medium fixed. 143 gate tests. CI green on `ce53f16`; merges cleanly onto `main`.
 
 ### C26 This repo's `Merge deploys:` value, given the public marketplace
 Kind: decision
@@ -817,15 +813,15 @@ State: done `f8243c9`, PR 6. The approved plan merges before its run starts: sol
 solo.md "The milestone file" and "Execution starts fresh", personal-plan step 6, orchestrate start.md and prs.md, documentation.md (D34).
 
 #### s13 - [fast] Prose follow-ups from PR 6
-State: todo, PR 7, waits for PRs 4 and 6 to merge (D36).
+State: running session_01BNKwNYmwAjKu4fDxSQLBfp since 09:15 UTC, PR 7 (its driver). Narrowed by D45.
 solo.md "Sizing the ask" gets the merge wait; "baton" out of session-handover.md, plan-execution.md and solo.md; plan-models.md's Opus row loses "reviews"; `standards/secrets/` links stay inside `standards/`; solo.md, plan-models.md, plan-execution.md and git.md stop saying a worker may fan out to subagents (PR 5 disallowed it, D38).
 
 #### s14 - [exec] Run-handle session titles
-State: todo, PR 8, waits for PR 4 to merge (it holds briefs.md and start.md).
+State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver). Also finds why the title hook doesn't fire (C23), and carries D45's two moved edits.
 core.md "Say where a session stands" (then the Cursor rule), session-handover.md (tier position), orchestrate briefs.md, start.md, file.md "Header" (a `Handle:` line; plan_state.py parses it), adapters/claude-code.md, title_guard.py (rewrite only the leading emoji), card_guard.py if it checks position; tests: a status change on `⏳ plover: x [deep]` keeps `plover: x [deep]`, card_guard accepts a trailing tier (D41).
 
 #### s15 - [exec] `personal-plan-change` and the root's intake
-State: todo, PR 8, after m4.s14.
+State: running session_01BNKwNXeq12PVSJ4wjeo7nx since 09:15 UTC, PR 8 (its driver), after m4.s14.
 The skill (discussion side, as D42 says), personal-plan-orchestrate `changes.md` linked from its SKILL.md, one line in solo.md "When it involves the Owner", the docs map (`## personal-plan-change` in plugins/personal/README.md, its row in plugins/README.md "Skills"); `make -C agents -j4 -O validate test` green (D42).
 
 #### ✅ s4 - [exec] OSS starts in its own repo (C5) (done)
