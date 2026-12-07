@@ -546,6 +546,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D74, reversible (root, 17:18 UTC): the last check-in's main review is r4, incremental over `4c0c1cd..f334cef` (#198-#207).** #206 was `[study]`, so it can't be skipped. A child session on the `[deep]` row (session_01BNKwNbDAmfa6ZZyMZSAnxN, Opus high) writes the register on `review/r4-incremental` and reports. Undo: skip r4 and log the range as owed, like D60.
 - **D75, reversible (root, 17:50 UTC): r4's findings sorted (rubric.md).** r4 (register `9809fab` on `review/r4-incremental`, copied to this branch for the closing PR): 0 high, 3 medium, 18 low; 24 of r3's 26 fixed, r3.f5 continued as r4.f7, r3.f26 decided (D60). All 21 sit in code this run wrote, so 20 become m4.s21 in one PR (PR 11, `[study]` `[security]` for f1, f2 and f6, so the Owner merges); f7 is a call between plan-tagging and personal-plan, for the walk (C33). Review spend $36.56 (r4 child session_01BNKwNbDAmfa6ZZyMZSAnxN, archived). Undo: drop m4.s21 and leave the findings open in the register.
 - **D76, reversible (root, 17:50 UTC): the title guard's always-on trace comes out in PR 11.** D64 said to drop it once C23's cause was known; D70 closed C23 (the hook fires since the plugin refreshed after #203). Removing it also removes r4.f4's symlink-following trim in shared /tmp. Undo: restore the trace from #203.
+- **D77, reversible (Owner, 19:36 UTC): PR 10's four decisions stand (C32, option a).** The first, which plans the tagger sends to Execute, is as C33 settles it. Undo: per item in #207.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -668,7 +669,7 @@ Note: [study] [security]: it changes the merge gate's floor (D50), so the gate r
 ### C32 PR 10's four decisions, merged with it (D72)
 Kind: decision
 Rec: (a) confirm all four, with the first settled by C33 (b) revisit some (name them)
-Outcome: pending
+Outcome: (a), 19:36 UTC (D77)
 Note: #207, merged by the root through the gate. Each has its undo in the PR.
 
 ### C33 Multi-tier one-PR plans: Execute or Orchestrate (r4.f7, r3.f5)
