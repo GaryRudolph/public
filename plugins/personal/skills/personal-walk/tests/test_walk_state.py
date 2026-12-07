@@ -139,5 +139,30 @@ with tempfile.TemporaryDirectory() as d:
     r = subprocess.run([sys.executable, "-I", SCRIPT, p, "--section", "Check-in queue"], capture_output=True, text=True)
     check("--section with an empty queue: exit 1, no items", r.returncode == 1 and "no items under" in r.stderr, r.stderr)
 
+# The run's own milestone file before and after a fold (the orchestrate kit's fixture, when this plugin has the kit):
+# folding m1-m3 moves the walked items to the history's `## Check-in items` and leaves the queue's open ones.
+skill = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+org = os.path.basename(skill)[:-len("-walk")]
+fold = os.path.join(os.path.dirname(skill), f"{org}-plan-orchestrate", "tests", "fixtures", "fold")
+if not os.path.isdir(fold):
+    print(f"  skip  the fold fixture: no {org}-plan-orchestrate kit")
+else:
+    def section_state(path, name):
+        r = subprocess.run([sys.executable, "-I", SCRIPT, path, "--section", name], capture_output=True, text=True)
+        return r.returncode, json.loads(r.stdout) if r.stdout.strip() else None, r.stderr
+
+    rc, s, err = section_state(os.path.join(fold, "unfolded", "solo-operating-model.md"), "Check-in queue")
+    check("the run's own file, unfolded: five walked items and three open, the first open one next",
+          rc == 0 and s["total"] == 8 and s["recorded"] == 5 and s["next"]["id"] == "C30" and s["problems"] == [],
+          (rc, s, err))
+    rc, s, err = section_state(os.path.join(fold, "folded", "solo-operating-model.md"), "Check-in queue")
+    check("folded: the queue holds the three open items, the walk resumes at the same one",
+          rc == 0 and s["total"] == 3 and s["recorded"] == 0 and s["next"]["id"] == "C30" and s["problems"] == [],
+          (rc, s, err))
+    rc, s, err = section_state(os.path.join(fold, "folded", "solo-operating-model-history.md"), "Check-in items")
+    check("its history's walked items keep their ids and answers, nothing left to ask",
+          rc == 0 and s["total"] == 5 and s["recorded"] == 5 and s["phase"] == "end" and s["problems"] == [],
+          (rc, s, err))
+
 print("all walk_state tests passed" if not failures else f"{failures} walk_state test(s) failed")
 sys.exit(1 if failures else 0)

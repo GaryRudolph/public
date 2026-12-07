@@ -4,12 +4,14 @@ The shape the file must have and what the root writes into it after each
 event. What the file is for, and why it has one writer on one branch, is
 [solo.md](../personal-standards/standards/solo.md#the-milestone-file).
 
-`python3 -I $K/plan_state.py specs/<topic>.md` parses the file and lists
-every shape `problems` it finds. Run it before each commit of the file, and
-commit only when the list is empty.
+`python3 -I $K/plan_state.py specs/<topic>.md` parses the file, and the
+history beside it when there is one, and lists every shape `problems` it
+finds. Run it before each commit of the file, and commit only when the list
+is empty.
 
 Contents: [Shape](#shape) (header, steps, PRs, Decision log, Deviations,
 Check-in queue) · [After each event](#after-each-event) ·
+[Folding a finished milestone](#folding-a-finished-milestone) ·
 [Committing it](#committing-it)
 
 ## Shape
@@ -67,7 +69,8 @@ right under the step's heading:
 
 `done` also marks the heading as documentation.md "Marking complete" says,
 in the same edit; the heading and the line always agree. Merging belongs to
-the PR's row.
+the PR's row. A folded milestone's steps are one line each
+([Folding a finished milestone](#folding-a-finished-milestone)).
 
 ### `## PRs`
 
@@ -92,7 +95,8 @@ stack first:
 
 ### `## Decision log`
 
-Every call the plan didn't make. Ids are never reused.
+Every call the plan didn't make. Ids are never reused, including the ids a
+fold moved to the history.
 
     - **D4, reversible: children's branches set with `outcome_branch`.** The root must know each PR's branch before its driver reports. Undo: none needed. PR 2.
     - **D9, one-way (Owner, 2026-12-08): deploy the indexer to prod after PR 4.** The answer to C3, in the Owner's words.
@@ -135,9 +139,9 @@ section, then four lines:
 - Keep the queue in walk order: `one-way` and `merge` items first, in the
   order they must happen (a stack's bottom first), then whatever parks a
   step, then the rest.
-- After a walk the root applies each answer and moves the item out
-  ([`checkin.md`](checkin.md) "After the walk"). The queue holds only what
-  is still open.
+- After a walk the root applies each answer and moves the item to the
+  history's `## Check-in items` ([`checkin.md`](checkin.md) "After the
+  walk"). The queue holds only what is still open.
 
 ## After each event
 
@@ -154,13 +158,65 @@ section, then four lines:
 | The root takes a reversible call | A Decision log entry and a `decision` item |
 | It stops the line | The step `parked`; a `one-way`, `decision` or `finding` item |
 | The root changes (a takeover) | `Root:` (and `Run branch:` if it moved); a Deviation naming the old root |
-| A check-in | `Status: check-in`; the `Budget:` line's spend; after the walk, each answer applied |
+| A check-in | `Status: check-in`; the `Budget:` line's spend; after the walk, each answer applied, then each finished milestone folded |
 | Any of these | The `Status:` line |
+
+## Folding a finished milestone
+
+A week-long run would grow the file past what a resumed root should read, so
+at each check-in's close, after the walk, the root folds every finished
+milestone not yet folded, one at a time. Finished means every step is
+`done` and every PR row that holds one of its steps is merged. In the file
+the milestone keeps its heading, gains one line pointing at the history, and
+each step becomes one line: its id, tier and title, its last commit, its PR
+row and that PR's link.
+
+    ### ✅ m1 - Standards (done)
+
+    Folded into [`<topic>-history.md`](<topic>-history.md).
+
+    - ✅ s1 - [deep] Write the operating model: `a4ff0e3`, PR 1 ([#194](https://github.com/<owner>/<repo>/pull/194))
+    - ✅ s2 - [exec] Apply the conflicts: `632a36b`, PR 1 ([#194](https://github.com/<owner>/<repo>/pull/194))
+
+`plan_state.py` reads each line as a `done` step, so the `## PRs` rows that
+name it still check.
+
+The rest goes to `specs/<topic>-history.md`, beside the file, appended under
+the same section names. The root creates it at the first walk's close:
+
+    # <Plan title>: history
+
+    Finished milestones folded out of [`<topic>.md`](<topic>.md) at its check-ins. Ids are the run's own.
+
+    ## Steps
+    ## Decision log
+    ## Deviations
+    ## Check-in items
+
+| Moves | When |
+| --- | --- |
+| The milestone, its step headings, `State:` lines and bodies | At its fold, under `## Steps` |
+| A Decision log entry | It is about the folded milestone's work, it is settled (`one-way`, or `reversible` with no `decision` item pending), and nothing that stays names its `D<n>` |
+| A Deviation | It is about the folded milestone's work and its title doesn't start `env:` (later briefs point at those) |
+| A check-in item | Once answered, at every walk's close, under `## Check-in items`, whole |
+
+What stays is the header, the plan's own sections, every open milestone
+whole, the folded milestones' one-line steps, every `## PRs` row (the table
+is the review index and names the next PR the gate checks), the Decision log
+entries still open or named by what stays, the remaining Deviations, and the
+queue's open items. When unsure whether something moves, it stays.
+
+Ids stay global: nothing is renumbered, so `D12` or `C5` still resolves in the
+history, and a new `D`, `C` or Deviation number continues past the highest in
+either file. `plan_state.py` reads the history beside the file and reports an
+id in both, and a folded milestone the history lacks. The closing PR carries
+the history with the file.
 
 ## Committing it
 
 One commit per wake is enough: edit, run `plan_state.py` until it reports no
 problems, commit on the run branch with a subject that says what changed
 (`Record PR 2 merge-ready in the <topic> run`), and push. The commit holds
-the file and nothing else. No worker or child ever writes the file, and it
-is never part of a code PR.
+the file, and its history when a walk or fold changed it, and nothing else.
+No worker or child ever writes either, and neither is ever part of a code
+PR.

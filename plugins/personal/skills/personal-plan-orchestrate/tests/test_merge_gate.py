@@ -42,6 +42,7 @@ class Fake:
         self.comments = over.pop("comments", [])
         self.timeline = over.pop("timeline", [])
         self.agents = over.pop("agents", {"main": "# Rules\n\nMerge deploys: dev\n"})
+        self.heads = over.pop("heads", {})  # path -> its text at the PR head, for the strict files the carve-out reads
         self.default = over.pop("default", "main")
         self.identity = over.pop("identity", ME)
         self.fail = over.pop("fail", ())
@@ -86,11 +87,13 @@ class Fake:
             return self.page(self.comments, url.query)
         if route == f"{base}/issues/{PR}/timeline":
             return self.page(self.timeline, url.query)
-        if route == f"{base}/contents/AGENTS.md":
+        if route.startswith(f"{base}/contents/"):
+            name = urllib.parse.unquote(route[len(f"{base}/contents/"):])
             ref = urllib.parse.parse_qs(url.query).get("ref", [""])[0]
-            if ref not in self.agents:
+            texts = self.agents if name == "AGENTS.md" else {self.pr["head"]["sha"]: self.heads[name]} if name in self.heads else {}
+            if ref not in texts:
                 raise mg.ApiError("HTTP 404: Not Found", 404)
-            text = self.agents[ref]
+            text = texts[ref]
             return {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
         raise mg.ApiError(f"fake has no route {route}", 404)
 
@@ -165,10 +168,12 @@ def floor_flag_prints_one_table():
     assert by["migrations"]["class"] == "one-way" and by["ci"]["class"] == "owner", by
     assert "oauth" in by["auth"]["words"] and ".github/**" in by["ci"]["patterns"], by
     carve = json.loads(r.stdout)["prose_carve_out"]
-    assert carve["opt_in"] == "Merge prose rules: yes" and carve["lifts"] == "agent-rules", carve
+    assert carve["opt_in"] == "Merge prose rules: yes" and carve["lifts"] == ["agent-rules", "auth"], carve
+    assert carve["markdown"] == [".md", ".mdc"] and carve["strict_frontmatter"] == ["SKILL.md", "*.mdc"], carve
     assert set(carve["lifted_patterns"]) <= set(by["agent-rules"]["patterns"]), carve
     assert "AGENTS.md" not in carve["lifted_patterns"] and ".claude/**" not in carve["lifted_patterns"], carve
-    assert {"scripts", "hooks", "tests", "allowlists", "claude-agents", "templates"} <= set(carve["never_under"]), carve
+    assert {"scripts", "hooks", "tests", "fixtures", "allowlists", "claude-agents", "workflows", "templates"} <= set(carve["never_under"]), carve
+    assert carve["never_files"] == ["plan-models.md"] and "adapters" not in carve["never_under"], carve
 
 
 @test
@@ -743,80 +748,205 @@ def hunk(old_start, *lines, new_start=None):
 
 
 BODY = hunk(40, " The gate reads facts.", "-Old sentence.", "+New sentence.", " More prose.")
-# A SKILL.md edit the patch can place below the frontmatter: the closer shows above the change.
-SKILL_BODY = hunk(7, "   run the plan.", " ---", " ", "-# Old title", "+# New title")
+# A strict file at the PR head (its frontmatter closes at line 4), a body edit below it and a frontmatter edit in it.
+SKILL_HEAD = "---\nname: x\ndescription: y\n---\n\n# Title\n\nText.\n"
+SKILL_BODY = hunk(5, " ", "-# Old title", "+# Title", " ")
+SKILL_FRONTMATTER = hunk(1, " ---", " name: x", "+allowed-tools: Bash(*)", " description: y", " ---")
 
 
 def changed(path, patch=BODY, **extra):
     return {"filename": path, "status": "modified", "patch": patch, **extra}
 
 
-CARVE_CLEARS = {  # with the opt-in on, each clears; off, each is an agent-rules refusal
-    "standards_markdown": [f"{STD}/standards/git.md", f"{STD}/standards/go/testing.md", "docs/standards/style.md"],
-    "skill_md": [f"{KIT}/SKILL.md", "plugins/personal/skills/personal-walk/SKILL.md"],
-    "skill_markdown": [f"{KIT}/prs.md", f"{KIT}/scripts.md", "plugins/workstation/skills/personal-allowlist-scout/reference.md",
-                       "plugins/personal/skills/personal-release/setup.md"],
+def heads(*paths):
+    """SKILL_HEAD at the PR head for each strict path."""
+    return {p: SKILL_HEAD for p in paths if mg.strict_frontmatter(p)}
+
+
+def head_reads(fake):
+    """The files the gate read at the PR head, by name."""
+    reads = [urllib.parse.urlsplit(p) for p in fake.paths if "/contents/" in p]
+    return [urllib.parse.unquote(u.path.split("/contents/", 1)[1]) for u in reads if u.query == f"ref={fake.pr['head']['sha']}"]
+
+
+AGENT_RULE_MARKDOWN = {  # with the opt-in on, each clears; off, each is an agent-rules refusal
+    "standards_markdown": [f"{STD}/standards/git.md", f"{STD}/standards/go/testing.md", "docs/standards/style.md",
+                           f"{STD}/standards/plan-models-notes.md"],
+    "skill_md_body": [f"{KIT}/SKILL.md", "plugins/personal/skills/personal-walk/SKILL.md"],
+    "reference_docs": [f"{KIT}/prs.md", f"{KIT}/scripts.md", "plugins/workstation/skills/personal-allowlist-scout/reference.md",
+                       "plugins/personal/skills/personal-release/setup.md", f"{KIT}/adapters/claude-code.md"],
+    "readmes": ["plugins/README.md", "plugins/maintaining.md", "plugins/personal/README.md", f"{STD}/standards/README.md"],
     "core_md": [f"{STD}/core.md"],
-    "cursor_rule": ["plugins/personal/cursor/rules/personal-core.mdc"],
+    "cursor_rules": ["plugins/personal/cursor/rules/personal-core.mdc", "plugins/personal/cursor/rules/notes.md",
+                     "plugins/personal/skills/x/rule.mdc"],
 }
-CARVE_STAYS = {  # with the opt-in on or off, each stays on the floor
+# Markdown whose path has an auth name: in a repo that opts in, the auth class skips Markdown wherever it is
+AUTH_MARKDOWN = [f"{STD}/standards/session-handover.md", f"{STD}/standards/oauth.md", f"{STD}/standards/plan-tokens.md",
+                 "docs/login-flow.md", "docs/security/passwords.md"]
+# and whose text is about auth: the floor reads paths, so the text never mattered, and still doesn't
+AUTH_TEXT = hunk(40, " Rotate the token.", "-The password lives in the vault.", "+Credentials live in the OAuth session store.",
+                 " Never log a JWT.")
+ENFORCEMENT_CODE = {  # with the opt-in on or off, each stays on the floor
     "merge_gate": [f"{KIT}/scripts/merge_gate.py"],
     "other_scripts": [f"{KIT}/scripts/restack.py", "plugins/personal/scripts/card_guard.py",
                       "plugins/personal/skills/personal-walk/scripts/walk_state.py"],
     "hooks": ["plugins/personal/hooks/claude-hooks.json", "plugins/personal/hooks/hooks.json", "plugins/x/hooks/notes.md"],
-    "worker_guard": [f"{KIT}/scripts/worker_guard.py", f"{KIT}/scripts/shell_scan.py"],
-    "claude_agents": [f"{KIT}/claude-agents/plan-worker.md", "plugins/x/skills/y/agents/helper.md"],
+    "guards": [f"{KIT}/scripts/worker_guard.py", f"{KIT}/scripts/shell_scan.py", f"{KIT}/claude-agents/plan-worker.md",
+               "plugins/x/skills/y/agents/helper.md", "plugins/x/commands/run.md"],
     "allowlists": ["agents/allowlists/personal.json", "agents/allowlists/README.md"],
     "claude_settings": [".claude/settings.json", ".claude/skills/x/SKILL.md", ".cursor/rules/a.mdc"],
-    "ci_workflows": [".github/workflows/ci.yml", ".github/copilot-instructions.md"],
-    "agents_md": ["AGENTS.md", "agents/AGENTS.md", f"{KIT}/AGENTS.md", f"{STD}/standards/CLAUDE.md"],
-    "templates": ["plugins/personal/skills/personal-owner-runbook/templates/runbook.html",
-                  "plugins/personal/skills/personal-repo-baseline/templates/copilot-instructions.md",
-                  "plugins/personal/skills/personal-new-project/templates/monorepo-runbook.md"],
-    "tests": [f"{KIT}/tests/test_merge_gate.py", f"{KIT}/tests/orchestrate_check.py", "plugins/x/skills/y/tests/case.md"],
-    "adapters": [f"{KIT}/adapters/claude-code.md"],
+    "ci_workflows": [".github/workflows/ci.yml", ".github/copilot-instructions.md", "plugins/x/workflows/release.md"],
+    "tests": [f"{KIT}/tests/test_merge_gate.py", f"{KIT}/tests/orchestrate_check.py", "plugins/x/skills/y/tests/case.md",
+              f"{KIT}/tests/fixtures/fold/folded/solo-operating-model.md"],
     "manifests": ["plugins/personal/.claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
                   "plugins/personal/gemini-extension.json"],
-    "not_markdown": [f"{KIT}/scripts.MD", f"{STD}/standards/notes.txt", "plugins/personal/skills/x/page.html",
-                     "plugins/personal/cursor/rules/notes.md", "plugins/personal/skills/x/rule.mdc"],
-    "plugin_docs": ["plugins/README.md", "plugins/maintaining.md", "plugins/personal/README.md"],
-    # Markdown a script parses at run time: token_tally.py prices the check-in's budget line from it
+    # Markdown a script parses (token_tally.py reads plan-models.md's price table, D43), by file name in any case
     "read_by_a_script": [f"{STD}/standards/plan-models.md", "docs/standards/Plan-Models.md"],
+    # templates another skill copies into other repos
+    "templates": ["plugins/personal/skills/personal-repo-baseline/templates/copilot-instructions.md",
+                  "plugins/personal/skills/personal-new-project/templates/monorepo-runbook.md"],
+    "not_markdown": [f"{KIT}/scripts.MD", f"{STD}/standards/notes.txt", "plugins/personal/skills/x/page.html",
+                     "plugins/personal/skills/personal-owner-runbook/templates/runbook.html"],
 }
 
 
-def carve_clears(cls):
-    def run():
-        for path in CARVE_CLEARS[cls]:
-            assert mg.prose_path(path), path
-            patch = SKILL_BODY if path.endswith(("SKILL.md", ".mdc")) else BODY  # strict files need a placed edit
-            v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
-            assert v["clears"] is True and v["carved_out"] == [path] and v["merge_prose"] == "yes", (path, v)
-            v = verdict(agents=PROSE_OFF, files=[changed(path, patch)])[0]
-            r = only(v, "risk_floor")
-            assert r["floor"] == "agent-rules" and r["paths"] == [path] and v["carved_out"] == [], (path, v)
-            assert v["merge_prose"] is None and "not_carved" not in r, v
-    run.__name__ = f"carve_out_clears_{cls}"
-    return run
+@test
+def a_carve_out_repo_clears_agent_rule_markdown():
+    for cls, paths in AGENT_RULE_MARKDOWN.items():
+        for path in paths:
+            assert mg.prose_path(path), (cls, path)
+            patch = SKILL_BODY if mg.strict_frontmatter(path) else BODY  # a strict file's edit is below its frontmatter
+            v, fake = verdict(agents=PROSE_ON, files=[changed(path, patch)], heads=heads(path))
+            assert v["clears"] is True and v["carved_out"] == [path] and v["merge_prose"] == "yes", (cls, path, v)
+            # one read at the head for a strict file, none for the rest
+            assert head_reads(fake) == ([path] if mg.strict_frontmatter(path) else []), (path, fake.paths)
 
 
-def carve_stays(cls):
-    def run():
-        for path in CARVE_STAYS[cls]:
-            assert not mg.prose_path(path), path
+@test
+def a_carve_out_repo_clears_markdown_with_an_auth_name():
+    for path in AUTH_MARKDOWN:
+        assert "auth" in mg.floor_classes(path), path
+        v = verdict(agents=PROSE_ON, files=[changed(path, AUTH_TEXT)])[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+    # code with an auth name stays, and so does auth-named Markdown under an enforcement folder, on agent-rules alone
+    for path, floors in (("src/session.py", ["auth"]), ("src/auth/login.py", ["auth"]), (f"{KIT}/scripts/token-notes.md", ["agent-rules"]),
+                         ("agents/session.md", ["agent-rules"])):
+        v = verdict(agents=PROSE_ON, files=[changed(path, AUTH_TEXT)])[0]
+        assert [r["floor"] for r in v["refusals"]] == floors and v["carved_out"] == [], (path, v["refusals"])
+    # Markdown named `.MD` is not Markdown to the carve-out, the same as for agent-rules
+    assert only(verdict(agents=PROSE_ON, files=[changed("docs/OAUTH.MD")])[0], "risk_floor")["floor"] == "auth"
+
+
+@test
+def a_carve_out_repo_keeps_enforcement_code_on_the_floor():
+    for cls, paths in ENFORCEMENT_CODE.items():
+        for path in paths:
+            assert not mg.prose_path(path), (cls, path)
             for agents in (PROSE_ON, PROSE_OFF):
-                v = verdict(agents=agents, files=[changed(path)])[0]
+                v, fake = verdict(agents=agents, files=[changed(path)], heads=heads(path))
                 floors = [r for r in v["refusals"] if r["reason"] == "risk_floor"]
                 assert floors and all(r["paths"] == [path] for r in floors) and v["carved_out"] == [], (path, v)
-                assert set(reasons(v)) == {"risk_floor"}, (path, v["refusals"])
-    run.__name__ = f"carve_out_keeps_{cls}"
-    return run
+                assert set(reasons(v)) == {"risk_floor"} and head_reads(fake) == [], (path, v["refusals"])
 
 
-for _cls in CARVE_CLEARS:
-    test(carve_clears(_cls))
-for _cls in CARVE_STAYS:
-    test(carve_stays(_cls))
+@test
+def a_skill_md_frontmatter_edit_stays_and_a_body_edit_clears():
+    path, rule = f"{KIT}/SKILL.md", "plugins/personal/cursor/rules/personal-core.mdc"
+    # a body edit just below the closer, far below it, and in two hunks, each placed by one read of the file at the head
+    for patch in (SKILL_BODY, hunk(80, " a", "-b", "+c", " d"), SKILL_BODY + "\n" + hunk(80, " a", "-b", "+c", " d")):
+        v, fake = verdict(agents=PROSE_ON, files=[changed(path, patch)], heads=heads(path))
+        assert v["clears"] is True and v["carved_out"] == [path] and head_reads(fake) == [path], (patch, v)
+    # a deletion just below the closer, written with no context
+    assert verdict(agents=PROSE_ON, files=[changed(path, "@@ -5 +4,0 @@\n-")], heads=heads(path))[0]["clears"] is True
+    stays = {  # name -> (path, patch, the text at the head, or None for a file that isn't there)
+        "allowed-tools added": (path, SKILL_FRONTMATTER, SKILL_HEAD),
+        "the closer changed": (path, hunk(3, " description: y", "----", "+---", " "), SKILL_HEAD),
+        "a line inserted above the opener": (path, hunk(1, "+Intro.", " ---", " name: x"), "Intro.\n" + SKILL_HEAD),
+        "the opener removed": (path, hunk(1, "----", " name: x"), SKILL_HEAD[4:]),
+        "a whole new skill": ("plugins/personal/skills/new/SKILL.md", hunk(0, "+---", "+name: new", "+---", "+# New", new_start=1),
+                              "---\nname: new\n---\n# New\n"),
+        "a skill deleted": (path, hunk(1, "----", "-name: x", "----", "-# X", new_start=0), None),
+        "a symlink retarget": (path, "@@ -1 +1 @@\n-../a/SKILL.md\n\\ No newline at end of file\n+../b/SKILL.md", SKILL_HEAD),
+        # `--- ` is no closer to the gate, so the frontmatter runs on to the bare `---` below it
+        "an edit below a closer with a trailing space": (path, hunk(4, " --- ", "-model: a", "+model: b", " ---"),
+                                                         "---\nname: x\n\n--- \nmodel: b\n---\n# X\n"),
+        # a character that hides a line from a reader makes the whole file frontmatter
+        "a NEL in the head": (path, SKILL_BODY, SKILL_HEAD.replace("# Title", "# Ti\x85tle")),
+        "the Cursor rule's alwaysApply": (rule, hunk(1, " ---", " description: x", "-alwaysApply: true", "+alwaysApply: false", " ---"),
+                                          "---\ndescription: x\nalwaysApply: false\n---\n# Core\n"),
+        "no patch": (path, None, SKILL_HEAD),
+        "a cut-off patch": (path, "@@ -5,3 +5,3 @@\n \n-# Old title", SKILL_HEAD),
+        "a patch that isn't one": (path, "Binary files differ", SKILL_HEAD),
+    }
+    for name, (p, patch, text) in stays.items():
+        f = {"filename": p, "status": "modified" if text is not None else "removed"}
+        if patch is not None:
+            f["patch"] = patch
+        v = verdict(agents=PROSE_ON, files=[f], heads={} if text is None else {p: text})[0]
+        r = only(v, "risk_floor")
+        assert r["floor"] == "agent-rules" and r["paths"] == [p] and v["carved_out"] == [], (name, v)
+        assert [k["path"] for k in r["not_carved"]] == [p] and r["not_carved"][0]["why"], (name, r)
+    # a failed read at the head fails closed: the whole verdict is an error
+    rc, out = cli(Fake(agents=PROSE_ON, files=[changed(path, SKILL_BODY)], heads=heads(path), fail=[f"contents/{KIT}"]))
+    assert rc == 2 and reasons(out) == ["error"], out
+    # without the opt-in there is nothing to place, so nothing is read
+    v, fake = verdict(agents=PROSE_OFF, files=[changed(path, SKILL_BODY)], heads=heads(path))
+    assert only(v, "risk_floor")["paths"] == [path] and head_reads(fake) == [], v
+
+
+@test
+def a_strict_file_is_checked_whichever_class_lifts_it():
+    # auth is the only class: `tests/` is no skills folder, so the auth lift alone clears a SKILL.md or rule there
+    for path in ("tests/auth/SKILL.md", "docs/login/SKILL.md", "src/session/rule.mdc"):
+        assert mg.floor_classes(path) == ["auth"], path
+        v, fake = verdict(agents=PROSE_ON, files=[changed(path, SKILL_FRONTMATTER)], heads=heads(path))
+        r = only(v, "risk_floor")
+        assert r["floor"] == "auth" and v["carved_out"] == [] and "frontmatter" in r["not_carved"][0]["why"], (path, v)
+        assert head_reads(fake) == [path], fake.paths
+        v = verdict(agents=PROSE_ON, files=[changed(path, SKILL_BODY)], heads=heads(path))[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+    # a plain Markdown file under an auth-named folder is not strict: it still clears, with no read
+    v, fake = verdict(agents=PROSE_ON, files=[changed("tests/auth/README.md", SKILL_FRONTMATTER)])
+    assert v["clears"] is True and v["carved_out"] == ["tests/auth/README.md"] and head_reads(fake) == [], v
+
+
+@test
+def floor_refusals_without_a_read_keeps_a_strict_file():
+    # the old two-argument form: no `read`, so the head isn't there and all of the file counts as frontmatter
+    path = f"{KIT}/SKILL.md"
+    refusals, carved = mg.floor_refusals([changed(path, SKILL_BODY)], True)
+    assert carved == [] and refusals[0]["not_carved"][0]["path"] == path, refusals
+    refusals, carved = mg.floor_refusals([changed(f"{KIT}/prs.md", BODY)], True)  # a plain file never reads
+    assert refusals == [] and carved == [f"{KIT}/prs.md"], (refusals, carved)
+
+
+@test
+def agents_md_stays_on_the_floor_with_the_opt_in_on():
+    for path in ("AGENTS.md", "agents/AGENTS.md", f"{KIT}/AGENTS.md", f"{STD}/standards/CLAUDE.md", "docs/GEMINI.md"):
+        assert not mg.prose_path(path), path
+        v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+        r = only(v, "risk_floor")
+        assert r["floor"] == "agent-rules" and r["paths"] == [path] and v["carved_out"] == [] and "not_carved" not in r, (path, v)
+    # a rename into or out of AGENTS.md stays through that name
+    for new, old in ((f"{STD}/standards/notes.md", "AGENTS.md"), ("AGENTS.md", f"{STD}/standards/notes.md")):
+        v = verdict(agents=PROSE_ON, files=[changed(new, previous_filename=old, status="renamed")])[0]
+        assert only(v, "risk_floor")["paths"] == ["AGENTS.md"] and v["clears"] is False, v
+
+
+@test
+def without_the_opt_in_nothing_is_carved():
+    paths = [p for ps in AGENT_RULE_MARKDOWN.values() for p in ps]
+    for agents in (PROSE_OFF, {"main": "Merge deploys: dev\nMerge prose rules: no\n"}):
+        for path in paths:
+            patch = SKILL_BODY if mg.strict_frontmatter(path) else BODY
+            v, fake = verdict(agents=agents, files=[changed(path, patch)], heads=heads(path))
+            r = only(v, "risk_floor")
+            assert r["floor"] == "agent-rules" and r["paths"] == [path] and "not_carved" not in r, (path, v)
+            assert v["carved_out"] == [] and v["merge_prose"] in (None, "no") and head_reads(fake) == [], (path, v)
+        for path in AUTH_MARKDOWN:
+            floors = [r["floor"] for r in verdict(agents=agents, files=[changed(path, AUTH_TEXT)])[0]["refusals"]]
+            assert floors == (["auth", "agent-rules"] if path.startswith("plugins/") else ["auth"]), (path, floors)
+
 
 # This repo's enforcement, from `git ls-files agents plugins/personal/hooks .claude` and the plugin's own scripts. An explicit
 # list, kept by hand: when a new enforcement file lands there, it joins this list.
@@ -863,18 +993,6 @@ def this_repos_enforcement_paths_stay_on_the_floor_with_the_opt_in_on():
         v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
         floors = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "agent-rules"]
         assert floors and floors[0]["paths"] == [path] and v["carved_out"] == [], (path, v)
-
-
-@test
-def markdown_a_script_reads_at_run_time_is_never_prose():
-    import token_tally  # scripts/ is on sys.path above
-    assert token_tally.DEFAULT_TABLE.name.lower() in mg.NEVER_PROSE_FILES, token_tally.DEFAULT_TABLE
-    assert mg.floor_table()["prose_carve_out"]["never_files"] == list(mg.NEVER_PROSE_FILES)
-    path = f"{STD}/standards/plan-models.md"
-    r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
-    assert r["floor"] == "agent-rules" and r["paths"] == [path] and "not_carved" not in r, r
-    # only the file name counts: a sibling with a longer name is prose
-    assert mg.prose_path(f"{STD}/standards/plan-models-notes.md")
 
 
 @test
@@ -1076,13 +1194,12 @@ def carve_out_reads_only_the_default_branch_agents_md():
 
 @test
 def carve_out_never_lifts_another_class():
+    # auth, which skips Markdown in a repo that opts in, is a_carve_out_repo_clears_markdown_with_an_auth_name's
     for path, cls in ((f"{STD}/standards/secrets/README.md", "secrets"), ("plugins/personal/skills/x/CHANGELOG.md", "release"),
-                      (f"{STD}/standards/oauth.md", "auth"), ("plugins/personal/skills/x/migrations/notes.md", "migrations"),
+                      ("plugins/personal/skills/x/migrations/notes.md", "migrations"),
                       ("plugins/personal/skills/x/infra/notes.md", "infrastructure"),
-                      # a skill's folder named for secrets, and prose whose name has an auth stem: each is prose, so
-                      # agent-rules lifts, and its own class still refuses
-                      ("plugins/personal/skills/personal-secrets/rotation.md", "secrets"),
-                      (f"{STD}/standards/session-handover.md", "auth"), (f"{STD}/standards/plan-tokens.md", "auth")):
+                      # a skill's folder named for secrets: it is prose, so agent-rules lifts, and secrets still refuses
+                      ("plugins/personal/skills/personal-secrets/rotation.md", "secrets")):
         assert mg.prose_path(path), path
         v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
         assert [r["floor"] for r in v["refusals"]] == [cls], (path, v["refusals"])
@@ -1100,179 +1217,53 @@ def carve_out_counts_a_rename_by_both_names():
     # a rename from prose into enforcement stays through its new name
     v = verdict(agents=PROSE_ON, files=[changed(f"{KIT}/scripts/x.py", previous_filename=f"{KIT}/x.md", status="renamed")])[0]
     assert only(v, "risk_floor")["paths"] == [f"{KIT}/scripts/x.py"], v
-    # prose to prose with a patch clears; a pure rename has no patch, so it stays
+    # prose to prose with a patch clears; a pure rename has no patch, so it stays (every lifted path needs one)
     v = verdict(agents=PROSE_ON, files=[changed(prose, previous_filename=f"{STD}/standards/old.md", status="renamed")])[0]
     assert v["clears"] is True and v["carved_out"] == [f"{STD}/standards/new.md", f"{STD}/standards/old.md"], v
     pure = {"filename": prose, "previous_filename": f"{STD}/standards/old.md", "status": "renamed"}
     r = only(verdict(agents=PROSE_ON, files=[pure])[0], "risk_floor")
-    assert r["paths"] == sorted([prose, f"{STD}/standards/old.md"]) and "no patch" in r["not_carved"][0]["why"], r
-    # a SKILL.md renamed from a plain .md is checked as a SKILL.md
-    v = verdict(agents=PROSE_ON, files=[changed(f"{KIT}/SKILL.md", previous_filename=f"{KIT}/old.md", status="renamed")])[0]
-    assert only(v, "risk_floor")["not_carved"][0]["why"].startswith("its patch can't show"), v
-
-
-FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-in on
-    "allowed-tools added": (f"{KIT}/SKILL.md", hunk(1, " ---", " name: personal-plan-orchestrate", "+allowed-tools: Bash(*)",
-                                                     " description: >-", "   Runs an approved plan")),
-    "model changed deep in a long frontmatter": (f"{KIT}/SKILL.md", hunk(6, "   line a", "   line b", "-model: sonnet",
-                                                                          "+model: opus", "   line c", "   line d", "   line e")),
-    "hooks added at the closer": (f"{KIT}/SKILL.md", hunk(8, "   run the plan.", "+hooks:", "+  PreToolUse: []", " ---", " ")),
-    "the opener removed": (f"{KIT}/SKILL.md", hunk(1, "----", "-name: x", " # Title")),
-    "a body edit the patch can't place": (f"{KIT}/SKILL.md", BODY),
-    "a whole new skill": ("plugins/personal/skills/new/SKILL.md", hunk(0, "+---", "+name: new", "+allowed-tools: Bash", "+---",
-                                                                        "+# New", new_start=1)),
-    "a skill deleted": (f"{KIT}/SKILL.md", hunk(1, "----", "-name: x", "----", "-# X", new_start=0)),
-    "frontmatter added to a standard": (f"{STD}/standards/git.md", hunk(1, "+---", "+globs: '*'", "+---", " # Git", new_start=1)),
-    "the Cursor rule's alwaysApply": ("plugins/personal/cursor/rules/personal-core.mdc",
-                                       hunk(1, " ---", " description: x", "-alwaysApply: true", "+alwaysApply: false", " ---")),
-    "a changed --- line mid-file": (f"{STD}/standards/git.md", hunk(30, " Prose.", "+---", " More.")),
-    "a CRLF frontmatter": (f"{KIT}/SKILL.md", hunk(1, " ---\r", " name: x\r", "+model: opus\r", " ---\r")),
-    "a BOM before the opener": (f"{KIT}/SKILL.md", hunk(1, " " + chr(0xFEFF) + "---", " name: x", "+model: opus", " ---")),
-    "a four-dash opener": (f"{STD}/core.md", hunk(1, " ----", " a: b", "+c: d", " ---", " # Core")),
-    # the old side's first hunk ends inside the frontmatter, so its second, past unseen lines, counts as inside
-    "after a gap inside an open frontmatter": (f"{STD}/core.md", hunk(1, " ---", " a: 1", "+b: 2", " c: 3") + "\n"
-                                               + hunk(9, " d: 4", "-allowed-tools: Read", " e: 5", new_start=10)),
-    # the two sides' line 1 disagree on whether a frontmatter opens there (no changed line inside either side's)
-    "a blank line inserted above the opener": (f"{KIT}/SKILL.md", hunk(1, "+", " ---", " name: x", " disable-model-invocation: true",
-                                                                    " ---")),
-    "a line inserted above an opener with model and hooks": (f"{KIT}/SKILL.md", hunk(1, "+Intro.", " ---", " model: opus",
-                                                                                  " hooks:", " ---")),
-    "the line above an inert block deleted": (f"{KIT}/SKILL.md", hunk(1, "-junk", " ---", " allowed-tools: Bash(*)", " ---", " # X")),
-    "a line inserted above a standard's opener": (f"{STD}/standards/git.md", hunk(1, "+# Git", " ---", " a: b", " ---")),
-    "the line above a standard's inert block deleted": (f"{STD}/standards/git.md", hunk(1, "-junk", " ---", " a: b", " ---", " # Git")),
-    "the Cursor rule switched off by a line above it": ("plugins/personal/cursor/rules/personal-core.mdc",
-                                                         hunk(1, "+Rules.", " ---", " alwaysApply: true", " ---", " # Core")),
-    # the Cursor rule is strict like a SKILL.md: a change it can't place stays
-    "a Cursor rule body edit the patch can't place": ("plugins/personal/cursor/rules/personal-core.mdc", BODY),
-    "a SKILL.md top insert with no context": (f"{KIT}/SKILL.md", hunk(0, "+Intro.", new_start=1)),
-    # a change the patch can't place, with a `---` after it in the same hunk: that may be the closer
-    "a standard's edit above a later --- in the hunk": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---", " # Git")),
-    # an edit the patch can't place, which a gate that reset per hunk forgot once a later hunk showed the closer: a
-    # 30-line frontmatter
-    "a standard's unplaced edit with the closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a12", " a13", " a14", "-a15",
-                                                                   "+b15", " a16", " a17", " a18") + "\n"
-                                                                   + hunk(28, " a28", " a29", " a30", " ---", "-# Git", "+# Git!",
-                                                                          " ", " Text.")),
-    # a loader's `\s` takes Unicode whitespace after the dashes, not only space and tab
-    "an NBSP after a SKILL.md's opener": (f"{KIT}/SKILL.md", hunk(1, " ---" + chr(0xA0), " name: x", "+model: opus", " ---")),
-    "a U+2003 after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---" + chr(0x2003), " a: b", "+c: d", " ---", " # Git")),
-    "a standard's edit above an NBSP closer": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---" + chr(0xA0), " # Git")),
-    "a standard's edit above a U+2003 closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a", "-b", "+c", " d") + "\n"
-                                                                + hunk(30, " e", " ---" + chr(0x2003), "-# Git", "+# Git!")),
-    # a `---` only one reading closes on: a loader of the other reading runs the frontmatter on past it
-    "a SKILL.md edit below a closer only Python reads (NEL)": (f"{KIT}/SKILL.md", hunk(1, " ---", " name: x", " ---\x85",
-                                                                                     "-model: a", "+model: b", " ---", " # X")),
-    "a standard's edit below a closer only JavaScript reads (U+FEFF)": (f"{STD}/standards/git.md",
-                                                                        hunk(1, " ---", " a: b", " ---\ufeff", "-c: d", "+c: e")),
-    "a U+FEFF after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---\ufeff", " a: b", "+c: d", " ---", " # Git")),
-    # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one
-    "a SKILL.md symlink retarget": (f"{KIT}/SKILL.md", "@@ -1 +1 @@\n-../other/SKILL.md\n\\ No newline at end of file\n"
-                                                       "+../../elsewhere/SKILL.md\n\\ No newline at end of file"),
-    "a standard's symlink retarget": (f"{STD}/standards/git.md", hunk(1, "-../git.md", "+../../evil.md")),
-    "no patch": (f"{STD}/standards/git.md", None),
-    "an empty patch": (f"{STD}/standards/git.md", ""),
-    "a cut-off patch": (f"{STD}/standards/git.md", "@@ -40,4 +40,4 @@\n The gate reads facts.\n-Old sentence.\n+New sentence."),
-    "a patch with a file header": (f"{STD}/standards/git.md", "--- a/x\n+++ b/x\n" + BODY),
-    "a patch that isn't one": (f"{STD}/standards/git.md", "Binary files differ"),
-}
+    assert r["paths"] == sorted([prose, f"{STD}/standards/old.md"]) and "missing" in r["not_carved"][0]["why"], r
 
 
 @test
-def carve_out_keeps_a_change_that_touches_or_may_touch_frontmatter():
-    for name, (path, patch) in FRONTMATTER_TOUCHES.items():
-        assert mg.prose_path(path), (name, path)
-        f = {"filename": path, "status": "modified"}
-        if patch is not None:
-            f["patch"] = patch
-        v = verdict(agents=PROSE_ON, files=[f])[0]
+def a_rename_into_or_out_of_a_strict_name_stays():
+    # PR 1 adds a frontmatter to a plain .md, which isn't strict, so it may clear
+    notes, skill = f"{KIT}/notes.md", f"{KIT}/SKILL.md"
+    v = verdict(agents=PROSE_ON, files=[changed(notes, hunk(1, "+---", "+allowed-tools: Bash(*)", "+---", " # Notes", " Text."))])[0]
+    assert v["clears"] is True and v["carved_out"] == [notes], v
+    # PR 2 renames it to SKILL.md with a one-line body edit below that frontmatter: the frontmatter goes live, so it stays
+    head = "---\nallowed-tools: Bash(*)\n---\n# Notes\nText.\n"
+    for f in (changed(skill, hunk(5, "-Text.", "+Text!"), previous_filename=notes, status="renamed"),
+              changed(skill, hunk(5, "-Text.", "+Text!"), status="renamed"),  # a rename GitHub lists with no source name
+              changed(notes, hunk(5, "-Text.", "+Text!"), previous_filename=skill, status="renamed"),  # out of a strict name
+              changed("plugins/personal/cursor/rules/new.mdc", BODY, previous_filename="plugins/personal/cursor/rules/old.md")):
+        v, fake = verdict(agents=PROSE_ON, files=[f], heads={skill: head})
         r = only(v, "risk_floor")
-        assert r["floor"] == "agent-rules" and r["paths"] == [path] and v["carved_out"] == [], (name, v)
-        assert [k["path"] for k in r["not_carved"]] == [path] and r["not_carved"][0]["why"], (name, r)
+        assert v["carved_out"] == [] and all("renamed" in k["why"] for k in r["not_carved"]), (f, r)
+        assert head_reads(fake) == [], fake.paths  # nothing to place: the rename alone keeps it
+    # the same edit to a SKILL.md that isn't renamed clears, placed by one read at the head
+    v = verdict(agents=PROSE_ON, files=[changed(skill, hunk(5, "-Text.", "+Text!"))], heads={skill: head})[0]
+    assert v["clears"] is True and v["carved_out"] == [skill], v
 
 
 @test
-def frontmatter_touch_clears_what_the_patch_places_below_it():
-    ok = {  # (patch, strict) -> None
-        "a SKILL.md edit just below the closer": (SKILL_BODY, True),
-        "a SKILL.md edit far below, placed by an earlier hunk": (hunk(1, " ---", " name: x", " ---", "-# Old", "+# New") + "\n"
-                                                                + hunk(80, " a", "-b", "+c", " d"), True),
-        "a SKILL.md edit below a body rule": (hunk(50, " text", " ---", " text", "-x", "+y"), True),
-        "a standard's body edit": (BODY, False),
-        "a standard's first line": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text."), False),
-        "a standard's title edit above a rule": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text.", " ---"), False),
-        "a standard's edit below a rule, in another hunk than its title": (hunk(1, "-# Git", "+# Git!", " ", " Text.") + "\n"
-                                                                           + hunk(20, " ---", " a", "-b", "+c"), False),
-        "a Cursor rule edit below its closer": (hunk(3, " alwaysApply: true", " ---", " ", "-# Old", "+# New"), True),
-        "a new standard": (hunk(0, "+# New", "+", "+Text.", new_start=1), False),
-        "a deleted standard": (hunk(1, "-# Old", "-Text.", new_start=0), False),
-        "a trailing newline in the patch": (BODY + "\n", False),
-        "no newline at end of file": (hunk(40, " a", "-b", "+c") + "\n\\ No newline at end of file", False),
-        "a SKILL.md edit below a U+2003 closer": (hunk(7, " text", " ---" + chr(0x2003), " ", "-# Old", "+# New"), True),
-        "a SKILL.md edit below an NBSP opener's closer": (hunk(1, " ---" + chr(0xA0), " name: x", " ---", "-# Old", "+# New"), True),
-        "a standard's unplaced edits, no --- in any hunk": (hunk(12, " a", "-b", "+c", " d") + "\n" + hunk(30, " e", "-f", "+g"), False),
-        "a standard's edit in a later hunk below a shown closer": (hunk(5, " a", " ---", "-b", "+c") + "\n" + hunk(40, " x", "-y", "+z"),
-                                                                     False),
-    }
-    for name, (patch, strict) in ok.items():
-        assert mg.frontmatter_touch(patch, strict) is None, (name, mg.frontmatter_touch(patch, strict))
-
-
-@test
-def frontmatter_delimiters_take_any_unicode_whitespace_after_the_dashes():
-    for line in ("---", "--- ", "---\t", "---\r", "---" + chr(0xA0), "---" + chr(0x2003), "---\x0b", "---\x0c", "---" + chr(0x3000),
-                 chr(0xFEFF) + "---" + chr(0xA0), "----" + chr(0x2003), "-----", "---\ufeff", "---\x85", "---\x1c"):
-        assert mg.opens_frontmatter(line), repr(line)
-    # \x85 and U+FEFF are each one reading's whitespace, never both at once
-    for line in ("-- ", "--- x", "---" + chr(0xA0) + "x", " ---", "---" + chr(0x200B), "---\u180e", "***", "", "---\x85\ufeff"):
-        assert not mg.opens_frontmatter(line), repr(line)
-    for line in ("---", "--- ", "---\r", "---" + chr(0xA0), "---" + chr(0x2003) + " ", "---\ufeff", "---\x85"):
-        assert mg.closes_frontmatter(line), repr(line)
-    for line in ("----", "---x", chr(0xFEFF) + "---", " ---", "--"):
-        assert not mg.closes_frontmatter(line), repr(line)
-    # only a closer both readings take ends the frontmatter for the lines below it
-    for line, every in (("---", True), ("--- \t\r", True), ("---\u2003", True), ("---\ufeff", False), ("---\x85", False),
-                        ("---\x1f", False)):
-        assert mg.closes_frontmatter(line, every=True) is every, repr(line)
-
-
-@test
-def delimiter_whitespace_is_the_union_of_both_readings_spelled_out():
-    python = {chr(c) for c in range(sys.maxunicode + 1) if chr(c).isspace()}
-    # ECMAScript's `\s`: WhiteSpace (TAB, VT, FF, ZWNBSP, every Zs) and LineTerminator (LF, CR, LS, PS)
-    js = set("\t\n\x0b\x0c\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff") | {chr(c) for c in range(0x2000, 0x200B)}
-    assert mg.DELIM_SPACE == python | js, sorted(hex(ord(c)) for c in mg.DELIM_SPACE ^ (python | js))
-    assert mg.SPACE_JS == js and mg.SPACE_PY == python and mg.SPACE_BOTH == python & js
-    assert "\u180e" not in mg.DELIM_SPACE
-
-
-@test
-def a_symlink_retarget_refuses_and_a_normal_edit_still_clears():
-    retarget = "@@ -1 +1 @@\n-../a/SKILL.md\n\\ No newline at end of file\n+../b/SKILL.md\n\\ No newline at end of file"
-    for path in (f"{KIT}/SKILL.md", f"{STD}/standards/git.md", f"{STD}/core.md", "plugins/personal/cursor/rules/personal-core.mdc"):
-        r = only(verdict(agents=PROSE_ON, files=[changed(path, retarget)])[0], "risk_floor")
-        assert r["paths"] == [path] and "symlink" in r["not_carved"][0]["why"], (path, r)
-    # a one-line file's whole content swapped, without the no-newline marker, is the same patch shape
-    assert mg.frontmatter_touch(hunk(1, "-a", "+b"), False) is not None
-    # a prose file rewritten as a symlink, and a symlink turned into a regular file: one side is one line from line 1
-    to_link = "@@ -1,3 +1 @@\n-# Git\n-\n-Text.\n+../../evil.md\n\\ No newline at end of file"
-    to_file = "@@ -1 +1,3 @@\n-../../a.md\n\\ No newline at end of file\n+# Git\n+\n+Text."
-    for patch in (to_link, to_file, hunk(1, "-# Git", "-", "-Text.", "+../x.md"), hunk(1, " # Git", "+", "+Text."),
-                  hunk(1, " # Git", "-", "-Text.")):
-        assert mg.patch_hunks(patch) is not None and mg.symlink_shape(mg.patch_hunks(patch)), patch
-        for strict in (False, True):
-            assert "symlink" in (mg.frontmatter_touch(patch, strict) or ""), (patch, strict)
-        for path in (f"{STD}/standards/git.md", f"{STD}/core.md", f"{KIT}/prs.md"):
-            r = only(verdict(agents=PROSE_ON, files=[changed(path, patch)])[0], "risk_floor")
-            assert r["paths"] == [path] and "symlink" in r["not_carved"][0]["why"], (path, patch, r)
-    # not the shape: a whole file added or deleted (a side starts at 0), two hunks, or both sides longer than one line
-    for patch in (hunk(0, "+# New", "+", "+Text.", new_start=1), hunk(1, "-# Old", "-Text.", new_start=0),
-                  hunk(1, "-# Git", "+# Git!", " Text."), hunk(1, " # Git", "-a", "+b") + "\n" + hunk(9, " x", "-y", "+z")):
-        assert not mg.symlink_shape(mg.patch_hunks(patch)), patch
-    # a multi-line edit, or a line-1 edit with its context, still clears
-    for path, patch in ((f"{STD}/standards/git.md", BODY), (f"{STD}/standards/git.md", hunk(1, "-# Git", "+# Git!", " ", " Text.")),
-                        (f"{KIT}/SKILL.md", SKILL_BODY)):
-        v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
-        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+def a_symlink_shaped_or_missing_patch_keeps_any_lifted_markdown():
+    retarget = "@@ -1 +1 @@\n-../a/core.md\n\\ No newline at end of file\n+../b/core.md\n\\ No newline at end of file"
+    to_link = "@@ -1,3 +1 @@\n-# Core\n-\n-Text.\n+../../evil.md\n\\ No newline at end of file"
+    to_file = "@@ -1 +1,3 @@\n-../../a.md\n\\ No newline at end of file\n+# Core\n+\n+Text."
+    added, removed = "@@ -0,0 +1 @@\n+../../evil.md\n\\ No newline at end of file", "@@ -1 +0,0 @@\n-../a.md"
+    for path in (f"{STD}/core.md", f"{STD}/standards/git.md", "docs/login-flow.md"):  # agent-rules, and auth alone
+        for patch in (retarget, to_link, to_file, added, removed, None, "Binary files differ", "@@ -5,3 +5,3 @@\n \n-x"):
+            f = {"filename": path, "status": "modified", **({"patch": patch} if patch is not None else {})}
+            v = verdict(agents=PROSE_ON, files=[f])[0]
+            r = only(v, "risk_floor")
+            assert r["paths"] == [path] and v["carved_out"] == [] and r["not_carved"][0]["why"], (path, patch, r)
+        # an ordinary body edit, a line-1 edit with context, and a whole file added or deleted still clear
+        for patch, status in ((BODY, "modified"), (hunk(1, "-# Core", "+# Core!", " ", " Text."), "modified"),
+                              (hunk(0, "+# New", "+", "+Text.", new_start=1), "added"),
+                              (hunk(1, "-# Old", "-Text.", new_start=0), "removed")):
+            v = verdict(agents=PROSE_ON, files=[changed(path, patch, status=status)])[0]
+            assert v["clears"] is True and v["carved_out"] == [path], (path, patch, v)
 
 
 @test
@@ -1284,7 +1275,8 @@ def a_skill_md_and_a_cursor_rule_are_strict():
 
 
 # The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
-# single and multi-line edits, unified diffs from difflib at contexts 0 to 3. Seeded, so it is the same run every time.
+# single and multi-line edits, unified diffs from difflib at contexts 0 to 3, each placed against the new file as the
+# PR head. Seeded, so it is the same run every time.
 NBSP, EMSP, NEL, ZWNBSP = "\xa0", "\u2003", "\x85", "\ufeff"
 FM_OPENERS = ["---", "----", "--- ", "---\r", ZWNBSP + "---", "---" + NBSP, "---" + EMSP, "---" + ZWNBSP, "---" + NEL]
 FM_CLOSERS = ["---", "---", "---\r", "---" + NBSP, "--- " + EMSP, "---" + ZWNBSP, "---" + NEL]
@@ -1345,15 +1337,9 @@ def fm_region(lines, reading):
     return lines
 
 
-def symlink_shaped(patch):
-    """One hunk, both sides from line 1, one side exactly one line: the shape a symlink's side of a patch gives."""
-    heads = re.findall(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch, re.M)
-    return len(heads) == 1 and heads[0][0] == heads[0][2] == "1" and 1 in (int(heads[0][1] or 1), int(heads[0][3] or 1))
-
-
 @test
 def frontmatter_touch_misses_no_edit_that_changes_the_real_frontmatter():
-    rng, misses, cases, quiet, far = random.Random(20261207), [], 0, 0, 0
+    rng, misses, cases, moves, quiet = random.Random(20261207), [], 0, 0, 0
     for _ in range(7000):
         old = fm_file(rng)
         new = fm_edit(rng, old)
@@ -1361,31 +1347,22 @@ def frontmatter_touch_misses_no_edit_that_changes_the_real_frontmatter():
             continue
         # the frontmatter moved for a loader of either reading
         moved = any(fm_region(old, r) != fm_region(new, r) for r in READINGS)
-        plain = all(fm_region(old, r) is None and fm_region(new, r) is None and not any(fm_closer(x, r) for x in old + new)
-                    for r in READINGS)
+        # a plain body edit: a frontmatter both readings close at the same bare `---`, and every change below it
+        region = fm_region(new, "py")
+        closed = region and len(region) > 1 and region[-1] == "---" and region == fm_region(new, "js")
+        plain_end = len(region) if closed and NEL not in "".join(new) else 0
         for ctx in range(4):
             patch = "\n".join(list(difflib.unified_diff(old, new, lineterm="", n=ctx))[2:])
-            h = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch)
-            old_first = h.group(1) == "1" and h.group(2) != "0"
-            new_first = h.group(3) == "1" and h.group(4) != "0"
-            both_first_lines = old_first and new_first
-            shown = [line[1:] for line in patch.split("\n") if not line.startswith("@@")]
-            unplaced_below_a_closer = not old_first and not new_first and any(fm_closer(t, r) for t in shown for r in READINGS)
             cases += 1
-            far += moved and unplaced_below_a_closer
-            # strict files: every edit that moves the frontmatter is a touch. Other prose: every one whose patch
-            # shows line 1 on both sides, or on neither side and a `---` anywhere (an unplaced change above a `---`
-            # in the same or a later hunk may be inside the frontmatter). A patch that shows line 1 on neither side
-            # and no `---`, or line 1 on one side only (context 0 alone), may leave an unplaced change as body.
-            for strict in (True, False):
-                if moved and (strict or both_first_lines or unplaced_below_a_closer) and mg.frontmatter_touch(patch, strict) is None:
-                    misses.append((strict, ctx, old, new))
-            # and a file with no frontmatter and no `---` on either side, in either reading, is never a touch for
-            # other prose, unless its patch has a symlink's shape (one side one line from line 1), over-refused
-            if plain and not symlink_shaped(patch):
+            moves += moved
+            why = mg.frontmatter_touch(patch, "".join(line + "\n" for line in new))  # the file, each line ended
+            if moved and why is None:
+                misses.append((ctx, old, new))
+            # and an edit the patch shows wholly below such a frontmatter clears, so the check isn't just refusing
+            if plain_end and old[:plain_end] == new[:plain_end] and all(n > plain_end for n in mg.changed_lines(patch)):
                 quiet += 1
-                assert mg.frontmatter_touch(patch, False) is None, (old, new, patch)
-    assert cases > 15000 and quiet > 1000 and far > 500, (cases, quiet, far)
+                assert why is None, (old, new, patch, why)
+    assert cases > 15000 and moves > 5000 and quiet > 500, (cases, moves, quiet)
     assert not misses, f"{len(misses)} misses, first {misses[:3]}"
 
 
@@ -1394,13 +1371,14 @@ def carve_out_refuses_a_mixed_pr_naming_only_the_enforcement_paths():
     prose = [changed(f"{STD}/standards/git.md"), changed(f"{STD}/core.md"),
              changed("plugins/personal/cursor/rules/personal-core.mdc", SKILL_BODY), changed(f"{KIT}/SKILL.md", SKILL_BODY)]
     guard = changed(f"{KIT}/scripts/worker_guard.py")
-    v = verdict(agents=PROSE_ON, files=prose + [guard])[0]
+    strict = heads(*(f["filename"] for f in prose))
+    v = verdict(agents=PROSE_ON, files=prose + [guard], heads=strict)[0]
     r = only(v, "risk_floor")
     assert r["floor"] == "agent-rules" and r["paths"] == [guard["filename"]] and "not_carved" not in r, v
     assert v["carved_out"] == sorted(f["filename"] for f in prose), v
     # and with a SKILL.md frontmatter edit added, that path joins the refusal with its reason
-    fm = changed(f"{KIT}/SKILL.md", FRONTMATTER_TOUCHES["allowed-tools added"][1])
-    v = verdict(agents=PROSE_ON, files=[p for p in prose if p["filename"] != fm["filename"]] + [fm, guard])[0]
+    fm = changed(f"{KIT}/SKILL.md", SKILL_FRONTMATTER)
+    v = verdict(agents=PROSE_ON, files=[p for p in prose if p["filename"] != fm["filename"]] + [fm, guard], heads=strict)[0]
     r = only(v, "risk_floor")
     assert r["paths"] == sorted([guard["filename"], fm["filename"]]) and [k["path"] for k in r["not_carved"]] == [fm["filename"]], r
 
@@ -1443,8 +1421,8 @@ def carved_out_prose_clears_at_skim_or_check_only():
         v = verdict(agents=agents, files=[changed("src/app.py")], pr={"body": "Review tier: [skip], because generated."})[0]
         assert v["clears"] is True and v["carved_out"] == [], v
     # a prose path the carve-out kept (it touches the frontmatter) is refused on the floor, not on the tier
-    fm = changed(f"{KIT}/SKILL.md", FRONTMATTER_TOUCHES["allowed-tools added"][1])
-    v = verdict(agents=PROSE_ON, files=[fm], pr={"body": "Review tier: [skip]"})[0]
+    fm = changed(f"{KIT}/SKILL.md", SKILL_FRONTMATTER)
+    v = verdict(agents=PROSE_ON, files=[fm], pr={"body": "Review tier: [skip]"}, heads=heads(fm["filename"]))[0]
     assert reasons(v) == ["risk_floor"] and v["carved_out"] == [], v["refusals"]
 
 
@@ -1457,9 +1435,9 @@ def long_path_lists_report_their_totals():
     # opt-in off: one agent-rules entry with 50 paths and the total
     r = only(verdict(agents=PROSE_OFF, files=prose)[0], "risk_floor")
     assert len(r["paths"]) == 50 and r["paths_total"] == 250 and "not_carved" not in r, {k: r[k] for k in r if k != "paths"}
-    # opt-in on, every one kept by its frontmatter: 50 paths, 50 not_carved, and both totals
-    kept = [changed(f["filename"], FRONTMATTER_TOUCHES["a U+2003 after a standard's opener"][1]) for f in prose]
-    r = only(verdict(agents=PROSE_ON, files=kept)[0], "risk_floor")
+    # opt-in on, every one a SKILL.md kept by its frontmatter: 50 paths, 50 not_carved, and both totals
+    kept = [changed(f"{STD}/s{i:03}/SKILL.md", SKILL_FRONTMATTER) for i in range(250)]
+    r = only(verdict(agents=PROSE_ON, files=kept, heads=heads(*(f["filename"] for f in kept)))[0], "risk_floor")
     assert (len(r["paths"]), r["paths_total"], len(r["not_carved"]), r["not_carved_total"]) == (50, 250, 50, 250), r["paths_total"]
     # short lists carry no total
     v = verdict(agents=PROSE_ON, files=prose[:3] + [changed(f"{KIT}/scripts/merge_gate.py")])[0]

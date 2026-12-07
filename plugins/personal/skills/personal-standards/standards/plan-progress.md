@@ -18,6 +18,7 @@ Rules:
 - The marker goes at the **end of the heading line**, after all other content, so it never collides with the tier-tag regex `^#+\s+.*\[(xdeep|deep|exec|fast)\]`.
 - Done-step regex: `\(done\)\s*$`
 - Incomplete steps: any tagged heading that does **not** match the done-step regex.
-- This and the leading `⬜` to `✅` switch are the **only** sanctioned heading mutations besides the tier tag itself. The "do not rename/renumber" rule has an explicit carve-out for appending ` (done)` and flipping the emoji.
+- ` (done)` and the leading `⬜` to `✅` switch are the sanctioned heading mutations besides the tier tag itself, and the fold below is the one other. The "do not rename/renumber" rule has an explicit carve-out for appending ` (done)` and flipping the emoji.
+- The fold: at a check-in a finished milestone's step headings become one-line bullets in the file, and their bodies move to `specs/<topic>-history.md` (`file.md` in the `personal-plan-orchestrate` skill, "Folding a finished milestone"). Steps keep their ids.
 
 The plan leaves with its PR. When its milestones come from a spec (`### m{N}` headings in `specs/`), the session that runs the step marks it in the spec in the same commit, and the PR adds its own link once it's open ([documentation.md](documentation.md#steps-within-a-milestone)).

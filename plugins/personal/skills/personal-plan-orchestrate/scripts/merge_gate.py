@@ -18,12 +18,18 @@ Every fact comes from GitHub's REST API through `gh api` (a cloud proxy
 refuses GraphQL): the PR, every page of its files with their patches, check
 runs and statuses on the head, reviews, review comments, the timeline's review
 requests, the login `gh api user` returns, the repo's default branch and
-`AGENTS.md` at that branch's head (never the PR's own copy). The one text it
-reads from the PR is its `Review tier:` line (outside code fences): the leading tier
-and the risk tags anywhere on it, and those can only refuse. The risk floor is computed from paths alone. A repo
-can lower it in one place only: `Merge prose rules: yes` in that `AGENTS.md`
-lifts the `agent-rules` class from prose paths whose patch leaves any
-frontmatter alone (PROSE below); every other class and path stays.
+`AGENTS.md` at that branch's head (never the PR's own copy). From the PR it
+reads two texts: its `Review tier:` line (outside code fences), the leading
+tier and the risk tags anywhere on it, which can only refuse; and, with the
+carve-out on, each changed SKILL.md or Cursor rule at the PR head, whose
+content only decides where its frontmatter ends, so a read can keep a path on
+the floor but never clear one the rest refuses. The risk floor is computed from
+paths and patches. A repo can lower it in one place only: `Merge prose rules:
+yes` in that `AGENTS.md` lifts the `auth` class from Markdown and the
+`agent-rules` class from agent-rule Markdown outside the enforcement folders,
+when the patch is readable and not a symlink's shape, a SKILL.md or Cursor rule
+is not renamed, and its edit is below its frontmatter (the carve-out below);
+every other class and path stays.
 
 The command line is the only input. The API callable is an argument of
 gate() and main() so tests can pass a fake; the CLI entry never does, and
@@ -38,6 +44,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.parse
 
 PER_PAGE = 100
 MAX_PAGES = 100
@@ -115,38 +122,28 @@ AUTH_STEMS = ("auth", "login", "passw", "credential", "permission", "session", "
               "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault")
 AUTH_CONTAINS = ("crypt",)
 
-# The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`.
-# It lifts the agent-rules class, and nothing else, from a path when all of these hold:
-#   - the path matches a PROSE pattern and its file name ends in `.md` (`.mdc` for the Cursor rule);
-#   - no directory on the path is in NEVER_PROSE or starts with a dot, and its file name isn't in NEVER_PROSE_FILES;
-#   - every agent-rules pattern the path matches is in LIFTED (so AGENTS.md, CLAUDE.md, `.claude/**`,
-#     `*-plugin/**` and `allowlists/**` keep it on the floor);
+# The prose carve-out, on only where AGENTS.md on the default branch says `Merge prose rules: yes`. A Markdown path
+# (`.md`, or `.mdc` for a Cursor rule; case-sensitive) leaves the auth class wherever it is, and leaves agent-rules when:
+#   - no directory on it is in NEVER_PROSE (where enforcement lives: scripts, hooks, guards, tests and their fixtures,
+#     allowlists, agent definitions, CI, and templates copied into other repos) or starts with a dot (`.claude/`,
+#     `.github/`), and its file name isn't in NEVER_PROSE_FILES;
+#   - every agent-rules pattern it matches is in LIFTED (so AGENTS.md, CLAUDE.md, `*-plugin/**`, `agents/**`,
+#     `bin/**` and the rest keep it on the floor);
 #   - every character of the path is in RECORDABLE (the root copies carved_out into a table cell);
-#   - its file entry has a patch, and the patch leaves any frontmatter alone (frontmatter_touch).
+#   - either way, its patch is readable and not a symlink's shape (markdown_patch);
+#   - for a STRICT_FRONTMATTER file, it isn't renamed, and every line its patch changes is below the frontmatter of
+#     the file at the PR head (frontmatter_touch, one read per file).
 # A rename counts by both names, so a rename from an enforcement path into a prose path stays.
-PROSE_MD = ["**/skills/**/*.md", "**/standards/*.md", "**/standards/**/*.md"]  # core.md is under skills/
-PROSE_MDC = ["plugins/*/cursor/rules/*.mdc"]  # the Cursor rule generated from core.md
-PROSE = PROSE_MD + PROSE_MDC
+MARKDOWN = (".md", ".mdc")
 NEVER_PROSE = ("scripts", "hooks", "tests", "test", "testdata", "fixtures", "allowlists", "claude-agents", "agents",
-               "adapters", "templates", "commands", "workflows", "bin")
-# Markdown a script parses at run time, so an edit there changes what code computes, not only what an agent reads:
-# token_tally.py reads plan-models.md's "Model price table" for the check-in's budget line. Matched by file name,
-# without regard to case.
+               "templates", "commands", "workflows", "bin")
+# Markdown a script parses at run time: token_tally.py reads plan-models.md's price table. By file name, any case.
 NEVER_PROSE_FILES = ("plan-models.md",)
 # A carved-out path is copied into a `## PRs` table cell, which plan_state.py splits on `|`. Only these characters
 # can be recorded safely: no `|`, backtick, control character, or non-ASCII letter that could pass for another name.
 RECORDABLE = re.compile(r"[A-Za-z0-9._/ @+()~,=-]+")
 UNRECORDABLE = "its name has characters that can't be recorded safely"
 LIFTED = ("**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**")
-BOM = chr(0xFEFF)
-# Whitespace a frontmatter delimiter may carry after its dashes, spelled out so no Python version's Unicode tables
-# change it. Loaders read it two ways, JavaScript's `\s` and Python's str.isspace, which share SPACE_BOTH; U+FEFF is
-# JavaScript's only, and FS, GS, RS, US and NEL Python's only. U+180E is neither any more.
-DELIM_SPACE = frozenset("\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff"
-                        + "".join(chr(c) for c in range(0x2000, 0x200B)))
-SPACE_JS = DELIM_SPACE - frozenset("\x1c\x1d\x1e\x1f\x85")
-SPACE_PY = DELIM_SPACE - frozenset("\ufeff")
-SPACE_BOTH = SPACE_JS & SPACE_PY
 # Files whose frontmatter a harness reads: a SKILL.md's allowed-tools, hooks and model; a Cursor rule's
 # alwaysApply and globs.
 STRICT_FRONTMATTER = ("SKILL.md", "*.mdc")
@@ -231,7 +228,6 @@ AGENT_RULES = dict((name, patterns) for name, _, patterns in FLOOR)["agent-rules
 if not set(LIFTED) <= set(AGENT_RULES):  # not an assert: `python -O` would drop it
     raise RuntimeError("LIFTED names a pattern that isn't in the agent-rules class")
 KEPT_RES = [glob_regex(p) for p in AGENT_RULES if p not in LIFTED]
-PROSE_RES = {".md": [glob_regex(p) for p in PROSE_MD], ".mdc": [glob_regex(p) for p in PROSE_MDC]}
 STRICT_RES = [glob_regex(p) for p in STRICT_FRONTMATTER]
 
 
@@ -273,79 +269,17 @@ def floor_table():
             row["stems"] = list(AUTH_STEMS)
             row["contains"] = list(AUTH_CONTAINS)
         rows.append(row)
-    carve = {"opt_in": "Merge prose rules: yes", "lifts": "agent-rules", "lifted_patterns": list(LIFTED),
-             "prose": PROSE, "never_under": list(NEVER_PROSE) + [".*"], "never_files": list(NEVER_PROSE_FILES),
-             "recordable": RECORDABLE.pattern, "strict_frontmatter": list(STRICT_FRONTMATTER)}
+    carve = {"opt_in": "Merge prose rules: yes", "lifts": ["agent-rules", "auth"], "markdown": list(MARKDOWN),
+             "lifted_patterns": list(LIFTED), "never_under": list(NEVER_PROSE) + [".*"],
+             "never_files": list(NEVER_PROSE_FILES), "recordable": RECORDABLE.pattern, "strict_frontmatter": list(STRICT_FRONTMATTER)}
     return {"floor": rows, "prose_carve_out": carve}
 
 
 def prose_path(path):
-    """Whether the carve-out may lift this path's agent-rules hit (the patch is frontmatter_touch's)."""
+    """Whether the carve-out may lift this path's agent-rules hit (a strict file's patch is frontmatter_touch's)."""
     *dirs, name = path.split("/")
-    suffix = "." + name.rsplit(".", 1)[-1] if "." in name else ""  # case-sensitive: `.MD` is not prose
-    if suffix not in PROSE_RES or any(d.startswith(".") or d.lower() in NEVER_PROSE for d in dirs):
-        return False
-    if name.lower() in NEVER_PROSE_FILES:
-        return False
-    return any(r.search(path) for r in PROSE_RES[suffix]) and not any(r.search(path) for r in KEPT_RES)
-
-
-def patch_hunks(patch):
-    """[(old_start, new_start, [(sign, text)])] of a unified diff, or None when it isn't one or a hunk's
-    line counts disagree with its header (a cut-off patch)."""
-    out, counts = [], []
-    for line in patch.split("\n"):
-        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
-        if m:
-            out.append((int(m.group(1)), int(m.group(3)), []))
-            counts.append((int(m.group(2) or 1), int(m.group(4) or 1)))
-        elif not out:
-            return None
-        elif line.startswith("\\"):
-            continue  # "\ No newline at end of file"
-        elif line == "" or line[0] in " +-":
-            out[-1][2].append((line[:1] or " ", line[1:]))
-        else:
-            return None
-    for (_, _, lines), (old_n, new_n) in zip(out, counts):
-        while lines and lines[-1] == (" ", "") and (sum(s != "+" for s, _ in lines) > old_n):
-            lines.pop()  # the patch's own trailing newline, not a context line
-        if sum(s != "+" for s, _ in lines) != old_n or sum(s != "-" for s, _ in lines) != new_n:
-            return None
-    return out or None
-
-
-def dashes_then_space(line, exact, every=False):
-    """Whether `line` is a run of dashes (exactly three when `exact`, else three or more) followed by nothing but
-    delimiter whitespace: in either loader's reading (SPACE_JS or SPACE_PY), or, with `every`, in both."""
-    m = re.match(r"---" if exact else r"-{3,}", line)
-    if not m:
-        return False
-    rest = set(line[m.end():])
-    return rest <= SPACE_BOTH if every else (rest <= SPACE_JS or rest <= SPACE_PY)
-
-
-def opens_frontmatter(line):
-    """Whether a file whose line 1 is `line` opens a frontmatter in either reading: past a BOM, three or more dashes."""
-    return dashes_then_space(line.lstrip(BOM), exact=False)
-
-
-def closes_frontmatter(line, every=False):
-    """Whether `line`, past line 1, is a frontmatter closer, a bare `---` then only whitespace: in either reading,
-    or with `every` in both. Either reading makes a change to it, or above it, a touch; only both let the lines
-    below it count as body, since a loader that reads it as text runs the frontmatter on past it."""
-    return dashes_then_space(line, exact=True, every=every)
-
-
-def symlink_shape(hunks):
-    """Whether the patch could be a symlink retargeted, or turned into a regular file or back. The files API gives
-    no mode, so a symlink's side of the patch is its one-line target: one hunk, both sides from line 1, a change,
-    and one side exactly one line (a one-line file swapped, a longer file cut to one line, or one line grown)."""
-    if len(hunks) != 1 or hunks[0][0] != 1 or hunks[0][1] != 1:
-        return False
-    lines = hunks[0][2]
-    old_n, new_n = sum(s != "+" for s, _ in lines), sum(s != "-" for s, _ in lines)
-    return any(s != " " for s, _ in lines) and 1 in (old_n, new_n)
+    return (path.endswith(MARKDOWN) and not any(d.startswith(".") or d.lower() in NEVER_PROSE for d in dirs)
+            and name.lower() not in NEVER_PROSE_FILES and not any(r.search(path) for r in KEPT_RES))
 
 
 def strict_frontmatter(path):
@@ -353,97 +287,92 @@ def strict_frontmatter(path):
     return any(r.search(path) for r in STRICT_RES)
 
 
-def frontmatter_touch(patch, strict):
-    """None when the patch provably leaves any frontmatter alone, else why the path stays on the floor.
-
-    A frontmatter opens with a dash line (`---`, or any run of three or more, then only whitespace) at line 1
-    and closes at the first `---` after it (then only whitespace), so such a `---` past line 1 is at or below
-    the closer. Whitespace is DELIM_SPACE, read two ways (JavaScript's `\\s`, Python's str.isspace): a dash
-    line either reading takes is a delimiter for every check that makes a touch, and only one both take ends
-    the frontmatter for the lines below it.
-    It touches the frontmatter when:
-      - one side of a one-hunk patch from line 1 is exactly one line (a symlink retargeted, or turned into a
-        file or back, looks like that);
-      - the two sides' line 1 disagree on whether a frontmatter opens there (a line inserted above the
-        opener switches it off; a line deleted above an inert `---` block switches it on), or a changed
-        line 1 is itself a dash run;
-      - on either side, read on its own, a changed line sits at or above the closer, or a `---` changed;
-      - a change the patch can't place (no line 1 and no `---` above it) has a `---` after it, in the same
-        hunk or a later one: that `---` may be the closer.
-    When `strict` (SKILL.md and the Cursor rule, whose frontmatter grants tools or sets when the rule
-    applies), a change the patch can't place touches it, and so does a patch that shows line 1 on one side
-    only (a top insert or delete with no context, or a whole file added or deleted)."""
+def changed_lines(patch):
+    """The head-side line numbers a unified diff changes (a deletion counts at the line after it), or None when
+    there is no patch, it isn't one, or a hunk's lines disagree with its header (a cut-off patch)."""
     if not isinstance(patch, str) or not patch.strip():
-        return "no patch to check its frontmatter"
-    hunks = patch_hunks(patch)
-    if hunks is None:
-        return "its patch is unreadable or cut off"
-    if symlink_shape(hunks):
-        return ("it replaces a one-line file, or replaces a file with one line, which is what a symlink retargeted "
-                "or turned into a file or back looks like")
-    first = []  # per side: line 1's text when the patch shows it, else None
-    for sign, pick in (("-", 0), ("+", 1)):
-        shown = [h[2] for h in hunks if h[pick] == 1 and any(s in (" ", sign) for s, _ in h[2])]
-        first.append(next(t for s, t in shown[0] if s in (" ", sign)) if shown else None)
-    if first[0] is not None and first[1] is not None:
-        if opens_frontmatter(first[0]) != opens_frontmatter(first[1]):
-            return "it switches a frontmatter on or off: the two sides disagree on whether line 1 opens one"
-    elif (first[0] is not None or first[1] is not None) and strict:
-        return "its patch shows line 1 on one side only, so it can't show the frontmatter is unchanged"
-    for sign, pick in (("-", 0), ("+", 1)):
-        # unknown: not placed yet; open: inside a frontmatter, which stays open across unseen lines
-        # until a `---` shows (the closer may sit in them: counting what follows as inside is the safe side);
-        # body: past any frontmatter.
-        state = "unknown"
-        # a change seen while the state was unknown, in this hunk or an earlier one: a `---` in any later
-        # hunk may be the closer, with the change above it inside the frontmatter
-        unplaced = False
-        for hunk in hunks:
-            start, lines = hunk[pick], [(t, s == sign) for s, t in hunk[2] if s in (" ", sign)]
-            if not lines or state == "body":
-                continue
-            for i, (text, changed) in enumerate(lines):
-                n = start + i
-                if n == 1:
-                    state = "open" if opens_frontmatter(text) else "body"
-                    if changed and state == "open":
-                        return "it changes a frontmatter delimiter"
-                elif closes_frontmatter(text):
-                    if changed:
-                        return "it changes a `---` line at or above the frontmatter's end"
-                    if unplaced:
-                        return "it changes a line above a `---` that may close the frontmatter"
-                    # One reading takes a `---` with U+FEFF, NEL or FS-US after it as text, so for that reading's
-                    # loader the frontmatter may still be open below it: a change there touches it.
-                    state = "body" if closes_frontmatter(text, every=True) else "open"
-                elif changed and state == "open":
-                    return "it changes the frontmatter"
-                elif changed and state == "unknown":
-                    if strict:
-                        return "its patch can't show the change is below the frontmatter"
-                    unplaced = True
-                if state == "body":
-                    break
+        return None
+    out, hunks, old, new, n = [], 0, 0, 0, 0  # old, new: lines the open hunk still owes; n: the next head line
+    for line in patch.split("\n"):
+        m = re.match(r"@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+        if m:
+            if old or new:
+                return None
+            old, new, hunks = int(m.group(1) or 1), int(m.group(3) or 1), hunks + 1
+            n = int(m.group(2)) + (new == 0)  # an empty side names the line before it
+        elif line.startswith("\\") or (line == "" and not (old or new)):
+            continue  # "\ No newline at end of file", or the patch's own trailing newline
+        elif not (old or new) or line[:1] not in ("", " ", "+", "-"):
+            return None
+        elif line[:1] == "+":
+            out.append(n)
+            n, new = n + 1, new - 1
+        elif line[:1] == "-":
+            out.append(n)
+            old -= 1
+        else:
+            n, old, new = n + 1, old - 1, new - 1
+        if old < 0 or new < 0:
+            return None
+    return out if hunks and not (old or new) else None
+
+
+def markdown_patch(patch):
+    """None when a lifted Markdown path's patch is readable and not a symlink's shape, else why it stays. The files API
+    gives no mode, so a symlink's side is its one-line target: one hunk, each side from line 1 (or empty, for a file
+    added or deleted), one side exactly one line, and a change (a retarget, a link made, removed, or made a file)."""
+    lines = changed_lines(patch)
+    if lines is None:
+        return "its patch is missing, unreadable or cut off"
+    hunks = re.findall(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch, re.M)
+    old_start, old_n, new_start, new_n = hunks[0] if len(hunks) == 1 else ("", "", "", "")
+    if lines and {old_start, new_start} <= {"0", "1"} and "1" in (old_n or "1", new_n or "1"):
+        return "its patch has a symlink's shape: one side is a single line from line 1"
     return None
 
 
-def floor_refusals(files, prose=False):
+def frontmatter_touch(patch, text):
+    """None when every line the patch changes is below the frontmatter of `text`, the file at the PR head, else why
+    the path stays on the floor. The frontmatter opens at line 1 (three or more dashes, past a BOM, then only
+    whitespace) and ends at the first later line that is exactly `---`, so it is never shorter than a loader's.
+    A head with no such block, or one that isn't there or has a character that can hide a line (HIDING), is all
+    frontmatter."""
+    lines = changed_lines(patch)
+    if lines is None:
+        return "its patch is missing, unreadable or cut off"
+    head = newline_lines(text) if text is not None and not hides_text(text) else [""]
+    opens = re.fullmatch(r"\ufeff?-{3,}[\s\ufeff]*", head[0])  # either loader's whitespace: Python's \s, and U+FEFF
+    end = next((i + 1 for i in range(1, len(head)) if opens and head[i] == "---"), None)
+    if end is None:
+        return "the file at the PR head has no frontmatter closed by a `---` line, so all of it counts as frontmatter"
+    if any(n <= end for n in lines):
+        return f"it changes the frontmatter (lines 1-{end} at the PR head)"
+    return None
+
+
+def floor_refusals(files, prose=False, read=None):
     """(refusals, carved_out): one risk_floor entry per class hit, with the paths (a rename's source counts,
-    case-insensitively), and the paths the prose carve-out lifted from agent-rules when `prose` is on."""
+    case-insensitively), and the paths the prose carve-out lifted when `prose` is on. `read(path)` is a strict
+    file's text at the PR head, or None when it isn't there (an absent `read` reads as not there: the file stays)."""
     hit, kept, carved = {}, {}, set()
     for f in files:
         names = [p for p in (f.get("filename"), f.get("previous_filename")) if p]
-        strict = any(strict_frontmatter(p) for p in names)
-        why = frontmatter_touch(f.get("patch"), strict) if prose and any(prose_path(p) for p in names) else None
-        for path in names:
-            for name in floor_classes(path):
-                if name == "agent-rules" and prose and prose_path(path):
-                    keep = why if RECORDABLE.fullmatch(path) else UNRECORDABLE
-                    if keep is None:
-                        carved.add(path)
-                        continue
-                    kept[path] = keep
-                hit.setdefault(name, set()).add(path)
+        classes = [(p, name) for p in names for name in floor_classes(p)]
+        # the carve-out lifts a (path, class) hit: agent-rules on a prose path, auth on any Markdown
+        lifts = [(p, name) for p, name in classes if prose and (prose_path(p) if name == "agent-rules" else name == "auth" and p.endswith(MARKDOWN))]
+        strict = bool(lifts) and any(strict_frontmatter(p) for p in names)  # whatever class lifts it, a strict file is checked
+        why = markdown_patch(f.get("patch")) if prose and any(p.endswith(MARKDOWN) for p in names) else None
+        if strict and why is None:  # a rename into or out of a strict name makes or drops a live frontmatter unchecked
+            why = ("a strict file renamed: its frontmatter starts or stops applying at a new name"
+                   if len(names) > 1 or f.get("status") == "renamed" else frontmatter_touch(f.get("patch"), read and read(f["filename"])))
+        for path, name in classes:
+            if (path, name) in lifts:
+                keep = why if RECORDABLE.fullmatch(path) else UNRECORDABLE
+                if keep is None:
+                    carved.add(path)
+                    continue
+                kept[path] = keep
+            hit.setdefault(name, set()).add(path)
     out = []
     for name, action, _ in FLOOR:
         if name not in hit:
@@ -451,10 +380,11 @@ def floor_refusals(files, prose=False):
         entry = {"reason": "risk_floor", "class": action, "floor": name, "paths": sorted(hit[name])[:LIST_MAX]}
         if len(hit[name]) > LIST_MAX:
             entry["paths_total"] = len(hit[name])
-        if name == "agent-rules" and kept:
-            entry["not_carved"] = [{"path": p, "why": kept[p]} for p in sorted(kept)[:LIST_MAX]]
-            if len(kept) > LIST_MAX:
-                entry["not_carved_total"] = len(kept)
+        not_carved = sorted(p for p in kept if p in hit[name])
+        if not_carved:
+            entry["not_carved"] = [{"path": p, "why": kept[p]} for p in not_carved[:LIST_MAX]]
+            if len(not_carved) > LIST_MAX:
+                entry["not_carved_total"] = len(not_carved)
         out.append(entry)
     # Only paths the carve-out cleared outright: a lifted path that hits another class is still refused there.
     # Every one is returned: the caller reports at most CARVED_MAX with the total.
@@ -663,16 +593,17 @@ def open_threads(comments, identity):
     return [t for t in threads.values() if t["last"].lower() != identity.lower()]
 
 
-def read_deploys(repo, default, api):
-    """AGENTS.md on the default branch's head as text, or None when the file isn't there."""
+def read_file(repo, path, ref, api):
+    """One file at `ref` as text (AGENTS.md on the default branch, a strict file at the PR head), or None when it
+    isn't there. Anything else unreadable raises, so the gate fails closed."""
     try:
-        data = api(f"repos/{repo}/contents/AGENTS.md?ref={default}")
+        data = api(f"repos/{repo}/contents/{urllib.parse.quote(path)}?ref={ref}")
     except ApiError as e:
         if e.status == 404:
             return None
         raise
     if not isinstance(data, dict) or data.get("encoding") != "base64":
-        raise ReadError("AGENTS.md on the default branch is not readable as base64 content")
+        raise ReadError(f"{short(path)} at {ref} is not readable as base64 content")
     return base64.b64decode(data.get("content") or "").decode("utf-8", "replace")
 
 
@@ -721,12 +652,12 @@ def read_facts(repo, number, api, result):
     reviews = pages(api, f"repos/{repo}/pulls/{number}/reviews")
     comments = pages(api, f"repos/{repo}/pulls/{number}/comments")
     timeline = pages(api, f"repos/{repo}/issues/{number}/timeline")
-    agents = read_deploys(repo, default, api)
+    agents = read_file(repo, "AGENTS.md", default, api)
 
     tier, tags, tier_problem = parse_tier(pr.get("body"))
     deploys, malformed = parse_deploys(agents) if agents is not None else ([], False)
     prose = parse_prose(agents) if agents is not None else None
-    floor, carved = floor_refusals(files, prose=prose == "yes")
+    floor, carved = floor_refusals(files, prose == "yes", lambda path: read_file(repo, path, head, api))
     result.update(tier=f"[{tier}]" if tier else None, risk_tags=[f"[{t}]" for t in tags],
                   merge_deploys=("prod" if "prod" in deploys else deploys[0]) if deploys else None,
                   merge_prose=prose, carved_out=carved[:CARVED_MAX])

@@ -5,13 +5,19 @@
 
 Prints one JSON object (the header, with `handle` null when there is no optional
 `Handle:` line, the steps with their run state, the PRs
-table, the Decision log, the Deviations count, the Check-in queue) and a
+table, the Decision log, the Deviations count, the Check-in queue, the
+folded milestones and what `<topic>-history.md` beside the file holds) and a
 `problems` list of shape faults. Exit 0 when `problems` is empty, 1 when it
 is not, 2 when the file can't be read.
 
 It reports shape only and says nothing about what to do next. A step with no
 `State:` line is `todo`, a missing run section is empty, and a step in no PR
-row is allowed.
+row is allowed. A folded milestone's one-line steps (`- ✅ s1 - [exec] <title>:
+`<sha>`, PR 2 (<link>)`, read only below its `Folded into [...](...-history.md)`
+line, so a progress checklist elsewhere stays prose) are `done` steps, so the
+PR rows that name them still check; the history file is read only to check
+that its ids and the file's never collide and that it holds each folded
+milestone and step.
 """
 
 import json
@@ -30,15 +36,19 @@ REVIEW_TIERS = ("[skip]", "[skim]", "[check]", "[study]")
 HEADER_LINES = ("Status", "Run branch", "Root", "Budget")
 HANDLE = re.compile(r"[a-z][a-z0-9]{0,11}")
 
+HISTORY_SECTIONS = ("Steps", "Decision log", "Deviations", "Check-in items")  # file.md "Folding a finished milestone"
+
 MARK = r"(?:(?:⬜|✅)\s+)?"  # the empty and checked boxes documentation.md puts before an id
-MILESTONE = re.compile(r"^#{2,4}\s+" + MARK + r"(m\d+)\s+-\s")
+MILESTONE = re.compile(r"^(#{2,4})\s+" + MARK + r"(m\d+)\s+-\s")
 STEP = re.compile(r"^#{3,6}\s+" + MARK + r"((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")
-HEADING = re.compile(r"^#{1,6}\s")
+FOLDED_STEP = re.compile(r"^[-*]\s+✅\s+((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")  # a folded milestone's step
+FOLDED_INTO = re.compile(r"^Folded into \[[^\]]*\]\([^)]*-history\.md\)")  # the line that marks a milestone folded
+HEADING = re.compile(r"^(#{1,6})\s")
 SECTION = re.compile(r"^##\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
 ITEM = re.compile(r"^###\s+C(\d+)\b\s*(.*?)\s*$")
 DECISION = re.compile(r"^[-*]\s+\*\*D(\d+)\b,?\s*([A-Za-z-]*)")
-DEVIATION = re.compile(r"^\d+\.\s")
+DEVIATION = re.compile(r"^(\d+)\.\s")
 STEP_REF = re.compile(r"((?:m\d+\.)?s\d+)(?:\s*-\s*((?:m\d+\.)?s\d+))?")
 COMMIT = re.compile(r"`([0-9a-f]{7,40})`")
 
@@ -120,25 +130,50 @@ def state_line(text):
             int(pr.group(1)) if pr else None, "C" + item.group(1) if item else None)
 
 
+def folded_step(sid, m, n):
+    """A folded milestone's one-line step: `done`, with the line's last backticked sha and its `PR <row>`."""
+    commits = COMMIT.findall(m.group(3))
+    pr = re.search(r"\bPR\s+(\d+)", m.group(3))
+    return {"id": sid, "tier": m.group(2) if m.group(2) in TIERS else None, "state": "done",
+            "commit": commits[-1] if commits else None, "pr": int(pr.group(1)) if pr else None, "holder": None,
+            "item": None, "line": n, "folded": True, "_heading_done": True, "_state_line": n}
+
+
 def steps_of(lines, problems):
-    """The steps in file order, each with the run state its `State:` line gives."""
-    steps, milestone = [], None
+    """The steps in file order, each with the run state its `State:` line gives, and the milestones folded."""
+    steps, milestone, inside, folded, headed = [], None, None, {}, set()
     for i, (n, line, fenced) in enumerate(lines):
         if fenced:
             continue
         mm = MILESTONE.match(line)
+        hm = HEADING.match(line)
         if mm:
-            milestone = mm.group(1)
+            milestone, inside = mm.group(2), [mm.group(2), len(mm.group(1)), False]
+        elif hm and inside and len(hm.group(1)) <= inside[1]:
+            inside = None  # a heading at the milestone's level or above ends it, so a folded line elsewhere is prose
+        elif inside and FOLDED_INTO.match(line):
+            inside[2] = True  # only below this line are `- ✅ s<N> - ...` bullets steps, not a progress checklist
+        fm = FOLDED_STEP.match(line) if inside and inside[2] else None
+        if fm:
+            sid = fm.group(1) if "." in fm.group(1) else f"{inside[0]}.{fm.group(1)}"
+            folded.setdefault(inside[0], n)
+            steps.append(folded_step(sid, fm, n))
+            continue
+        if inside and inside[2] and re.match(r"[-*]\s", line):  # a list line that isn't a folded step would drop a step
+            problems.append(f"line {n}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)")
+            continue
         m = STEP.match(line)
         if not m:
             continue
         sid = m.group(1)
         if "." not in sid and milestone:
             sid = f"{milestone}.{sid}"
+        if inside:
+            headed.add(inside[0])
         tier = m.group(2) if m.group(2) in TIERS else None
         heading_done = bool(re.search(r"\(done\)\s*$", m.group(3)))
         step = {"id": sid, "tier": tier, "state": "todo", "commit": None, "pr": None, "holder": None, "item": None, "line": n,
-                "_heading_done": heading_done, "_state_line": n}
+                "folded": False, "_heading_done": heading_done, "_state_line": n}
         steps.append(step)
         first = True
         for n2, line2, fenced2 in lines[i + 1:]:
@@ -153,12 +188,19 @@ def steps_of(lines, problems):
             elif m2:
                 problems.append(f"line {n2}: `State:` must be the first line under the step heading")
             first = False
-    return steps
+    for mid in sorted(set(folded) & headed, key=folded.get):
+        problems.append(f"line {folded[mid]}: milestone {mid} mixes folded step lines with step headings; "
+                        "fold a milestone only when it is finished, all of it at once")
+    return steps, list(folded)
 
 
 def check_steps(steps, queue_ids, problems):
     for s in steps:
         at = f"line {s['_state_line']}"
+        if s["folded"]:
+            if not s["commit"]:
+                problems.append(f"{at}: folded step {s['id']} has no commit (a backticked sha)")
+            continue
         if s["state"] not in STEP_STATES:
             problems.append(f"{at}: State `{s['state']}` is not one of {', '.join(STEP_STATES)}")
             continue
@@ -234,6 +276,9 @@ def prs_of(body, steps, problems):
             claimed.setdefault(sid, row)
             if state in ("ready",) + MERGED_STATES and sid in by_id and by_id[sid]["state"] != "done":
                 problems.append(f"{where}: PR row {row} is {state} but step {sid} is {by_id[sid]['state']}, not done")
+            if state not in MERGED_STATES and sid in by_id and by_id[sid]["folded"]:
+                problems.append(f"{where}: PR row {row} is {state}, not merged, but step {sid} is folded: "
+                                "a milestone folds only once every PR that holds its steps merged")
         number = re.search(r"/pull/(\d+)|#(\d+)", link)
         tags = re.findall(r"\[[\w-]+\]", tier_cell)
         tier = next((t for t in tags if t in REVIEW_TIERS), None)
@@ -298,20 +343,67 @@ def queue_of(body, problems):
     return out
 
 
-def parse(text):
-    problems = []
+def deviation_numbers(body):
+    return [int(m.group(1)) for _, line in body if (m := DEVIATION.match(line))]
+
+
+def history_of(text, problems):
+    """What `<topic>-history.md` holds: its folded milestones, Decision log ids, deviation numbers and walked items."""
+    lines = read_lines(text)
+    _, named = sections(lines)
+    milestones, steps = [], []
+    for _, line in named.get("Steps", []):
+        m, s = MILESTONE.match(line), STEP.match(line)
+        if m and m.group(2) not in milestones:
+            milestones.append(m.group(2))
+        elif s and milestones:
+            steps.append(s.group(1) if "." in s.group(1) else f"{milestones[-1]}.{s.group(1)}")
+    return {"milestones": milestones, "steps": steps,
+            "decisions": [d["id"] for d in decisions_of(named.get("Decision log", []), problems)],
+            "deviations": deviation_numbers(named.get("Deviations", [])),
+            "items": [q["id"] for q in queue_of(named.get("Check-in items", []), problems)]}
+
+
+def check_history(out, folded, deviations, history, problems):
+    """Ids stay global across the file and its history, and the history holds every folded milestone."""
+    if history is None:
+        for mid in folded:
+            problems.append(f"milestone {mid} is folded but there is no `<topic>-history.md` beside the file")
+        return
+    for mid in folded:
+        if mid not in history["milestones"]:
+            problems.append(f"milestone {mid} is folded but its history has no {mid} heading under `## Steps`")
+    for s in out["steps"]:
+        if s["folded"] and s["id"].split(".")[0] in history["milestones"] and s["id"] not in history["steps"]:
+            problems.append(f"line {s['line']}: folded step {s['id']} is not under {s['id'].split('.')[0]} "
+                            "in its history's `## Steps`")
+    for what, ours, theirs in (("decision", [d["id"] for d in out["decisions"]], history["decisions"]),
+                               ("queue item", [q["id"] for q in out["queue"]], history["items"]),
+                               ("deviation", deviations, history["deviations"])):
+        for dup in sorted(set(ours) & set(theirs), key=str):
+            problems.append(f"{what} {dup} is in the file and in its history: ids are never reused")
+
+
+def parse(text, history=None):
+    """The file's shape. `history` is the text of `<topic>-history.md` beside it, or None when there is none."""
+    problems, history_problems = [], []
     lines = read_lines(text)
     pre, named = sections(lines)
     out = header(pre, problems)
     queue = queue_of(named.get("Check-in queue", []), problems)
-    steps = steps_of(lines, problems)
+    steps, folded = steps_of(lines, problems)
     check_steps(steps, {q["id"] for q in queue}, problems)
     out["steps"] = [{k: v for k, v in s.items() if not k.startswith("_")} for s in steps]
     out["prs"] = prs_of(named.get("PRs", []), steps, problems)
     out["decisions"] = decisions_of(named.get("Decision log", []), problems)
-    out["deviations"] = sum(1 for _, line in named.get("Deviations", []) if DEVIATION.match(line))
+    deviations = deviation_numbers(named.get("Deviations", []))
+    out["deviations"] = len(deviations)
     out["queue"] = queue
+    out["folded"] = folded
+    out["history"] = None if history is None else history_of(history, history_problems)
+    check_history(out, folded, deviations, out["history"], problems)
     out["problems"] = sorted(problems, key=lambda p: int(m.group(1)) if (m := re.match(r"line (\d+):", p)) else 0)
+    out["problems"] += [f"history {p}" for p in history_problems]
     return out
 
 
@@ -319,12 +411,15 @@ def main(argv):
     if len(argv) != 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip().split("\n\n")[0], file=sys.stderr)
         return 2
+    path = Path(argv[1])
+    beside = path.with_name(path.stem + "-history.md")
     try:
-        text = Path(argv[1]).read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
+        history = beside.read_text(encoding="utf-8") if beside.is_file() else None
     except (OSError, UnicodeDecodeError) as err:
-        print(f"plan_state: can't read {argv[1]}: {err}", file=sys.stderr)
+        print(f"plan_state: can't read {argv[1]} or its history: {err}", file=sys.stderr)
         return 2
-    out = parse(text)
+    out = parse(text, history)
     print(json.dumps(out, indent=1))
     return 1 if out["problems"] else 0
 
