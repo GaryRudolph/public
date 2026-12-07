@@ -21,6 +21,27 @@ installs. This file only covers the layout of this repo.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
 
+## Merging
+
+Inside a run the root merges what the merge gate clears
+(`plugins/personal/skills/personal-plan-orchestrate/scripts.md` "The merge
+gate"). Merging to `main` deploys only the Owner's dev environment, and the
+prose rules (standards and skills' Markdown, `core.md`, the Cursor rule) may
+merge by the root; this repo's enforcement paths, which the gate's floor
+lists, stay with the Owner: the gate and the other scripts, hooks, guards
+and tests under `plugins/`, everything under `agents/`, `bin/`, `dotfiles/`,
+`macos-launchers/` and `setup/`, `.claude/` settings, and this file. In
+practice standards and other skills' Markdown clear at `[skim]` or
+`[check]`; a `SKILL.md` edit waits for the Owner unless its patch shows the
+frontmatter's closing `---` above the change, and so does any PR that
+touches a plugin's `README.md` (a skill-behavior change updates it), which
+isn't prose. The gate reads the two lines below from `main`,
+so each stays at the start of its own line.
+
+Merge deploys: dev
+
+Merge prose rules: yes
+
 ## Docs
 
 Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
@@ -38,6 +59,7 @@ Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
 | Add or remove a top-level directory | the root `README.md` "Everything else" table, and a landing `README.md` in it |
 | Add, remove or repurpose a file in `dotfiles/`, `setup/` or `bin/` | that folder's `README.md` |
 | Change what the `agents/` installer writes | `agents/README.md` and `agents/runbook.md` |
+| Change the merge gate's floor, its prose carve-out, or this file's `## Merging` lines | `personal-plan-orchestrate/scripts.md` "The merge gate" and `prs.md` "Merging", solo.md "PRs and merges", and the `personal-plan-orchestrate` section of `plugins/personal/README.md` |
 | Add, rename or replace a file in `resume/` (a new resume version, a bio, the photo) | the table in `resume/README.md`, and the resume PDF link in `user-manual/README.md` |
 
 Links inside `standards/` stay inside it: the folder is also reached through

@@ -47,7 +47,9 @@ One message, short enough for a phone:
 
 1. The file's link on the run branch, and the run's state in a sentence.
 2. **Landed** since the last check-in: each merged PR with its link and
-   tier, and whether the root or the Owner merged it.
+   tier, and whether the root or the Owner merged it. Under each PR the
+   root merged, **Rule changes merged without you**: the `carved_out` paths
+   its row records, when there are any.
 3. **Waiting for the Owner**: each `ready` PR with its link, in merge order,
    and why the gate left it.
 4. **Still running**: which units, where.

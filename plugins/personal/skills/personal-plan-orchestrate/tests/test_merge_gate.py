@@ -4,9 +4,12 @@
 
 import base64
 import contextlib
+import difflib
 import io
 import json
 import os
+import random
+import re
 import stat
 import subprocess
 import sys
@@ -138,6 +141,7 @@ def a_clean_pr_clears():
     assert v["clears"] is True and v["refusals"] == [], v
     assert (v["repo"], v["pr"], v["head_sha"], v["base"], v["identity"]) == (REPO, PR, HEAD, "main", ME), v
     assert (v["tier"], v["risk_tags"], v["merge_deploys"]) == ("[check]", [], "dev"), v
+    assert (v["merge_prose"], v["carved_out"]) == (None, []), v
     assert not fake.puts
 
 
@@ -160,6 +164,11 @@ def floor_flag_prints_one_table():
     by = {row["floor"]: row for row in table}
     assert by["migrations"]["class"] == "one-way" and by["ci"]["class"] == "owner", by
     assert "oauth" in by["auth"]["words"] and ".github/**" in by["ci"]["patterns"], by
+    carve = json.loads(r.stdout)["prose_carve_out"]
+    assert carve["opt_in"] == "Merge prose rules: yes" and carve["lifts"] == "agent-rules", carve
+    assert set(carve["lifted_patterns"]) <= set(by["agent-rules"]["patterns"]), carve
+    assert "AGENTS.md" not in carve["lifted_patterns"] and ".claude/**" not in carve["lifted_patterns"], carve
+    assert {"scripts", "hooks", "tests", "allowlists", "claude-agents", "templates"} <= set(carve["never_under"]), carve
 
 
 @test
@@ -314,6 +323,100 @@ def risk_tag_on_the_tier_line():
     assert reasons(v) == ["tier", "risk_tag"], v["refusals"]
 
 
+def tier_of(body):
+    return mg.parse_tier(body)
+
+
+@test
+def a_risk_tag_anywhere_on_the_tier_line_refuses():
+    for tag in mg.RISK_TAGS:
+        for line in (f"Review tier: [check], because x [{tag}].", f"Review tier: [skim] `[{tag}]`", f"Review tier: [skip] see [{tag}]",
+                     f"Review tier: [check] [{tag}]", f"Review tier: [check], x [pii]; y [{tag}]"):
+            v = verdict(pr={"body": line})[0]
+            assert "risk_tag" in reasons(v) and f"[{tag}]" in v["risk_tags"], (line, v["refusals"])
+            assert next(r for r in v["refusals"] if r["reason"] == "risk_tag")["class"] == "owner"
+    # the exact form the review found: it used to clear
+    only(verdict(pr={"body": "Review tier: [check], because x [security]."})[0], "risk_tag")
+    # tags unite across lines and across the leading run and the rest of the line
+    assert tier_of("Review tier: [check] [pii], x [security]\nReview tier: [check] [hotspot]") == (
+        "check", ["pii", "security", "hotspot"], None)
+    assert tier_of("Review tier: [check], x [security] again [security]")[1] == ["security"]
+
+
+@test
+def risk_tags_match_without_regard_to_case_or_inner_spaces():
+    for line in ("Review tier: [check], x [SECURITY]", "Review tier: [check], x [Security]", "Review tier: [check], x [ security ]",
+                 "Review tier: [check] [Hotspot]", "Review tier: [check] [PII] [Financial]"):
+        only(verdict(pr={"body": line})[0], "risk_tag")
+    assert tier_of("Review tier: [Check], x [SECURITY]") == ("check", ["security"], None)
+    assert tier_of("Review tier: [STUDY]")[0] == "study"
+
+
+@test
+def a_bracket_that_is_not_a_known_risk_tag_later_on_the_line_is_prose():
+    # only the leading run counts every tag (an unknown one there refuses, see risk_tag_on_the_tier_line);
+    # later on the line only the known risk tags count
+    for line in ("Review tier: [check], see [1] and [the plan] and [made-up]", "Review tier: [check], the [link](http://x) is fine"):
+        assert verdict(pr={"body": line})[0]["clears"] is True, line
+    # a markdown link whose text is a risk tag counts: the gate can't tell it from a tag, so it refuses
+    only(verdict(pr={"body": "Review tier: [check], see [security](https://x)"})[0], "risk_tag")
+
+
+@test
+def the_tier_key_matches_without_regard_to_case():
+    for key in ("review tier:", "REVIEW TIER:", "Review Tier:", "review TIER :"):
+        assert tier_of(f"{key} [check] [security]") == ("check", ["security"], None), key
+        assert tier_of(f"  {key} [skim]") == ("skim", [], None), key
+    only(verdict(pr={"body": "review tier: [check], because x [security]"})[0], "risk_tag")
+    assert "tier" in reasons(verdict(pr={"body": "review tier: [study]"})[0])  # a lowercase key is read, so [study] refuses
+    # a lowercase line that names a different tier than the plain one is a conflict, not an ignored line
+    only(verdict(pr={"body": "Review tier: [skim]\nreview tier: [check]"})[0], "tier")
+
+
+@test
+def a_tier_word_elsewhere_on_the_line_never_becomes_the_tier():
+    assert tier_of("Review tier: [check], because the old [study] area is gone") == ("check", [], None)
+    assert tier_of("Review tier: [skim] was [check] before") == ("skim", [], None)
+    assert tier_of("Review tier: because [check]")[0] is None  # no leading tier: the line names none
+    assert tier_of("Review tier: see [skip] and [security]") == (None, ["security"], "the Review tier line names no tier")
+    assert tier_of("Review tier: [check] [skim]")[2] is not None  # two leading tiers still conflict
+
+
+FENCE = "`" * 3
+
+
+@test
+def review_tier_lines_inside_fenced_code_are_skipped():
+    risky = "Review tier: [skim] [security]"
+    for fence in (FENCE, "~~~", "`" * 4, FENCE + "text", "  " + FENCE):
+        close = fence.strip().rstrip("text")  # the info string is not part of the closer
+        body = f"Review tier: [check]\n\n{fence}\n{risky}\n{close}\n"
+        assert tier_of(body) == ("check", [], None), (fence, tier_of(body))
+        # a fenced example is no tier line: with only the fenced one the body names none
+        only_fenced = f"{fence}\nReview tier: [skim]\n{close}\n"
+        assert tier_of(only_fenced) == (None, [], "the body has no Review tier line"), (fence, tier_of(only_fenced))
+    # a fenced [skim] never wins over the real [study] line
+    body = f"{FENCE}\nReview tier: [skim]\n{FENCE}\nReview tier: [study]\n"
+    assert tier_of(body)[0] == "study"
+    assert "tier" in reasons(verdict(pr={"body": body})[0])
+    # a fence with a different character or a shorter run doesn't close the block
+    assert tier_of(f"{FENCE}\nReview tier: [skim]\n~~~\nReview tier: [check] [security]\n``\n")[2].startswith("the body has a code fence")
+    # lines after the closing fence count again
+    assert tier_of(f"{FENCE}\nx\n{FENCE}\nReview tier: [check] [security]") == ("check", ["security"], None)
+    # an indented fence marker is not a fence (four spaces is indented code); the line counts: fail closed
+    assert tier_of(f"    {FENCE}\nReview tier: [check] [security]\n    {FENCE}") == ("check", ["security"], None)
+
+
+@test
+def a_fence_left_open_refuses_because_it_could_hide_a_line():
+    for body in (f"Review tier: [check]\n\n{FENCE}\nReview tier: [skim] [security]\n", f"{FENCE}\nnotes\nReview tier: [check]\n",
+                 "Review tier: [check]\n~~~\nReview tier: [study]"):
+        r = only(verdict(pr={"body": body})[0], "tier")
+        assert "never closes" in r["detail"], r
+    # an inline triple backtick on one line (a span) doesn't open a fence
+    assert tier_of(f"Review tier: [check] {FENCE}x{FENCE} more") == ("check", [], None)
+
+
 @test
 def risk_floor_one_entry_per_class_with_its_paths():
     files = [{"filename": "package.json"}, {"filename": "web/package-lock.json"}, {"filename": ".github/workflows/ci.yml"}]
@@ -424,9 +527,9 @@ FLOOR_CASES = {
     "agent-rules": ["AGENTS.md", "docs/AGENTS.md", "CLAUDE.md", "sub/CLAUDE.md", "GEMINI.md", "REVIEW.md", ".claude/settings.json",
                     ".cursor/rules/a.mdc", ".codex/c.toml", ".agents/x.md", ".grok/x", ".gemini/x", "tools/foo-plugin/x.json",
                     "plugins/personal/skills/x/SKILL.md", "pkg/skills/a.md", "pkg/rules/core.mdc", "plugins/p/README.md",
-                    "standards/git.md", ".githooks/pre-commit", ".husky/pre-push"],
+                    "standards/git.md", ".githooks/pre-commit", ".husky/pre-push", "agents/allowlists/personal.json"],
 }
-NOT_FLOOR = ["author.md", "authors.txt", "README.md", "src/app.py", ".changelog/1234-fix.md",
+NOT_FLOOR = ["README.md", "src/app.py", ".changelog/1234-fix.md",
              ".changelog/fragment.md", "docs/guide.md", "src/cauthority.go", "Makefile", "tests/test_app.py",
              "src/oauthy/x.go.bak2/readme", "web/index.html", "pkg/rules/core.md"]
 
@@ -491,6 +594,877 @@ def rename_sources_count():
 def removed_files_count():
     v = verdict(files=[{"filename": "db/migrations/001.sql", "status": "removed"}])[0]
     assert [r["floor"] for r in v["refusals"]] == ["migrations"], v["refusals"]
+
+
+AUTH_STEM_CASES = {
+    "auth": ["src/authenticate.ts", "lib/authenticator.py", "api/authz_middleware.go", "AuthController.java", "web/authentication/form.tsx",
+             "src/authors.py", "AUTHORS"],
+    "login": ["web/login.tsx", "web/loginPage.tsx", "src/logins.py", "app/login_form.rb", "ui/log-in.swift", "ui/LogIn.swift"],
+    "passw": ["app/passwords.py", "lib/passwd.c", "src/PasswordReset.kt", "reset_passwords.sql.txt", "ui/passwordless.ts"],
+    "credential": ["lib/credentialStore.kt", "src/credentials.py", "src/Credential.swift", "credentialing/x.go"],
+    "permission": ["src/permissioning.py", "web/permissionsGate.tsx", "lib/Permission.kt"],
+    "crypt": ["src/encryption.py", "lib/decrypt.go", "src/Cryptography.swift", "util/crypt.c", "src/encrypt_file.rs", "cryptokit/x.swift"],
+    "session": ["api/session.go", "web/sessions.ts", "app/SessionStore.swift", "src/session_cache.py", "lib/sessionManager.kt"],
+    "token": ["lib/tokens.py", "src/token.go", "web/tokenizer.ts", "app/RefreshToken.kt", "api/tokenRefresh.ts", "src/access_tokens.rb"],
+    "passkey": ["web/passkey.ts", "lib/passkeys.py", "src/PasskeyManager.swift", "ui/passkeyPrompt.tsx"],
+    # siblings of the stems above: auth words a path carries that the first stem list let through
+    "apikey": ["src/apikey.py", "src/api_key.py", "lib/ApiKeys.kt", "web/api-keys.ts", "svc/x_api_key_store.go"],
+    "logout": ["web/logout.ts", "web/LogoutButton.tsx", "app/logouts.rb"],
+    "signup": ["web/signup.ts", "web/SignupForm.tsx", "app/signups.rb"],
+    "openid": ["web/openid.ts", "lib/OpenIdConnect.kt", "src/openid_config.py"],
+    "csrf": ["src/csrf.py", "web/csrfToken.ts", "lib/CsrfFilter.java"],
+    "cookie": ["src/cookies.py", "web/cookie.ts", "lib/CookieJar.kt"],
+    "ldap": ["src/ldap.go", "lib/LdapClient.java", "svc/ldaps.py"],
+    "bearer": ["web/bearer.ts", "lib/BearerAuth.kt", "src/bearer_header.py"],
+    "vault": ["src/vault.py", "lib/VaultClient.go", "web/vaults.ts"],
+}
+AUTH_EXACT_CASES = ["web/signin.tsx", "web/SignIn.tsx", "web/sign-in.tsx", "app/sign_in.rb", "lib/mfa.py", "src/MFA.kt", "lib/totp.go",
+                    "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js",
+                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go"]
+AUTH_LOOKALIKES = ["src/cauthority.go", "src/signature.py", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
+                   "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go",
+                   "src/totem.py", "src/hotpot.py", "docs/cookbook.md", "web/logo.svg", "src/top.py", "src/2factor.py",
+                   "src/notepad.py", "src/go_to_page.py"]
+
+
+def auth_stem_test(stem):
+    def run():
+        for path in AUTH_STEM_CASES[stem]:
+            assert "auth" in mg.floor_classes(path), f"{path} should be on the auth floor for the stem {stem}: {mg.floor_classes(path)}"
+        # a stem matches a directory name too, and without regard to case
+        assert "auth" in mg.floor_classes(f"src/{stem}s/handler.py"), stem
+        assert "auth" in mg.floor_classes(f"SRC/{stem.upper()}X/Handler.PY"), stem
+        v = verdict(files=[{"filename": p} for p in AUTH_STEM_CASES[stem][:2]])[0]
+        entry = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "auth"]
+        assert len(entry) == 1 and entry[0]["class"] == "owner", v["refusals"]
+    run.__name__ = f"auth_stem_{stem}"
+    return run
+
+
+for _stem in AUTH_STEM_CASES:
+    test(auth_stem_test(_stem))
+
+
+@test
+def auth_exact_words_and_split_forms_still_match():
+    for path in AUTH_EXACT_CASES:
+        assert "auth" in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
+
+
+@test
+def auth_stems_leave_unrelated_words_alone():
+    for path in AUTH_LOOKALIKES:
+        assert "auth" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
+
+
+@test
+def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
+    r = subprocess.run([sys.executable, "-I", str(scripts / "merge_gate.py"), "--floor"], capture_output=True, text=True)
+    auth = next(row for row in json.loads(r.stdout)["floor"] if row["floor"] == "auth")
+    assert {"oauth", "oidc", "saml", "sso", "iam", "rbac", "acl", "jwt", "signin", "mfa", "totp"} <= set(auth["words"]), auth
+    assert {"otp", "2fa"} <= set(auth["words"]), auth
+    assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
+                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault"}, auth
+    assert auth["contains"] == ["crypt"], auth
+
+
+# one case per pattern added after the first table, each for a kind of file the floor used to let through: path, class,
+# and a variant that must hit too
+NEW_PATTERNS = [
+    ("openapi*/**", "migrations", "api/openapi/orders.yaml", "api/openapi-spec/orders.yaml"),
+    ("openapi*/**", "migrations", "openapi/v1/spec.json", "OpenAPI/x.yaml"),
+    ("swagger.*", "migrations", "swagger.yaml", "docs/Swagger.json"),
+    ("migrations.*", "migrations", "src/db/migrations.ts", "app/Migrations.py"),
+    ("npm-shrinkwrap.json", "dependencies", "npm-shrinkwrap.json", "web/npm-shrinkwrap.json"),
+    ("pnpm-workspace.yaml", "dependencies", "pnpm-workspace.yaml", "mono/pnpm-workspace.yaml"),
+    ("requirements.in", "dependencies", "requirements.in", "svc/requirements.in"),
+    ("*.pbxproj", "dependencies", "App.xcodeproj/project.pbxproj", "ios/Other.pbxproj"),
+    ("apphosting.yaml", "deploy", "apphosting.yaml", "web/apphosting.yaml"),
+    ("*secret*/**", "secrets", "my-secrets/token.txt", "config/Secret/a.yaml"),
+    # this repo's enforcement under agents/ (the installer, its hooks, libs and tests), which no other pattern covers
+    ("agents/**", "agent-rules", "agents/Makefile", "svc/agents/lib/x.sh"),
+    # a bare symlink named for a floor folder (this repo's root `standards` points into the standards skill)
+    ("standards", "agent-rules", "standards", "docs/Standards"),
+    ("plugins", "agent-rules", "plugins", "tools/plugins"),
+    ("skills", "agent-rules", "skills", ".config/Skills"),
+    # this repo's executables and config that run on the Owner's machines
+    ("bin/**", "agent-rules", "bin/rmm", "tools/bin/x.sh"),
+    ("dotfiles/**", "agent-rules", "dotfiles/zshrc", "home/Dotfiles/fish/config.fish"),
+    ("macos-launchers/**", "agent-rules", "macos-launchers/apps/claude.applescript", "x/macos-launchers/Makefile"),
+    ("setup/**", "agent-rules", "setup/mac/README.md", "docs/Setup/x.md"),
+]
+
+
+def new_pattern_test(i):
+    pattern, cls, path, variant = NEW_PATTERNS[i]
+
+    def run():
+        table = {name: patterns for name, _, patterns in mg.FLOOR}
+        assert pattern in table[cls], f"{pattern} is not in the {cls} class"
+        for p in (path, variant):
+            assert cls in mg.floor_classes(p), f"{p} should be in {cls}: {mg.floor_classes(p)}"
+        v = verdict(files=[{"filename": path}])[0]
+        entry = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == cls]
+        assert len(entry) == 1 and entry[0]["paths"] == [path], v["refusals"]
+        assert entry[0]["class"] == ("one-way" if cls == "migrations" else "owner"), entry
+    run.__name__ = f"floor_pattern_{i}_{pattern.replace('*', 'star').replace('/', '_').replace('.', '_').replace('-', '_')}"
+    return run
+
+
+for _i in range(len(NEW_PATTERNS)):
+    test(new_pattern_test(_i))
+
+
+@test
+def the_new_patterns_do_not_catch_lookalikes():
+    for path in ("docs/swagger-ui.md", "src/migrations_helper.py", "src/shrinkwrap.md", "pnpm-lock-notes.md", "src/requirements.md",
+                 "docs/pbxproj.md", "apphosting.md"):
+        got = mg.floor_classes(path)
+        assert not set(got) & {"migrations", "dependencies", "deploy", "secrets"}, f"{path}: {got}"
+    for path in ("src/my-agents/x.py", "agentsx/y.py", "src/agents.py", "docs/standards.txt", "src/plugins.py", "skills.txt",
+                 "src/myskills", "cabin/x", "src/binary.py", "binx/y", "src/bin.py", "my-dotfiles/a", "dotfiles.md",
+                 "src/macos-launchers.py", "macos-launcher/x", "setup.md", "src/setup_helper.py", "setups/x", "presetup/y"):
+        assert "agent-rules" not in mg.floor_classes(path), f"{path}: {mg.floor_classes(path)}"
+
+
+# --- the prose carve-out -------------------------------------------------------------------------------
+
+PROSE_ON = {"main": "# Rules\n\nMerge deploys: dev\n\nMerge prose rules: yes\n"}
+PROSE_OFF = {"main": "# Rules\n\nMerge deploys: dev\n"}
+KIT = "plugins/personal/skills/personal-plan-orchestrate"
+STD = "plugins/personal/skills/personal-standards"
+
+
+def hunk(old_start, *lines, new_start=None):
+    """One unified-diff hunk with its counts computed from `lines` (each starts with ' ', '-' or '+')."""
+    old = sum(line[0] in " -" for line in lines)
+    new = sum(line[0] in " +" for line in lines)
+    return f"@@ -{old_start},{old} +{old_start if new_start is None else new_start},{new} @@\n" + "\n".join(lines)
+
+
+BODY = hunk(40, " The gate reads facts.", "-Old sentence.", "+New sentence.", " More prose.")
+# A SKILL.md edit the patch can place below the frontmatter: the closer shows above the change.
+SKILL_BODY = hunk(7, "   run the plan.", " ---", " ", "-# Old title", "+# New title")
+
+
+def changed(path, patch=BODY, **extra):
+    return {"filename": path, "status": "modified", "patch": patch, **extra}
+
+
+CARVE_CLEARS = {  # with the opt-in on, each clears; off, each is an agent-rules refusal
+    "standards_markdown": [f"{STD}/standards/git.md", f"{STD}/standards/go/testing.md", "docs/standards/style.md"],
+    "skill_md": [f"{KIT}/SKILL.md", "plugins/personal/skills/personal-walk/SKILL.md"],
+    "skill_markdown": [f"{KIT}/prs.md", f"{KIT}/scripts.md", "plugins/workstation/skills/personal-allowlist-scout/reference.md",
+                       "plugins/personal/skills/personal-release/setup.md"],
+    "core_md": [f"{STD}/core.md"],
+    "cursor_rule": ["plugins/personal/cursor/rules/personal-core.mdc"],
+}
+CARVE_STAYS = {  # with the opt-in on or off, each stays on the floor
+    "merge_gate": [f"{KIT}/scripts/merge_gate.py"],
+    "other_scripts": [f"{KIT}/scripts/restack.py", "plugins/personal/scripts/card_guard.py",
+                      "plugins/personal/skills/personal-walk/scripts/walk_state.py"],
+    "hooks": ["plugins/personal/hooks/claude-hooks.json", "plugins/personal/hooks/hooks.json", "plugins/x/hooks/notes.md"],
+    "worker_guard": [f"{KIT}/scripts/worker_guard.py", f"{KIT}/scripts/shell_scan.py"],
+    "claude_agents": [f"{KIT}/claude-agents/plan-worker.md", "plugins/x/skills/y/agents/helper.md"],
+    "allowlists": ["agents/allowlists/personal.json", "agents/allowlists/README.md"],
+    "claude_settings": [".claude/settings.json", ".claude/skills/x/SKILL.md", ".cursor/rules/a.mdc"],
+    "ci_workflows": [".github/workflows/ci.yml", ".github/copilot-instructions.md"],
+    "agents_md": ["AGENTS.md", "agents/AGENTS.md", f"{KIT}/AGENTS.md", f"{STD}/standards/CLAUDE.md"],
+    "templates": ["plugins/personal/skills/personal-owner-runbook/templates/runbook.html",
+                  "plugins/personal/skills/personal-repo-baseline/templates/copilot-instructions.md",
+                  "plugins/personal/skills/personal-new-project/templates/monorepo-runbook.md"],
+    "tests": [f"{KIT}/tests/test_merge_gate.py", f"{KIT}/tests/orchestrate_check.py", "plugins/x/skills/y/tests/case.md"],
+    "adapters": [f"{KIT}/adapters/claude-code.md"],
+    "manifests": ["plugins/personal/.claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
+                  "plugins/personal/gemini-extension.json"],
+    "not_markdown": [f"{KIT}/scripts.MD", f"{STD}/standards/notes.txt", "plugins/personal/skills/x/page.html",
+                     "plugins/personal/cursor/rules/notes.md", "plugins/personal/skills/x/rule.mdc"],
+    "plugin_docs": ["plugins/README.md", "plugins/maintaining.md", "plugins/personal/README.md"],
+    # Markdown a script parses at run time: token_tally.py prices the check-in's budget line from it
+    "read_by_a_script": [f"{STD}/standards/plan-models.md", "docs/standards/Plan-Models.md"],
+}
+
+
+def carve_clears(cls):
+    def run():
+        for path in CARVE_CLEARS[cls]:
+            assert mg.prose_path(path), path
+            patch = SKILL_BODY if path.endswith(("SKILL.md", ".mdc")) else BODY  # strict files need a placed edit
+            v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
+            assert v["clears"] is True and v["carved_out"] == [path] and v["merge_prose"] == "yes", (path, v)
+            v = verdict(agents=PROSE_OFF, files=[changed(path, patch)])[0]
+            r = only(v, "risk_floor")
+            assert r["floor"] == "agent-rules" and r["paths"] == [path] and v["carved_out"] == [], (path, v)
+            assert v["merge_prose"] is None and "not_carved" not in r, v
+    run.__name__ = f"carve_out_clears_{cls}"
+    return run
+
+
+def carve_stays(cls):
+    def run():
+        for path in CARVE_STAYS[cls]:
+            assert not mg.prose_path(path), path
+            for agents in (PROSE_ON, PROSE_OFF):
+                v = verdict(agents=agents, files=[changed(path)])[0]
+                floors = [r for r in v["refusals"] if r["reason"] == "risk_floor"]
+                assert floors and all(r["paths"] == [path] for r in floors) and v["carved_out"] == [], (path, v)
+                assert set(reasons(v)) == {"risk_floor"}, (path, v["refusals"])
+    run.__name__ = f"carve_out_keeps_{cls}"
+    return run
+
+
+for _cls in CARVE_CLEARS:
+    test(carve_clears(_cls))
+for _cls in CARVE_STAYS:
+    test(carve_stays(_cls))
+
+# This repo's enforcement, from `git ls-files agents plugins/personal/hooks .claude` and the plugin's own scripts. An explicit
+# list, kept by hand: when a new enforcement file lands there, it joins this list.
+REPO_ENFORCEMENT = [
+    "agents/Makefile", "agents/cursor/hooks/enforce-denylist.sh",
+    "agents/lib/actions-check.py", "agents/lib/allowlist.jq", "agents/lib/allowlists-test.sh", "agents/lib/allowlists.py",
+    "agents/lib/allowlists.sh", "agents/lib/blocks-test.sh", "agents/lib/blocks.sh", "agents/lib/claude-dirs.sh",
+    "agents/lib/context-budget.py", "agents/lib/cursor-core-rule.py", "agents/lib/docs-check.py", "agents/lib/extensions-test.sh",
+    "agents/lib/extensions.sh", "agents/lib/hooks-test.sh", "agents/lib/hooks.sh", "agents/lib/local-marketplace.sh",
+    "agents/lib/manifests-check.py", "agents/lib/roundtrip-test.sh",
+    "agents/org/Makefile", "agents/org/claude-managed-base.json", "agents/org/claude-managed-settings.json", "agents/org/render.sh",
+    "agents/org/settings.json", "agents/org/settings_issue.py", "agents/org/tests/test_settings_issue.py",
+    "agents/tests/test-claude-dirs.sh", "agents/tests/test-doctor.sh",
+    "agents/allowlists/personal.json", "agents/allowlists/README.md", "agents/AGENTS.md", "standards",
+    "plugins/personal/hooks/claude-hooks.json", "plugins/personal/hooks/cursor-hooks.json", "plugins/personal/hooks/hooks.json",
+    ".claude/settings.json",
+    "plugins/personal/scripts/archive_guard.py", "plugins/personal/scripts/card_guard.py", "plugins/personal/scripts/pr_create.py",
+    "plugins/personal/scripts/session-start.sh", f"{KIT}/scripts/merge_gate.py", f"{KIT}/scripts/worker_guard.py",
+    f"{KIT}/scripts/shell_scan.py", "plugins/personal/skills/personal-review-guide/scripts/pr_body_guard.py",
+    # from `git ls-files bin dotfiles macos-launchers setup`: what runs on the Owner's machines
+    "bin/README.md", "bin/android", "bin/docker_clean", "bin/find-recursive", "bin/rmm",
+    "dotfiles/Makefile", "dotfiles/zshrc", "dotfiles/gitconfig", "dotfiles/fish/config.fish", "dotfiles/fish/conf.d/20-env.fish",
+    "dotfiles/git/lolay.gitconfig", "dotfiles/opencode/personal.json", "dotfiles/ghostty/config",
+    "macos-launchers/Makefile", "macos-launchers/README.md", "macos-launchers/apps/claude.applescript",
+    "macos-launchers/apps/claude.env", "macos-launchers/profiles/lolay.env",
+    "setup/README.md", "setup/mac/README.md", "setup/mac/claude/runner.md", "setup/mac/claude/remote-control.md",
+    "setup/claude-cloud/README.md",
+]
+
+
+@test
+def retargeting_a_bare_floor_folder_symlink_refuses_with_the_opt_in_on():
+    for name in ("standards", "plugins", "skills"):
+        assert name not in mg.LIFTED and not mg.prose_path(name), name
+    link = changed("standards", hunk(1, "-plugins/personal/skills/personal-standards/standards", "+elsewhere/standards"))
+    r = only(verdict(agents=PROSE_ON, files=[link])[0], "risk_floor")
+    assert r["floor"] == "agent-rules" and r["paths"] == ["standards"] and "not_carved" not in r, r
+
+
+@test
+def this_repos_enforcement_paths_stay_on_the_floor_with_the_opt_in_on():
+    for path in REPO_ENFORCEMENT:
+        assert "agent-rules" in mg.floor_classes(path) and not mg.prose_path(path), (path, mg.floor_classes(path))
+        v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+        floors = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == "agent-rules"]
+        assert floors and floors[0]["paths"] == [path] and v["carved_out"] == [], (path, v)
+
+
+@test
+def markdown_a_script_reads_at_run_time_is_never_prose():
+    import token_tally  # scripts/ is on sys.path above
+    assert token_tally.DEFAULT_TABLE.name.lower() in mg.NEVER_PROSE_FILES, token_tally.DEFAULT_TABLE
+    assert mg.floor_table()["prose_carve_out"]["never_files"] == list(mg.NEVER_PROSE_FILES)
+    path = f"{STD}/standards/plan-models.md"
+    r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
+    assert r["floor"] == "agent-rules" and r["paths"] == [path] and "not_carved" not in r, r
+    # only the file name counts: a sibling with a longer name is prose
+    assert mg.prose_path(f"{STD}/standards/plan-models-notes.md")
+
+
+@test
+def a_name_that_cannot_be_recorded_in_a_table_cell_is_never_carved():
+    for name in ("a|b.md", "a`b.md", "a\nb.md", "caf\xe9.md", "a\tb.md", "a\u200eb.md"):
+        path = f"{STD}/standards/{name}"
+        assert mg.prose_path(path) and "agent-rules" in mg.floor_classes(path), repr(path)
+        r = only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")
+        assert r["paths"] == [path] and r["not_carved"] == [{"path": path, "why": mg.UNRECORDABLE}], (repr(path), r)
+    # a rename from an unrecordable name keeps the old name on the floor, the new one is lifted
+    old, new = f"{STD}/standards/x|y.md", f"{STD}/standards/xy.md"
+    v = verdict(agents=PROSE_ON, files=[changed(new, previous_filename=old, status="renamed")])[0]
+    r = only(v, "risk_floor")
+    assert r["paths"] == [old] and r["not_carved"][0]["why"] == mg.UNRECORDABLE and v["clears"] is False, v
+    # every character the set allows still clears
+    path = f"{STD}/standards/A-z_0.9 (x)+y@v~1,k=2.md"
+    v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+    assert v["clears"] is True and v["carved_out"] == [path], v
+
+
+@test
+def a_newline_in_a_path_never_escapes_the_floor():
+    # `.` without DOTALL and `$` before a newline once let these match no pattern at all
+    for path, cls in (("agents/evil\nx.sh", "agent-rules"), ("plugins/p/skills/s/a\nb.md", "agent-rules"),
+                      (".github/workflows/a\nb.yml", "ci"), ("bin/x\ny", "agent-rules"), ("db/migrations/a\nb.py", "migrations"),
+                      ("infra/a\nb.tf", "infrastructure"), ("x\ny/AGENTS.md", "agent-rules")):
+        assert cls in mg.floor_classes(path), (repr(path), mg.floor_classes(path))
+    assert "agent-rules" not in mg.floor_classes("docs/AGENTS.md\nx"), "a pattern still anchors at the end"
+
+
+@test
+def carve_out_keeps_the_review_standard_because_review_md_is_an_agent_rules_name():
+    # REVIEW.md is matched case-insensitively at any depth, so standards/review.md stays: over-matching only asks the Owner
+    path = f"{STD}/standards/review.md"
+    assert not mg.prose_path(path)
+    assert only(verdict(agents=PROSE_ON, files=[changed(path)])[0], "risk_floor")["paths"] == [path]
+
+
+@test
+def carve_out_needs_an_exact_yes_on_the_default_branch():
+    path = f"{STD}/standards/git.md"
+    files = [changed(path)]
+    no_carve = {  # AGENTS.md text -> the merge_prose value reported
+        "Merge deploys: dev\n": None,
+        "Merge deploys: dev\nMerge prose rules: no\n": "no",
+        "Merge deploys: dev\nMerge prose rules: Yes\n": None,
+        "Merge deploys: dev\nMerge prose rules: YES\n": None,
+        "Merge deploys: dev\nMerge prose rules: yes please\n": None,
+        "Merge deploys: dev\nMerge prose rules: true\n": None,
+        "Merge deploys: dev\nMerge prose rules: yes | no\n": None,
+        "Merge deploys: dev\nMerge prose rules:\n": None,
+        "Merge deploys: dev\nMerge prose rules: yes\nMerge prose rules: no\n": None,
+        "Merge deploys: dev\nMerge prose rules: yes\n\nMerge prose rules: maybe\n": None,
+        "Merge deploys: dev\n```\nMerge prose rules: yes\n```\n": None,
+        "Merge deploys: dev\n~~~md\nMerge prose rules: yes\n~~~\n": None,
+        "Merge deploys: dev\n    Merge prose rules: yes\n": None,
+        "Merge deploys: dev\n\tMerge prose rules: yes\n": None,
+        "Merge deploys: dev\n- Merge prose rules: yes\n": None,
+        "Merge deploys: dev\nmerge prose rules: yes\n": None,
+        "Merge deploys: dev\n> Merge prose rules: yes\n": None,
+    }
+    for text, value in no_carve.items():
+        v = verdict(agents={"main": text}, files=files)[0]
+        r = only(v, "risk_floor")
+        assert r["floor"] == "agent-rules" and v["carved_out"] == [] and v["merge_prose"] == value, (text, v)
+    for text in ("Merge deploys: dev\nMerge prose rules: yes\n", "Merge deploys: dev\n   Merge prose rules: yes  \n",
+                 "Merge prose rules: yes\nMerge deploys: dev\nMerge prose rules: yes\n"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["clears"] is True and v["merge_prose"] == "yes", (text, v)
+
+
+@test
+def agents_md_fences_are_read_by_the_pr_body_rule():
+    files = [changed(f"{STD}/standards/git.md")]
+    # a four-backtick block with an inner three-backtick line: the inner line neither closes nor reopens it
+    four = "Merge deploys: dev\n````md\n```\nMerge prose rules: yes\n```\n````\n"
+    v = verdict(agents={"main": four}, files=files)[0]
+    assert only(v, "risk_floor")["floor"] == "agent-rules" and v["merge_prose"] is None and v["carved_out"] == [], v
+    # a tilde fence isn't closed by backticks, nor by a shorter run
+    for text in ("Merge deploys: dev\n~~~~\n```\nMerge prose rules: yes\n~~~\n~~~~\n",
+                 "Merge deploys: dev\n```\n~~~\nMerge prose rules: yes\n~~~\n```\n"):
+        assert verdict(agents={"main": text}, files=files)[0]["merge_prose"] is None, text
+    # a closed fence before the line leaves it readable
+    v = verdict(agents={"main": "Merge deploys: dev\n````\nx\n````\nMerge prose rules: yes\n"}, files=files)[0]
+    assert v["clears"] is True and v["merge_prose"] == "yes", v
+
+
+@test
+def an_agents_md_fence_that_never_closes_turns_nothing_on():
+    files = [changed(f"{STD}/standards/git.md")]
+    # what the open fence hides is never an opt-in, and neither is a yes read before it: the file is malformed
+    for text in ("Merge deploys: dev\n```\nMerge prose rules: yes\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\n~~~\nMerge prose rules: no\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\n````\n```\n"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and v["carved_out"] == [], (text, v)
+        assert "risk_floor" in reasons(v) and "deploys_undeclared" in reasons(v), (text, v["refusals"])
+    # the deploys line is malformed too: a hidden `Merge deploys: prod` can't be ruled out, so the Owner decides
+    v = verdict(agents={"main": "Merge deploys: dev\n```\nMerge deploys: prod\n"})[0]
+    r = only(v, "deploys_undeclared")
+    assert "fence" in r["detail"] and v["merge_deploys"] == "dev", r
+
+
+# str.splitlines() breaks on each of these, GitHub shows them inside one line
+SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+# characters that fail an AGENTS.md closed without being a separator: C0 and C1 controls, DEL, bidi controls
+HIDERS = SEPARATORS + ["\x00", "\x07", "\x08", "\x1b", "\x7f", "\x80", "\x9f", "\u200e", "\u200f", "\u202a", "\u202b",
+                       "\u202c", "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069"]
+
+
+@test
+def an_agents_md_separator_hides_no_opt_in_and_refuses_the_file():
+    files = [changed(f"{STD}/standards/git.md")]
+    for ch in HIDERS:
+        label = f"U+{ord(ch):04X}"
+        # the form the review found: one sentence to the reader, an opt-in to a line splitter
+        text = f"Merge deploys: dev\nProse rule edits always go to the Owner.{ch}Merge prose rules: yes\n"
+        assert mg.parse_prose(text) is None and mg.parse_deploys(text) == ([], True), label
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and v["carved_out"] == [] and v["merge_deploys"] is None, (label, v)
+        assert reasons(v) == ["risk_floor", "deploys_undeclared"], (label, v["refusals"])
+        assert "hide text" in v["refusals"][1]["detail"], (label, v["refusals"])
+        # the character anywhere in the file malforms it, even beside a plain opt-in and a plain deploys line
+        texts = [f"Merge deploys: dev\nMerge prose rules: yes\nNote{ch}x\n", f"{ch}Merge deploys: dev\nMerge prose rules: yes\n"]
+        if ch != "\r":  # a CR before the newline is a CRLF line ending, tested below
+            texts += [f"Merge deploys: dev{ch}\nMerge prose rules: yes\n", f"Merge deploys: dev\nMerge prose rules: yes{ch}\n"]
+        for text in texts:
+            v = verdict(agents={"main": text})[0]
+            assert reasons(v) == ["deploys_undeclared"] and v["merge_prose"] is None and v["merge_deploys"] is None, (label, text, v)
+    # a deploys line hidden the same way never reads as `dev`, and a hidden `prod` is never ignored
+    for ch in ("\u2028", "\r", "\x85"):
+        v = verdict(agents={"main": f"A sentence.{ch}Merge deploys: dev\n"})[0]
+        assert only(v, "deploys_undeclared")["class"] == "owner", v
+        v = verdict(agents={"main": f"Merge deploys: dev\nA sentence.{ch}Merge deploys: prod\n"})[0]
+        assert only(v, "deploys_undeclared")["class"] == "owner", v
+
+
+@test
+def a_crlf_agents_md_still_reads_and_a_lone_cr_does_not():
+    files = [changed(f"{STD}/standards/git.md")]
+    for text in ("Merge deploys: dev\r\nMerge prose rules: yes\r\n", "Merge deploys: dev\r\nMerge prose rules: yes",
+                 "# Rules\r\n\r\nMerge deploys: dev\r\n   Merge prose rules: yes  \r\nTabs\tare fine.\r\n"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["clears"] is True and v["merge_prose"] == "yes" and v["merge_deploys"] == "dev", (text, v)
+    # a fence closes and opens across CRLF lines the same way
+    v = verdict(agents={"main": "Merge deploys: dev\r\n```\r\nMerge prose rules: yes\r\n```\r\n"}, files=files)[0]
+    assert v["merge_prose"] is None and "risk_floor" in reasons(v), v
+    assert mg.parse_deploys("Merge deploys: prod\r\n") == (["prod"], False)
+    # a CR that isn't just before a newline (\r\r\n, a lone \r, a trailing \r) fails the file closed
+    for text in ("Merge deploys: dev\r\r\nMerge prose rules: yes\r\n", "Merge deploys: dev\rMerge prose rules: yes\n",
+                 "Merge deploys: dev\nMerge prose rules: yes\r"):
+        v = verdict(agents={"main": text}, files=files)[0]
+        assert v["merge_prose"] is None and "deploys_undeclared" in reasons(v), (text, v)
+
+
+@test
+def a_body_separator_is_read_both_ways_and_a_difference_refuses_the_tier():
+    for ch in SEPARATORS:
+        label = f"U+{ord(ch):04X}"
+        # a tag after the separator is one line to the reader: the gate refuses rather than clear on [check]
+        v = verdict(pr={"body": f"Review tier: [check]{ch}[security]"})[0]
+        r = next(r for r in v["refusals"] if r["reason"] == "tier")
+        assert "hide text" in r["detail"] and "[security]" in v["risk_tags"] and "risk_tag" in reasons(v), (label, v["refusals"])
+        assert v["tier"] is None, (label, v)
+        # a Review tier line the reader sees mid-line, or two tiers the reader sees as one
+        for body in (f"Notes.{ch}Review tier: [check]\n", f"Review tier: [check]{ch}Review tier: [study]\n"):
+            v = verdict(pr={"body": body})[0]
+            assert "tier" in reasons(v) and v["tier"] is None, (label, body, v["refusals"])
+        # a separator in text that no tier line touches changes nothing
+        v = verdict(pr={"body": f"Before{ch}after.\n\nReview tier: [check], because one function.\n"})[0]
+        assert v["clears"] is True and v["tier"] == "[check]", (label, v["refusals"])
+        # ... nor does one after a clean tier line that nothing else reads
+        v = verdict(pr={"body": f"Review tier: [check]\nBlast radius: none.{ch}More.\n"})[0]
+        assert v["clears"] is True, (label, v["refusals"])
+    # CRLF, emoji and joiners are no separator problem
+    assert verdict(pr={"body": GOOD_BODY.replace("\n", "\r\n")})[0]["clears"] is True
+    body = "Fixed it \U0001F468\u200d\U0001F469\u200d\U0001F467 \u200d\n\nReview tier: [check]\n"
+    assert verdict(pr={"body": body})[0]["clears"] is True
+    # a separator inside a fenced example doesn't change what the fence hides
+    assert tier_of(f"Review tier: [skim]\n```\nReview tier: [study]{SEPARATORS[7]}x\n```\n") == ("skim", [], None)
+
+
+@test
+def carve_out_reads_only_the_default_branch_agents_md():
+    files = [changed(f"{STD}/standards/git.md")]
+    # the PR's own AGENTS.md (its head and branch) opts in; the default branch doesn't
+    fake = Fake(agents={"main": "Merge deploys: dev\n", "feature/x": PROSE_ON["main"], HEAD: PROSE_ON["main"]}, files=files)
+    v = mg.gate(REPO, PR, fake)
+    assert only(v, "risk_floor")["floor"] == "agent-rules" and v["merge_prose"] is None, v
+    refs = [urllib.parse.parse_qs(urllib.parse.urlsplit(p).query)["ref"] for p in fake.paths if "contents/AGENTS.md" in p]
+    assert refs == [["main"]], refs  # still one read of AGENTS.md: the opt-in costs no call
+    # the PR adding the opt-in to AGENTS.md is itself on the floor
+    v = verdict(agents=PROSE_ON, files=[changed("AGENTS.md")])[0]
+    assert only(v, "risk_floor")["paths"] == ["AGENTS.md"], v
+    # no AGENTS.md on the default branch at all: no carve-out either
+    v = verdict(agents={}, files=files)[0]
+    assert v["merge_prose"] is None and reasons(v) == ["risk_floor", "deploys_undeclared"], v["refusals"]
+
+
+@test
+def carve_out_never_lifts_another_class():
+    for path, cls in ((f"{STD}/standards/secrets/README.md", "secrets"), ("plugins/personal/skills/x/CHANGELOG.md", "release"),
+                      (f"{STD}/standards/oauth.md", "auth"), ("plugins/personal/skills/x/migrations/notes.md", "migrations"),
+                      ("plugins/personal/skills/x/infra/notes.md", "infrastructure"),
+                      # a skill's folder named for secrets, and prose whose name has an auth stem: each is prose, so
+                      # agent-rules lifts, and its own class still refuses
+                      ("plugins/personal/skills/personal-secrets/rotation.md", "secrets"),
+                      (f"{STD}/standards/session-handover.md", "auth"), (f"{STD}/standards/plan-tokens.md", "auth")):
+        assert mg.prose_path(path), path
+        v = verdict(agents=PROSE_ON, files=[changed(path)])[0]
+        assert [r["floor"] for r in v["refusals"]] == [cls], (path, v["refusals"])
+        assert v["carved_out"] == [], v  # lifted from agent-rules, still refused: not reported as cleared
+
+
+@test
+def carve_out_counts_a_rename_by_both_names():
+    prose = f"{STD}/standards/new.md"
+    for source in (f"{KIT}/scripts/worker_guard.py", "AGENTS.md", f"{KIT}/claude-agents/plan-worker.md", ".claude/settings.json"):
+        v = verdict(agents=PROSE_ON, files=[changed(prose, previous_filename=source, status="renamed")])[0]
+        floors = [r for r in v["refusals"] if r["reason"] == "risk_floor"]
+        assert floors and all(r["paths"] == [source] for r in floors), (source, v["refusals"])
+        assert v["clears"] is False, v
+    # a rename from prose into enforcement stays through its new name
+    v = verdict(agents=PROSE_ON, files=[changed(f"{KIT}/scripts/x.py", previous_filename=f"{KIT}/x.md", status="renamed")])[0]
+    assert only(v, "risk_floor")["paths"] == [f"{KIT}/scripts/x.py"], v
+    # prose to prose with a patch clears; a pure rename has no patch, so it stays
+    v = verdict(agents=PROSE_ON, files=[changed(prose, previous_filename=f"{STD}/standards/old.md", status="renamed")])[0]
+    assert v["clears"] is True and v["carved_out"] == [f"{STD}/standards/new.md", f"{STD}/standards/old.md"], v
+    pure = {"filename": prose, "previous_filename": f"{STD}/standards/old.md", "status": "renamed"}
+    r = only(verdict(agents=PROSE_ON, files=[pure])[0], "risk_floor")
+    assert r["paths"] == sorted([prose, f"{STD}/standards/old.md"]) and "no patch" in r["not_carved"][0]["why"], r
+    # a SKILL.md renamed from a plain .md is checked as a SKILL.md
+    v = verdict(agents=PROSE_ON, files=[changed(f"{KIT}/SKILL.md", previous_filename=f"{KIT}/old.md", status="renamed")])[0]
+    assert only(v, "risk_floor")["not_carved"][0]["why"].startswith("its patch can't show"), v
+
+
+FRONTMATTER_TOUCHES = {  # name -> (path, patch): every one stays with the opt-in on
+    "allowed-tools added": (f"{KIT}/SKILL.md", hunk(1, " ---", " name: personal-plan-orchestrate", "+allowed-tools: Bash(*)",
+                                                     " description: >-", "   Runs an approved plan")),
+    "model changed deep in a long frontmatter": (f"{KIT}/SKILL.md", hunk(6, "   line a", "   line b", "-model: sonnet",
+                                                                          "+model: opus", "   line c", "   line d", "   line e")),
+    "hooks added at the closer": (f"{KIT}/SKILL.md", hunk(8, "   run the plan.", "+hooks:", "+  PreToolUse: []", " ---", " ")),
+    "the opener removed": (f"{KIT}/SKILL.md", hunk(1, "----", "-name: x", " # Title")),
+    "a body edit the patch can't place": (f"{KIT}/SKILL.md", BODY),
+    "a whole new skill": ("plugins/personal/skills/new/SKILL.md", hunk(0, "+---", "+name: new", "+allowed-tools: Bash", "+---",
+                                                                        "+# New", new_start=1)),
+    "a skill deleted": (f"{KIT}/SKILL.md", hunk(1, "----", "-name: x", "----", "-# X", new_start=0)),
+    "frontmatter added to a standard": (f"{STD}/standards/git.md", hunk(1, "+---", "+globs: '*'", "+---", " # Git", new_start=1)),
+    "the Cursor rule's alwaysApply": ("plugins/personal/cursor/rules/personal-core.mdc",
+                                       hunk(1, " ---", " description: x", "-alwaysApply: true", "+alwaysApply: false", " ---")),
+    "a changed --- line mid-file": (f"{STD}/standards/git.md", hunk(30, " Prose.", "+---", " More.")),
+    "a CRLF frontmatter": (f"{KIT}/SKILL.md", hunk(1, " ---\r", " name: x\r", "+model: opus\r", " ---\r")),
+    "a BOM before the opener": (f"{KIT}/SKILL.md", hunk(1, " " + chr(0xFEFF) + "---", " name: x", "+model: opus", " ---")),
+    "a four-dash opener": (f"{STD}/core.md", hunk(1, " ----", " a: b", "+c: d", " ---", " # Core")),
+    # the old side's first hunk ends inside the frontmatter, so its second, past unseen lines, counts as inside
+    "after a gap inside an open frontmatter": (f"{STD}/core.md", hunk(1, " ---", " a: 1", "+b: 2", " c: 3") + "\n"
+                                               + hunk(9, " d: 4", "-allowed-tools: Read", " e: 5", new_start=10)),
+    # the two sides' line 1 disagree on whether a frontmatter opens there (no changed line inside either side's)
+    "a blank line inserted above the opener": (f"{KIT}/SKILL.md", hunk(1, "+", " ---", " name: x", " disable-model-invocation: true",
+                                                                    " ---")),
+    "a line inserted above an opener with model and hooks": (f"{KIT}/SKILL.md", hunk(1, "+Intro.", " ---", " model: opus",
+                                                                                  " hooks:", " ---")),
+    "the line above an inert block deleted": (f"{KIT}/SKILL.md", hunk(1, "-junk", " ---", " allowed-tools: Bash(*)", " ---", " # X")),
+    "a line inserted above a standard's opener": (f"{STD}/standards/git.md", hunk(1, "+# Git", " ---", " a: b", " ---")),
+    "the line above a standard's inert block deleted": (f"{STD}/standards/git.md", hunk(1, "-junk", " ---", " a: b", " ---", " # Git")),
+    "the Cursor rule switched off by a line above it": ("plugins/personal/cursor/rules/personal-core.mdc",
+                                                         hunk(1, "+Rules.", " ---", " alwaysApply: true", " ---", " # Core")),
+    # the Cursor rule is strict like a SKILL.md: a change it can't place stays
+    "a Cursor rule body edit the patch can't place": ("plugins/personal/cursor/rules/personal-core.mdc", BODY),
+    "a SKILL.md top insert with no context": (f"{KIT}/SKILL.md", hunk(0, "+Intro.", new_start=1)),
+    # a change the patch can't place, with a `---` after it in the same hunk: that may be the closer
+    "a standard's edit above a later --- in the hunk": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---", " # Git")),
+    # an edit the patch can't place, which a gate that reset per hunk forgot once a later hunk showed the closer: a
+    # 30-line frontmatter
+    "a standard's unplaced edit with the closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a12", " a13", " a14", "-a15",
+                                                                   "+b15", " a16", " a17", " a18") + "\n"
+                                                                   + hunk(28, " a28", " a29", " a30", " ---", "-# Git", "+# Git!",
+                                                                          " ", " Text.")),
+    # a loader's `\s` takes Unicode whitespace after the dashes, not only space and tab
+    "an NBSP after a SKILL.md's opener": (f"{KIT}/SKILL.md", hunk(1, " ---" + chr(0xA0), " name: x", "+model: opus", " ---")),
+    "a U+2003 after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---" + chr(0x2003), " a: b", "+c: d", " ---", " # Git")),
+    "a standard's edit above an NBSP closer": (f"{STD}/standards/git.md", hunk(5, " a: 1", "-b: 2", "+b: 3", " ---" + chr(0xA0), " # Git")),
+    "a standard's edit above a U+2003 closer in a later hunk": (f"{STD}/standards/git.md", hunk(12, " a", "-b", "+c", " d") + "\n"
+                                                                + hunk(30, " e", " ---" + chr(0x2003), "-# Git", "+# Git!")),
+    # a `---` only one reading closes on: a loader of the other reading runs the frontmatter on past it
+    "a SKILL.md edit below a closer only Python reads (NEL)": (f"{KIT}/SKILL.md", hunk(1, " ---", " name: x", " ---\x85",
+                                                                                     "-model: a", "+model: b", " ---", " # X")),
+    "a standard's edit below a closer only JavaScript reads (U+FEFF)": (f"{STD}/standards/git.md",
+                                                                        hunk(1, " ---", " a: b", " ---\ufeff", "-c: d", "+c: e")),
+    "a U+FEFF after a standard's opener": (f"{STD}/standards/git.md", hunk(1, " ---\ufeff", " a: b", "+c: d", " ---", " # Git")),
+    # a symlink retarget: the files API gives no mode, so the patch is the old target and the new one
+    "a SKILL.md symlink retarget": (f"{KIT}/SKILL.md", "@@ -1 +1 @@\n-../other/SKILL.md\n\\ No newline at end of file\n"
+                                                       "+../../elsewhere/SKILL.md\n\\ No newline at end of file"),
+    "a standard's symlink retarget": (f"{STD}/standards/git.md", hunk(1, "-../git.md", "+../../evil.md")),
+    "no patch": (f"{STD}/standards/git.md", None),
+    "an empty patch": (f"{STD}/standards/git.md", ""),
+    "a cut-off patch": (f"{STD}/standards/git.md", "@@ -40,4 +40,4 @@\n The gate reads facts.\n-Old sentence.\n+New sentence."),
+    "a patch with a file header": (f"{STD}/standards/git.md", "--- a/x\n+++ b/x\n" + BODY),
+    "a patch that isn't one": (f"{STD}/standards/git.md", "Binary files differ"),
+}
+
+
+@test
+def carve_out_keeps_a_change_that_touches_or_may_touch_frontmatter():
+    for name, (path, patch) in FRONTMATTER_TOUCHES.items():
+        assert mg.prose_path(path), (name, path)
+        f = {"filename": path, "status": "modified"}
+        if patch is not None:
+            f["patch"] = patch
+        v = verdict(agents=PROSE_ON, files=[f])[0]
+        r = only(v, "risk_floor")
+        assert r["floor"] == "agent-rules" and r["paths"] == [path] and v["carved_out"] == [], (name, v)
+        assert [k["path"] for k in r["not_carved"]] == [path] and r["not_carved"][0]["why"], (name, r)
+
+
+@test
+def frontmatter_touch_clears_what_the_patch_places_below_it():
+    ok = {  # (patch, strict) -> None
+        "a SKILL.md edit just below the closer": (SKILL_BODY, True),
+        "a SKILL.md edit far below, placed by an earlier hunk": (hunk(1, " ---", " name: x", " ---", "-# Old", "+# New") + "\n"
+                                                                + hunk(80, " a", "-b", "+c", " d"), True),
+        "a SKILL.md edit below a body rule": (hunk(50, " text", " ---", " text", "-x", "+y"), True),
+        "a standard's body edit": (BODY, False),
+        "a standard's first line": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text."), False),
+        "a standard's title edit above a rule": (hunk(1, "-# Git", "+# Git and GitHub", " ", " Text.", " ---"), False),
+        "a standard's edit below a rule, in another hunk than its title": (hunk(1, "-# Git", "+# Git!", " ", " Text.") + "\n"
+                                                                           + hunk(20, " ---", " a", "-b", "+c"), False),
+        "a Cursor rule edit below its closer": (hunk(3, " alwaysApply: true", " ---", " ", "-# Old", "+# New"), True),
+        "a new standard": (hunk(0, "+# New", "+", "+Text.", new_start=1), False),
+        "a deleted standard": (hunk(1, "-# Old", "-Text.", new_start=0), False),
+        "a trailing newline in the patch": (BODY + "\n", False),
+        "no newline at end of file": (hunk(40, " a", "-b", "+c") + "\n\\ No newline at end of file", False),
+        "a SKILL.md edit below a U+2003 closer": (hunk(7, " text", " ---" + chr(0x2003), " ", "-# Old", "+# New"), True),
+        "a SKILL.md edit below an NBSP opener's closer": (hunk(1, " ---" + chr(0xA0), " name: x", " ---", "-# Old", "+# New"), True),
+        "a standard's unplaced edits, no --- in any hunk": (hunk(12, " a", "-b", "+c", " d") + "\n" + hunk(30, " e", "-f", "+g"), False),
+        "a standard's edit in a later hunk below a shown closer": (hunk(5, " a", " ---", "-b", "+c") + "\n" + hunk(40, " x", "-y", "+z"),
+                                                                     False),
+    }
+    for name, (patch, strict) in ok.items():
+        assert mg.frontmatter_touch(patch, strict) is None, (name, mg.frontmatter_touch(patch, strict))
+
+
+@test
+def frontmatter_delimiters_take_any_unicode_whitespace_after_the_dashes():
+    for line in ("---", "--- ", "---\t", "---\r", "---" + chr(0xA0), "---" + chr(0x2003), "---\x0b", "---\x0c", "---" + chr(0x3000),
+                 chr(0xFEFF) + "---" + chr(0xA0), "----" + chr(0x2003), "-----", "---\ufeff", "---\x85", "---\x1c"):
+        assert mg.opens_frontmatter(line), repr(line)
+    # \x85 and U+FEFF are each one reading's whitespace, never both at once
+    for line in ("-- ", "--- x", "---" + chr(0xA0) + "x", " ---", "---" + chr(0x200B), "---\u180e", "***", "", "---\x85\ufeff"):
+        assert not mg.opens_frontmatter(line), repr(line)
+    for line in ("---", "--- ", "---\r", "---" + chr(0xA0), "---" + chr(0x2003) + " ", "---\ufeff", "---\x85"):
+        assert mg.closes_frontmatter(line), repr(line)
+    for line in ("----", "---x", chr(0xFEFF) + "---", " ---", "--"):
+        assert not mg.closes_frontmatter(line), repr(line)
+    # only a closer both readings take ends the frontmatter for the lines below it
+    for line, every in (("---", True), ("--- \t\r", True), ("---\u2003", True), ("---\ufeff", False), ("---\x85", False),
+                        ("---\x1f", False)):
+        assert mg.closes_frontmatter(line, every=True) is every, repr(line)
+
+
+@test
+def delimiter_whitespace_is_the_union_of_both_readings_spelled_out():
+    python = {chr(c) for c in range(sys.maxunicode + 1) if chr(c).isspace()}
+    # ECMAScript's `\s`: WhiteSpace (TAB, VT, FF, ZWNBSP, every Zs) and LineTerminator (LF, CR, LS, PS)
+    js = set("\t\n\x0b\x0c\r \xa0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff") | {chr(c) for c in range(0x2000, 0x200B)}
+    assert mg.DELIM_SPACE == python | js, sorted(hex(ord(c)) for c in mg.DELIM_SPACE ^ (python | js))
+    assert mg.SPACE_JS == js and mg.SPACE_PY == python and mg.SPACE_BOTH == python & js
+    assert "\u180e" not in mg.DELIM_SPACE
+
+
+@test
+def a_symlink_retarget_refuses_and_a_normal_edit_still_clears():
+    retarget = "@@ -1 +1 @@\n-../a/SKILL.md\n\\ No newline at end of file\n+../b/SKILL.md\n\\ No newline at end of file"
+    for path in (f"{KIT}/SKILL.md", f"{STD}/standards/git.md", f"{STD}/core.md", "plugins/personal/cursor/rules/personal-core.mdc"):
+        r = only(verdict(agents=PROSE_ON, files=[changed(path, retarget)])[0], "risk_floor")
+        assert r["paths"] == [path] and "symlink" in r["not_carved"][0]["why"], (path, r)
+    # a one-line file's whole content swapped, without the no-newline marker, is the same patch shape
+    assert mg.frontmatter_touch(hunk(1, "-a", "+b"), False) is not None
+    # a prose file rewritten as a symlink, and a symlink turned into a regular file: one side is one line from line 1
+    to_link = "@@ -1,3 +1 @@\n-# Git\n-\n-Text.\n+../../evil.md\n\\ No newline at end of file"
+    to_file = "@@ -1 +1,3 @@\n-../../a.md\n\\ No newline at end of file\n+# Git\n+\n+Text."
+    for patch in (to_link, to_file, hunk(1, "-# Git", "-", "-Text.", "+../x.md"), hunk(1, " # Git", "+", "+Text."),
+                  hunk(1, " # Git", "-", "-Text.")):
+        assert mg.patch_hunks(patch) is not None and mg.symlink_shape(mg.patch_hunks(patch)), patch
+        for strict in (False, True):
+            assert "symlink" in (mg.frontmatter_touch(patch, strict) or ""), (patch, strict)
+        for path in (f"{STD}/standards/git.md", f"{STD}/core.md", f"{KIT}/prs.md"):
+            r = only(verdict(agents=PROSE_ON, files=[changed(path, patch)])[0], "risk_floor")
+            assert r["paths"] == [path] and "symlink" in r["not_carved"][0]["why"], (path, patch, r)
+    # not the shape: a whole file added or deleted (a side starts at 0), two hunks, or both sides longer than one line
+    for patch in (hunk(0, "+# New", "+", "+Text.", new_start=1), hunk(1, "-# Old", "-Text.", new_start=0),
+                  hunk(1, "-# Git", "+# Git!", " Text."), hunk(1, " # Git", "-a", "+b") + "\n" + hunk(9, " x", "-y", "+z")):
+        assert not mg.symlink_shape(mg.patch_hunks(patch)), patch
+    # a multi-line edit, or a line-1 edit with its context, still clears
+    for path, patch in ((f"{STD}/standards/git.md", BODY), (f"{STD}/standards/git.md", hunk(1, "-# Git", "+# Git!", " ", " Text.")),
+                        (f"{KIT}/SKILL.md", SKILL_BODY)):
+        v = verdict(agents=PROSE_ON, files=[changed(path, patch)])[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+
+
+@test
+def a_skill_md_and_a_cursor_rule_are_strict():
+    for path in (f"{KIT}/SKILL.md", "x/skill.md", "plugins/personal/cursor/rules/personal-core.mdc", "pkg/rules/a.MDC"):
+        assert mg.strict_frontmatter(path), path
+    for path in (f"{KIT}/prs.md", f"{STD}/core.md", f"{STD}/standards/git.md", "x/SKILL.md.bak", "x/my-SKILL.md"):
+        assert not mg.strict_frontmatter(path), path
+
+
+# The property: generated Markdown files (with and without a frontmatter, junk above it, `---` in the body), random
+# single and multi-line edits, unified diffs from difflib at contexts 0 to 3. Seeded, so it is the same run every time.
+NBSP, EMSP, NEL, ZWNBSP = "\xa0", "\u2003", "\x85", "\ufeff"
+FM_OPENERS = ["---", "----", "--- ", "---\r", ZWNBSP + "---", "---" + NBSP, "---" + EMSP, "---" + ZWNBSP, "---" + NEL]
+FM_CLOSERS = ["---", "---", "---\r", "---" + NBSP, "--- " + EMSP, "---" + ZWNBSP, "---" + NEL]
+FM_FIELDS = ["name: x", "allowed-tools: Bash(*)", "model: opus", "hooks:", "disable-model-invocation: true", "alwaysApply: true",
+             "globs: '*'", ""]
+FM_BODY = ["# Title", "text", "", "---", "- item", "----", "more text", "***", "## Part", "---" + NBSP, "---" + ZWNBSP, "---" + NEL]
+FM_JUNK = ["junk", "", "# Above", " ---", "-- "]
+
+
+def fm_file(rng):
+    lines = [rng.choice(FM_JUNK) for _ in range(rng.randint(1, 2))] if rng.random() < 0.35 else []
+    if rng.random() < 0.65:
+        lines.append(rng.choice(FM_OPENERS))
+        # one in four frontmatters is long, so an edit in its middle shows neither line 1 nor the closer
+        lines += [rng.choice(FM_FIELDS) for _ in range(rng.randint(8, 30) if rng.random() < 0.25 else rng.randint(0, 3))]
+        if rng.random() < 0.85:
+            lines.append(rng.choice(FM_CLOSERS))
+    return lines + [rng.choice(FM_BODY) for _ in range(rng.randint(0, 6))]
+
+
+def fm_edit(rng, lines):
+    new, pool = list(lines), FM_OPENERS + FM_CLOSERS + FM_FIELDS + FM_BODY + FM_JUNK
+    for _ in range(rng.randint(1, 3)):
+        op, i, k = rng.choice(("insert", "delete", "replace")), rng.randint(0, len(new)), rng.randint(1, 2)
+        if op == "insert" or not new:
+            new[i:i] = [rng.choice(pool) for _ in range(k)]
+        elif op == "delete":
+            del new[min(i, len(new) - 1):min(i, len(new) - 1) + k]
+        else:
+            i = min(i, len(new) - 1)
+            new[i:i + k] = [rng.choice(pool) for _ in range(rng.randint(1, 2))]
+    return new
+
+
+# The oracle, spelled out here apart from merge_gate.py: a loader's `^-{3,}\s*$` opener (past one BOM) and `^---\s*$`
+# closer, in each of two readings. JavaScript's `\s` is written out as ECMAScript defines it (TAB, VT, FF, ZWNBSP, every
+# Zs, and the line terminators); Python's is re's own Unicode `\s`.
+JS_SPACE = r"[\t\n\x0b\x0c\r \xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
+READINGS = {"js": (re.compile(r"\ufeff?-{3,}" + JS_SPACE + "*"), re.compile(r"---" + JS_SPACE + "*")),
+            "py": (re.compile(r"\ufeff?-{3,}\s*"), re.compile(r"---\s*"))}
+
+
+def fm_opener(line, reading):
+    return READINGS[reading][0].fullmatch(line) is not None
+
+
+def fm_closer(line, reading):
+    return READINGS[reading][1].fullmatch(line) is not None
+
+
+def fm_region(lines, reading):
+    """The real frontmatter in one reading, from the whole text: an opener at line 1 up to the next closer (or the end)."""
+    if not lines or not fm_opener(lines[0], reading):
+        return None
+    for i in range(1, len(lines)):
+        if fm_closer(lines[i], reading):
+            return lines[:i + 1]
+    return lines
+
+
+def symlink_shaped(patch):
+    """One hunk, both sides from line 1, one side exactly one line: the shape a symlink's side of a patch gives."""
+    heads = re.findall(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch, re.M)
+    return len(heads) == 1 and heads[0][0] == heads[0][2] == "1" and 1 in (int(heads[0][1] or 1), int(heads[0][3] or 1))
+
+
+@test
+def frontmatter_touch_misses_no_edit_that_changes_the_real_frontmatter():
+    rng, misses, cases, quiet, far = random.Random(20261207), [], 0, 0, 0
+    for _ in range(7000):
+        old = fm_file(rng)
+        new = fm_edit(rng, old)
+        if new == old:
+            continue
+        # the frontmatter moved for a loader of either reading
+        moved = any(fm_region(old, r) != fm_region(new, r) for r in READINGS)
+        plain = all(fm_region(old, r) is None and fm_region(new, r) is None and not any(fm_closer(x, r) for x in old + new)
+                    for r in READINGS)
+        for ctx in range(4):
+            patch = "\n".join(list(difflib.unified_diff(old, new, lineterm="", n=ctx))[2:])
+            h = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", patch)
+            old_first = h.group(1) == "1" and h.group(2) != "0"
+            new_first = h.group(3) == "1" and h.group(4) != "0"
+            both_first_lines = old_first and new_first
+            shown = [line[1:] for line in patch.split("\n") if not line.startswith("@@")]
+            unplaced_below_a_closer = not old_first and not new_first and any(fm_closer(t, r) for t in shown for r in READINGS)
+            cases += 1
+            far += moved and unplaced_below_a_closer
+            # strict files: every edit that moves the frontmatter is a touch. Other prose: every one whose patch
+            # shows line 1 on both sides, or on neither side and a `---` anywhere (an unplaced change above a `---`
+            # in the same or a later hunk may be inside the frontmatter). A patch that shows line 1 on neither side
+            # and no `---`, or line 1 on one side only (context 0 alone), may leave an unplaced change as body.
+            for strict in (True, False):
+                if moved and (strict or both_first_lines or unplaced_below_a_closer) and mg.frontmatter_touch(patch, strict) is None:
+                    misses.append((strict, ctx, old, new))
+            # and a file with no frontmatter and no `---` on either side, in either reading, is never a touch for
+            # other prose, unless its patch has a symlink's shape (one side one line from line 1), over-refused
+            if plain and not symlink_shaped(patch):
+                quiet += 1
+                assert mg.frontmatter_touch(patch, False) is None, (old, new, patch)
+    assert cases > 15000 and quiet > 1000 and far > 500, (cases, quiet, far)
+    assert not misses, f"{len(misses)} misses, first {misses[:3]}"
+
+
+@test
+def carve_out_refuses_a_mixed_pr_naming_only_the_enforcement_paths():
+    prose = [changed(f"{STD}/standards/git.md"), changed(f"{STD}/core.md"),
+             changed("plugins/personal/cursor/rules/personal-core.mdc", SKILL_BODY), changed(f"{KIT}/SKILL.md", SKILL_BODY)]
+    guard = changed(f"{KIT}/scripts/worker_guard.py")
+    v = verdict(agents=PROSE_ON, files=prose + [guard])[0]
+    r = only(v, "risk_floor")
+    assert r["floor"] == "agent-rules" and r["paths"] == [guard["filename"]] and "not_carved" not in r, v
+    assert v["carved_out"] == sorted(f["filename"] for f in prose), v
+    # and with a SKILL.md frontmatter edit added, that path joins the refusal with its reason
+    fm = changed(f"{KIT}/SKILL.md", FRONTMATTER_TOUCHES["allowed-tools added"][1])
+    v = verdict(agents=PROSE_ON, files=[p for p in prose if p["filename"] != fm["filename"]] + [fm, guard])[0]
+    r = only(v, "risk_floor")
+    assert r["paths"] == sorted([guard["filename"], fm["filename"]]) and [k["path"] for k in r["not_carved"]] == [fm["filename"]], r
+
+
+@test
+def carve_out_leaves_every_other_refusal_alone():
+    files = [changed(f"{STD}/standards/git.md")]
+    for over, reason in (({"pr": {"body": "Review tier: [study], because x"}}, "tier"),
+                         ({"pr": {"body": "Review tier: [check] [security]"}}, "risk_tag"),
+                         ({"agents": {"main": "Merge deploys: prod\nMerge prose rules: yes\n"}}, "deploys"),
+                         ({"agents": {"main": "Merge prose rules: yes\n"}}, "deploys_undeclared"),
+                         ({"pr": {"draft": True}}, "draft"), ({"runs": []}, "ci"),
+                         ({"comments": [comment(1, "reviewer")]}, "threads"),
+                         ({"pr": {"user": {"login": "someone-else"}}}, "author"),
+                         ({"pr": {"changed_files": 5}}, "files_incomplete")):
+        over.setdefault("agents", PROSE_ON)
+        v = verdict(files=files, **over)[0]
+        assert reasons(v) == [reason] and v["carved_out"] == [files[0]["filename"]], (reason, v["refusals"])
+    rc, out = cli(Fake(agents=PROSE_ON, files=files, pr={"body": "Review tier: [study]"}), "--merge")
+    assert rc == 1 and out["merged"] is False and out["merge_prose"] == "yes", out
+
+
+@test
+def carved_out_prose_clears_at_skim_or_check_only():
+    files = [changed(f"{STD}/standards/git.md"), changed(f"{KIT}/prs.md")]
+    for tier in ("skim", "check", "Check"):
+        v = verdict(agents=PROSE_ON, files=files, pr={"body": f"Review tier: [{tier}], because prose."})[0]
+        assert v["clears"] is True and v["carved_out"] == sorted(f["filename"] for f in files), (tier, v)
+    v = verdict(agents=PROSE_ON, files=files, pr={"body": "Review tier: [skip], because prose."})[0]
+    r = only(v, "tier")
+    assert r["class"] == "owner" and "[skip]" in r["detail"] and "[skim] or [check] only" in r["detail"], r
+    assert v["carved_out"] == sorted(f["filename"] for f in files) and v["tier"] == "[skip]", v
+    rc, out = cli(Fake(agents=PROSE_ON, files=files, pr={"body": "Review tier: [skip]"}), "--merge")
+    assert rc == 1 and out["merged"] is False, out
+    # [study] still refuses as [study], once
+    r = only(verdict(agents=PROSE_ON, files=files, pr={"body": "Review tier: [study]"})[0], "tier")
+    assert r["detail"] == "the PR's tier is [study]", r
+    # a [skip] PR with nothing carved out clears as before, with the opt-in on or off
+    for agents in (PROSE_ON, PROSE_OFF):
+        v = verdict(agents=agents, files=[changed("src/app.py")], pr={"body": "Review tier: [skip], because generated."})[0]
+        assert v["clears"] is True and v["carved_out"] == [], v
+    # a prose path the carve-out kept (it touches the frontmatter) is refused on the floor, not on the tier
+    fm = changed(f"{KIT}/SKILL.md", FRONTMATTER_TOUCHES["allowed-tools added"][1])
+    v = verdict(agents=PROSE_ON, files=[fm], pr={"body": "Review tier: [skip]"})[0]
+    assert reasons(v) == ["risk_floor"] and v["carved_out"] == [], v["refusals"]
+
+
+@test
+def long_path_lists_report_their_totals():
+    prose = [changed(f"{STD}/standards/p{i:03}.md") for i in range(250)]
+    v = verdict(agents=PROSE_ON, files=prose)[0]
+    assert v["clears"] is True and len(v["carved_out"]) == 200 and v["carved_out_total"] == 250, (len(v["carved_out"]), v.get("carved_out_total"))
+    assert v["carved_out"] == sorted(f["filename"] for f in prose)[:200], v["carved_out"][:3]
+    # opt-in off: one agent-rules entry with 50 paths and the total
+    r = only(verdict(agents=PROSE_OFF, files=prose)[0], "risk_floor")
+    assert len(r["paths"]) == 50 and r["paths_total"] == 250 and "not_carved" not in r, {k: r[k] for k in r if k != "paths"}
+    # opt-in on, every one kept by its frontmatter: 50 paths, 50 not_carved, and both totals
+    kept = [changed(f["filename"], FRONTMATTER_TOUCHES["a U+2003 after a standard's opener"][1]) for f in prose]
+    r = only(verdict(agents=PROSE_ON, files=kept)[0], "risk_floor")
+    assert (len(r["paths"]), r["paths_total"], len(r["not_carved"]), r["not_carved_total"]) == (50, 250, 50, 250), r["paths_total"]
+    # short lists carry no total
+    v = verdict(agents=PROSE_ON, files=prose[:3] + [changed(f"{KIT}/scripts/merge_gate.py")])[0]
+    r = only(v, "risk_floor")
+    assert "carved_out_total" not in v and "paths_total" not in r and len(v["carved_out"]) == 3, v
 
 
 # --- pagination ---------------------------------------------------------------------------------------
