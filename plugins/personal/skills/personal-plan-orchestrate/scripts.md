@@ -423,7 +423,13 @@ tools/release.py`, `python3 -m pdb scripts/release.py`,
 interpreter's own subcommand (`tsx watch`, `deno run`, `deno task`, whose
 task name is read as a script's, so `deno task deploy` is denied), and a
 launcher in front of any outward command is taken out and the command checked as its own
-(`poetry run git push`, `npx changeset publish`).
+(`poetry run git push`, `npx changeset publish`), also past an assignment
+whose value is quoted or escaped (`X="a b" uv run ./release.sh`,
+`FOO=a\ b git push`), which every check reads as one word. An interpreter's
+or shell's no-run flag (`-e`, `-c`, `-n`, `--check`) counts only before the
+script, so `node -e 'x'` and `bash -n scripts/release.sh` pass but
+`node scripts/deploy.js -e production` and `bash scripts/deploy.sh -c prod`
+are runs.
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside

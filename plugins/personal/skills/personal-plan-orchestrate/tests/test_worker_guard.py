@@ -632,6 +632,58 @@ def a_launcher_value_a_process_substitution_or_an_interpreter_subcommand_cannot_
         assert guard_bash(agent, "deno task deploy") is None, agent
 
 
+QUOTED_ASSIGNMENT_BAD = (
+    # an assignment whose value is quoted or escaped, with a space in it, before a launcher (PR209 round 2): the
+    # launcher, the merge check and the other checks read the same command word after it
+    'NODE_OPTIONS="--max-old-space-size=4096 --no-warnings" npx changeset publish', 'X="a b" uv run ./release.sh',
+    'X="a b" uv run -m merge_gate --merge', 'env FOO="a b" uv run git push', 'FOO="a b" git push',
+    "NODE_OPTIONS='--max-old-space-size=4096 --no-warnings' npx changeset publish", "X='a b' uv run ./release.sh",
+    "X='a b' uv run -m merge_gate --merge", "env FOO='a b' uv run git push", "FOO='a b' git push",
+    "NODE_OPTIONS=--max-old-space-size=4096\\ --no-warnings npx changeset publish", "X=a\\ b uv run ./release.sh",
+    "X=a\\ b uv run -m merge_gate --merge", "env FOO=a\\ b uv run git push", "FOO=a\\ b git push",
+    "X=$'a b' uv run ./release.sh", 'A="1 2" B=\'3 4\' C=5\\ 6 poetry run python x/merge_gate.py --merge',
+    'X="a b" DRY_RUN=0 uv run ./release.sh', 'cd /r && X="a b" uvx twine upload dist/*',
+)
+QUOTED_ASSIGNMENT_OK = (
+    'X="a b" uv run pytest', "X='a b' uv run python3 x/merge_gate.py --floor", 'X="a b" DRY_RUN="1" uv run ./release.sh',
+    "DRY_RUN='1' X='a b' uv run ./release.sh", "X=a\\ b npx changeset publish --dry-run", "echo 'X=\"a b\" uv run ./release.sh'",
+    "git commit -m 'X=\"a b\" git push'", 'NODE_OPTIONS="--max-old-space-size=4096 --no-warnings" npx prettier --check .',
+)
+
+
+@case
+def a_quoted_or_escaped_assignment_value_cannot_hide_a_launched_command():
+    for agent in WORKERS:
+        assert not missed(agent, QUOTED_ASSIGNMENT_BAD), missed(agent, QUOTED_ASSIGNMENT_BAD)
+        assert not wrongly_denied(agent, QUOTED_ASSIGNMENT_OK), wrongly_denied(agent, QUOTED_ASSIGNMENT_OK)
+    assert "merge_gate.py --merge" in guard_bash(WORKERS[0], 'X="a b" uv run -m merge_gate --merge')
+    for agent in OTHERS:
+        assert guard_bash(agent, 'X="a b" uv run ./release.sh') is None, agent
+
+
+NO_RUN_AFTER_SCRIPT_BAD = (
+    # a no-run flag after the script is the script's own argument (PR209 round 2): the script still runs
+    "node scripts/deploy.js -e production", "tsx scripts/release.ts -e prod", "npx tsx scripts/release.ts -e prod",
+    "ruby scripts/deploy.rb -e staging", "perl scripts/deploy.pl -c cfg", "bash scripts/deploy.sh -c prod",
+    "node scripts/release.js --check", "ruby scripts/release.rb -c", "perl scripts/release.pl -e x", "sh scripts/deploy.sh -n",
+    "bun scripts/release.ts -p", "ts-node scripts/deploy.ts --eval x", "deno run scripts/deploy.ts -e x",
+    "tsx watch scripts/release.ts -e x", "node x/merge_gate.py --merge -e x", "bash x/merge_gate.py --merge -c x",
+)
+NO_RUN_BEFORE_SCRIPT_OK = (
+    "node -e 'x'", "node -e 'x' scripts/release.js", "node -c scripts/release.js", "node --check scripts/deploy.js",
+    "node -r dotenv/config -p 1 scripts/release.js", "tsx -e 'x' scripts/release.ts", "bash -c 'x'", "bash -n scripts/release.sh",
+    "bash -o pipefail -n scripts/deploy.sh", "perl -c scripts/release.pl", "perl -e 'x' scripts/deploy.pl", "ruby -c scripts/release.rb",
+    "ruby -e 'x' scripts/deploy.rb", "bun -e 'x'",
+)
+
+
+@case
+def a_no_run_flag_counts_only_before_the_script():
+    for agent in WORKERS:
+        assert not missed(agent, NO_RUN_AFTER_SCRIPT_BAD), missed(agent, NO_RUN_AFTER_SCRIPT_BAD)
+        assert not wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK), wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK)
+
+
 @case
 def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
     for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir=x " * 3000 + "status", "git " + "-C d " * 3000 + "status",
@@ -641,7 +693,8 @@ def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
                     "echo '" + "a" * 30000, "echo " + "\\ " * 5000,
                     "uv run " + "--with x " * 3000 + "pytest", "uv run " + "-q " * 3000 + "pytest", "npx " + "-y -p x " * 3000 + "ls",
                     "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
-                    "python3 - --merge " + "< f " * 3000):
+                    "python3 - --merge " + "< f " * 3000, "X=\"a b\" " * 3000 + "uv run pytest", "X=" + "'a b'\\ " * 3000 + " ls",
+                    "echo " + "X=\"a b\" '" * 3000):
         began = time.time()
         guard_bash("personal:plan-worker", command)
         assert time.time() - began < 5, command[:30]

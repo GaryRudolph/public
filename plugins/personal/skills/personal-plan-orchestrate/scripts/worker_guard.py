@@ -50,7 +50,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   that pushes or runs a shell; or run as `python -m twine upload` or
   `uvx twine upload`; or behind a launcher (`poetry run git push`, `npx
   changeset publish`), which is taken out and the command behind it checked
-  as its own. Only a word that stands alone in command or
+  as its own; or past an assignment whose value is quoted or escaped
+  (`X="a b" uv run ./release.sh`, `FOO=a\\ b git push`), which every check
+  reads as one word (plain_assignments). Only a word that stands alone in command or
   subcommand position is unquoted (shell_scan.unquote_words), so an argument
   that merely mentions a command (`echo "git push"`, `grep 'make release' f`,
   `git commit -m "git push fix"`) is a string and passes. A subcommand ends at
@@ -81,7 +83,9 @@ so this hook denies, when the hook input's agent_type names a worker:
   form is present: a DRY_RUN=1 prefix (or an `export DRY_RUN=1` earlier in
   the command, or DRY_RUN=1 as a make variable), --dry-run, and for make -n
   (--just-print, --recon). Reading, grepping, linting or syntax-checking
-  such a script (cat, grep, shellcheck, bash -n) is not a run, a make
+  such a script (cat, grep, shellcheck, bash -n) is not a run (a syntax-check
+  or code flag such as -n, -c or -e counts only before the script: in `node
+  scripts/deploy.js -e prod` it is the script's own argument), a make
   variable's value (`make doctor MODE=release`) is not a target, and a path
   named only as an argument or a redirect target is not a script run.
 
@@ -371,13 +375,15 @@ def wrapped_scripts(module, rest):
 def script_of(word, args):
     """The script (or module) a command runs when it names one, or None: the first operand of a shell or interpreter
     (named bare or by any path: `/usr/bin/python3`, `.venv/bin/python`, `/bin/bash`), else the command word itself when it
-    is a path or a script file. "-" or a /dev/fd path is a program read from stdin. A syntax check runs nothing."""
+    is a path or a script file. "-" or a /dev/fd path is a program read from stdin. A syntax check or code given on the
+    command line runs nothing, but only as an option before the script: after it (`node scripts/deploy.js -e prod`,
+    `bash scripts/deploy.sh -c prod`) it is the script's own argument."""
     base = name_of(word)
     if base in SHELLS:
-        if "-n" in args or "-c" in args:
-            return None
         it = iter(args)
         for a in it:
+            if a in ("-n", "-c"):  # a syntax check, or a command string inner_strings() reads
+                return None
             if a == "--":
                 return next(it, None)
             if SHELL_VALUE_FLAG.fullmatch(a):  # `-o pipefail`, `-euo pipefail`: an option and its value, not a script
@@ -388,20 +394,22 @@ def script_of(word, args):
     if PYTHON.match(base):
         return python_target(args)
     if base in OTHER_INTERPRETERS:
-        if INTERPRETER_NO_RUN_FLAGS[base] & set(args):
-            return None
-        rest, i, values, optional = [], 0, INTERPRETER_VALUE_FLAGS[base], INTERPRETER_OPTIONAL_FLAGS.get(base, set())
+        i, no_run, values = 0, INTERPRETER_NO_RUN_FLAGS[base], INTERPRETER_VALUE_FLAGS[base]
+        optional, subcommands, first = INTERPRETER_OPTIONAL_FLAGS.get(base, set()), INTERPRETER_SUBCOMMANDS.get(base, ()), True
         while i < len(args):
             a = args[i]
             i += 1
+            if a in no_run:
+                return None
             if a in values or (a in optional and i < len(args) and not args[i].startswith("-")
                                and not SCRIPT_EXT.search(args[i])):
                 i += 1
             elif a == "-" or not a.startswith("-"):
-                rest.append(a)
-        if rest[:1] and rest[0] in INTERPRETER_SUBCOMMANDS.get(base, ()):
-            rest = rest[1:]
-        return rest[0] if rest else ("-" if base in STDIN_INTERPRETERS else None)
+                if first and a in subcommands:  # `deno run`, `tsx watch`: the script, and its options, follow
+                    first = False
+                    continue
+                return a
+        return "-" if base in STDIN_INTERPRETERS else None
     if "/" in word or SCRIPT_EXT.search(word):
         return None if base == "goreleaser" else word  # goreleaser has its own rule
     return None
@@ -598,6 +606,31 @@ def named_problem(command, dry=False):
     return None
 
 
+# A VAR=value assignment word, the name unquoted at the start of a word and the value read the way the shell reads one
+# word (`X="a b"`, `X='a b'`, `X=a\ b`, `X=$'a b'`); or a quoted string or an escape, consumed whole so that an
+# assignment is never read inside a string (`echo 'X="a b"'`).
+ASSIGNMENT_SCAN = re.compile(r"(?:(?<=[\s;&|(`])|^)(?P<name>[A-Za-z_]\w*=)"
+                             r"(?P<value>(?:[^\s;&|()<>`'\"\\]|'[^']*'|\"(?:[^\"\\]|\\.)*\"|\\[\s\S])*)"
+                             r"|'[^']*'|\"(?:[^\"\\]|\\.)*\"|\\[\s\S]")
+PLAIN_VALUE = re.compile(r"[\w./:@%+,=-]*")
+
+
+def plain_assignments(command):
+    """command with each assignment whose value is quoted or escaped written as one plain word: its value unquoted when
+    that is a plain word (`DRY_RUN='1'` is DRY_RUN=1), else `''` (`X="a b"` is X=''). shell_scan's START prefix and
+    split_prefix() read an assignment as one word with no space in it, so `X="a b" uv run ./release.sh` would otherwise
+    hide the launcher from LAUNCHER and `X=a\\ b git push` the push from every check; this way the launcher, the merge
+    check and the other checks all read the same command word after it."""
+    def plain(m):
+        value = m.group("value")
+        if m.group("name") is None or not re.search(r"['\"\\]", value):
+            return m.group(0)
+        unquoted = unquote_words(value)
+        return m.group("name") + (unquoted if PLAIN_VALUE.fullmatch(unquoted) else "''")
+
+    return ASSIGNMENT_SCAN.sub(plain, command)
+
+
 def launched_problem(command, depth, dry):
     """Why a worker may not run what a launcher in command runs (`uv run python3 x/merge_gate.py --merge`, `poetry run
     ./release.sh`, `npx changeset publish`), or None: command with each launcher and its options taken out, so the
@@ -623,6 +656,7 @@ def problem(command, depth=0, dry=False, launchers=True):
         why = problem(text, depth + 1, inherited_dry(before, kind, dry))
         if why:
             return why
+    command = plain_assignments(command)  # after the nested strings, which read the command as written
     why = launched_problem(command, depth, dry) if launchers else None
     if why:
         return why
