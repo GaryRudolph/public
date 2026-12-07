@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: check-in, 2026-12-07 09:55 UTC. PR 8 (#203) merged by the Owner (C29); PR 9 building (driver session_01BNKwNZoc9jqNghSBbMQvbi), likely past this root's 12:14 UTC end; PR 10 waits for PR 9. The m4 check-in walk is at C13. Owner: needed, the m4 check-in walk.
+Status: running, 2026-12-07 10:05 UTC. The m4 check-in walk is done (D44-D64). PR 9 building (driver session_01BNKwNZoc9jqNghSBbMQvbi), likely past this root's 12:14 UTC end; PR 10 (prose from the walk, root-mergeable) waits for PR 9; then the closing PR lands this file. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3).
@@ -532,6 +532,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D61, reversible (Owner, 09:59 UTC): plan-tagging's mode table maps to Execute or Orchestrate (C14, r3.f5, option a).** The three-mode table stays only for `personal-plan-tag-tiers` run on its own. m4.s20, PR 10. Undo: restore the "this session with subagents" mode.
 - **D62, reversible (Owner, 10:01 UTC): a plan's open questions go through `personal-walk` (C15, r3.f8, option a).** personal-plan step 5 routes them one per turn in chat, not the choice dialog. m4.s20, PR 10. Undo: restore the dialog.
 - **D63, reversible (Owner, 10:03 UTC): the runbook threshold is three commands, and a start-and-watch pair counts as one (C16, r3.f9, answered in the Owner's own terms).** "the rule should be 3 or more, and probably workflow dispatch/watch are a combo and should be considered one. There's a lot of things like this where you kick it off and monitor and I would consider that a combo." So: three or more commands for the Owner to run, or one whose output decides what's next, go on a runbook page; a command that starts something plus the command that watches it (a workflow dispatch and `gh run watch`, a deploy and its status, a job and its log tail) count as one. core.md, documentation.md and personal-owner-runbook SKILL.md agree. m4.s20, PR 10. Undo: back to two commands, no combos.
+- **D64, reversible (Owner, 10:05 UTC): confirm PR 8's seven decisions (C30).** D58 stands; the title hook's always-on trace is to be dropped once C23's cause is known. Undo: per item in #203.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -643,11 +644,7 @@ and what the root did:
 
 ## Check-in queue
 
-### C30 PR 8's decisions to confirm (D58)
-Kind: decision
-Rec: (a) confirm all (b) revisit some (name them)
-Outcome: pending
-Note:
+None open. The m4 check-in walk closed at 10:05 UTC; its answers are D44-D64.
 
 ## Steps
 
