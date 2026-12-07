@@ -81,7 +81,7 @@ why. No list is cut short silently: `carved_out` lists at most 200 paths and
 adds `carved_out_total` when there are more (the PR's row then ends
 `and N more`, N being `carved_out_total` minus the 200 listed), and a
 `risk_floor` entry's `paths` and `not_carved` list at most 50 each and add
-`paths_total` and `not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
+`paths_total` and `not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains", "dirs"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
