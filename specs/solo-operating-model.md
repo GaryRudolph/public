@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: m1-m3 merged by the Owner (#194 06:21, #197 06:32, #195 06:32 UTC). Check-in walk open at C1; follow-up steps wait on its answers; main review of the run's merges not yet run; the final spec reaches `main` in the run's last PR. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
+Status: check-in walk done 07:20 UTC (C1-C10 answered). Next: the main review of #194, #197 and #195, then m4 on the new orchestrator. Owner not needed until m4's PRs. Run branch: `run/solo-operating-model`. Root: session_01BNKwNZAUFHhv49AyhwmHhv (https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv)
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
@@ -631,7 +631,7 @@ One-way and security items first, then merges in order, then discussion.
   which is the Owner's dev environment, and a bad merge is one revert).
   Becomes m4.s5 (write the line), the cosmetic fix folded into a skills
   PR, the main review now, then m4 on the new orchestrator. The floor
-  carve-out for this repo's prose rules is still open. Was: Also from m2's (c) report: #196's
+  carve-out: answered (a), m4.s6. Walk batching (proposed as m4.s7): answered (b), not added; the walk stays one item per turn. Was: Also from m2's (c) report: #196's
   `personal-owner-runbook/templates/runbook.html` and `specs/owner-runbook.md`
   still mention the deleted merge-train digest (cosmetic, one line each). Recommend steps, after #197 merges:
   `personal-repo-baseline` and m3's scaffold write the `Merge deploys:`
@@ -755,6 +755,20 @@ public lives in the monorepo"; a two-line note for an unplanned carve-out
 (`git subtree split` into its own repo). `personal-new-project`: remove
 `oss/`, `check-oss`, the import-clean table and the runbook's carve-out
 half; point new OSS at its own scaffold.
+
+#### s5 - [exec] Write the `Merge deploys:` line (C9)
+`personal-repo-baseline` and `personal-new-project` ask the Owner for the
+value per repo and write it, never guessing; this repo's AGENTS.md gets
+`Merge deploys: dev`. Fold in the cosmetic fix: #196's runbook template and
+`specs/owner-runbook.md` stop mentioning the merge-train digest.
+
+#### s6 - [deep] Root-mergeable prose rules in this repo (C9)
+A per-repo opt-in in `merge_gate.py`: prose rules (standards and skills'
+Markdown, core.md) clear at `[skim]`/`[check]` with green CI; the gate
+itself, hooks, guards, `agents/allowlists/`, `.claude/` settings, CI and
+`AGENTS.md` (it holds the merge setting) stay on the floor. A test per
+path class. `[security]`; changes the gate's "a repo can't lower it"
+contract, so `[study]`.
 
 ## Open questions
 
