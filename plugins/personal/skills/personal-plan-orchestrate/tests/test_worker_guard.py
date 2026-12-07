@@ -745,6 +745,22 @@ READ_MODULE_OK = (
     "python3 -m yapf -d scripts/deploy.py", "python3 -m dis scripts/release.py", "python3 -m ast scripts/release.py",
     "python3 -m tokenize scripts/publish.py", "python3 -m pydoc scripts/release.py", "python3 -m pyclbr scripts/release.py",
 )
+NESTED_MODULE_OK = (
+    # a module that runs a reader with an -m of its own reads as that reader (PR209 round 3)
+    "python3 -m coverage run -m pytest tests/test_release.py", "python3 -m cProfile -m pytest tests/test_release.py",
+    "python3 -m coverage run -m unittest tests/test_deploy.py", "uv run -m coverage run -m pytest tests/test_release.py",
+)
+NESTED_MODULE_BAD = ("python3 -m cProfile x/release.py", "python3 -m coverage run -m pdb scripts/release.py",
+                     "python3 -m coverage run -m tools.release", "python3 -m cProfile -m runpy tools.deploy")
+
+
+@case
+def a_nested_module_is_read_as_the_module_it_names():
+    for agent in WORKERS:
+        assert not wrongly_denied(agent, NESTED_MODULE_OK), wrongly_denied(agent, NESTED_MODULE_OK)
+        assert not missed(agent, NESTED_MODULE_BAD), missed(agent, NESTED_MODULE_BAD)
+
+
 READ_MODULE_GATE_BAD = ("python3 -m doctest x/merge_gate.py --merge", "python3 -m pre_commit run --files x/merge_gate.py --merge",
                         "python3 -m pydoc merge_gate --merge")
 

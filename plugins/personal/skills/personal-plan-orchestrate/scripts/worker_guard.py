@@ -384,11 +384,20 @@ def module_operands(word, args):
 def wrapped_scripts(module, rest):
     """The scripts and modules a Python module run hands on as a program: each word after the module that is a script
     file, a module after an -m of its own (`-m cProfile -m tools.release`, `-m coverage run -m pkg.mod`), or any word
-    runpy is given. None of them for a module in READ_MODULES (`-m pytest tests/test_release.py`)."""
-    if module in READ_MODULES:
-        return []
-    return [w for i, w in enumerate(rest)
-            if not w.startswith("-") and (SCRIPT_EXT.search(w) or module == "runpy" or (i and rest[i - 1] == "-m"))]
+    runpy is given. None of them for a module in READ_MODULES (`-m pytest tests/test_release.py`), and none after a
+    nested -m of one (`-m coverage run -m pytest tests/test_release.py`); a nested -m of any other module is read on."""
+    out, i = [], 0
+    while module not in READ_MODULES and i < len(rest):
+        w = rest[i]
+        i += 1
+        if w == "-m" and i < len(rest):  # the module the outer one runs, which then reads or runs the words after it
+            module = rest[i]
+            i += 1
+            if module not in READ_MODULES:
+                out.append(module)
+        elif not w.startswith("-") and (SCRIPT_EXT.search(w) or module == "runpy"):
+            out.append(w)
+    return out
 
 
 def script_of(word, args):

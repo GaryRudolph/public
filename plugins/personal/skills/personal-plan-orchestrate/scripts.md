@@ -432,7 +432,8 @@ expanded);
 reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
 tools/release.py`, `python3 -m pdb scripts/release.py`, but not a module
 that only reads the file: `-m pytest`, `-m pre_commit`, `-m doctest` and the
-others `READ_MODULES` lists,
+others `READ_MODULES` lists, also when another module runs it,
+`-m coverage run -m pytest`,
 `python3 < tools/release.py`, `python3 <(cat scripts/release.py)`), past an
 interpreter's own subcommand (`tsx watch`, `deno run`, `deno task`, whose
 task name is read as a script's, so `deno task deploy` is denied), and a
