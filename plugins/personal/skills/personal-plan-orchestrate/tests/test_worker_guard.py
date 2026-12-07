@@ -758,6 +758,27 @@ def python_by_any_build_name_or_uv_tool_run_and_a_read_only_module():
         assert not missed(agent, READ_MODULE_GATE_BAD), missed(agent, READ_MODULE_GATE_BAD)  # the gate check reads every module
 
 
+DEEP_BRACES = "{," * 1000 + "}" * 1000  # past Python's default recursion limit (PR209 round 3)
+
+
+@case
+def a_thousand_nested_brace_lists_cannot_hide_the_gate():
+    for command in (f"echo {DEEP_BRACES}; python3 - --merge < merge_gate.py",
+                    f"python3 -m cProfile {DEEP_BRACES} scripts/merge_gate.py --merge"):
+        reason = guard_bash(WORKERS[0], command) or ""
+        assert "merge_gate.py --merge" in reason, (command[-40:], reason)  # read to the gate, not denied as too deep
+        assert guard_bash_spawned(WORKERS[0], command) == reason, command[-40:]  # through main(), which fails open
+    for command in (f"echo {DEEP_BRACES}; python3 - --merge < tools/check.py", f"python3 -m cProfile {DEEP_BRACES} tools/check.py --merge"):
+        assert guard_bash(WORKERS[0], command) is None, command[-40:]
+    # an analysis that still recurses too deep is denied, as one that runs too long is, not left to main() to let through
+    real = worker_guard.problem
+    worker_guard.problem = lambda *a, **k: (_ for _ in ()).throw(RecursionError())
+    try:
+        assert "nested too deep" in (guard_bash(WORKERS[0], "ls") or "")
+    finally:
+        worker_guard.problem = real
+
+
 @case
 def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
     for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir=x " * 3000 + "status", "git " + "-C d " * 3000 + "status",

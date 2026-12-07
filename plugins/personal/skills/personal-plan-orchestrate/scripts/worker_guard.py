@@ -444,16 +444,17 @@ def stdin_sources(text):
 
 def expansions(word, limit=64):
     """The words a shell's brace expansion makes of word's comma lists (`merge_{gate,x}.py` is two), at most limit of
-    them. A sequence (`{a..z}`, `{1..9}`) is not expanded."""
-    m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
-    if not m:
-        return [word]
-    out = []
-    for alt in m.group(1).split(","):
-        out += expansions(word[:m.start()] + alt + word[m.end():], limit)
-        if len(out) >= limit:
-            break
-    return out[:limit]
+    them. A sequence (`{a..z}`, `{1..9}`) is not expanded. A worklist, not recursion: a word with a thousand nested
+    comma lists would otherwise raise RecursionError, which main() would read as an error of its own and let through."""
+    out, todo = [], [word]
+    while todo and len(out) < limit:
+        w = todo.pop()
+        m = re.search(r"\{([^{}]*,[^{}]*)\}", w)
+        if not m:
+            out.append(w)
+            continue
+        todo += [w[:m.start()] + alt + w[m.end():] for alt in reversed(m.group(1).split(","))]  # the first on top
+    return out
 
 
 def could_be_gate(target):
@@ -714,6 +715,8 @@ def decide(inp):
             return problem(command)
     except Timeout:
         return "a command too tangled to analyse in time"
+    except RecursionError:  # main() fails open on any other error, so a command nested too deep is denied here
+        return "a command nested too deep to analyse"
 
 
 def deny_reason(inp):
