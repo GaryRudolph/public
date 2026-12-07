@@ -41,6 +41,9 @@ WRAPPER_FLAGS = {
     "time": ("fo", {"format", "output"}, None),
     "stdbuf": ("ioe", {"input", "output", "error"}, None),
     "ionice": ("cn", {"class", "classdata"}, None),
+    # doas takes -u user and -C config. unbuffer's -p is a boolean flag (a pipeline), and setsid's flags (-c -f -w) are
+    # too, so neither takes a value and the command follows them.
+    "doas": ("Cu", set(), None),
 }
 # `command -v rm` looks a name up and runs nothing: these flags end the prefix.
 LOOKUP_FLAGS = {"command": "vV"}
@@ -186,9 +189,20 @@ def unquote_words(text):
     return "".join(out)
 
 
+# What a quoted string must still say once it is set aside: a git alias that runs a shell (`'!git push'`) or pushes
+# (`'push origin'`), alone or as the whole `-c` word (`"alias.p=!git push"`). Any other string becomes `''`.
+ALIAS_VALUE = re.compile(r"(?:alias\.[^\s=]+=)?(?:!|push(?=\s|$))")
+
+
+def _set_aside(match):
+    found = ALIAS_VALUE.match(match.group(0)[1:-1].lstrip())
+    return "''" if not found else "'" + found.group(0) + "'"
+
+
 def bare(command):
-    """The command with heredoc bodies and quoted strings set aside, after unquote_words()."""
-    return QUOTED.sub("''", unquote_words(HEREDOC.sub(r"\1\4", command)))
+    """The command with heredoc bodies and quoted strings set aside, after unquote_words(). A string that begins like a
+    git alias that pushes or runs a shell keeps that beginning (`'!'`, `'push'`); any other becomes `''`."""
+    return QUOTED.sub(_set_aside, unquote_words(HEREDOC.sub(r"\1\4", command)))
 
 
 def name_of(path):

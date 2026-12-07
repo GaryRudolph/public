@@ -17,6 +17,10 @@ so this hook denies, when the hook input's agent_type names a worker:
   uv, bun, pdm, hatch, flit, lerna and changeset publish, maturin publish
   and upload, dotnet nuget push) unless a --dry-run (or --dry-run=true) is
   anywhere in the call, before or after the subcommand;
+- a run of merge_gate.py with --merge (or a prefix argparse reads as it, like
+  --merg), by any path and with the path quoted or not, run directly or through
+  python, a shell or a wrapper: only the root merges what the gate clears, and no
+  dry-run form lets a worker merge;
 - every one of those however the command is spelled: with global options
   before the subcommand (`git --git-dir . push`, `git -C d -c k=v push`,
   `gh -R o/r pr create`, `gh pr --repo o/r merge`, `npm --registry x publish`,
@@ -31,12 +35,17 @@ so this hook denies, when the hook input's agent_type names a worker:
   `uvx twine upload`. Only a word that stands alone in command or
   subcommand position is unquoted (shell_scan.unquote_words), so an argument
   that merely mentions a command (`echo "git push"`, `grep 'make release' f`,
-  `git commit -m "git push fix"`) is a string and passes;
+  `git commit -m "git push fix"`) is a string and passes. A subcommand ends at
+  whitespace, a separator or the end of the text, and git's own options know
+  their values, so `git -c push.default=x status`, `git -C push status` and
+  `gh pr --repo merge.x view` are not a push or a merge, and a quoted `-c
+  alias.x='log --oneline'` is not a shell alias (only a value that began with
+  `!`, or is a push, is);
 - the repo's own publish, release and deploy scripts: a script run whose
   basename contains publish, release or deploy (`scripts/publish-formula.sh`,
   `./release.sh`, `bash scripts/deploy.sh`, `python3 tools/release.py`, a
   shell script run past the shell's own options: `bash -o pipefail
-  scripts/release.sh`), a make target whose name does (`make release`,
+  scripts/release.sh`, `bash -euo pipefail scripts/release.sh`), a make target whose name does (`make release`,
   `make deploy-prod`), and an npm, pnpm, yarn or bun run of such a package
   script (with global options, a workspace or a filter before it; for pnpm,
   yarn and bun the bare `pnpm release` too), unless a dry-run
@@ -71,8 +80,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I leaves the script's folder off the path
-from shell_scan import (ASSIGN, QUOTED, SEPARATOR, START, STDIN_SHELL, Timeout, bare, deadline, env_split, inner_strings,  # noqa: E402
-                        name_of, split_prefix)
+from shell_scan import (ASSIGN, HEREDOC, QUOTED, SEPARATOR, START, STDIN_SHELL, Timeout, bare, deadline, env_split,  # noqa: E402
+                        inner_strings, name_of, split_prefix, unquote_words)
 
 WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
 
@@ -85,32 +94,43 @@ PATH = r"(?:[^\s;&|()`<>]*/)?"
 # one reading and a long run of options is scanned in linear time.
 OPTS = r"(?:\s+-{1,2}\w[\w./:@%+,-]*(?:=\S+|\s+(?![-+])[^\s;&|]+)?)*"
 CARGO_OPTS = r"(?:\s+\+[\w.-]+|\s+-{1,2}\w[\w./:@%+,-]*(?:=\S+|\s+(?![-+])[^\s;&|]+)?)*"
-GIT = START + PATH + r"git" + OPTS
+# Git's own global options know their values, so `git -C push status` and `git -c push.default=x status` do not read
+# `push` as the subcommand. The four forms are disjoint (a flag has one reading): -C and -c with their value as the
+# next word, the long options that take one (as the next word, or after `=`), and any other option.
+GIT_VALUE_OPTS = r"git-dir|work-tree|namespace|super-prefix|config-env|attr-source"
+GIT_OPTS = (r"(?:\s+(?:-[Cc]\s+[^\s;&|]+|--(?:" + GIT_VALUE_OPTS + r")(?:=\S+|\s+[^\s;&|]+)"
+            r"|-(?!-|[Cc](?:\s|$))\S+|--(?!(?:" + GIT_VALUE_OPTS + r")(?:\s|$|=))\S*))*")
+# A subcommand ends at whitespace, a separator, a redirection or the end of the text. `\b` would end it inside
+# `push.default` or `merge.txt` as well.
+SUB_END = r"(?=[\s;&|()`<>=]|$)"
+GIT = START + PATH + r"git" + GIT_OPTS
 GH = START + PATH + r"gh" + OPTS
 
 
 def writes(subcommand, words):
-    return re.compile(GH + r"\s+" + subcommand + OPTS + r"\s+(?:" + words + r")\b")
+    return re.compile(GH + r"\s+" + subcommand + OPTS + r"\s+(?:" + words + r")" + SUB_END)
 
 
 OUTWARD = [
-    (re.compile(GIT + r"\s+push\b"), "git push"),
-    # an alias set on the command line can be a push or any shell command
-    (re.compile(GIT + r"\s+-c\s+alias\.[^\s=]+=(?:!|''|\S*push)"), "a git alias that pushes or runs a shell"),
+    (re.compile(GIT + r"\s+push" + SUB_END), "git push"),
+    # an alias set on the command line can be a push or any shell command: `!...` (bare() keeps a quoted one as `'!'`, and
+    # a quoted `-c` word as `'alias.x=!'`) or a value that is, or ends in, push
+    (re.compile(GIT + r"\s+-c\s+'?alias\.[^\s=]+=(?:!|'!'|\S*push)"), "a git alias that pushes or runs a shell"),
     (writes("pr", "create|merge|close|reopen|ready|review|comment|edit|update-branch|lock|unlock"), "a gh pr command that writes"),
     (writes("release", "create|upload|edit|delete|delete-asset"), "a gh release command that writes"),
     (writes("workflow", "run"), "gh workflow run"),
     # `gh api` writes (a merge, a ref, file contents) would get around merge_gate.py: an explicit method other than
     # GET, or request fields with no explicit GET (fields make it a POST).
-    (re.compile(GH + r"\s+api\b[^;&|\n]*\s(?:-X|--method)[=\s]*(?![Gg][Ee][Tt]\b)\S"), "a gh api write"),
-    (re.compile(GH + r"\s+api\b(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
+    (re.compile(GH + r"\s+api" + SUB_END + r"[^;&|\n]*\s(?:-X|--method)[=\s]*(?![Gg][Ee][Tt]\b)\S"), "a gh api write"),
+    (re.compile(GH + r"\s+api" + SUB_END + r"(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
                 r"[^;&|\n]*\s(?:-f|-F|--field|--raw-field|--input)\b"), "a gh api write"),
 ]
 TWINE = (r"(?:" + PATH + r"python[\d.]*" + OPTS + r"\s+-m\s+twine|(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run|poetry\s+run|pdm\s+run|hatch\s+run)"
          + OPTS + r"\s+twine|" + PATH + r"twine)")
 # (what it is, the regex from the tool's name to the subcommand): `call` starts at the tool, and a --dry-run anywhere in
 # the call, before or after the subcommand, makes it a dry run.
-PUBLISHERS = [(what, re.compile(START + PATH + r"(?P<call>" + body + r")\b[^;&|\n]*")) for what, body in [
+PUBLISHERS = [(what, re.compile(START + PATH + r"(?P<call>" + body + r")" + (r"\b" if body.endswith("--push") else SUB_END) + r"[^;&|\n]*"))
+              for what, body in [
     ("npm publish", r"npm" + OPTS + r"\s+publish"),
     ("pnpm publish", r"pnpm" + OPTS + r"(?:\s+(?:recursive|multi|m))?\s+publish"),
     ("yarn publish", r"yarn" + OPTS + r"(?:\s+workspace\s+\S+" + OPTS + r"|\s+workspaces\s+foreach" + OPTS + r")?(?:\s+npm)?\s+publish"),
@@ -141,7 +161,9 @@ DRY_EXPORT = re.compile(r"\bexport\s+(?:[A-Za-z_]\w*=\S*\s+)*DRY_RUN=(?:1|true|y
 QUOTED_DRY = re.compile(r"\bDRY_RUN=(['\"])(1|true|yes)\1")
 SCRIPT_EXT = re.compile(r"\.(?:sh|bash|zsh|py|rb|pl|js|mjs|cjs|ts)$")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "source", "."}
-SHELL_VALUE_FLAGS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+# A shell flag that takes the next word as its value: --rcfile and --init-file, and a short-flag cluster ending in o or O
+# (`-o`, `+o`, `-O`, `-euo`, `-eO`).
+SHELL_VALUE_FLAG = re.compile(r"--rcfile|--init-file|[-+](?!-)[A-Za-z]*[Oo]")
 PYTHON = re.compile(r"^python(?:\d+(?:\.\d+)?)?$")
 OTHER_INTERPRETERS = {"node", "ruby", "perl", "deno", "bun", "tsx", "ts-node"}
 MAKES = {"make", "gmake"}
@@ -171,7 +193,7 @@ def script_of(word, args):
         for a in it:
             if a == "--":
                 return next(it, None)
-            if a in SHELL_VALUE_FLAGS:  # `-o pipefail` is an option and its value, not a script
+            if SHELL_VALUE_FLAG.fullmatch(a):  # `-o pipefail`, `-euo pipefail`: an option and its value, not a script
                 next(it, None)
             elif not a.startswith(("-", "+")):
                 return a
@@ -252,6 +274,28 @@ def inherited_dry(before, kind, state):
     return state
 
 
+# merge_gate.py's flag, as argparse reads it: `--merge` or any unique prefix of it (--m, --me, --mer, --merg).
+MERGE_FLAG = re.compile(r"--m(?:e(?:r(?:g(?:e)?)?)?)?")
+# A quoted word that is a path to merge_gate.py, which bare() would set aside (`"/my plugin/scripts/merge_gate.py"`).
+GATE_WORD = re.compile(r"(['\"])(?:[^'\"]*/)?merge_gate\.py\1")
+
+
+def merge_problem(command):
+    """Why a worker may not run command because it runs merge_gate.py with --merge, by any path, or None. Only the root
+    merges what the gate clears, and a dry-run form does not make a merge safe."""
+    text = unquote_words(HEREDOC.sub(r"\1\4", command))
+    text = QUOTED.sub(lambda m: "merge_gate.py" if GATE_WORD.fullmatch(m.group(0)) else "''", text)
+    for segment in SEPARATOR.split(REDIRECTION.sub(" ", text)):
+        words = segment.split()
+        words = words[split_prefix(words).index:]
+        if not words:
+            continue
+        script = script_of(words[0], words[1:])
+        if script and name_of(script) == "merge_gate.py" and any(MERGE_FLAG.fullmatch(a) for a in words[1:]):
+            return "merge_gate.py --merge (only the root merges)"
+    return None
+
+
 def named_problem(command, dry=False):
     """Why a worker may not run command because it runs a repo's own publish, release or deploy script or make target
     without a dry-run form, or None. dry is whether DRY_RUN is already on where command starts (a nested string)."""
@@ -295,6 +339,9 @@ def problem(command, depth=0, dry=False):
         why = problem(text, depth + 1, inherited_dry(before, kind, dry))
         if why:
             return why
+    why = merge_problem(command)
+    if why:
+        return why
     command = bare(QUOTED_DRY.sub(r"DRY_RUN=\2", command))  # a quoted DRY_RUN='1' stays DRY_RUN=1
     if STDIN_SHELL.search(command):
         return "a shell that reads its commands from stdin"
