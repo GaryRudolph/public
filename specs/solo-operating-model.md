@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 17:01 UTC. PR 9 merged (4fac8ec, C31). PR 10 building (prose from the walk; driver session_01BNKwNYURTo2izPoWuPy6iP); the root merges it if the gate clears it, then the closing PR lands this file. Owner: not needed.
+Status: running, 2026-12-07 17:19 UTC. PRs 1-10 merged (PR 10 by the root through the gate). The last check-in's main review r4 is running (session_01BNKwNbDAmfa6ZZyMZSAnxN); then the walk, then the closing PR. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $22, root to about $55.
@@ -542,6 +542,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D71, reversible (Owner, 16:59 UTC): PR 9 merged as `4fac8ec`, confirming its eight decisions (C31, D65-D67).** The Owner archived its driver. Undo: revert `4fac8ec`, or per item in #206.
 - **D72, reversible: PR 10's driver's four decisions** (in #207, for the last walk, C32): `this session with subagents` maps to Execute under personal-plan, since Execute starts no subagent; core.md's unattended sentence covers an Execute prompt, and plan-execution.md and session-handover.md say an Execute prompt runs unpaused with no `Done when`; the dispatch bullet and documentation.md count dispatch-and-watch as one command; personal-walk/reference.md gains "Where a run's decisions live" and plugins/personal/README.md says the closing PR carries the history file. No /code-review ([skim], no risk). Spend $2.39. Undo: per item in #207.
 - **D73, reversible (root, 17:17 UTC): the root merged PR 10 through the gate.** It cleared with every file carved out as prose (D50, D65); the root read core.md's, plan-tagging.md's and personal-plan's diffs against D57, D61-D63 first. The first root merge under the lighter floor. Undo: revert `f334cef`.
+- **D74, reversible (root, 17:18 UTC): the last check-in's main review is r4, incremental over `4c0c1cd..f334cef` (#198-#207).** #206 was `[study]`, so it can't be skipped. A child session on the `[deep]` row (session_01BNKwNbDAmfa6ZZyMZSAnxN, Opus high) writes the register on `review/r4-incremental` and reports. Undo: skip r4 and log the range as owed, like D60.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
@@ -650,6 +651,7 @@ and what the root did:
 22. **The run moved to the new skill mid-run.** m2 merged the redesigned `personal-plan-orchestrate`, and the plugin resynced into this session. Per D21 the root resumed under it at 07:30 UTC: `start.md`, then this file reshaped to its `file.md` shape (header lines, top-level run sections, `State:` per step, the walk's answers as D13-D23). Deviations 1-21 describe the old skill against the spec; from here the file is the new skill's.
 24. **env: the root's clock notes ran fast.** The walk-answer times in D13-D23 and the 07:35 Status were the root's guesses, about 20 minutes ahead of the harness's stamps (the m4 children were created at 07:13 UTC). They order the events correctly; the exact minutes are off.
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
+26. **The r4 register rides the closing PR.** checkin.md: a main review's register ships through a driver like any PR. Did: r4's register, like r3's, comes onto the run branch and lands in the closing PR, which adds both log rows to specs/reviews/README.md in order (D60). One PR instead of two for a prose file. Undo: ship it in its own PR.
 25. **No fallback wake while only the Owner is awaited.** waiting.md keeps one fallback wake while a child runs. Here PR 9's driver is parked on its PR subscription and only C31 is open; three idle wakes (11:29 to 14:57 UTC) each re-read the root's context for nothing. The root's session already came back from an idle end at 12:21 UTC with the run intact, and the driver's report on merge wakes it, so the root stops the wakes until a child is working again. Undo: resume the 50-minute wake.
 
 ## Check-in queue
