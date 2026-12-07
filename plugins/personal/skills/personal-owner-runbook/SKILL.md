@@ -88,8 +88,9 @@ text was saved; when the save failed the page sends `output` cut to fit with
 `truncated: true`, and no `fullOutputDoc`.
 
 - **`ok` with no stop hits:** judge the payload and, if it holds, write
-  `checks/<id>` as `{by: "agent", v: <meta/run.version>, at}`. Don't load
-  the full output.
+  `checks/<id>` as `{by: "agent", v: <meta/run.version>, at}`, over a
+  stale `by: "you"` tick too (its `v` older than the step's `changedIn`),
+  never over a current one. Don't load the full output.
 - **`stop` or `unclear`:** `ArtifactData` `get` of `fullOutputDoc` with
   `out_dir`. The doc holds one send's paste, so first check that
   `jq -r .sid <file>` equals the payload's `sid`; if it doesn't, it is
@@ -100,8 +101,9 @@ text was saved; when the save failed the page sends `output` cut to fit with
 - **`truncated: true`, or no `fullOutputDoc`:** `output` is all there is.
   The page saves as the Owner pastes, so this means a save failed (the page
   told the Owner) or hadn't landed when they sent. If it doesn't
-  decide the step, ask the Owner for the rest through Copy for chat or
-  pasted in chat.
+  decide the step, ask the Owner to send again (the page retries a failed
+  save on Send, unless it was too large), or for the rest through Copy for
+  chat or pasted in chat.
 - **Images:** `Artifact` `read` with the asset id as `path`, then
   `convert <file> -resize '1600x1600>' <small>` before you look. The page
   already shrinks what it uploads; this covers anything that didn't come

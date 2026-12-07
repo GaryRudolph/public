@@ -33,7 +33,7 @@ one version.
 | A brief from a root or a driver, inside a subagent | A **worker** | Nothing here: the brief is the whole job. Never orchestrate from inside a subagent |
 
 **The plan decides which one it gets.** A plan fits Execute when
-it is direct-sized, or one tier and one PR
+it is direct-sized, or lands as one PR, whatever its tiers
 ([solo.md](../personal-standards/standards/solo.md#execution-starts-fresh));
 anything bigger needs a root. `personal-plan` makes that call when the plan
 is approved. When the prompt disagrees with the plan:

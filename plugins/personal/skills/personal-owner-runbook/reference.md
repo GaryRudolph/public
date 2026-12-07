@@ -85,9 +85,13 @@ Who writes what:
 | `checks/<id>` `{by: "agent", v, at}` | the agent, after reading output |
 | `pastes/<id>` `{step, sid, output, images, verdict, at}` | the page, as the Owner pastes |
 
-Never overwrite or delete a `by: "you"` tick. A tick counts only while its
-step's `changedIn` is not newer than the tick's `v`; a tick with no `v`
-(written before ticks stored one) stands. Images are asset ids in
+A tick counts only while its step's `changedIn` is not newer than the
+tick's `v`; a tick with no `v` (written before ticks stored one) stands.
+Never overwrite or delete a current `by: "you"` tick. A stale one (its `v`
+older than the step's `changedIn`) no longer counts, so once you've judged
+the changed step's new output you may overwrite it with your own
+`{by: "agent", v, at}`; otherwise the step stays not done until the Owner
+ticks it again. Images are asset ids in
 `pastes/<id>.images`; the payload carries their `/_blob/` URLs.
 
 A paste is saved a moment after the Owner stops typing, under a fresh send
@@ -96,7 +100,12 @@ wait on that write: the send carries `sid` and `fullOutputDoc` only when the
 write for exactly that text landed. Otherwise (the write failed or is still
 running, the text changed since, or the doc is over 256 KiB and was refused)
 it carries `output` cut to fit with `truncated: true`, and the page tells the
-Owner.
+Owner whether the save is still running, failed or was too large. A doc
+refused for its size (the store answers `invalid_argument` for a body at or
+near 256 KiB, which the page measures) isn't retried until the text or its
+images change. Any other failure (a network blip, a refusal by the rules or
+a quota) is retried once about 30 seconds later and again on each Send to
+chat, never on a re-render, so a Send a moment later can carry the doc.
 
 ## Writing Stop if
 

@@ -4,12 +4,21 @@
 - The Claude manifest is named for the org, lists exactly the agent files
   present (plan-worker alone), has no `workflows` field, and its hooks register
   worker_guard.py on PreToolUse Bash as its own fail-open entry (one hook, no
-  exit-2 fallback) with no entry that names a script that is gone.
-- plan-worker keeps `model: inherit`, lists in `disallowedTools` the GitHub
-  merge, push and auto-merge tools and the GitHub write tools that push, open
-  or edit a PR, comment, trigger a workflow or create a repository, Agent and Task (a worker's own subagents
-  would run outside the guard), and the session, card and scheduled-task
-  tools, and no other agent file is left over.
+  exit-2 fallback), and once more on PreToolUse with worker_guard.py's
+  HOOK_MATCHER (its WRITE_TOOLS on any MCP server), with no entry that names
+  a script that is gone.
+- MUST_DENY, a literal list kept apart from WRITE_TOOLS (merge, auto-merge,
+  push, file writes, PR open and edit, reviews, comments, issue edits,
+  workflow runs), is denied by the guard, matched by HOOK_MATCHER and by the
+  registered write-tool hook, and named in plan-worker's disallowedTools: a
+  tool dropped from WRITE_TOOLS and its copies alike still fails.
+- plan-worker keeps `model: inherit`, lists in `disallowedTools` each of
+  worker_guard.py's WRITE_TOOLS as `mcp__github__<tool>` (the GitHub tools
+  that merge, push, open or edit a PR or an issue, comment, review, hand work
+  to Copilot, trigger a workflow or create a repository), Agent and Task (a
+  worker's own subagents would run outside the guard), and the session, card
+  and scheduled-task tools, and no other agent file is left over. A
+  worker_guard.py that doesn't import is a failure; the other checks still run.
 - Every link in SKILL.md resolves to a file.
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
   in file.md equal plan_state.py's, each folded step line in file.md's fold
@@ -65,15 +74,30 @@ if set(agents) != {"plan-worker"}:
     errors.append(f"agent files {sorted(agents)} != ['plan-worker']")
 elif agents["plan-worker"].get("model") != "inherit":
     errors.append(f"plan-worker model {agents['plan-worker'].get('model')} != inherit")
+# The GitHub write tools are worker_guard.py's WRITE_TOOLS, the one list: the agent's disallowedTools names each on the
+# github server, and the hooks route them to the guard on any server (HOOK_MATCHER, checked below).
+try:
+    import worker_guard  # noqa: E402 - scripts/ is on sys.path above
+    WRITE_TOOLS, HOOK_MATCHER = tuple(worker_guard.WRITE_TOOLS), worker_guard.HOOK_MATCHER
+except Exception as e:  # noqa: BLE001 - report it, run the rest
+    WRITE_TOOLS, HOOK_MATCHER = (), None
+    errors.append(f"worker_guard.py does not import: {type(e).__name__}: {str(e)[:200]}")
+# The write tools that must stay denied, named here and not read from WRITE_TOOLS: the checks below derive from that
+# list, so dropping a tool from it (and from the matcher and the agent alike) would otherwise pass. The guard, the hook's
+# matcher and the agent's disallowedTools must each name every one.
+MUST_DENY = (
+    "merge_pull_request", "enable_pr_auto_merge", "disable_pr_auto_merge", "push_files", "create_or_update_file",
+    "create_pull_request", "update_pull_request", "pull_request_review_write", "add_issue_comment", "issue_write",
+    "actions_run_trigger",
+)
+for t in MUST_DENY if HOOK_MATCHER is not None else ():
+    call = {"agent_type": f"{org}:plan-worker", "tool_name": f"mcp__github__{t}", "tool_input": {}}
+    if t not in WRITE_TOOLS or not worker_guard.deny_reason(call):
+        errors.append(f"worker_guard.py does not deny mcp__github__{t}, which must stay denied (MUST_DENY)")
+    if not re.fullmatch(HOOK_MATCHER, f"mcp__github__{t}"):
+        errors.append(f"worker_guard.HOOK_MATCHER does not match mcp__github__{t}, which must stay denied (MUST_DENY)")
 # disallowedTools is a comma-separated string or a YAML list; tool_names() reads both.
-REQUIRED_DISALLOWED = [
-    "mcp__github__merge_pull_request", "mcp__github__push_files", "mcp__github__enable_pr_auto_merge",
-    # the GitHub write tools that push, open or edit a PR, or change what the merge gate reads
-    "mcp__github__create_or_update_file", "mcp__github__delete_file", "mcp__github__create_branch",
-    "mcp__github__update_pull_request_branch", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
-    "mcp__github__pull_request_review_write", "mcp__github__add_issue_comment",
-    "mcp__github__add_reply_to_pull_request_comment", "mcp__github__resolve_review_thread",
-    "mcp__github__actions_run_trigger", "mcp__github__create_repository", "mcp__github__fork_repository",
+REQUIRED_DISALLOWED = [f"mcp__github__{t}" for t in dict.fromkeys(MUST_DENY + WRITE_TOOLS)] + [
     "Agent", "Task",
     "mcp__claude-code-remote__create_session", "mcp__claude-code-remote__archive_session",
     "mcp__claude-code-remote__unarchive_session", "mcp__claude-code-remote__interrupt_session",
@@ -138,6 +162,19 @@ if len(guard) != 1:
     errors.append(f"manifest hooks register worker_guard.py on PreToolUse Bash {len(guard)} times under {ours}, not once")
 elif len(guard[0]["hooks"]) != 1 or "exit 2" in guard[0]["hooks"][0].get("command", ""):
     errors.append("worker_guard.py is its own PreToolUse entry, one hook, and fails open: no exit-2 fallback")
+# ... and on the GitHub write tools of any MCP server, with the matcher worker_guard.py derives from WRITE_TOOLS.
+tools_guard = [e for ev, e in entries if ev == "PreToolUse" and e.get("matcher") != "Bash"
+               and any("worker_guard.py" in c.get("command", "") and ours in c.get("command", "") for c in e.get("hooks", []))]
+if HOOK_MATCHER is not None:
+    if len(tools_guard) != 1 or tools_guard[0].get("matcher") != HOOK_MATCHER:
+        errors.append(f"manifest hooks must register worker_guard.py on PreToolUse once with the matcher {HOOK_MATCHER} "
+                      f"(worker_guard.HOOK_MATCHER); found {[e.get('matcher') for e in tools_guard]}")
+    elif len(tools_guard[0]["hooks"]) != 1 or "exit 2" in tools_guard[0]["hooks"][0].get("command", ""):
+        errors.append("worker_guard.py's write-tool entry is one hook, and fails open: no exit-2 fallback")
+for e in tools_guard:  # the registered matcher itself, whatever HOOK_MATCHER says
+    for t in MUST_DENY:
+        if not re.fullmatch(e.get("matcher") or "", f"mcp__github__{t}"):
+            errors.append(f"the write-tool hook's matcher does not match mcp__github__{t}, which must stay denied (MUST_DENY)")
 for ev, e in entries:
     for c in e.get("hooks", []):
         for name in re.findall(re.escape(ours) + r"([\w.-]+)", c.get("command", "")):

@@ -145,7 +145,8 @@ skill = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 org = os.path.basename(skill)[:-len("-walk")]
 fold = os.path.join(os.path.dirname(skill), f"{org}-plan-orchestrate", "tests", "fixtures", "fold")
 if not os.path.isdir(fold):
-    print(f"  skip  the fold fixture: no {org}-plan-orchestrate kit")
+    # Column 0 and "SKIP:", so CI's skip guard fails the job: a skip here means the fold cases proved nothing.
+    print(f"SKIP: personal-walk: the fold fixture: no {org}-plan-orchestrate kit")
 else:
     def section_state(path, name):
         r = subprocess.run([sys.executable, "-I", SCRIPT, path, "--section", name], capture_output=True, text=True)

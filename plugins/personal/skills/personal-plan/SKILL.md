@@ -97,19 +97,22 @@ re-run it whenever the steps change.
 
 Make the call by solo.md [Execute or orchestrate](../personal-standards/standards/solo.md#execution-starts-fresh):
 
-- **Execute** when the plan is direct-sized, or has one tier and one PR.
-  One session runs it on the [model picker](../personal-standards/standards/plan-models.md#model-picker)
+- **Execute** when the plan is direct-sized, or lands as one PR, whatever
+  its tiers: the tagger's rules 1, 3 and 4, `this session` or `this session
+  with subagents`. One session runs it on the [model picker](../personal-standards/standards/plan-models.md#model-picker)
   row of its highest tier, on the task branch this session works on (the
-  harness's assigned branch on a runner).
-- **Orchestrate** otherwise: the root runs on Opus at high effort, on
-  `run/<topic>` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
+  harness's assigned branch on a runner). The session may use a subagent if
+  it decides to; nothing in the plan or the prompt steers it either way.
+- **Orchestrate** otherwise, the tagger's rule 2: the root runs on Opus at
+  high effort, on `run/<topic>` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
 
 An `Execute` plan drops the skeleton's run sections (PRs, Decision log,
 Deviations, Check-in queue): its one PR and its step markers are all its
 bookkeeping. The call goes in the step 5 summary,
 and into `## Execution` on approval as `Chosen: this session (Execute),
-<model> (<date>)` or `Chosen: personal-plan-orchestrate, Opus high
-(<date>)` ([Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)).
+<model> (<date>)`, with no per-step lines, or `Chosen:
+personal-plan-orchestrate, Opus high (<date>)`, so it names the mode the
+tagger recommended unless the Owner picks the other ([Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)).
 
 ## 5. The Owner's review
 

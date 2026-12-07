@@ -433,6 +433,26 @@ def the_historys_own_shape_faults_are_named_as_the_historys():
 
 
 @case
+def the_history_is_read_by_the_section_names_the_kit_check_compares():
+    # orchestrate_check compares HISTORY_SECTIONS with file.md; history_of must read the same names, so renaming a
+    # section in both can't pass the check while every folded milestone reads an empty history
+    import plan_state
+    renamed = ("Folded steps", "Decisions", "Departures", "Walked items")
+    text = HISTORY
+    for old, new in zip(plan_state.HISTORY_SECTIONS, renamed):
+        text = text.replace(f"\n## {old}\n", f"\n## {new}\n")
+    want = {"milestones": ["m1"], "steps": ["m1.s1", "m1.s2"], "decisions": ["D3"], "deviations": [3], "items": ["C3"]}
+    assert parse(FOLDED, text)["history"] == {k: [] for k in want}  # the old names find nothing in the renamed file
+    kept = plan_state.HISTORY_SECTIONS
+    plan_state.HISTORY_SECTIONS = renamed
+    try:
+        out = parse(FOLDED, text)
+    finally:
+        plan_state.HISTORY_SECTIONS = kept
+    assert out["history"] == want and out["problems"] == [], (out["history"], out["problems"])
+
+
+@case
 def a_folded_step_needs_a_commit():
     text = swap("Write the model: `a1b2c3d`, PR 1", "Write the model, PR 1", FOLDED)
     got = parse(text, HISTORY)["problems"]
@@ -479,6 +499,32 @@ def a_folded_looking_bullet_outside_a_milestone_is_prose():
     text = swap("## PRs\n", "## PRs\n\n- ✅ s8 - [exec] Not one either: `abcdef1`\n", FOLDED)
     out = parse(text, HISTORY)
     assert "m2.s8" not in {s["id"] for s in out["steps"]} and out["problems"] == [], out["problems"]
+
+
+@case
+def a_heading_at_the_folded_milestones_level_ends_its_scope():
+    # a `###` that is not a milestone, right after the folded m1 (also `###`), ends m1: its bullets are prose, so a
+    # plain bullet is no "doesn't parse" problem and a folded-looking `- ✅ s1` line is no second m1.s1
+    notes = "### Notes\n\n- a plain bullet\n- ✅ s1 - [exec] Not a step: `abcdef1`, PR 1\n\n### m2 - Orchestrator\n"
+    text = swap("### m2 - Orchestrator\n", notes, FOLDED)
+    out = parse(text, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    assert [s["id"] for s in out["steps"]] == ["m1.s1", "m1.s2", "m2.s1", "m2.s2", "m2.s3", "m2.s4"], out["steps"]
+    assert {s["commit"] for s in out["steps"] if s["id"] == "m1.s1"} == {"a1b2c3d"}
+    # a deeper heading stays inside the folded milestone, so the bullets under it are still read
+    deeper = swap("### Notes\n", "#### Notes\n", text)
+    assert any("doesn't parse" in p for p in parse(deeper, HISTORY)["problems"])
+
+
+@case
+def a_folded_line_with_two_shas_reads_the_last_as_its_commit():
+    # the title may hold a backticked sha of its own; the step's commit is the one after the title's colon
+    text = swap("- ✅ s1 - [xdeep] Write the model: `a1b2c3d`, PR 1",
+                "- ✅ s1 - [xdeep] Revert `0f1e2d3` in the model: `a1b2c3d`, PR 1", FOLDED)
+    out = parse(text, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    steps = {s["id"]: s for s in out["steps"]}
+    assert (steps["m1.s1"]["commit"], steps["m1.s1"]["pr"]) == ("a1b2c3d", 1), steps["m1.s1"]
 
 
 # The run's own file, at the m4 check-in, before and after folding m1-m3 (tests/fixtures/fold, see its note).

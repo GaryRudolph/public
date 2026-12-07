@@ -155,6 +155,21 @@ with tempfile.TemporaryDirectory() as tmp:
     silent("a comment", merge() + " #x")
     silent("a NUL byte", merge() + "\x00")
 
+    print("shell syntax only SYNTAX refuses: in an absolute double-quoted path, before /../merge_gate.py")
+    # realpath drops `<dir>/..` by text, so the path still resolves to the gate and shlex keeps the quoted word whole:
+    # only the SYNTAX check stops these, and bash would run `$(id)` or a backtick. The control shows the dotted form
+    # alone is allowed, so each silent case below fails if its class leaves SYNTAX (`${HOME}` also needs the braces
+    # gone). A NUL is the one class a later step refuses too: realpath raises on it, and the hook fails to silence.
+    scripts = os.path.dirname(GATE)
+    via = lambda part: merge(f'"{scripts}/{part}/../merge_gate.py"')
+    allows("control: a plain directory before /../merge_gate.py", via("x"))
+    for name, part in (("$(id)", "$(id)"), ("${HOME}", "${HOME}"), ("a bare $", "a$b"), ("backticks", "`id`"),
+                       ("a semicolon", "a;b"), ("an ampersand", "a&b"), ("a pipe", "a|b"), ("a <", "a<b"),
+                       ("a >", "a>b"), ("a backslash", "a\\b"), ("a newline", "a\nb"), ("a carriage return", "a\rb"),
+                       ("a *", "a*"), ("a ?", "a?"), ("a [", "a["), ("a ]", "a]"), ("a {", "a{"), ("a }", "a}"),
+                       ("a ~", "~a"), ("a #", "a#b"), ("a !", "a!b")):
+        silent(f"{name} in the quoted path", via(part))
+
     print("other input")
     silent("an empty command", "")
     silent("a blank command", "   ")

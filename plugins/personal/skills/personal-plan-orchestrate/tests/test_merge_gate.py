@@ -622,14 +622,33 @@ AUTH_STEM_CASES = {
     "ldap": ["src/ldap.go", "lib/LdapClient.java", "svc/ldaps.py"],
     "bearer": ["web/bearer.ts", "lib/BearerAuth.kt", "src/bearer_header.py"],
     "vault": ["src/vault.py", "lib/VaultClient.go", "web/vaults.ts"],
+    # r4.f2: roles, signatures, policies, password hashes and certificates. A stem is a prefix, so `src/rolesorted.py`
+    # hits `role` the way `src/authors.py` hits `auth`
+    "role": ["src/roles.py", "iam/roleBinding.yaml", "lib/RoleGuard.kt", "app/role.rb", "src/rolesorted.py"],
+    "signat": ["src/signature.py", "lib/signatures.go", "web/SignatureVerifier.ts"],
+    "signing": ["src/signing.py", "lib/signingKey.go", "src/request_signing.rs"],
+    "signer": ["lib/signer.go", "src/HmacSigner.java", "web/signers.ts"],
+    "polic": ["src/policy.rego", "lib/policies.py", "web/PolicyEngine.ts", "cors_policy.go"],
+    "argon": ["src/argon2.py", "lib/argon2id.go", "src/ArgonHasher.swift"],
+    "cert": ["certs/tls.go", "src/certificate.py", "lib/certPinning.kt", "x509_certs.rs"],
 }
 AUTH_EXACT_CASES = ["web/signin.tsx", "web/SignIn.tsx", "web/sign-in.tsx", "app/sign_in.rb", "lib/mfa.py", "src/MFA.kt", "lib/totp.go",
                     "src/oauth.py", "lib/oidc.ts", "saml.xml", "sso-config.yml", "iam/roles.tf", "rbac.yaml", "acl.go", "jwt-verify.js",
-                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go"]
-AUTH_LOOKALIKES = ["src/cauthority.go", "src/signature.py", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
+                    "web/otp.ts", "src/OTP.kt", "lib/otp_verify.py", "web/2fa.ts", "src/2FA.swift", "lib/two_fa/2fa-setup.go",
+                    # r4.f2: exact words, `access` and `sign` because ordinary code starts many words with them
+                    "src/access_control.py", "lib/AccessControl.java", "src/access.go", "src/sign.go", "web/signed_url.ts",
+                    "src/hmac.go", "lib/HmacSha256.kt", "src/kms.go", "lib/kmsClient.ts", "src/tls.go", "src/tlsConfig.go",
+                    "lib/mtls.py", "src/mTLS.go", "src/logon.ts", "web/log-on.tsx", "src/acls.go", "lib/rbac_rules.py",
+                    # bcrypt and scrypt were already in, by `crypt` anywhere
+                    "src/bcrypt.go", "lib/scrypt.py"]
+AUTH_LOOKALIKES = ["src/cauthority.go", "src/design.ts", "docs/tokio-notes.md", "src/passport.py", "src/passing.py",
                    "src/misc/sessile.txt", "src/app.py", "lib/permit.go", "src/credit.py", "web/log.ts", "src/signal.go",
                    "src/totem.py", "src/hotpot.py", "docs/cookbook.md", "web/logo.svg", "src/top.py", "src/2factor.py",
-                   "src/notepad.py", "src/go_to_page.py"]
+                   "src/notepad.py", "src/go_to_page.py",
+                   # r4.f2's near misses: `access` and `sign` are words, not stems, and a stem only starts a word
+                   "src/accessibility.ts", "lib/accessor.py", "web/signals.ts", "src/significant.py", "src/control.py",
+                   "src/enroll.py", "src/parole.py", "src/concert.py", "aclocal.m4", "src/hmacro.py", "src/unsigned.c",
+                   "src/keyboard/x.ts", "src/keys.py", "src/monkeys/x.py", "lib/keyset/x.go"]
 
 
 def auth_stem_test(stem):
@@ -668,9 +687,21 @@ def the_floor_flag_prints_the_auth_words_stems_and_inner_stems():
     auth = next(row for row in json.loads(r.stdout)["floor"] if row["floor"] == "auth")
     assert {"oauth", "oidc", "saml", "sso", "iam", "rbac", "acl", "jwt", "signin", "mfa", "totp"} <= set(auth["words"]), auth
     assert {"otp", "2fa"} <= set(auth["words"]), auth
+    assert {"access", "sign", "signed", "hmac", "kms", "tls", "mtls", "logon", "acls"} <= set(auth["words"]), auth
     assert set(auth["stems"]) == {"auth", "login", "passw", "credential", "permission", "session", "token", "passkey",
-                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault"}, auth
-    assert auth["contains"] == ["crypt"], auth
+                                  "apikey", "logout", "signup", "openid", "csrf", "cookie", "ldap", "bearer", "vault",
+                                  "role", "signat", "signing", "signer", "polic", "argon", "cert"}, auth
+    assert auth["contains"] == ["crypt"] and auth["dirs"] == ["keys"], auth
+
+
+@test
+def a_path_under_a_keys_folder_is_on_the_auth_floor():
+    for path in ("src/keys/kms.go", "src/keys/rotate.go", "keys/x.json", "KEYS/a.py", "app/Keys/Store.swift", "a/keys/b/c.ts"):
+        assert "auth" in mg.floor_classes(path), (path, mg.floor_classes(path))
+    # only a folder of that exact name: a file named keys, or a folder that only starts or ends with it, is not
+    for path in ("src/keys.py", "src/keyset/x.go", "src/monkeys/x.py", "src/keys_util/x.go", "keys"):
+        assert "auth" not in mg.floor_classes(path), (path, mg.floor_classes(path))
+    assert only(verdict(files=[{"filename": "src/keys/rotate.go"}])[0], "risk_floor")["floor"] == "auth"
 
 
 # one case per pattern added after the first table, each for a kind of file the floor used to let through: path, class,
@@ -782,7 +813,9 @@ AGENT_RULE_MARKDOWN = {  # with the opt-in on, each clears; off, each is an agen
 }
 # Markdown whose path has an auth name: in a repo that opts in, the auth class skips Markdown wherever it is
 AUTH_MARKDOWN = [f"{STD}/standards/session-handover.md", f"{STD}/standards/oauth.md", f"{STD}/standards/plan-tokens.md",
-                 "docs/login-flow.md", "docs/security/passwords.md"]
+                 "docs/login-flow.md", "docs/security/passwords.md",
+                 # r4.f2's names, by a stem, a word and a keys/ folder: Markdown leaves the class the same way
+                 "docs/roles.md", "docs/signing.md", "docs/access-control.md", "docs/keys/rotation.md", f"{STD}/standards/tls.md"]
 # and whose text is about auth: the floor reads paths, so the text never mattered, and still doesn't
 AUTH_TEXT = hunk(40, " Rotate the token.", "-The password lives in the vault.", "+Credentials live in the OAuth session store.",
                  " Never log a JWT.")
@@ -1096,6 +1129,38 @@ def an_agents_md_fence_that_never_closes_turns_nothing_on():
     assert "fence" in r["detail"] and v["merge_deploys"] == "dev", r
 
 
+@test
+def a_backtick_run_with_a_backtick_after_it_is_a_code_span_not_a_fence():
+    # r4.f16: read as an opener, each would leave a fence open to the end and refuse; as a span, the lines after count
+    files = [changed(f"{STD}/standards/git.md")]
+    for span in (f"{FENCE}inline{FENCE}", f"{FENCE} a ` b", f"  {FENCE}x`"):
+        v = verdict(agents={"main": f"Merge deploys: dev\n{span}\nMerge prose rules: yes\n"}, files=files)[0]
+        assert v["clears"] is True and v["merge_prose"] == "yes" and v["carved_out"] == [files[0]["filename"]], (span, v)
+        v = verdict(agents={"main": f"{span}\nMerge deploys: nothing\n"})[0]
+        assert v["clears"] is True and v["merge_deploys"] == "nothing", (span, v)
+        assert tier_of(f"{span}\nReview tier: [check] [security]\n") == ("check", ["security"], None), span
+    # a tilde run takes any info string, backticks included: it opens a fence, and that one never closes
+    v = verdict(agents={"main": "Merge deploys: dev\n~~~ a ` b\nMerge prose rules: yes\n"}, files=files)[0]
+    assert v["merge_prose"] is None and "deploys_undeclared" in reasons(v), v
+    tilde = tier_of("~~~ a ` b\nReview tier: [check]\n")
+    assert tilde[0] is None and tilde[2].startswith("the body has a code fence"), tilde
+
+
+@test
+def a_fence_line_with_text_after_it_never_closes_a_fence():
+    # r4.f16: inside a fence, a run with text after it is a line of the block. Read as a closer, the text below it would
+    # count and the next run (here with an info string) would open a second fence that the last bare run closes
+    files = [changed(f"{STD}/standards/git.md")]
+    for fence in (FENCE, "~~~", "`" * 4):
+        def hide(line):
+            return f"{fence}\n{fence} x\n{line}\n{fence} y\n{fence}\n"
+        v = verdict(agents={"main": "Merge deploys: dev\n" + hide("Merge prose rules: yes")}, files=files)[0]
+        assert v["merge_prose"] is None and only(v, "risk_floor")["floor"] == "agent-rules", (fence, v)
+        v = verdict(agents={"main": "Merge deploys: dev\n" + hide("Merge deploys: prod")})[0]
+        assert v["clears"] is True and v["merge_deploys"] == "dev", (fence, v)
+        assert tier_of("Review tier: [check]\n\n" + hide("Review tier: [skim] [security]")) == ("check", [], None), fence
+
+
 # str.splitlines() breaks on each of these, GitHub shows them inside one line
 SEPARATORS = ["\r", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
 # characters that fail an AGENTS.md closed without being a separator: C0 and C1 controls, DEL, bidi controls
@@ -1264,6 +1329,33 @@ def a_symlink_shaped_or_missing_patch_keeps_any_lifted_markdown():
                               (hunk(1, "-# Old", "-Text.", new_start=0), "removed")):
             v = verdict(agents=PROSE_ON, files=[changed(path, patch, status=status)])[0]
             assert v["clears"] is True and v["carved_out"] == [path], (path, patch, v)
+
+
+# r4.f20: two hunks whose first disagrees with its header. Each is cut off or spliced in the middle, so a later hunk
+# that reads well must not hide it. An over-long hunk drives a count below zero, and no count ever rises again, so the
+# next header's check and the end's check also refuse it: dropping the below-zero check alone changes no result, and
+# OVER_LONG fails only once the header check goes too.
+TWO_HUNKS = hunk(40, " a", "-b", "+c", " d") + "\n" + hunk(60, " x", "-y", "+z", " w")
+SHORT_MIDDLE = ["@@ -40,3 +40,3 @@\n a\n-b\n+c\n" + hunk(60, " x", "-y", "+z", " w"),  # owes a line on both sides
+                "@@ -40,2 +40,3 @@\n a\n-b\n+c\n" + hunk(60, " x", "-y", "+z", " w")]  # owes the head side one
+OVER_LONG = ["@@ -40,2 +40,3 @@\n a\n-b\n-c\n+d\n+e\n" + hunk(60, " x", "-y", "+z", " w", new_start=61),  # base side over
+             "@@ -40,3 +40,2 @@\n a\n+b\n+c\n-d\n-e\n" + hunk(60, " x", "-y", "+z", " w", new_start=59),  # head side over
+             "@@ -40,1 +40,2 @@\n-a\n-b\n+c\n+d"]  # the last hunk
+
+
+@test
+def a_hunk_that_disagrees_with_its_header_mid_patch_is_unreadable():
+    assert mg.changed_lines(TWO_HUNKS) == [41, 41, 61, 61], mg.changed_lines(TWO_HUNKS)
+    for patch in SHORT_MIDDLE + OVER_LONG:
+        assert mg.changed_lines(patch) is None, (patch, mg.changed_lines(patch))
+    # and so a lifted Markdown file, or a strict one, with such a patch stays on the floor (markdown_patch, frontmatter_touch)
+    for path in (f"{STD}/standards/git.md", f"{KIT}/SKILL.md", "docs/login-flow.md"):
+        v = verdict(agents=PROSE_ON, files=[changed(path, TWO_HUNKS)], heads=heads(path))[0]
+        assert v["clears"] is True and v["carved_out"] == [path], (path, v)
+        for patch in SHORT_MIDDLE + OVER_LONG[:2]:
+            v = verdict(agents=PROSE_ON, files=[changed(path, patch)], heads=heads(path))[0]
+            r = only(v, "risk_floor")
+            assert v["carved_out"] == [] and "cut off" in r["not_carved"][0]["why"], (path, patch, r)
 
 
 @test

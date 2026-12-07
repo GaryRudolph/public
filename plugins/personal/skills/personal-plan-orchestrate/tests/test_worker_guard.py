@@ -281,12 +281,22 @@ RUNNER_BAD = ("npm run --workspace x release", "npm --prefix d run release", "np
               # a short-flag cluster ending in o or O takes the next word as its value, so the script is the one after it
               "bash -euo pipefail scripts/release.sh", "bash -eo pipefail ./deploy.sh", "sh -uo pipefail scripts/publish.sh",
               "bash -xO extglob scripts/release.sh", "bash -euo pipefail -x scripts/release.sh", "bash +euo pipefail ./release.sh",
-              "bash -eu scripts/release.sh", "zsh -eo pipefail ./release.sh", "bash -ex -- ./deploy.sh")
+              "bash -eu scripts/release.sh", "zsh -eo pipefail ./release.sh", "bash -ex -- ./deploy.sh",
+              # per-runner value flags: pnpm's -w is a boolean (--workspace-root), npm's takes a workspace (r4.f3)
+              "pnpm -w release", "pnpm -w run release", "pnpm --workspace-root release", "pnpm -w --filter x run deploy",
+              # a workspace-wide run: yarn's workspaces foreach (with its own options) and yarn 1's workspaces run, pnpm recursive
+              "yarn workspaces foreach -A run release", "yarn workspaces foreach --all --include pkg run release",
+              "yarn workspaces foreach -A release", "yarn workspaces foreach -j 4 -A run deploy", "yarn workspaces run release",
+              "pnpm recursive run release", "pnpm recursive release", "pnpm -r release", "pnpm multi run publish-docs")
 RUNNER_OK = ("npm run --workspace x release -- --dry-run", "DRY_RUN=1 pnpm release", "pnpm install", "yarn build", "yarn test", "npm run -w x build",
              "pnpm --filter x run build", "yarn workspace p test", "bash -o pipefail scripts/test.sh", "bash -x -o errexit ./build.sh",
              "bash --rcfile f scripts/test.sh", "bun run build", "npm --prefix d run release --dry-run", "bash -o pipefail -n scripts/release.sh",
              "bash -euo pipefail scripts/test.sh", "bash -eo pipefail ./build.sh", "bash -xO extglob scripts/test.sh",
-             "bash -euo pipefail -n scripts/release.sh", "sh -eu scripts/test.sh")
+             "bash -euo pipefail -n scripts/release.sh", "sh -eu scripts/test.sh",
+             "pnpm -w add -D x", "pnpm -w build", "npm -w release-tools run build", "pnpm --filter release-tools build",
+             "yarn workspaces foreach -A run build", "yarn workspaces foreach --include release-tools run build",
+             "yarn workspaces foreach -A run release --dry-run", "pnpm recursive run test", "pnpm recursive run release -- --dry-run",
+             "yarn workspaces run test", "pnpm -r build")
 
 
 @case
@@ -352,13 +362,56 @@ MERGE_BAD = (
     "python3 -I x/merge_gate.py --repo o/r --merge --pr 3", "echo $(python3 -I x/merge_gate.py --merge)",
     "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge 2>&1 | tail", "DRY_RUN=1 python3 -I x/merge_gate.py --repo o/r --pr 3 --merge",
     "python3 -I x/merge_gate.py --repo o/r --pr 3 --merge --dry-run",
+    # an interpreter named by a path (r4.f1)
+    "/usr/bin/python3 /k/merge_gate.py --repo o/r --pr 1 --merge", ".venv/bin/python /k/merge_gate.py --repo o/r --pr 1 --merge",
+    "/usr/bin/env python3 /k/merge_gate.py --merge", "/opt/py/bin/python3.12 -I x/merge_gate.py --merge",
+    # a shell, by name or path
+    "bash x/merge_gate.py --merge", "/bin/sh x/merge_gate.py --merge",
+    # a module, under any package, with -m alone, attached or ending a flag cluster
+    "cd /k/scripts && python3 -m merge_gate --repo o/r --pr 1 --merge", "python3 -m scripts.merge_gate --merge",
+    "python3 -I -m merge_gate --merge", "python3 -mmerge_gate --merge", "python3 -Im merge_gate --merge",
+    "/usr/bin/python3 -W ignore -m a.b.merge_gate --merge",
+    # a launcher, with options of its own before or after run
+    "uv run python3 /k/merge_gate.py --merge", "uv run --with requests python3 x/merge_gate.py --merge",
+    "uv --directory d run --frozen python3 x/merge_gate.py --merge", "uv run -m merge_gate --merge", "uv run x/merge_gate.py --merge",
+    "pipx run x/merge_gate.py --merge", "poetry run python x/merge_gate.py --merge", "poetry -C d run python3 x/merge_gate.py --merge",
+    "pdm run python3 x/merge_gate.py --merge", "hatch run python x/merge_gate.py --merge", "uv run poetry run python x/merge_gate.py --merge",
+    # a program Python reads from stdin, with the gate fed by a redirection, a pipe or a process substitution
+    "python3 - --merge < merge_gate.py", "python3 - --repo o/r --pr 3 --merge < x/merge_gate.py", "cat x/merge_gate.py | python3 - --merge",
+    "python3 /dev/stdin --merge < x/merge_gate.py", "python3 <(cat x/merge_gate.py) --merge",
+    "python3 - --merge <<< \"$(cat x/merge_gate.py)\"", "python3 -I - --merge 0< x/merge_gate.py",
+    # a glob or brace expansion that can name the gate
+    "python3 x/merge_g*.py --merge", "python3 x/merge_gate.p? --merge", "python3 x/merge_[g]ate.py --merge", "python3 x/*.py --merge",
+    "python3 x/merge_{gate,x}.py --merge", "python3 -m merge_{gate,x} --merge", "x/merge_ga*.py --merge",
 )
 MERGE_OK = (
     "python3 -I x/merge_gate.py --repo o/r --pr 3", "python3 -I x/merge_gate.py --floor", "python3 x/merge_gate.py --help",
     "cat x/merge_gate.py", "grep -n merge x/merge_gate.py", "grep -n -- --merge x/merge_gate.py", "python3 -m pytest tests/test_merge_gate.py",
     "python3 tests/test_merge_gate.py --merge", "shellcheck x/merge_gate.py --merge", "git add x/merge_gate.py && git commit -m 'm1.s1 Fix merge_gate.py --merge'",
     "echo 'merge_gate.py --merge'", "python3 -I x/merge_gate.py --repo o/r --pr 3 --mergeable", "python3 -I x/merge_gate.py --repo o/r --pr 3 --floor",
-    "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate' --merge",
+    "git log -p -- x/merge_gate.py", "python3 -I x/not_merge_gate.py --merge", "python3 -c 'import merge_gate'",
+    "/usr/bin/python3 x/merge_gate.py --repo o/r --pr 3", ".venv/bin/python -c 'print(1)' --merge", "python3 -m merge_gate --floor",
+    "python3 -m merge_gatekeeper --merge", "uv run python3 x/merge_gate.py --repo o/r --pr 3", "uv run pytest tests/test_merge_gate.py --merge",
+    "poetry run python -m pytest", "python3 - --merge < x/other.py", "echo hi | python3 - --merge", "cat x/merge_gate.py | python3 -c 'print(1)'",
+    "python3 x/merge_{a,b}.py --merge", "python3 -I x/*_test.py --merge",
+)
+LAUNCH_AND_STDIN_BAD = (
+    # the release-script check reads the same forms: an interpreter or shell by path, a launcher, a program read from stdin
+    "/bin/bash scripts/release.sh", "/usr/bin/python3 tools/release.py", ".venv/bin/python tools/deploy.py", "/usr/bin/env bash ./release.sh",
+    "uv run python3 tools/release.py", "uv run scripts/release.sh", "uv run -m tools.release", "poetry run ./release.sh",
+    "pdm run python tools/publish.py", "pipx run tools/release.py", "hatch run scripts/deploy.sh", "npx tsx scripts/release.ts",
+    "python3 < tools/release.py", "cat tools/deploy.py | python3 -", "python3 - < scripts/publish.py", "node < scripts/deploy.js",
+    "node -r dotenv/config scripts/deploy.js", "node --import tsx scripts/release.ts",
+    # a launcher in front of the clearly outward commands
+    "poetry run git push", "uv run twine upload dist/*", "npx changeset publish", "npx lerna publish", "pnpm exec changeset publish",
+    "yarn dlx lerna publish", "bunx changeset publish", "uv run --with x bash -c 'git push'",
+)
+LAUNCH_AND_STDIN_OK = (
+    "uv run pytest tests/test_release.py", "uv run python3 -m pytest", "uv run --with requests python3 tools/check.py",
+    "DRY_RUN=1 uv run python3 tools/release.py", "uv run python3 tools/release.py --dry-run", "poetry run pytest", "pdm run lint",
+    "python3 - < tools/check.py", "echo hi | python3 -", "python3 -c 'print(1)' < tools/release.py", "cat tools/release.py | grep x",
+    "npx prettier --write .", "uv run ruff check .", "npx changeset publish --dry-run", "node -r dotenv/config scripts/build.js",
+    "/usr/bin/python3 tools/check.py", "/bin/bash scripts/test.sh", "uvx ruff check", "python3 - <<'EOF'\nprint('release.py')\nEOF",
 )
 
 
@@ -374,40 +427,123 @@ def a_worker_may_not_run_merge_gate_with_merge_and_the_root_and_others_may():
 
 
 @case
+def an_interpreter_path_a_launcher_or_stdin_cannot_hide_a_release_script_or_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, LAUNCH_AND_STDIN_BAD), missed(agent, LAUNCH_AND_STDIN_BAD)
+        assert not wrongly_denied(agent, LAUNCH_AND_STDIN_OK), wrongly_denied(agent, LAUNCH_AND_STDIN_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "uv run python3 tools/release.py") is None, agent
+
+
+FORMS_BAD = (
+    # one form for each deny rule that had no case of its own (r4.f17): a gh api write with a bare -F, a shell's +x
+    # flag, a value flag before npm's run, buildx bake --push, Python's -W value, and deno run
+    ("gh api repos/o/r/issues -F title=x", "a gh api write"), ("bash +x scripts/release.sh", "scripts/release.sh"),
+    ("npm --registry x run release", "npm run release"), ("docker buildx bake --push", "docker buildx build --push"),
+    ("python3 -W ignore tools/release.py", "tools/release.py"), ("deno run scripts/deploy.ts", "scripts/deploy.ts"),
+    ("deno run -A scripts/deploy.ts", "scripts/deploy.ts"),
+)
+FORMS_OK = ("gh api repos/o/r/issues -X GET -F state=open", "bash +x scripts/test.sh", "npm --registry x run build",
+            "docker buildx bake", "docker buildx bake --push --dry-run", "python3 -W ignore tools/check.py", "deno run scripts/build.ts")
+
+
+@case
+def each_deny_rule_has_a_form_that_reaches_it():
+    for agent in WORKERS:
+        for command, why in FORMS_BAD:
+            reason = guard_bash(agent, command) or ""
+            assert worker_denies(agent, command) and why in reason, (agent, command, reason)
+        assert not wrongly_denied(agent, FORMS_OK), wrongly_denied(agent, FORMS_OK)
+
+
+@case
 def an_options_value_or_a_config_key_that_names_a_subcommand_is_not_that_subcommand():
     for agent in WORKERS:
         assert not wrongly_denied(agent, OPTION_VALUE_OK), wrongly_denied(agent, OPTION_VALUE_OK)
         assert not missed(agent, OPTION_VALUE_BAD), missed(agent, OPTION_VALUE_BAD)
 
 
-GITHUB_WRITES = ("create_or_update_file", "delete_file", "create_branch", "update_pull_request_branch", "create_pull_request",
-                 "update_pull_request", "pull_request_review_write", "add_issue_comment", "add_reply_to_pull_request_comment",
-                 "resolve_review_thread", "actions_run_trigger", "create_repository", "fork_repository")
+ROOT = scripts.parents[2]  # <root>/skills/<org>-plan-orchestrate/scripts
+AGENT_FILE = Path("skills") / scripts.parent.name / "claude-agents" / "plan-worker.md"
+HOOKS_FILE = Path("hooks") / "claude-hooks.json"
+SERVERS = ("github", "plugin_engineering_github", "github-enterprise", "x")  # a GitHub server under any name
+READ_TOOLS = ("pull_request_read", "issue_read", "get_me", "list_pull_requests", "get_file_contents", "search_code")
 
 
-def check_kit_copy(edit):
-    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose plan-worker.md `edit` rewrote."""
-    root = scripts.parents[2]  # <root>/skills/<org>-plan-orchestrate/scripts
+def tool_input(agent, tool, **args):
+    inp = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": args}
+    if agent:
+        inp.update(agent_id="a1", agent_type=agent)
+    return inp
+
+
+def check_kit_copy(edit, path=AGENT_FILE, more=None):
+    """(exit code, stderr) of orchestrate_check.py run on a copy of the plugin whose file at path `edit` rewrote, and
+    whose other files more ({path: edit}) rewrote."""
     with tempfile.TemporaryDirectory() as tmp:
-        copy = Path(tmp) / root.name
-        shutil.copytree(root, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
-        agent = copy / "skills" / scripts.parent.name / "claude-agents" / "plan-worker.md"
-        agent.write_text(edit(agent.read_text()))
+        copy = Path(tmp) / ROOT.name
+        shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+        for where, change in {path: edit, **(more or {})}.items():
+            target = copy / where
+            target.write_text(change(target.read_text()))
         out = subprocess.run([sys.executable, "-I", str(scripts.parent / "tests" / "orchestrate_check.py"), str(copy)],
                              capture_output=True, text=True)
     return out.returncode, out.stderr
 
 
 @case
+def a_worker_may_not_call_a_github_write_tool_on_any_mcp_server_and_others_may():
+    for agent in WORKERS:
+        for server in SERVERS:
+            for tool in worker_guard.WRITE_TOOLS:
+                name = f"mcp__{server}__{tool}"
+                reason = worker_guard.deny_reason(tool_input(agent, name, owner="o", repo="r")) or ""
+                assert name in reason and "one question" in reason, (agent, name, reason)
+                # the hook matches the name on any server, so the reason doesn't call it GitHub's (PR209 round 3)
+                assert f"a write tool named {name}" in reason and "GitHub" not in reason, reason
+            for tool in READ_TOOLS:  # reading stays open
+                assert worker_guard.deny_reason(tool_input(agent, f"mcp__{server}__{tool}")) is None, (agent, server, tool)
+        for other in ("Read", "Edit", "mcp__slack__send_message", "mcp__github__issue_writer", "mcp__github__sub_issue_read"):
+            assert worker_guard.deny_reason(tool_input(agent, other)) is None, (agent, other)
+    for agent in OTHERS:  # the root and drivers merge, push and open PRs
+        for server in SERVERS:
+            for tool in worker_guard.WRITE_TOOLS:
+                assert worker_guard.deny_reason(tool_input(agent, f"mcp__{server}__{tool}")) is None, (agent, server, tool)
+    # through stdin and stdout, as Claude Code runs it
+    inp = tool_input(WORKERS[0], "mcp__plugin_engineering_github__issue_write", method="update", issue_number=3, body="x")
+    out = subprocess.run([sys.executable, "-I", str(scripts / "worker_guard.py")], input=json.dumps(inp), capture_output=True, text=True)
+    assert out.returncode == 0 and json.loads(out.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny", out
+
+
+@case
+def the_hooks_route_every_github_write_tool_on_any_server_to_the_guard():
+    hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
+    mine = [e for e in hooks if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
+    assert len(mine) == 1 and mine[0]["matcher"] == worker_guard.HOOK_MATCHER, [e.get("matcher") for e in mine]
+    matcher = re.compile(mine[0]["matcher"])
+    for server in SERVERS:
+        for tool in worker_guard.WRITE_TOOLS:
+            assert matcher.fullmatch(f"mcp__{server}__{tool}"), (server, tool)
+        for tool in READ_TOOLS:
+            assert not matcher.fullmatch(f"mcp__{server}__{tool}"), (server, tool)
+    assert not matcher.fullmatch("Bash")
+    # the kit check derives the matcher it wants from WRITE_TOOLS: a matcher one tool short fails it
+    short = worker_guard.HOOK_MATCHER.replace("|issue_write", "", 1)
+    code, err = check_kit_copy(lambda text: text.replace(worker_guard.HOOK_MATCHER, short, 1), HOOKS_FILE)
+    assert code == 1 and "HOOK_MATCHER" in err, (code, err)
+
+
+@case
 def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list():
-    agent = (scripts.parent / "claude-agents" / "plan-worker.md").read_text()
+    agent = (ROOT / AGENT_FILE).read_text()
     line = re.search(r"^disallowedTools: (.*)$", agent, re.M)
     assert line, "plan-worker.md has no disallowedTools line"
     names = [n.strip() for n in line.group(1).split(",")]
-    for tool in GITHUB_WRITES:
+    assert len(worker_guard.WRITE_TOOLS) == 25, len(worker_guard.WRITE_TOOLS)
+    for tool in worker_guard.WRITE_TOOLS:
         assert f"mcp__github__{tool}" in names, tool
     assert check_kit_copy(lambda text: text)[0] == 0
-    for tool in GITHUB_WRITES:  # each name is required on its own
+    for tool in worker_guard.WRITE_TOOLS:  # each name is required on its own
         code, err = check_kit_copy(lambda text: text.replace(f"mcp__github__{tool}, ", "", 1))
         assert code == 1 and f"mcp__github__{tool}" in err, (tool, code, err)
     as_list = lambda text: text.replace(line.group(0), "disallowedTools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
@@ -418,13 +554,304 @@ def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list
     assert code == 0, err  # a flow list
 
 
+# Write tools the GitHub MCP server exposes that the one list once missed (r4 review): named here, not read from
+# WRITE_TOOLS, so dropping one from the guard, the hook matcher or the agent's disallowedTools fails.
+LATER_WRITE_TOOLS = ("disable_pr_auto_merge", "request_copilot_review", "unresolve_review_thread")
+
+
+@case
+def the_guard_the_hook_and_the_agent_each_name_every_later_write_tool():
+    agent = (ROOT / AGENT_FILE).read_text()
+    disallowed = [n.strip() for n in re.search(r"^disallowedTools: (.*)$", agent, re.M).group(1).split(",")]
+    hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
+    matchers = [re.compile(e["matcher"]) for e in hooks
+                if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
+    for tool in LATER_WRITE_TOOLS:
+        assert tool in worker_guard.WRITE_TOOLS, tool
+        assert f"mcp__github__{tool}" in disallowed, tool
+        for server in SERVERS:
+            name = f"mcp__{server}__{tool}"
+            assert any(m.fullmatch(name) for m in matchers), name
+            assert name in (worker_guard.deny_reason(tool_input(WORKERS[0], name)) or ""), name
+
+
+GUARD_FILE = Path("skills") / scripts.parent.name / "scripts" / "worker_guard.py"
+MUST_DENY = ("merge_pull_request", "enable_pr_auto_merge", "push_files", "create_or_update_file", "create_pull_request",
+             "update_pull_request", "pull_request_review_write", "add_issue_comment", "issue_write", "actions_run_trigger",
+             "disable_pr_auto_merge")
+
+
+def drop_write_tool(tool):
+    """The edits that take tool out of WRITE_TOOLS, the hook's matcher and the agent's disallowedTools alike, so the
+    three copies still agree with each other."""
+    def guard(text):
+        out, n = re.subn(rf'"{tool}",\s*', "", text, count=1)
+        assert n == 1, tool
+        return out
+
+    def hooks(text):
+        short = re.sub(rf"(?<=[(|]){tool}\||\|{tool}(?=\))", "", worker_guard.HOOK_MATCHER, count=1)
+        assert short != worker_guard.HOOK_MATCHER and worker_guard.HOOK_MATCHER in text, tool
+        return text.replace(worker_guard.HOOK_MATCHER, short, 1)
+
+    def agent(text):
+        out, n = re.subn(rf"mcp__github__{tool}, |, mcp__github__{tool}(?=\s*$)", "", text, count=1, flags=re.M)
+        assert n == 1, tool
+        return out
+
+    return {GUARD_FILE: guard, HOOKS_FILE: hooks, AGENT_FILE: agent}
+
+
+@case
+def the_kit_check_holds_a_must_deny_list_of_its_own():
+    # dropping a must-deny tool from WRITE_TOOLS, the matcher and the disallowedTools together, the count and the
+    # three copies agreeing, still fails the kit check (PR209 round 2)
+    for tool in MUST_DENY:
+        edits = drop_write_tool(tool)
+        code, err = check_kit_copy(edits.pop(GUARD_FILE), GUARD_FILE, edits)
+        lines = [line for line in err.splitlines() if f"mcp__github__{tool}" in line]
+        for what in ("worker_guard.py does not deny", "HOOK_MATCHER does not match", "hook's matcher does not match",
+                     "disallowedTools lacks"):  # each copy is checked on its own
+            assert code == 1 and any(what in line for line in lines), (tool, what, code, err)
+    # a write tool outside the must-deny list, dropped the same way, passes: the copies agree and nothing names it
+    edits = drop_write_tool("fork_repository")
+    code, err = check_kit_copy(edits.pop(GUARD_FILE), GUARD_FILE, edits)
+    assert code == 0, err
+
+
+PYTHON_MODULE_BAD = (
+    # a module that runs the script or module named after it (r4 review): cProfile, pdb, trace, runpy, coverage run
+    "python3 -m cProfile x/merge_gate.py --merge", "python3 -m cProfile -o out.prof x/merge_gate.py --repo o/r --pr 3 --merge",
+    "python3 -m trace --count x/merge_gate.py --merge", "python3 -m runpy merge_gate --merge",
+    "python3 -m coverage run x/merge_gate.py --merge", "python3 -m cProfile -m scripts.merge_gate --merge",
+    "uv run -m cProfile x/merge_gate.py --merge",
+    "python3 -m pdb scripts/release.py", "python3 -m cProfile tools/deploy.py", "python3 -m coverage run scripts/publish.py",
+    "python3 -m runpy tools.release", "python3 -m cProfile -m tools.release", "python3 -m pdb -c continue scripts/release.py",
+)
+PYTHON_MODULE_OK = (
+    "python3 -m pytest tests/", "python3 -m pytest tests/test_release.py", "python3 -m mypy scripts/release.py",
+    "python3 -m ruff check scripts/release.py", "python3 -m py_compile scripts/release.py", "python3 -m cProfile tools/check.py",
+    "python3 -m cProfile x/merge_gate.py --floor", "DRY_RUN=1 python3 -m pdb scripts/release.py",
+    "python3 -m pdb scripts/release.py --dry-run", "python3 -m pip install ./release-tools",
+)
+
+
+@case
+def a_python_module_that_runs_a_script_cannot_hide_the_gate_or_a_release_script():
+    for agent in WORKERS:
+        assert not missed(agent, PYTHON_MODULE_BAD), missed(agent, PYTHON_MODULE_BAD)
+        assert not wrongly_denied(agent, PYTHON_MODULE_OK), wrongly_denied(agent, PYTHON_MODULE_OK)
+    assert "merge_gate.py --merge" in guard_bash(WORKERS[0], PYTHON_MODULE_BAD[0])
+    assert "scripts/release.py" in guard_bash(WORKERS[0], "python3 -m pdb scripts/release.py")
+
+
+LATER_FORMS_BAD = (
+    # uv run's value options (r4 review): the word after each is its value, not the command
+    "uv run --python-preference only-system python3 x/merge_gate.py --merge",
+    "uv run --exclude-newer 2024-01-01 python3 scripts/release.py", "uv run --resolution lowest python3 scripts/release.py",
+    "uv run --prerelease allow python3 scripts/release.py", "uv run --link-mode copy python3 scripts/release.py",
+    "uv run --refresh-package x python3 scripts/release.py", "uv run --upgrade-package x python3 scripts/release.py",
+    "uv run --index-strategy unsafe-best-match python3 scripts/release.py",
+    # a process substitution feeding the release check (r4 review), and a command run inside one
+    "python3 <(cat scripts/release.py)", ". <(cat scripts/release.sh)", "source <(cat scripts/release.sh)",
+    "cat <(python3 x/merge_gate.py --merge)", "tee >(./scripts/release.sh)",
+    # an interpreter's own subcommand is not the script (r4 review)
+    "tsx watch scripts/release.ts", "tsx watch --include src scripts/release.ts", "deno task deploy", "deno task --cwd d release",
+    # a flag whose value is taken only after `=` (bun's -c and --config) or a flag that still runs (deno's -c, --check)
+    "deno run --lock scripts/release.ts", "deno run --lock deno.lock scripts/release.ts", "bun -c scripts/release.ts",
+    "bun --config scripts/release.ts", "deno run -c deno.json scripts/release.ts", "deno run --check scripts/release.ts",
+    "ruby -p scripts/release.rb", "perl -p scripts/release.pl", "perl -Mstrict scripts/release.pl",
+)
+LATER_FORMS_OK = (
+    "uv run --python-preference only-system python3 x/merge_gate.py --floor", "uv run --exclude-newer 2024-01-01 pytest",
+    "python3 <(cat tools/check.py)", ". <(cat scripts/env.sh)", "diff <(cat scripts/release.py) scripts/release.py.orig",
+    "tsx watch scripts/dev.ts", "deno task build", "deno task", "DRY_RUN=1 deno task deploy",
+    "deno run --lock=deno.lock scripts/build.ts", "bun -c bunfig.toml scripts/build.ts", "deno run --check scripts/build.ts",
+    "node -c scripts/release.js", "bun -e 'console.log(1)'", "ruby -c scripts/release.rb", "perl -c scripts/release.pl",
+)
+
+
+@case
+def a_launcher_value_a_process_substitution_or_an_interpreter_subcommand_cannot_hide_a_script():
+    for agent in WORKERS:
+        assert not missed(agent, LATER_FORMS_BAD), missed(agent, LATER_FORMS_BAD)
+        assert not wrongly_denied(agent, LATER_FORMS_OK), wrongly_denied(agent, LATER_FORMS_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "deno task deploy") is None, agent
+
+
+QUOTED_ASSIGNMENT_BAD = (
+    # an assignment whose value is quoted or escaped, with a space in it, before a launcher (PR209 round 2): the
+    # launcher, the merge check and the other checks read the same command word after it
+    'NODE_OPTIONS="--max-old-space-size=4096 --no-warnings" npx changeset publish', 'X="a b" uv run ./release.sh',
+    'X="a b" uv run -m merge_gate --merge', 'env FOO="a b" uv run git push', 'FOO="a b" git push',
+    "NODE_OPTIONS='--max-old-space-size=4096 --no-warnings' npx changeset publish", "X='a b' uv run ./release.sh",
+    "X='a b' uv run -m merge_gate --merge", "env FOO='a b' uv run git push", "FOO='a b' git push",
+    "NODE_OPTIONS=--max-old-space-size=4096\\ --no-warnings npx changeset publish", "X=a\\ b uv run ./release.sh",
+    "X=a\\ b uv run -m merge_gate --merge", "env FOO=a\\ b uv run git push", "FOO=a\\ b git push",
+    "X=$'a b' uv run ./release.sh", 'A="1 2" B=\'3 4\' C=5\\ 6 poetry run python x/merge_gate.py --merge',
+    'X="a b" DRY_RUN=0 uv run ./release.sh', 'cd /r && X="a b" uvx twine upload dist/*',
+)
+QUOTED_ASSIGNMENT_OK = (
+    'X="a b" uv run pytest', "X='a b' uv run python3 x/merge_gate.py --floor", 'X="a b" DRY_RUN="1" uv run ./release.sh',
+    "DRY_RUN='1' X='a b' uv run ./release.sh", "X=a\\ b npx changeset publish --dry-run", "echo 'X=\"a b\" uv run ./release.sh'",
+    "git commit -m 'X=\"a b\" git push'", 'NODE_OPTIONS="--max-old-space-size=4096 --no-warnings" npx prettier --check .',
+)
+
+
+@case
+def a_quoted_or_escaped_assignment_value_cannot_hide_a_launched_command():
+    for agent in WORKERS:
+        assert not missed(agent, QUOTED_ASSIGNMENT_BAD), missed(agent, QUOTED_ASSIGNMENT_BAD)
+        assert not wrongly_denied(agent, QUOTED_ASSIGNMENT_OK), wrongly_denied(agent, QUOTED_ASSIGNMENT_OK)
+    assert "merge_gate.py --merge" in guard_bash(WORKERS[0], 'X="a b" uv run -m merge_gate --merge')
+    for agent in OTHERS:
+        assert guard_bash(agent, 'X="a b" uv run ./release.sh') is None, agent
+
+
+NO_RUN_AFTER_SCRIPT_BAD = (
+    # a no-run flag after the script is the script's own argument (PR209 round 2): the script still runs
+    "node scripts/deploy.js -e production", "tsx scripts/release.ts -e prod", "npx tsx scripts/release.ts -e prod",
+    "ruby scripts/deploy.rb -e staging", "perl scripts/deploy.pl -c cfg", "bash scripts/deploy.sh -c prod",
+    "node scripts/release.js --check", "ruby scripts/release.rb -c", "perl scripts/release.pl -e x", "sh scripts/deploy.sh -n",
+    "bun scripts/release.ts -p", "ts-node scripts/deploy.ts --eval x", "deno run scripts/deploy.ts -e x",
+    "tsx watch scripts/release.ts -e x", "node x/merge_gate.py --merge -e x", "bash x/merge_gate.py --merge -c x",
+)
+NO_RUN_BEFORE_SCRIPT_OK = (
+    "node -e 'x'", "node -e 'x' scripts/release.js", "node -c scripts/release.js", "node --check scripts/deploy.js",
+    "node -r dotenv/config -p 1 scripts/release.js", "tsx -e 'x' scripts/release.ts", "bash -c 'x'", "bash -n scripts/release.sh",
+    "bash -o pipefail -n scripts/deploy.sh", "perl -c scripts/release.pl", "perl -e 'x' scripts/deploy.pl", "ruby -c scripts/release.rb",
+    "ruby -e 'x' scripts/deploy.rb", "bun -e 'x'",
+)
+
+
+@case
+def a_no_run_flag_counts_only_before_the_script():
+    for agent in WORKERS:
+        assert not missed(agent, NO_RUN_AFTER_SCRIPT_BAD), missed(agent, NO_RUN_AFTER_SCRIPT_BAD)
+        assert not wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK), wrongly_denied(agent, NO_RUN_BEFORE_SCRIPT_OK)
+
+
+PYTHON_NAME_BAD = (
+    # a free-threaded build, pythonw and `uv tool run` (uvx's long form) (PR209 round 2)
+    "python3.13t x/merge_gate.py --merge", "python3.13t tools/release.py", "uv tool run python x/merge_gate.py --merge",
+    "/usr/local/bin/python3.14t -I x/merge_gate.py --merge", "python3t -m merge_gate --merge", "pythonw x/merge_gate.py --merge",
+    "pythonw3.12 tools/release.py", "python3.13t -m pdb scripts/release.py", "python3.13t -m twine upload dist/*",
+    "uv tool run twine upload dist/*", "uv tool run --from x python3 tools/release.py", "uv --offline tool run -q ./release.sh",
+)
+PYTHON_NAME_OK = ("python3.13t tools/check.py", "python3.13t x/merge_gate.py --floor", "uv tool run ruff check .",
+                  "pythonw -m pytest tests/test_release.py", "python3.13t -m twine check dist/*")
+READ_MODULE_OK = (
+    # a module that reads, lints, formats or inspects the files named after it is not a run of them (PR209 round 2)
+    "python3 -m pre_commit run --files scripts/release.py", "python3 -m doctest scripts/release.py",
+    "python3 -m yapf -d scripts/deploy.py", "python3 -m dis scripts/release.py", "python3 -m ast scripts/release.py",
+    "python3 -m tokenize scripts/publish.py", "python3 -m pydoc scripts/release.py", "python3 -m pyclbr scripts/release.py",
+)
+NESTED_MODULE_OK = (
+    # a module that runs a reader with an -m of its own reads as that reader (PR209 round 3)
+    "python3 -m coverage run -m pytest tests/test_release.py", "python3 -m cProfile -m pytest tests/test_release.py",
+    "python3 -m coverage run -m unittest tests/test_deploy.py", "uv run -m coverage run -m pytest tests/test_release.py",
+)
+NESTED_MODULE_BAD = ("python3 -m cProfile x/release.py", "python3 -m coverage run -m pdb scripts/release.py",
+                     "python3 -m coverage run -m tools.release", "python3 -m cProfile -m runpy tools.deploy")
+
+
+@case
+def a_nested_module_is_read_as_the_module_it_names():
+    for agent in WORKERS:
+        assert not wrongly_denied(agent, NESTED_MODULE_OK), wrongly_denied(agent, NESTED_MODULE_OK)
+        assert not missed(agent, NESTED_MODULE_BAD), missed(agent, NESTED_MODULE_BAD)
+
+
+READ_MODULE_GATE_BAD = ("python3 -m doctest x/merge_gate.py --merge", "python3 -m pre_commit run --files x/merge_gate.py --merge",
+                        "python3 -m pydoc merge_gate --merge")
+
+
+@case
+def python_by_any_build_name_or_uv_tool_run_and_a_read_only_module():
+    for agent in WORKERS:
+        assert not missed(agent, PYTHON_NAME_BAD), missed(agent, PYTHON_NAME_BAD)
+        assert not wrongly_denied(agent, PYTHON_NAME_OK), wrongly_denied(agent, PYTHON_NAME_OK)
+        assert not wrongly_denied(agent, READ_MODULE_OK), wrongly_denied(agent, READ_MODULE_OK)
+        assert not missed(agent, READ_MODULE_GATE_BAD), missed(agent, READ_MODULE_GATE_BAD)  # the gate check reads every module
+
+
+CODE_GATE_BAD = (
+    # code given on the command line that names the gate, with a merge flag after it (PR209 round 3)
+    "python3 -c \"import runpy; runpy.run_path('scripts/merge_gate.py', run_name='__main__')\" --merge --repo o/r --pr 3",
+    "python3 -c \"exec(open('scripts/merge_gate.py').read())\" --merge", "perl -e 'do \"scripts/merge_gate.py\"' --merge",
+    "python3 -c 'import merge_gate; merge_gate.main()' --merge", ".venv/bin/python -c 'import merge_gate' --merge",
+    "perl -le 'do \"scripts/merge_gate.py\"' --merge", "bash -c 'python3 x/merge_gate.py \"$@\"' _ --merge",
+)
+CODE_GATE_OK = ("python3 -c \"print(1)\" --merge", "python3 -c \"exec(open('scripts/merge_gate.py').read())\" --floor",
+                "perl -e 'print 1' --merge", "node -e 'console.log(1)' --merge")
+
+
+@case
+def code_given_on_the_command_line_cannot_run_the_gate_with_merge():
+    for agent in WORKERS:
+        assert not missed(agent, CODE_GATE_BAD), missed(agent, CODE_GATE_BAD)
+        assert not wrongly_denied(agent, CODE_GATE_OK), wrongly_denied(agent, CODE_GATE_OK)
+    assert "merge_gate.py --merge run by code" in guard_bash(WORKERS[0], CODE_GATE_BAD[0])
+    for agent in OTHERS:
+        assert guard_bash(agent, CODE_GATE_BAD[0]) is None, agent
+
+
+LAUNCH_QUOTED_BAD = (
+    # a launcher option whose value is quoted, with a space in it, before the launched command (PR209 round 3)
+    'uv run --with "a b" python3 scripts/release.py', 'uv run --directory "/Users/me/My Repos/x" python3 x/merge_gate.py --merge',
+    'poetry run --directory "my dir" ./release.sh', 'npx -p "a b" changeset publish', "uv run --with 'a b' python3 scripts/release.py",
+    'uv run --with="a b" python3 scripts/release.py', 'npx --package="a b" changeset publish',
+    'uv --directory "My Repos/x" run python3 scripts/release.py', 'poetry -C "my dir" run ./release.sh',
+)
+LAUNCH_QUOTED_OK = ('uv run --directory "My Repos/x" pytest', 'uv --directory "My Repos/x" run pytest',
+                    'npx -p "a b" prettier --check .', "uv run --with 'a b' python3 x/merge_gate.py --floor")
+
+
+@case
+def a_quoted_launcher_option_value_cannot_hide_the_launched_command():
+    for agent in WORKERS:
+        assert not missed(agent, LAUNCH_QUOTED_BAD), missed(agent, LAUNCH_QUOTED_BAD)
+        assert not wrongly_denied(agent, LAUNCH_QUOTED_OK), wrongly_denied(agent, LAUNCH_QUOTED_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, LAUNCH_QUOTED_BAD[0]) is None, agent
+
+
+DEEP_BRACES = "{," * 1000 + "}" * 1000  # past Python's default recursion limit (PR209 round 3)
+
+
+@case
+def a_thousand_nested_brace_lists_cannot_hide_the_gate():
+    for command in (f"echo {DEEP_BRACES}; python3 - --merge < merge_gate.py",
+                    f"python3 -m cProfile {DEEP_BRACES} scripts/merge_gate.py --merge"):
+        reason = guard_bash(WORKERS[0], command) or ""
+        assert "merge_gate.py --merge" in reason, (command[-40:], reason)  # read to the gate, not denied as too deep
+        assert guard_bash_spawned(WORKERS[0], command) == reason, command[-40:]  # through main(), which fails open
+    for command in (f"echo {DEEP_BRACES}; python3 - --merge < tools/check.py", f"python3 -m cProfile {DEEP_BRACES} tools/check.py --merge"):
+        assert guard_bash(WORKERS[0], command) is None, command[-40:]
+    # an analysis that still recurses too deep is denied, as one that runs too long is, not left to main() to let through
+    real = worker_guard.problem
+    worker_guard.problem = lambda *a, **k: (_ for _ in ()).throw(RecursionError())
+    try:
+        assert "nested too deep" in (guard_bash(WORKERS[0], "ls") or "")
+    finally:
+        worker_guard.problem = real
+
+
 @case
 def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
     for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir=x " * 3000 + "status", "git " + "-C d " * 3000 + "status",
                     "git " + "-c k=v " * 3000 + "status", "git " + "-C " * 3000 + "status", "git " + "--no-pager -c a " * 3000 + "push", "git " + "--git-dir " * 3000 + "status", "npm " + "--registry " * 3000 + "view",
                     "gh " + "-R " * 3000 + "pr view", "cargo " + "+a " * 3000 + "build", "echo " + "'a'\"b\" " * 3000 + "ok",
                     "x" * 20000 + "/git status", "git " + "\\\n" * 3000 + "status",
-                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000):
+                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000,
+                    "uv run " + "--with x " * 3000 + "pytest", "uv run " + "-q " * 3000 + "pytest", "npx " + "-y -p x " * 3000 + "ls",
+                    "uv " + "--offline " * 3000 + "run pytest", "uv run " * 3000 + "pytest", "python3 x/" + "{a,b}" * 40 + ".py --merge",
+                    "python3 - --merge " + "< f " * 3000, "X=\"a b\" " * 3000 + "uv run pytest", "X=" + "'a b'\\ " * 3000 + " ls",
+                    "echo " + "X=\"a b\" '" * 3000, "uv " + "--offline " * 3000 + "tool run pytest",
+                    "uv tool " + "-q " * 3000 + "run pytest", "uv " + "-q tool " * 1000 + "ls",  # 3000 takes ~3 s: the scan is quadratic here, so keep it clear of the 5 s bound on a slow runner
+                    "uv run " + '--with "a b" ' * 3000 + "pytest", "uv run " + "--with='a b' " * 3000 + "pytest",
+                    'uv run --with "' + "a " * 5000, "uv " + '--directory "a b" ' * 3000 + "run pytest"):
         began = time.time()
         guard_bash("personal:plan-worker", command)
         assert time.time() - began < 5, command[:30]

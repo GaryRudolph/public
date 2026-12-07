@@ -191,6 +191,8 @@ function waitsOn(s) {
 // A tick counts only while its step is unchanged since: a step whose changedIn is newer
 // than the version stored with the tick is not done, so it shows its "changed" badge. A
 // tick with no version (written before ticks stored one) can't be compared and stands.
+// The same test marks the Owner's ticks the agent may replace with its own (reference.md
+// "Rows"): a stale one only, never a current one.
 function isDone(id) {
   if (!ticks[id]) return false;
   const s = data.steps.find((x) => x.id === id);
@@ -352,30 +354,102 @@ async function addImage(s, file, rerender) {
   scheduleSave(s);
 }
 
+const imgKey = (s) => list(images[s.id]).map((i) => i.id).filter(Boolean).join(",");
+// A save is due unless the last one was for this same text and images and landed, is still
+// running, or was refused for its size (a doc over 256 KiB: retrying the same text can't
+// succeed, so a re-render or a snapshot never uploads it again). Any other failure (a network
+// blip, a permission or quota refusal) is retried, but only when `retry` says so: once about
+// 30 seconds later, and on each Send click. A render never retries.
+function wantsSave(rec, text, imgs, retry) {
+  if (!rec || rec.text !== text || rec.imgs !== imgs) return true;
+  return !!retry && rec.done && !rec.ok && !rec.tooBig;
+}
+// Where this text's save stands when Send is pressed: "saved", "saving" (its write, or the
+// debounce before it, is still running), "too-big" (refused for its size, not retried) or
+// "failed" (any other failure, or never started: Send retries it).
+function saveState(rec, text, waiting) {
+  if (rec && rec.text === text) return rec.ok ? "saved" : !rec.done ? "saving" : rec.tooBig ? "too-big" : "failed";
+  return waiting ? "saving" : "failed";
+}
+// The store caps a doc at 256 KiB serialized and refuses a bigger one with invalid_argument
+// (db.d.ts), the same code a write below the page's rules gets. The page tells the two apart
+// by measuring what it sent: a refusal of a body near or over the cap is a size refusal;
+// anything else is a failure worth retrying.
+const DOC_CAP = 250 * 1024;
+function tooBig(err, body) {
+  const code = err && err.code;
+  return (code === "invalid_argument" || code === "transform_error") && new TextEncoder().encode(JSON.stringify(body)).length >= DOC_CAP;
+}
 // Saves the paste to pastes/<step> under a fresh send id and records whether the write
-// landed (docs over 256 KiB are refused). Send to chat can't wait on this, since the
-// platform needs it called straight from the click, so the page saves as the Owner pastes
-// and a send points at the doc only for text whose write is known to have landed.
-function savePaste(s, text) {
-  if (!db || !text) return Promise.resolve(true);
+// landed and, when it didn't, whether it was a size refusal (tooBig). Send to chat can't
+// wait on this, since the platform needs it called straight from the click, so the page saves
+// as the Owner pastes and a send points at the doc only for text whose write is known to have
+// landed. `tries` counts the writes of this same text and images in a row.
+// Resolves true or false for a write it made, null when no write was due.
+function savePaste(s, text, retry) {
+  if (!db || !text) return Promise.resolve(null);
   const imgIds = list(images[s.id]).map((i) => i.id).filter(Boolean);
-  const prev = saves[s.id];
-  if (prev && prev.text === text && prev.ok && prev.imgs === imgIds.join(",")) return Promise.resolve(true);
-  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, imgs: imgIds.join(","), ok: false };
-  return db.doc("pastes/" + s.id)
-    .set({ step: s.id, sid: rec.sid, output: text, images: imgIds, verdict: check(s, text).verdict, at: new Date().toString() })
-    .then(() => { rec.ok = true; return true; })
-    .catch(() => false);
+  const prev = saves[s.id], imgs = imgIds.join(",");
+  if (!wantsSave(prev, text, imgs, retry)) return Promise.resolve(null);
+  const tries = prev && prev.text === text && prev.imgs === imgs ? (prev.tries || 1) + 1 : 1;
+  const rec = saves[s.id] = { sid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), text, imgs, ok: false, done: false, tooBig: false, tries };
+  const body = { step: s.id, sid: rec.sid, output: text, images: imgIds, verdict: check(s, text).verdict, at: new Date().toString() };
+  return db.doc("pastes/" + s.id).set(body)
+    .then(() => { rec.ok = rec.done = true; return true; })
+    .catch((e) => { rec.done = true; rec.tooBig = tooBig(e, body); return false; });
+}
+// Saves the draft now and reports the result. A failure that isn't a size refusal gets one
+// more try about 30 seconds later, after the first failure of this text only, so it never loops;
+// the note promises that try only then, and after it only Send's.
+const saveTimers = {}, retryTimers = {};
+const RETRY_MS = 30000;
+function saveNow(s, retry) {
+  if (!drafts[s.id] || !drafts[s.id].trim()) return Promise.resolve(null);
+  // The record this write made, read before it settles: by then saves[s.id] may be a newer write's.
+  const write = savePaste(s, drafts[s.id].trim(), retry), rec = saves[s.id];
+  return write.then((ok) => {
+    if (ok === false && rec.tooBig) {
+      showNote("The full output of " + s.id + " is too large to save to the page. Send to chat will carry only the first part; Copy for chat carries all of it.", "save:" + s.id);
+    } else if (ok === false) {
+      const when = rec.tries === 1 ? "tries again shortly and on Send to chat" : "tries again on Send to chat";
+      showNote("The full output of " + s.id + " couldn't be saved to the page just now. The page " + when + "; until it lands, Send carries only the first part and Copy for chat carries all of it.", "save:" + s.id);
+      if (rec.tries === 1) {
+        clearTimeout(retryTimers[s.id]);
+        retryTimers[s.id] = setTimeout(() => { delete retryTimers[s.id]; saveNow(s, true); }, RETRY_MS);
+      }
+    } else if (ok) clearNote("save:" + s.id);
+    return ok;
+  });
 }
 // One debounced save per step, for every way text or images reach the Output box: typing,
-// the page-wide paste, a restored draft, an image added or removed.
-const saveTimers = {};
+// the page-wide paste, a restored draft, an image added or removed. An emptied draft has
+// nothing to save, so its step's save note goes.
 function scheduleSave(s) {
-  if (!db || !drafts[s.id] || !drafts[s.id].trim()) return;
+  if (!db) return;
+  if (!drafts[s.id] || !drafts[s.id].trim()) { clearNote("save:" + s.id); return; }
   clearTimeout(saveTimers[s.id]);
-  saveTimers[s.id] = setTimeout(() => savePaste(s, drafts[s.id].trim()).then((ok) => {
-    if (!ok) showNote("The full output of " + s.id + " couldn't be saved to the page. Send to chat will carry only the first part; Copy for chat carries all of it.");
-  }), 700);
+  saveTimers[s.id] = setTimeout(() => { delete saveTimers[s.id]; saveNow(s, false); }, 700);
+}
+// Each render calls this for a draft restored from this browser. Every snapshot re-renders,
+// so it starts a save only when none is waiting and the last one wasn't for this same text.
+function resumeSave(s) {
+  const text = drafts[s.id] && drafts[s.id].trim();
+  if (text && !saveTimers[s.id] && wantsSave(saves[s.id], text, imgKey(s), false)) scheduleSave(s);
+}
+// Send to chat calls this right after a truncated send: where the save stands and, when it
+// failed for a reason other than its size, a fresh try, so a Send a moment later can carry the doc.
+function saveOnSend(s, text) {
+  const state = saveState(saves[s.id], text, !!saveTimers[s.id]);
+  if (state !== "failed" || !db) return state;
+  saveNow(s, true);
+  return "retrying";
+}
+// Send to chat calls this from the click. Once sent, the status by the box says where the save
+// stands, so the step's save note goes; a truncated send also gets saveOnSend's state and,
+// after a failure, its fresh try, whose own failure shows the note again.
+function sendSave(s, text, truncated) {
+  clearNote("save:" + s.id);
+  return truncated ? saveOnSend(s, text) : "saved";
 }
 
 function outputBox(s) {
@@ -407,7 +481,7 @@ function outputBox(s) {
     drafts[s.id] = ta.value; store(KEY + "-drafts", drafts); drawVerdict();
     scheduleSave(s);
   });
-  if (drafts[s.id] && !(saves[s.id] && saves[s.id].ok)) scheduleSave(s);
+  resumeSave(s);
   ta.addEventListener("paste", (e) => {
     const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
     if (files.length && assets) { e.preventDefault(); files.forEach((f) => addImage(s, f, drawThumbs)); }
@@ -431,8 +505,14 @@ function outputBox(s) {
     if (!text && !list(images[s.id]).length) { status.textContent = "Nothing to send yet."; return; }
     // Called straight from the click, nothing awaited first, as the platform requires.
     const p = payload(s, text, saves[s.id]);
-    room.sendToClaudeSession(p, { deliver: canSend === "available_if_summoned" ? "send" : "stage" })
-      .then(() => { status.textContent = p.truncated ? "In your chat, but only the first part of the output (it couldn't be saved to the page). Use Copy for chat for all of it." : "In your chat. Add a note if you like, then send."; })
+    const sent = room.sendToClaudeSession(p, { deliver: canSend === "available_if_summoned" ? "send" : "stage" });
+    const state = sendSave(s, text, p.truncated);
+    sent
+      .then(() => { status.textContent = !p.truncated ? "In your chat. Add a note if you like, then send."
+        : state === "saving" ? "In your chat, but only the first part of the output: the page is still saving it. Send again in a moment for all of it, or use Copy for chat."
+        : state === "retrying" ? "In your chat, but only the first part of the output: saving it to the page failed, so the page is trying again. Send again in a moment for all of it, or use Copy for chat."
+        : state === "too-big" ? "In your chat, but only the first part of the output (it's too large to save to the page). Use Copy for chat for all of it."
+        : "In your chat, but only the first part of the output (it couldn't be saved to the page). Use Copy for chat for all of it."; })
       .catch((e) => { status.textContent = "Couldn't reach the chat (" + ((e && e.code) || "error") + "). Use Copy for chat."; });
   });
   const copy = el("button", "secondary", "Copy for chat"); copy.type = "button";
@@ -601,7 +681,11 @@ function render() {
     if (sel && back.setSelectionRange) { try { back.setSelectionRange(sel[0], sel[1]); } catch (e) {} }
   }
 }
-function showNote(msg) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; }
+// A note clears only on news about what it said: a loading note when the steps arrive, a
+// failed save's when that step's next save lands, its draft is emptied or it is sent. Others
+// stay through later snapshots, since a render never retries a failed save to show its note again.
+function showNote(msg, kind) { const n = document.getElementById("db-note"); n.textContent = msg; n.hidden = false; n.dataset.kind = kind || ""; }
+function clearNote(kind) { const n = document.getElementById("db-note"); if (n.dataset.kind === kind) n.hidden = true; }
 
 // ⌘V outside a text box goes to the step you copied from last, else the first runnable
 // step with commands. Text appends to that step's Output; images upload like a drop.
@@ -634,9 +718,9 @@ render();
     render();
     return;
   }
-  const timer = setTimeout(() => showNote("The steps can't be reached yet; this shows what has loaded."), 10000);
-  const done = () => { clearTimeout(timer); document.getElementById("db-note").hidden = true; };
-  const fail = () => { clearTimeout(timer); showNote("The steps couldn't load. Reload to try again."); };
+  const timer = setTimeout(() => showNote("The steps can't be reached yet; this shows what has loaded.", "loading"), 10000);
+  const done = () => { clearTimeout(timer); clearNote("loading"); };
+  const fail = () => { clearTimeout(timer); showNote("The steps couldn't load. Reload to try again.", "loading"); };
   db.doc("meta/run").onSnapshot((snap) => { done(); data.meta = snap.data() || {}; render(); }, fail);
   for (const name of ["phases", "steps", "log"]) {
     db.collection(name).onSnapshot((snap) => { done(); data[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); render(); }, fail);

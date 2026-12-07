@@ -22,6 +22,8 @@ harness's:
 - `hooks/claude-hooks.json`, which the Claude manifest's `hooks` field loads
   beside `hooks/hooks.json`: a `PreToolUse` guard on `Bash` keeping
   orchestrate's workers from outward commands (its own fail-open entry),
+  and the same guard on the GitHub write tools of any MCP server
+  (`mcp__.+__(...)`, `worker_guard.py`'s `HOOK_MATCHER`),
   plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
   when its tier is `[study]` or `[check]` (on `Bash` and MCP
@@ -44,9 +46,14 @@ harness's:
   question) expects a 🚶 title instead. It does nothing in plan mode, when the
   turn has no status line, or where the session can't be renamed: no
   `CLAUDE_CODE_REMOTE_SESSION_ID` and no rename call in the transcript.
-  Every run appends a line to `trace.log` in `personal-title-guard/` under the
-  system temp directory (`$TMPDIR`, else `/tmp`; or `PERSONAL_TITLE_GUARD_DIR`), so a stop that printed nothing can be
-  told from a hook the harness never ran. `PERSONAL_TITLE_GUARD=0` turns
+  It writes no log; its only state is a once-per-turn marker in a per-user
+  0700 directory, `personal-title-guard-<uid>/` under the system temp
+  directory (`$TMPDIR`, else `/tmp`; or `PERSONAL_TITLE_GUARD_DIR`), never
+  written through a symlink and pruned after a week. A state directory that
+  fails those checks (a symlink, not owned by the user, or writable by group
+  or others, as one made under umask 002 is) makes the hook allow every stop,
+  which turns it off; it prints one stderr line naming the directory and the
+  failed check. `PERSONAL_TITLE_GUARD=0` turns
   it off; the script's docstring has the rest. A second `PreToolUse` entry on `Bash`, `scripts/merge_allow.py`,
   lets the root's merge command through without a prompt (D30): it prints an
   `allow` only for exactly `python3 -I <this plugin's merge_gate.py> --repo
@@ -63,11 +70,16 @@ harness's:
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
   `workflows` field. The agent's `disallowedTools` frontmatter (a
-  comma-separated string) names the GitHub merge, push-files and auto-merge
-  tools and the GitHub write tools that push, open or edit a PR or comment
-  (`create_or_update_file`, `create_pull_request`, `add_issue_comment` and the
-  rest; `orchestrate_check.py` holds the list and reads a string or a YAML
-  list), `Agent` and `Task` (a worker does its unit itself: a subagent of its
+  comma-separated string) names each GitHub write tool as
+  `mcp__github__<tool>`: the tools that merge, push, open or edit a PR or an
+  issue, turn auto-merge on or off, comment, review, resolve or unresolve a
+  thread, hand work or a review to Copilot, trigger a workflow or create a
+  repository (`merge_pull_request`, `create_pull_request`, `issue_write`,
+  `add_issue_comment` and the rest, 25 in all). `worker_guard.py`'s
+  `WRITE_TOOLS` is the one list: the hook entry above denies the same tools on any server's name,
+  and `orchestrate_check.py` derives both the names it wants here and the
+  hook's matcher from it, reading a string or a YAML list. It also names
+  `Agent` and `Task` (a worker does its unit itself: a subagent of its
   own would run outside `worker_guard.py`), the session, card and
   scheduled-task tools, the environment tools (`add_repo`,
   `create_environment`, `update_environment`) and the PR-watch tools

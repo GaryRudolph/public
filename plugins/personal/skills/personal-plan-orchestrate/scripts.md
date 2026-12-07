@@ -23,7 +23,7 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 | `scripts/plan_state.py` | The milestone file's parser and shape check. The file has one writer over many hours and three readers (a resumed root, `personal-walk`, the Owner), so its shape is checked at every write. [The file parser](#the-file-parser) |
 | `scripts/restack.py` | Moves a stacked branch onto the default branch after its base squash-merged. A run stacks whenever a PR waits for the Owner, and the merge a restack needs can't be written safely by hand. [The restack script](#the-restack-script) |
 | `scripts/token_tally.py` | One session's spend, which a check-in reports against the budget. [The spend tally](#the-spend-tally) |
-| `scripts/worker_guard.py`, `scripts/shell_scan.py`, the `Bash` entry in `hooks/claude-hooks.json` | Workers never push, publish or deploy, and a rule that must hold every time is a hook. [The worker guard](#the-worker-guard) |
+| `scripts/worker_guard.py`, `scripts/shell_scan.py`, the `Bash` and GitHub write-tool entries in `hooks/claude-hooks.json` | Workers never push, publish or deploy, and a rule that must hold every time is a hook. [The worker guard](#the-worker-guard) |
 | `claude-agents/plan-worker.md` | The agent type a unit's subagent runs as. It carries the unit limits into every dispatch, follows [`briefs.md`](briefs.md) "Worker brief", and is what the guard keys on. Its model is `inherit`: the caller sets it |
 | `tests/orchestrate_check.py` and the suites beside it | [The consistency check and tests](#the-consistency-check-and-tests) |
 
@@ -81,7 +81,7 @@ why. No list is cut short silently: `carved_out` lists at most 200 paths and
 adds `carved_out_total` when there are more (the PR's row then ends
 `and N more`, N being `carved_out_total` minus the 200 listed), and a
 `risk_floor` entry's `paths` and `not_carved` list at most 50 each and add
-`paths_total` and `not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
+`paths_total` and `not_carved_total`. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words", "stems", "contains", "dirs"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -173,7 +173,7 @@ Owner refusals there. A newline in a path doesn't stop a match.
 | `dependencies` | Manifests and lockfiles of every ecosystem (`package.json`, `*.lock`, `*-lock.*`, `bun.lock*`, `pyproject.toml`, `requirements*.txt`, `go.mod`, `go.sum`, `Cargo.toml`, `Gemfile*`, `Package.swift`, `Package.resolved`, `*.gradle*`, `gradle/**`, `pom.xml`), tool version pins (`.tool-versions`, `.python-version`, `.nvmrc`, `.terraform-version`), `vendor/**`, `.gitmodules`, `setup.py`, `setup.cfg`, `Pipfile*`, `constraints*.txt`, `requirements/**`, `go.work*`, `Podfile*`, `Cartfile*`, `*.gemspec`, `.yarnrc*`, `pip.conf`, `uv.toml`, `npm-shrinkwrap.json`, `pnpm-workspace.yaml`, `requirements.in`, `*.pbxproj` |
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
 | `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `openapi*/**` (a directory), `swagger.*`, `migrations.*` (a file, beside the `**/migrations/**` directory), `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
-| `auth` | A path with a word (split on punctuation, camelCase and letter/digit edges, so `src/Auth.swift` and `app/passwords.py` count) that is `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `signin`, `mfa`, `totp`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)`, `otp`, `2fa`; or that starts with `auth`, `login`, `passw`, `credential`, `permission`, `session`, `token`, `passkey`, `apikey`, `logout`, `signup`, `openid`, `csrf`, `cookie`, `ldap`, `bearer` or `vault` (`authenticate`, `passwd`, `sessions`, `tokens`, `passkeys`, `cookies`, `vaults`); or that has `crypt` anywhere (`encryption`, `decrypt`). Two or three neighbouring words joined also count, so `sign-in` reads as `signin`, `api_key` and `ApiKeys` as `apikey`, and `2fa` (split at the digit) as `2fa`. It goes wide on purpose: `AUTHORS` and `src/session.py` hit it, and a hit only sends the PR to the Owner. A repo that opts into the prose carve-out lifts it from Markdown |
+| `auth` | A path with a word (split on punctuation, camelCase and letter/digit edges, so `src/Auth.swift` and `app/passwords.py` count) that is `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `signin`, `mfa`, `totp`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)`, `otp`, `2fa`, `acls`, `access`, `sign`, `signed`, `hmac`, `kms`, `tls`, `mtls`, `logon`; or that starts with `auth`, `login`, `passw`, `credential`, `permission`, `session`, `token`, `passkey`, `apikey`, `logout`, `signup`, `openid`, `csrf`, `cookie`, `ldap`, `bearer`, `vault`, `role`, `signat`, `signing`, `signer`, `polic`, `argon` or `cert` (`authenticate`, `passwd`, `sessions`, `tokens`, `passkeys`, `cookies`, `vaults`, `roles`, `signature`, `policy`, `argon2`, `certs`); or that has `crypt` anywhere (`encryption`, `decrypt`, `bcrypt`, `scrypt`); or a path under a folder named `keys` in any case (`src/keys/rotate.go`). `access` and `sign` are whole words only, so `accessibility`, `accessor` and `signal` stay off. Two or three neighbouring words joined also count, so `sign-in` reads as `signin`, `api_key` and `ApiKeys` as `apikey`, `log_on` as `logon`, and `2fa` (split at the digit) as `2fa`. It goes wide on purpose: `AUTHORS`, `src/rolesorted.py` and `src/session.py` hit it, and a hit only sends the PR to the Owner. A repo that opts into the prose carve-out lifts it from Markdown |
 | `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore`, `*secret*`, `*secret*/**` (a directory), `*.tfstate*`, `.npmrc`, `.netrc`, `.pypirc`, `id_rsa*`, `id_ed25519*` |
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
@@ -337,7 +337,8 @@ else and writes nothing.
 ## The worker guard
 
 `hooks/claude-hooks.json` registers `scripts/worker_guard.py` on
-`PreToolUse` `Bash`, as its own entry with no exit-2 fallback. It acts only
+`PreToolUse` `Bash`, as its own entry with no exit-2 fallback, and on the
+GitHub write tools (below). It acts only
 when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
 drivers both dispatch, and it denies the clearly outward commands
 (`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write, a `gh api` call that isn't a GET,
@@ -346,16 +347,27 @@ publish, release or deploy script or make target without its dry-run form.
 Every other caller gets no output and exit 0, and so does any error of the
 hook's own: it sees every `Bash` call of every session, so it fails open.
 
-The guard reads Bash only, so `plan-worker.md`'s frontmatter closes the
-rest with `disallowedTools` (a comma-separated string, Claude Code's own
-field): the GitHub `merge_pull_request`, `push_files` and
-`enable_pr_auto_merge` tools and the GitHub write tools that push, open or edit
-a PR, or change what the merge gate reads (`create_or_update_file`,
-`delete_file`, `create_branch`, `update_pull_request_branch`,
-`create_pull_request`, `update_pull_request`, `pull_request_review_write`,
-`add_issue_comment`, `add_reply_to_pull_request_comment`,
-`resolve_review_thread`, `actions_run_trigger`, `create_repository`,
-`fork_repository`); `Agent` and `Task`, so a worker's nested
+`worker_guard.py`'s `WRITE_TOOLS` is the one list of GitHub write tools a
+worker may not call: the tools that merge, push, open or edit a PR or an
+issue, or change what the merge gate reads (`merge_pull_request`,
+`enable_pr_auto_merge`, `disable_pr_auto_merge`, `push_files`, `create_or_update_file`, `delete_file`,
+`create_branch`, `update_pull_request_branch`, `create_pull_request`,
+`create_pull_request_with_copilot`, `update_pull_request`,
+`pull_request_review_write`, `add_comment_to_pending_review`,
+`add_issue_comment`, `update_issue_comment`, `issue_write` (its update
+rewrites a PR's body and the `Review tier:` line the gate reads),
+`sub_issue_write`, `assign_copilot_to_issue`, `request_copilot_review`,
+`add_reply_to_pull_request_comment`, `resolve_review_thread`,
+`unresolve_review_thread`, `actions_run_trigger`, `create_repository`, `fork_repository`). A second
+`PreToolUse` entry in `hooks/claude-hooks.json` routes them to the guard on
+any MCP server's name (`mcp__.+__(...)`, the guard's `HOOK_MATCHER`), so a
+GitHub server under another name (`mcp__plugin_engineering_github__...`) is
+denied too; any other tool that reaches it passes, and a non-worker always
+passes.
+
+`plan-worker.md`'s frontmatter closes the rest with `disallowedTools` (a
+comma-separated string, Claude Code's own field): each of `WRITE_TOOLS` on the
+`github` server (`mcp__github__<tool>`); `Agent` and `Task`, so a worker's nested
 subagent can't run outside the guard and a worker does its unit itself; the
 session tools (`create_session`, `archive_session`, `unarchive_session`,
 `interrupt_session`, `send_message`, `switch_environment`,
@@ -364,7 +376,15 @@ session tools (`create_session`, `archive_session`, `unarchive_session`,
 `create_environment`, `update_environment`), the card tool (`spawn_task`) and the
 scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
-`ScheduleWakeup`). `tests/orchestrate_check.py` fails when one is missing.
+`ScheduleWakeup`). `tests/orchestrate_check.py` derives both the
+frontmatter's GitHub names and the hook's matcher from `WRITE_TOOLS`, and
+fails when one is missing or the matcher differs. Its own literal
+`MUST_DENY` list (`merge_pull_request`, `enable_pr_auto_merge`,
+`disable_pr_auto_merge`, `push_files`, `create_or_update_file`,
+`create_pull_request`, `update_pull_request`, `pull_request_review_write`,
+`add_issue_comment`, `issue_write`, `actions_run_trigger`) is checked
+against the guard, the matcher and the frontmatter each, so a tool dropped
+from `WRITE_TOOLS` and its copies together still fails.
 
 The guard sees an outward command however it is spelled. It reads a quoted
 or escaped word as the plain word (`git 'push'`, `"git" push`,
@@ -385,18 +405,52 @@ and the other tools its docstring lists. A publish passes only with a
 subcommand, so `npm --registry x publish --dry-run` passes and
 `npm publish --dry-run=false` doesn't. A package script named
 `release`, `publish` or `deploy` is caught behind `npm --prefix d run`,
-`pnpm --filter p run`, `yarn workspace p` and a bare `pnpm release`, and a
+`pnpm --filter p run`, `yarn workspace p`, a bare `pnpm release` or
+`pnpm -w release` (each runner's flags take their own values: pnpm's `-w` is a
+boolean, npm's takes a workspace), and a workspace-wide run
+(`pnpm recursive run`, `yarn workspaces foreach -A run`), and a
 script behind `bash -o pipefail` or `bash -euo pipefail` (a short-flag cluster
 ending in `o` or `O` takes the next word). A subcommand ends at whitespace or a
 separator, and git's own options (`-C`, `-c`, `--git-dir`) take their values, so
 `git -c push.default=x status` and `git -C push status` pass, as does a quoted
 `-c alias.l='log --oneline'`; only an alias value that began with `!` or is a
 push is read as one. A worker's `merge_gate.py --merge` is denied by any path,
-however the word is quoted; `merge_allow.py` stays silent for every subagent.
+however the word is quoted, with the interpreter named by a path
+(`/usr/bin/python3`, `.venv/bin/python`) or as a free-threaded build or
+`pythonw` (`python3.13t`), as a module (`-m merge_gate`,
+`-m scripts.merge_gate`), under a module that runs it (`-m cProfile`,
+`-m pdb`, `-m trace`, `-m runpy`, `-m coverage run`; the gate check reads
+every module's operands, a reader's such as `-m doctest` too), behind a launcher
+(`uv run`, `uv tool run`, `pipx run`, `poetry run`, `pdm run`, past their value options
+such as `--python-preference` and a quoted value with a space in it,
+`--directory "My Repos/x"`), as a program Python reads from stdin or as
+code given with `-c` or `-e` (`python3 -c "exec(open('x/merge_gate.py').read())"
+--merge`) when the command names the gate, and with a glob or a brace expansion's comma list
+that can name it (up to 64 alternatives; a `{a..z}` sequence is not
+expanded);
+`merge_allow.py` stays silent for every subagent. The release-script check
+reads the same forms (`/bin/bash scripts/release.sh`, `uv run python3
+tools/release.py`, `python3 -m pdb scripts/release.py`, but not a module
+that only reads the file: `-m pytest`, `-m pre_commit`, `-m doctest` and the
+others `READ_MODULES` lists, also when another module runs it,
+`-m coverage run -m pytest`,
+`python3 < tools/release.py`, `python3 <(cat scripts/release.py)`), past an
+interpreter's own subcommand (`tsx watch`, `deno run`, `deno task`, whose
+task name is read as a script's, so `deno task deploy` is denied), and a
+launcher in front of any outward command is taken out and the command checked as its own
+(`poetry run git push`, `npx changeset publish`), also past an assignment
+whose value is quoted or escaped (`X="a b" uv run ./release.sh`,
+`FOO=a\ b git push`), which every check reads as one word. An interpreter's
+or shell's no-run flag (`-e`, `-c`, `-n`, `--check`) counts only before the
+script, so `node -e 'x'` and `bash -n scripts/release.sh` pass but
+`node scripts/deploy.js -e production` and `bash scripts/deploy.sh -c prod`
+are runs.
 
 The guard doesn't run a shell, so a command built from a variable
 (`g=git; $g push`), a command substitution's output, an escape inside
-`$'...'` and a git alias in a config file get past it. It is a deny list over
+`$'...'`, a git alias in a config file, a brace sequence (`{a..z}`) in the
+gate's word and a launcher it doesn't list
+(`corepack`, `mise exec`, `asdf exec`, `conda run`) get past it. It is a deny list over
 `shell_scan.py`'s reading of the command, so the worker brief
 ([`briefs.md`](briefs.md)) still forbids every outward action and a worker
 reports any limit it broke. The denial tells the worker to stop and return
@@ -408,8 +462,13 @@ the one question.
 
 - the manifest lists exactly the agent files present (`plan-worker` alone),
   has no `workflows` field, and its hooks register `worker_guard.py` on
-  `Bash` as its own fail-open entry, with no entry for a script that is gone;
-- `plan-worker` keeps `model: inherit`;
+  `Bash` as its own fail-open entry and once with `HOOK_MATCHER`, with no
+  entry for a script that is gone;
+- `plan-worker` keeps `model: inherit` and disallows each of `WRITE_TOOLS`
+  as `mcp__github__<tool>`, with the subagent, session, card and
+  scheduled-task tools;
+- each tool in its literal `MUST_DENY` list is denied by the guard, matched
+  by `HOOK_MATCHER` and the registered hook, and disallowed by `plan-worker`;
 - every link in `SKILL.md` resolves;
 - the state, PR-state, header-state, decision-kind and queue-kind
   vocabularies in [`file.md`](file.md) equal `plan_state.py`'s, its fold

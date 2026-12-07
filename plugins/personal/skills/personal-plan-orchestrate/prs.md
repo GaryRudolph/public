@@ -111,8 +111,8 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 Stack by [git.md](../personal-standards/standards/git.md#stacked-prs), with
 [solo.md](../personal-standards/standards/solo.md#prs-and-merges)'s
-replacement for its condition 2: the root may stack on a PR that waits for
-the Owner.
+replacement for the approval half of its condition 2: the root may stack on
+a PR that waits for the Owner.
 
 1. **Stack only on a PR whose driver has reported merge-ready**, and only
    where the upper unit needs its code. A unit that depends on a decision
@@ -170,9 +170,9 @@ the Owner as a question.
 the run changed to it: Status, State lines, PRs, Decision log, Deviations
 and the check-in queue
 ([solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
-and `specs/<topic>-history.md`, the file the folds wrote
-([`file.md`](file.md) "Folding a finished milestone"), when the run folded
-a milestone.
+and, when the run folded a milestone, the fold: finished milestones shrunk
+to a line per step, their bodies in `specs/<topic>-history.md`
+([`file.md`](file.md) "Folding a finished milestone").
 When every step is `done` and every PR is merged, or closed with a
 Deviation:
 

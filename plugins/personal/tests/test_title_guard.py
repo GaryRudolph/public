@@ -11,9 +11,11 @@ import itertools
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "title_guard.py")
 SET = "mcp__claude-code-remote__set_session_title"
@@ -62,7 +64,9 @@ def transcript(*parts):
     return rows
 
 
-def run(rows, tmp, event=None, env_extra=None, raw=None, write=True):
+def run(rows, tmp, event=None, env_extra=None, raw=None, write=True, stderr=None):
+    """The block's reason, or None when the stop is allowed. Any stderr is a failure unless a list is passed as
+    stderr, which then receives it."""
     path = os.path.join(tmp, f"t{next(_ids)}.jsonl")
     if write and rows is not None:
         with open(path, "w") as f:
@@ -75,7 +79,9 @@ def run(rows, tmp, event=None, env_extra=None, raw=None, write=True):
     env.update(env_extra or {})
     r = subprocess.run([sys.executable, "-I", GUARD], input=raw if raw is not None else json.dumps(ev),
                        capture_output=True, text=True, env=env)
-    if r.returncode != 0 or r.stderr:
+    if stderr is not None:
+        stderr.append(r.stderr)
+    if r.returncode != 0 or (r.stderr and stderr is None):
         return f"exit {r.returncode}: {r.stderr}"
     if not r.stdout.strip():
         return None
@@ -132,9 +138,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check("status line in an earlier message of the turn only: allowed",
           run(transcript(turn("🔄", "🏁 **done** x"), assistant("m7", text("One more thing."))), tmp), False)
     check("last status line wins", run(turn("🔄", "🏁 **done** x\n🔄 **working** y"), tmp), False)
-    check("injected reminder row (isMeta, no origin) doesn't open a turn",
-          run(transcript(turn("🔄", "🏁 **done** x")[:-2], user("<skill/>", isMeta=True),
-                         assistant("m6", text("🏁 **done** x"))), tmp, {"session_id": "hook-4"}), True)
+    # rows after the status line that must not open a turn: if one did, the turn would hold no assistant message and
+    # no status line, and the stop would be allowed
+    check("injected reminder row (isMeta, no origin) after the status line doesn't open a turn",
+          run(transcript(turn("🔄", "🏁 **done** x"), user("<skill/>", isMeta=True)), tmp, {"session_id": "hook-4"}),
+          True)
+    check("a tool_result row after the status line doesn't open a turn",
+          run(transcript(turn("🔄", "🏁 **done** x"),
+                         assistant("m3", {"type": "tool_use", "id": "toolu_9", "name": "Bash", "input": {}}),
+                         [user(results=[("toolu_9", False)])]), tmp, {"session_id": "hook-4b"}), True)
     check("subagent rows are ignored",
           run(transcript(turn("🔄", "🔄 **working** s"),
                          [{**r, "isSidechain": True} for r in assistant("sub", text("🏁 **done** sub"))]), tmp),
@@ -250,8 +262,12 @@ with tempfile.TemporaryDirectory() as tmp:
     check("🚶 is stripped whole from a run title when the state changes", run(rows_, tmp, ev_), True,
           ('"⏳ plover: m6.2 check-in [deep]"',))
 
-    check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
-                                     {"PERSONAL_TITLE_GUARD": "0"}), False)
+    for i, word in enumerate(("0", "false", "no", "off", " OFF ", "False")):
+        check(f"off switch {word!r}: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": f"h12-{i}"},
+                                                  {"PERSONAL_TITLE_GUARD": word}), False)
+    for i, word in enumerate(("1", "", "on", "disabled")):
+        check(f"{word!r} isn't an off word: blocks", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": f"h12-on{i}"},
+                                                          {"PERSONAL_TITLE_GUARD": word}), True)
     check("bad JSON on stdin: fails open", run(None, tmp, raw="{not json"), False)
     check("empty stdin: fails open", run(None, tmp, raw=""), False)
     check("no transcript path: fails open", run(None, tmp, {"transcript_path": ""}), False)
@@ -344,39 +360,128 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"raw UTF-8 in and out under {loc}", None if ok else f"exit {code} {err!r} {out!r}", False)
         shutil.rmtree(os.path.join(tmp, "state-utf8"), ignore_errors=True)
 
-    # the trace: one line per run, so a silent stop can be told from a hook that never ran
-    tdir = os.path.join(tmp, "trace-state")
-    for sid_, why_rows, last in (("tr1", real_rows("🔄 now"), "🔄 **Working:** x"),
-                                 ("tr2", real_rows("🔄 now"), "🏁 **Done:** x"),
-                                 ("tr3", real_rows("🔄 now"), "No status line here."),
-                                 ("tr4", real_rows("🔄 now"), "🏁 **Done:** x")):
-        run(why_rows, tmp, stop(last, session_id=sid_), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr5", stop_hook_active=True),
-        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr6", permission_mode="plan"),
-        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    run(None, tmp, {"session_id": "tr7", "transcript_path": ""}, {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    run(None, tmp, raw="{not json", env_extra={**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    run(None, tmp, {"session_id": "tr8", "transcript_path": os.path.join(tmp, "none.jsonl")},
-        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir}, write=False)
-    run(real_rows("🔄 now"), tmp, stop("🏁 **Done:** x", session_id="tr9"),
-        {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir, "PERSONAL_TITLE_GUARD": "0"})
-    lines = open(os.path.join(tdir, "trace.log"), encoding="utf-8").read().splitlines()
-    whys = [ln.split(" ", 1)[1] for ln in lines]
-    want = ["session=tr1 allow:title-matches", "session=tr2 block:🏁", "session=tr3 allow:no-status-line",
-            "session=tr4 block:🏁", "session=tr5 allow:stop-hook-active", "session=tr6 allow:plan-mode",
-            "session=tr7 allow:no-transcript", "session=unknown error:JSONDecodeError",
-            "session=tr8 error:FileNotFoundError"]
-    check("trace.log has one line per run, with why", None if whys == want else f"{whys!r}", False)
-    check("a trace line starts with a UTC time", None if all(len(ln.split(" ", 1)[0]) == 20 for ln in lines) else lines,
+    # the per-turn marker: a per-user 0700 directory, never written through a symlink, old markers pruned (r4.f4)
+    blocking = (real_rows("🔄 now"), "🏁 **Done:** x")
+    tmpdir = os.path.join(tmp, "tmpdir")
+    os.mkdir(tmpdir)
+    got = run(blocking[0], tmp, stop(blocking[1], session_id="m1"),
+              {**real_env, "PERSONAL_TITLE_GUARD_DIR": "", "TMPDIR": tmpdir})
+    sdir = os.path.join(tmpdir, f"personal-title-guard-{os.getuid()}")
+    made = sorted(os.listdir(sdir)) if os.path.isdir(sdir) else None
+    check("default state dir is per-user under TMPDIR, 0700, holding only the marker",
+          None if got and made and len(made) == 1 and "+" in made[0] and stat.S_IMODE(os.lstat(sdir).st_mode) == 0o700
+          else f"{got!r} {made!r}", False)
+    check("the marker is 0600", None if made and stat.S_IMODE(os.lstat(os.path.join(sdir, made[0])).st_mode) == 0o600
+          else made, False)
+    check("no trace log is written", None if not any("trace" in n for n in made or []) else made, False)
+
+    elsewhere = os.path.join(tmp, "elsewhere")
+    os.mkdir(elsewhere)
+    link = os.path.join(tmp, "linked-state")
+    os.symlink(elsewhere, link)
+    err = []
+    check("state dir that is a symlink: allowed, nothing written through it",
+          run(blocking[0], tmp, stop(blocking[1], session_id="m2"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": link},
+              stderr=err), False)
+    check("  ... and one stderr line names it and the check",
+          None if err and err[0].count("\n") == 1 and link in err[0] and "symlink" in err[0] else err, False)
+    check("  ... and its target stays empty", None if not os.listdir(elsewhere) else os.listdir(elsewhere), False)
+
+    loose = os.path.join(tmp, "loose-state")
+    os.mkdir(loose)
+    os.chmod(loose, 0o777)
+    err = []
+    check("state dir writable by others: allowed, no marker made",
+          run(blocking[0], tmp, stop(blocking[1], session_id="m3"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": loose},
+              stderr=err), False)
+    check("  ... and it stays empty", None if not os.listdir(loose) else os.listdir(loose), False)
+    check("  ... and one stderr line names it and the check",
+          None if err and err[0].count("\n") == 1 and loose in err[0] and "0777" in err[0] else err, False)
+
+    tight_ok = os.path.join(tmp, "ok-state")
+    # PR209 round 2: a directory made under umask 002 (0775) turns the guard off, so the hook says so on stderr
+    grouped = os.path.join(tmp, "group-state")
+    os.mkdir(grouped)
+    os.chmod(grouped, 0o775)
+    err = []
+    check("state dir 0775 (umask 002): allowed",
+          run(blocking[0], tmp, stop(blocking[1], session_id="m3g"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": grouped},
+              stderr=err), False)
+    check("  ... with one stderr line naming the directory and the failed check",
+          None if err and err[0].count("\n") == 1 and grouped in err[0]
+          and "writable by group or others (mode 0775)" in err[0] else err, False)
+    check("  ... and no marker made", None if not os.listdir(grouped) else os.listdir(grouped), False)
+    err = []
+    run(blocking[0], tmp, stop(blocking[1], session_id="m3h"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tight_ok},
+        stderr=err)
+    check("a safe state dir writes nothing to stderr", None if err == [""] else err, False)
+
+    # PR209 round 3: on a platform without os.getuid (Windows reports every directory 0777 and ignores the 0700),
+    # the mode check is skipped, so the guard still marks the turn; on POSIX the same 0777 directory is rejected
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("title_guard_nouid", GUARD)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+
+    class NoUid:
+        def __getattr__(self, name):
+            if name == "getuid":
+                raise AttributeError(name)
+            return getattr(os, name)
+
+    winlike = os.path.join(tmp, "winlike-state")
+    os.mkdir(winlike)
+    os.chmod(winlike, 0o777)
+    check("POSIX: a 0777 state dir is rejected in-process too",
+          None if guard.dir_problem(winlike) == "is writable by group or others (mode 0777)"
+          else guard.dir_problem(winlike), False)
+    guard.os = NoUid()
+    try:
+        marked = guard.mark(winlike, "w1", "turn-1")
+    finally:
+        guard.os = os
+    check("no os.getuid: a 0777 state dir still takes the marker",
+          None if marked and os.listdir(winlike) == ["w1+turn-1"] else f"{marked!r} {os.listdir(winlike)!r}", False)
+
+    tight = os.path.join(tmp, "tight-state")
+    os.mkdir(tight, 0o700)
+    victim = os.path.join(tmp, "victim.txt")
+    with open(victim, "w") as f:
+        f.write("keep\n" * 2000)
+    turn_uuid = next(r["uuid"] for r in reversed(blocking[0]) if r.get("type") == "user"
+                     and not any(b.get("type") == "tool_result" for b in r["message"]["content"]
+                                 if isinstance(r["message"]["content"], list) and isinstance(b, dict)))
+    os.symlink(victim, os.path.join(tight, "m4+" + turn_uuid))
+    check("a marker name planted as a symlink: not followed (the turn reads as blocked)",
+          run(blocking[0], tmp, stop(blocking[1], session_id="m4"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tight}),
           False)
-    big = os.path.join(tdir, "trace.log")
-    with open(big, "w") as f:
-        f.write(("x" * 99 + "\n") * 700)
-    run(real_rows("🔄 now"), tmp, stop("🔄 **Working:** x", session_id="tr10"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tdir})
-    trimmed = open(big, encoding="utf-8").read().splitlines()
-    check("a trace past 64 KiB is trimmed to its last lines", None if 90 < len(trimmed) < 110 else len(trimmed), False)
-    check("the off switch leaves no trace line", None if not any("session=tr9" in ln for ln in lines) else lines, False)
+    check("  ... and the symlink's target is untouched",
+          None if open(victim).read() == "keep\n" * 2000 else "victim changed", False)
+
+    old = time.time() - 8 * 86400
+    # PERSONAL_TITLE_GUARD_DIR can name a directory that holds other files: only an empty regular file named as
+    # marker_name names it (SAFE parts joined by `+`) is the guard's own (PR209 round 1)
+    stale_target = os.path.join(tmp, "stale-target")
+    with open(stale_target, "w"):
+        pass
+    os.utime(stale_target, (old, old))
+    os.symlink(stale_target, os.path.join(tight, "link+turn"))
+    others = {"notes.txt": "", "report+final.txt": "the report\n", "a+b": "x", "my report+final.txt": "",
+              "draft+v2~": "", "+lead": "", "trail+": ""}
+    for name, body in {"stale+turn": "", **others}.items():
+        with open(os.path.join(tight, name), "w") as f:
+            f.write(body)
+        os.utime(os.path.join(tight, name), (old, old))
+    got = run(blocking[0], tmp, stop(blocking[1], session_id="m5"), {**real_env, "PERSONAL_TITLE_GUARD_DIR": tight})
+    left = sorted(os.listdir(tight))
+    check("a new marker prunes markers older than a week",
+          None if got and "stale+turn" not in left and any(n.startswith("m5+") for n in left)
+          else f"{got!r} {left!r}", False)
+    for name in sorted(others) + ["link+turn"]:
+        check(f"  ... and leaves a stale {name!r} that the guard didn't write",
+              None if name in left else f"{name!r} was pruned: {left!r}", False)
+    check("  ... and the symlink's target", None if os.path.exists(stale_target) else "target removed", False)
 
 if failures:
     print(f"{failures} title_guard test(s) failed", file=sys.stderr)

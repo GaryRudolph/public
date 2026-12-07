@@ -348,20 +348,24 @@ def deviation_numbers(body):
 
 
 def history_of(text, problems):
-    """What `<topic>-history.md` holds: its folded milestones, Decision log ids, deviation numbers and walked items."""
+    """What `<topic>-history.md` holds: its folded milestones, Decision log ids, deviation numbers and walked items.
+
+    The section names come from HISTORY_SECTIONS, the tuple orchestrate_check compares with file.md, so a rename in
+    one place can't leave the history reading empty."""
+    steps_at, decisions_at, deviations_at, items_at = HISTORY_SECTIONS
     lines = read_lines(text)
     _, named = sections(lines)
     milestones, steps = [], []
-    for _, line in named.get("Steps", []):
+    for _, line in named.get(steps_at, []):
         m, s = MILESTONE.match(line), STEP.match(line)
         if m and m.group(2) not in milestones:
             milestones.append(m.group(2))
         elif s and milestones:
             steps.append(s.group(1) if "." in s.group(1) else f"{milestones[-1]}.{s.group(1)}")
     return {"milestones": milestones, "steps": steps,
-            "decisions": [d["id"] for d in decisions_of(named.get("Decision log", []), problems)],
-            "deviations": deviation_numbers(named.get("Deviations", [])),
-            "items": [q["id"] for q in queue_of(named.get("Check-in items", []), problems)]}
+            "decisions": [d["id"] for d in decisions_of(named.get(decisions_at, []), problems)],
+            "deviations": deviation_numbers(named.get(deviations_at, [])),
+            "items": [q["id"] for q in queue_of(named.get(items_at, []), problems)]}
 
 
 def check_history(out, folded, deviations, history, problems):
@@ -370,13 +374,14 @@ def check_history(out, folded, deviations, history, problems):
         for mid in folded:
             problems.append(f"milestone {mid} is folded but there is no `<topic>-history.md` beside the file")
         return
+    steps_at = HISTORY_SECTIONS[0]
     for mid in folded:
         if mid not in history["milestones"]:
-            problems.append(f"milestone {mid} is folded but its history has no {mid} heading under `## Steps`")
+            problems.append(f"milestone {mid} is folded but its history has no {mid} heading under `## {steps_at}`")
     for s in out["steps"]:
         if s["folded"] and s["id"].split(".")[0] in history["milestones"] and s["id"] not in history["steps"]:
             problems.append(f"line {s['line']}: folded step {s['id']} is not under {s['id'].split('.')[0]} "
-                            "in its history's `## Steps`")
+                            f"in its history's `## {steps_at}`")
     for what, ours, theirs in (("decision", [d["id"] for d in out["decisions"]], history["decisions"]),
                                ("queue item", [q["id"] for q in out["queue"]], history["items"]),
                                ("deviation", deviations, history["deviations"])):
