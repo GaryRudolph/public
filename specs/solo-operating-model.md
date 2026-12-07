@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 10:05 UTC. The m4 check-in walk is done (D44-D64). PR 9 building (driver session_01BNKwNZoc9jqNghSBbMQvbi), likely past this root's 12:14 UTC end; PR 10 (prose from the walk, root-mergeable) waits for PR 9; then the closing PR lands this file. Owner: not needed.
+Status: running, 2026-12-07 10:39 UTC. The m4 check-in walk is done (D44-D64). PR 9 building as draft #206 (driver session_01BNKwNZoc9jqNghSBbMQvbi), likely past this root's 12:14 UTC end; PR 10 (prose from the walk, root-mergeable) waits for PR 9; then the closing PR lands this file. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3).
@@ -409,7 +409,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 6 | [#198](https://github.com/GaryRudolph/public/pull/198) | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5, m4.s10-s12 | `[study]` (raised by its driver: the runbook's send payload and write rule) | merged, by the Owner 08:09 UTC (`0338515`) | session_01BNKwNYvDkMteqa2oLsRzrX, archived |
 | 7 | [#202](https://github.com/GaryRudolph/public/pull/202) | `feature/m4-prose-followups` | `main` | m4.s13, m4.s16 | `[skim]` | merged by root, 09:44 UTC (`78b9b80`); carved out: solo.md, plan-execution.md, checkin.md, waiting.md | session_01BNKwNYmwAjKu4fDxSQLBfp, archived |
 | 8 | [#203](https://github.com/GaryRudolph/public/pull/203) | `feature/m4-titles-and-plan-change` | `main` | m4.s14-s15 | `[check]` | merged, by the Owner 09:52 UTC (`41b7a42`) | session_01BNKwNXeq12PVSJ4wjeo7nx, archived |
-| 9 | - | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | - | session_01BNKwNZoc9jqNghSBbMQvbi |
+| 9 | [#206](https://github.com/GaryRudolph/public/pull/206) | `feature/m4-fold-milestones` | `main` | m4.s17-s19 | `[study]` `[security]` | draft, at 9ca3b03 | session_01BNKwNZoc9jqNghSBbMQvbi |
 | 10 | - | `feature/m4-review-prose` | `main` | m4.s20 | `[skim]` | - | - |
 
 ## Decision log
