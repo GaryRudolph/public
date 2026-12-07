@@ -144,6 +144,8 @@ My interactive shell is fish, so a command written for me to paste (chat, handof
 | `for f in *.md; do ...; done` | `for f in *.md; ...; end` |
 | `cmd <<EOF ... EOF` | `printf '%s\n' ... \| cmd` |
 
+A sequence for me to run (two or more commands, or one whose output decides what's next) goes on a runbook page, not in chat: `personal-owner-runbook`. The rules here still apply to each command on it.
+
 Keep the `set` lines and the commands that use them in one fenced block, so copying a single block can't drop a variable. A value only one command needs goes inline as `NAME=value cmd` rather than `set -gx`, so it doesn't linger in my session.
 
 This covers what I run by hand. Scripts with a shebang, Makefiles, CI steps, and git hooks stay POSIX `sh` or bash, and an agent's own tool calls use whatever shell the harness gives it. In a repo whose README or runbooks are written for a team in another shell, follow the repo.
