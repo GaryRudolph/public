@@ -50,8 +50,9 @@ harness's:
   directory (`$TMPDIR`, else `/tmp`; or `PERSONAL_TITLE_GUARD_DIR`), never
   written through a symlink and pruned after a week. A state directory that
   fails those checks (a symlink, not owned by the user, or writable by group
-  or others, as one made under umask 002 is) makes the hook allow every stop
-  silently, which turns it off. `PERSONAL_TITLE_GUARD=0` turns
+  or others, as one made under umask 002 is) makes the hook allow every stop,
+  which turns it off; it prints one stderr line naming the directory and the
+  failed check. `PERSONAL_TITLE_GUARD=0` turns
   it off; the script's docstring has the rest. A second `PreToolUse` entry on `Bash`, `scripts/merge_allow.py`,
   lets the root's merge command through without a prompt (D30): it prints an
   `allow` only for exactly `python3 -I <this plugin's merge_gate.py> --repo
