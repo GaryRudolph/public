@@ -307,8 +307,11 @@ its changed lines before (`git patch-id --stable` of a zero-context diff,
 base..HEAD against squash..new head), after a clean restack or `--finish`.
 Context lines don't count: a line another PR edited next to this layer's
 changes the hunk, not what the layer does. False when the squash was
-already in the branch. On true, the driver tiers what changed and only a
+already in the branch. The driver tiers a resolved conflict whatever this
+prints (a moved line prints false), and a clean restack on true; only a
 `[study]` reopens the layer's PR review ([`prs.md`](prs.md) "Stacks").
+`--finish` also prints `head`, `base`, `squash` and `new_head`, the shas
+the interdiff in `personal-ship-pr` reference.md "Restacking" needs.
 
 ## The spend tally
 

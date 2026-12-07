@@ -177,7 +177,7 @@ def case_conflict_keep_both(tmp):
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
     check("the layer still adds just its entry", facts.get("diff_changed") == "false", facts)
-    check("reports the layer's base", bool(facts.get("base")), facts)
+    check("reports the shas the interdiff needs", all(facts.get(k) for k in ("head", "base", "squash", "new_head")), facts)
 
 
 def case_conflict_combined(tmp):
@@ -197,6 +197,18 @@ def case_conflict_started_by_older_copy(tmp):
     code, facts, err = run(repo, "--finish")
     check("--finish exits 0", code == 0, err or facts)
     check("with nothing to compare, says the diff changed", facts.get("diff_changed") == "true", facts)
+
+
+def case_stale_base_cleared(tmp):
+    print("a base left by a restack abandoned by hand is cleared by the next restack")
+    repo, lower = stack(tmp)
+    squash = squash_merge(repo, "lower")
+    git(repo, "switch", "-q", "car2")
+    stale = os.path.join(git(repo, "rev-parse", "--absolute-git-dir"), "restack-base")
+    write(repo, ".git/restack-base", "deadbeef\n")
+    code, facts, err = run(repo, "--squash", squash, "--base-head", lower)
+    check("exits 0", code == 0, err or facts)
+    check("the stale base is gone", not os.path.exists(stale))
 
 
 def case_conflict(tmp):
@@ -266,7 +278,8 @@ def main():
         print("SKIP: git not found")
         return 0
     for case in (case_clean, case_revert, case_later_fix, case_context_changed, case_conflict_keep_both,
-                 case_conflict_combined, case_conflict_started_by_older_copy, case_conflict, case_blank_context_and_setext, case_preconditions):
+                 case_conflict_combined, case_conflict_started_by_older_copy,
+                 case_stale_base_cleared, case_conflict, case_blank_context_and_setext, case_preconditions):
         with tempfile.TemporaryDirectory() as tmp:
             case(tmp)
     print("restack: " + ("all passed" if failures == 0 else f"{failures} failed"))

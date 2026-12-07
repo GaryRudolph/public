@@ -119,8 +119,11 @@ PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
 (`../personal-plan-orchestrate/scripts/restack.py`) with `base_pr`'s
 `merge_commit_sha` and `head_sha`, and tier only what it leaves
 conflicted. Its `diff_changed` line says whether the layer's own changed
-lines changed (context lines don't count). False: the earlier review
-stands. True: tier what changed as "Tier the resolution" below says,
+lines changed (context lines and line numbers don't count). After a clean
+restack, false means the earlier review stands. A resolved conflict is
+tiered whatever it prints: a resolution that keeps the layer's lines but
+moves them prints false too. Otherwise, on true, tier what changed as
+"Tier the resolution" below says,
 reading the layer's diff before against after instead of a remerge-diff
 (a restack's merge commit has the base PR's changes on one side, so its
 remerge-diff shows those too): `diff <(git diff -U0 <base> <head>)

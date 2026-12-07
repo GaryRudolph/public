@@ -136,6 +136,9 @@ def restack(args):
         stop(2, "restack-in-progress")
     if not is_clean(repo):
         stop(2, "dirty-tree")
+    stale_base = os.path.join(os.path.dirname(state_path(repo)), BASE)
+    if os.path.exists(stale_base):  # left by a restack abandoned by hand: never let a later --finish read it
+        os.remove(stale_base)
     current = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD", check=False).stdout.strip()
     branch = args.branch or current
     if not branch:
@@ -209,22 +212,25 @@ def finish(args):
         stop(2, "conflict-markers")
     tree = out(repo, "write-tree")
     new = commit_merge(repo, tree, head, squash, message)
+    base_file = os.path.join(os.path.dirname(path), BASE)
+    base = open(base_file).read().strip() if os.path.exists(base_file) else ""
+    # Before the branch moves, so a git failure here leaves the restack in progress and --finish can run again.
+    # A restack an older copy started saved no base: nothing to compare against, so say it changed.
+    changed = patch_id(repo, base, head) != patch_id(repo, squash, new) if base else True
     # The checkout already holds the new tree: move the branch to it (only from the head it had), then attach.
     git(repo, "update-ref", f"refs/heads/{branch}", new, head)
     git(repo, "switch", branch)
     os.remove(path)
-    base_file = os.path.join(os.path.dirname(path), BASE)
-    base = open(base_file).read().strip() if os.path.exists(base_file) else ""
     if base:
         os.remove(base_file)
     fact("branch", branch)
-    fact("new_head", new)
-    fact("files_vs_main", changed_files(repo, squash, new))
+    fact("head", head)
     if base:
         fact("base", base)
-        fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
-    else:  # started before the base was saved: nothing to compare against, so say it changed
-        fact("diff_changed", "true")
+    fact("squash", squash)
+    fact("new_head", new)
+    fact("files_vs_main", changed_files(repo, squash, new))
+    fact("diff_changed", str(changed).lower())
     stop(0, "restacked")
 
 
