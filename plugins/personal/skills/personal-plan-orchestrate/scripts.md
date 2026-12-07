@@ -34,8 +34,8 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 
 **Inputs.** The command line names the PR and nothing else. Everything the
 verdict rests on the script reads itself, through `gh api` (REST only: a
-cloud proxy refuses GraphQL), reusing `personal-ship-pr`'s `pr_state.py`
-snapshot where it already has the fact:
+cloud proxy refuses GraphQL), independently of `personal-ship-pr`'s
+`pr_state.py`:
 
 - the PR: state, draft, author, base, head commit, mergeable state, body;
 - its changed files, every page, with rename sources;
@@ -82,7 +82,7 @@ GitHub itself would refuse. The `class` says what the root does
 | `tier` | The body has no `Review tier:` line, or it says `[study]` | `owner` |
 | `risk_tag` | The tier line carries a risk tag | `owner` |
 | `risk_floor` | A changed path is on the floor. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
-| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line | `owner` |
+| `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, or two that disagree | `owner` |
 | `deploys` | That line says `prod` | `one-way` |
 | `files_incomplete` | GitHub listed fewer files than the PR changed | `owner` |
 | `error` | Any read failed | `owner` |
@@ -107,7 +107,7 @@ this file read one copy. A repo can't lower it.
 | `ci` | `.github/**`, `.gitlab-ci.yml`, `.circleci/**`, `CODEOWNERS`, `.pre-commit-config.yaml` |
 | `migrations` | `**/migrations/**`, `**/migrate/**`, `**/alembic/**`, `prisma/**`, `*.sql`, `**/schema.*`, `*.proto`, `openapi*`, `*.graphql*`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `database.rules.json` |
 | `auth` | A path with a word (split on punctuation and camelCase) among `auth`, `authn`, `authz`, `authentication`, `authorization`, `authorize`, `oauth`, `oidc`, `saml`, `sso`, `login`, `iam`, `rbac`, `acl`, `permission(s)`, `crypto`, `jwt`, `password`, `credential(s)` |
-| `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore` |
+| `secrets` | `secrets/**`, `.sops.yaml`, `*.sops.*`, `access.map`, `.env`, `.env.*`, `*.age`, `*.pem`, `*.key`, `*.p12`, `*.keystore`, `*secret*`, `*.tfstate*`, `.npmrc`, `.netrc`, `.pypirc`, `id_rsa*`, `id_ed25519*` |
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
 | `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**` |
@@ -141,8 +141,8 @@ code fence is ignored, so an example in the plan is never a step.
 
 `problems` are shape faults only, each with its line where it has one:
 
-- a missing header line, a `Status:` whose state isn't `running`,
-  `check-in` or `finished`, or one that doesn't end with an `Owner:` clause;
+- a missing header line, a `Status:` whose state isn't `draft`,
+  `approved`, `running`, `check-in` or `finished`, or one that doesn't end with an `Owner:` clause;
 - a step whose `State:` word isn't in the vocabulary, or isn't the first line
   under the heading; a `done` step with no commit, or whose heading and line
   disagree about done; a `running` step with no holder; a `parked` step that

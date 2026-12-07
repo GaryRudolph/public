@@ -189,12 +189,13 @@ def finish(args):
         stop(2, "no-restack-in-progress")
     branch, head, squash, conflicted, message = open(path).read().split("\n", 4)
     message = message.rstrip("\n")
+    # `git add -u` marks every unmerged path resolved, so read the index's own list of them first: the files
+    # git left conflicted are scanned for markers along with the ones merge-tree named.
+    unmerged = out(repo, "diff", "--name-only", "--diff-filter=U").splitlines()
     git(repo, "add", "-u")
-    unmerged = out(repo, "diff", "--name-only", "--diff-filter=U")
-    if unmerged:
-        fact("unmerged", ",".join(unmerged.splitlines()))
-        stop(2, "unresolved")
-    marked = [p for p in conflicted.split(",") if p and has_markers(os.path.join(out(repo, "rev-parse", "--show-toplevel"), p))]
+    top = out(repo, "rev-parse", "--show-toplevel")
+    suspect = sorted({p for p in conflicted.split(",") if p} | set(unmerged))
+    marked = [p for p in suspect if has_markers(os.path.join(top, p))]
     if marked:
         fact("markers", ",".join(marked))
         stop(2, "conflict-markers")

@@ -68,7 +68,7 @@ FLOOR = [
     ("auth", "owner", []),  # by word, see AUTH_WORDS
     ("secrets", "owner", [
         "secrets/**", ".sops.yaml", "*.sops.*", "access.map", ".env", ".env.*", "*.age", "*.pem", "*.key",
-        "*.p12", "*.keystore"]),
+        "*.p12", "*.keystore", "*secret*", "*.tfstate*", ".npmrc", ".netrc", ".pypirc", "id_rsa*", "id_ed25519*"]),
     ("release", "owner", ["version.txt", "VERSION", "CHANGELOG.md", ".goreleaser.*", "*release-please*"]),
     ("infrastructure", "owner", [
         "*.tf", "*.tfvars", "*.hcl", "terraform/**", "infra/**", "infrastructure/**", "k8s/**", "kubernetes/**",
@@ -277,7 +277,7 @@ def reviewer_matches(requested, login):
     """A review by `login` answers a request for `requested`: the same login, or the bot form of it
     (`Copilot` is answered by `copilot-pull-request-reviewer[bot]`)."""
     requested, login = requested.lower(), login.lower()
-    return login in (requested, requested + "[bot]") or login.startswith(requested + "-")
+    return login in (requested, requested + "[bot]") or (login.endswith("[bot]") and login.startswith(requested + "-"))
 
 
 def pending_reviewers(pr, reviews, timeline, head):
@@ -422,12 +422,14 @@ def read_facts(repo, number, api, result):
     if tags:
         out.append(refuse("risk_tag", detail=short("risk tags: " + " ".join(f"[{t}]" for t in tags))))
     out += floor_refusals(files)
-    if not deploys:
-        why = "its Merge deploys line is not nothing, dev or prod" if malformed else "it has no Merge deploys line"
+    if "prod" in deploys:
+        out.append(refuse("deploys", detail=f"AGENTS.md on {default} says Merge deploys: prod"))
+    elif malformed or not deploys or len(set(deploys)) > 1:
+        # No line, a line that isn't nothing, dev or prod, or two lines that disagree: the Owner decides.
+        why = ("a Merge deploys line is not nothing, dev or prod, or two disagree" if deploys or malformed
+               else "it has no Merge deploys line")
         out.append(refuse("deploys_undeclared", detail=f"AGENTS.md on {default}: {why}"
                           if agents is not None else f"{default} has no AGENTS.md"))
-    elif "prod" in deploys:
-        out.append(refuse("deploys", detail=f"AGENTS.md on {default} says Merge deploys: prod"))
     if len(files) < changed:
         out.append(refuse("files_incomplete", detail=f"GitHub listed {len(files)} of {changed} changed files"))
     return out, {"title": pr.get("title") or "", "body": pr.get("body") or ""}

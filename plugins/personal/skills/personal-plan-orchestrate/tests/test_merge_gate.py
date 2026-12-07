@@ -259,6 +259,9 @@ def review_pending_users_teams_and_copilot_timeline():
     # a review on the head from before the request does not
     only(verdict(timeline=[asked], reviews=[review(1, "copilot-pull-request-reviewer[bot]", "COMMENTED",
                                                    at="2026-12-01T08:00:00Z")])[0], "review_pending")
+    # a person whose login merely starts with the requested one does not answer for them
+    only(verdict(pr={"requested_reviewers": [{"login": "alice"}]}, reviews=[review(1, "alice-bob", "COMMENTED")])[0],
+         "review_pending")
     # a pending (unsubmitted) review does not answer, a removed request is not pending
     only(verdict(pr={"requested_reviewers": [{"login": "alice"}]}, reviews=[review(1, "alice", "PENDING")])[0],
          "review_pending")
@@ -335,6 +338,15 @@ def deploys_undeclared_when_the_line_or_file_is_missing():
 
 
 @test
+def a_bad_or_conflicting_deploys_line_is_never_ignored_for_a_good_one():
+    for text in ("Merge deploys: nothing\n\nMerge deploys: production\n", "Merge deploys: nothing\nMerge deploys: prod.\n",
+                 "Merge deploys: nothing\nMerge deploys: dev\n"):
+        r = only(verdict(agents={"main": text})[0], "deploys_undeclared")
+        assert r["class"] == "owner", (text, r)
+    only(verdict(agents={"main": "Merge deploys: dev\nMerge deploys: oops\nMerge deploys: prod\n"})[0], "deploys")
+
+
+@test
 def deploys_prod_is_one_way():
     v = verdict(agents={"main": "Merge deploys: prod\n"})[0]
     r = only(v, "deploys")
@@ -397,7 +409,8 @@ FLOOR_CASES = {
     "auth": ["src/authorization/policy.py", "src/authorize.py", "src/auth/login.py", "oauth_client.go", "OAuthClient.java", "lib/oidc.ts", "saml.xml", "sso-config.yml",
              "loginForm.tsx", "iam/roles.tf", "rbac.yaml", "acl.go", "permissions.py", "permission_map.go", "crypto/aes.go",
              "jwt-verify.js", "reset_password.py", "credentials.json", "authn/x.go", "authz.go", "src/Auth.swift"],
-    "secrets": ["secrets/prod.yaml", "x/secrets/a.txt", ".sops.yaml", "prod.sops.yaml", "access.map", ".env", ".env.local",
+    "secrets": ["config/secrets.yaml", "terraform.tfstate", "terraform.tfstate.backup", "web/.npmrc", ".netrc", ".pypirc",
+                "id_rsa", "id_ed25519.pub", "secrets/prod.yaml", "x/secrets/a.txt", ".sops.yaml", "prod.sops.yaml", "access.map", ".env", ".env.local",
                 "key.age", "tls.pem", "signing.key", "cert.p12", "release.keystore"],
     "release": ["version.txt", "VERSION", "CHANGELOG.md", ".goreleaser.yaml", ".goreleaser.yml", "release-please-config.json",
                 ".release-please-manifest.json"],
