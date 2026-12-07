@@ -91,6 +91,14 @@ itself. Sections:
 
 Invoking the orchestrator on the spec starts the run, or resumes it from this
 file in a fresh session: the file says where to start and how to keep going.
+
+**Execution starts fresh.** Planning and refinement bloat a context, so the
+session that refined the plan doesn't run it. Once the Owner approves, it
+commits the spec and hands execution to one standalone session: a
+`create_session` child on the root's model where the harness has it, else a
+card whose `tldr` names the model. Its prompt is only "orchestrate
+`specs/<topic>.md`" plus the header; everything else it reads from the file.
+The planning session then ends.
 No set digest artifact, no per-session handoffs, no queue lines.
 
 ### 2. One skill that decides how to run each wave
