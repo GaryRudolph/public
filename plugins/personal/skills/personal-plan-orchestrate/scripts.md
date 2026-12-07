@@ -30,7 +30,7 @@ Contents: [The pieces](#the-pieces) · [The merge gate](#the-merge-gate) ·
 
     merge_gate.py --repo <owner>/<repo> --pr <number>           check
     merge_gate.py --repo <owner>/<repo> --pr <number> --merge   check again, then squash-merge that head if it clears
-    merge_gate.py --floor                                       print the path table
+    merge_gate.py --floor                                       print the path table and the prose carve-out
 
 **Inputs.** The command line names the PR and nothing else. Everything the
 verdict rests on the script reads itself, through `gh api` (REST only: a
@@ -38,7 +38,7 @@ cloud proxy refuses GraphQL), independently of `personal-ship-pr`'s
 `pr_state.py`:
 
 - the PR: state, draft, author, base, head commit, mergeable state, body;
-- its changed files, every page, with rename sources;
+- its changed files, every page, with rename sources and patches;
 - check runs and statuses on the head; reviews; review threads; review
   requests;
 - the run's identity: the login `gh api user` returns;
@@ -52,10 +52,16 @@ and none adds a clearance.
 
     {"clears": false, "repo": "o/r", "pr": 12, "head_sha": "<sha>", "base": "main",
      "identity": "login", "tier": "[check]", "risk_tags": [], "merge_deploys": "dev",
-     "refusals": [{"reason": "risk_floor", "class": "owner", "floor": "agent-rules", "paths": ["AGENTS.md"]},
+     "merge_prose": "yes", "carved_out": ["plugins/p/skills/s/SKILL.md"],
+     "refusals": [{"reason": "risk_floor", "class": "owner", "floor": "agent-rules", "paths": ["AGENTS.md", "plugins/p/skills/t/SKILL.md"],
+                   "not_carved": [{"path": "plugins/p/skills/t/SKILL.md", "why": "it changes the frontmatter"}]},
                   {"reason": "ci", "class": "not-ready", "detail": "check test is pending"}]}
 
-`clears` is true only when `refusals` is empty. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words"]}]}`. Exit 0 clears, 1 refuses, 2
+`clears` is true only when `refusals` is empty. `merge_prose` is the
+prose opt-in's value (`yes`, `no`, or null when the
+line is absent, malformed or disagrees), `carved_out` the paths it cleared,
+and an `agent-rules` entry's `not_carved` the prose paths it kept, each with
+why. A merge call that fails or isn't confirmed (a moved head answers 409) is an `error` refusal with `"merged": false`, never retried. `--floor` prints `{"floor": [{"floor", "class", "patterns"[, "words"]}], "prose_carve_out": {...}}`. Exit 0 clears, 1 refuses, 2
 means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
@@ -81,7 +87,7 @@ GitHub itself would refuse. The `class` says what the root does
 | `author` | The PR's author isn't the identity | `owner` |
 | `tier` | The body has no `Review tier:` line, or it says `[study]` | `owner` |
 | `risk_tag` | The tier line carries a risk tag | `owner` |
-| `risk_floor` | A changed path is on the floor. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
+| `risk_floor` | A changed path is on the floor, after "The prose carve-out" below where the repo opts in. One entry per floor class, with its paths | `owner`; `one-way` for the `migrations` class |
 | `deploys_undeclared` | `AGENTS.md` on the default branch has no `Merge deploys:` line, one that isn't `nothing`, `dev` or `prod`, or two that disagree | `owner` |
 | `deploys` | That line says `prod` | `one-way` |
 | `files_incomplete` | GitHub listed fewer files than the PR changed | `owner` |
@@ -95,11 +101,21 @@ its `AGENTS.md` on the default branch:
 `nothing` and `dev` pass. `prod` refuses every merge. A repo without the
 line never clears, so root merges are off until the Owner turns them on in a
 PR the Owner merges (`AGENTS.md` is on the floor). A repo that deploys
-`main` to dev and tags to prod says `dev`.
+`main` to dev and tags to prod says `dev`. A second line beside it opts
+into "The prose carve-out" below:
+
+    Merge prose rules: yes | no
+
+Only an exact lowercase `yes` turns it on. Both lines are read the same way:
+from `AGENTS.md` on the default branch's head, never the PR's copy; at the
+start of a line (up to three spaces), outside fenced and indented code. A
+missing line, any other value (`Yes`, `true`, `yes | no`), or two lines that
+disagree turn the carve-out off, and `merge_prose` reports null.
 
 **The risk floor.** A fixed table in the script, matched case-insensitively
 against every path the PR touches. `--floor` prints it, so the tests and
-this file read one copy. A repo can't lower it.
+this file read one copy. A repo can lower it in one place only, the
+prose carve-out below, and only by its own opt-in.
 
 | Class | Paths |
 | --- | --- |
@@ -111,10 +127,36 @@ this file read one copy. A repo can't lower it.
 | `release` | `version.txt`, `VERSION`, `CHANGELOG.md`, `.goreleaser.*`, `*release-please*`. Not `.changelog/` fragments, which every PR adds |
 | `infrastructure` | `*.tf`, `*.tfvars`, `*.hcl`, `terraform/**`, `infra/**`, `infrastructure/**`, `k8s/**`, `kubernetes/**`, `helm/**`, `charts/**`, `Pulumi.*`, `*.bicep` |
 | `deploy` | `Dockerfile*`, `*compose*.y*ml`, `deploy/**`, `deployment/**`, `cloudbuild*`, `app.yaml`, `firebase.json`, `.firebaserc`, `fly.toml`, `vercel.json`, `netlify.toml`, `wrangler.toml`, `Procfile`, `skaffold.yaml`, `fastlane/**` |
-| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**` |
+| `agent-rules` | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` at any depth; `.claude/**`, `.cursor/**`, `.codex/**`, `.agents/**`, `.grok/**`, `.gemini/**`, any `*-plugin/**`; `**/skills/**`, `**/rules/*.mdc`, `plugins/**`, `standards/**`, `.githooks/**`, `.husky/**`, `allowlists/**` |
 
-Tests: one per `reason`, one per floor class, a clearing PR, `--merge` on a
-refusal merging nothing, and a head that moved between check and merge.
+**The prose carve-out.** With `Merge prose
+rules: yes`, the prose rules (standards, skills' Markdown, `core.md`, the
+generated Cursor rule) clear at `[skim]` or `[check]` with green CI, and the
+code that enforces them stays with the Owner. It lifts the `agent-rules`
+class, and no other, from a path when all of these hold:
+
+| Test | The path |
+| --- | --- |
+| Prose | Matches `**/skills/**/*.md`, `**/standards/*.md` or `**/standards/**/*.md` (so `core.md`), or is `plugins/*/cursor/rules/*.mdc`. The suffix is case-sensitive |
+| Never under | No folder on it is `scripts`, `hooks`, `tests`, `test`, `testdata`, `fixtures`, `allowlists`, `claude-agents`, `agents`, `adapters`, `templates`, `commands`, `workflows` or `bin`, or starts with a dot |
+| Only lifted patterns | Every `agent-rules` pattern it matches is `**/skills/**`, `**/rules/*.mdc`, `plugins/**` or `standards/**`. `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md` (so `standards/review.md`), `*-plugin/**` and `allowlists/**` keep it |
+| Both names | A rename is checked by its old and its new name, each on its own: a rename out of an enforcement path keeps the old name on the floor |
+| Frontmatter | Its file entry has a patch GitHub didn't cut off, and the patch leaves any frontmatter alone: no changed line at or above the first `---` after a dash line at line 1, and no changed `---`. For a `SKILL.md`, whose frontmatter grants `allowed-tools`, `hooks` and `model`, a change the patch can't place below the frontmatter (a hunk past line 1 with no `---` above it) stays too |
+
+Any other class the path hits still refuses: `standards/secrets/` stays on
+`secrets`, a skill's `CHANGELOG.md` on `release`. So everything else stays
+on the floor in every repo, opted in or not: `merge_gate.py` and the
+skill's other scripts, hooks and guards, `claude-agents/`, allowlists,
+`.claude/` settings, CI workflows, tests, manifests, templates and
+`AGENTS.md`, which holds both lines. The frontmatter test reads only the
+patch the files list already carries, so it costs no call, and a
+`SKILL.md` body edit further than three lines from a `---` stays with the
+Owner. `--floor` prints the table as `prose_carve_out`.
+
+Tests: one per `reason`, one per floor class, one per carve-out path class
+with the opt-in on and off, the opt-in's forms, renames, frontmatter
+patches, a clearing PR, `--merge` on a refusal merging nothing, and a head
+that moved between check and merge.
 
 ## The file parser
 

@@ -21,6 +21,20 @@ installs. This file only covers the layout of this repo.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
 
+## Merging
+
+Inside a run the root merges what the merge gate clears
+(`plugins/personal/skills/personal-plan-orchestrate/scripts.md` "The merge
+gate"). Merging to `main` deploys only the Owner's dev environment, and the
+prose rules (standards and skills' Markdown, `core.md`, the Cursor rule) may
+merge by the root; the gate, the scripts, hooks, guards, tests and settings
+that enforce them, and this file stay with the Owner. The gate reads the two
+lines below from `main`, so each stays at the start of its own line.
+
+Merge deploys: dev
+
+Merge prose rules: yes
+
 ## Docs
 
 Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
@@ -38,6 +52,7 @@ Ladder: `README.md` -> `plugins/README.md` -> `plugins/<plugin>/README.md`
 | Add or remove a top-level directory | the root `README.md` "Everything else" table, and a landing `README.md` in it |
 | Add, remove or repurpose a file in `dotfiles/`, `setup/` or `bin/` | that folder's `README.md` |
 | Change what the `agents/` installer writes | `agents/README.md` and `agents/runbook.md` |
+| Change the merge gate's floor, its prose carve-out, or this file's `## Merging` lines | `personal-plan-orchestrate/scripts.md` "The merge gate", solo.md "PRs and merges", and the `personal-plan-orchestrate` section of `plugins/personal/README.md` |
 | Add, rename or replace a file in `resume/` (a new resume version, a bio, the photo) | the table in `resume/README.md`, and the resume PDF link in `user-manual/README.md` |
 
 Links inside `standards/` stay inside it: the folder is also reached through

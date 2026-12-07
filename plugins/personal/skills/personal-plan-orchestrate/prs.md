@@ -72,6 +72,14 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   branch never clears. The root queues one `decision` item for that repo,
   asking the Owner to declare it ([`scripts.md`](scripts.md) "The merge
   gate").
+- **A repo with `Merge prose rules: yes`** beside that line lets its prose
+  rules (standards and skills' Markdown, `core.md`, the Cursor rule) clear
+  the floor; the scripts, hooks, guards, tests, settings and `AGENTS.md`
+  that enforce them still refuse ([`scripts.md`](scripts.md) "The prose
+  carve-out"). The gate lists what that cleared in `carved_out`, and a
+  prose path it kept, with why, in the `agent-rules` entry's `not_carved`.
+  The check-in summary names the `carved_out` paths of each PR the root
+  merged, so the Owner sees which rule changes went in without them.
 - **The Owner's merges** happen on GitHub, or in the walk, where the Owner
   orders one PR's merge and the root carries it out
   ([`checkin.md`](checkin.md) "After the walk"). Either way the file says
