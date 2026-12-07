@@ -22,7 +22,7 @@ Contents: [What this harness has](#what-this-harness-has) · [A subagent](#a-sub
 | A message to a child, or a child's report | `send_message` |
 | The fallback wake | `send_later`, `delete_trigger`, `list_triggers` |
 | Archiving a child | `archive_session` |
-| A PR's events | `subscribe_pr_activity`, which only a driver calls |
+| A PR's events | `subscribe_pr_activity`, which a driver calls, and the root only for a PR it ships itself |
 
 ## A subagent
 

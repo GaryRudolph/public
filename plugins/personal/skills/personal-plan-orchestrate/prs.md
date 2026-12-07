@@ -142,7 +142,8 @@ a PR that waits for the Owner.
 6. **Then the gate**, as for any PR. The root merges a low-risk layer
    itself.
 7. **When the walk changes a base**, the rework is the root's: a new step
-   for the base's driver, then each layer above merges the lower branch in
+   for the base (a replacement driver carries it, the base's driver having
+   ended), then each layer above merges the lower branch in
    (a merge, never a rebase) and fixes what the change broke. A layer whose
    diff the rework changed has its review reopened: that is new code, not a
    conflict resolution.
@@ -190,6 +191,6 @@ Deviation:
 3. Start one driver on the run branch, with the prompt's "the steps are
    built" line. It opens the PR that brings the spec's changes to the
    default branch and ships it like any other.
-4. The gate decides whether the root merges it. When it has merged, archive
-   the driver and tell the Owner the run is done, with the PR's link. The
+4. The gate decides whether the root merges it. When it has merged, tell the
+   Owner the run is done, with the PR's link. The
    root and the planning session are the Owner's to archive.
