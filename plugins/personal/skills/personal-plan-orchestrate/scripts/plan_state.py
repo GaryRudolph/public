@@ -159,6 +159,9 @@ def steps_of(lines, problems):
             folded.setdefault(inside[0], n)
             steps.append(folded_step(sid, fm, n))
             continue
+        if inside and inside[2] and re.match(r"[-*]\s", line):  # a list line that isn't a folded step would drop a step
+            problems.append(f"line {n}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)")
+            continue
         m = STEP.match(line)
         if not m:
             continue

@@ -246,7 +246,7 @@ beside the file when it exists, and prints what it found:
      "deviations": 9,
      "queue": [{"id": "C1", "kind": "decision", "outcome": "pending", "title": "<title>"}],
      "folded": ["m1"],
-     "history": {"milestones": ["m1"], "decisions": ["D3"], "deviations": [1, 2], "items": ["C2"]},
+     "history": {"milestones": ["m1"], "steps": ["m1.s1"], "decisions": ["D3"], "deviations": [1, 2], "items": ["C2"]},
      "problems": ["line 131: State `finished` is not one of todo, running, parked, done"]}
 
 A step's `id` is its milestone's and its own (`m2.s1`), and its `line` is its
@@ -259,8 +259,8 @@ code fence is ignored, so an example in the plan is never a step. A folded
 milestone's one-line steps (`- ✅ s1 - [exec] <title>: `<sha>`, PR 2 (<link>)`,
 inside the milestone) are `done` steps with `folded` true, their commit the
 line's last backticked sha; `folded` lists those milestones. `history` is null
-when there is no history file, else its folded milestones, Decision log ids,
-deviation numbers and `## Check-in items` ids.
+when there is no history file, else its folded milestones, their step ids,
+Decision log ids, deviation numbers and `## Check-in items` ids.
 
 `problems` are shape faults only, each with its line where it has one:
 
@@ -277,7 +277,8 @@ deviation numbers and `## Check-in items` ids.
   <kind>` opening or a kind outside `reversible` and `one-way`; a
   `reversible` decision with no `Undo:`; a queue item missing `Kind:`,
   `Rec:` or `Outcome:`, or with a kind outside the five;
-- a folded step with no commit; a milestone that mixes folded lines with
+- a folded step with no commit, or a list line below a `Folded into` line that
+  isn't a folded step (no check mark, a bad id); a milestone that mixes folded lines with
   step headings; a row that isn't merged naming a folded step; a folded
   milestone with no history beside the file, or one its history's
   `## Steps` lacks; a `D`, `C` or deviation number in both the file and its

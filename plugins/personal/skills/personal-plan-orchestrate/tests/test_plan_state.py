@@ -456,6 +456,23 @@ def a_milestone_folds_only_once_its_prs_merged():
 
 
 @case
+def a_list_line_under_the_folded_marker_that_doesnt_parse_is_a_problem():
+    # a bullet with no check mark would vanish as a step: it is named, and the lines around it are untouched
+    bad = "- s3 - [exec] No check mark: `c3d4e5f`, PR 1\n"
+    text = swap("\n- ✅ s1 -", "\n" + bad + "- ✅ s1 -", FOLDED)
+    out = parse(text, HISTORY)
+    at = text.split("\n").index(bad.strip()) + 1
+    assert out["problems"] == [f"line {at}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)"], out["problems"]
+    assert [s["id"] for s in out["steps"] if s["folded"]] == ["m1.s1", "m1.s2"], out["steps"]
+    for line in ("* s3 - star bullet, no check mark: `c3d4e5f`", "- ✅ sx - a bad id: `c3d4e5f`"):
+        got = parse(swap("\n- ✅ s1 -", f"\n{line}\n- ✅ s1 -", FOLDED), HISTORY)["problems"]
+        assert len(got) == 1 and "doesn't parse" in got[0], (line, got)
+    # prose and blank lines under the marker, and a checklist in a milestone not folded, are not list lines
+    text = swap("\n- ✅ s1 -", "\nA sentence.\n\n- ✅ s1 -", FOLDED)
+    assert parse(text, HISTORY)["problems"] == []
+
+
+@case
 def a_folded_looking_bullet_outside_a_milestone_is_prose():
     text = swap("Prose. A fenced", "- ✅ s7 - [exec] Not a step: `abcdef1`, PR 1\n\nProse. A fenced")
     assert "s7" not in {s["id"] for s in parse(text)["steps"]} and problems(text) == []
