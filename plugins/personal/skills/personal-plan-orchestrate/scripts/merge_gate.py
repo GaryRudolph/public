@@ -139,6 +139,14 @@ RECORDABLE = re.compile(r"[A-Za-z0-9._/ @+()~,=-]+")
 UNRECORDABLE = "its name has characters that can't be recorded safely"
 LIFTED = ("**/skills/**", "**/rules/*.mdc", "plugins/**", "standards/**")
 BOM = chr(0xFEFF)
+# Whitespace a frontmatter delimiter may carry after its dashes, spelled out so no Python version's Unicode tables
+# change it. Loaders read it two ways, JavaScript's `\s` and Python's str.isspace, which share SPACE_BOTH; U+FEFF is
+# JavaScript's only, and FS, GS, RS, US and NEL Python's only. U+180E is neither any more.
+DELIM_SPACE = frozenset("\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f \x85\xa0     　﻿"
+                        + "".join(chr(c) for c in range(0x2000, 0x200B)))
+SPACE_JS = DELIM_SPACE - frozenset("\x1c\x1d\x1e\x1f\x85")
+SPACE_PY = DELIM_SPACE - frozenset("﻿")
+SPACE_BOTH = SPACE_JS & SPACE_PY
 # Files whose frontmatter a harness reads: a SKILL.md's allowed-tools, hooks and model; a Cursor rule's
 # alwaysApply and globs.
 STRICT_FRONTMATTER = ("SKILL.md", "*.mdc")
@@ -307,31 +315,37 @@ def patch_hunks(patch):
     return out or None
 
 
-def dashes_then_space(line, exact):
-    """Whether `line` is a run of dashes (exactly three when `exact`, else three or more) followed by nothing
-    but whitespace, read as str.isspace reads it (NBSP, U+2003, VT, FF, a CR: a loader's `\\s` takes them all)."""
+def dashes_then_space(line, exact, every=False):
+    """Whether `line` is a run of dashes (exactly three when `exact`, else three or more) followed by nothing but
+    delimiter whitespace: in either loader's reading (SPACE_JS or SPACE_PY), or, with `every`, in both."""
     m = re.match(r"---" if exact else r"-{3,}", line)
-    rest = line[m.end():] if m else None
-    return rest is not None and (rest == "" or rest.isspace())
+    if not m:
+        return False
+    rest = set(line[m.end():])
+    return rest <= SPACE_BOTH if every else (rest <= SPACE_JS or rest <= SPACE_PY)
 
 
 def opens_frontmatter(line):
-    """Whether a file whose line 1 is `line` opens a frontmatter: past a BOM, a run of three or more dashes."""
+    """Whether a file whose line 1 is `line` opens a frontmatter in either reading: past a BOM, three or more dashes."""
     return dashes_then_space(line.lstrip(BOM), exact=False)
 
 
-def closes_frontmatter(line):
-    """Whether `line`, past line 1, is a frontmatter closer: a bare `---`, then only whitespace."""
-    return dashes_then_space(line, exact=True)
+def closes_frontmatter(line, every=False):
+    """Whether `line`, past line 1, is a frontmatter closer, a bare `---` then only whitespace: in either reading,
+    or with `every` in both. Either reading makes a change to it, or above it, a touch; only both let the lines
+    below it count as body, since a loader that reads it as text runs the frontmatter on past it."""
+    return dashes_then_space(line, exact=True, every=every)
 
 
-def one_line_swap(hunks):
-    """Whether the patch replaces a whole one-line file: what a symlink retarget looks like (the files API
-    gives no mode, so the patch is just the old target and the new one)."""
+def symlink_shape(hunks):
+    """Whether the patch could be a symlink retargeted, or turned into a regular file or back. The files API gives
+    no mode, so a symlink's side of the patch is its one-line target: one hunk, both sides from line 1, a change,
+    and one side exactly one line (a one-line file swapped, a longer file cut to one line, or one line grown)."""
     if len(hunks) != 1 or hunks[0][0] != 1 or hunks[0][1] != 1:
         return False
     lines = hunks[0][2]
-    return sum(s != "+" for s, _ in lines) == 1 and sum(s != "-" for s, _ in lines) == 1
+    old_n, new_n = sum(s != "+" for s, _ in lines), sum(s != "-" for s, _ in lines)
+    return any(s != " " for s, _ in lines) and 1 in (old_n, new_n)
 
 
 def strict_frontmatter(path):
@@ -344,9 +358,12 @@ def frontmatter_touch(patch, strict):
 
     A frontmatter opens with a dash line (`---`, or any run of three or more, then only whitespace) at line 1
     and closes at the first `---` after it (then only whitespace), so such a `---` past line 1 is at or below
-    the closer. Whitespace is any str.isspace character (NBSP and U+2003 too), as a loader's `\\s` reads it.
+    the closer. Whitespace is DELIM_SPACE, read two ways (JavaScript's `\\s`, Python's str.isspace): a dash
+    line either reading takes is a delimiter for every check that makes a touch, and only one both take ends
+    the frontmatter for the lines below it.
     It touches the frontmatter when:
-      - the patch replaces a whole one-line file (a symlink retarget looks like that);
+      - one side of a one-hunk patch from line 1 is exactly one line (a symlink retargeted, or turned into a
+        file or back, looks like that);
       - the two sides' line 1 disagree on whether a frontmatter opens there (a line inserted above the
         opener switches it off; a line deleted above an inert `---` block switches it on), or a changed
         line 1 is itself a dash run;
@@ -361,8 +378,9 @@ def frontmatter_touch(patch, strict):
     hunks = patch_hunks(patch)
     if hunks is None:
         return "its patch is unreadable or cut off"
-    if one_line_swap(hunks):
-        return "it replaces a whole one-line file, which is what a symlink retarget looks like"
+    if symlink_shape(hunks):
+        return ("it replaces a one-line file, or replaces a file with one line, which is what a symlink retargeted "
+                "or turned into a file or back looks like")
     first = []  # per side: line 1's text when the patch shows it, else None
     for sign, pick in (("-", 0), ("+", 1)):
         shown = [h[2] for h in hunks if h[pick] == 1 and any(s in (" ", sign) for s, _ in h[2])]
@@ -395,7 +413,9 @@ def frontmatter_touch(patch, strict):
                         return "it changes a `---` line at or above the frontmatter's end"
                     if unplaced:
                         return "it changes a line above a `---` that may close the frontmatter"
-                    state = "body"
+                    # One reading takes a `---` with U+FEFF, NEL or FS-US after it as text, so for that reading's
+                    # loader the frontmatter may still be open below it: a change there touches it.
+                    state = "body" if closes_frontmatter(text, every=True) else "open"
                 elif changed and state == "open":
                     return "it changes the frontmatter"
                 elif changed and state == "unknown":
