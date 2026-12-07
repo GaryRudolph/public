@@ -1,6 +1,9 @@
-# Plan: the n=1 operating model
+# The n=1 operating model
 
-Status: in review with the Owner. Q1 and Q2 answered; STOP-and-swap dropped.
+Status: approved 2026-12-07, handed to the orchestrator; m1 todo. Run branch: the root session's assigned branch. Root: (set by the root)
+
+This file is the run's milestone file and its own first test: the root
+keeps the sections under "Run" current, and only the root writes it.
 
 Supersedes the first draft (security controls scaled to headcount), which
 misread the ask. What survives of it is "Security in reviews and plans".
@@ -371,6 +374,26 @@ customer asking). Plans don't add those controls before their trigger.
 Not changing: tier tags and the model picker, the review tiers and review
 guide, explicit CLI identity, task-branch rules, infrastructure repos' own
 merge and apply rules.
+
+## Run
+
+Budget: about $60 for m1 through m3 (API-equivalent).
+
+### PRs
+
+None yet. Merge order, tier, risk tags and state go here.
+
+### Decision log
+
+None yet.
+
+### Deviations
+
+None yet.
+
+### Check-in queue
+
+None yet.
 
 ## Steps
 
