@@ -538,6 +538,7 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 - **D67, reversible (root, 11:10 UTC): two more tools off the worker's list, beyond D52's five.** `unsubscribe_pr_activity` and `unwatch_url`: a worker inside a driver could drop the driver's PR watch. plan-worker.md's body names the environment and PR-watch categories. In PR 9, the same file. Undo: remove the two entries.
 - **D68, reversible (root, 11:10 UTC): PR 9's prose follow-ups go to m4.s20.** prs.md says the closing PR carries the history file; personal-walk names it; maintaining.md's worker categories catch up with D67. Undo: drop them from s20.
 - **D69, reversible (root, 11:10 UTC): this run's first fold doesn't reconstruct C1-C29.** Their answers are already D-entries; the history file starts from what the file holds. Undo: rebuild them from git history of this file.
+- **D70, reversible (root, 11:19 UTC): C23 closed, the title hook's Stop dispatch fires in this root (C23, D53).** At 11:19 UTC `title_guard.py` blocked this root's stop once, naming the exact `set_session_title` call for a ⏳ title under a 🛑 line, and the retitle went through. The plugin was refreshed after #203 merged, so the hook now works without a new session. Undo: reopen C23 if a stop goes unchecked again. Its trace.log exists in this root too; dropping the always-on trace (D64) is still owed.
 - **D27, reversible: a `## Shape` section added for m4.** The new skill needs each unit's files to check overlaps; the plan had none. Undo: delete it.
 
 ## Deviations
