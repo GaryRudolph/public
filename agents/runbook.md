@@ -60,10 +60,14 @@ default for marketplaces added this way.
 - Install **`personal`**. This is the one that has to be on the account.
   Besides skills it now carries pieces only Claude Code uses, named in the
   Claude manifest: one agent (`plan-worker`) and
-  `hooks/claude-hooks.json` with five `PreToolUse` hooks and a `Stop` hook.
+  `hooks/claude-hooks.json` with five `PreToolUse` hooks (six entries) and a
+  `Stop` hook.
   The first `PreToolUse` hook, `worker_guard.py` on `Bash` as its own
   entry, keeps the plan workers from outward commands such as `git push` or the repo's own publish, release and
-  deploy scripts without their dry-run form; it is for
+  deploy scripts without their dry-run form; a second entry runs the same
+  script on the GitHub write tools of any `mcp__*` server (merge, push, PR
+  and issue edits, comments, workflow runs) and denies them for a plan
+  worker; it is for
   `personal-plan-orchestrate`, and the other tools ignore it. The second,
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
   creating a PR whose body has no `## Review guide` heading or
@@ -437,7 +441,7 @@ removed, so recheck), that the `agents` declare unsupported behavior and the
 `workflows` are ignored. The remaining `agents` entry is the orchestrate kit's
 Claude Code `plan-worker`, and Muse runs the passive skill. Muse also loads
 `hooks/claude-hooks.json`; its five `PreToolUse` hooks do nothing for a
-tool call that isn't a plan worker's Bash call, the creation of a PR, a
+tool call that isn't a plan worker's Bash or GitHub write-tool call, the creation of a PR, a
 session card or `create_session`, or `archive_session`, apart from
 `merge_allow.py`, which looks at every Bash call and prints nothing unless
 it is exactly the root's merge command, and its `Stop`
