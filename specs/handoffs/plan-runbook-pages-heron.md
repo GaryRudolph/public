@@ -49,7 +49,8 @@ it never repeats a command that's on the page.
   `unclear` it saves `pastes/<step>` with `ArtifactData` `out_dir` and greps
   the file instead of loading it. Output pasted straight into chat is
   already in context, so the page path is the one that saves it.
-- **Images**: a paste can carry screenshots (pasted or picked), uploaded to the
+- **Images**: a paste can carry screenshots (pasted, dropped or picked),
+  shrunk to 1600px wide in the page, then uploaded to the
   page's asset store; the send lists their URLs, the agent fetches them with
   `Artifact` read `path`.
 - **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
@@ -78,7 +79,7 @@ the row schema and the agent's reading protocol, plus one core.md bullet so
 agents reach for it unprompted. Other skills (ship-pr, merge-train,
 plan-orchestrate) cite it for any step that's the Owner's to run.
 
-Name open. `personal-owner-runbook` recommended. Bare `personal-runbook`
+Name: `personal-owner-runbook` (Owner's pick). Bare `personal-runbook`
 collides with documentation.md "Runbooks" (`runbooks/{topic}.md` repo docs,
 and this repo's `agents/runbook.md`), so "write a runbook" would trigger it.
 "Operator" is a defined term in infrastructure.md (the identity holding the
