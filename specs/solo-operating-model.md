@@ -1,9 +1,9 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 17:51 UTC. PRs 1-10 merged. r4 is done (0 high, 3 medium, 18 low); PR 11 fixes 20 of them. PR 11 building (driver session_01BNKwNYMT1Ri71vYHR1edwi). The last walk has two items (C32, C33). Owner: needed, 2 items to walk.
+Status: check-in, 2026-12-07 18:03 UTC. The last check-in: PRs 1-10 merged; r4 done; PR 11 building its fixes (driver session_01BNKwNYMT1Ri71vYHR1edwi). Owner: needed, 2 items to walk.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
-Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $22, root to about $55.
+Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$180 as of the m4 check-in (root $35, m1-m3 children $63, main review $17, PR 4 driver $38, PR 5 $14, PR 6 $10, PR 7 $2, PR 8 $7, discussion children $3). Since: PR 9 driver $23, PR 10 $3, r4 review $37, root to about $63; about $270 in all.
 
 This file is the run's milestone file and its own first test: the root
 keeps the sections under "Run" current, and only the root writes it.
