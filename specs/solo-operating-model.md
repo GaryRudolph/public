@@ -1,6 +1,6 @@
 # The n=1 operating model
 
-Status: running, 2026-12-07 07:35 UTC. m1-m3 merged; check-in walk done (D13-D23). Starting m4 as PRs 4-6 and the main review, in parallel. Next: their reports. Owner: not needed.
+Status: running, 2026-12-07 07:15 UTC. m1-m3 merged; walk done. PRs 4-6 building (drivers below) and the main review running (session_01BNKwNaciajAzcwBGNzsQP4). Next: their reports, then the m4 check-in. Owner: not needed.
 Run branch: `run/solo-operating-model`
 Root: session_01BNKwNZAUFHhv49AyhwmHhv https://claude.ai/code/session_01BNKwNZAUFHhv49AyhwmHhv
 Budget: about $60 API-equiv for m1-m3, overage accepted (D18). Spent ~$83 as of the check-in walk (root $15, m1 child $7, m2 child $54, m3 child $2, before the m3 close-out).
@@ -402,9 +402,9 @@ solo.md is in PRs 4 and 6, in different sections: a mechanical conflict at most,
 | 1 | [#194](https://github.com/GaryRudolph/public/pull/194) | `feature/m1-solo-standards` | `main` | m1.s1-s3 | `[study]` | merged, by the Owner 06:21 UTC (`70a8fac`) | session_01BNKwNYTRRvBS2e3QSm1uiZ, archived |
 | 2 | [#197](https://github.com/GaryRudolph/public/pull/197) | `feature/m2-solo-orchestrator` | `main` | m2.s1-s6 | `[study]` `[security]` | merged, by the Owner 06:32 UTC (`29d4653`), after the root's restack | session_01BNKwNZYTan9nBgAdt1Qc4m, archived |
 | 3 | [#195](https://github.com/GaryRudolph/public/pull/195) | `feature/m3-monorepo-scaffold` | `main` | m3.s1 | `[check]` | merged, by the Owner 06:32 UTC (`4c0c1cd`), after the root's restack | session_01BNKwNb8RWdPayThmcQkRHS, archived |
-| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6 | `[study]` `[security]` | - | - |
-| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3 | `[check]` `[security]` | - | - |
-| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5 | `[check]` | - | - |
+| 4 | - | `feature/m4-gate-prose-carveout` | `main` | m4.s6 | `[study]` `[security]` | - | session_01BNKwNa2KPQQcJePiTXETFF |
+| 5 | - | `feature/m4-enforcement` | `main` | m4.s1-s3 | `[check]` `[security]` | - | session_01BNKwNaQeYsWW1vuta1tqcr |
+| 6 | - | `feature/m4-oss-and-deploys-line` | `main` | m4.s4-s5 | `[check]` | - | session_01BNKwNYvDkMteqa2oLsRzrX |
 
 ## Decision log
 
@@ -597,6 +597,7 @@ and what the root did:
     not the 🏁-title one m1 and m2 met. A run that changes its own
     tooling sees both halves.
 22. **The run moved to the new skill mid-run.** m2 merged the redesigned `personal-plan-orchestrate`, and the plugin resynced into this session. Per D21 the root resumed under it at 07:30 UTC: `start.md`, then this file reshaped to its `file.md` shape (header lines, top-level run sections, `State:` per step, the walk's answers as D13-D23). Deviations 1-21 describe the old skill against the spec; from here the file is the new skill's.
+24. **env: the root's clock notes ran fast.** The walk-answer times in D13-D23 and the 07:35 Status were the root's guesses, about 20 minutes ahead of the harness's stamps (the m4 children were created at 07:13 UTC). They order the events correctly; the exact minutes are off.
 23. **m3.s2 removed.** D17 removes the `check-oss` recipe it would have tested.
 
 ## Check-in queue
@@ -672,27 +673,27 @@ goes public (subtree split or Copybara).
 ### ⬜ m4 - Follow-ups from the run
 
 #### s1 - [exec] Allowlist the root's calls (C1)
-State: todo, PR 5.
+State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
 `agents/allowlists/`: `create_session`, `archive_session`, scheduled
 wakes, and exactly the Bash command `merge_gate.py --merge`; raw merge
 tools keep prompting. Tests per the allowlist suite. `[security]`.
 
 #### s2 - [exec] A hook that keeps a session's title on its status
-State: todo, PR 5.
+State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
 Deviation 19, C10. Where a session can be renamed, a Stop hook compares
 the emoji of the turn's last status line with the title's, and when they
 differ, or the title was never set, it blocks the stop once with the
 retitle to make. Covers every session, root or not.
 
 #### s3 - [exec] Close the worker guard's gaps (C7)
-State: todo, PR 5.
+State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
 `disallowedTools` on `plan-worker` first (`merge_pull_request`,
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
 
 #### s4 - [exec] OSS starts in its own repo (C5)
-State: todo, PR 6.
+State: running, PR 6, driver session_01BNKwNYvDkMteqa2oLsRzrX, since 07:13 UTC.
 solo.md "Repos: monorepo by default" and core.md "One repo per product":
 OSS is its own repo from day one, consumed by the commercial repo as a
 published package (the nowline pattern); drop "a package that may go
@@ -702,14 +703,14 @@ public lives in the monorepo"; a two-line note for an unplanned carve-out
 half; point new OSS at its own scaffold.
 
 #### s5 - [exec] Write the `Merge deploys:` line (C9)
-State: todo, PR 6.
+State: running, PR 6, driver session_01BNKwNYvDkMteqa2oLsRzrX, since 07:13 UTC.
 `personal-repo-baseline` and `personal-new-project` ask the Owner for the
 value per repo and write it, never guessing (this repo's own line is in
 m4.s6, D25). Fold in the cosmetic fix: #196's runbook template and
 `specs/owner-runbook.md` stop mentioning the merge-train digest.
 
 #### s6 - [deep] Root-mergeable prose rules in this repo (C9)
-State: todo, PR 4.
+State: running, PR 4, driver session_01BNKwNa2KPQQcJePiTXETFF, since 07:13 UTC.
 A per-repo opt-in in `merge_gate.py`: prose rules (standards and skills'
 Markdown, core.md) clear at `[skim]`/`[check]` with green CI; the gate
 itself, hooks, guards, `agents/allowlists/`, `.claude/` settings, CI and
