@@ -19,17 +19,17 @@ The spec's milestone markdown (`specs/<topic>.md` with `### m{N}` and `#### s{N}
 **One writer, one branch.** The file is the hottest file in a run, so:
 
 - **Only the root writes it.** Workers and children report to the root (a subagent's return, a child's message) and the root applies the report. One writer means no conflicts on it.
-- **It lives on the run branch** (`run/<topic>`, or the branch the harness assigned the root), pushed at every change. The planning session's approved spec is the run branch's first commit. The Status line and every check-in link it at a stable GitHub URL. Code PRs never touch the spec, so they never conflict with it or with each other over it.
-- **Main gets the spec once**, in the run's last PR, which is the only PR that adds the spec file to `main`. The run branch opens no PR before then: a branch whose PR merged becomes shared, and a catch-up PR per check-in would conflict on the Status line every time.
-- **The file records the root.** It names the run branch and the root session's id, so a resumed root and any child find the live copy, not main's stale one. A resume prompt names the run branch.
+- **It lives on the run branch** (`run/<topic>`, or the branch the harness assigned the root), pushed at every change. It is cut fresh from the default branch, which already holds the approved spec (below). The Status line and every check-in link it at a stable GitHub URL. Code PRs never touch the spec, so they never conflict with it or with each other over it.
+- **The approved plan merges to `main` before its run starts.** The planning session opens a PR with the approved spec on its own task branch and the Owner merges it; only then does the run start, on a run branch cut fresh from the default branch. The run's closing PR carries only what the run changed to the spec (Status, State lines, PRs, Decision log, Deviations, check-in queue). The run branch opens no PR before the closing one: a branch whose PR merged becomes shared, and a catch-up PR per check-in would conflict on the Status line every time.
+- **The file records the root.** It names the run branch and the root session's id, so a resumed root and any child find the live copy, not main's, which stays at the approved version until the closing PR. A resume prompt names the run branch.
 
 Invoking the orchestrator on the file starts the run, or resumes it in a fresh session after a crash: the file says where to start and how to keep going.
 
 ## Execution starts fresh
 
-Planning and refinement bloat a context, so the session that refined the plan doesn't run it. Once the Owner approves, that session commits the spec and hands execution to one standalone session: a `create_session` child where the harness has one, else a card whose `tldr` names the model. The prompt is the header (repos, model, effort; [session-handover.md](session-handover.md#handing-work-to-another-session)) and one line, `Orchestrate specs/<topic>.md` or, for a plan too small to orchestrate, `Execute specs/<topic>.md`. Everything else comes from the file. The planning session then marks itself 🏁 and ends. A run has no set digest, per-session handoffs or queue lines.
+Planning and refinement bloat a context, so the session that refined the plan doesn't run it. Once the Owner approves, that session opens a PR with the approved spec on its own task branch and waits for the Owner to merge it ([the milestone file](#the-milestone-file)); an approval that already said to start still waits. Then it hands execution to one standalone session: a `create_session` child where the harness has one, else a card whose `tldr` names the model. The prompt is the header (repos, model, effort; [session-handover.md](session-handover.md#handing-work-to-another-session)) and one line, `Orchestrate specs/<topic>.md` or, for a plan too small to orchestrate, `Execute specs/<topic>.md`. Everything else comes from the file. The planning session then marks itself 🏁 and ends. A run has no set digest, per-session handoffs or queue lines.
 
-**Execute or orchestrate.** The planning session makes this call when the plan is approved. A plan small enough for one session (direct-sized by [Driver fit](plan-tagging.md#driver-fit), or one tier and one PR) gets `Execute`: one session, on the single model and effort the header names, works the steps in order and keeps the spec's step markers current, with no subagents or milestone bookkeeping beyond that. Anything bigger gets `Orchestrate`, and the root decides per wave.
+**Execute or orchestrate.** The planning session makes this call when the plan is approved. A plan small enough for one session (direct-sized by [Driver fit](plan-tagging.md#driver-fit), or one tier and one PR) gets `Execute`: one session, on the single model and effort the header names, works the steps in order and keeps the spec's step markers current, with no subagents or milestone bookkeeping beyond that. Its spec stays on the task branch it works on and reaches `main` with its one PR, so there is no spec PR to wait for. Anything bigger gets `Orchestrate`, and the root decides per wave.
 
 ## How the root runs a wave
 
@@ -126,7 +126,11 @@ A product is one repo: services, apps, web, specs, and the release-relevant reso
 - a narrowly targeted OSS library;
 - the organization's infrastructure repo, which keeps the org foundation and creates the projects themselves (folders, projects, IAM, CI identities, DNS, GitHub), as [infrastructure.md](infrastructure.md) splits it.
 
-A package that may go public lives in the monorepo import-clean, so the split is mechanical. The carve-out tooling (`git subtree split`, Copybara) is picked when a split actually happens. CI goes affected-only when CI time starts to hurt, not before.
+OSS starts as its own repo, not as a directory of the product's repo, and the product consumes it as a published package (a public repo, and a commercial repo that depends on its releases). The exceptions above are where open-source code lives from day one.
+
+An unplanned carve-out, when code already in the monorepo turns out to be worth publishing: `git subtree split --prefix=<dir>` gives it a repo of its own with its history; then replace the directory with a dependency on its first release.
+
+CI goes affected-only when CI time starts to hurt, not before.
 
 ## Security in reviews and plans
 

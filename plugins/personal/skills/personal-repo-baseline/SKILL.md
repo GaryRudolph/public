@@ -29,6 +29,7 @@ scripts' output, and the GitHub branches are in [reference.md](reference.md).
 | **Reviewer instructions** | `.github/copilot-instructions.md` | [`templates/copilot-instructions.md`](templates/copilot-instructions.md): label every comment (`blocking:`, `suggestion:`, `nit:`, `question:`), `blocking:` only with a trigger that happens in real use, product security findings blocking, code-access and build hardening declined naming its trigger (solo.md "Security in reviews and plans", review-agent.md "Giving feedback") |
 | **CI on draft PRs** | `.github/workflows/*.yml` | Every workflow a PR runs, runs on a draft: no `if:` that skips drafts (`github.event.pull_request.draft == false`, `!github.event.pull_request.draft`), or, where a skip stays, `ready_for_review` in its `pull_request` `types` (git.md "CI on draft PRs") |
 | **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown |
+| **Merge deploys line** | `AGENTS.md`, one line `Merge deploys: <value>` outside any code fence | The Owner's answer, never a guess: `nothing` (merging deploys nothing), `dev` (merging deploys to a dev environment) or `prod` (merging deploys to prod; the merge gate refuses every root merge). No line means every merge waits for the Owner, and root merges stay off for the repo (`personal-plan-orchestrate`, scripts.md "The deploy declaration") |
 - **A PR template that exists stays the repo's** — when it has no `## Review
   guide`, propose a hand edit that adds the Before and after, Review guide,
   Validation and Rollback sections after its summary and the per-tier
@@ -53,6 +54,11 @@ scripts' output, and the GitHub branches are in [reference.md](reference.md).
   heading, propose the section as a hand edit, placed after its other
   sections; never replace the file. A repo with no `AGENTS.md` gets a new one
   holding just that section.
+- **An existing `Merge deploys:` line stays**: one valid line is correct
+  as it is, whatever its value. A line with a value other than `nothing`,
+  `dev` or `prod`, or two lines that disagree, is reported with the
+  line numbers, never rewritten on its own: the fix is a hand edit after a yes.
+  Never guess the value from the repo's workflows or deploy scripts.
 
 ## Workflow
 
@@ -95,6 +101,13 @@ the Owner confirms the repo. Call out:
 - an `AGENTS.md` that's missing or has no `## Docs` heading, top-level
   directories without a `README.md` (candidates only), and no workflow
   running lychee
+- the `Merge deploys:` line: read `AGENTS.md` itself (the facts only say
+  whether it exists) and list each line that starts `Merge deploys:`
+  after at most three spaces (as the merge gate counts it), skipping fenced
+  code and lines indented four spaces or a tab, with its value. Report one of: none
+  (root merges stay off), one valid line (correct, leave it), a line with
+  an invalid value, or two or more lines that disagree. When `AGENTS.md`
+  isn't on the default branch yet, say the line only counts once it is
 - a workflow that skips draft PRs. Read the file where the lines alone
   don't settle it, such as a `types:` line when the workflow has more than
   one trigger. Only the workflows behind the default branch's required
@@ -131,6 +144,20 @@ dialog"), never mixing two repos in one call:
 - **Docs map and link check** — show the drafted `## Docs` section (or the
   diff), each proposed landing README, and `docs.yml`, then `Apply` or
   `Skip` for each.
+- **Merge deploys line**: only for a repo with no line: ask what merging
+  to its default branch deploys, as a choice dialog with four options and
+  no `(Recommended)` mark on any, and none as the default:
+  `nothing` (merging deploys nothing), `dev` (merging deploys to a dev
+  environment), `prod` (merging deploys to prod; the gate refuses every
+  root merge, so this is the "never" value) and `Not now` (write no line).
+  Put each option's meaning in its description. This is the Owner's call
+  about their deploys: don't infer it from workflows, don't pick for them,
+  and don't ask it as plain text. A missing, dismissed or auto-resolved
+  dialog, an answer that isn't exactly one of the three values (text under
+  Other included, unless it is exactly one of them), or `Not now` writes no
+  line, and the report says root merges stay off for that repo until the
+  Owner declares one. An invalid or doubled existing line gets no value question:
+  report it, and offer the hand edit per the bullet under the table.
 - **GitHub** — a remote, outward-facing change. Ask in this session, naming
   the repo and each value in the question (`Apply` or `Skip`). A yes to the file isn't a yes to GitHub, and a yes
   for one repo isn't a yes for the next. A runner sends nothing, so it
@@ -191,6 +218,17 @@ repo documents (not copied from the standard's example). Then:
 - The first run of the link check may fail on links that were already
   broken. Report them; fixing them is a separate, confirmed change.
 
+**Merge deploys line.** Only after a value from the dialog. Add exactly
+`Merge deploys: <value>` on its own line, flush left and outside any code
+fence, once, to the repo's `AGENTS.md`: an existing file gets it as a hand
+edit shown as a diff first, after its other sections; no `AGENTS.md` gets a
+new one holding the line (the `## Docs` section joins it from the docs map
+item). With no value, write nothing.
+`AGENTS.md` is on the merge gate's risk floor, so in an existing repo the
+line reaches the default branch in a PR the Owner merges; say so. A brand-new
+repo has no PR yet: the line goes in its first commit on `main`, when the Owner
+asks (core.md), and the gate counts it from there.
+
 **GitHub.** Read reference.md "Managed by an infrastructure repo", "GitHub"
 and "On a runner, don't send the PATCH" before sending anything. Send the
 PATCH only for a repo no infrastructure repo manages, on a workstation, with
@@ -204,13 +242,19 @@ hand").
 ### Step 5 — Verify
 
 Re-run `repo-facts.sh` on each changed repo and check every applied item now
-matches its template. Report anything that didn't take.
+matches its template. Report anything that didn't take. For the merge
+deploys line, grep `AGENTS.md` for `^ \{0,3\}Merge deploys:` and confirm there is
+exactly one, with the value the Owner chose, outside any code fence; or, after
+`Not now` or no answer, that there is none, and report "root merges stay off
+for this repo".
 
 ## Called from personal-new-project
 
 A new repo has no `.claude/settings.json`, so the merge writes the template as
-is, and it goes into the first commit (on `main`, when the Owner asks). The GitHub
-item waits until the repo exists on GitHub: say so, and offer to run it after
+is, and it goes into the first commit (on `main`, when the Owner asks). Its
+`AGENTS.md` ends up with the Owner's `Merge deploys:` line from Step 3's dialog,
+or with no line after a declined or missing answer; `personal-new-project`
+doesn't ask or write it separately. The GitHub item waits until the repo exists on GitHub: say so, and offer to run it after
 the first push. On a runner, hand the Owner the command instead (Step 4).
 
 ## Safety invariants (always enforce)

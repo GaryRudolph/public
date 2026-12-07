@@ -76,8 +76,8 @@ message for the root or a walk item, and stop.
 
 On a runner, commit and push the draft to this session's own branch before
 every turn that waits on the Owner (core.md "Runner scratch rides the
-branch"), so a dead container loses nothing. Draft commits never reach an
-Orchestrate run branch. In plan mode, draft in the plan file the harness allows and
+branch"), so a dead container loses nothing. Those drafts stay on this
+branch: step 6's spec PR carries only the spec file. In plan mode, draft in the plan file the harness allows and
 write `specs/<topic>.md` once the approval prompt passes (core.md "Stay in
 the conversation").
 
@@ -130,30 +130,43 @@ file as it stands, with every open question answered. Fail closed (core.md
 that changes the plan is no approval. A change goes into the file, then
 back to step 3 or this step, as it needs.
 
-## 6. Commit, push, ask to start
+## 6. Commit, push, merge the plan, ask to start
 
 On approval, set the Status line to `approved <date>, not started. Owner: not
-needed.` with the branch, add the `Chosen:` line, and commit the spec:
+needed.` with the branch, add the `Chosen:` line, and commit the spec on the
+task branch this session works on, then push:
 
-- **Orchestrate**: the approved spec is the first commit of `run/<topic>`,
-  cut from the freshly fetched default branch (reference.md "Cutting the
-  run branch"). If `run/<topic>` already exists on the remote, stop: it is
-  another run. Ask whether to resume it (its own `Orchestrate` prompt) or
-  pick another topic.
-- **Execute**: commit it on the task branch this session works on.
+- **Orchestrate**: the approved plan merges to the default branch before its
+  run starts (solo.md "The milestone file"). First check that `run/<topic>`
+  isn't on the remote (`git ls-remote --exit-code --heads origin
+  run/<topic>`; exit 2 is absent): if it is, stop, because it is another
+  run. Ask whether to resume it (its own `Orchestrate` prompt) or pick
+  another topic. Then open a PR whose only change is the spec file, as
+  `personal-ship-pr` says, and wait for the Owner to merge it. On a runner
+  the task branch also holds the drafts under `specs/handoffs/`: the push
+  before ready removes them (git.md "Merging"), so the merged PR carries
+  only the spec. An approval
+  that said to start ("go", "start it") does not skip the wait. The wait
+  is not a question and the Owner's merge is the PR's own step, so the
+  status line is the merge-ready one (Status below). Once it is merged, cut `run/<topic>` fresh from the
+  default branch, which now holds the approved spec (reference.md "Cutting
+  the run branch").
+- **Execute**: no spec PR. The spec rides the task branch this session
+  works on, and the Execute session carries on there.
 
-Push, then ask in the choice dialog `Start the orchestrator now?` (or
-`Start the Execute session now?`): `Start now (Recommended)`, its
-description naming repos, model, effort, branch and title, and `Not now`.
-An approval that already said to start ("go", "start it") answers this
-question too: skip it.
+Then ask in the choice dialog `Start the orchestrator now?` (or `Start the
+Execute session now?`): `Start now (Recommended)`, its description naming
+repos, model, effort, branch and title, and `Not now`. For Orchestrate the
+question comes only after the merge. An approval that already said to start
+("go", "start it") answers this question too: skip it, once the plan has
+merged.
 
 - **Yes**: start the session as reference.md "Starting the session" says
   (a `create_session` child where the harness has it, else a card whose
   `tldr` names the model), confirm it with `get_session`, report its link,
   and end 🏁. From here the session's root, or the Execute session, owns
   the file: this session doesn't touch it again.
-- **No**: the plan stays committed and the run doesn't start. Print the
+- **No**: the plan stays committed (merged, for Orchestrate) and the run doesn't start. Print the
   prompt (reference.md "The prompt") with how to start it later: a new
   session on the header's model with that prompt, or "start it" here.
 - **No answer** (dismissed, timed out, anything else): nothing starts; the
@@ -170,9 +183,10 @@ Status lines and titles follow core.md "Say where a session stands" and
 | Line | When |
 | --- | --- |
 | 🔄 **Working:** \<reading, drafting, tiering, starting\> | Any turn that works |
-| ❓ **Question:** \<the question\> | The review, an open question, the start question, or a start question left unanswered |
+| ❓ **Question:** \<the question\> | The review, an open question, the start question (asked after the spec PR merges), or a start question left unanswered |
+| ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-pr` "Status") |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
-| 🏁 **Done:** \<topic\> handed to \<session link\>; archive this session | The session started (solo.md "Execution starts fresh") |
+| The handed-to line (core.md "Say where a session stands") | The session started (solo.md "Execution starts fresh") |
 | 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |
 
 The Owner archives this session; it never archives itself.

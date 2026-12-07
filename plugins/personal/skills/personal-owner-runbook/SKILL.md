@@ -27,7 +27,7 @@ before the first row write.
    `<topic> Runbook` (the tag names the artifact; the page shows
    `meta/run.title`), and publish it as an Artifact with the capabilities in
    reference.md "Capabilities" (the db rules keep the commands writable by
-   editors only). One page per sequence; a new sequence is a new page.
+   editors only, and the ticks and pastes by the Owner only). One page per sequence; a new sequence is a new page.
 2. Write the rows with `ArtifactData` `batch`: `meta/run`, `phases/*`,
    `steps/*`, `log/*` (reference.md "Rows"). Every later change is a row
    write, never a republish.
@@ -70,19 +70,36 @@ Artifact tool".
   names the id.
 - **Read the ticks first.** At the start of each turn while a runbook is
   open, `ArtifactData` `list` of `checks`: a tick `by: "you"` is the
-  Owner's, trusted as is, and you don't ask for its output.
+  Owner's, trusted as is, and you don't ask for its output. Each tick
+  stores `v`, the run version when it was made; a tick whose `v` is older
+  than its step's `changedIn` doesn't count (the page shows the step as not
+  done, with a "changed" badge).
 - **Open each reply about output with the step id and title.**
 
 ## 4. Reading output
 
 The page's Send to chat stages a payload: `step`, `verdict` (`ok`, `stop`
 or `unclear`), `stopHits` (label, line number, text), `expectMissing`,
-`lines`, `output` when it's under 1.5 KB, `images`, and `fullOutputDoc`.
+`lines`, `output`, `images`, and, when the page saved the full text,
+`sid` and `fullOutputDoc`. `output` is whole when it's under 1.5 KB and the
+text was saved; when the save failed the page sends `output` cut to fit with
+`truncated: true`, and no `fullOutputDoc`.
 
 - **`ok` with no stop hits:** judge the payload and, if it holds, write
-  `checks/<id>` as `{by: "agent"}`. Don't load the full output.
+  `checks/<id>` as `{by: "agent", v: <meta/run.version>, at}`. Don't load
+  the full output.
 - **`stop` or `unclear`:** `ArtifactData` `get` of `fullOutputDoc` with
-  `out_dir`, then grep the saved file; read only the lines that decide it.
+  `out_dir`. The doc holds one send's paste, so first check that
+  `jq -r .sid <file>` equals the payload's `sid`; if it doesn't, it is
+  another send's, so don't read it and ask the Owner to send again. Then
+  `jq -r .output <file> | grep -n '<pattern>'` (the saved file is
+  pretty-printed JSON whose `output` is one escaped string, so grep on the
+  file returns all of it); read only the lines that decide it.
+- **`truncated: true`, or no `fullOutputDoc`:** `output` is all there is.
+  The page saves as the Owner pastes, so this means a save failed (the page
+  told the Owner) or hadn't landed when they sent. If it doesn't
+  decide the step, ask the Owner for the rest through Copy for chat or
+  pasted in chat.
 - **Images:** `Artifact` `read` with the asset id as `path`, then
   `convert <file> -resize '1600x1600>' <small>` before you look. The page
   already shrinks what it uploads; this covers anything that didn't come

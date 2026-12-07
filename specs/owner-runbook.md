@@ -12,9 +12,9 @@ what ran, and nothing says which version of a command is current.
 
 ## Decisions
 
-Commands for the Owner go on one runbook page per sequence, an Artifact in
-the merge-train digest's family. Chat refers to steps by id and links the page;
-it never repeats a command that's on the page.
+Commands for the Owner go on one runbook page per sequence, an Artifact. Chat
+refers to steps by id and links the page; it never repeats a command that's on
+the page.
 
 - **Steps** have stable ids (`P1`, `M2`, `V3`) that never renumber. A
   replaced step stays, struck through, pointing at its replacement.
@@ -41,8 +41,9 @@ it never repeats a command that's on the page.
   sandbox blocks clipboard reads.
 - **Results**: the Owner pastes the whole output by default, in chat or in
   the step's Output box. Send to chat stages it in the chat beside the page
-  (`room.sendToClaudeSession`, 4 KiB cap, step id attached) and keeps the
-  full text in db `pastes/<step>`; Copy for chat is the fallback. Both name
+  (`room.sendToClaudeSession`, 4 KiB cap, step id attached). The page saves
+  the full text to db `pastes/<step>` as the Owner pastes, under a send id the
+  send carries; Copy for chat is the fallback. Both name
   the step: the send's `label` (the one line the platform shows on the
   attachment) reads `M2 Analyze the prod projects: output, unclear`, and the
   copy opens `Output of M2 Analyze the prod projects (page check: ...)`.
@@ -56,8 +57,12 @@ it never repeats a command that's on the page.
   and shows a verdict on the spot. Send to chat carries only the verdict, the
   matching lines and line numbers, plus the whole output when it's under
   1.5 KB. The agent ticks an `ok` verdict without reading more; on `stop` or
-  `unclear` it saves `pastes/<step>` with `ArtifactData` `out_dir` and greps
-  the file instead of loading it. Output pasted straight into chat is
+  `unclear` it saves `pastes/<step>` with `ArtifactData` `out_dir`, checks the
+  doc's send id against the payload's, and greps the `output` field
+  (`jq -r .output | grep -n`) instead of loading it. The send can't wait on
+  the save (the platform wants it called straight from the click), so it points
+  at the doc only for text whose save is known to have landed; otherwise it
+  keeps `output`, cut to fit with `truncated`, and the page tells the Owner. Output pasted straight into chat is
   already in context, so the page path is the one that saves it.
 - **Images**: a paste can carry screenshots (pasted, dropped or picked),
   shrunk to 1600px wide in the page with no step for the Owner, then uploaded to the
@@ -65,10 +70,14 @@ it never repeats a command that's on the page.
   `Artifact` read `path`, and caps it again before looking
   (`convert in.png -resize '1600x1600>' out.png`), since not every image comes
   through the page. Owner chose to keep both resizes.
-- **Ticks** live in the page's db (`checks/<id>`, with who ticked), so the
-  agent reads them with `ArtifactData` at the start of a turn instead of asking.
-- **Change log** at the bottom; a step changed since the Owner last ticked
-  shows a `changed in vN` badge.
+- **Ticks** live in the page's db (`checks/<id>`, with who ticked and the run
+  version at the time), so the agent reads them with `ArtifactData` at the
+  start of a turn instead of asking. Ticks and pastes are writable by the Owner
+  only (db rule `owner`), since the agent trusts them as the Owner's and a
+  shared page's Contributors must not write them.
+- **Change log** at the bottom; a step whose `changedIn` is newer than the
+  version stored with its tick counts as not done and shows a `changed in vN`
+  badge, so an in-place edit to a ticked step is seen.
 
 ## How it was built
 

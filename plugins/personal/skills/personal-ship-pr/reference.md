@@ -55,6 +55,10 @@ branch or card title, never a plan section, doc heading or process word
 ("plan", "tiers", "execution"): the Owner should know the work from the
 title alone.
 
+A 🏁 handed-to line (core.md "Say where a session stands") gets a short
+suffix on the title: `🏁 Soloproneur engineering guidance for Lolay (handed
+to orchestrator)`.
+
 ## Running the fast lane
 
 - **New PR in the fast lane.** Steps 1 and 2 as usual (no `/code-review`
@@ -164,7 +168,7 @@ Resolution [skip]. Merge once CI is green; no review round needed.`
   --timeout 6600` in a background Bash with `timeout` 7200000, so the
   script's own deadline comes first. It costs no context until it exits.
   Exit 3 (nothing yet): re-arm it. Exit 0: if the PR merged or closed,
-  stop and report the final status ("Status", "After the merge"), with a
+  stop and report the final status ("Status", "When it merges"), with a
   notification; if
   it's `dirty` or `behind`, or its base PR merged, handle it as above,
   wait for CI, and report and notify again.

@@ -2,7 +2,7 @@
 
 Where a session's token counts come from. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating).
 
-Inside a run, [solo.md](solo.md#waiting-cheaply) wins: the milestone file's header carries one budget, each check-in reports spend against it, and crossing it is a check-in item. `personal-plan-orchestrate`'s `token_tally.py` does the counting for Claude Code from the rules below ([`waiting.md`](../../personal-plan-orchestrate/waiting.md#budget)); a child on another harness reports its own figure, and one that can't measure is `unknown`. Nothing is written into a plan file per wave.
+Inside a run, [solo.md](solo.md#waiting-cheaply) wins: the milestone file's header carries one budget, each check-in reports spend against it, and crossing it is a check-in item. `personal-plan-orchestrate`'s `token_tally.py` does the counting for Claude Code from the rules below (`personal-plan-orchestrate`'s `waiting.md` "Budget"); a child on another harness reports its own figure, and one that can't measure is `unknown`. Nothing is written into a plan file per wave.
 
 ## Token accounting — source precedence
 

@@ -13,16 +13,22 @@
     {"path": "meta", "read": "view", "write": "admin"},
     {"path": "phases", "read": "view", "write": "admin"},
     {"path": "steps", "read": "view", "write": "admin"},
-    {"path": "log", "read": "view", "write": "admin"}
+    {"path": "log", "read": "view", "write": "admin"},
+    {"path": "checks", "read": "view", "write": "owner"},
+    {"path": "pastes", "read": "view", "write": "owner"}
   ]},
   "room": {},
   "assets": {}
 }
 ```
 
-The rows the Owner copies commands from take edit access to change; ticks
-(`checks`) and pastes (`pastes`) keep the default, so anyone the page is
-shared with at Contributor level can tick and send. `room` carries Send to
+The rows the Owner copies commands from take edit access to change. Ticks
+(`checks`) and pastes (`pastes`) take `owner`: the agent trusts a
+`by: "you"` tick as the Owner's and reads a paste as the Owner's output, and
+the page stores no user id to tell them apart, so on a shared page a
+Contributor must not be able to write either. (A Contributor's tick isn't
+saved, and the page says so. Their Send to chat still works, carrying
+`output` cut to fit, since the paste save fails.) `room` carries Send to
 chat; `assets` holds screenshots.
 
 ## Rows
@@ -75,12 +81,22 @@ Who writes what:
 | Rows | Writer |
 | --- | --- |
 | `meta/run`, `phases/*`, `steps/*`, `log/*` | the agent |
-| `checks/<id>` `{by: "you"}` | the Owner, by ticking |
-| `checks/<id>` `{by: "agent", at}` | the agent, after reading output |
-| `pastes/<id>` `{step, output, images, verdict, at}` | the page, on Send to chat |
+| `checks/<id>` `{by: "you", v, at}` | the Owner, by ticking (`v` is `meta/run.version` then) |
+| `checks/<id>` `{by: "agent", v, at}` | the agent, after reading output |
+| `pastes/<id>` `{step, sid, output, images, verdict, at}` | the page, as the Owner pastes |
 
-Never overwrite or delete a `by: "you"` tick. Images are asset ids in
+Never overwrite or delete a `by: "you"` tick. A tick counts only while its
+step's `changedIn` is not newer than the tick's `v`; a tick with no `v`
+(written before ticks stored one) stands. Images are asset ids in
 `pastes/<id>.images`; the payload carries their `/_blob/` URLs.
+
+A paste is saved a moment after the Owner stops typing, under a fresh send
+id (`sid`). Send to chat must be called straight from the click, so it can't
+wait on that write: the send carries `sid` and `fullOutputDoc` only when the
+write for exactly that text landed. Otherwise (the write failed or is still
+running, the text changed since, or the doc is over 256 KiB and was refused)
+it carries `output` cut to fit with `truncated: true`, and the page tells the
+Owner.
 
 ## Writing Stop if
 

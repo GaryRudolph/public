@@ -2,7 +2,7 @@
 
 What a plan is expected to cost before it runs. Part of the plan-execution standard; [plan-execution.md](plan-execution.md) is the index and holds the rules every reader needs (the fail-closed rule, delegating).
 
-Inside a run, [solo.md](solo.md#waiting-cheaply) wins: the milestone file's header holds one budget, the plan writes it from this estimate, each check-in reports spend against it ([`waiting.md`](../../personal-plan-orchestrate/waiting.md#budget)), and crossing it is a check-in item. There is no per-wave table and no cost-guard stop.
+Inside a run, [solo.md](solo.md#waiting-cheaply) wins: the milestone file's header holds one budget, the plan writes it from this estimate, each check-in reports spend against it (`personal-plan-orchestrate`'s `waiting.md` "Budget"), and crossing it is a check-in item. There is no per-wave table and no cost-guard stop.
 
 ## Expected cost
 

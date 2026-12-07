@@ -14,8 +14,14 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
 2. **Find the run branch and the live file.** `git fetch origin` first.
    - The prompt names a branch (`On branch run/<topic>`), or
      `origin/run/<topic>` exists: that branch holds the live file.
-   - Otherwise the branch this session started on holds the approved spec,
-     and it is the run branch.
+   - Otherwise this is a new run: the approved spec is already on the
+     default branch (the Owner merged the spec PR before the run started,
+     [solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
+     so cut `run/<topic>` fresh from `origin/<default>` and push it (on a
+     runner, the assigned branch is the run branch: fast-forward it to
+     `origin/<default>` instead of cutting, as the next bullet does). If
+     `specs/<topic>.md` is not on the default branch, stop and say the plan
+     has not merged.
    - On a runner the root works on its assigned branch. When the live file
      is on another branch, fast-forward the assigned branch to it
      ([git.md](../personal-standards/standards/git.md#task-branches-and-shared-branches),
@@ -25,8 +31,10 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      yet, propose `run/<topic>` and wait for the yes (core.md "Cut a task
      branch off a shared branch"). A start asks nothing else.
 
-   Never read the spec from the default branch: until the closing PR it is
-   absent there, or stale.
+   Read the spec from the run branch, never the default branch, once the
+   run branch exists: only the run branch carries the run's changes to it,
+   and the default branch's copy stays at the version the Owner approved
+   until the closing PR. At a new run's start the two are the same.
 3. **Read the file**: `python3 -I $K/plan_state.py specs/<topic>.md`, then
    the file itself. Fix its `problems` first, since the root is its writer
    ([`file.md`](file.md) "Shape"). A plan that lacks what a run needs gets

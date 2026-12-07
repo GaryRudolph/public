@@ -1,17 +1,14 @@
 # Monorepo runbook
 
-Two days this repo's shape asks something of you: the day CI is too slow, and
-the day a package goes public. Until then, one repo and one CI run is the
-design. The rule behind it is in the personal standards, solo.md "Repos:
-monorepo by default".
+One day this repo's shape asks something of you: the day CI is too slow. Until
+then, one repo and one CI run is the design. The rule behind it is in the
+personal standards, solo.md "Repos: monorepo by default".
 
 ## Where things live
 
 `services/` and `apps/` are what ships. `packages/` is internal code shared
-between them. `oss/` is for packages that may go public one day, and they
-stay import-clean: an `oss/` package depends only on other `oss/` packages
-and published third-party ones, so `make check-oss` can build and test each
-one alone. Product code may use `oss/`; `oss/` never uses product code.
+between them. Open-source code does not live here: it is a repo of its own,
+and this repo depends on its published package.
 
 ## The day CI time hurts
 
@@ -29,13 +26,15 @@ change it: `<minutes>`.
    unit reads. A skip-list of paths that provably affect nothing is safer
    than a list of inputs, because a new input then runs everything by default.
 4. Make each unit's jobs `needs: changes` with an `if:` on that unit's output.
-   When `packages/` or `oss/` changes, include every unit that depends on
+   When `packages/` changes, include every unit that depends on
    it. For Node, `pnpm --filter "...[origin/main]" test` selects changed
    packages plus their dependents; Turborepo and Nx have the same idea
    (`--filter=...[origin/main]`, `nx affected`). In other languages, keep the
    path-to-unit map by hand until it is wrong twice, then adopt a build tool
    with a dependency graph (Nx, Turborepo or Bazel).
-5. Add one aggregator job, `ci`, and make it the only required check. Give it
+5. Add one aggregator job, `ci`, and make it the only required check. Its
+   `needs` lists `changes` and every unit job: a failed `changes` skips the
+   units, and a skip counts as fine otherwise. Give it
    `if: always()` and have it fail when any `needs.*.result` is `failure` or
    `cancelled`; passed and skipped are fine. Without `always()`, a failed
    job skips `ci`, and GitHub counts a skipped required check as passing. A
@@ -44,42 +43,9 @@ change it: `<minutes>`.
 6. Run the full suite on pushes to `main` and in merge groups. That is the
    net for a dependency the map missed.
 
-## The day a package goes public
+## An unplanned carve-out
 
-Before anything moves, in `oss/<pkg>`:
-
-- `make check-oss` passes.
-- The Owner has chosen the license, and `LICENSE` and the manifest say so.
-- No internal names (hostnames, project ids, ticket ids, internal package
-  names) or secrets anywhere in the tree. The history is the risk: a split
-  publishes every commit that touched the package, messages included. Scan
-  both before the first push, and decide whether the history ships or starts
-  fresh from a squashed first commit.
-- The public name is free on the registry and on GitHub.
-
-Then pick by who owns the code afterwards.
-
-**The public repo becomes the home** (the usual case, and the simpler one):
-split the history out, push it, and make the monorepo consume the released
-package.
-
-```fish
-git subtree split --prefix=oss/<pkg> -b split/<pkg>
-git push git@github.com:<owner>/<pkg>.git split/<pkg>:main
-```
-
-Then add the public repo's own CI and release setup (versioning.md), publish
-a first release, replace `oss/<pkg>` in the monorepo with a dependency on
-that release, and delete the directory. If the audit found messages to
-scrub, rewrite them with `git filter-repo` on a throwaway clone before
-pushing; `subtree split` carries them as they are.
-
-**The monorepo stays the source of truth** and the public repo is a mirror:
-use Copybara. A `copy.bara.sky` takes `oss/<pkg>` from this repo, moves it to
-the destination's root, applies any scrubbing transformations, and runs from
-CI on merges to `main`. It costs more to keep running, and outside pull
-requests need a reverse workflow to come back in. Choose it only when the
-package has to keep moving in lockstep with the product.
-
-Either way, from that day the package is a narrowly targeted OSS library, one
-of the standards' exceptions that gets its own repo.
+If code already here turns out to be worth publishing, `git subtree split
+--prefix=<dir> -b split/<name>` carries it, with its history, into a repo of
+its own. Scan the history for internal names and secrets before the first
+push, then replace `<dir>` with a dependency on its first release.
