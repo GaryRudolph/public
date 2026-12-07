@@ -97,11 +97,13 @@ file in a fresh session: the file says where to start and how to keep going.
 
 **Execution starts fresh.** Planning and refinement bloat a context, so the
 session that refined the plan doesn't run it. Once the Owner approves, it
-commits the spec and hands execution to one standalone session: a
-`create_session` child on the root's model where the harness has it, else a
-card whose `tldr` names the model. Its prompt is only "orchestrate
-`specs/<topic>.md`" plus the header; everything else it reads from the file.
-The planning session then ends.
+commits the spec and hands execution to one standalone session, whether or
+not the plan is worth orchestrating: a `create_session` child where the
+harness has it, else a card whose `tldr` names the model. The prompt is the
+header (repos, model, effort) and one line, `Orchestrate specs/<topic>.md` or,
+for a plan too small to orchestrate, `Execute specs/<topic>.md`; everything
+else it reads from the file. The planning session then ends. Both paths start
+the same way, so planning never runs the work in its own bloated context.
 No set digest artifact, no per-session handoffs, no queue lines.
 
 ### 2. One skill that decides how to run each wave
@@ -109,11 +111,13 @@ No set digest artifact, no per-session handoffs, no queue lines.
 `personal-plan-orchestrate` replaces `personal-plan-model-tiers`; STOP-and-swap
 goes away as a choice.
 
-**First call: is it worth orchestrating?** When the plan is small enough for
-one session (direct-sized, or one tier and one PR), the skill says so and
-names the single model and effort to run it on from the start, as one prompt.
-No milestone bookkeeping beyond the spec's step markers, no subagents. The
-Owner starts it there or overrides.
+**First call: is it worth orchestrating?** The planning session answers it
+when the plan is approved. When the plan is small enough for one session
+(direct-sized, or one tier and one PR), the handed-over prompt is `Execute
+specs/<topic>.md`, on the single model and effort the header names: one
+session works the steps in order and keeps the spec's step markers current,
+with no subagents or milestone bookkeeping beyond that. Otherwise it's
+`Orchestrate specs/<topic>.md`, and the root decides per wave.
 
 Otherwise, per wave:
 
