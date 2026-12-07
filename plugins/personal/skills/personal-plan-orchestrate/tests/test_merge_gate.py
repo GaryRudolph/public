@@ -1,0 +1,645 @@
+#!/usr/bin/env python3
+"""Tests for merge_gate.py with a fake `gh api`. Usage: test_merge_gate.py [<scripts-dir>]
+(the scripts directory defaults to ../scripts next to this file)."""
+
+import base64
+import contextlib
+import io
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+from pathlib import Path
+
+scripts = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "scripts").resolve()
+sys.path.insert(0, str(scripts))
+import merge_gate as mg
+
+REPO, PR, HEAD, ME = "o/r", 12, "a" * 40, "claude-bot"
+GOOD_BODY = "Today x.\n\n## Review guide\n\nReview tier: [check], because one function.\nBlast radius: none.\n\nAssisted-by: Claude Code\n"
+
+
+class Fake:
+    """Canned GitHub. `data` overrides the defaults per endpoint; `fail` names endpoints that raise;
+    PUT calls are recorded in `puts`. Fake errors are recorded, never asserted, so the gate can't swallow them."""
+
+    def __init__(self, **over):
+        self.pr = {"state": "open", "merged": False, "draft": False, "title": "Add the thing", "body": GOOD_BODY,
+                   "user": {"login": ME}, "base": {"ref": "main"}, "head": {"sha": HEAD, "ref": "feature/x"},
+                   "mergeable": True, "mergeable_state": "clean", "requested_reviewers": [], "requested_teams": []}
+        self.files = over.pop("files", [{"filename": "src/app.py", "status": "modified"}])
+        self.pr["changed_files"] = len(self.files)
+        self.pr.update(over.pop("pr", {}))
+        self.runs = over.pop("runs", [{"name": "test", "status": "completed", "conclusion": "success"}])
+        self.statuses = over.pop("statuses", [])
+        self.reviews = over.pop("reviews", [])
+        self.comments = over.pop("comments", [])
+        self.timeline = over.pop("timeline", [])
+        self.agents = over.pop("agents", {"main": "# Rules\n\nMerge deploys: dev\n"})
+        self.default = over.pop("default", "main")
+        self.identity = over.pop("identity", ME)
+        self.fail = over.pop("fail", ())
+        self.merge = over.pop("merge", {"sha": "b" * 40, "merged": True, "message": "Pull Request successfully merged"})
+        assert not over, over
+        self.calls, self.puts, self.paths = [], [], []
+
+    def page(self, items, query, key=None):
+        q = urllib.parse.parse_qs(query)
+        per, n = int(q["per_page"][0]), int(q["page"][0])
+        chunk = items[(n - 1) * per: n * per]
+        return {key: chunk, "total_count": len(items)} if key else chunk
+
+    def __call__(self, path, method="GET", fields=None):
+        self.calls.append((method, path))
+        url = urllib.parse.urlsplit(path)
+        route = url.path
+        base = f"repos/{REPO}"
+        if any(f in route for f in self.fail):
+            raise mg.ApiError(f"boom on {route}", 500)
+        if method == "PUT":
+            self.puts.append((route, dict(fields or {})))
+            if isinstance(self.merge, Exception):
+                raise self.merge
+            return self.merge
+        self.paths.append(path)
+        if route == "user":
+            return {"login": self.identity}
+        if route == base:
+            return {"default_branch": self.default}
+        if route == f"{base}/pulls/{PR}":
+            return self.pr
+        if route == f"{base}/pulls/{PR}/files":
+            return self.page(self.files, url.query)
+        if route == f"{base}/commits/{self.pr['head']['sha']}/check-runs":
+            return self.page(self.runs, url.query, "check_runs")
+        if route == f"{base}/commits/{self.pr['head']['sha']}/status":
+            return self.page(self.statuses, url.query, "statuses")
+        if route == f"{base}/pulls/{PR}/reviews":
+            return self.page(self.reviews, url.query)
+        if route == f"{base}/pulls/{PR}/comments":
+            return self.page(self.comments, url.query)
+        if route == f"{base}/issues/{PR}/timeline":
+            return self.page(self.timeline, url.query)
+        if route == f"{base}/contents/AGENTS.md":
+            ref = urllib.parse.parse_qs(url.query).get("ref", [""])[0]
+            if ref not in self.agents:
+                raise mg.ApiError("HTTP 404: Not Found", 404)
+            text = self.agents[ref]
+            return {"encoding": "base64", "content": base64.b64encode(text.encode()).decode()}
+        raise mg.ApiError(f"fake has no route {route}", 404)
+
+
+def verdict(**over):
+    fake = Fake(**over)
+    return mg.gate(REPO, PR, fake), fake
+
+
+def reasons(v):
+    return [r["reason"] for r in v["refusals"]]
+
+
+def only(v, reason):
+    assert reasons(v) == [reason], v["refusals"]
+    return v["refusals"][0]
+
+
+def cli(fake, *extra):
+    """main() with the fake: (exit code, parsed stdout)."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = mg.main(["--repo", REPO, "--pr", str(PR), *extra], api=fake)
+    return rc, json.loads(out.getvalue())
+
+
+tests = []
+
+
+def test(fn):
+    tests.append(fn)
+    return fn
+
+
+def review(rid, login, state, commit=HEAD, at="2026-12-01T10:00:00Z"):
+    return {"id": rid, "user": {"login": login}, "state": state, "commit_id": commit, "submitted_at": at}
+
+
+def comment(cid, login, reply_to=None, path="src/app.py", line=3):
+    return {"id": cid, "in_reply_to_id": reply_to, "user": {"login": login}, "path": path, "line": line}
+
+
+# --- the clearing PR and the output ----------------------------------------------------------------
+
+@test
+def a_clean_pr_clears():
+    v, fake = verdict()
+    assert v["clears"] is True and v["refusals"] == [], v
+    assert (v["repo"], v["pr"], v["head_sha"], v["base"], v["identity"]) == (REPO, PR, HEAD, "main", ME), v
+    assert (v["tier"], v["risk_tags"], v["merge_deploys"]) == ("[check]", [], "dev"), v
+    assert not fake.puts
+
+
+@test
+def cli_exit_codes_and_json():
+    rc, out = cli(Fake())
+    assert rc == 0 and out["clears"] is True and "merged" not in out, (rc, out)
+    rc, out = cli(Fake(pr={"draft": True}))
+    assert rc == 1 and reasons(out) == ["draft"], (rc, out)
+    rc, out = cli(Fake(fail=["/pulls/12/files"]))
+    assert rc == 2 and reasons(out) == ["error"], (rc, out)
+
+
+@test
+def floor_flag_prints_one_table():
+    r = subprocess.run([sys.executable, "-I", str(scripts / "merge_gate.py"), "--floor"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    table = json.loads(r.stdout)["floor"]
+    assert [row["floor"] for row in table] == [name for name, _, _ in mg.FLOOR], table
+    by = {row["floor"]: row for row in table}
+    assert by["migrations"]["class"] == "one-way" and by["ci"]["class"] == "owner", by
+    assert "oauth" in by["auth"]["words"] and ".github/**" in by["ci"]["patterns"], by
+
+
+@test
+def usage_errors_exit_2_and_never_read_github():
+    fake = Fake()
+    for argv in (["--pr", "3"], ["--repo", "o/r"], ["--repo", "no-slash", "--pr", "1"], ["--floor", "--pr", "1"]):
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                mg.main(argv, api=fake)
+        except SystemExit as e:
+            assert e.code == 2, (argv, e.code)
+        else:
+            raise AssertionError(f"{argv} was accepted")
+    assert not fake.calls
+
+
+# --- one test per reason -----------------------------------------------------------------------------
+
+@test
+def not_open_closed_and_merged():
+    for pr in ({"state": "closed"}, {"state": "closed", "merged": True}):
+        r = only(verdict(pr=pr)[0], "not_open")
+        assert r["class"] == "not-ready", r
+
+
+@test
+def draft():
+    r = only(verdict(pr={"draft": True})[0], "draft")
+    assert r["class"] == "not-ready", r
+
+
+@test
+def base_is_not_the_default_branch():
+    r = only(verdict(pr={"base": {"ref": "feature/lower"}})[0], "base")
+    assert r["class"] == "not-ready", r
+    only(verdict(default="trunk", agents={"trunk": "Merge deploys: dev\n"})[0], "base")  # the default branch is read, `main` isn't assumed
+
+
+@test
+def conflict_dirty_behind_unknown_blocked():
+    for pr in ({"mergeable": False, "mergeable_state": "dirty"}, {"mergeable_state": "behind"},
+               {"mergeable": None, "mergeable_state": "unknown"}, {"mergeable": None, "mergeable_state": None},
+               {"mergeable_state": "blocked"}):
+        r = only(verdict(pr=pr)[0], "conflict")
+        assert r["class"] == "not-ready", r
+    assert verdict(pr={"mergeable_state": "unstable"})[0]["clears"] is True  # failing checks are the ci reason's
+
+
+@test
+def ci_pending_failed_cancelled_none_and_statuses():
+    bad = [[{"name": "test", "status": "in_progress", "conclusion": None}],
+           [{"name": "test", "status": "queued", "conclusion": None}],
+           [{"name": "test", "status": "completed", "conclusion": "failure"}],
+           [{"name": "test", "status": "completed", "conclusion": "cancelled"}],
+           [{"name": "test", "status": "completed", "conclusion": "timed_out"}],
+           [{"name": "test", "status": "completed", "conclusion": "action_required"}],
+           []]
+    for runs in bad:
+        r = only(verdict(runs=runs)[0], "ci")
+        assert r["class"] == "not-ready", r
+    assert "no check" in only(verdict(runs=[])[0], "ci")["detail"]
+    assert "lint is pending" in only(verdict(statuses=[{"context": "lint", "state": "pending"}])[0], "ci")["detail"]
+    only(verdict(statuses=[{"context": "lint", "state": "failure"}])[0], "ci")
+    only(verdict(statuses=[{"context": "lint", "state": "error"}])[0], "ci")
+    ok = [{"name": "a", "status": "completed", "conclusion": "success"},
+          {"name": "b", "status": "completed", "conclusion": "skipped"},
+          {"name": "c", "status": "completed", "conclusion": "neutral"}]
+    assert verdict(runs=ok, statuses=[{"context": "lint", "state": "success"}])[0]["clears"] is True
+    # a status alone counts as "a check ran"
+    assert verdict(runs=[], statuses=[{"context": "lint", "state": "success"}])[0]["clears"] is True
+
+
+@test
+def threads_unanswered_versus_answered_by_the_identity():
+    r = only(verdict(comments=[comment(1, "reviewer")])[0], "threads")
+    assert r["class"] == "not-ready" and "src/app.py:3" in r["detail"], r
+    only(verdict(comments=[comment(1, ME), comment(2, "reviewer", reply_to=1)])[0], "threads")
+    assert verdict(comments=[comment(1, "reviewer"), comment(2, ME, reply_to=1)])[0]["clears"] is True
+    assert verdict(comments=[comment(1, "reviewer"), comment(2, ME, reply_to=1),
+                             comment(3, "reviewer", path="b.py")])[0]["refusals"][0]["detail"].startswith("1 thread")
+
+
+@test
+def review_pending_users_teams_and_copilot_timeline():
+    r = only(verdict(pr={"requested_reviewers": [{"login": "alice"}]})[0], "review_pending")
+    assert r["class"] == "not-ready" and "alice" in r["detail"], r
+    only(verdict(pr={"requested_teams": [{"slug": "core"}]})[0], "review_pending")
+    asked = {"event": "review_requested", "requested_reviewer": {"login": "Copilot"}, "created_at": "2026-12-01T09:00:00Z"}
+    # Copilot left requested_reviewers but has not reviewed yet
+    only(verdict(timeline=[asked])[0], "review_pending")
+    # its bot login reviewed another commit: not on the head
+    only(verdict(timeline=[asked], reviews=[review(1, "copilot-pull-request-reviewer[bot]", "COMMENTED", commit="c" * 40)])[0],
+         "review_pending")
+    # a review on the head after the request answers it
+    ok = verdict(timeline=[asked], reviews=[review(1, "copilot-pull-request-reviewer[bot]", "COMMENTED")])[0]
+    assert ok["clears"] is True, ok["refusals"]
+    # a review on the head from before the request does not
+    only(verdict(timeline=[asked], reviews=[review(1, "copilot-pull-request-reviewer[bot]", "COMMENTED",
+                                                   at="2026-12-01T08:00:00Z")])[0], "review_pending")
+    # a pending (unsubmitted) review does not answer, a removed request is not pending
+    only(verdict(pr={"requested_reviewers": [{"login": "alice"}]}, reviews=[review(1, "alice", "PENDING")])[0],
+         "review_pending")
+    gone = {"event": "review_request_removed", "requested_reviewer": {"login": "Copilot"}, "created_at": "2026-12-01T09:30:00Z"}
+    assert verdict(timeline=[asked, gone])[0]["clears"] is True
+    # a lookalike login is not the requested reviewer
+    only(verdict(timeline=[{**asked, "requested_reviewer": {"login": "bob"}}],
+                 reviews=[review(1, "bobby", "COMMENTED")])[0], "review_pending")
+
+
+@test
+def changes_requested_latest_review_decides():
+    r = only(verdict(reviews=[review(1, "alice", "CHANGES_REQUESTED")])[0], "changes_requested")
+    assert r["class"] == "owner" and "alice" in r["detail"], r
+    only(verdict(reviews=[review(1, "alice", "CHANGES_REQUESTED"), review(2, "alice", "COMMENTED")])[0], "changes_requested")
+    assert verdict(reviews=[review(1, "alice", "CHANGES_REQUESTED"), review(2, "alice", "APPROVED")])[0]["clears"] is True
+    assert verdict(reviews=[review(1, "alice", "CHANGES_REQUESTED"), review(2, "alice", "DISMISSED")])[0]["clears"] is True
+    only(verdict(reviews=[review(1, "alice", "APPROVED"), review(2, "bob", "CHANGES_REQUESTED")])[0], "changes_requested")
+
+
+@test
+def author_is_not_the_identity():
+    r = only(verdict(pr={"user": {"login": "someone-else"}})[0], "author")
+    assert r["class"] == "owner", r
+    assert verdict(pr={"user": {"login": "Claude-Bot"}})[0]["clears"] is True  # logins compare case-insensitively
+
+
+@test
+def tier_missing_study_ambiguous_or_unknown():
+    for body in ("no guide here", "Review tier: because I said so", "Review tier: [study], because", "Review tier: [study] [security]",
+                 "Review tier: [check] [study]", "Review tier: [bogus]", "Review tier: [check]\nReview tier: [skim]", "", None):
+        v = verdict(pr={"body": body})[0]
+        assert "tier" in reasons(v), (body, v["refusals"])
+        assert next(r for r in v["refusals"] if r["reason"] == "tier")["class"] == "owner"
+    assert verdict(pr={"body": "Review tier: [study], because x"})[0]["tier"] == "[study]"
+    for tier in ("skim", "skip", "check"):
+        assert verdict(pr={"body": f"Review tier: [{tier}], because x"})[0]["clears"] is True, tier
+    # tier text is read only from the leading tags: a tag in the reason is prose
+    assert verdict(pr={"body": "Review tier: [check], because the old [study] area is gone"})[0]["clears"] is True
+
+
+@test
+def risk_tag_on_the_tier_line():
+    for line in ("Review tier: [check] [security]", "Review tier: [skim] [hotspot], because x", "Review tier: [skim] [made-up-tag]"):
+        r = only(verdict(pr={"body": line})[0], "risk_tag")
+        assert r["class"] == "owner", r
+    v = verdict(pr={"body": "Review tier: [check] [pii] [financial]"})[0]
+    assert v["risk_tags"] == ["[pii]", "[financial]"], v
+    v = verdict(pr={"body": "Review tier: [study] [security]"})[0]
+    assert reasons(v) == ["tier", "risk_tag"], v["refusals"]
+
+
+@test
+def risk_floor_one_entry_per_class_with_its_paths():
+    files = [{"filename": "package.json"}, {"filename": "web/package-lock.json"}, {"filename": ".github/workflows/ci.yml"}]
+    v = verdict(files=files)[0]
+    got = {r["floor"]: r for r in v["refusals"]}
+    assert reasons(v) == ["risk_floor", "risk_floor"] and list(got) == ["dependencies", "ci"], v["refusals"]
+    assert got["dependencies"]["paths"] == ["package.json", "web/package-lock.json"], got
+    assert got["ci"]["paths"] == [".github/workflows/ci.yml"] and got["ci"]["class"] == "owner", got
+    assert verdict(files=[{"filename": "db/migrations/001_add.sql"}])[0]["refusals"][0]["class"] == "one-way"
+
+
+@test
+def deploys_undeclared_when_the_line_or_file_is_missing():
+    for agents in ({"main": "# Rules\n"}, {}, {"main": "Merge deploys: staging\n"}, {"main": "Merge deploys:\n"},
+                   {"main": "```\nMerge deploys: dev\n```\n"}, {"main": "    Merge deploys: dev\n"},
+                   {"main": "Merge deploys: nothing | dev | prod\n"}):
+        r = only(verdict(agents=agents)[0], "deploys_undeclared")
+        assert r["class"] == "owner", (agents, r)
+    for line in ("Merge deploys: nothing", "Merge deploys: dev", "  Merge deploys: dev  "):
+        assert verdict(agents={"main": f"# R\n\n{line}\n"})[0]["clears"] is True, line
+    assert verdict(agents={"main": "Merge deploys: nothing\n"})[0]["merge_deploys"] == "nothing"
+
+
+@test
+def deploys_prod_is_one_way():
+    v = verdict(agents={"main": "Merge deploys: prod\n"})[0]
+    r = only(v, "deploys")
+    assert r["class"] == "one-way" and v["merge_deploys"] == "prod", v
+    only(verdict(agents={"main": "Merge deploys: dev\nMerge deploys: prod\n"})[0], "deploys")
+
+
+@test
+def agents_md_is_read_at_the_default_branch_only():
+    # the PR head's copy says prod, the default branch's says dev: only `main` counts
+    fake = Fake(agents={"main": "Merge deploys: dev\n", "feature/x": "Merge deploys: prod\n", HEAD: "Merge deploys: prod\n"})
+    v = mg.gate(REPO, PR, fake)
+    assert v["clears"] is True and v["merge_deploys"] == "dev", v
+    refs = [urllib.parse.parse_qs(urllib.parse.urlsplit(p).query)["ref"] for p in fake.paths if "contents/AGENTS.md" in p]
+    assert refs == [["main"]], refs
+    # and a head copy that declares dev doesn't rescue a default branch without the line
+    only(verdict(agents={"feature/x": "Merge deploys: dev\n", HEAD: "Merge deploys: dev\n"})[0], "deploys_undeclared")
+
+
+@test
+def files_incomplete_when_github_lists_fewer_files():
+    r = only(verdict(files=[{"filename": f"src/f{i}.py"} for i in range(150)], pr={"changed_files": 160})[0], "files_incomplete")
+    assert r["class"] == "owner" and "150 of 160" in r["detail"], r
+
+
+@test
+def error_on_any_failed_read():
+    endpoints = ["user", "/pulls/12/files", "/check-runs", "/status", "/reviews", "/comments", "/timeline", "contents/AGENTS.md"]
+    for ep in endpoints:
+        rc, out = cli(Fake(fail=[ep]))
+        assert rc == 2 and reasons(out) == ["error"] and out["clears"] is False, (ep, rc, out)
+        assert out["refusals"][0]["class"] == "owner" and "boom" in out["refusals"][0]["detail"], (ep, out)
+    rc, out = cli(Fake(fail=["repos/o/r/pulls/12"]))  # the PR itself (matches the files path too; first read fails)
+    assert rc == 2 and reasons(out) == ["error"], out
+    # a 404 on AGENTS.md is the missing declaration, not a read failure; other statuses are errors
+    only(verdict(agents={})[0], "deploys_undeclared")
+
+
+@test
+def error_on_a_response_it_cannot_read():
+    assert reasons(verdict(pr={"changed_files": None})[0]) == ["error"]
+    assert reasons(verdict(identity="")[0]) == ["error"]
+    assert reasons(mg.gate(REPO, PR, lambda path, method="GET", fields=None: {"login": ME} if path == "user" else {"x": 1})) == ["error"]
+    assert reasons(mg.gate(REPO, PR, lambda *a, **k: None)) == ["error"]
+
+
+# --- one test per floor class ------------------------------------------------------------------------
+
+FLOOR_CASES = {
+    "dependencies": ["package.json", "web/package.json", "yarn.lock", "Cargo.lock", "package-lock.json", "bun.lockb",
+                     "pyproject.toml", "requirements.txt", "requirements-dev.txt", "go.mod", "go.sum", "Cargo.toml",
+                     "Gemfile", "Gemfile.lock", "Package.swift", "Package.resolved", "build.gradle.kts", "settings.gradle",
+                     "gradle/wrapper/gradle-wrapper.properties", "pom.xml", ".tool-versions", ".python-version", ".nvmrc",
+                     ".terraform-version", "vendor/lib/x.go"],
+    "ci": [".github/workflows/ci.yml", ".github/dependabot.yml", ".gitlab-ci.yml", ".circleci/config.yml", "CODEOWNERS",
+           ".github/CODEOWNERS", ".pre-commit-config.yaml"],
+    "migrations": ["db/migrations/001.py", "app/migrate/x.rb", "svc/alembic/env.py", "prisma/schema.prisma", "q.sql",
+                   "api/schema.json", "api/v1/orders.proto", "openapi.yaml", "openapi-v2.json", "api.graphql",
+                   "schema.graphqls", "firestore.rules", "firestore.indexes.json", "storage.rules", "database.rules.json"],
+    "auth": ["src/auth/login.py", "oauth_client.go", "OAuthClient.java", "lib/oidc.ts", "saml.xml", "sso-config.yml",
+             "loginForm.tsx", "iam/roles.tf", "rbac.yaml", "acl.go", "permissions.py", "permission_map.go", "crypto/aes.go",
+             "jwt-verify.js", "reset_password.py", "credentials.json", "authn/x.go", "authz.go", "src/Auth.swift"],
+    "secrets": ["secrets/prod.yaml", "x/secrets/a.txt", ".sops.yaml", "prod.sops.yaml", "access.map", ".env", ".env.local",
+                "key.age", "tls.pem", "signing.key", "cert.p12", "release.keystore"],
+    "release": ["version.txt", "VERSION", "CHANGELOG.md", ".goreleaser.yaml", ".goreleaser.yml", "release-please-config.json",
+                ".release-please-manifest.json"],
+    "infrastructure": ["main.tf", "prod.tfvars", "x.hcl", "terraform/x", "infra/a.yaml", "infrastructure/b", "k8s/dep.yaml",
+                       "kubernetes/x.yaml", "helm/Chart.yaml", "charts/x/values.yaml", "Pulumi.dev.yaml", "main.bicep"],
+    "deploy": ["Dockerfile", "Dockerfile.dev", "docker-compose.yml", "compose.yaml", "docker-compose.prod.yaml", "deploy/x.sh",
+               "deployment/y", "cloudbuild.yaml", "cloudbuild-dev.yaml", "app.yaml", "firebase.json", ".firebaserc", "fly.toml",
+               "vercel.json", "netlify.toml", "wrangler.toml", "Procfile", "skaffold.yaml", "fastlane/Fastfile"],
+    "agent-rules": ["AGENTS.md", "docs/AGENTS.md", "CLAUDE.md", "sub/CLAUDE.md", "GEMINI.md", "REVIEW.md", ".claude/settings.json",
+                    ".cursor/rules/a.mdc", ".codex/c.toml", ".agents/x.md", ".grok/x", ".gemini/x", "tools/foo-plugin/x.json",
+                    "plugins/personal/skills/x/SKILL.md", "pkg/skills/a.md", "pkg/rules/core.mdc", "plugins/p/README.md",
+                    "standards/git.md", ".githooks/pre-commit", ".husky/pre-push"],
+}
+NOT_FLOOR = ["author.md", "authors.txt", "src/authorize.py", "README.md", "src/app.py", ".changelog/1234-fix.md",
+             ".changelog/fragment.md", "docs/guide.md", "src/cauthority.go", "Makefile", "tests/test_app.py",
+             "src/oauthy/x.go.bak2/readme", "web/index.html", "pkg/rules/core.md"]
+
+
+def floor_test(cls):
+    def run():
+        for path in FLOOR_CASES[cls]:
+            hits = mg.floor_classes(path)
+            assert cls in hits, f"{path} should be in {cls}, got {hits}"
+        # through the gate: one risk_floor entry for the class with the paths
+        v = verdict(files=[{"filename": p} for p in FLOOR_CASES[cls][:3]])[0]
+        entry = [r for r in v["refusals"] if r["reason"] == "risk_floor" and r["floor"] == cls]
+        assert len(entry) == 1 and entry[0]["paths"] == sorted(FLOOR_CASES[cls][:3]), v["refusals"]
+        assert entry[0]["class"] == ("one-way" if cls == "migrations" else "owner"), entry
+    run.__name__ = f"floor_class_{cls.replace('-', '_')}"
+    return run
+
+
+for _cls in FLOOR_CASES:
+    test(floor_test(_cls))
+
+
+@test
+def floor_cases_cover_every_class_in_the_script():
+    assert list(FLOOR_CASES) == [name for name, _, _ in mg.FLOOR], list(FLOOR_CASES)
+
+
+@test
+def floor_ignores_lookalikes_and_changelog_fragments():
+    for path in NOT_FLOOR:
+        assert mg.floor_classes(path) == [], f"{path}: {mg.floor_classes(path)}"
+    v = verdict(files=[{"filename": ".changelog/1234-fix.md"}, {"filename": "src/app.py"}], pr={"changed_files": 2})[0]
+    assert v["clears"] is True, v["refusals"]
+
+
+@test
+def floor_is_case_insensitive():
+    for path, cls in (("PACKAGE.JSON", "dependencies"), ("Agents.md", "agent-rules"), (".GitHub/Workflows/x.yml", "ci"),
+                      ("DB/MIGRATIONS/1.sql", "migrations"), ("SRC/AUTH/x.py", "auth"), ("dockerfile", "deploy"),
+                      ("Changelog.md", "release"), ("SECRETS/a", "secrets"), ("Main.TF", "infrastructure")):
+        assert cls in mg.floor_classes(path), (path, mg.floor_classes(path))
+
+
+@test
+def a_path_can_be_in_several_classes():
+    assert mg.floor_classes("infra/migrations/001.sql") == ["migrations", "infrastructure"], mg.floor_classes("infra/migrations/001.sql")
+    assert mg.floor_classes("plugins/auth/login.py") == ["auth", "agent-rules"]
+
+
+@test
+def rename_sources_count():
+    files = [{"filename": "src/new_name.py", "previous_filename": "db/migrations/001.sql", "status": "renamed"},
+             {"filename": "docs/agents-notes.md", "previous_filename": "AGENTS.md", "status": "renamed"}]
+    v = verdict(files=files)[0]
+    got = {r["floor"]: r["paths"] for r in v["refusals"]}
+    assert got == {"migrations": ["db/migrations/001.sql"], "agent-rules": ["AGENTS.md"]}, got
+    # a rename out of the floor into the floor counts through the new name too
+    assert "ci" in {r["floor"] for r in verdict(files=[{"filename": ".github/x.yml", "previous_filename": "x.yml"}])[0]["refusals"]}
+
+
+@test
+def removed_files_count():
+    v = verdict(files=[{"filename": "db/migrations/001.sql", "status": "removed"}])[0]
+    assert [r["floor"] for r in v["refusals"]] == ["migrations"], v["refusals"]
+
+
+# --- pagination ---------------------------------------------------------------------------------------
+
+@test
+def files_beyond_one_page_are_all_read():
+    files = [{"filename": f"src/f{i}.py"} for i in range(230)] + [{"filename": "package.json"}]
+    v, fake = verdict(files=files)
+    got = {r["floor"]: r["paths"] for r in v["refusals"]}
+    assert got == {"dependencies": ["package.json"]}, v["refusals"]  # the floor path is on page 3
+    pages_read = [p for p in fake.paths if "/files?" in p]
+    assert len(pages_read) == 3 and pages_read[-1].endswith("page=3"), pages_read
+    assert "files_incomplete" not in reasons(v)
+    # exactly one full page still reads the empty next page
+    v, fake = verdict(files=[{"filename": f"src/f{i}.py"} for i in range(100)], pr={"changed_files": 100})
+    assert v["clears"] is True and len([p for p in fake.paths if "/files?" in p]) == 2, v
+
+
+@test
+def other_lists_paginate_too():
+    runs = [{"name": f"c{i}", "status": "completed", "conclusion": "success"} for i in range(100)]
+    runs.append({"name": "late", "status": "completed", "conclusion": "failure"})
+    assert "late failed" in only(verdict(runs=runs)[0], "ci")["detail"]
+    reviews = [review(i, f"u{i}", "APPROVED") for i in range(1, 101)] + [review(101, "zed", "CHANGES_REQUESTED")]
+    assert "zed" in only(verdict(reviews=reviews)[0], "changes_requested")["detail"]
+    comments = [comment(i, ME, path=f"f{i}") for i in range(1, 101)] + [comment(101, "reviewer", path="last.py")]
+    assert "last.py" in only(verdict(comments=comments)[0], "threads")["detail"]
+
+
+# --- merging ------------------------------------------------------------------------------------------
+
+@test
+def merge_on_a_refusal_merges_nothing():
+    for over in ({"pr": {"draft": True}}, {"pr": {"user": {"login": "other"}}}, {"files": [{"filename": "AGENTS.md"}]},
+                 {"agents": {"main": "Merge deploys: prod\n"}}, {"pr": {"body": "Review tier: [study]"}}):
+        fake = Fake(**over)
+        rc, out = cli(fake, "--merge")
+        assert rc == 1 and out["clears"] is False and out["merged"] is False and "merge_commit_sha" not in out, (rc, out)
+        assert fake.puts == [], fake.puts
+        assert not any(m != "GET" for m, _ in fake.calls), fake.calls
+
+
+@test
+def merge_on_a_read_failure_merges_nothing():
+    fake = Fake(fail=["/reviews"])
+    rc, out = cli(fake, "--merge")
+    assert rc == 2 and out["merged"] is False and fake.puts == [], (rc, out)
+
+
+@test
+def merge_on_a_clearance_squashes_that_head():
+    fake = Fake()
+    rc, out = cli(fake, "--merge")
+    assert rc == 0 and out["clears"] is True and out["merged"] is True and out["merge_commit_sha"] == "b" * 40, (rc, out)
+    assert len(fake.puts) == 1, fake.puts
+    route, fields = fake.puts[0]
+    assert route == f"repos/{REPO}/pulls/{PR}/merge", route
+    assert fields == {"merge_method": "squash", "sha": HEAD, "commit_title": f"Add the thing (#{PR})",
+                      "commit_message": GOOD_BODY}, fields
+    assert fields["commit_message"].endswith("Assisted-by: Claude Code\n")
+    # the check ran before the PUT, in the same invocation
+    assert fake.calls.index(("GET", f"repos/{REPO}/pulls/{PR}")) < fake.calls.index(("PUT", f"repos/{REPO}/pulls/{PR}/merge"))
+
+
+@test
+def plain_check_never_writes():
+    fake = Fake()
+    rc, _ = cli(fake)
+    assert rc == 0 and fake.puts == [] and all(m == "GET" for m, _ in fake.calls)
+
+
+@test
+def a_head_that_moved_between_check_and_merge():
+    # 1. the PUT carries the head the gate checked, so GitHub refuses a moved head with a 409
+    fake = Fake(merge=mg.ApiError("HTTP 409: Head branch was modified. Review and try the merge again.", 409))
+    rc, out = cli(fake, "--merge")
+    assert rc == 2 and out["merged"] is False and out["clears"] is False and reasons(out) == ["error"], (rc, out)
+    assert "409" in out["refusals"][0]["detail"] and "merge_commit_sha" not in out, out
+    assert fake.puts[0][1]["sha"] == HEAD, fake.puts
+    assert len(fake.puts) == 1  # no retry
+    # 2. the head moved before --merge re-ran the checks: the PUT carries the new head, not the one first seen
+    fake = Fake()
+    rc, first = cli(fake)
+    assert first["head_sha"] == HEAD
+    fake.pr["head"]["sha"] = "d" * 40
+    rc, out = cli(fake, "--merge")
+    assert rc == 0 and out["head_sha"] == "d" * 40 and fake.puts[0][1]["sha"] == "d" * 40, (rc, out, fake.puts)
+    # 3. the new head has no checks yet: nothing merges
+    fake = Fake()
+    fake.pr["head"]["sha"] = "e" * 40
+    fake.runs = []
+    rc, out = cli(fake, "--merge")
+    assert rc == 1 and reasons(out) == ["ci"] and fake.puts == [], (rc, out)
+
+
+@test
+def a_merge_response_that_says_not_merged_is_an_error():
+    for resp in ({"merged": False, "message": "Pull Request is not mergeable"}, {"message": "ok"}, None, {"merged": True}):
+        fake = Fake(merge=resp)
+        rc, out = cli(fake, "--merge")
+        assert rc == 2 and out["merged"] is False and reasons(out) == ["error"], (resp, rc, out)
+    rc, out = cli(Fake(merge=mg.ApiError("HTTP 405: Pull Request is not mergeable", 405)), "--merge")
+    assert rc == 2 and "405" in out["refusals"][0]["detail"], out
+
+
+# --- the seam and the real gh call --------------------------------------------------------------------
+
+@test
+def nothing_in_the_environment_or_a_pr_swaps_the_api():
+    src = (scripts / "merge_gate.py").read_text()
+    assert "environ" not in src and "getenv" not in src and "import os" not in src, "merge_gate.py reads the environment"
+    r = subprocess.run([sys.executable, "-I", str(scripts / "merge_gate.py"), "--repo", "o/r", "--pr", "1"],
+                       capture_output=True, text=True, env={**os.environ, "MERGE_GATE_FIXTURE": "/nonexistent", "PATH": "/nonexistent"})
+    out = json.loads(r.stdout)
+    assert r.returncode == 2 and reasons(out) == ["error"], (r.returncode, r.stdout, r.stderr)  # real gh (absent here) is what it tried
+
+
+@test
+def gh_api_builds_the_call_and_reads_the_status():
+    with tempfile.TemporaryDirectory() as d:
+        log = Path(d) / "args.log"
+        stub = Path(d) / "gh"
+        stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >> "{log}"\n'
+                        'case "$*" in\n'
+                        '  *missing*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;\n'
+                        '  *merge*) echo \'{"sha": "f", "merged": true}\' ;;\n'
+                        '  *) echo \'{"login": "me"}\' ;;\n'
+                        'esac\n')
+        stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
+        old = os.environ["PATH"]
+        os.environ["PATH"] = f"{d}:{old}"
+        try:
+            assert mg.gh_api("user") == {"login": "me"}
+            assert mg.gh_api("repos/o/r/pulls/1/merge", "PUT", {"sha": "abc", "commit_message": "@not-a-file\nbody"})["merged"] is True
+            try:
+                mg.gh_api("repos/o/r/missing")
+            except mg.ApiError as e:
+                assert e.status == 404, e.status
+            else:
+                raise AssertionError("a gh failure did not raise")
+        finally:
+            os.environ["PATH"] = old
+        lines = log.read_text().splitlines()
+        assert lines[0] == "api -X GET user", lines
+        assert lines[1].startswith("api -X PUT repos/o/r/pulls/1/merge -f sha=abc -f commit_message=@not-a-file"), lines
+
+
+@test
+def details_from_outside_are_bounded_and_clean():
+    v = verdict(runs=[{"name": "x\x1b[31m" + "y" * 500, "status": "completed", "conclusion": "failure"}])[0]
+    d = only(v, "ci")["detail"]
+    assert len(d) <= mg.DETAIL_MAX and "\x1b" not in d, d
+
+
+failed = 0
+for fn in tests:
+    try:
+        fn()
+        print(f"ok   {fn.__name__}")
+    except AssertionError as e:
+        failed += 1
+        print(f"FAIL {fn.__name__}: {e}")
+    except Exception as e:  # noqa: BLE001 - a crash in a test is a failure of that test
+        failed += 1
+        print(f"FAIL {fn.__name__}: {type(e).__name__}: {e}")
+print(f"{len(tests) - failed}/{len(tests)} passed")
+sys.exit(1 if failed else 0)
