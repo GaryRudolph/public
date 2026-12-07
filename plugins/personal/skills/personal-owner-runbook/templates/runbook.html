@@ -191,6 +191,8 @@ function waitsOn(s) {
 // A tick counts only while its step is unchanged since: a step whose changedIn is newer
 // than the version stored with the tick is not done, so it shows its "changed" badge. A
 // tick with no version (written before ticks stored one) can't be compared and stands.
+// The same test marks the Owner's ticks the agent may replace with its own (reference.md
+// "Rows"): a stale one only, never a current one.
 function isDone(id) {
   if (!ticks[id]) return false;
   const s = data.steps.find((x) => x.id === id);

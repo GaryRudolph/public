@@ -69,6 +69,10 @@ var ticks = { A: "you", B: "you", C: "agent", D: "you" }, tickVer = { A: 2, B: 2
 const data = { steps: [{ id: "A", changedIn: 3 }, { id: "B", changedIn: 2 }, { id: "C" }, { id: "D", changedIn: 9 }] };
 eval(grab("isDone"));
 expectEq("a tick older than changedIn is not done", [isDone("A"), isDone("B"), isDone("C"), isDone("D"), isDone("Z")], [false, true, true, true, false]);
+// The agent may overwrite A's stale Owner tick (reference.md "Rows"): its own tick at the
+// current version marks the changed step done.
+ticks.A = "agent"; tickVer.A = 3;
+expectEq("an agent tick over a stale Owner tick counts", isDone("A"), true);
 // Saving: a refused save isn't uploaded again on every render, only once the text changes;
 // Send during a pending save reads as still saving. A fake db and a hand-run timer.
 eval(src.match(/const imgKey = .*;/)[0].replace("const", "var"));

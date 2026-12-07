@@ -88,8 +88,9 @@ text was saved; when the save failed the page sends `output` cut to fit with
 `truncated: true`, and no `fullOutputDoc`.
 
 - **`ok` with no stop hits:** judge the payload and, if it holds, write
-  `checks/<id>` as `{by: "agent", v: <meta/run.version>, at}`. Don't load
-  the full output.
+  `checks/<id>` as `{by: "agent", v: <meta/run.version>, at}`, over a
+  stale `by: "you"` tick too (its `v` older than the step's `changedIn`),
+  never over a current one. Don't load the full output.
 - **`stop` or `unclear`:** `ArtifactData` `get` of `fullOutputDoc` with
   `out_dir`. The doc holds one send's paste, so first check that
   `jq -r .sid <file>` equals the payload's `sid`; if it doesn't, it is

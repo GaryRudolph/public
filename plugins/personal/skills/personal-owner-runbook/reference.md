@@ -85,9 +85,13 @@ Who writes what:
 | `checks/<id>` `{by: "agent", v, at}` | the agent, after reading output |
 | `pastes/<id>` `{step, sid, output, images, verdict, at}` | the page, as the Owner pastes |
 
-Never overwrite or delete a `by: "you"` tick. A tick counts only while its
-step's `changedIn` is not newer than the tick's `v`; a tick with no `v`
-(written before ticks stored one) stands. Images are asset ids in
+A tick counts only while its step's `changedIn` is not newer than the
+tick's `v`; a tick with no `v` (written before ticks stored one) stands.
+Never overwrite or delete a current `by: "you"` tick. A stale one (its `v`
+older than the step's `changedIn`) no longer counts, so once you've judged
+the changed step's new output you may overwrite it with your own
+`{by: "agent", v, at}`; otherwise the step stays not done until the Owner
+ticks it again. Images are asset ids in
 `pastes/<id>.images`; the payload carries their `/_blob/` URLs.
 
 A paste is saved a moment after the Owner stops typing, under a fresh send
