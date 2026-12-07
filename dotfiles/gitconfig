@@ -17,7 +17,8 @@
 # matching fragment in ~/.config/git/ (managed by `make link-git` in this repo).
 # Anything else keeps the personal identity set above. When two match, the one
 # included later wins, so lolay/nowline* sits after lolay/.
-# Keep in step with __context_path_map in fish/conf.d/80-context.fish.
+# Mirrors __context_path_map in fish/conf.d/80-context.fish, except that the
+# shell treats lolay/nowline* as lolay; only the commit email stays nowline.
 [includeIf "gitdir:~/Projects/lolay/"]
 	path = ~/.config/git/lolay.gitconfig
 [includeIf "gitdir:~/Projects/agerpoint/"]
