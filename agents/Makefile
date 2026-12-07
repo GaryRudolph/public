@@ -530,7 +530,7 @@ test-secrets:
 test-release:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-release/tests/test-release.sh"
 
-# The orchestrate kit's offline tests (scripts, gate hook, workflow, manifests).
+# The orchestrate kit's offline tests (scripts, merge gate, worker guard, manifests).
 test-orchestrate:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-plan-orchestrate/tests/test-orchestrate.sh" "$(PLUGINS_DIR)/personal"
 
