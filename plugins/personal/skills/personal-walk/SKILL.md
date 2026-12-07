@@ -34,6 +34,18 @@ review, or whatever session the Owner asks for a PR's threads,
   milestone"); read it there and never re-ask what it records.
 - **Anywhere else**, a walk file (below).
 
+## Session title
+
+Where the session can be renamed, the turn that asks an item's question
+(the `❓ **Waiting on you:**` line) retitles the session 🚶 in place of ❓,
+so the Owner sees at a glance that it's a walk. Only the leading emoji
+changes (handle, tier and id stay). Any other line keeps its own emoji: 🔄
+while posting the outcomes, 🛑 when the walk is blocked on something other
+than an item (a push that won't land), ❓ for a plain `**Question:**`, 🏁
+once End's actions are done. Keep the `Waiting on you:` label for item
+questions and only those: the plugin's `title_guard.py` Stop hook reads it
+to expect 🚶.
+
 ## Start
 
 `scripts/walk_state.py <walk file>` (in a run,

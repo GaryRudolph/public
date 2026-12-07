@@ -221,6 +221,35 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a variation selector after the old emoji goes with it", run(rows_, tmp, ev_), True,
           ('"🏁 plover: x [exec]"',))
 
+    # a walk's question (❓ **Waiting on you:**) wears 🚶 in the title; every other line is unchanged
+    q = "❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** fix (recommended) **(b)** accept"
+    check("walk question, 🚶 title: allowed", run(turn("🚶", q), tmp, {"session_id": "w1"}), False)
+    got = run(turn("❓", q), tmp, {"session_id": "w2"})
+    check("walk question, ❓ title: blocks and asks for 🚶", got, True,
+          ('"🚶 m4 title hook"', "which a walk's title shows as 🚶", "(❓)"))
+    check("walk question, 🔄 title: blocks and asks for 🚶",
+          run(turn("🔄", q), tmp, {"session_id": "w3"}), True, ('"🚶 m4 title hook"',))
+    check("walk question, no title ever set: blocks and says 🚶",
+          run(turn(None, q), tmp, {"session_id": "w4"}), True, ("isn't in the transcript", "🚶"))
+    check("walk question labelled without the colon is still a walk question",
+          run(turn("🚶", "❓ **Waiting on you** 3 of 26"), tmp, {"session_id": "w5"}), False)
+    check("a plain question is no walk: ❓ title matches",
+          run(turn("❓", "❓ **Question:** which one?"), tmp, {"session_id": "w6"}), False)
+    check("a plain question is no walk: a 🚶 title is a mismatch",
+          run(turn("🚶", "❓ **Question:** which one?"), tmp, {"session_id": "w7"}), True,
+          ('"❓ m4 title hook"',), ("walk's title",))
+    check("a walk question quoted mid-message isn't the last status line",
+          run(turn("❓", f"{q}\n❓ **Question:** which one?"), tmp, {"session_id": "w8"}), False)
+    got = run(turn("🚶", "🏁 **Done:** walk handed to personal-plan"), tmp, {"session_id": "w9"})
+    check("walk ends 🏁: a 🚶 title is rewritten to 🏁 like any other", got, True, ('"🏁 m4 title hook"',))
+    got = run(turn("🚶", "🛑 **Blocked:** push failed"), tmp, {"session_id": "w10"})
+    check("walk blocked 🛑: a 🚶 title is rewritten to 🛑", got, True, ('"🛑 m4 title hook"',))
+    got = run(turn("🚶", "🔄 **Working:** posting the outcomes"), tmp, {"session_id": "w11"})
+    check("🔄 mid-walk: a 🚶 title is rewritten to 🔄", got, True, ('"🔄 m4 title hook"',))
+    rows_, ev_ = titled("🚶 plover: m6.2 check-in [deep]", "⏳ **Waiting** on CI", "w12")
+    check("🚶 is stripped whole from a run title when the state changes", run(rows_, tmp, ev_), True,
+          ('"⏳ plover: m6.2 check-in [deep]"',))
+
     check("off switch: allowed", run(turn("🔄", "🏁 **done** x"), tmp, {"session_id": "h12"},
                                      {"PERSONAL_TITLE_GUARD": "0"}), False)
     check("bad JSON on stdin: fails open", run(None, tmp, raw="{not json"), False)
