@@ -673,27 +673,27 @@ goes public (subtree split or Copybara).
 ### ⬜ m4 - Follow-ups from the run
 
 #### s1 - [exec] Allowlist the root's calls (C1)
-State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
+State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
 `agents/allowlists/`: `create_session`, `archive_session`, scheduled
 wakes, and exactly the Bash command `merge_gate.py --merge`; raw merge
 tools keep prompting. Tests per the allowlist suite. `[security]`.
 
 #### s2 - [exec] A hook that keeps a session's title on its status
-State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
+State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
 Deviation 19, C10. Where a session can be renamed, a Stop hook compares
 the emoji of the turn's last status line with the title's, and when they
 differ, or the title was never set, it blocks the stop once with the
 retitle to make. Covers every session, root or not.
 
 #### s3 - [exec] Close the worker guard's gaps (C7)
-State: running, PR 5, driver session_01BNKwNaQeYsWW1vuta1tqcr, since 07:13 UTC.
+State: running session_01BNKwNaQeYsWW1vuta1tqcr since 07:13 UTC, PR 5 (its driver).
 `disallowedTools` on `plan-worker` first (`merge_pull_request`,
 `push_files`, auto-merge, session and subagent tools), then the Bash
 pattern fixes (quoted words, `--git-dir`, registry options), each with a
 test. `[security]`.
 
 #### s4 - [exec] OSS starts in its own repo (C5)
-State: running, PR 6, driver session_01BNKwNYvDkMteqa2oLsRzrX, since 07:13 UTC.
+State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
 solo.md "Repos: monorepo by default" and core.md "One repo per product":
 OSS is its own repo from day one, consumed by the commercial repo as a
 published package (the nowline pattern); drop "a package that may go
@@ -703,14 +703,14 @@ public lives in the monorepo"; a two-line note for an unplanned carve-out
 half; point new OSS at its own scaffold.
 
 #### s5 - [exec] Write the `Merge deploys:` line (C9)
-State: running, PR 6, driver session_01BNKwNYvDkMteqa2oLsRzrX, since 07:13 UTC.
+State: running session_01BNKwNYvDkMteqa2oLsRzrX since 07:13 UTC, PR 6 (its driver).
 `personal-repo-baseline` and `personal-new-project` ask the Owner for the
 value per repo and write it, never guessing (this repo's own line is in
 m4.s6, D25). Fold in the cosmetic fix: #196's runbook template and
 `specs/owner-runbook.md` stop mentioning the merge-train digest.
 
 #### s6 - [deep] Root-mergeable prose rules in this repo (C9)
-State: running, PR 4, driver session_01BNKwNa2KPQQcJePiTXETFF, since 07:13 UTC.
+State: running session_01BNKwNa2KPQQcJePiTXETFF since 07:13 UTC, PR 4 (its driver).
 A per-repo opt-in in `merge_gate.py`: prose rules (standards and skills'
 Markdown, core.md) clear at `[skim]`/`[check]` with green CI; the gate
 itself, hooks, guards, `agents/allowlists/`, `.claude/` settings, CI and
