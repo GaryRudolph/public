@@ -224,10 +224,35 @@ scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
 `delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
 `ScheduleWakeup`). `tests/orchestrate_check.py` fails when one is missing.
 
-The guard is a deny list over `shell_scan.py`'s reading of the command, so the
-worker brief ([`briefs.md`](briefs.md)) still forbids every outward action
-and a worker reports any limit it broke. The denial tells the worker to stop
-and return the one question.
+The guard sees an outward command however it is spelled. It reads a quoted
+or escaped word as the plain word (`git 'push'`, `"git" push`,
+`gh pr 'create'`, `pu''sh`, `\git push`, a backslash-newline), but only a
+word that stands alone: a quoted string with a space or a `$` in it stays a
+string, so `echo "git push"`, `grep 'make release' f` and
+`git commit -m "git push fix"` pass. It skips the global options before the
+subcommand, with the value as its own word or after `=` (`git --git-dir . push`,
+`git -C d -c k=v push`, `gh -R o/r pr create`, `gh pr --repo o/r merge`,
+`npm --registry x publish`, `cargo +nightly publish`, `pnpm -r publish`,
+`yarn workspace p npm publish`, `uv --directory d publish`), accepts the
+tool named by a path (`/usr/bin/git`) or run through a wrapper with flags of
+its own (`exec -a x`, `stdbuf -o0`, `ionice -c 3`, `time -f %e`), reads a git
+alias set with `-c` that pushes or runs a shell, and finds a package
+publisher in `python -m twine`, `uvx twine`, `docker buildx build --push`
+and the other tools its docstring lists. A publish passes only with a
+`--dry-run` (or `--dry-run=true`) anywhere in the call, before or after the
+subcommand, so `npm --registry x publish --dry-run` passes and
+`npm publish --dry-run=false` doesn't. A package script named
+`release`, `publish` or `deploy` is caught behind `npm --prefix d run`,
+`pnpm --filter p run`, `yarn workspace p` and a bare `pnpm release`, and a
+script behind `bash -o pipefail`.
+
+The guard doesn't run a shell, so a command built from a variable
+(`g=git; $g push`), a command substitution's output, an escape inside
+`$'...'` and a git alias in a config file get past it. It is a deny list over
+`shell_scan.py`'s reading of the command, so the worker brief
+([`briefs.md`](briefs.md)) still forbids every outward action and a worker
+reports any limit it broke. The denial tells the worker to stop and return
+the one question.
 
 ## The consistency check and tests
 

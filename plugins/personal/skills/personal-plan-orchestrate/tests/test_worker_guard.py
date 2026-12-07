@@ -171,6 +171,150 @@ def the_guard_sees_a_command_after_shell_keywords_wrappers_and_command_strings()
             assert guard_bash(agent, command) is None, (agent, command)
 
 
+def missed(agent, commands):
+    """The commands in the list the guard lets through: every one should be denied."""
+    return [c for c in commands if not worker_denies(agent, c)]
+
+
+def wrongly_denied(agent, commands):
+    """The commands in the list the guard denies: every one should pass."""
+    return [c for c in commands if guard_bash(agent, c) is not None]
+
+
+QUOTED_BAD = (
+    # a quoted or escaped word in command or subcommand position is the same word to the shell
+    "git 'push'", 'git "push"', "'git' push", '"git" "push"', "git pu''sh", 'g""it push', "\\git push", "git pu\\sh",
+    "git $'push'", "'git' 'push' origin", "git \\\n push", "gi\\\nt push", "git push \\\n origin", "echo hi # it's\ngit 'push'",
+    "gh pr 'create' --fill", "gh 'pr' create --fill", "'gh' pr merge 3", 'gh "release" create v1', "gh workflow 'run' x.yml",
+    "gh pr 'merge' 3", "gh release 'upload' v1 x.tgz", "gh api -X 'POST' repos/o/r/git/refs", 'gh api --method "PUT" x',
+    "'goreleaser' release", "goreleaser 'publish'", "goreleaser 'release' --clean",
+    "'npm' publish", "npm 'publish'", "'cargo' publish", 'cargo "publish"', "pnpm 'publish'", "yarn 'publish'",
+    "'twine' upload dist/*", "twine 'upload' dist/*", "'docker' push x", "docker 'push' x", 'docker "image" push x',
+    "docker --context 'prod' push x", "gem 'push' x.gem", "'poetry' publish", "poetry 'publish'", "uv 'publish'", "'uv' publish",
+    "'make' release", "make 'release'", 'make "deploy-prod"', "make -C 'dir' release", "make MODE=x 'release'",
+    "'./release.sh'", "bash 'scripts/deploy.sh'", "scripts/'publish.sh'", "'bash' scripts/release.sh", "npm run 'release'",
+    "'npm' run release", "'bash' -c 'git push'", "'sh' -c \"make release\"", "bash -c git\\ push", "eval git\\ push",
+    "'env' git push", '"timeout" 5 git push', "'sudo' git push", "command 'git' push",
+)
+QUOTED_OK = (
+    # a quoted string or heredoc that only mentions the command stays a string: set aside, never read as a command
+    'echo "git push"', "echo 'git push'", "grep 'git push' f", 'grep "make release" notes.md', 'git commit -m "git push fix"',
+    "git commit -m 'make release'", 'echo "gh pr create"', "echo git 'push'", "git log --grep 'push'", "git commit -m 'push'",
+    "printf '%s\\n' 'git' 'push'", "echo 'npm' publish", "git config alias.p 'push'", "echo hi # it's git push\nls",
+    'echo "it\'s"; git status', "cat 'release.sh'", 'grep -n "release" scripts/x.sh', "ls 'release.sh'", "git add 'scripts/release.sh'",
+    "echo 'make' release", "echo \\git push", "echo \"$(echo git 'push')\"", "echo git\\ push", "git commit -m \"gh pr 'create'\"",
+    "git commit -F - <<'EOF'\ngit 'push'\nmake 'release'\nEOF", "printf 'npm publish\\n' > docs/x.md",
+    "shellcheck 'scripts/release.sh'", "bash -n 'scripts/deploy.sh'", "echo \"DRY_RUN=1 make release\"",
+    "git status 'push'",
+)
+
+GLOBAL_BAD = (
+    # a global option, with its value as a separate word or not, before the subcommand
+    "git --git-dir . push", "git --git-dir=. push", "git --work-tree x push", "git --work-tree=x push", "git -c k=v push",
+    "git -C dir push", "git -C 'a dir' push", "git --namespace n push", "git --no-pager push", "git --exec-path=/x push",
+    "git -c core.a=b -C d --git-dir g --work-tree w push origin", "git -c k=v -c x=y push", "git --super-prefix p push",
+    "git --config-env k=V push", "git --git-dir . --work-tree . -C . push", "/usr/bin/git push", "./git push",
+    "git -c alias.p=push p", "git -c alias.p='!git push' p", "git -c alias.p='push origin' p", "git -c alias.p=!make p",
+    "gh -R o/r pr create", "gh --repo o/r pr merge 3", "gh --repo=o/r pr merge 3", "gh -Ro/r pr create", "gh pr -R o/r create",
+    "gh pr --repo o/r merge 3", "gh pr -R o/r close 3", "gh --repo=o/r release create v1", "gh release -R o/r upload v1 x",
+    "gh -R o/r workflow run x", "gh workflow -R o/r run x", "gh -R o/r api -X POST x", "gh --hostname h api -f a=b x",
+    "gh -R o/r pr comment 3 -b hi", "gh pr update-branch 3", "gh pr lock 3", "/usr/bin/gh pr create",
+    "cargo +nightly publish", "cargo --locked publish", "cargo -Z unstable-options publish", "cargo --config k=v publish",
+    "cargo -C dir publish", "cargo --color always publish", "cargo --manifest-path x/Cargo.toml publish", "/usr/bin/cargo publish",
+    "cargo publish --registry x", "cargo publish --index https://x/index", "cargo publish --token t",
+    "npm --registry=x publish", "npm --registry x publish", "npm -w pkg publish", "npm --prefix dir publish", "npm publish --registry x",
+    "npm --workspace=a --workspace=b publish", "npm --userconfig f publish", "npm --otp 123456 publish", "npm -g publish",
+    "npm --registry x --tag next publish", "npm publish --dry-run=false", "npm publish --dry-run=0", "npm --dry-run=false publish",
+    "pnpm -r publish", "pnpm --filter x publish", "pnpm -C dir publish", "pnpm recursive publish", "pnpm --dir d publish",
+    "pnpm --registry x publish", "pnpm publish --registry x", "pnpm -F x publish",
+    "yarn --cwd d publish", "yarn workspace pkg npm publish", "yarn npm publish", "yarn workspaces foreach -A npm publish",
+    "yarn --registry x publish", "yarn publish --registry x", "yarn workspaces foreach --include a npm publish",
+    "twine upload --repository-url https://x dist/*", "python -m twine upload dist/*", "python3 -m twine upload dist/*",
+    "python3 -I -m twine upload dist/*", "uvx twine upload dist/*", "uv run twine upload dist/*", "pipx run twine upload dist/*",
+    "poetry --directory d publish", "poetry -C d publish", "poetry publish -r x", "poetry publish --repository x", "poetry -vv publish",
+    "poetry --project d publish", "uv --directory d publish", "uv --project d publish", "uv publish --publish-url x",
+    "uv publish --index x", "uv --offline publish", "uv --config-file f publish", "gem --config-file f push x.gem",
+    "/usr/bin/gem push x.gem", "bun publish", "bun --cwd d publish", "pdm publish", "hatch publish", "flit publish",
+    "maturin publish", "lerna publish", "changeset publish", "podman push x", "buildah push x", "dotnet nuget push x.nupkg",
+    "docker buildx build --push .", "docker --context prod buildx build -t x --push .", "docker manifest push x",
+    "docker compose push", "docker --context prod compose push", "/usr/bin/goreleaser release", "/usr/bin/docker push x",
+    "/usr/bin/npm publish", "/usr/local/bin/make release",
+)
+GLOBAL_OK = (
+    "git --git-dir . log", "git -C dir status", "git -c k=v commit -m x", "git --no-pager diff", "git -C dir log --grep push",
+    "git --git-dir=. status", "git -c alias.st=status st", "/usr/bin/git status", "git --work-tree w add .",
+    "gh -R o/r pr view 3", "gh --repo o/r pr list", "gh pr -R o/r view 3", "gh -R o/r release view v1", "gh -R o/r api repos/o/r/pulls/3",
+    "gh pr --repo o/r checks 3", "gh -R o/r workflow list", "gh --hostname h api -X GET x -f q=1", "gh pr diff 3 -R o/r",
+    "npm --registry=x publish --dry-run", "npm --registry x publish --dry-run", "npm --dry-run publish", "npm publish --registry x --dry-run",
+    "npm -w pkg publish --dry-run=true", "npm --prefix d publish --dry-run", "npm --registry x --tag next publish --dry-run",
+    "pnpm -r publish --dry-run", "pnpm --filter x publish --dry-run", "pnpm -C d publish --dry-run", "pnpm --dry-run publish",
+    "yarn npm publish --dry-run", "yarn workspace p npm publish --dry-run", "yarn workspaces foreach -A npm publish --dry-run",
+    "cargo publish --registry x --dry-run", "cargo publish --index https://x --dry-run", "cargo +nightly publish --dry-run",
+    "cargo --locked publish --dry-run", "cargo --dry-run publish", "cargo +nightly test", "cargo --locked build",
+    "poetry --directory d publish --dry-run", "poetry publish -r x --dry-run", "uv --directory d publish --dry-run",
+    "uv publish --index x --dry-run", "uv --project d publish --publish-url x --dry-run", "uv --directory d run pytest",
+    "poetry --directory d install", "bun publish --dry-run", "pdm publish --dry-run",
+    "npm --registry x view foo", "npm --registry=x install", "npm -w pkg test", "npm --prefix d run build", "pnpm -r test",
+    "pnpm --filter x build", "yarn --cwd d install", "yarn workspace p test", "twine check dist/*", "python -m twine check dist/*",
+    "python -m pytest", "docker buildx build .", "docker manifest inspect x", "docker compose build", "docker compose up -d",
+    "/usr/bin/npm install", "/usr/local/bin/make test", "git commit -m 'm1.s1 cargo publish docs'",
+)
+WRAPPER_BAD = ("exec -a x git push", "setsid git push", "stdbuf -o0 git push", "stdbuf -o 0 git push", "ionice -c 3 git push",
+               "/usr/bin/time -f %e git push", "time -p git push", "time -o /tmp/t git push", "doas git push", "unbuffer git push",
+               "setsid make release", "ionice -c 3 -n 7 npm publish")
+WRAPPER_OK = ("stdbuf -o0 echo git push", "time -p ls", "ionice -c 3 make test", "setsid echo git push", "exec -a x echo git push")
+RUNNER_BAD = ("npm run --workspace x release", "npm --prefix d run release", "npm -w x run deploy", "pnpm --filter x run release",
+              "pnpm release", "pnpm -r run publish-docs", "yarn release", "yarn deploy", "yarn workspace p run release", "bun run deploy",
+              "npm run-script release", "yarn workspace p release", "bash -o pipefail scripts/release.sh", "bash -x -o errexit ./deploy.sh",
+              "bash --rcfile f scripts/release.sh", "bash -x -- ./release.sh", "sh -e -- scripts/publish.sh", "bash -O extglob scripts/deploy.sh")
+RUNNER_OK = ("npm run --workspace x release -- --dry-run", "DRY_RUN=1 pnpm release", "pnpm install", "yarn build", "yarn test", "npm run -w x build",
+             "pnpm --filter x run build", "yarn workspace p test", "bash -o pipefail scripts/test.sh", "bash -x -o errexit ./build.sh",
+             "bash --rcfile f scripts/test.sh", "bun run build", "npm --prefix d run release --dry-run", "bash -o pipefail -n scripts/release.sh")
+
+
+@case
+def a_quoted_or_escaped_word_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, QUOTED_BAD), missed(agent, QUOTED_BAD)
+        assert not wrongly_denied(agent, QUOTED_OK), wrongly_denied(agent, QUOTED_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "git 'push'") is None, agent
+
+
+@case
+def a_global_option_before_the_subcommand_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, GLOBAL_BAD), missed(agent, GLOBAL_BAD)
+        assert not wrongly_denied(agent, GLOBAL_OK), wrongly_denied(agent, GLOBAL_OK)
+    for agent in OTHERS:
+        assert guard_bash(agent, "git --git-dir . push") is None, agent
+
+
+@case
+def a_wrapper_with_a_flag_of_its_own_cannot_hide_an_outward_command():
+    for agent in WORKERS:
+        assert not missed(agent, WRAPPER_BAD), missed(agent, WRAPPER_BAD)
+        assert not wrongly_denied(agent, WRAPPER_OK), wrongly_denied(agent, WRAPPER_OK)
+
+
+@case
+def a_package_script_or_shell_flag_value_cannot_hide_a_release_script():
+    for agent in WORKERS:
+        assert not missed(agent, RUNNER_BAD), missed(agent, RUNNER_BAD)
+        assert not wrongly_denied(agent, RUNNER_OK), wrongly_denied(agent, RUNNER_OK)
+
+
+@case
+def the_guard_scans_long_runs_of_options_and_quotes_in_linear_time():
+    for command in ("git " + "--git-dir x " * 3000 + "status", "git " + "--git-dir " * 3000 + "status", "npm " + "--registry " * 3000 + "view",
+                    "gh " + "-R " * 3000 + "pr view", "cargo " + "+a " * 3000 + "build", "echo " + "'a'\"b\" " * 3000 + "ok",
+                    "x" * 20000 + "/git status", "git " + "\\\n" * 3000 + "status",
+                    "echo '" + "a" * 30000, "echo " + "\\ " * 5000):
+        began = time.time()
+        guard_bash("personal:plan-worker", command)
+        assert time.time() - began < 5, command[:30]
+
+
 failed = 0
 for fn in cases:
     try:

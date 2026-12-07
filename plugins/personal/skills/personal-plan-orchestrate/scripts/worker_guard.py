@@ -7,17 +7,39 @@ releases and deploys. A worker can run an outward command its brief forbids,
 so this hook denies, when the hook input's agent_type names a worker:
 
 - the clearly outward commands: git push, gh pr and gh release subcommands
-  that write, gh workflow run, goreleaser release (or bare goreleaser)
-  without --snapshot or --skip=publish, goreleaser publish, announce and
-  continue, and the package publishers (npm, pnpm and yarn publish, cargo
-  publish, twine upload, docker push or docker image push after any global
-  options, gem push, poetry and uv publish)
-  unless they carry --dry-run;
+  that write (a pr's create, merge, close, reopen, ready, review, comment,
+  edit, update-branch, lock and unlock), gh workflow run, a gh api write,
+  goreleaser release (or bare goreleaser) without --snapshot or
+  --skip=publish, goreleaser publish, announce and continue, and the
+  package publishers (npm, pnpm and yarn publish, cargo publish, twine
+  upload, docker push, docker image push, docker buildx build --push and
+  docker manifest or compose push, podman and buildah push, gem push, poetry,
+  uv, bun, pdm, hatch, flit, lerna and changeset publish, maturin publish
+  and upload, dotnet nuget push) unless a --dry-run (or --dry-run=true) is
+  anywhere in the call, before or after the subcommand;
+- every one of those however the command is spelled: with global options
+  before the subcommand (`git --git-dir . push`, `git -C d -c k=v push`,
+  `gh -R o/r pr create`, `gh pr --repo o/r merge`, `npm --registry x publish`,
+  `cargo +nightly publish`, `pnpm -r publish`, `yarn workspace p npm
+  publish`, `uv --directory d publish`, `docker --context prod push`; an
+  option's value as its own word or after `=`); with any word quoted or
+  escaped (`git 'push'`, `"git" push`, `gh pr 'create'`, `pu''sh`,
+  `\\git push`, a backslash-newline); named by a path (`/usr/bin/git push`);
+  run through a wrapper with flags of its own (`exec -a x`, `stdbuf -o0`,
+  `ionice -c 3`, `time -f %e`, `setsid`, `doas`); a git alias set with `-c`
+  that pushes or runs a shell; or run as `python -m twine upload` or
+  `uvx twine upload`. Only a word that stands alone in command or
+  subcommand position is unquoted (shell_scan.unquote_words), so an argument
+  that merely mentions a command (`echo "git push"`, `grep 'make release' f`,
+  `git commit -m "git push fix"`) is a string and passes;
 - the repo's own publish, release and deploy scripts: a script run whose
   basename contains publish, release or deploy (`scripts/publish-formula.sh`,
-  `./release.sh`, `bash scripts/deploy.sh`, `python3 tools/release.py`), a
-  make target whose name does (`make release`, `make deploy-prod`), and an
-  npm, pnpm, yarn or bun `run` of such a package script, unless a dry-run
+  `./release.sh`, `bash scripts/deploy.sh`, `python3 tools/release.py`, a
+  shell script run past the shell's own options: `bash -o pipefail
+  scripts/release.sh`), a make target whose name does (`make release`,
+  `make deploy-prod`), and an npm, pnpm, yarn or bun run of such a package
+  script (with global options, a workspace or a filter before it; for pnpm,
+  yarn and bun the bare `pnpm release` too), unless a dry-run
   form is present: a DRY_RUN=1 prefix (or an `export DRY_RUN=1` earlier in
   the command, or DRY_RUN=1 as a make variable), --dry-run, and for make -n
   (--just-print, --recon). Reading, grepping, linting or syntax-checking
@@ -34,6 +56,13 @@ hooks file has no exit-2 fallback for it). A worker's Bash
 call with no command string is denied. Heredoc bodies and quoted strings
 are set aside before the checks, so a heredoc that writes "git push" or
 "make release" into a doc passes.
+
+What it can't read, because it doesn't run a shell: a command built from a
+variable (`g=git; $g push`), a command substitution's output used as a word,
+an escape inside `$'...'` (`$'\\x70ush'`), a git alias in a config file, and a
+tool's own option the OPTS pattern below reads wrong: one whose value starts
+with `-` or `+`. The brief and the agent's `disallowedTools` cover what a
+hook can't.
 """
 
 import json
@@ -47,25 +76,58 @@ from shell_scan import (ASSIGN, QUOTED, SEPARATOR, START, STDIN_SHELL, Timeout, 
 
 WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
 
-GIT_OPTS = r"(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*"
-# docker's global options before the subcommand (--context prod, --config dir, -H host), so a push that names its
-# context or config, as security.md "Explicit CLI Identity" asks, is still a push.
-DOCKER_OPTS = r"(?:\s+--?[\w-]+(?:=\S+|\s+(?!-)[^\s;&|]+)?)*"
+# A command word may be spelled with a path (`/usr/bin/git`, `./git`).
+PATH = r"(?:[^\s;&|()`<>]*/)?"
+# The options a tool takes before its subcommand (git -C dir, --git-dir . and --git-dir=. alike; gh -R o/r; docker
+# --context prod; npm --registry x; cargo --locked): an option word, with a value in the next word or after `=`. The
+# value is read as optional, so an option whose value is the subcommand's name still reads the other way and the
+# subcommand is seen; an option is never also its own value (a value does not start with `-` or `+`), so each word has
+# one reading and a long run of options is scanned in linear time.
+OPTS = r"(?:\s+-{1,2}\w[\w./:@%+,-]*(?:=\S+|\s+(?![-+])[^\s;&|]+)?)*"
+CARGO_OPTS = r"(?:\s+\+[\w.-]+|\s+-{1,2}\w[\w./:@%+,-]*(?:=\S+|\s+(?![-+])[^\s;&|]+)?)*"
+GIT = START + PATH + r"git" + OPTS
+GH = START + PATH + r"gh" + OPTS
+
+
+def writes(subcommand, words):
+    return re.compile(GH + r"\s+" + subcommand + OPTS + r"\s+(?:" + words + r")\b")
+
 
 OUTWARD = [
-    (re.compile(START + r"git" + GIT_OPTS + r"\s+push\b"), "git push"),
-    (re.compile(START + r"gh\s+pr\s+(?:create|merge|close|reopen|ready|review|comment|edit)\b"), "a gh pr command that writes"),
-    (re.compile(START + r"gh\s+release\s+(?:create|upload|edit|delete|delete-asset)\b"), "a gh release command that writes"),
-    (re.compile(START + r"gh\s+workflow\s+run\b"), "gh workflow run"),
+    (re.compile(GIT + r"\s+push\b"), "git push"),
+    # an alias set on the command line can be a push or any shell command
+    (re.compile(GIT + r"\s+-c\s+alias\.[^\s=]+=(?:!|''|\S*push)"), "a git alias that pushes or runs a shell"),
+    (writes("pr", "create|merge|close|reopen|ready|review|comment|edit|update-branch|lock|unlock"), "a gh pr command that writes"),
+    (writes("release", "create|upload|edit|delete|delete-asset"), "a gh release command that writes"),
+    (writes("workflow", "run"), "gh workflow run"),
     # `gh api` writes (a merge, a ref, file contents) would get around merge_gate.py: an explicit method other than
     # GET, or request fields with no explicit GET (fields make it a POST).
-    (re.compile(START + r"gh\s+api\b[^;&|\n]*\s(?:-X|--method)[=\s]*(?![Gg][Ee][Tt]\b)\S"), "a gh api write"),
-    (re.compile(START + r"gh\s+api\b(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
+    (re.compile(GH + r"\s+api\b[^;&|\n]*\s(?:-X|--method)[=\s]*(?![Gg][Ee][Tt]\b)\S"), "a gh api write"),
+    (re.compile(GH + r"\s+api\b(?![^;&|\n]*\s(?:-X|--method)[=\s]*[Gg][Ee][Tt]\b)"
                 r"[^;&|\n]*\s(?:-f|-F|--field|--raw-field|--input)\b"), "a gh api write"),
 ]
-PUBLISH = re.compile(START + r"(npm\s+publish|pnpm\s+publish|yarn\s+(?:npm\s+)?publish|cargo\s+publish|twine\s+upload|"
-                     r"docker" + DOCKER_OPTS + r"\s+(?:image\s+)?push|gem\s+push|poetry\s+publish|uv\s+publish)\b([^;&|\n]*)")
-GORELEASER = re.compile(START + r"goreleaser\b([^;&|\n]*)")
+TWINE = (r"(?:" + PATH + r"python[\d.]*" + OPTS + r"\s+-m\s+twine|(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run|poetry\s+run|pdm\s+run|hatch\s+run)"
+         + OPTS + r"\s+twine|" + PATH + r"twine)")
+# (what it is, the regex from the tool's name to the subcommand): `call` starts at the tool, and a --dry-run anywhere in
+# the call, before or after the subcommand, makes it a dry run.
+PUBLISHERS = [(what, re.compile(START + PATH + r"(?P<call>" + body + r")\b[^;&|\n]*")) for what, body in [
+    ("npm publish", r"npm" + OPTS + r"\s+publish"),
+    ("pnpm publish", r"pnpm" + OPTS + r"(?:\s+(?:recursive|multi|m))?\s+publish"),
+    ("yarn publish", r"yarn" + OPTS + r"(?:\s+workspace\s+\S+" + OPTS + r"|\s+workspaces\s+foreach" + OPTS + r")?(?:\s+npm)?\s+publish"),
+    ("cargo publish", r"cargo" + CARGO_OPTS + r"\s+publish"),
+    ("twine upload", TWINE + OPTS + r"\s+upload"),
+    ("docker push", r"docker" + OPTS + r"\s+(?:image\s+)?push"),
+    ("docker buildx build --push", r"docker" + OPTS + r"\s+(?:buildx" + OPTS + r"\s+)?(?:build|bake)\b[^;&|\n]*\s--push"),
+    ("docker manifest push", r"docker" + OPTS + r"\s+(?:manifest|compose)\s+push"),
+    ("podman push", r"(?:podman|buildah)" + OPTS + r"\s+(?:image\s+)?push"),
+    ("gem push", r"gem" + OPTS + r"\s+push"),
+    ("poetry publish", r"poetry" + OPTS + r"\s+publish"),
+    ("uv publish", r"uv" + OPTS + r"\s+publish"),
+    ("a publish", r"(?:bun|pdm|hatch|flit|lerna|changeset)" + OPTS + r"\s+publish"),
+    ("maturin publish", r"maturin" + OPTS + r"\s+(?:publish|upload)"),
+    ("dotnet nuget push", r"dotnet" + OPTS + r"\s+nuget" + OPTS + r"\s+push"),
+]]
+GORELEASER = re.compile(START + PATH + r"goreleaser\b([^;&|\n]*)")
 GORELEASER_SAFE = re.compile(r"--snapshot\b|--skip[= ]\S*\bpublish\b")
 GORELEASER_OTHER = {"build", "check", "healthcheck", "init", "jsonschema", "completion", "help", "man", "verify-license"}
 GORELEASER_SENDS = {"publish", "announce", "continue"}
@@ -79,6 +141,7 @@ DRY_EXPORT = re.compile(r"\bexport\s+(?:[A-Za-z_]\w*=\S*\s+)*DRY_RUN=(?:1|true|y
 QUOTED_DRY = re.compile(r"\bDRY_RUN=(['\"])(1|true|yes)\1")
 SCRIPT_EXT = re.compile(r"\.(?:sh|bash|zsh|py|rb|pl|js|mjs|cjs|ts)$")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "source", "."}
+SHELL_VALUE_FLAGS = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
 PYTHON = re.compile(r"^python(?:\d+(?:\.\d+)?)?$")
 OTHER_INTERPRETERS = {"node", "ruby", "perl", "deno", "bun", "tsx", "ts-node"}
 MAKES = {"make", "gmake"}
@@ -86,6 +149,10 @@ MAKE_VALUE_OPTS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--mak
                    "--new-file", "--what-if", "--assume-old", "--assume-new"}
 MAKE_DRY = {"-n", "--dry-run", "--just-print", "--recon"}
 RUNNERS = {"npm", "pnpm", "yarn", "bun"}
+# Options of these tools that take the next word as a value, which sit before the script's name.
+RUNNER_VALUE_FLAGS = {"-w", "--workspace", "--prefix", "-C", "--dir", "--filter", "-F", "--cwd", "--registry", "--userconfig",
+                      "--workspace-dir", "--filter-prod", "--loglevel"}
+RUN_WORDS = {"run", "run-script", "rum", "urn"}
 
 def dry_flag(words):
     return any(w == "--dry-run" or (w.startswith("--dry-run=") and w.split("=", 1)[1].lower() in TRUE) for w in words)
@@ -100,7 +167,15 @@ def script_of(word, args):
     if base in SHELLS:
         if "-n" in args or "-c" in args:
             return None
-        return next((a for a in args if not a.startswith("-")), None)
+        it = iter(args)
+        for a in it:
+            if a == "--":
+                return next(it, None)
+            if a in SHELL_VALUE_FLAGS:  # `-o pipefail` is an option and its value, not a script
+                next(it, None)
+            elif not a.startswith(("-", "+")):
+                return a
+        return None
     if PYTHON.match(base):
         it = iter(args)
         for a in it:
@@ -121,6 +196,28 @@ def script_of(word, args):
             rest = rest[1:]
         return rest[0] if rest else None
     return None
+
+
+def runner_script(base, args):
+    """The package script an npm, pnpm, yarn or bun command runs by name (`npm --prefix d run release`, `yarn workspace p
+    release`, `pnpm release`), or None. npm runs a script only through `run`; the others take a bare script name."""
+    words, it = [], iter(args)
+    for a in it:
+        if a == "--":
+            break
+        if a in RUNNER_VALUE_FLAGS:
+            next(it, None)
+        elif not a.startswith("-"):
+            words.append(a)
+            if len(words) == 4:
+                break
+    if base == "yarn" and words[:1] == ["workspace"]:
+        words = words[2:]
+    if words[:1] and words[0] in RUN_WORDS:
+        return words[1] if len(words) > 1 else None
+    if base == "npm" or not words or (base == "pnpm" and words[0] == "deploy"):
+        return None  # npm runs a script only through run; pnpm deploy copies a workspace package and deploys nothing
+    return words[0]
 
 
 def make_targets(args):
@@ -178,9 +275,10 @@ def named_problem(command, dry=False):
             if hits and not (dry or make_dry or variables.get("DRY_RUN", "").lower() in TRUE):
                 return f"make {hits[0]} without -n or DRY_RUN=1"
             continue
-        if base in RUNNERS and args[:1] in (["run"], ["run-script"]) and len(args) > 1 and OUTWARD_NAME.search(args[1]):
+        name = runner_script(base, args) if base in RUNNERS else None
+        if name and OUTWARD_NAME.search(name):
             if not dry:
-                return f"{base} run {args[1]} without --dry-run or DRY_RUN=1"
+                return f"{base} run {name} without --dry-run or DRY_RUN=1"
             continue
         script = script_of(word, args)
         if script and OUTWARD_NAME.search(name_of(script)) and not dry:
@@ -205,9 +303,10 @@ def problem(command, depth=0, dry=False):
     for rx, what in OUTWARD:
         if rx.search(command):
             return what
-    for m in PUBLISH.finditer(command):
-        if "--dry-run" not in m.group(2):
-            return f"{' '.join(m.group(1).split())} without --dry-run"
+    for what, rx in PUBLISHERS:
+        for m in rx.finditer(command):
+            if not dry_flag(command[m.start("call"):m.end()].split()):
+                return f"{what} without --dry-run"
     for m in GORELEASER.finditer(command):
         words = m.group(1).split()
         subs = {w for w in words if not w.startswith("-")}
