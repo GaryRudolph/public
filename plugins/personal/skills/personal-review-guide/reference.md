@@ -24,6 +24,19 @@ The script also lists paths whose names mention a risk area (review.md
 with lines removed. The first and last are prompts to read, not findings;
 a hotspot is a fact, and its area gets `[hotspot]`.
 
+## Visual paths
+
+`scripts/review_facts.py` lists the changed paths that usually draw
+something a person looks at, by the globs in its `VISUAL` table; a path in
+the `tests` bucket never counts. `pr_body_guard.py` uses the same table.
+Like the risk words, a hit is a prompt to render, not a finding.
+
+| Kind | Matches |
+| --- | --- |
+| Folders | `UI/`, `ui/`, `Views/`, `views/`, `Screens/`, `screens/`, `components/`, `pages/`, `layouts/`, `templates/`, `res/layout/` |
+| Apple and Android | `*View.swift`, `*Screen.swift`, `*Screen.kt`, `*Activity.kt`, `*Fragment.kt`, `*.storyboard`, `*.xib` |
+| Web | `*.tsx`, `*.jsx`, `*.vue`, `*.svelte`, `*.html`, `*.css`, `*.scss` |
+
 ## Review time
 
 Read the guide (about 2 minutes), then each area at its tag:

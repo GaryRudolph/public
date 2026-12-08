@@ -8,6 +8,17 @@ whose `Review tier:` line says `[study]` or `[check]` with no
 checks that they are present, nothing more: what they say is the
 personal-review-guide skill's job and the author's.
 
+A `[study]` or `[check]` PR whose diff changes a path that usually draws
+something a person looks at (review_facts.py's `VISUAL` table) also needs an
+image in the body (`<img` or `![`), an `Images: <link>` line, or a
+`not rendered: <why>` line (standards/review-visuals.md "Visual changes"): a
+table alone doesn't show a screen. The diff is the merge base of the PR's
+base (`--base`, `base=`, or origin's default branch) and its head (the
+current branch, or `origin/<head>` when another is named), in the hook's
+working directory, and only when that checkout's origin is the repo the PR
+is for. When any of that can't be worked out (no git, no such ref, a fork
+head, another repo), this check passes.
+
 It sees PR creation through:
 
 - `gh pr create`: the body is in the command (`--body`, a heredoc) or in
@@ -35,10 +46,13 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 PR_CREATE_PY = Path(__file__).resolve().parents[3] / "scripts" / "pr_create.py"
+ORIGIN_PY = Path(__file__).resolve().parents[3] / "scripts" / "origin.py"
+REVIEW_FACTS_PY = Path(__file__).resolve().parent / "review_facts.py"
 GUIDE = re.compile(r"##\s+Review guide", re.I)
 TIER = re.compile(r"Review tier:", re.I)
 # Where a line of the body starts: a JSON body's lines start after a literal \n.
@@ -49,14 +63,78 @@ LINE_START = r"(?:^|\n|\\n)[ \t]*"
 TAGGED_TIER = re.compile(LINE_START + r"Review tier:[ \t]*\[(study|check|skim|skip)\]", re.I)
 # A heading, not a mention.
 BEFORE_AFTER = re.compile(LINE_START + r"##+[ \t]+Before and after", re.I)
+# Evidence for a visual change: an embedded image, a link to the private page that holds them, or why not.
+RENDERED = re.compile(r"<img\b|!\[[^\]]*\]\(|" + LINE_START + r"Images:[ \t]*\S|not rendered:", re.I)
+GIT_TIMEOUT = 5
+
+
+def load(name, path):
+    """A sibling script as a module. Raises when it isn't there."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_pr_create():
     """The plugin's pr_create.py (plugins/personal/scripts). Raises when this copy of the skill has no plugin root above it."""
-    spec = importlib.util.spec_from_file_location("pr_create", PR_CREATE_PY)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load("pr_create", PR_CREATE_PY)
+
+
+def git(cwd, *args):
+    """git's stdout, stripped, or None on any failure."""
+    try:
+        r = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def target(pc, kind, argv, tool_input):
+    """`(owner/repo or None, base or None, head or None)` the PR names; None where it names none."""
+    if kind == "mcp":
+        owner, repo = tool_input.get("owner"), tool_input.get("repo")
+        named = f"{owner}/{repo}" if owner and repo else None
+        return named, tool_input.get("base") or None, tool_input.get("head") or None
+    if kind == "pr":
+        repos = pc.option_values(argv, ["--repo", "-R"])
+        bases = pc.option_values(argv, ["--base", "-B"])
+        heads = pc.option_values(argv, ["--head", "-H"])
+        return (repos[-1] if repos else None), (bases[-1] if bases else None), (heads[-1] if heads else None)
+    path = next(w for w in argv if not w.startswith("-") and pc.PULLS_PATH.search(w.split("?")[0]))
+    parts = path.split("?")[0].strip("/").split("/")
+    i = parts.index("repos")
+    fields = dict(v.split("=", 1) for v in pc.option_values(argv, ["-f", "-F", "--field", "--raw-field"]) if "=" in v)
+    return f"{parts[i + 1]}/{parts[i + 2]}", fields.get("base"), fields.get("head")
+
+
+def visual_changes(pc, kind, argv, tool_input, cwd):
+    """The PR's changed paths that usually draw something a person looks at; [] when that can't be worked out."""
+    named, base, head = target(pc, kind, argv, tool_input)
+    if git(cwd, "rev-parse", "--is-inside-work-tree") != "true":
+        return []
+    found = load("origin", ORIGIN_PY).read(cwd)
+    if not found.is_github:
+        return []
+    if named and named.lower() != f"{found.owner}/{found.repo}".lower():
+        return []
+    if base:
+        base_ref = f"origin/{base}"
+    else:
+        origin_head = git(cwd, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+        base_ref = origin_head.removeprefix("refs/remotes/") if origin_head else "origin/main"
+    head_ref = "HEAD"
+    if head and head != git(cwd, "branch", "--show-current"):
+        if ":" in head:
+            return []
+        head_ref = f"origin/{head}"
+    for ref in (base_ref, head_ref):
+        if git(cwd, "rev-parse", "--verify", "--quiet", ref + "^{commit}") is None:
+            return []
+    names = git(cwd, "-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=d", f"{base_ref}...{head_ref}")
+    if not names:
+        return []
+    return load("review_facts", REVIEW_FACTS_PY).visual_paths(names.splitlines())
 
 
 def read(path, cwd):
@@ -100,20 +178,33 @@ def decide(event):
     bodies = []
     pc = load_pr_create()
     if pc.MCP_CREATE.match(tool):
-        bodies.append(str(tool_input.get("body") or ""))
+        bodies.append((str(tool_input.get("body") or ""), "mcp", []))
     elif tool == "Bash":
         command = tool_input.get("command") or ""
         for kind, argv in pc.gh_calls(command):
             body = (gh_pr_create_body if kind == "pr" else gh_api_body)(pc, argv, command, cwd)
             if body is not None:
-                bodies.append(body)
-    for body in bodies:
+                bodies.append((body, kind, argv))
+    for body, kind, argv in bodies:
         missing = [what for what, rx in (("a `## Review guide` heading", GUIDE), ("a `Review tier:` line", TIER))
                    if not rx.search(body)]
         tier = TAGGED_TIER.search(body)
-        if tier and tier.group(1).lower() in ("study", "check") and not BEFORE_AFTER.search(body):
+        deep = tier and tier.group(1).lower() in ("study", "check")
+        if deep and not BEFORE_AFTER.search(body):
             missing.append("a `## Before and after` section, which a `[study]` or `[check]` PR needs "
                            "(a table, a diagram pair, or `None: <reason>`)")
+        if deep and not RENDERED.search(body):
+            try:
+                shown = visual_changes(pc, kind, argv, tool_input, cwd)
+            except Exception:  # noqa: BLE001 - fail open: this check is best effort
+                shown = []
+            if shown:
+                more = f" and {len(shown) - 3} more" if len(shown) > 3 else ""
+                missing.append(
+                    f"an image of the change, though the diff changes what a person looks at ({', '.join(shown[:3])}"
+                    f"{more}): a `[study]` or `[check]` PR shows it as a combined before and after image "
+                    "(standards/review-visuals.md \"Visual changes\"), an `Images: <link>` line, or "
+                    "`not rendered: <why>` under Validation; a table alone doesn't show a screen")
         if missing:
             return " and ".join(missing)
     return None

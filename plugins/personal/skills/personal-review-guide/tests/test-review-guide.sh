@@ -45,6 +45,7 @@ printf 'func Run() {}\n' > orders/worker_pool.go
 printf 'x\n' > orders/blockFactory.go
 printf 'x\n' > orders/OrderWorker.kt
 printf 'x\n' > orders/APIKey.kt
+mkdir -p app/UI tests/UI && printf 'x\n' > app/UI/Onboarding.swift && printf 'x\n' > tests/UI/OnboardingTests.swift
 printf 'package orders\nfunc Put() {}\nfunc Get() {}\nfunc List() {}\n' > orders/store.go
 cat > AGENTS.md <<'EOF'
 # Agents
@@ -93,6 +94,9 @@ expect_grep "  ...concurrency path"                      "concurrency worker: or
 expect_grep "  ...camelCase hump starts a word"          "concurrency worker: orders/OrderWorker.kt"
 expect_grep "  ...acronym then word splits"              "security key: orders/APIKey.kt"
 expect_nogrep "  ...no match inside a word"              ": orders/blockFactory.go"
+visual=$(awk '/^== paths a person may look at/{on=1; next} /^==/{on=0} on' "$work/out")
+if [ "$visual" = "  app/UI/Onboarding.swift" ]; then pass "  ...a screen path a person may look at, and not a test under UI/"
+else fail "  ...visual paths section: got '$visual'"; fi
 expect_grep "  ...hotspot changed, ranked first"         "1 6=2*3 orders/store.go"
 expect_grep "  ...review surfaces section, verbatim"      "### Rendered diagrams"
 expect_grep "  ...surface field kept"                     "- Preview: required"

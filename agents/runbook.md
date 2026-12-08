@@ -72,8 +72,10 @@ default for marketplaces added this way.
   `pr_body_guard.py` on `Bash` and MCP `create_pull_request`, denies
   creating a PR whose body has no `## Review guide` heading or
   `Review tier:` line, or no `## Before and after` heading when the tier is
-  `[study]` or `[check]` (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0`
-  in the environment turns it off.
+  `[study]` or `[check]`, or, at those tiers, no image, `Images:` line or
+  `not rendered:` line when the PR's diff changes a path a person may look
+  at (`personal-review-guide`); `PERSONAL_REVIEW_GUIDE=0` in the
+  environment turns it off.
   The card guard, `card_guard.py` on `spawn_task` and the cloud `create_session`,
   denies a card or session whose title has no tier tag or whose prompt has no
   `Model:` or `Preflight:` line;

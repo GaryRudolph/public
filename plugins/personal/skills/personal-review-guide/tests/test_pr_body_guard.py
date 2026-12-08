@@ -25,8 +25,13 @@ def run(event, env_extra=None, raw=None):
     return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+# Not a git checkout, so the visual-change check (which reads the hook's working directory's diff) stays out
+# of the tests that don't set one up.
+NOWHERE = tempfile.mkdtemp()
+
+
 def bash(command, cwd=None):
-    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or os.getcwd()}
+    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or NOWHERE}
 
 
 def check(name, got, want_deny, contains=None):
@@ -247,7 +252,7 @@ with tempfile.TemporaryDirectory() as d:
     check("-F body=@file with guide: allowed", run(bash("gh api repos/o/r/pulls -f title=x -F body=@b.md", d)), False)
 
 print("MCP")
-mcp = {"tool_name": "mcp__github__create_pull_request", "tool_input": {"owner": "o", "repo": "r", "body": GOOD}}
+mcp = {"tool_name": "mcp__github__create_pull_request", "tool_input": {"owner": "o", "repo": "r", "body": GOOD}, "cwd": NOWHERE}
 check("create_pull_request with guide: allowed", run(mcp), False)
 check("create_pull_request without: denied",
       run({"tool_name": "mcp__github__create_pull_request", "tool_input": {"body": "## Summary"}}), True)
@@ -257,7 +262,7 @@ check("update_pull_request: ignored", run({"tool_name": "mcp__github__update_pul
 
 print("before and after")
 def mcp_body(body):
-    return {"tool_name": "mcp__github__create_pull_request", "tool_input": {"body": body}}
+    return {"tool_name": "mcp__github__create_pull_request", "tool_input": {"body": body}, "cwd": NOWHERE}
 check("[check] without the section: denied, names it", run(mcp_body(NO_BA.format(tier="[check]"))), True,
       "`## Before and after` section")
 check("[study] with a risk tag, without it: denied", run(mcp_body(NO_BA.format(tier="[study] [security]"))), True,
@@ -300,6 +305,56 @@ check("gh api, [study] without it: denied",
 got = run(mcp_body("## Summary"))
 check("no guide and no tier: denied for those", got, True, "`Review tier:` line")
 check("...and the section isn't asked for", None if got and "`## Before and after` section" not in got else got, False)
+
+print("a [study] or [check] PR that changes what a person looks at")
+
+
+def sh(cwd, *args):
+    subprocess.run(args, cwd=cwd, check=True, capture_output=True,
+                   env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"})
+
+
+with tempfile.TemporaryDirectory() as d:
+    sh(d, "git", "init", "-q", "-b", "main")
+    sh(d, "git", "remote", "add", "origin", "https://github.com/o/r.git")
+    os.makedirs(os.path.join(d, "app", "UI"))
+    os.makedirs(os.path.join(d, "AppTests", "UI"))
+    open(os.path.join(d, "app", "core.swift"), "w").write("x\n")
+    sh(d, "git", "add", "-A")
+    sh(d, "git", "commit", "-qm", "base")
+    sh(d, "git", "update-ref", "refs/remotes/origin/main", "HEAD")
+    sh(d, "git", "switch", "-qc", "feature")
+    open(os.path.join(d, "AppTests", "UI", "OnboardingTests.swift"), "w").write("x\n")
+    open(os.path.join(d, "app", "core.swift"), "w").write("y\n")
+    sh(d, "git", "commit", "-qam", "tests and core")
+    sh(d, "git", "add", "-A")
+    sh(d, "git", "commit", "-qm", "test file")
+    pr = "gh pr create -t x --body '{}'"
+    check("no visual path, table only: allowed", run(bash(pr.format(GOOD), d)), False)
+    open(os.path.join(d, "app", "UI", "Onboarding.swift"), "w").write("x\n")
+    sh(d, "git", "add", "-A")
+    sh(d, "git", "commit", "-qm", "screen")
+    check("UI path, table only: denied, names the path", run(bash(pr.format(GOOD), d)), True, "app/UI/Onboarding.swift")
+    check("UI path with <img>: allowed", run(bash(pr.format(GOOD + '<img src="x.png" alt="Before and after">\n'), d)), False)
+    check("UI path with ![](...): allowed", run(bash(pr.format(GOOD + "![Before and after](x.png)\n"), d)), False)
+    check("UI path with Images: <link>: allowed", run(bash(pr.format(GOOD + "Images: https://claude.ai/x\n"), d)), False)
+    check("UI path with not rendered: allowed", run(bash(pr.format(GOOD + "- not rendered: no Aqua session\n"), d)), False)
+    check("UI path, [skim]: allowed", run(bash(pr.format(GOOD.replace("[check]", "[skim]")), d)), False)
+    check("--base names a ref that isn't there: fails open", run(bash(pr.format(GOOD) + " --base nope", d)), False)
+    check("--repo names another repo: fails open", run(bash(pr.format(GOOD) + " --repo x/y", d)), False)
+    check("--repo names this one: denied", run(bash(pr.format(GOOD) + " -R O/R", d)), True, "app/UI/Onboarding.swift")
+    check("fork head: fails open", run(bash(pr.format(GOOD) + " --head someone:feature", d)), False)
+    check("gh api to this repo: denied",
+          run(bash("gh api repos/o/r/pulls -f head=feature -f base=main -f body='" + GOOD + "'", d)), True,
+          "app/UI/Onboarding.swift")
+    mcp = {"tool_name": "mcp__github__create_pull_request", "cwd": d,
+           "tool_input": {"owner": "o", "repo": "r", "base": "main", "head": "feature", "body": GOOD}}
+    check("MCP to this repo: denied", run(mcp), True, "app/UI/Onboarding.swift")
+    check("MCP to another repo: fails open", run({**mcp, "tool_input": {**mcp["tool_input"], "repo": "s"}}), False)
+    sh(d, "git", "remote", "set-url", "origin", "https://gitlab.com/o/r.git")
+    check("origin isn't GitHub: fails open", run(bash(pr.format(GOOD), d)), False)
 
 print("off switch and failing open")
 check("PERSONAL_REVIEW_GUIDE=0: allowed", run(bash("gh pr create --fill"), {"PERSONAL_REVIEW_GUIDE": "0"}), False)

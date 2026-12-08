@@ -5,7 +5,8 @@ Prints what the agent needs to write a review guide for the change on the
 current branch: the base it diffs against, the commits, every changed file
 with its line counts and the bucket its path falls in, test lines removed,
 paths that name a risk area (security, financial, concurrency, PII), the
-changed files that are hotspots, each file's GitHub diff anchor, the repo's
+paths that usually draw something a person looks at, the changed files
+that are hotspots, each file's GitHub diff anchor, the repo's
 review surfaces, its docs map rows with the changed files each row's docs
 match, the PR template, and the plan, handoff and review files already on
 the branch.
@@ -80,6 +81,25 @@ RISK_WORDS = [
     ("pii", r"pii|personal|ssn|passport|birth|phone|email|consent|gdpr|kyc|medical|patient"),
 ]
 RISK_WORDS = [(tag, re.compile(rf"(?<![a-z0-9])(?:{words})")) for tag, words in RISK_WORDS]
+
+
+# Paths that usually draw something a person looks at: a screen, a page, a
+# layout, a style. A fact about the path only, like RISK_WORDS: a hit means the
+# change may need its before and after as images (review-visuals.md "Visual
+# changes"), and the agent decides. A test file never counts. Keep in step with
+# reference.md "Visual paths"; pr_body_guard.py uses the same table.
+VISUAL = [
+    "UI/*", "*/UI/*", "ui/*", "*/ui/*", "Views/*", "*/Views/*", "views/*", "*/views/*", "screens/*", "*/screens/*",
+    "Screens/*", "*/Screens/*", "components/*", "*/components/*", "pages/*", "*/pages/*", "layouts/*",
+    "*/layouts/*", "templates/*", "*/templates/*", "*/res/layout/*",
+    "*View.swift", "*Screen.swift", "*Screen.kt", "*Activity.kt", "*Fragment.kt", "*.storyboard", "*.xib",
+    "*.tsx", "*.jsx", "*.vue", "*.svelte", "*.html", "*.css", "*.scss",
+]
+
+
+def visual_paths(paths):
+    """The paths, in order, that match VISUAL and aren't in the tests bucket."""
+    return [p for p in paths if bucket(p) != "tests" and any(fnmatch.fnmatchcase(p, g) for g in VISUAL)]
 
 
 def risk_tokens(path):
@@ -407,6 +427,13 @@ def main():
             m = words.search(risk_tokens(f["path"]))
             if m:
                 print(f"  {tag} {m.group(0).lower()}: {f['path']}")
+
+    print("\n== paths a person may look at (path)")
+    shown = visual_paths([f["path"] for f in files if f["status"] != "D"])
+    for path in shown:
+        print(f"  {path}")
+    if not shown:
+        print("  none")
 
     # Ranked at the merge base, so its paths line up with the diff's even if
     # the base branch renamed a file since.
