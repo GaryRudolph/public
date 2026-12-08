@@ -112,6 +112,7 @@ Over-decomposition is visible in a plan before a line of code exists: how many n
 - The tagger reads the repo to tell new from existing, and writes the section from the steps' text; a step that names no files gets its best guess, marked `(guess)`.
 - The section is idempotent: a tagger re-run keeps it and adds a line per step added since; it never removes a line the Owner trimmed.
 - The Owner trims it when reviewing the plan: a file struck from Creates means "extend an existing file instead". The root reads it to keep parallel units off the same files (`personal-plan-orchestrate`'s `waves.md`).
+- A step may carry `Needs: none` or `Needs: sim`, `emu`, `display` or `port:<n>`: the one-at-a-time machine state it uses ([solo.md](solo.md#sessions-and-worktrees)). Omit it and the root decides: no head, except macOS, iOS and Android work, which defaults to one. Write `Needs:` only to override that, as `Needs: none` on a platform step that boots no device.
 - Every worker gets it. A worker that creates a file Creates lacks reports it with one line on why, and the PR review treats a new file that is neither in Creates nor explained as a finding. Over-decomposition across PRs is what the main review reads for ([solo.md](solo.md#review-in-three-layers-each-once)).
 
 ## Driver fit

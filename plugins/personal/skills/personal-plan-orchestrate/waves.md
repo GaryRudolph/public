@@ -10,7 +10,7 @@ this file is how to apply it.
 
 Contents: [What can start](#what-can-start) · [How a unit runs](#how-a-unit-runs) ·
 [The default for a plan with several PRs](#the-default-for-a-plan-with-several-prs) ·
-[Worktrees](#worktrees) · [Runner pools](#runner-pools) ·
+[Worktrees](#worktrees) · [Runner pools](#runner-pools) · [Heads](#heads) ·
 [Starting a child](#starting-a-child) · [When a unit returns](#when-a-unit-returns)
 
 ## What can start
@@ -28,6 +28,7 @@ A unit can start when all of these hold:
   <base>...origin/<branch>`. Hot files count
   ([git.md](../personal-standards/standards/git.md#hot-files)). Units that
   overlap run one after the other.
+- **Its head is free**, when it needs one ([Heads](#heads)).
 - **The repo's own rules allow it** ([`start.md`](start.md) step 6).
 
 ## How a unit runs
@@ -115,6 +116,37 @@ as it always did: the rules below cost it nothing but the order of starts.
   leaves `PENDING`, starts continue one at a time.
 - A child that started and disconnected is "Checking a child"'s
   replacement, which waits its turn under the same rules.
+
+## Heads
+
+A **head** is machine state one unit can use at a time: an iOS simulator, an
+Android emulator, a headed browser or desktop app on the display, a fixed
+port. Worktrees keep files apart, not this. Two subagents on one machine
+booting the same simulator, or sharing the Xvfb display (one screen, no
+window manager, so a screenshot of the root window sees both and a window
+resize hits every match), collide in ways that look like flaky tests.
+
+- **Default off.** A unit needs no head, except macOS, iOS and Android work,
+  which defaults on, and any unit whose checks or previews boot a device or a
+  headed app. Headless browsers, file-only previews (`preview.py`),
+  libraries, backends and web work need none. A step's `Needs:` in the plan
+  ([plan-tagging.md](../personal-standards/standards/plan-tagging.md#shape))
+  overrides either way; `Needs: none` is how a platform step that boots no
+  device opts out. A platform step whose checks might boot a device, where
+  the root can't tell, is treated as needing one: a false yes only
+  serializes work.
+- **Placement, in order.** A child session when the pool gives one: its own
+  machine, its own heads, in parallel. Else one subagent on the root's
+  runner, which has the head only if it is the right kind of machine (an iOS
+  simulator needs macOS), and the root itself uses none, so there is one
+  head slot, first in, first out. Else the unit stays `todo` and the root
+  says it waits for a capable runner, in its chat and on the Status line.
+- **Units with no head** run as above, and may run beside the head unit.
+- **A driver applies the same rule inside its own runner**: at most one
+  head-needing subagent at a time ([`briefs.md`](briefs.md)).
+- **Assumed, to confirm:** one session per runner. If a runner can host two
+  sessions, their heads collide too, and each session would need its own
+  device name and ports.
 
 ## Starting a child
 
