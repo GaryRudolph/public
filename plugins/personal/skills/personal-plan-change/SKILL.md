@@ -2,7 +2,8 @@
 name: personal-plan-change
 description: >-
   Discusses a change to a running plan with the Owner, then sends the run's
-  root one message; writes nothing. Use for "change the plan", "add a step
+  root one message, drafted in a scratch file the Owner reviews; commits
+  nothing. Use for "change the plan", "add a step
   to the run", "tell the orchestrator", "update the running plan", "send
   this to the root".
 ---
@@ -10,15 +11,36 @@ description: >-
 # personal-plan-change
 
 How the Owner changes a run that is already going, from any session. This
-session discusses the change, drafts one message, and sends it to the run's
-root once the Owner says so. The root decides where it lands
+session discusses the change, drafts one message in a scratch file the Owner
+reviews, and sends it to the run's root once the Owner says so. The root decides where it lands
 ([`changes.md`](../personal-plan-orchestrate/changes.md) in
 `personal-plan-orchestrate`). The model is
 [solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner).
 
-This skill **writes nothing**: no file, no commit, no card, no scheduled
-task, no session. The milestone file has one writer, the root, so a change
-reaches it only as that one message.
+This skill **writes nothing but its own draft**: one uncommitted file in
+`.scratch/`, deleted once sent. No commit, no card, no scheduled task, no
+session. The milestone file has one writer, the root, so a change reaches it
+only as that one message.
+
+## In the root
+
+When this session is the run's root (the file's `Root:` line names it), it
+doesn't hold the discussion: that would spend the root's context, the run's
+dearest.
+
+- **The Owner's message already states the change in full**: there is
+  nothing to discuss. Apply it as `personal-plan-orchestrate` SKILL.md "Which
+  role you are" says, a Deviation logged, and skip the rest of this skill.
+- **Otherwise** start a discussion child with `create_session`: the run's
+  repo, the root's model and effort, titled as
+  [`briefs.md`](../personal-plan-orchestrate/briefs.md) "Titles" says, and
+  the prompt `/personal:personal-plan-change for the run of specs/<topic>.md. You are
+  a discussion child; the root is <root session id>.` followed by the
+  Owner's words so far, quoted. Log it as a Decision log entry (`D<n>,
+  reversible: a discussion child for an Owner change, <session id>. Undo:
+  none needed.`), give the Owner its link in one line, and go on with the
+  run. Its message arrives as [`changes.md`](../personal-plan-orchestrate/changes.md)
+  says.
 
 ## Find the run
 
@@ -55,9 +77,19 @@ ask one question at most, and keep going until the Owner is satisfied.
 
 ## Draft the message
 
-Show the draft in a fenced block and ask "Send it?". Word it so the root can
-classify it without a second round trip: one change per message, the four
-classes below named, and every fact the root would otherwise ask for.
+Read [`changes.md`](../personal-plan-orchestrate/changes.md) first: it is
+how the root will read the message, so the draft names the class it will
+land in and flags what the root would park. Word it so the root can classify
+it without a second round trip: one change per message, the four classes
+below named, and every fact the root would otherwise ask for.
+
+Write the draft to `.scratch/plan-change-<topic>-<word>.md` (`<word>` a short
+random word), after checking that `.gitignore` covers `.scratch/`; if it
+doesn't, show the draft in a fenced block instead and say why. Hand the
+Owner the file to read rendered (on a runner, send it with `SendUserFile`,
+`display: render`; on a workstation, its path), and ask "Send it?" in one
+line. Reviewing a page is faster than reading a block in chat. The Owner may
+edit the file in place: read it again before sending.
 
 ```text
 Change for the run of specs/<topic>.md (<handle, if the file has one>), from the Owner via <this session's id>.
@@ -86,13 +118,15 @@ closed.
 ## Send
 
 Once, with `send_message` to the session id on the `Root:` line, the draft
-as approved. Then report in one line what you sent and to which session, and
+file's contents as they stand, then delete the file. Then report in one line what you sent and to which session, and
 end with the status line (core.md "Say where a session stands"): `⏳`
 waiting for the root's reply, which arrives as a peer message.
 
 - **The send fails** (the root is archived or unreachable): tell the Owner
-  in one sentence and stop. Don't retry in a loop, don't write the change
-  into a file or a card, and don't send it to another session. The Owner
+  in one sentence, naming the draft's path, and stop. Leave the draft
+  uncommitted where it is; on a runner, whose container is reclaimed, also
+  paste it in a fenced block so it outlives the session. Don't retry in a loop, don't commit it or put it
+  in a card, and don't send it to another session. The Owner
   decides: wait, or resume the run through `personal-plan-orchestrate`
   (`start.md` takeover), which reads the file and not this message.
 - **The root replies** (classified as X, written as Y, or parked in
@@ -103,7 +137,8 @@ waiting for the root's reply, which arrives as a peer message.
 ## Don't
 
 - Don't send before "send it", and don't send twice for one approval.
-- Don't edit the milestone file, open a PR or start a session, even if the
-  Owner asks to "just add the step". Say the root is the file's only
+- Don't edit the milestone file, open a PR or start a session ("In the
+  root" aside), even if the Owner asks to "just
+  add the step". Say the root is the file's only
   writer, and offer the message.
 - Don't send a change to a child or a driver. The root hands it down.
