@@ -385,25 +385,22 @@ GitHub server under another name (`mcp__plugin_engineering_github__...`) is
 denied too; any other tool that reaches it passes, and a non-worker always
 passes.
 
-`plan-worker.md`'s frontmatter closes the rest with `disallowedTools` (a
-comma-separated string, Claude Code's own field): each of `WRITE_TOOLS` on the
-`github` server (`mcp__github__<tool>`); `Agent` and `Task`, so a worker's nested
-subagent can't run outside the guard and a worker does its unit itself; the
-session tools (`create_session`, `archive_session`, `unarchive_session`,
-`interrupt_session`, `send_message`, `switch_environment`,
-`request_computer_folder`, `add_repo`, `subscribe_pr_activity`,
-`unsubscribe_pr_activity`, `watch_url`, `unwatch_url`,
-`create_environment`, `update_environment`), the card tool (`spawn_task`) and the
-scheduled-task tools (`send_later`, `create_trigger`, `update_trigger`,
-`delete_trigger`, `fire_trigger`, `CronCreate`, `CronDelete`,
-`ScheduleWakeup`). `tests/orchestrate_check.py` derives both the
-frontmatter's GitHub names and the hook's matcher from `WRITE_TOOLS`, and
-fails when one is missing or the matcher differs. Its own literal
+`plan-worker.md`'s frontmatter closes the rest with a `tools` allowlist
+(Claude Code's own field): Bash, Read, Edit, Write, Glob, Grep and Skill. Every
+MCP tool is left out (the GitHub writes, the session, environment, PR-watch,
+card and scheduled-task tools), and so are `Agent` and `Task`, so a worker's
+nested subagent can't run outside the guard and a worker does its unit itself,
+and `CronCreate`, `CronDelete` and `ScheduleWakeup`. An allowlist denies a tool
+the harness adds later by default; the deny list it replaced had to name each
+one, and it sat in every session's agent listing. `tests/orchestrate_check.py`
+fails when the allowlist is missing or names an MCP tool, a wildcard, or any
+of `FORBIDDEN` (`WRITE_TOOLS` on the `github` server and the tools above), and
+derives the hook's matcher from `WRITE_TOOLS`. Its own literal
 `MUST_DENY` list (`merge_pull_request`, `enable_pr_auto_merge`,
 `disable_pr_auto_merge`, `push_files`, `create_or_update_file`,
 `create_pull_request`, `update_pull_request`, `pull_request_review_write`,
 `add_issue_comment`, `issue_write`, `actions_run_trigger`) is checked
-against the guard, the matcher and the frontmatter each, so a tool dropped
+against the guard and the matcher each, so a tool dropped
 from `WRITE_TOOLS` and its copies together still fails.
 
 The guard sees an outward command however it is spelled. It reads a quoted

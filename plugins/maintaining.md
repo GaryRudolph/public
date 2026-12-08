@@ -69,23 +69,16 @@ harness's:
   form.
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
-  `workflows` field. The agent's `disallowedTools` frontmatter (a
-  comma-separated string) names each GitHub write tool as
-  `mcp__github__<tool>`: the tools that merge, push, open or edit a PR or an
-  issue, turn auto-merge on or off, comment, review, resolve or unresolve a
-  thread, hand work or a review to Copilot, trigger a workflow or create a
-  repository (`merge_pull_request`, `create_pull_request`, `issue_write`,
-  `add_issue_comment` and the rest, 25 in all). `worker_guard.py`'s
-  `WRITE_TOOLS` is the one list: the hook entry above denies the same tools on any server's name,
-  and `orchestrate_check.py` derives both the names it wants here and the
-  hook's matcher from it, reading a string or a YAML list. It also names
-  `Agent` and `Task` (a worker does its unit itself: a subagent of its
-  own would run outside `worker_guard.py`), the session, card and
-  scheduled-task tools, the environment tools (`add_repo`,
-  `create_environment`, `update_environment`) and the PR-watch tools
-  (`subscribe_pr_activity`, `unsubscribe_pr_activity`, `watch_url`,
-  `unwatch_url`: a worker inside a driver could drop the driver's PR watch);
-  `tests/orchestrate_check.py` fails when one is missing.
+  `workflows` field. The agent's `tools` frontmatter is an allowlist (Bash,
+  Read, Edit, Write, Glob, Grep, Skill), so every MCP tool is out: the GitHub
+  write tools (`worker_guard.py`'s `WRITE_TOOLS`, 25 in all, which the hook
+  entry above also denies on any server's name), the session, card,
+  environment and PR-watch tools (a worker inside a driver could drop the
+  driver's PR watch), and so are `Agent` and `Task` (a subagent of its own
+  would run outside `worker_guard.py`) and the scheduled-task tools.
+  `tests/orchestrate_check.py` fails when the allowlist is missing or names
+  an MCP tool, a wildcard or one of its `FORBIDDEN` names, reading a string
+  or a YAML list.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
 
