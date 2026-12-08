@@ -209,8 +209,19 @@ the message is the whole interface.
 reply that says what the Owner chose records that, their words in `Note:`;
 ask again only if the choice is unclear. A question back is a conversation
 turn: answer it and end with the reply line again. A message that doesn't
-answer records nothing (fail closed): keep the line open. `later` (or
+answer records nothing (fail closed): answer what it asked, and end with
+the item's one-line `❓ **Waiting on you:**` status line, not the full item
+again. `later` (or
 "skip") records `skipped`, walked again in the second pass.
+
+**Only the Owner's reply moves the walk.** Ask each item once and end the
+turn arming nothing: no scheduled wake, cron or background waiter to see
+whether they've answered. The 🚶 title and the push tell them. A wake from
+anything else (a PR event, a child's report, a fallback wake, a hook)
+records nothing and doesn't re-post the item: do the work it brings, say
+what changed in one sentence or not at all, with no status line, so the
+title keeps its 🚶 (core.md "Say where a session stands"), and end the turn. The Owner may
+answer hours later; the walk file holds the place.
 
 **Attachments.** The Owner may attach screenshots, logs or files to any
 item. Use them for the answer, and put their point in `Note:` in the

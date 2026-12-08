@@ -18,7 +18,9 @@ takes a turn to say it is standing by.
 What may start the next turn: a child's message, a returned subagent, the
 fallback wake, the harness reporting a child's failed turn, or the Owner.
 None of them is an answer to a question the root asked the Owner. Only the
-Owner's own message is.
+Owner's own message is. Nor is any of them a reason to ask again: the
+question stays in the file, the Status line and the title, and the root
+never schedules a wake to see whether the Owner has answered.
 
 - **The root never subscribes to a PR.** CI runs, bot reviews and comments
   wake the PR's driver.
@@ -38,8 +40,9 @@ or about 10 minutes out while a child is `PENDING`
 - At the end of every turn with a child running: delete the pending wake and
   schedule a new one, so it always counts from the last time the root
   looked.
-- With no child running: delete it. A wake with nothing to look at costs a
-  full read of the context.
+- With no child running: delete it, even mid-walk or with a question open
+  to the Owner. A wake with nothing to look at costs a full read of the
+  context.
 - After a compaction or a restart, find it in the harness's list instead of
   trusting memory.
 - No session exists to watch the others, and no child schedules anything.

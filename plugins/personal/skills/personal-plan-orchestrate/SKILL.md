@@ -89,6 +89,8 @@ scheduled wake), the root does these in order:
 5. **Leave.** Write the Status line, run `plan_state.py`, commit and push
    the run branch, keep exactly one fallback wake while a child runs, and
    end the turn. A wake that changed nothing gets one sentence and no commit.
+   A wake the Owner didn't send re-posts no question to them, mid-walk
+   included: it stands where it was asked.
 
 ## Phases
 
