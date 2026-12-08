@@ -212,6 +212,14 @@ turn: answer it and end with the reply line again. A message that doesn't
 answer records nothing (fail closed): keep the line open. `later` (or
 "skip") records `skipped`, walked again in the second pass.
 
+**Only the Owner's reply moves the walk.** Ask each item once and end the
+turn arming nothing: no scheduled wake, cron or background waiter to see
+whether they've answered. The 🚶 title and the push tell them. A wake from
+anything else (a PR event, a child's report, a fallback wake, a hook)
+records nothing and doesn't re-post the item: do the work it brings, say
+what changed in one sentence or not at all, and end the turn. The Owner may
+answer hours later; the walk file holds the place.
+
 **Attachments.** The Owner may attach screenshots, logs or files to any
 item. Use them for the answer, and put their point in `Note:` in the
 Owner's words, since the walk file can't hold the attachment and the

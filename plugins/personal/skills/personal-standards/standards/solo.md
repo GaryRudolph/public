@@ -73,10 +73,10 @@ A `[study]` or `[xdeep]` PR finishes its PR review before anything stacks on it.
 
 Every wake re-reads the root's whole context: cheap inside the prompt cache, full price after it ([Model price table](plan-models.md#model-price-table)), and under overage the cache drops to five minutes. Fewer wakes is the one lever that always works.
 
-- **No turn without work.** At any wait (CI, a child, the Owner) the root updates the file and ends the turn. No polling, no standing-by turns.
+- **No turn without work.** At any wait (CI, a child, the Owner) the root updates the file and ends the turn. No polling, no standing-by turns, and nothing scheduled to see whether the Owner has answered: a push notification and the session title already tell them.
 - **The root never holds a PR subscription.** Each PR gets one driver: a Sonnet child the root starts, which opens the PR, subscribes, runs `personal-ship-pr`'s draft round (review fixes, CI fixes) and reports only terminal states (merge-ready, blocked, merged) to the root. CI runs, bot reviews and comments wake the cheap driver, not the root. The driver's prompt says it holds the subscription, so no one else takes it.
 - **Workers end when their unit ends.** A builder hands its commits to the root and ends; an `[xdeep]` or `[deep]` worker never stays alive to watch CI. Workers return a short summary, not their transcript.
-- **Children are checked at every wake.** A child that ends cleanly may not report, so the root calls `get_session` on its live children whenever it wakes. While any child runs, the root keeps one scheduled self-wake about 90 minutes out as the fallback, and about 10 minutes out while a child is `PENDING`. No watchdog session.
+- **Children are checked at every wake.** A child that ends cleanly may not report, so the root calls `get_session` on its live children whenever it wakes. While any child runs, the root keeps one scheduled self-wake about 90 minutes out as the fallback, and about 10 minutes out while a child is `PENDING`. The fallback is for children only: a root waiting on nobody but the Owner keeps none, and one that fires mid-walk re-asks nothing. No watchdog session.
 
 **Budget.** Each check-in reports spend against the run's budget, and crossing it is a check-in item. Changes to the orchestrator itself are out of scope for a run.
 
@@ -89,7 +89,7 @@ Approving the plan approves the run. After that the root stops only for what the
 - **Batch what only the Owner can do.** Live checks that need a workstation (WebSockets, devices) wait for one pass per milestone, not one per PR.
 - **Check in** at each milestone boundary, or when every remaining step is parked: one summary (what landed with PR links, deviations, spend against the budget), then [the walk](#the-walk) of the queue, one-way items first, then discussion items. It covers the PRs opened since the last check-in, so no separate walk-through happens as each draft opens.
 - **A change to a running plan** goes through `personal-plan-change`, from any session: it discusses the change, drafts one message in a scratch file the Owner reviews, commits nothing, and sends the root one message once the Owner says "send it". Asked in the root, the root applies a change stated in full itself, and otherwise starts a discussion child, trusting that child's message as the Owner's word. The root classifies it (`personal-plan-orchestrate` `changes.md`), applies what is reversible and queues the rest.
-- **Fail closed on questions.** A walk question with no answer stays unanswered: silence, a timeout or a notification is never a yes ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
+- **Fail closed on questions.** A walk question with no answer stays unanswered: silence, a timeout or a notification is never a yes, and none of them re-posts the question ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)).
 
 ## Sizing the ask
 
