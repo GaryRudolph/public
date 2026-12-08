@@ -57,8 +57,9 @@ read tolerantly. A `get_session` result is as old as the call: a rename from out
 the parent's) isn't seen until the next `get_session`, so the hook can block on a rename already done or allow a stop
 whose title is wrong.
 
-A walk's question. `personal-walk` ends each item's message with a ❓ line labelled `**Waiting on you:**`. That label
-is the walk's own, so a last status line of the form `❓ **Waiting on you:** ...` is expected to sit over a 🚶 title,
+A walk's question. `personal-walk` ends each item's message with a ❓ line labelled `**Waiting on you:**` and then
+the item's position. Other sessions borrow the label for plain questions, so only the two together, a last status line
+of the form `❓ **Waiting on you:** 3 of 26 ...`, are expected to sit over a 🚶 title,
 so the walk shows at a glance. The title must lead with 🚶 then, and the block asks for it; ❓ in the title doesn't
 match. The signal is the line itself, so it works however the walk started (a slash command, the `Skill` tool, a
 root's inline check-in) and stops with the walk: the next plain ❓ question (`❓ **Question:**`) or any other state
@@ -96,7 +97,8 @@ STATUS = "🔄⏳❓🛑✅🏁"
 WALK = "🚶"  # a title's emoji while personal-walk asks a question; never a status line's
 TITLE = STATUS + WALK
 STATUS_LINE = re.compile(r"^[ \t]*([" + STATUS + r"])️?[ \t]*\*\*")
-WALK_LINE = re.compile(r"^[ \t]*❓️?[ \t]*\*\*Waiting on you:?\*\*")
+# the label and the item's position (`3 of 26`): the label alone is borrowed by plain questions
+WALK_LINE = re.compile(r"^[ \t]*❓️?[ \t]*\*\*Waiting on you:?\*\*[ \t]*\d+ of \d+\b")
 SAFE_CHARS = "A-Za-z0-9_.-"
 SAFE = re.compile(f"[^{SAFE_CHARS}]")
 MARKER = re.compile(f"[{SAFE_CHARS}]+\\+[{SAFE_CHARS}]+")  # what marker_name makes: SAFE parts joined by `+`
@@ -241,7 +243,7 @@ def session_title(content, me):
 
 
 def walk_question(text):
-    """Whether the last status line in text is a personal-walk item's question: `❓ **Waiting on you:** ...`."""
+    """Whether the last status line in text is a personal-walk item's question: `❓ **Waiting on you:** 3 of 26 ...`."""
     last = None
     for line in text.splitlines():
         if STATUS_LINE.match(line):
