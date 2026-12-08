@@ -31,7 +31,9 @@ Owner's own message is.
 ## The fallback wake
 
 A child that ends cleanly may never report, so while any child session runs
-the root keeps exactly one scheduled wake for itself, about 90 minutes out.
+the root keeps exactly one scheduled wake for itself, about 90 minutes out,
+or about 10 minutes out while a child is `PENDING`
+([`waves.md`](waves.md) "Runner pools").
 
 - At the end of every turn with a child running: delete the pending wake and
   schedule a new one, so it always counts from the last time the root
@@ -57,7 +59,8 @@ adapter has the calls.
 | Idle or finished, with no report | Reads its last message and applies it as the report. If that says nothing final, sends "check and report" ([`briefs.md`](briefs.md)) |
 | Waiting on a question | Treats it as a blocked child ([`rubric.md`](rubric.md)) |
 | Waiting on a permission prompt | Can't answer it. Queues a `decision` item naming the call, and runs the unit another way if one exists |
-| Failed, or disconnected | Reads its last events. Its pushed branch holds its work. Sends one message to restart it. Still down at the next wake: start a replacement on the same branch, archive the dead one, log a Deviation |
+| `PENDING`, no runner yet | Under about 20 minutes: leaves it, with the short wake. Past it: treats the pool as constrained, starts no more children, says so in its own chat and on the Status line, and uses subagents for new units ([`waves.md`](waves.md) "Runner pools") |
+| Failed, or disconnected | Reads its last events. Its pushed branch holds its work. Sends one message to restart it. Still down at the next wake: start a replacement on the same branch (paced as any start), archive the dead one, log a Deviation |
 | Working, with nothing new since the last fallback wake: no event, no commit on its branch, no change on its PR | Reads its last events. A loop (a rate limit, a retry) is interrupted and messaged once, then replaced |
 
 A child's status line and title are its own. The Owner reads the file.

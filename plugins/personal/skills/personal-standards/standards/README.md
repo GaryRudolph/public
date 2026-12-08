@@ -127,6 +127,7 @@ No Claude tier runs at `max`: it buys 1 to 3 points for about twice the cost.
 How one Owner runs many agents: a root session runs an approved plan from its milestone file, and the Owner's attention is the budget.
 
 - Approving the plan approves the run. The root stops only for one-way actions and for what only the Owner can decide, and keeps going on anything reversible, logging it for the walk ([When it involves the Owner](solo.md#when-it-involves-the-owner)).
+- Runner pools are capped and shared, so the root starts children one at a time, three live at most, and when a pool leaves one `PENDING` it says so and builds the rest in subagents, which hold no runner ([Sessions and worktrees](solo.md#sessions-and-worktrees)).
 - A script decides whether the root may merge; the root can only say no. The gate reads GitHub and the diff, never a label the author wrote ([PRs and merges](solo.md#prs-and-merges)).
 
 ### [Code Style](code-style.md)
