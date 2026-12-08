@@ -245,6 +245,11 @@ with tempfile.TemporaryDirectory() as tmp:
           run(turn(None, q), tmp, {"session_id": "w4"}), True, ("isn't in the transcript", "🚶"))
     check("walk question labelled without the colon is still a walk question",
           run(turn("🚶", "❓ **Waiting on you** 3 of 26"), tmp, {"session_id": "w5"}), False)
+    check("the label without an item's position is a plain question: ❓ title matches",
+          run(turn("❓", "❓ **Waiting on you:** make the edit and open a draft PR?"), tmp, {"session_id": "w13"}), False)
+    check("the label without an item's position doesn't ask for 🚶",
+          run(turn("🔄", "❓ **Waiting on you:** go?"), tmp, {"session_id": "w14"}), True,
+          ('"❓ m4 title hook"',), ("walk's title",))
     check("a plain question is no walk: ❓ title matches",
           run(turn("❓", "❓ **Question:** which one?"), tmp, {"session_id": "w6"}), False)
     check("a plain question is no walk: a 🚶 title is a mismatch",
