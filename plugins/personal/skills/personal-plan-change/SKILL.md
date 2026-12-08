@@ -34,7 +34,7 @@ dearest.
 - **Otherwise** start a discussion child with `create_session`: the run's
   repo, the root's model and effort, titled as
   [`briefs.md`](../personal-plan-orchestrate/briefs.md) "Titles" says, and
-  the prompt `/personal-plan-change for the run of specs/<topic>.md. You are
+  the prompt `/personal:personal-plan-change for the run of specs/<topic>.md. You are
   a discussion child; the root is <root session id>.` followed by the
   Owner's words so far, quoted. Log it as a Decision log entry (`D<n>,
   reversible: a discussion child for an Owner change, <session id>. Undo:
@@ -124,7 +124,8 @@ waiting for the root's reply, which arrives as a peer message.
 
 - **The send fails** (the root is archived or unreachable): tell the Owner
   in one sentence, naming the draft's path, and stop. Leave the draft
-  uncommitted where it is. Don't retry in a loop, don't commit it or put it
+  uncommitted where it is; on a runner, whose container is reclaimed, also
+  paste it in a fenced block so it outlives the session. Don't retry in a loop, don't commit it or put it
   in a card, and don't send it to another session. The Owner
   decides: wait, or resume the run through `personal-plan-orchestrate`
   (`start.md` takeover), which reads the file and not this message.
@@ -136,8 +137,8 @@ waiting for the root's reply, which arrives as a peer message.
 ## Don't
 
 - Don't send before "send it", and don't send twice for one approval.
-- Don't edit the milestone file, open a PR or start a session (the root's
-  discussion child in "In the root" aside), even if the Owner asks to "just
+- Don't edit the milestone file, open a PR or start a session ("In the
+  root" aside), even if the Owner asks to "just
   add the step". Say the root is the file's only
   writer, and offer the message.
 - Don't send a change to a child or a driver. The root hands it down.
