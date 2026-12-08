@@ -40,6 +40,13 @@ A unit can start when all of these hold:
 | A subagent on the tier's model, in a worktree | The root needs the result to choose what runs next, the unit fits one context, and nothing about it has to outlive the root's container | A start of seconds and a summary in the root's context. It dies with the root's container |
 | A child session on the tier's model | The unit has to run while the root sleeps: it holds a PR's subscription, runs for hours, lives in another repo, or needs `ultracode` (an audit-shaped `[xdeep]` step, [plan-tagging.md](../personal-standards/standards/plan-tagging.md#xdeep-upgrade-checklist)) | A cold start ([session-handover.md](../personal-standards/standards/session-handover.md#session-lifetime-and-context) has the figure), its own container and branch, a check at every wake and an archive at the end |
 
+**Lean toward the driver.** The root's context is the run's dearest: Opus,
+read again at every later wake for the life of the run. A unit whose result
+doesn't decide the next wave, and doesn't need the Decision log, goes to its
+PR's driver, which picks its own subagents, even though the driver starts
+slower than a subagent would. A constrained pool is the exception
+([Runner pools](#runner-pools)).
+
 A step whose output is a decision or a design note, with no code, has no
 PR. The root runs it, on its own tier itself and otherwise in a subagent
 that returns the note, and writes the result into the file, where the steps
@@ -50,8 +57,9 @@ that apply it read it.
 **One driver per PR.** For each PR in the wave the root starts one child
 session on the `[exec]` row of the table in
 [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session),
-on a branch the root names. The driver sends each of its steps to a subagent
-on that step's tier, opens the PR, runs
+on a branch the root names. The driver sends a step on another tier to a
+subagent on that tier's model, builds a step on its own tier itself or in a
+subagent, whichever keeps its context leaner, then opens the PR, runs
 [`personal-ship-pr`](../personal-ship-pr/SKILL.md) to merge-ready and holds
 the PR's subscription until it merges ([`briefs.md`](briefs.md) "Driver
 prompt"). One child per PR gives each PR one assigned branch and keeps every
