@@ -24,8 +24,9 @@ Owner's own message is.
   wake the PR's driver.
 - **Workers end with their unit.** A subagent returns its summary and is
   gone; nothing on a costly tier stays alive to watch CI.
-- **Drivers report three states only** (merge-ready, blocked, merged), so a
-  driver's fix round wakes nobody.
+- **Drivers report three states** (merge-ready, blocked, merged), plus
+  `built` when a later PR is cut from their branch, so a driver's fix
+  round wakes nobody.
 
 ## The fallback wake
 

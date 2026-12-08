@@ -308,10 +308,24 @@ base..HEAD against squash..new head), after a clean restack or `--finish`.
 Context lines don't count: a line another PR edited next to this layer's
 changes the hunk, not what the layer does. False when the squash was
 already in the branch. The driver tiers a resolved conflict whatever this
-prints (a moved line prints false), and a clean restack on true; only a
-`[study]` reopens the layer's PR review ([`prs.md`](prs.md) "Stacks").
+prints (a moved line prints false), and a clean restack on true. The tier
+says who decides; none reopens the layer's PR review ([`prs.md`](prs.md)
+"Stacks").
 `--finish` also prints `head`, `base`, `squash` and `new_head`, the shas
-the interdiff in `personal-ship-pr` reference.md "Restacking" needs.
+the interdiff in `personal-ship-pr` reference.md "Restacking" needs, and
+`conflicted`, the files it treated as resolved.
+
+    outside_conflicts=<files>|-|unknown
+
+Printed by `--finish` only: a clean restack wrote nothing. The files whose
+own changed lines differ after the restack (a zero-context patch id per
+file) and that were not conflicted. A resolution edits the
+conflicted files, so a file named here was rewritten: it is the layer's own
+code and reopens its PR review ([`prs.md`](prs.md) "Stacks" item 5), unless
+the interdiff shows the lines were already on main (a file another PR changed
+identically is named too). `-`
+when there is none, `unknown` after `--finish` of a restack an older copy
+started.
 
 ## The spend tally
 
