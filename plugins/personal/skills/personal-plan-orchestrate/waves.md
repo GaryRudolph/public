@@ -2,15 +2,16 @@
 
 A **unit** is the work one worker or child does and hands back: usually one
 PR's steps, sometimes a single step. A **wave** is every unit that can start
-now. The root starts the whole wave and never holds one unit back to watch
-another. The rule it applies is the table in
+now. The root starts every unit it can and never holds one unit back to
+watch another; children are the exception, paced by
+[Runner pools](#runner-pools). The rule it applies is the table in
 [solo.md](../personal-standards/standards/solo.md#how-the-root-runs-a-wave);
 this file is how to apply it.
 
 Contents: [What can start](#what-can-start) · [How a unit runs](#how-a-unit-runs) ·
 [The default for a plan with several PRs](#the-default-for-a-plan-with-several-prs) ·
-[Worktrees](#worktrees) · [Starting a child](#starting-a-child) ·
-[When a unit returns](#when-a-unit-returns)
+[Worktrees](#worktrees) · [Runner pools](#runner-pools) · [Heads](#heads) ·
+[Starting a child](#starting-a-child) · [When a unit returns](#when-a-unit-returns)
 
 ## What can start
 
@@ -27,6 +28,7 @@ A unit can start when all of these hold:
   <base>...origin/<branch>`. Hot files count
   ([git.md](../personal-standards/standards/git.md#hot-files)). Units that
   overlap run one after the other.
+- **Its head is free**, when it needs one ([Heads](#heads)).
 - **The repo's own rules allow it** ([`start.md`](start.md) step 6).
 
 ## How a unit runs
@@ -60,12 +62,13 @@ CI and review event off the root and off the costlier models.
   root builds them in a worktree of the PR's branch;
 - their result decides what the next wave is, so a subagent in this turn
   beats a child's cold start;
-- the harness has no child sessions.
+- the harness has no child sessions, or the pool is constrained
+  ([Runner pools](#runner-pools)).
 
 Push the commits to the PR's branch, then start the driver with the prompt's
 "the steps are built" line: it only ships. Where the harness has child
-sessions a PR always gets its driver, so the subscription never lands on the
-root.
+sessions and runners come, a PR always gets its driver, so the subscription
+never lands on the root. With no driver, the root ships the PR itself.
 
 ## Worktrees
 
@@ -84,6 +87,67 @@ The root's checkout stays on the run branch, so no unit works in it
 - **On one machine, at most two units run their checks at once**, fewer on a
   small runner. A test that times out under load is rerun, never loosened.
 
+## Runner pools
+
+A pool's runners are the operator's, shared with the Owner's other runs, and
+the count can change. `mac-vm-gary` has 4, shared: an example, and even that
+number can't be relied on. The root never assumes a runner per child, so a
+wave's size is not the number of children it starts. A child with no runner
+sits `PENDING` (seen 2026-12-07: six of seven children on that pool, 12
+hours). The Owner may get more runners, and a run on a pool with room behaves
+as it always did: the rules below cost it nothing but the order of starts.
+
+- **One at a time, three live at most** (the Owner's number for now; a larger
+  pool is the Owner's to raise). Live means started and not yet archived.
+  Start one child, then check it once with the adapter's call: a child
+  already past `PENDING` (running) lets the next start in the same turn. One
+  still `PENDING` is recorded with its start time, the one fallback wake is
+  set about 10 minutes out (not 90) and the turn ends: the next start waits
+  for that wake. The root never polls or sleeps for it.
+- **A unit past the cap stays `todo`** until a live child ends.
+- **A child `PENDING` for about 20 minutes** stops all further starts. The
+  run is stalled, and the root says so in its own chat, in one line (the
+  pool if it knows it, the child, how long), and on the file's Status line:
+  the Owner reads both and can restart runners or add them. The root does
+  not take the work on itself: no building the waiting unit in a subagent,
+  no shipping its PR, no replacing or archiving the pending child, which
+  starts when a runner frees. It goes on with what it does anyway: merges,
+  restacks, answers, and the children already running. When the child
+  leaves `PENDING`, starts continue one at a time.
+- A child that started and disconnected is "Checking a child"'s
+  replacement, which waits its turn under the same rules.
+
+## Heads
+
+A **head** is machine state one unit can use at a time: an iOS simulator, an
+Android emulator, a headed browser or desktop app on the display, a fixed
+port. Worktrees keep files apart, not this. Two subagents on one machine
+booting the same simulator, or sharing the Xvfb display (one screen, no
+window manager, so a screenshot of the root window sees both and a window
+resize hits every match), collide in ways that look like flaky tests.
+
+- **Default off.** A unit needs no head, except macOS, iOS and Android work,
+  which defaults on, and any unit whose checks or previews boot a device or a
+  headed app. Headless browsers, file-only previews (`preview.py`),
+  libraries, backends and web work need none. A step's `Needs:` in the plan
+  ([plan-tagging.md](../personal-standards/standards/plan-tagging.md#shape))
+  overrides either way; `Needs: none` is how a platform step that boots no
+  device opts out. A platform step whose checks might boot a device, where
+  the root can't tell, is treated as needing one: a false yes only
+  serializes work.
+- **Placement, in order.** A child session when the pool gives one: its own
+  machine, its own heads, in parallel. Else one subagent on the root's
+  runner, which has the head only if it is the right kind of machine (an iOS
+  simulator needs macOS), and the root itself uses none, so there is one
+  head slot, first in, first out. Else the unit stays `todo` and the root
+  says it waits for a capable runner, in its chat and on the Status line.
+- **Units with no head** run as above, and may run beside the head unit.
+- **A driver applies the same rule inside its own runner**: at most one
+  head-needing subagent at a time ([`briefs.md`](briefs.md)).
+- **Assumed, to confirm:** one session per runner. If a runner can host two
+  sessions, their heads collide too, and each session would need its own
+  device name and ports.
+
 ## Starting a child
 
 1. Cut the PR's branch from its base and push it, without touching the
@@ -91,11 +155,13 @@ The root's checkout stays on the run branch, so no unit works in it
    base is the default branch's head, or the lower PR's for a stacked one.
    A child can only start from a revision the remote has, and the file then
    holds each PR's branch before its driver reports.
-2. Start it on that branch with the adapter's call and the prompt from
+2. Check [Runner pools](#runner-pools): fewer than three live, and no child
+   `PENDING` past the threshold. Otherwise the unit stays `todo`.
+3. Start it on that branch with the adapter's call and the prompt from
    [`briefs.md`](briefs.md).
-3. Record it ([`file.md`](file.md)): the row's `Driver`, the steps
+4. Record it ([`file.md`](file.md)): the row's `Driver`, the steps
    `running`.
-4. Leave (`SKILL.md` "Every wake" step 5). The root never waits on a child
+5. Leave (`SKILL.md` "Every wake" step 5). The root never waits on a child
    inside a turn.
 
 ## When a unit returns
