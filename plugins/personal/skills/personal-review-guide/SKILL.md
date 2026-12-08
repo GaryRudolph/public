@@ -48,7 +48,8 @@ python3 -I "${CLAUDE_PLUGIN_ROOT:-<plugin root>}/skills/personal-review-guide/sc
 
 It prints the base and merge-base, commits, each changed file with
 `+added -deleted`, its bucket, totals, test lines removed, paths naming a
-risk area, the changed files that are hotspots, each file's GitHub diff
+risk area, paths a person may look at (reference.md "Visual paths"), the
+changed files that are hotspots, each file's GitHub diff
 anchor and the GitHub `owner/repo`, the repo's review surfaces (and other `AGENTS.md` or
 `CLAUDE.md` headings about before/after, renders or snapshots), each row of
 its docs map (`## Docs`) with the changed files each doc it names matches,
@@ -105,6 +106,17 @@ or add a worktree to get the before.
 Choose the one view that explains the change for the visible
 `## Before and after` section; the rest go in the tier blocks. With nothing
 to show, the section is `None: <reason>`.
+
+When the facts list paths a person may look at, the change is a visual one
+until the code shows otherwise, whether or not the repo names a review
+surface, and a table or a design mockup doesn't stand in for it. Render the
+before and after: the surface's commands, the repo's screenshot tooling
+(run from the merge base with `git archive`, as for a surface), or a
+headless browser. If that can't be done here, write `not rendered: <why>`
+under Validation (the tool that's missing, the permission the runner
+lacks, the PR it waits on) and keep the table; a screen check moved to a
+runbook still gets that line. A UI-path change with nothing visibly
+different says `not rendered: no visible change` and why.
 
 ### 5. Tier, blast radius, review time, docs
 
@@ -175,7 +187,10 @@ change paragraphs).
 
 The plugin's PR hook (`scripts/pr_body_guard.py`) denies a body without
 `## Review guide` and `Review tier:`, or a `[study]` or `[check]` one
-without `## Before and after`; its message says how a repo turns it off.
+without `## Before and after`. It also denies a `[study]` or `[check]`
+body when the PR's diff changes a path a person may look at and the body
+has no image, `Images: <link>` line or `not rendered:` line; it passes
+when it can't work out the diff. Its message says how a repo turns it off.
 
 ## Don't
 

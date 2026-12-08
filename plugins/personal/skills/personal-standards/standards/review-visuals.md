@@ -27,7 +27,7 @@ Making the images:
 - **The recipe:** `montage -label Before before.png -label After after.png -tile 2x1 -geometry +12+12 -pointsize 28 -background white combined.png`, and `-tile 1x2` to stack. Install ImageMagick if it's missing; if you can't, link the gallery instead. Any tool that produces the same image is fine.
 - **One pair above the fold,** the one that shows the point; more in the tier block while they fit. A full-page screenshot with the change buried in it isn't a pair.
 - **Alt text says what to look at** (`Before (left) and after (right): both bars 72 px, tops aligned`), which also shows when an image doesn't load.
-- **Can't render the after** (no browser, needs credentials): say `not rendered: <why>` under Validation and keep the table of what differs. Never show a plan's mockup as the result.
+- **Can't render the after** (no browser, needs credentials, the capture tool isn't on the branch yet): say `not rendered: <why>` under Validation and keep the table of what differs. Moving a screen check to a runbook still takes that line. A change to a screen's code that draws nothing different says `not rendered: no visible change` and why. Never show a plan's mockup, or a link to the approved design, as the result.
 
 Hosting the images. They go only where the people who may see the change can already see them, never wider. Decide that first:
 
