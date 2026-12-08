@@ -96,6 +96,7 @@ by run and says what each needs. With a `Handle:` line in the file
 | The root | `⏳ plover: m6.2 wave 1 [deep]` (`<emoji> <handle>: <what it does> [<tier>]`) |
 | A driver | `🔄 plover/pr8: Run-handle titles and personal-plan-change [exec]` (`<emoji> <handle>/pr<PR row>: <the PR's title> [<tier>]`) |
 | Another child | `🔄 plover/m4.s14: <what it does> [<tier>]` (`<emoji> <handle>/<step id>: ...`) |
+| A discussion child | `🔄 plover/change: <the change in a few words> [deep]` (`<emoji> <handle>/change: ...`) |
 
 - The emoji is the session's status (core.md "Say where a session stands"):
   a child starts `🔄`, and the root's call to `create_session` titles it so.
