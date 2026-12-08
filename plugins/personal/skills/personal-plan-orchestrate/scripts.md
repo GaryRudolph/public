@@ -317,10 +317,13 @@ the interdiff in `personal-ship-pr` reference.md "Restacking" needs, and
 
     outside_conflicts=<files>|-|unknown
 
-The files whose own changed lines differ after the restack (a zero-context
-patch id per file) and that were not conflicted. A resolution edits the
+Printed by `--finish` only: a clean restack wrote nothing. The files whose
+own changed lines differ after the restack (a zero-context patch id per
+file) and that were not conflicted. A resolution edits the
 conflicted files, so a file named here was rewritten: it is the layer's own
-code and reopens its PR review ([`prs.md`](prs.md) "Stacks" item 5). `-`
+code and reopens its PR review ([`prs.md`](prs.md) "Stacks" item 5), unless
+the interdiff shows the lines were already on main (a file another PR changed
+identically is named too). `-`
 when there is none, `unknown` after `--finish` of a restack an older copy
 started.
 

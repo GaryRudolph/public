@@ -39,11 +39,13 @@ copy of this script started (it saved no base to compare against). Zero context,
 next to this layer's lines changes the layer's hunks without changing what
 the layer does. A caller tiers what changed when it is true (personal-ship-pr
 reference.md "Restacking"); the tier says who decides, and a resolution reopens no review by itself.
-`outside_conflicts=<files>|-|unknown` names the files whose own changed lines
-differ and that were not conflicted: a resolution edits the conflicted files,
-so a file named here was rewritten, which is the layer's own code and reopens
-its PR review. `--finish` also prints `conflicted`, the files it treated as
-resolved. `unknown` is a restack an older copy started (no saved base).
+After `--finish` only (a clean restack wrote nothing), `outside_conflicts=<files>|-|unknown`
+names the files whose own changed lines differ and that were not conflicted:
+a resolution edits the conflicted files, so a file named here was rewritten,
+which is the layer's own code and reopens its PR review (a file another PR
+changed identically is named too; the caller's interdiff check settles it).
+`--finish` also prints `conflicted`, the files it treated as resolved.
+`unknown` is a restack an older copy started (no saved base).
 
 Exit 0: restacked, or nothing to do (S already in the branch). Exit 2: a
 precondition failed (dirty tree, unknown commit, T not related to HEAD, a
@@ -128,7 +130,7 @@ def has_markers(path):
 def patch_id(repo, a, b, path=None):
     """The stable patch id of the zero-context diff a..b (of one path, when given), or "" for an empty diff."""
     cmd = ["diff", "--no-ext-diff", "--no-color", "--no-renames", "--unified=0", a, b]
-    diff = git(repo, *cmd, "--", path).stdout if path else git(repo, *cmd).stdout
+    diff = git(repo, *cmd, "--", f":(literal){path}").stdout if path else git(repo, *cmd).stdout
     return git(repo, "patch-id", "--stable", input_text=diff).stdout.split(" ", 1)[0] if diff else ""
 
 
@@ -188,7 +190,6 @@ def restack(args):
         fact("new_head", new)
         fact("files_vs_main", changed_files(repo, squash, new))
         fact("diff_changed", str(patch_id(repo, base, head) != patch_id(repo, squash, new)).lower())
-        fact("outside_conflicts", outside_conflicts(repo, base, head, squash, new, []))
         stop(0, "restacked")
     if tree.returncode != 1:
         raise GitError(f"git merge-tree: {tree.stderr.strip()}")
