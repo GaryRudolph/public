@@ -9,15 +9,15 @@
   a script that is gone.
 - MUST_DENY, a literal list kept apart from WRITE_TOOLS (merge, auto-merge,
   push, file writes, PR open and edit, reviews, comments, issue edits,
-  workflow runs), is denied by the guard, matched by HOOK_MATCHER and by the
-  registered write-tool hook, and named in plan-worker's disallowedTools: a
-  tool dropped from WRITE_TOOLS and its copies alike still fails.
-- plan-worker keeps `model: inherit`, lists in `disallowedTools` each of
-  worker_guard.py's WRITE_TOOLS as `mcp__github__<tool>` (the GitHub tools
-  that merge, push, open or edit a PR or an issue, comment, review, hand work
-  to Copilot, trigger a workflow or create a repository), Agent and Task (a
-  worker's own subagents would run outside the guard), and the session, card
-  and scheduled-task tools, and no other agent file is left over. A
+  workflow runs), is denied by the guard and matched by HOOK_MATCHER and by
+  the registered write-tool hook: a tool dropped from WRITE_TOOLS and its
+  copies alike still fails.
+- plan-worker keeps `model: inherit` and a `tools` allowlist (without one it
+  inherits every tool) drawn only from PERMITTED, so a tool added there
+  (Workflow, SendMessage, EnterWorktree) fails until this list is reviewed;
+  the message also names any MCP tool, wildcard or one of FORBIDDEN: worker_guard.py's WRITE_TOOLS as `mcp__github__<tool>`, Agent
+  and Task (a worker's own subagents would run outside the guard), and the
+  session, card and scheduled-task tools. No other agent file is left over. A
   worker_guard.py that doesn't import is a failure; the other checks still run.
 - Every link in SKILL.md resolves to a file.
 - The state, PR-state, queue-kind, header-state and decision-kind vocabularies
@@ -74,8 +74,8 @@ if set(agents) != {"plan-worker"}:
     errors.append(f"agent files {sorted(agents)} != ['plan-worker']")
 elif agents["plan-worker"].get("model") != "inherit":
     errors.append(f"plan-worker model {agents['plan-worker'].get('model')} != inherit")
-# The GitHub write tools are worker_guard.py's WRITE_TOOLS, the one list: the agent's disallowedTools names each on the
-# github server, and the hooks route them to the guard on any server (HOOK_MATCHER, checked below).
+# The GitHub write tools are worker_guard.py's WRITE_TOOLS, the one list: the hooks route them to the guard on any
+# server (HOOK_MATCHER, checked below), and the agent's tools allowlist may name none of them.
 try:
     import worker_guard  # noqa: E402 - scripts/ is on sys.path above
     WRITE_TOOLS, HOOK_MATCHER = tuple(worker_guard.WRITE_TOOLS), worker_guard.HOOK_MATCHER
@@ -83,8 +83,8 @@ except Exception as e:  # noqa: BLE001 - report it, run the rest
     WRITE_TOOLS, HOOK_MATCHER = (), None
     errors.append(f"worker_guard.py does not import: {type(e).__name__}: {str(e)[:200]}")
 # The write tools that must stay denied, named here and not read from WRITE_TOOLS: the checks below derive from that
-# list, so dropping a tool from it (and from the matcher and the agent alike) would otherwise pass. The guard, the hook's
-# matcher and the agent's disallowedTools must each name every one.
+# list, so dropping a tool from it (and from the matcher alike) would otherwise pass. The guard and the hook's matcher
+# must each name every one.
 MUST_DENY = (
     "merge_pull_request", "enable_pr_auto_merge", "disable_pr_auto_merge", "push_files", "create_or_update_file",
     "create_pull_request", "update_pull_request", "pull_request_review_write", "add_issue_comment", "issue_write",
@@ -96,8 +96,10 @@ for t in MUST_DENY if HOOK_MATCHER is not None else ():
         errors.append(f"worker_guard.py does not deny mcp__github__{t}, which must stay denied (MUST_DENY)")
     if not re.fullmatch(HOOK_MATCHER, f"mcp__github__{t}"):
         errors.append(f"worker_guard.HOOK_MATCHER does not match mcp__github__{t}, which must stay denied (MUST_DENY)")
-# disallowedTools is a comma-separated string or a YAML list; tool_names() reads both.
-REQUIRED_DISALLOWED = [f"mcp__github__{t}" for t in dict.fromkeys(MUST_DENY + WRITE_TOOLS)] + [
+# The only tools a worker may be given: it edits, runs checks and commits in its worktree, and loads standards.
+PERMITTED = {"Bash", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "NotebookEdit"}
+# tools is a comma-separated string or a YAML list; tool_names() reads both.
+FORBIDDEN = [f"mcp__github__{t}" for t in dict.fromkeys(MUST_DENY + WRITE_TOOLS)] + [
     "Agent", "Task",
     "mcp__claude-code-remote__create_session", "mcp__claude-code-remote__archive_session",
     "mcp__claude-code-remote__unarchive_session", "mcp__claude-code-remote__interrupt_session",
@@ -116,7 +118,7 @@ REQUIRED_DISALLOWED = [f"mcp__github__{t}" for t in dict.fromkeys(MUST_DENY + WR
 
 
 def tool_names(value):
-    """The names in a disallowedTools value: a comma-separated string, or a list (a YAML list or a flow list), or None
+    """The names in a tools value: a comma-separated string, or a list (a YAML list or a flow list), or None
     when it is neither."""
     if isinstance(value, str):
         value = value.strip()
@@ -129,14 +131,16 @@ def tool_names(value):
 
 
 if "plan-worker" in agents:
-    listed = tool_names(agents["plan-worker"].get("disallowedTools", ""))
-    if listed is None:
-        errors.append(f"plan-worker disallowedTools is a {type(agents['plan-worker'].get('disallowedTools')).__name__}, "
+    allowed = tool_names(agents["plan-worker"].get("tools", ""))
+    if allowed is None:
+        errors.append(f"plan-worker tools is a {type(agents['plan-worker'].get('tools')).__name__}, "
                       "not a comma-separated string or a list")
+    elif not allowed:
+        errors.append("plan-worker has no tools allowlist; without one it inherits every tool")
     else:
-        missing = [t for t in REQUIRED_DISALLOWED if t not in listed]
-        if missing:
-            errors.append(f"plan-worker disallowedTools lacks {missing}")
+        bad = sorted(t for t in allowed if t not in PERMITTED or t in FORBIDDEN or t.startswith("mcp__") or "*" in t)
+        if bad:
+            errors.append(f"plan-worker tools allows {bad}")
 if (kit / "claude-workflows").exists():
     errors.append("claude-workflows/ is gone from the design and must not come back")
 

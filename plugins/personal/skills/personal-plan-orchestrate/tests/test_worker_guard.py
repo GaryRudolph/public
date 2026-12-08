@@ -534,41 +534,42 @@ def the_hooks_route_every_github_write_tool_on_any_server_to_the_guard():
 
 
 @case
-def the_kit_check_wants_every_github_write_tool_disallowed_in_a_string_or_a_list():
+def the_kit_check_wants_a_tools_allowlist_with_no_write_tool_in_a_string_or_a_list():
     agent = (ROOT / AGENT_FILE).read_text()
-    line = re.search(r"^disallowedTools: (.*)$", agent, re.M)
-    assert line, "plan-worker.md has no disallowedTools line"
+    line = re.search(r"^tools: (.*)$", agent, re.M)
+    assert line, "plan-worker.md has no tools line"
     names = [n.strip() for n in line.group(1).split(",")]
-    assert len(worker_guard.WRITE_TOOLS) == 25, len(worker_guard.WRITE_TOOLS)
-    for tool in worker_guard.WRITE_TOOLS:
-        assert f"mcp__github__{tool}" in names, tool
+    assert "disallowedTools" not in agent and not any(n.startswith("mcp__") or n in ("Agent", "Task") for n in names), names
     assert check_kit_copy(lambda text: text)[0] == 0
-    for tool in worker_guard.WRITE_TOOLS:  # each name is required on its own
-        code, err = check_kit_copy(lambda text: text.replace(f"mcp__github__{tool}, ", "", 1))
-        assert code == 1 and f"mcp__github__{tool}" in err, (tool, code, err)
-    as_list = lambda text: text.replace(line.group(0), "disallowedTools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
+    # no allowlist inherits every tool, so it fails
+    code, err = check_kit_copy(lambda text: text.replace(line.group(0) + "\n", "", 1))
+    assert code == 1 and "no tools allowlist" in err, (code, err)
+    # a write tool, a subagent tool, any MCP tool, a scheduled-task tool or a wildcard in the allowlist fails
+    for extra in [f"mcp__github__{t}" for t in worker_guard.WRITE_TOOLS] + [
+            "Agent", "Task", "ScheduleWakeup", "CronCreate", "mcp__github__pull_request_read", "mcp__*", "*",
+            "Workflow", "SendMessage", "EnterWorktree", "RemoteTrigger"]:
+        code, err = check_kit_copy(lambda text, extra=extra: text.replace(line.group(0), f"{line.group(0)}, {extra}", 1))
+        assert code == 1 and "plan-worker tools allows" in err and extra in err, (extra, code, err)
+    as_list = lambda text: text.replace(line.group(0), "tools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
     assert check_kit_copy(as_list)[0] == 0  # a YAML list is read, not a crash
-    code, err = check_kit_copy(lambda text: as_list(text).replace("  - mcp__github__fork_repository", "  - Agent"))
-    assert code == 1 and "mcp__github__fork_repository" in err and "Traceback" not in err, (code, err)
-    code, err = check_kit_copy(lambda text: text.replace(line.group(0), "disallowedTools: [" + line.group(1) + "]"))
+    code, err = check_kit_copy(lambda text: as_list(text).replace("  - Bash", "  - Agent"))
+    assert code == 1 and "Agent" in err and "Traceback" not in err, (code, err)
+    code, err = check_kit_copy(lambda text: text.replace(line.group(0), "tools: [" + line.group(1) + "]"))
     assert code == 0, err  # a flow list
 
 
 # Write tools the GitHub MCP server exposes that the one list once missed (r4 review): named here, not read from
-# WRITE_TOOLS, so dropping one from the guard, the hook matcher or the agent's disallowedTools fails.
+# WRITE_TOOLS, so dropping one from the guard or the hook matcher fails (the allowlist case covers the agent).
 LATER_WRITE_TOOLS = ("disable_pr_auto_merge", "request_copilot_review", "unresolve_review_thread")
 
 
 @case
-def the_guard_the_hook_and_the_agent_each_name_every_later_write_tool():
-    agent = (ROOT / AGENT_FILE).read_text()
-    disallowed = [n.strip() for n in re.search(r"^disallowedTools: (.*)$", agent, re.M).group(1).split(",")]
+def the_guard_and_the_hook_each_name_every_later_write_tool():
     hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
     matchers = [re.compile(e["matcher"]) for e in hooks
                 if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
     for tool in LATER_WRITE_TOOLS:
         assert tool in worker_guard.WRITE_TOOLS, tool
-        assert f"mcp__github__{tool}" in disallowed, tool
         for server in SERVERS:
             name = f"mcp__{server}__{tool}"
             assert any(m.fullmatch(name) for m in matchers), name
@@ -582,8 +583,8 @@ MUST_DENY = ("merge_pull_request", "enable_pr_auto_merge", "push_files", "create
 
 
 def drop_write_tool(tool):
-    """The edits that take tool out of WRITE_TOOLS, the hook's matcher and the agent's disallowedTools alike, so the
-    three copies still agree with each other."""
+    """The edits that take tool out of WRITE_TOOLS and the hook's matcher alike, so the two copies still agree with
+    each other."""
     def guard(text):
         out, n = re.subn(rf'"{tool}",\s*', "", text, count=1)
         assert n == 1, tool
@@ -594,24 +595,19 @@ def drop_write_tool(tool):
         assert short != worker_guard.HOOK_MATCHER and worker_guard.HOOK_MATCHER in text, tool
         return text.replace(worker_guard.HOOK_MATCHER, short, 1)
 
-    def agent(text):
-        out, n = re.subn(rf"mcp__github__{tool}, |, mcp__github__{tool}(?=\s*$)", "", text, count=1, flags=re.M)
-        assert n == 1, tool
-        return out
-
-    return {GUARD_FILE: guard, HOOKS_FILE: hooks, AGENT_FILE: agent}
+    return {GUARD_FILE: guard, HOOKS_FILE: hooks}
 
 
 @case
 def the_kit_check_holds_a_must_deny_list_of_its_own():
-    # dropping a must-deny tool from WRITE_TOOLS, the matcher and the disallowedTools together, the count and the
-    # three copies agreeing, still fails the kit check (PR209 round 2)
+    # dropping a must-deny tool from WRITE_TOOLS and the matcher together, the copies agreeing, still fails the kit
+    # check (PR209 round 2)
     for tool in MUST_DENY:
         edits = drop_write_tool(tool)
         code, err = check_kit_copy(edits.pop(GUARD_FILE), GUARD_FILE, edits)
         lines = [line for line in err.splitlines() if f"mcp__github__{tool}" in line]
-        for what in ("worker_guard.py does not deny", "HOOK_MATCHER does not match", "hook's matcher does not match",
-                     "disallowedTools lacks"):  # each copy is checked on its own
+        for what in ("worker_guard.py does not deny", "HOOK_MATCHER does not match",
+                     "hook's matcher does not match"):  # each copy is checked on its own
             assert code == 1 and any(what in line for line in lines), (tool, what, code, err)
     # a write tool outside the must-deny list, dropped the same way, passes: the copies agree and nothing names it
     edits = drop_write_tool("fork_repository")

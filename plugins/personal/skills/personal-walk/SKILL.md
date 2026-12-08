@@ -278,7 +278,7 @@ committed; the `.scratch/` file holds the state.
      skips the question and makes its `fix` items in that PR, after the
      walk.
    - Record a decision that sets a lasting rule as an ADR or a spec edit,
-     on the walk's task branch, shipped with `personal-ship-pr`. A walk
+     on the walk's task branch, shipped with `personal-ship-it`. A walk
      that ran on a workstation's shared branch proposes a task branch
      first (core.md "Cut a task branch off a shared branch").
 4. **The walk file.** Once its content is posted or promoted, `git rm` it
@@ -286,7 +286,7 @@ committed; the `.scratch/` file holds the state.
    delete the `.scratch/` file and commit nothing. After `Not now` with
    nothing posted, keep it and say so: it's the only record of the fix
    groups. A walk on a PR's branch
-   removes it in its last push; `personal-ship-pr`'s merge-ready check
+   removes it in its last push; `personal-ship-it`'s merge-ready check
    catches one left behind. If the branch ends with no net change, say so:
    deleting it is the Owner's call.
 5. **Status.** 🏁 once every `End:` action is done. A session the walk

@@ -6,6 +6,7 @@ description: >-
   Execution section, without running anything. Use for "tag the tiers",
   "tag xdeep / deep / exec / fast", "how complex is this plan", "how
   should I run this plan".
+disable-model-invocation: true
 ---
 
 # personal-plan-tag-tiers

@@ -9,7 +9,7 @@ so this hook denies, when the hook input's agent_type names a worker:
 
 - a call to one of WRITE_TOOLS on any MCP server (`mcp__<server>__<tool>`):
   hooks/claude-hooks.json routes them here with HOOK_MATCHER, beside the
-  agent's own `disallowedTools`, which names only the `github` server. Any
+  agent's own `tools` allowlist, which leaves out every MCP tool. Any
   other tool that reaches the hook passes;
 
 - the clearly outward commands: git push, gh pr and gh release subcommands
@@ -115,7 +115,7 @@ takes as an option (`npx -c 'cmd'`), a launcher LAUNCHER doesn't list
 (`corepack`, `mise exec`, `asdf exec`, `conda run`), a brace sequence (`merge_{a..z}ate.py`) or a comma list past its
 first 64 alternatives in the gate's word, and a glob in a release script's name
 (`bash scripts/rel*.sh`: what it expands to is on disk). The brief and the
-agent's `disallowedTools` cover what a hook can't.
+agent's `tools` allowlist cover what a hook can't.
 """
 
 import fnmatch
@@ -132,7 +132,7 @@ WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
 
 # The GitHub write tools a worker may not call: merge, push, open or edit a PR or an issue (issue_write's update rewrites
 # a PR's body, the Review tier line the merge gate reads), comment, review, hand work to Copilot, trigger a workflow or
-# create a repository. The one list: plan-worker.md's disallowedTools names each as mcp__github__<tool>, and the
+# create a repository. The one list: plan-worker.md's tools allowlist may name none of them, and the
 # PreToolUse entry in hooks/claude-hooks.json matches it on any MCP server's name (HOOK_MATCHER), so a GitHub server
 # under another name (mcp__plugin_engineering_github__...) is denied too. tests/orchestrate_check.py checks both against it.
 WRITE_TOOLS = (

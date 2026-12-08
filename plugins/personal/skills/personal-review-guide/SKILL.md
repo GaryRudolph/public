@@ -171,7 +171,7 @@ change paragraphs).
   has one (it renders Mermaid and embeds the same before/after images), and print the
   terminal summary (reference.md). Without Artifacts, print the summary and
   the draft's path.
-- `pr`: the PR opens as a draft without asking (`personal-ship-pr` runs
+- `pr`: the PR opens as a draft without asking (`personal-ship-it` runs
   the loop after it); opening one ready for review waits for the Owner. The
   description is the draft. On a runner, remove the committed draft in
   the push that opens the PR and keep the image folder until the push

@@ -36,7 +36,7 @@ first review after it by that reviewer, or null. Copilot leaves
 `requested_reviewers` once it starts work, minutes before its review
 posts, so step 4 reads this too.
 
-The snapshot also carries what personal-ship-pr step 5 checks by hand:
+The snapshot also carries what personal-ship-it step 5 checks by hand:
 `draft`, `mergeable` and `mergeable_state`, and `branch_files`: the paths
 the PR adds or changes (its files, via `pulls/N/files`, skipping removed
 ones; not the head tree, which truncates on large repos) that step 5 says
@@ -70,7 +70,7 @@ the printed snapshot, not every poll:
 
 It reports facts and emits no verdicts: which failure the change caused,
 what a finding means and what to do next are the agent's calls
-(personal-ship-pr). The repo defaults to origin's GitHub owner/repo and the
+(personal-ship-it). The repo defaults to origin's GitHub owner/repo and the
 PR to the open one whose head is the current branch. Exit 1 when gh or git
 can't answer at the start; a poll that fails later is retried.
 """

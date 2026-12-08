@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Claude Code PostToolUse hook: a PR that just opened starts the personal-ship-pr loop.
+"""Claude Code PostToolUse hook: a PR that just opened starts the personal-ship-it loop.
 
 After a call that creates a pull request, it adds context telling the agent
-to run personal-ship-pr from step 2 in the same turn, so a draft PR isn't
+to run personal-ship-it from step 2 in the same turn, so a draft PR isn't
 where the session stops. It sees PR creation through a GitHub MCP server's
 `create_pull_request` tool, `gh pr create` (not `--web`, which only opens a
 browser, `--dry-run` or `--help`) and `gh api` POSTs to
@@ -34,9 +34,9 @@ GH_ERROR = re.compile(r"(?i)\b(error|failed|could not|not found|HTTP [45]\d\d)\b
 HELP = {"--help", "-h"}
 
 CONTEXT = (
-    "personal-ship-pr: this call may have opened a pull request. First confirm it did: a new PR exists from this "
+    "personal-ship-it: this call may have opened a pull request. First confirm it did: a new PR exists from this "
     "call (a conditional, a failed or a help-only command may not have opened one, and an existing PR doesn't "
-    "count). If it did, and unless the Owner said \"draft only\" or \"hold\" for it, load the personal-ship-pr skill (if it isn't already running) and carry its loop on from step 2 now, in this "
+    "count). If it did, and unless the Owner said \"draft only\" or \"hold\" for it, load the personal-ship-it skill (if it isn't already running) and carry its loop on from step 2 now, in this "
     "turn: /code-review at the level the tier sets, or say \"Skipping /code-review: <reason>\"; fix CI; mark the "
     "PR ready; work the rounds on any review the repo requested (never request one yourself). The loop has standing approval, so don't stop between its steps to ask; "
     "wait on CI and reviews as the skill's \"Waiting\" section says. Never merge."

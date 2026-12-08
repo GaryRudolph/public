@@ -1,5 +1,5 @@
 ---
-name: personal-ship-pr
+name: personal-ship-it
 description: >-
   Takes a finished change from draft PR to merge-ready (review guide,
   /code-review, CI, requested reviews), then stops: the Owner or the root merges.
@@ -9,7 +9,7 @@ description: >-
   conflict" on an open PR.
 ---
 
-# personal-ship-pr
+# personal-ship-it
 
 The loop around a PR, from draft to merge-ready. This file adds the
 order, the waits and the exits to [`review-agent.md`](../personal-standards/standards/review-agent.md)

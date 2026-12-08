@@ -6,6 +6,7 @@ description: >-
   personal standards, then applies the repo baseline. Use for "start a new
   project", "scaffold", "bootstrap", "set up a new repo/service/package",
   "create a new app"; not for upgrades.
+disable-model-invocation: true
 ---
 
 # personal-new-project
@@ -28,8 +29,8 @@ upgrade cadence (`standards/versioning.md`); say so and ask how to proceed.
 
 ## 2. Settle the repo shape and the stack
 
-A product is one monorepo (core.md "One repo per product"; solo.md "Repos:
-monorepo by default"). If the request is a new service, app or package of a
+A product is one monorepo (solo.md "Repos: monorepo by
+default"). If the request is a new service, app or package of a
 product that already has a repo (and isn't OSS), stop: it is a new unit in that
 repo, not a new repo. Scaffold a repo of its own only for the three exceptions (the
 public half of open core, a narrowly targeted OSS library, the

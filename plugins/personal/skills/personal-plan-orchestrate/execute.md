@@ -37,7 +37,7 @@ says.
    rides along" lets it. Otherwise add it to the spec as a new step, left
    open, and name it in the final report. No card.
 6. **Ship.** Run
-   [`personal-ship-pr`](../personal-ship-pr/SKILL.md) from its step 1. The
+   [`personal-ship-it`](../personal-ship-it/SKILL.md) from its step 1. The
    PR carries the spec with its markers, so `main` gets the spec in the
    plan's one PR. An Execute session runs no merge gate and merges nothing:
    its PR stops at merge-ready for the Owner.

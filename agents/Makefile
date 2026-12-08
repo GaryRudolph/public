@@ -544,7 +544,7 @@ test-walk:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-walk/tests/test-walk.sh"
 
 test-ship-pr:
-	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-pr/tests/test-ship-pr.sh"
+	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-it/tests/test-ship-pr.sh"
 
 # The runbook template's script and its paste check. Needs node; prints SKIP and passes without it.
 test-owner-runbook:
@@ -607,7 +607,7 @@ test-manifests:
 	@ORG="$(ORG)" python3 "$(AGENTS_DIR)/lib/cursor-core-rule.py" --check
 	@python3 "$(AGENTS_DIR)/lib/actions-check.py"
 	@python3 "$(AGENTS_DIR)/lib/docs-check.py"
-	@python3 "$(AGENTS_DIR)/lib/context-budget.py"
+	@ORG="$(ORG)" python3 "$(AGENTS_DIR)/lib/context-budget.py"
 
 cursor-core-rule:
 	@ORG="$(ORG)" python3 "$(AGENTS_DIR)/lib/cursor-core-rule.py"

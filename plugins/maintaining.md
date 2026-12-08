@@ -27,7 +27,7 @@ harness's:
   plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
   when its tier is `[study]` or `[check]` (on `Bash` and MCP
-  `create_pull_request`), and a `PostToolUse` hook from `personal-ship-pr`
+  `create_pull_request`), and a `PostToolUse` hook from `personal-ship-it`
   that starts its loop once a PR opens, and `scripts/card_guard.py`'s check
   that a session card or cloud `create_session` carries a tier and a
   `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts
@@ -69,23 +69,16 @@ harness's:
   form.
 - `claude-agents/` inside `personal-plan-orchestrate`: its one `plan-worker`
   agent, named in the Claude manifest's `agents` field. The manifest has no
-  `workflows` field. The agent's `disallowedTools` frontmatter (a
-  comma-separated string) names each GitHub write tool as
-  `mcp__github__<tool>`: the tools that merge, push, open or edit a PR or an
-  issue, turn auto-merge on or off, comment, review, resolve or unresolve a
-  thread, hand work or a review to Copilot, trigger a workflow or create a
-  repository (`merge_pull_request`, `create_pull_request`, `issue_write`,
-  `add_issue_comment` and the rest, 25 in all). `worker_guard.py`'s
-  `WRITE_TOOLS` is the one list: the hook entry above denies the same tools on any server's name,
-  and `orchestrate_check.py` derives both the names it wants here and the
-  hook's matcher from it, reading a string or a YAML list. It also names
-  `Agent` and `Task` (a worker does its unit itself: a subagent of its
-  own would run outside `worker_guard.py`), the session, card and
-  scheduled-task tools, the environment tools (`add_repo`,
-  `create_environment`, `update_environment`) and the PR-watch tools
-  (`subscribe_pr_activity`, `unsubscribe_pr_activity`, `watch_url`,
-  `unwatch_url`: a worker inside a driver could drop the driver's PR watch);
-  `tests/orchestrate_check.py` fails when one is missing.
+  `workflows` field. The agent's `tools` frontmatter is an allowlist (Bash,
+  Read, Edit, Write, Glob, Grep, Skill), so every MCP tool is out: the GitHub
+  write tools (`worker_guard.py`'s `WRITE_TOOLS`, 25 in all, which the hook
+  entry above also denies on any server's name), the session, card,
+  environment and PR-watch tools (a worker inside a driver could drop the
+  driver's PR watch), and so are `Agent` and `Task` (a subagent of its own
+  would run outside `worker_guard.py`) and the scheduled-task tools.
+  `tests/orchestrate_check.py` fails when the allowlist is missing or names
+  anything outside its `PERMITTED` set (an MCP tool, a wildcard, `Workflow`), reading a string
+  or a YAML list.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
 
@@ -122,7 +115,7 @@ plugins/
       personal-secrets/             <- SOPS + age secrets, single repo and estate: procedures + tested kits
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
-      personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
+      personal-ship-it/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-walk/                <- decisions one item per turn: a check-in queue, a review's outcomes; answers recorded before the next item; walk_state.py + tests
       personal-plan-tag-tiers/
@@ -193,6 +186,15 @@ and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
   at most 400 characters. It loads into every session, and Claude Code
   drops the least-used descriptions when the listing overflows. A rule
   belongs in the body.
+- **A skill only the Owner starts is user-invoked.** Set
+  `disable-model-invocation: true` and its description leaves every
+  session's listing; its slash command still loads it. Another skill that
+  runs it reads its `SKILL.md` by path, since the Skill tool won't load it.
+  Keep the flag off a skill that must load on its own (`personal-ship-it`
+  when work is done) or that other skills call through the Skill tool.
+- **core.md is for rules that must hold from turn one.** Anything a task
+  reaches later goes to its skill or standard, with a pointer in core.md
+  "On demand"; `context-budget.py` caps core.md at `CORE_CHARS_MAX`.
 - **The hot path fits in 20,000 bytes.** After compaction Claude Code keeps
   only a skill's first 5,000 tokens. Put the order, the gates and the exits
   first; move rare branches to a `reference.md` (or a named file) that

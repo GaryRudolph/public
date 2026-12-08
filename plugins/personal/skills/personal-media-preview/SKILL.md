@@ -6,6 +6,7 @@ description: >-
   or mesh goes to chat or an artifact. Use for "make a preview", "make a
   clip", "contact sheet", "flyover", "show me the result", or any media
   too big for a phone.
+disable-model-invocation: true
 ---
 
 # personal-media-preview
@@ -13,7 +14,7 @@ description: >-
 Read
 [`../personal-standards/standards/media.md`](../personal-standards/standards/media.md)
 for the caps, when a flyover is warranted, and where each preview and the
-original go (core.md "Show me previews, not originals"). `preview.py` applies
+original go (media.md "Previews and originals"). `preview.py` applies
 the numbers; which preview to make and what the frames show are yours.
 
 ## Make the preview

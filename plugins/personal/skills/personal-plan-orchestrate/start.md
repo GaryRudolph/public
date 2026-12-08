@@ -39,8 +39,9 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    the file itself. Fix its `problems` first, since the root is its writer
    ([`file.md`](file.md) "Shape"). A plan that lacks what a run needs gets
    it now, each addition logged as a decision:
-   - no tier tags or `## Shape` section: run
-     [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md);
+   - no tier tags or `## Shape` section: read and follow
+     [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md)
+     (user-invoked only, so not through the Skill tool);
    - no `## PRs` table: group the steps into PRs by risk
      ([solo.md](../personal-standards/standards/solo.md#prs-and-merges));
    - no run sections: add them empty;

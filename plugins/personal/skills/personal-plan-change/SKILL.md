@@ -6,6 +6,7 @@ description: >-
   nothing. Use for "change the plan", "add a step
   to the run", "tell the orchestrator", "update the running plan", "send
   this to the root".
+disable-model-invocation: true
 ---
 
 # personal-plan-change
@@ -35,7 +36,8 @@ dearest.
   repo, the root's model and effort, titled as
   [`briefs.md`](../personal-plan-orchestrate/briefs.md) "Titles" says, and
   the prompt `/personal:personal-plan-change for the run of specs/<topic>.md. You are
-  a discussion child; the root is <root session id>.` followed by the
+  a discussion child; the root is <root session id>. If the command didn't
+  load the skill, read personal-plan-change's SKILL.md and follow it.` followed by the
   Owner's words so far, quoted. Log it as a Decision log entry (`D<n>,
   reversible: a discussion child for an Owner change, <session id>. Undo:
   none needed.`), give the Owner its link in one line, and go on with the

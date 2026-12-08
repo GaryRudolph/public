@@ -49,7 +49,7 @@
       {
         "matcher": "Bash|mcp__.+__create_pull_request",
         "hooks": [
-          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/skills/personal-ship-pr/scripts/ship_pr_hook.py", "timeout": 10 }
+          { "type": "command", "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}\"/skills/personal-ship-it/scripts/ship_pr_hook.py", "timeout": 10 }
         ]
       }
     ]
