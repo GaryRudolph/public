@@ -5,7 +5,7 @@ description: >-
   logged review, full, or estate across coordinating repos, with a
   findings register in specs/reviews/. Use for "review main", "codebase
   review", "full review", "incremental review", "review since the last
-  review", "estate review", "review across repos", "is a review due", or a
+  review", "estate review", "review across repos", "is a review due", or
   the review before a milestone's check-in.
 ---
 

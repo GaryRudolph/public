@@ -88,8 +88,9 @@ the conversation").
 
 ## 3. Tier it
 
-Run `personal-plan-tag-tiers` on the file, as a driver: it tags every
-step, writes `## Shape` and `## Execution`, and returns. This skill never
+Read [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md) and
+follow it on the file, as a driver (it's user-invoked only, so the Skill
+tool won't load it): it tags every step, writes `## Shape` and `## Execution`, and returns. This skill never
 carries a copy of the tiers. Its proposed splits go to the Owner in step 5;
 re-run it whenever the steps change.
 

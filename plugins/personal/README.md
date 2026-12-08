@@ -62,7 +62,7 @@ Writes the plan for work too big for one go, takes my review, and starts the run
 
 Tags each step of a plan by how hard it is and recommends how to run the plan.
 
-**You say:** "tag the tiers", "show how complex this plan is", "how should I run this plan".
+**You say:** `/personal-plan-tag-tiers`. It's user-invoked: its description stays out of every session's context, so a phrase like "tag the tiers" doesn't load it on its own. `personal-plan` and the orchestrator run it for you.
 
 **You get:** every executable step marked `[xdeep]`, `[deep]`, `[exec]` or `[fast]`, a Shape section listing the files the plan will create and modify, and an `## Execution` section recommending one of three ways to run it (this session, this session with subagents, or the orchestrator), with the model and effort; run under `personal-plan`, the first two are its Execute call. A plan that lands as several PRs is one orchestrator run, with the PR split noted in the recommendation. When `personal-plan` or the orchestrator calls it, it returns after the readout; when I call it, it asks which way to run. The tags stay honest: they never change to suit a model swap. It runs no step itself.
 
@@ -88,7 +88,7 @@ Runs an approved plan from its milestone file, for hours, without me.
 
 Changes a run that is already going, from any session, without touching its file.
 
-**You say:** "change the plan", "add a step to the run", "tell the orchestrator", "update the running plan".
+**You say:** `/personal-plan-change`. It's user-invoked: its description stays out of every session's context, so a phrase like "change the plan" doesn't load it on its own.
 
 **You get:** a discussion first. The session reads the run's milestone file from its `run/<topic>` branch (its header, which steps are running or done, the Decision log), says what the change touches, and recommends one way with what it decided against. It then drafts one message for the run's root in an uncommitted `.scratch/` file I read rendered and can edit, naming the class (a new step, a change to a running step, a Decision log entry, or a re-plan of a milestone not started), my words quoted, the files, the acceptance and any one-way part, and waits. Only my "send it" sends it, with `send_message` to the session the file's `Root:` line names, and the draft is deleted. It commits nothing, writes no card and starts no session. Run in the root itself, it keeps the discussion out of the root's context: a change I've stated in full is applied directly, and anything else goes to a discussion child the root starts and logs, whose message the root trusts as mine. The root checks the claim against the file and git, applies what is reversible and logs it, queues anything one-way, and answers in one line (`personal-plan-orchestrate`'s `changes.md`). A finished run, or a file with no live root, goes to `personal-plan` instead; a root that can't be reached gets one sentence to me and no retry loop.
 
@@ -136,7 +136,7 @@ Goes through whatever needs my call with me one item at a time: a run's check-in
 
 Starts a project on current versions, laid out to my standards.
 
-**You say:** "start a new project", "scaffold a service", "bootstrap a new repo".
+**You say:** `/personal-new-project`. It's user-invoked: its description stays out of every session's context, so a phrase like "start a new project" doesn't load it on its own.
 
 **You get:** a proposed stack, then every language, runtime, framework and library version looked up from its registry during the session (the agent's training data is months stale), with end-of-life dates checked. I approve the version table, and it scaffolds the layout, tests, docs, Makefile and git setup, then applies `personal-repo-baseline`, which asks me for the repo's `Merge deploys:` value. A product comes out as a monorepo: `services/`, `apps/` and `packages/` on the language's own workspace, and `runbooks/monorepo.md` for the day CI time hurts (affected-only CI) and the rare unplanned carve-out (`git subtree split`). New open-source code is not scaffolded inside the product: a library, or the public half of open core, is a repo of its own in the single-package layout, and the product depends on its published package. A new service of a product that already has a repo is a new unit there, not a new repo. It is not for upgrading an existing repo.
 
@@ -160,7 +160,7 @@ Audits and applies the per-repo settings the plugin can't carry.
 
 Aligns project Makefiles to one target vocabulary.
 
-**You say:** "align makefiles", "audit make targets", "standardize makefile".
+**You say:** `/personal-makefile`. It's user-invoked: its description stays out of every session's context, so a phrase like "align makefiles" doesn't load it on its own.
 
 **You get:** a layout check (single repo, workspace with `repos.mk`, submodule estate, or a plain folder of repos), then a dry-run audit of target names, self-documenting `help`, danger guards and `Makefile.md` companions. Changes are proposed as renames, additions and guards, and applied one repo at a time after I confirm. It never creates a missing workspace.
 
@@ -208,7 +208,7 @@ Drafts email, Slack and one-pagers the way I write them.
 
 Makes phone-sized previews of renders, video and 3D before I see them.
 
-**You say:** "make a preview", "make a clip", "contact sheet", "flyover", "show me the result".
+**You say:** `/personal-media-preview`. It's user-invoked: its description stays out of every session's context, so a phrase like "make a preview" doesn't load it on its own.
 
 **You get:** a 720p H.264 clip of 10 seconds or less (a labelled flyover up to 60), stills at 2048 px or less, a contact sheet of a video's frames, or a decimated GLB for an interactive 3D artifact. Each stays within the size caps and prints a JSON fact line. A source that is too long is sped up to fit, or cut to the span that matters, and the agent checks the contact sheet before reporting.
 

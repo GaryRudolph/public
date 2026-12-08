@@ -6,6 +6,7 @@ description: >-
   allowlist, repo by repo. Use for "propose agent allowlist", "what
   commands are safe to auto-run", "which make targets should I allowlist",
   "add missing allowlist entries".
+disable-model-invocation: true
 ---
 
 # Allowlist Scout Skill

@@ -2,10 +2,14 @@
 """Check the plugins' context budget: the text every session pays for, and
 the text a skill puts in context when it loads.
 
-- A skill's or plugin agent's `description` loads into every session.
-  Claude Code fits all descriptions into a listing budget of about 1% of
-  the context window and drops the least-used skills' descriptions first,
-  so each one is capped.
+- A skill's or plugin agent's `description` loads into every session,
+  unless the skill sets `disable-model-invocation: true` (user-invoked: only
+  its slash command loads it, so it costs nothing until then). Claude Code
+  fits the listed descriptions into a budget of about 1% of the context
+  window and drops the least-used skills' descriptions first, so each one
+  is capped and only listed ones count toward the plugin's total.
+- core.md loads into every session through the SessionStart hook, so it has
+  a cap of its own.
 - A SKILL.md stays in context for the rest of the session once invoked, and
   after compaction Claude Code keeps only its first 5,000 tokens (about
   20,000 bytes). Past that, the end of the skill is lost.
@@ -26,7 +30,11 @@ PLUGINS = REPO / "plugins"
 # to it, which is all the listing is for.
 DESCRIPTION_MAX = 400
 # Every description in one plugin, together: the plugin's share of the listing.
-PLUGIN_DESCRIPTIONS_MAX = {"personal": 6300, "workstation": 600}
+PLUGIN_DESCRIPTIONS_MAX = {"personal": 4600, "workstation": 600}
+# The always-on core, in characters. Trimmed to about 13k on 2026-12-08; room for a
+# rule or two, not for another section.
+CORE = PLUGINS / "personal/skills/personal-standards/core.md"
+CORE_CHARS_MAX = 14000
 # What compaction keeps of an invoked skill (5,000 tokens at ~4 bytes each).
 SKILL_BYTES_MAX = 20000
 
@@ -72,7 +80,8 @@ def main():
         if desc is None:
             errors.append(f"{rel}: no description in the frontmatter")
             continue
-        totals[plugin] = totals.get(plugin, 0) + len(desc)
+        listed = not re.search(r"^disable-model-invocation:\s*true\s*$", text.split("\n---", 1)[0], re.M)
+        totals[plugin] = totals.get(plugin, 0) + (len(desc) if listed else 0)
         if len(desc) > DESCRIPTION_MAX:
             errors.append(f"{rel}: description is {len(desc)} chars, over {DESCRIPTION_MAX}")
         if skill.name != "SKILL.md":
@@ -85,6 +94,9 @@ def main():
             errors.append(f"{rel}: {size} bytes, over its ceiling of {ceiling}; it may only shrink")
         elif ceiling is not None and size <= SKILL_BYTES_MAX:
             errors.append(f"{rel}: fits in {SKILL_BYTES_MAX} bytes now; drop it from OVER_BUDGET")
+    core_chars = len(CORE.read_text())
+    if core_chars > CORE_CHARS_MAX:
+        errors.append(f"{CORE.relative_to(PLUGINS)}: {core_chars} chars, over {CORE_CHARS_MAX}; move a rule to the skill or standard that owns it")
     for rel in OVER_BUDGET:
         if not (PLUGINS / rel).is_file():
             errors.append(f"OVER_BUDGET names {rel}, which doesn't exist")
@@ -99,7 +111,8 @@ def main():
     if errors:
         return 1
     summary = ", ".join(f"{p} {t}" for p, t in sorted(totals.items()))
-    print(f"context-budget: descriptions within budget ({summary} chars); SKILL.md files within ceilings")
+    print(f"context-budget: listed descriptions within budget ({summary} chars); core.md {core_chars} chars;"
+          " SKILL.md files within ceilings")
     return 0
 
 

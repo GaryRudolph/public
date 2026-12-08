@@ -193,6 +193,15 @@ and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
   at most 400 characters. It loads into every session, and Claude Code
   drops the least-used descriptions when the listing overflows. A rule
   belongs in the body.
+- **A skill only the Owner starts is user-invoked.** Set
+  `disable-model-invocation: true` and its description leaves every
+  session's listing; its slash command still loads it. Another skill that
+  runs it reads its `SKILL.md` by path, since the Skill tool won't load it.
+  Keep the flag off a skill that must load on its own (`personal-ship-pr`
+  when work is done) or that other skills call through the Skill tool.
+- **core.md is for rules that must hold from turn one.** Anything a task
+  reaches later goes to its skill or standard, with a pointer in core.md
+  "On demand"; `context-budget.py` caps core.md at `CORE_CHARS_MAX`.
 - **The hot path fits in 20,000 bytes.** After compaction Claude Code keeps
   only a skill's first 5,000 tokens. Put the order, the gates and the exits
   first; move rare branches to a `reference.md` (or a named file) that

@@ -5,6 +5,7 @@ description: >-
   names, self-documenting help, workspace delegation, danger guards,
   Makefile.md), single repo or workspace. Use for "align makefiles",
   "audit make targets", "standardize makefile", "makefile audit".
+disable-model-invocation: true
 ---
 
 # Makefile Align Skill

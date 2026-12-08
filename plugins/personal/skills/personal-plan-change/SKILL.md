@@ -6,6 +6,7 @@ description: >-
   nothing. Use for "change the plan", "add a step
   to the run", "tell the orchestrator", "update the running plan", "send
   this to the root".
+disable-model-invocation: true
 ---
 
 # personal-plan-change

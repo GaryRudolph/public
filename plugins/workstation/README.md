@@ -9,7 +9,7 @@ allowlists of my coding harnesses. The overview and install steps are in
 
 Finds the build and inspect commands that are safe to auto-run, so the agent stops asking permission for them.
 
-**You say:** "propose agent allowlist", "what commands are safe to auto-run", "which make targets should I allowlist".
+**You say:** `/personal-allowlist-scout`. It's user-invoked: its description stays out of every session's context, so a phrase like "propose agent allowlist" doesn't load it on its own.
 
 **You get:** a scan of every git repo in the open workspace, with each command sorted by what it touches. Only inspect and build-and-test commands are proposed, and only where a harness's allowlist lacks them. I confirm repo by repo, and it writes just the files missing each approved command. It never writes a denylist and never edits the global allowlist; commands that recur across repos come back as a list to promote.
 
