@@ -58,15 +58,17 @@ Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/
 Build. Each step, or run of steps on one tier, goes to one subagent on that tier's model (plan-models.md "Model picker"), in its own worktree, one at a time unless their files don't overlap, and at most one that needs a simulator, emulator or headed app (waves.md "Heads"). Load the personal-plan-orchestrate skill and write each brief from its briefs.md "Worker brief"; read nothing else there. When a subagent returns, check its commits against its summary, bring them onto your branch fast-forward, and push before the next one starts.
 [Or, when the root built them: The steps are built: <commits> on your branch. Build nothing.]
 
-Ship. Open the draft PR (personal-ship-pr step 1), subscribe to it, and run that skill through merge-ready: the draft round's /code-review at the tier's level, /security-review for [security], CI fixes, ready, any requested review. You hold this PR's subscription and nobody else takes it. [Stacked on <owner>/<repo>#<m>: say so in the description, as git.md "Stacked PRs" does.]
+Ship. Open the draft PR (personal-ship-pr step 1), subscribe to it, and run that skill through merge-ready: the draft round's /code-review at the tier's level, /security-review for [security], CI fixes, ready, any requested review. You hold this PR's subscription and nobody else takes it. [Stacked on <owner>/<repo>#<m>: say so in the description, as git.md "Stacked PRs" does, and fix review findings in your own diff only: one in <m>'s lines is declined as `belongs to PR <m>` and goes in your report as a recommendation.]
+[When a later PR will be cut from your branch: right after your steps are pushed and the draft is open, once its checks are green on that head (fix a red first run first), send `PR <n> built: <head>` before the draft round's /code-review, then go on into the round. Nothing waits on you but that report.]
 
 Limits. Never merge, and never turn on auto-merge. Start no session, card or scheduled task: wait on your subscription alone, and the root checks on you. Take a reversible call the spec left open, and put it under "Decisions to confirm" in the PR description and in your report, with how to undo it. A one-way action, a contract or security call, or a failure you can't attribute: report `blocked` with one question and wait. Work you find beyond these steps is a recommendation in your report, never yours to start.
 
-Report to the root with send_message to <root id>, at these three states and no others:
+Report to the root with send_message to <root id>, at these states and no others:
+- `PR <n> built: <head>` (only where the part above applies): the head commit and nothing else.
 - `PR <n> merge-ready`: the PR link and head commit; each step's commit; the result of the checks and CI; the review tally by tier and outcome, or the line saying why no review ran; each decision with how to undo it; where reality differed from the spec; follow-ups you recommend; what waits on the Owner; your spend (the skill's scripts/token_tally.py on your session directory, else what the harness shows, else unknown).
 - `PR <n> blocked`: the one question, your recommendation, and what you have pushed.
 - `PR <n> merged`: the merge commit.
-After merge-ready, stay parked on your subscription. A message from the root (a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. When the PR merges, report and end: the root archives you. These reports replace personal-ship-pr's push notifications.
+After merge-ready, stay parked on your subscription. A message from the root (a sync, a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. When the PR merges, report and end: the root archives you. These reports replace personal-ship-pr's push notifications.
 ```
 
 ## Other children
@@ -121,8 +123,10 @@ it carries what the child can check, never an instruction to drop a limit.
 | When | The message |
 | --- | --- |
 | The root changed | `Root of the run of specs/<topic>.md is now <id>, on <run branch>. Report there.` |
-| Its base merged | `PR <m>, your base, merged as <squash commit>; its last head was <commit>. Retarget to <default branch> if GitHub hasn't, restack with the skill's scripts/restack.py (git.md "Stacked PRs"), rerun your checks, and report merge-ready with whether the restack changed your diff.` |
+| Its base is merge-ready and waits for the Owner | `PR <m>, your base, is merge-ready at <commit> and waits for the Owner. Merge <its branch> into yours (a merge, never a rebase), fix what it broke, rerun your checks, and report merge-ready. Its later pushes wait for its merge. Resolving a conflict reruns your checks only: no /code-review or /security-review.` |
+| Its base merged | `PR <m>, your base, merged as <squash commit>; its last head was <commit>. Retarget to <default branch> if GitHub hasn't, restack with the skill's scripts/restack.py (git.md "Stacked PRs"), rerun your checks, and report merge-ready with whether the restack changed your diff, its `outside_conflicts` and conflicted files, and the four shas it printed. Resolving a conflict reruns your checks only: no /code-review or /security-review.` |
 | An answer to its question | `Answer on PR <n>: <the call>, logged as D<k>. Go on.` or `Parked as C<k> for the Owner. Hold.` |
+| Its conflict is decided | `Answer on PR <n>: resolve <file> as <the call>, logged as D<k>. Push it, rerun your checks (a resolution gets no new /code-review or /security-review), and report merge-ready.` |
 | The walk changed its PR | `PR <n> needs a change before it can merge: <what>, from C<k>. Make it, rerun the draft round for what changed, and report merge-ready.` |
 | A running step changed ([`changes.md`](changes.md)) | `Step <id> of PR <n> changed, per D<k> (or C<k>): <what changed, one line; the step's text in the file now reads: <the new text>>. Make the change, rerun the checks for what it touches, and report merge-ready. Work it replaces stays out of the PR.` |
 | It has been quiet | `Check PR <n>'s state now and report where it stands.` |

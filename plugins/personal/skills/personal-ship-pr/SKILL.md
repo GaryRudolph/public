@@ -27,7 +27,9 @@ progress. It stops only at an exit, or when the Owner said "draft only" or
 (solo.md "PRs and merges").
 
 **In a run** the driver prompt wins where it differs: the loop reports to the
-root at its three states (merge-ready, blocked, merged), sends no push
+root at its three states (merge-ready, blocked, merged) and, when the
+prompt says a later PR is cut from this branch, once at built (draft open,
+checks green, before step 2's review), sends no push
 notification, and starts no session, card or scheduled task (solo.md
 "Sessions and worktrees"). Whatever lies beyond the PR's steps is a
 recommendation in the report.
@@ -203,10 +205,10 @@ Check:
   on its first run).
 - Each requested review's latest covers the head commit, or none was
   requested (step 4), or the PR is in the fast lane, or the head's only
-  change since it is a base merge or a `[skip]` or `[check]` resolution,
+  change since it is a base merge or a conflict resolution,
   or the report says why not (it never posted, or the round cap was hit),
   and no other requested review is pending (one requested only by a base
-  merge or a `[skip]` or `[check]` resolution push doesn't count: triage
+  merge or a conflict resolution push doesn't count: triage
   it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
 - The `Docs:` line holds for the head; nothing waits on the Owner, or the
@@ -276,14 +278,16 @@ push; never poll for it.
 
 **Tier the resolution** before committing anything on top of the merge:
 reference.md "Tier the resolution". `[skip]` and `[check]` buy no
-review round; `[study]` is an exit.
+review round; `[study]` is an exit, and once decided it buys none either.
 
 **Parked.** After step 5, watch until the PR merges or closes, so a
 conflict from a later merge gets fixed before anyone finds it. For a
 stacked PR the same watch ends when its base PR merges (on the web,
 `subscribe_pr_activity` on the base PR too), so that merge starts the
-restack. In a run the root also sends the restack message
-(personal-plan-orchestrate `briefs.md` "Messages to a child").
+restack. In a run the root also sends the sync message, when the PR below
+reports merge-ready and waits for the Owner, and the restack message
+(personal-plan-orchestrate `briefs.md` "Messages to a child"); between
+them the PR below's review-fix pushes aren't merged in.
 
 Run the watch as reference.md "Parking" says. Stop parking when the PR
 merges or closes, or the Owner says stop.
