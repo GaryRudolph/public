@@ -1,4 +1,4 @@
-# personal-ship-pr reference
+# personal-ship-it reference
 
 The branches of the loop that most PRs never reach. `SKILL.md` names
 each one at the point it applies; read only that section.

@@ -27,7 +27,7 @@ harness's:
   plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
   when its tier is `[study]` or `[check]` (on `Bash` and MCP
-  `create_pull_request`), and a `PostToolUse` hook from `personal-ship-pr`
+  `create_pull_request`), and a `PostToolUse` hook from `personal-ship-it`
   that starts its loop once a PR opens, and `scripts/card_guard.py`'s check
   that a session card or cloud `create_session` carries a tier and a
   `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts
@@ -115,7 +115,7 @@ plugins/
       personal-secrets/             <- SOPS + age secrets, single repo and estate: procedures + tested kits
       personal-release/             <- cut releases and hotfixes; bump script + workflow
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
-      personal-ship-pr/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
+      personal-ship-it/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
       personal-walk/                <- decisions one item per turn: a check-in queue, a review's outcomes; answers recorded before the next item; walk_state.py + tests
       personal-plan-tag-tiers/
@@ -190,7 +190,7 @@ and the sources; `make -C agents test` runs `agents/lib/context-budget.py`.
   `disable-model-invocation: true` and its description leaves every
   session's listing; its slash command still loads it. Another skill that
   runs it reads its `SKILL.md` by path, since the Skill tool won't load it.
-  Keep the flag off a skill that must load on its own (`personal-ship-pr`
+  Keep the flag off a skill that must load on its own (`personal-ship-it`
   when work is done) or that other skills call through the Skill tool.
 - **core.md is for rules that must hold from turn one.** Anything a task
   reaches later goes to its skill or standard, with a pointer in core.md

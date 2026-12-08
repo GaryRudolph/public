@@ -10,9 +10,9 @@ Sections follow the order of the skill table there: shipping, planning,
 reviewing, setting up repos, everything else. You rarely name a skill; the
 agent picks one from what you say.
 
-## personal-ship-pr
+## personal-ship-it
 
-Takes a finished change from draft PR to merge-ready. It never merges itself: outside a run I merge, inside a run it reports to the root.
+Takes a finished change from draft PR to merge-ready (formerly `personal-ship-pr`). It never merges itself: outside a run I merge, inside a run it reports to the root.
 
 **You say:** "ship it", "open a PR", "get this ready to merge", or "ship it fast" for the shortcut: opened ready, no code review or review round, merge-ready once CI's first run is green.
 
@@ -20,7 +20,7 @@ Takes a finished change from draft PR to merge-ready. It never merges itself: ou
 
 **Example:** each finding is tiered before it's acted on. A reply on its thread opens with the tier (`` `[check]` blocking: fixed in a1b2c3d ``); a finding only in the review's body is counted in the tally instead. The closing tally reads `/code-review: [check] 2 fixed. Copilot: [study] 1 asked (export scope); [check] 2 fixed; [skim] 1 declined (why)`. A small docs PR reads `/code-review: skipped ([skim], no risk tags)`. A typo fix on a PR whose CI already went green takes the fast lane: no new round, its CI runs and any pending Copilot request cancelled by `scripts/fast_lane.py`, which reports what it cancelled or was refused, and the report says `merge or bypass`. At the end, `scripts/pr_state.py` supplies the merge-ready facts (checks, reviews, threads, mergeable state, leftover handoff files) and the agent judges them.
 
-**More:** [`SKILL.md`](skills/personal-ship-pr/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
+**More:** [`SKILL.md`](skills/personal-ship-it/SKILL.md), [`review.md`](skills/personal-standards/standards/review.md), [`git.md`](skills/personal-standards/standards/git.md).
 
 ## personal-review-guide
 

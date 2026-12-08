@@ -544,7 +544,7 @@ test-walk:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-walk/tests/test-walk.sh"
 
 test-ship-pr:
-	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-pr/tests/test-ship-pr.sh"
+	@bash "$(PLUGINS_DIR)/personal/skills/personal-ship-it/tests/test-ship-pr.sh"
 
 # The runbook template's script and its paste check. Needs node; prints SKIP and passes without it.
 test-owner-runbook:

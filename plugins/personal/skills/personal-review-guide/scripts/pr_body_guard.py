@@ -31,7 +31,7 @@ It sees PR creation through:
 
 Editing an existing PR's description isn't checked.
 
-Finding those commands is `plugins/personal/scripts/pr_create.py`'s job, shared with personal-ship-pr's
+Finding those commands is `plugins/personal/scripts/pr_create.py`'s job, shared with personal-ship-it's
 hook: a command start counts only outside quotes, so a command that merely mentions `gh pr create` in a
 grep pattern, a commit message or a PR body isn't one, and a real one is judged on its own body.
 

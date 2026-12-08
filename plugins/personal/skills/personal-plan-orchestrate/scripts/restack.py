@@ -29,7 +29,7 @@ yourself), commits the resolved tree with the same two parents and moves
 the branch to it.
 
 Prints key=value facts and makes no judgment about the result: whether a
-resolution keeps both sides' intent is the agent's call (personal-ship-pr,
+resolution keeps both sides' intent is the agent's call (personal-ship-it,
 "Tier the resolution"). `diff_changed=true|false` says whether the layer's own
 changed lines after the restack differ from its changed lines before (`git
 patch-id --stable` of a zero-context diff, base..HEAD against squash..new
@@ -37,7 +37,7 @@ head), after a clean restack or a resolved one; it is false when the squash
 was already in the branch, and true after `--finish` of a restack an older
 copy of this script started (it saved no base to compare against). Zero context, because a line another PR edited
 next to this layer's lines changes the layer's hunks without changing what
-the layer does. A caller tiers what changed when it is true (personal-ship-pr
+the layer does. A caller tiers what changed when it is true (personal-ship-it
 reference.md "Restacking"); the tier says who decides, and a resolution reopens no review by itself.
 After `--finish` only (a clean restack wrote nothing), `outside_conflicts=<files>|-|unknown`
 names the files whose own changed lines differ and that were not conflicted:

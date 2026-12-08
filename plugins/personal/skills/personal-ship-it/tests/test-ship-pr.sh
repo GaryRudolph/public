@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline tests for personal-ship-pr's scripts: pr_state.py against a fake gh,
+# Offline tests for personal-ship-it's scripts: pr_state.py against a fake gh,
 # and the PostToolUse hook. Needs only bash and python3.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

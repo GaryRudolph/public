@@ -23,7 +23,7 @@ An unlabeled comment is a `suggestion:`. An agent's severity (Copilot's High, `/
 
 ## Agent reviews on a PR
 
-A review an agent posts on the PR is a second opinion on a finished change: `/code-review` while it's a draft, then any review the repo's rulesets request once it's ready (Copilot's, where the organization turns it on). The agent works both before the Owner merges, so the fixes land in this PR and not in a follow-up. The `personal-ship-pr` skill runs the loop; this section is the triage it applies.
+A review an agent posts on the PR is a second opinion on a finished change: `/code-review` while it's a draft, then any review the repo's rulesets request once it's ready (Copilot's, where the organization turns it on). The agent works both before the Owner merges, so the fixes land in this PR and not in a follow-up. The `personal-ship-it` skill runs the loop; this section is the triage it applies.
 
 - **Use the harness's review.** The fresh-context review is the harness's own (Claude Code's `/code-review`, `codex exec review`, a Grok Build agent), at the level below, with every finding reported (`--max-findings all`). Skills add the order, the waits and the record, not another reviewer.
 - **Review levels.** The tier sets the level and any risk tag adds one, up to `xhigh` (`max` only when the Owner asks). On `main` the incremental review takes the highest tier and tags in its range, read from each squash commit's `Review tier:` line; a commit without one counts as `[check]`.

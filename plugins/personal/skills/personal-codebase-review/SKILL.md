@@ -18,7 +18,7 @@ like, and what the outputs are. Read it first; this file doesn't repeat it.
 hotspot formula, and the harness table.
 
 This is a review of `main`, not of a branch. A branch's own review is its
-PR's draft round ([`personal-ship-pr`](../personal-ship-pr/SKILL.md)).
+PR's draft round ([`personal-ship-it`](../personal-ship-it/SKILL.md)).
 Where the harness already reviews code (Claude Code's `/code-review`,
 `codex exec review`), call it; this skill adds the range, the dimensions
 the harness doesn't cover, the verifier and the record.
@@ -152,7 +152,7 @@ branch (on a runner, push). Then, without asking (codebase-review.md
 "Outputs"), in this order: open the tracking issue, which follows
 reference.md "Issue"; put its number in the log row and commit (on a runner,
 push); then open the review PR as a draft and run
-[`personal-ship-pr`](../personal-ship-pr/SKILL.md) on it, and when it
+[`personal-ship-it`](../personal-ship-it/SKILL.md) on it, and when it
 reports merge-ready, walk the findings (below). Opening the PR
 starts the ship loop, so every commit the record needs lands before it.
 The PR body is the summary, with its `Review tier: [skim]` line and,

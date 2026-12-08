@@ -151,7 +151,7 @@ task branch this session works on, then push:
   run/<topic>`; exit 2 is absent): if it is, stop, because it is another
   run. Ask whether to resume it (its own `Orchestrate` prompt) or pick
   another topic. Then open a PR whose only change is the spec file, as
-  `personal-ship-pr` says, and wait for the Owner to merge it. On a runner
+  `personal-ship-it` says, and wait for the Owner to merge it. On a runner
   the task branch also holds the drafts under `specs/handoffs/`: the push
   before ready removes them (git.md "Merging"), so the merged PR carries
   only the spec. An approval
@@ -187,13 +187,13 @@ markers: the file carries everything (solo.md "Execution starts fresh").
 ## Status
 
 Status lines and titles follow core.md "Say where a session stands" and
-`personal-ship-pr` "Status"; the title's phrase is the spec's title.
+`personal-ship-it` "Status"; the title's phrase is the spec's title.
 
 | Line | When |
 | --- | --- |
 | 🔄 **Working:** \<reading, drafting, tiering, starting\> | Any turn that works |
 | ❓ **Question:** \<the question\> | The review, an open question, the start question (asked after the spec PR merges), or a start question left unanswered |
-| ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-pr` "Status") |
+| ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-it` "Status") |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
 | The handed-to line (core.md "Say where a session stands") | The session started (solo.md "Execution starts fresh") |
 | 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |

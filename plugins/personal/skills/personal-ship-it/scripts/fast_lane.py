@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The mechanical half of personal-ship-pr's fast lane, through `gh api`, with the facts as JSON.
+"""The mechanical half of personal-ship-it's fast lane, through `gh api`, with the facts as JSON.
 
     fast_lane.py [--repo OWNER/REPO] [--pr N] [--no-cancel-runs] [--dry-run]
 

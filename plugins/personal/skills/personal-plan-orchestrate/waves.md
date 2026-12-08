@@ -60,7 +60,7 @@ session on the `[exec]` row of the table in
 on a branch the root names. The driver sends a step on another tier to a
 subagent on that tier's model, builds a step on its own tier itself or in a
 subagent, whichever keeps its context leaner, then opens the PR, runs
-[`personal-ship-pr`](../personal-ship-pr/SKILL.md) to merge-ready and holds
+[`personal-ship-it`](../personal-ship-it/SKILL.md) to merge-ready and holds
 the PR's subscription until it merges ([`briefs.md`](briefs.md) "Driver
 prompt"). One child per PR gives each PR one assigned branch and keeps every
 CI and review event off the root and off the costlier models.

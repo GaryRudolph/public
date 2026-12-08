@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Where a Bash command creates a pull request: `gh pr create` and `gh api` writes to `repos/<owner>/<repo>/pulls`.
 
-The two PR hooks share it: personal-review-guide's `pr_body_guard.py` (PreToolUse) and personal-ship-pr's
+The two PR hooks share it: personal-review-guide's `pr_body_guard.py` (PreToolUse) and personal-ship-it's
 `ship_pr_hook.py` (PostToolUse). Each loads it by path, the way `pr_state.py` loads `origin.py`, so the
 plugin stays self-contained. It's a library: run directly it prints the PR-creating calls found in a command
 read from stdin, one JSON line each, for a quick check.

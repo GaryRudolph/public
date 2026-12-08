@@ -558,7 +558,7 @@ def bash(command, stdout=None, stderr=""):
 
 
 def fires(name, got, want):
-    check(name, (got is not None and "personal-ship-pr" in got) == want and not str(got).startswith(("exit", "wrong")),
+    check(name, (got is not None and "personal-ship-it" in got) == want and not str(got).startswith(("exit", "wrong")),
           repr(got))
 
 
@@ -669,7 +669,7 @@ check("context says not to merge and how to skip review", "Never merge" in ctx a
 
 try:
     entries = json.load(open(HOOKS_FILE))["hooks"]["PostToolUse"]
-    mine = [e for e in entries if any("personal-ship-pr/scripts/ship_pr_hook.py" in h["command"] for h in e["hooks"])]
+    mine = [e for e in entries if any("personal-ship-it/scripts/ship_pr_hook.py" in h["command"] for h in e["hooks"])]
     m = re.compile(mine[0]["matcher"])
     ok = (len(mine) == 1 and m.fullmatch("Bash") and m.fullmatch("mcp__github__create_pull_request")
           and not m.fullmatch("Read") and "exit 2" not in mine[0]["hooks"][0]["command"])

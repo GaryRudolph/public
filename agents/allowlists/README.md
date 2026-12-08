@@ -40,7 +40,7 @@ has the per-server classes. `claude-code-remote` allows eight tools. Three are
 the status and ping calls: session titles and tags, which the status rule in
 `core.md` sets on the session's own id at every state change, and
 `send_message`, which a session started from a card uses to ping its parent
-(`personal-ship-pr` "Child sessions"). Five are the run root's, the Owner's
+(`personal-ship-it` "Child sessions"). Five are the run root's, the Owner's
 call D13 in `specs/solo-operating-model.md`: `create_session` and
 `archive_session` for child sessions, and `send_later`, `delete_trigger` and
 `list_triggers` for the fallback wake (`personal-plan-orchestrate`

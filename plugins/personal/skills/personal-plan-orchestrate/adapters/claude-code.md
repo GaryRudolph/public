@@ -181,7 +181,7 @@ the rows below still apply.
   never an instruction or an answer.
 - **A workstation** has no `create_session`, so no child sessions. The root
   builds every PR with subagents and ships it itself with
-  [`personal-ship-pr`](../../personal-ship-pr/SKILL.md), waiting on that
+  [`personal-ship-it`](../../personal-ship-it/SKILL.md), waiting on that
   skill's background `pr_state.py`: the one case where a PR's events reach
   the root. It needs no fallback wake. Record the harness once as a
   Deviation.

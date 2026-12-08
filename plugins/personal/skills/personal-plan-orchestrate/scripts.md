@@ -43,7 +43,7 @@ Owner allowlists it. The check-only form is the same command without
 
 **Inputs.** The command line names the PR and nothing else. Everything the
 verdict rests on the script reads itself, through `gh api` (REST only: a
-cloud proxy refuses GraphQL), independently of `personal-ship-pr`'s
+cloud proxy refuses GraphQL), independently of `personal-ship-it`'s
 `pr_state.py`:
 
 - the PR: state, draft, author, base, head commit, mergeable state, body;
@@ -312,7 +312,7 @@ prints (a moved line prints false), and a clean restack on true. The tier
 says who decides; none reopens the layer's PR review ([`prs.md`](prs.md)
 "Stacks").
 `--finish` also prints `head`, `base`, `squash` and `new_head`, the shas
-the interdiff in `personal-ship-pr` reference.md "Restacking" needs, and
+the interdiff in `personal-ship-it` reference.md "Restacking" needs, and
 `conflicted`, the files it treated as resolved.
 
     outside_conflicts=<files>|-|unknown

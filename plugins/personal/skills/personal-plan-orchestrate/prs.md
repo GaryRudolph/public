@@ -17,7 +17,7 @@ says what each layer checks and when it is skipped. In a run:
 | Layer | Who runs it | At what level |
 | --- | --- | --- |
 | Verify | Whoever built the unit: a worker before it returns, the root for work it did itself | The repo's checks and the unit's acceptance criteria. No review skill |
-| PR review | The PR's driver, in [`personal-ship-pr`](../personal-ship-pr/SKILL.md) steps 2 and 4 | `/code-review` at the level [review-agent.md](../personal-standards/standards/review-agent.md#agent-reviews-on-a-pr) "Review levels" gives the PR's tier and risk tags, `/security-review` for `[security]`, and any review a ruleset requests |
+| PR review | The PR's driver, in [`personal-ship-it`](../personal-ship-it/SKILL.md) steps 2 and 4 | `/code-review` at the level [review-agent.md](../personal-standards/standards/review-agent.md#agent-reviews-on-a-pr) "Review levels" gives the PR's tier and risk tags, `/security-review` for `[security]`, and any review a ruleset requests |
 | Main review | The root, once per check-in ([`checkin.md`](checkin.md)) | [`personal-codebase-review`](../personal-codebase-review/SKILL.md) incremental, at the level the same table gives for `main` |
 
 - **The reviewers are the harness's own.** This skill ships no reviewer.
@@ -155,7 +155,7 @@ a PR that waits for the Owner.
 5. **A conflict reopens no review.** Merging the lower branch or the default
    branch into a PR and resolving its conflicts reruns the checks only: no
    `/code-review` or `/security-review`, at any tier. The tier, which the
-   driver sets as `personal-ship-pr` reference.md "Restacking" says, decides
+   driver sets as `personal-ship-it` reference.md "Restacking" says, decides
    who resolves: `[skip]` or `[check]` (both sides kept, or a few lines
    written to combine them) the driver, which reports the tier; `[study]`
    goes as "Conflicts" below says, and once the root has decided it the
@@ -166,7 +166,7 @@ a PR that waits for the Owner.
    which reopens its review whatever tier the resolution scored (item 8).
    The driver's merge-ready report carries `outside_conflicts`, the
    conflicted files and the four shas, and the root checks the claim
-   before the gate with the interdiff in `personal-ship-pr` reference.md
+   before the gate with the interdiff in `personal-ship-it` reference.md
    "Restacking": a hunk in a file the report didn't call conflicted
    reopens the review.
 6. **Each layer's review fixes only its own diff.** A finding that sits in
@@ -188,7 +188,7 @@ a PR that waits for the Owner.
 
 Parallel units keep to separate files, so a conflict shows up at a restack
 or when a PR falls behind its base. The driver holding that PR resolves it
-and tiers the resolution as `personal-ship-pr` "Keeping up with the base"
+and tiers the resolution as `personal-ship-it` "Keeping up with the base"
 says:
 
 - `[skip]` or `[check]` (both sides kept, or a few lines written to combine
