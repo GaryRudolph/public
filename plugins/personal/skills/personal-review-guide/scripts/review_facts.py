@@ -86,20 +86,22 @@ RISK_WORDS = [(tag, re.compile(rf"(?<![a-z0-9])(?:{words})")) for tag, words in 
 # Paths that usually draw something a person looks at: a screen, a page, a
 # layout, a style. A fact about the path only, like RISK_WORDS: a hit means the
 # change may need its before and after as images (review-visuals.md "Visual
-# changes"), and the agent decides. A test file never counts. Keep in step with
+# changes"), and the agent decides. A test or generated file never counts, and
+# `templates/` isn't a folder here: scaffolding templates are mostly config and
+# code, and an HTML template is caught by `*.html`. Keep in step with
 # reference.md "Visual paths"; pr_body_guard.py uses the same table.
 VISUAL = [
     "UI/*", "*/UI/*", "ui/*", "*/ui/*", "Views/*", "*/Views/*", "views/*", "*/views/*", "screens/*", "*/screens/*",
     "Screens/*", "*/Screens/*", "components/*", "*/components/*", "pages/*", "*/pages/*", "layouts/*",
-    "*/layouts/*", "templates/*", "*/templates/*", "*/res/layout/*",
+    "*/layouts/*", "*/res/layout/*",
     "*View.swift", "*Screen.swift", "*Screen.kt", "*Activity.kt", "*Fragment.kt", "*.storyboard", "*.xib",
     "*.tsx", "*.jsx", "*.vue", "*.svelte", "*.html", "*.css", "*.scss",
 ]
 
 
 def visual_paths(paths):
-    """The paths, in order, that match VISUAL and aren't in the tests bucket."""
-    return [p for p in paths if bucket(p) != "tests" and any(fnmatch.fnmatchcase(p, g) for g in VISUAL)]
+    """The paths, in order, that match VISUAL and aren't in the tests or generated bucket."""
+    return [p for p in paths if bucket(p) not in ("tests", "generated") and any(fnmatch.fnmatchcase(p, g) for g in VISUAL)]
 
 
 def risk_tokens(path):

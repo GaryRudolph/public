@@ -64,8 +64,10 @@ TAGGED_TIER = re.compile(LINE_START + r"Review tier:[ \t]*\[(study|check|skim|sk
 # A heading, not a mention.
 BEFORE_AFTER = re.compile(LINE_START + r"##+[ \t]+Before and after", re.I)
 # Evidence for a visual change: an embedded image, a link to the private page that holds them, or why not.
-RENDERED = re.compile(r"<img\b|!\[[^\]]*\]\(|" + LINE_START + r"Images:[ \t]*\S|not rendered:", re.I)
-GIT_TIMEOUT = 5
+# `not rendered:` and `Images:` start a line (a list item's included), so a body that quotes the rule doesn't count.
+RENDERED = re.compile(r"<img\b|!\[[^\]]*\]\(|" + LINE_START + r"(?:[-*][ \t]+)?(?:Images:[ \t]*\S|not rendered:)", re.I)
+# Up to six git calls run inside the hook's 10 s limit (hooks/claude-hooks.json).
+GIT_TIMEOUT = 1.5
 
 
 def load(name, path):
