@@ -7,7 +7,7 @@ whose `tldr` names no model (standards/session-handover.md "Handing work to anot
 more: which tier is right is the author's call.
 
 A title carries a tier when it holds a bracketed tier token, `[xdeep]`, `[deep]`, `[exec]` or `[fast]`,
-anywhere: core.md "Queue sessions" puts it first on a card (`[fast] ...`, `2 after 1 [exec]: ...`), a driver's wave
+anywhere: session-handover.md "Order" puts it first on a card (`[fast] ...`, `2 after 1 [exec]: ...`), a driver's wave
 title has it mid-title (`Wave 1 of 3 [exec] m1 s1-s3`, plan-waves.md), and a run's session has it last after the
 status emoji and the run's handle (`🔄 plover/pr8: Run-handle titles [exec]`, personal-plan-orchestrate briefs.md
 "Titles"). A header line starts `Model:` or `Preflight:`, leading whitespace allowed.

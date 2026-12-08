@@ -13,8 +13,9 @@
   the registered write-tool hook: a tool dropped from WRITE_TOOLS and its
   copies alike still fails.
 - plan-worker keeps `model: inherit` and a `tools` allowlist (without one it
-  inherits every tool) that names no MCP tool, no wildcard, and none of
-  FORBIDDEN: worker_guard.py's WRITE_TOOLS as `mcp__github__<tool>`, Agent
+  inherits every tool) drawn only from PERMITTED, so a tool added there
+  (Workflow, SendMessage, EnterWorktree) fails until this list is reviewed;
+  the message also names any MCP tool, wildcard or one of FORBIDDEN: worker_guard.py's WRITE_TOOLS as `mcp__github__<tool>`, Agent
   and Task (a worker's own subagents would run outside the guard), and the
   session, card and scheduled-task tools. No other agent file is left over. A
   worker_guard.py that doesn't import is a failure; the other checks still run.
@@ -95,6 +96,8 @@ for t in MUST_DENY if HOOK_MATCHER is not None else ():
         errors.append(f"worker_guard.py does not deny mcp__github__{t}, which must stay denied (MUST_DENY)")
     if not re.fullmatch(HOOK_MATCHER, f"mcp__github__{t}"):
         errors.append(f"worker_guard.HOOK_MATCHER does not match mcp__github__{t}, which must stay denied (MUST_DENY)")
+# The only tools a worker may be given: it edits, runs checks and commits in its worktree, and loads standards.
+PERMITTED = {"Bash", "Read", "Edit", "Write", "Glob", "Grep", "Skill", "NotebookEdit"}
 # tools is a comma-separated string or a YAML list; tool_names() reads both.
 FORBIDDEN = [f"mcp__github__{t}" for t in dict.fromkeys(MUST_DENY + WRITE_TOOLS)] + [
     "Agent", "Task",
@@ -135,7 +138,7 @@ if "plan-worker" in agents:
     elif not allowed:
         errors.append("plan-worker has no tools allowlist; without one it inherits every tool")
     else:
-        bad = sorted(t for t in allowed if t in FORBIDDEN or t.startswith("mcp__") or "*" in t)
+        bad = sorted(t for t in allowed if t not in PERMITTED or t in FORBIDDEN or t.startswith("mcp__") or "*" in t)
         if bad:
             errors.append(f"plan-worker tools allows {bad}")
 if (kit / "claude-workflows").exists():

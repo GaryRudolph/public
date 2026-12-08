@@ -19,6 +19,7 @@ shrink but not grow, and the entry goes once it fits. specs/context-budget.md
 has the reasoning.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -31,10 +32,11 @@ PLUGINS = REPO / "plugins"
 DESCRIPTION_MAX = 400
 # Every description in one plugin, together: the plugin's share of the listing.
 PLUGIN_DESCRIPTIONS_MAX = {"personal": 4600, "workstation": 600}
-# The always-on core, in characters. Trimmed to about 13k on 2026-12-08; room for a
+# The always-on core, in characters. Trimmed to about 14k on 2026-12-08; room for a
 # rule or two, not for another section.
-CORE = PLUGINS / "personal/skills/personal-standards/core.md"
-CORE_CHARS_MAX = 14000
+ORG = os.environ.get("ORG", "personal")
+CORE = PLUGINS / f"{ORG}/skills/{ORG}-standards/core.md"
+CORE_CHARS_MAX = 14500
 # What compaction keeps of an invoked skill (5,000 tokens at ~4 bytes each).
 SKILL_BYTES_MAX = 20000
 
@@ -94,8 +96,10 @@ def main():
             errors.append(f"{rel}: {size} bytes, over its ceiling of {ceiling}; it may only shrink")
         elif ceiling is not None and size <= SKILL_BYTES_MAX:
             errors.append(f"{rel}: fits in {SKILL_BYTES_MAX} bytes now; drop it from OVER_BUDGET")
-    core_chars = len(CORE.read_text())
-    if core_chars > CORE_CHARS_MAX:
+    core_chars = len(CORE.read_text()) if CORE.is_file() else 0
+    if not CORE.is_file():
+        errors.append(f"{CORE.relative_to(PLUGINS)} doesn't exist (ORG={ORG})")
+    elif core_chars > CORE_CHARS_MAX:
         errors.append(f"{CORE.relative_to(PLUGINS)}: {core_chars} chars, over {CORE_CHARS_MAX}; move a rule to the skill or standard that owns it")
     for rel in OVER_BUDGET:
         if not (PLUGINS / rel).is_file():

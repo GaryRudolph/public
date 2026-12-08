@@ -546,7 +546,8 @@ def the_kit_check_wants_a_tools_allowlist_with_no_write_tool_in_a_string_or_a_li
     assert code == 1 and "no tools allowlist" in err, (code, err)
     # a write tool, a subagent tool, any MCP tool, a scheduled-task tool or a wildcard in the allowlist fails
     for extra in [f"mcp__github__{t}" for t in worker_guard.WRITE_TOOLS] + [
-            "Agent", "Task", "ScheduleWakeup", "CronCreate", "mcp__github__pull_request_read", "mcp__*", "*"]:
+            "Agent", "Task", "ScheduleWakeup", "CronCreate", "mcp__github__pull_request_read", "mcp__*", "*",
+            "Workflow", "SendMessage", "EnterWorktree", "RemoteTrigger"]:
         code, err = check_kit_copy(lambda text, extra=extra: text.replace(line.group(0), f"{line.group(0)}, {extra}", 1))
         assert code == 1 and "plan-worker tools allows" in err and extra in err, (extra, code, err)
     as_list = lambda text: text.replace(line.group(0), "tools:\n" + "".join(f"  - {n}\n" for n in names).rstrip("\n"))
@@ -558,20 +559,17 @@ def the_kit_check_wants_a_tools_allowlist_with_no_write_tool_in_a_string_or_a_li
 
 
 # Write tools the GitHub MCP server exposes that the one list once missed (r4 review): named here, not read from
-# WRITE_TOOLS, so dropping one from the guard or the hook matcher fails, and the agent's allowlist never names one.
+# WRITE_TOOLS, so dropping one from the guard or the hook matcher fails (the allowlist case covers the agent).
 LATER_WRITE_TOOLS = ("disable_pr_auto_merge", "request_copilot_review", "unresolve_review_thread")
 
 
 @case
-def the_guard_the_hook_and_the_agent_each_name_every_later_write_tool():
-    agent = (ROOT / AGENT_FILE).read_text()
-    allowed = [n.strip() for n in re.search(r"^tools: (.*)$", agent, re.M).group(1).split(",")]
+def the_guard_and_the_hook_each_name_every_later_write_tool():
     hooks = json.loads((ROOT / HOOKS_FILE).read_text())["hooks"]["PreToolUse"]
     matchers = [re.compile(e["matcher"]) for e in hooks
                 if e.get("matcher") != "Bash" and any("worker_guard.py" in h["command"] for h in e["hooks"])]
     for tool in LATER_WRITE_TOOLS:
         assert tool in worker_guard.WRITE_TOOLS, tool
-        assert f"mcp__github__{tool}" not in allowed, tool
         for server in SERVERS:
             name = f"mcp__{server}__{tool}"
             assert any(m.fullmatch(name) for m in matchers), name

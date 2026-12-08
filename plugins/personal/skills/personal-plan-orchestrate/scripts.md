@@ -393,8 +393,9 @@ nested subagent can't run outside the guard and a worker does its unit itself,
 and `CronCreate`, `CronDelete` and `ScheduleWakeup`. An allowlist denies a tool
 the harness adds later by default; the deny list it replaced had to name each
 one, and it sat in every session's agent listing. `tests/orchestrate_check.py`
-fails when the allowlist is missing or names an MCP tool, a wildcard, or any
-of `FORBIDDEN` (`WRITE_TOOLS` on the `github` server and the tools above), and
+fails when the allowlist is missing or names anything outside its `PERMITTED`
+set (an MCP tool, a wildcard, `Workflow`, or any of `FORBIDDEN`: `WRITE_TOOLS`
+on the `github` server and the tools above), and
 derives the hook's matcher from `WRITE_TOOLS`. Its own literal
 `MUST_DENY` list (`merge_pull_request`, `enable_pr_auto_merge`,
 `disable_pr_auto_merge`, `push_files`, `create_or_update_file`,

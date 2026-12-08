@@ -77,7 +77,7 @@ harness's:
   driver's PR watch), and so are `Agent` and `Task` (a subagent of its own
   would run outside `worker_guard.py`) and the scheduled-task tools.
   `tests/orchestrate_check.py` fails when the allowlist is missing or names
-  an MCP tool, a wildcard or one of its `FORBIDDEN` names, reading a string
+  anything outside its `PERMITTED` set (an MCP tool, a wildcard, `Workflow`), reading a string
   or a YAML list.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`.
