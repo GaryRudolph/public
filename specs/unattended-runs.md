@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:52 UTC. Every step built. PRs 1 (#226), 3 and 4 in their drivers' review rounds; PR 2 built, waiting for a driver slot. Next: Sitting S1 once PRs 1 and 4 report merge-ready. Owner: not needed yet, S1 (PRs 1 and 4 merge-ready).
+Status: running, 2026-12-09 21:56 UTC. Every step built. PR 3 (#229) merge-ready; PRs 1 (#226) and 4 in their drivers' review rounds; PR 2 built, waiting for a driver slot. Next: Sitting S1 once PRs 1 and 4 report merge-ready. Owner: not needed yet, S1 (PRs 1 and 4 merge-ready).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -195,7 +195,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | draft, CI green at `30ddc50` | session_01BNKwNbNnxVMGKsuYxGXf72 |
 | 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | -, built at `92cc93b`; its driver waits for a free slot (three drivers live) | |
-| 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | session_01BNKwNXjLcyt6sfwWdUKSLJ |
+| 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | ready at `84beed5`, CI green; root merges after #226 merges and it restacks | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | session_01BNKwNboYEzGTuusHautJUP |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
@@ -242,6 +242,7 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 - **D19, reversible: standards/README.md's Git Workflow and Solo lines updated for native stacks and the reversibility test, since the docs map requires it where a README quotes a changed rule.** Undo: revert those two lines. PR 2.
 - **D20, reversible: git.md reads GitHub's "history the same as merging each pull request individually, starting from the bottom" as one squash commit per PR, with no "trial pending" note; S1's trial checks it.** Undo: edit git.md's squash bullet. PR 2.
 - **D21, reversible: this run applies its own profile ahead of its merge, as the plan's S1 intends: the m1 to m4 boundaries ask nothing, their items wait for S1, and S1 comes due once PRs 1 and 4 report merge-ready (every other step is already built).** No main review at those boundaries: nothing has merged to `main`. Undo: hold a check-in at the next wake instead.
+- **D22, reversible: from PR 3's review, setting the profile on a live run also writes the merge forecast for unmerged PRs, and clearing it deletes every unstarted sitting step, the closing one included.** Undo: drop the clause in changes.md "The unattended profile". PR 3.
 
 ## Deviations
 
@@ -252,7 +253,7 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
 ## Check-in queue
 
-### C1 Confirm the workers' calls (D1 to D8, D10 to D20)
+### C1 Confirm the workers' calls (D1 to D8, D10 to D20, D22)
 Kind: decision
 Rec: (a) keep all eight as built (b) name the ones to change
 Outcome: pending
