@@ -23,7 +23,7 @@ State: done `deadbeef`
 #### s1 - [exec] Build the script (done)
 State: done `a1b2c3d`, PR 1. Landed.
 
-#### s2 - Sitting S1: Close (done)
+#### s2 - Sitting S1: Merge PR 1 (done)
 State: done `b2c3d4e`, merged [#194](https://github.com/o/r/pull/194). Walk done.
 
 Trigger: every other step in m1 is done. Unblocks: m2.
@@ -34,7 +34,7 @@ Trigger: every other step in m1 is done. Unblocks: m2.
 State: running subagent, since 22:00 UTC.
 
 #### s2 - Sitting S2: Close
-State: running Owner, since 23:30 UTC. Waits on [#195](https://github.com/o/r/pull/195).
+State: running root, since 23:30 UTC. Page: https://claude.ai/artifact/abc. Waits on [#195](https://github.com/o/r/pull/195).
 
 Trigger: every other step in m2 is done. Unblocks: nothing.
 
