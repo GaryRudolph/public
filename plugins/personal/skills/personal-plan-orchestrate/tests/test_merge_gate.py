@@ -47,8 +47,16 @@ class Fake:
         self.identity = over.pop("identity", ME)
         self.fail = over.pop("fail", ())
         self.merge = over.pop("merge", {"sha": "b" * 40, "merged": True, "message": "Pull Request successfully merged"})
+        self.stacks = over.pop("stacks", None)  # what GET repos/o/r/stacks?pull_request=N lists; None is a repo without the endpoint (404)
+        self.async_merge = over.pop("async_merge", [])  # the PUT merge-async answer, then each GET merge-async/{uuid} answer; an Exception raises
         assert not over, over
         self.calls, self.puts, self.paths = [], [], []
+
+    def next_async(self):
+        answer = self.async_merge.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     def page(self, items, query, key=None):
         q = urllib.parse.parse_qs(query)
@@ -63,6 +71,15 @@ class Fake:
         base = f"repos/{REPO}"
         if any(f in route for f in self.fail):
             raise mg.ApiError(f"boom on {route}", 500)
+        if method == "PUT" and route.endswith("/merge-async"):
+            self.puts.append((route, dict(fields or {})))
+            return self.next_async()
+        if route.startswith(f"{base}/pulls/{PR}/merge-async/"):
+            self.paths.append(path)
+            return self.next_async()
+        if route == f"{base}/stacks" and self.stacks is not None:
+            self.paths.append(path)
+            return self.stacks
         if method == "PUT":
             self.puts.append((route, dict(fields or {})))
             if isinstance(self.merge, Exception):
@@ -191,6 +208,24 @@ def usage_errors_exit_2_and_never_read_github():
 
 
 # --- one test per reason -----------------------------------------------------------------------------
+
+STACKED = {"base": {"ref": "main", "sha": "c" * 40}, "size": 3, "position": 2, "number": 7}  # the `stack` object a stacked PR carries
+
+
+@test
+def a_layer_above_the_bottom_of_a_native_stack_refuses_with_base():
+    # A PR in a native stack whose base isn't the default branch: merging a layer merges every layer below it,
+    # so the gate declines with `base` and the root's merge stays one PR (the standards' "Stacked PRs").
+    for over in ({"pr": {"base": {"ref": "feature/lower"}, "stack": STACKED}},
+                 {"pr": {"base": {"ref": "feature/lower"}},
+                  "stacks": [{"number": 7, "open": True, "pull_requests": [{"number": PR - 1}, {"number": PR}]}]}):
+        r = only(verdict(**over)[0], "base")
+        assert r["class"] == "not-ready" and "feature/lower" in r["detail"], r
+        fake = Fake(**over)
+        rc, out = cli(fake, "--merge")
+        assert rc == 1 and out["clears"] is False and out["merged"] is False and reasons(out) == ["base"], (rc, out)
+        assert fake.puts == [] and not any(m != "GET" for m, _ in fake.calls), fake.calls  # neither merge endpoint is called
+
 
 @test
 def not_open_closed_and_merged():
@@ -1597,6 +1632,83 @@ def merge_on_a_clearance_squashes_that_head():
     assert fields["commit_message"].endswith("Assisted-by: Claude Code\n")
     # the check ran before the PUT, in the same invocation
     assert fake.calls.index(("GET", f"repos/{REPO}/pulls/{PR}")) < fake.calls.index(("PUT", f"repos/{REPO}/pulls/{PR}/merge"))
+
+
+def merge_async_cli(**over):
+    """--merge on a PR in a native stack, with no wait between reads of the result."""
+    old = mg.POLL_SECONDS
+    mg.POLL_SECONDS = 0
+    try:
+        fake = Fake(**over)
+        rc, out = cli(fake, "--merge")
+    finally:
+        mg.POLL_SECONDS = old
+    return fake, rc, out
+
+
+PENDING = {"status": "pending", "details": {"uuid": "1b2c3d4e-0000-4000-8000-123456789abc", "merge_method": "squash",
+                                            "merge_action": "direct_merge", "expected_head_sha": HEAD, "bypass_rules": False}}
+MERGED = {"status": "merged", "details": {"message": "merged", "sha": "f" * 40}}
+
+
+@test
+def the_bottom_of_a_native_stack_squashes_through_the_asynchronous_endpoint():
+    # GitHub's docs: a stacked PR merges only through PUT .../merge-async, then GET .../merge-async/{uuid}.
+    for over in ({"pr": {"stack": STACKED}},  # the PR carries its stack
+                 {"stacks": [{"number": 7, "open": True, "pull_requests": [{"number": PR}, {"number": PR + 1}]}]}):  # or the stacks list has it
+        fake, rc, out = merge_async_cli(async_merge=[PENDING, PENDING, MERGED], **over)
+        assert rc == 0 and out["clears"] is True and out["merged"] is True and out["merge_commit_sha"] == "f" * 40, (rc, out)
+        assert [route for route, _ in fake.puts] == [f"repos/{REPO}/pulls/{PR}/merge-async"], fake.puts  # the plain merge is never called
+        assert fake.puts[0][1] == {"merge_method": "squash", "sha": HEAD, "merge_action": "direct_merge",
+                                   "commit_title": f"Add the thing (#{PR})", "commit_message": GOOD_BODY}, fake.puts
+        polled = [p for p in fake.paths if "/merge-async/" in p]
+        assert polled == [f"repos/{REPO}/pulls/{PR}/merge-async/{PENDING['details']['uuid']}"] * 2, polled
+        assert fake.async_merge == [] and all(m in ("GET", "PUT") for m, _ in fake.calls), fake.calls
+        # the check ran first, in the same invocation
+        assert fake.calls.index(("GET", f"repos/{REPO}/pulls/{PR}")) < fake.calls.index(("PUT", f"repos/{REPO}/pulls/{PR}/merge-async"))
+    fake, rc, out = merge_async_cli(async_merge=[MERGED], pr={"stack": STACKED})  # merged on the first answer: no poll
+    assert rc == 0 and out["merge_commit_sha"] == "f" * 40 and not [p for p in fake.paths if "/merge-async/" in p], (rc, out)
+
+
+@test
+def a_native_stack_merge_that_does_not_land_is_an_error_and_never_retried():
+    too_long = [PENDING] * (mg.POLL_TRIES + 1)
+    failed = {"status": "failed", "details": {"message": "a rule failed"}}
+    for answers in ([failed],
+                    [PENDING, failed],
+                    [{"status": "enqueued", "details": {"message": "queued"}}],  # a queue isn't a merge
+                    [{"status": "merged", "details": {"message": "merged"}}],  # merged with no commit to name
+                    [{"status": "pending", "details": {"message": "no id"}}],
+                    [None],
+                    [mg.ApiError("HTTP 409: another merge request is pending", 409)],
+                    [PENDING, mg.ApiError("HTTP 404: Not Found", 404)],
+                    too_long):
+        fake, rc, out = merge_async_cli(async_merge=list(answers), pr={"stack": STACKED})
+        assert rc == 2 and out["merged"] is False and out["clears"] is False and reasons(out) == ["error"], (answers, rc, out)
+        assert "merge_commit_sha" not in out and len(fake.puts) == 1, (answers, fake.puts)  # one PUT, no retry
+    detail = merge_async_cli(async_merge=[PENDING, failed], pr={"stack": STACKED})[2]["refusals"][0]["detail"]
+    assert "a rule failed" in detail, detail
+
+
+@test
+def a_stack_lookup_that_fails_merges_nothing_but_a_repo_without_stacks_merges_plain():
+    fake = Fake(stacks=[], fail=["/stacks"])
+    rc, out = cli(fake, "--merge")
+    assert rc == 2 and out["merged"] is False and reasons(out) == ["error"] and fake.puts == [], (rc, out)
+    # 404 on the stacks endpoint (Fake's default) is a repo with none: the plain squash PUT, as before
+    fake = Fake()
+    rc, out = cli(fake, "--merge")
+    assert rc == 0 and [route for route, _ in fake.puts] == [f"repos/{REPO}/pulls/{PR}/merge"], fake.puts
+    # an empty list, or a stack that doesn't hold this PR or is closed, is no stack
+    for stacks in ([], [{"number": 7, "open": True, "pull_requests": [{"number": PR + 5}]}],
+                   [{"number": 7, "open": False, "pull_requests": [{"number": PR}]}]):
+        fake = Fake(stacks=stacks)
+        rc, out = cli(fake, "--merge")
+        assert rc == 0 and [route for route, _ in fake.puts] == [f"repos/{REPO}/pulls/{PR}/merge"], (stacks, fake.puts)
+    # a plain check never reads the stacks endpoint or writes
+    fake = Fake(stacks=[])
+    cli(fake)
+    assert fake.puts == [] and not any("/stacks" in p for _, p in fake.calls), fake.calls
 
 
 @test
