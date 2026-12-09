@@ -26,7 +26,7 @@ Contents:
 
 Write the producing code once: it always makes the after, makes the before when the base can, and emits a comparison or a proof by what it got. A missing before is a proof, not a failure, unless the surface says the base must render.
 
-The names follow prior art: approval testing's *received* and *approved*, visual-regression tools' *baseline* and *change*, and the *proof* of agerpoint's mobile-proof skill. Baseline here is always the PR's base commit, rendered in the same run, never an image stored from an earlier run.
+The names follow prior art: approval testing's *received* and *approved*, visual-regression tools' *baseline* and *change*, and the *proof* of agerpoint's mobile-proof skill. A comparison embedded in a PR takes its baseline from the PR's base commit, rendered in the same run; a gallery that compares stored builds (the [build pages](#build-pages) strategy) records each build's render environment and marks a comparison across environments, since that difference shows before the change does.
 
 ## Two audiences
 
@@ -156,10 +156,10 @@ Every build is a folder of images and a manifest; one static viewer, shared by e
   b/<sha>/<id>.png      one file per visual (or .mp4 and a contact sheet for a clip)
 ```
 
-- **The manifest** lists each visual: a stable `id` (the scene, fixture or file it comes from), a title, the file, its size, a content hash, and optional context (`source` text, `fixture`, `appearance`, `command`). A build that renders the same visual as another gives it the same `id`.
+- **The manifest** records the build's render environment (OS, toolchain, scale, fonts where they vary) and lists each visual: a stable `id` (the scene, fixture or file it comes from), a title, the file, its size, a content hash, and optional context (`source` text, `fixture`, `appearance`, `command`). A build that renders the same visual as another gives it the same `id`.
 - **The viewer** opens to the newest build of a line. A PR build compares with the main build at its base sha, or the newest retained ancestor of it; a later push in the same PR also offers "vs previous push". `?from=<sha>&to=<sha>` compares any two retained builds.
 - **Narrowing is by hash first:** visuals whose hashes match are unchanged and drop out of the view without loading. Only those that differ load, and the viewer draws both to a canvas to count the changed pixels and offer the overlay. Hashes can differ by rendering noise, so the viewer, not the publisher, applies the surface's tolerance and masks.
-- **URLs:** `/<repo>/#b=<sha>` for a build, `#from=<sha>&to=<sha>` for a comparison, `&v=<id>` for one visual. A fragment keeps the viewer one static file.
+- **URLs,** relative to the repo's space (`/priv/<repo>/` or `/pub/<repo>/` on the central site): `#b=<sha>` for a build, `#from=<sha>&to=<sha>` for a comparison, `&v=<id>` for one visual. A fragment keeps the viewer one static file.
 - **Publishing** uploads `b/<sha>/`, then rewrites `builds.json`, in that order, so the list never names a build that isn't there yet.
 - **Mobile:** one column under 768 px wide, comparisons stacked or blinked, every visual a tap away from full size.
 - **Concrete:** deskhound's screens. Each `make -C mac screenshots` run becomes `b/<sha>/` with one PNG per scene and appearance and `manifest.json` built from the harness's own (scene id, appearance, scale, fixture); a PR's build opens on the scenes that changed against main at its base.
@@ -226,7 +226,7 @@ Crop to what changed before composing. PNG for UI and text, JPEG or WebP for pho
 ## Practices
 
 - **Deterministic renders.** Fixture data, fixed clock, locale, time zone and status bar, animations and carets off, fixed window size and position. Without these a diff is noise and a reviewer learns to ignore it.
-- **One run, one machine, for base and head.** A stored baseline from last week differs by fonts and OS before it differs by your change.
+- **One run, one machine, for base and head** of the pair a PR embeds. A stored baseline from last week differs by fonts and OS before it differs by your change, so a gallery comparing stored builds shows each build's environment and flags a comparison across two.
 - **Compare with a tolerance, not bytes.** Count pixels that differ beyond a small per-channel threshold, mask what must move (spinners, clocks), and report changed, added (a proof), removed and unchanged.
 - **Open every image before showing it.** An agent reads its own render (or a contact sheet of a clip) and checks it shows what the alt text claims: a blank window, a half-loaded screen or a system notification in the corner is a failed render, not evidence.
 - **Changed first.** A gallery or comment leads with comparisons, then proofs, then a count of unchanged items.
