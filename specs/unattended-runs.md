@@ -1,10 +1,10 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:58 UTC. PR 1 (#226) merge-ready and PR 3 (#229) syncing onto it; PR 4 (#227) in its review round, native stack 228 on #226; PR 2 built and synced, waiting for a driver slot. Next: Sitting S1 when PR 4 reports merge-ready. Owner: not needed yet, S1 (PR 4 merge-ready).
+Status: check-in, 2026-12-09 22:06 UTC. Sitting S1 open: PRs 1 (#226) and 4 (#227) merge-ready in native stack 228; PR 3 (#229) syncing onto PR 1; PR 2 built, waiting for a driver slot. Owner: needed, sitting S1: 4 decisions, 1 merge.
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
-Budget: about $20 for the run (API-equivalent). Spent: ~$1.7 reported by PR 1's driver; the root and its subagents not yet tallied.
+Budget: about $20 for the run (API-equivalent). Spent ~$17.5 as of S1 (root $6.0, its subagents $7.3, drivers $1.7 + $1.5 + about $1 for PR 3).
 Optimize: unattended
 
 ## Goal
@@ -252,6 +252,12 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 4. **PR 2 waits for a driver slot.** Plan: four drivers. Reality: three live is the cap (waves.md "Runner pools"), and drivers 1, 3 and 4 hold their PRs until merge. Did: PR 2 stays built and unopened until a driver ends, at latest after S1 merges PRs 1 and 4; its root merge comes after that.
 
 ## Check-in queue
+
+### C5 Budget: about $17.5 of $20 spent, with PR 2 to ship
+Kind: decision
+Rec: (a) raise the budget to $25 to finish: PR 2's driver, PR 3's restack, the merges and the closing PR (b) hold at $20: the root stops after the merges it can make and leaves PR 2 for a later session
+Outcome: pending
+Note:
 
 ### C3 Merge PR 1 (#226), and with it the squash trial on PR 4 (#227)
 Kind: merge
@@ -618,6 +624,7 @@ State: done `d122604`, PR 4. file.md documents `Optimize:`, the forecast and sit
 Checks: as s1.
 
 #### ⬜ s5 - Sitting S1: Close
+State: running root, since 22:05 UTC. Page https://claude.ai/artifact/T4gTZusC2N2Un2mLhLmeuZ, built by hand from m1.s1's rules.
 
 Trigger: every other step is done. Unblocks: nothing; it ends the run.
 
