@@ -20,6 +20,13 @@ installs. This file only covers the layout of this repo.
   once before the push.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
+- Audience: `plugins/` is written for agents. `user-manual/` and
+  `resume/` are written for people, in the Owner's own style: keep their
+  form (the manual is a man page: NAME, SYNOPSIS, OPTIONS, SEE ALSO), don't
+  hold them to the drafting rules in `personal-my-voice`, and don't read
+  them as agent instructions (how agents work with the Owner is
+  `standards/collaboration.md`). `howtos/` serves both: people read them,
+  and Claude Code can follow them.
 
 ## Merging
 

@@ -2,7 +2,7 @@
 
 ## NAME
 
-**gary-leadership** — leadership philosophy and how work with organizations
+**gary-leadership** — leadership philosophy and how I work with organizations
 
 ## SYNOPSIS
 
@@ -14,7 +14,7 @@ gary leadership [--context] [--conviction] [--ownership] [--collaborative]
 
 **--context**
 : Always set a clear end vision, the steps to achieve it and the context surrounding it. Every
-  person in an organization makes critical decisions in their day-to-day work that impacts
+  person in an organization makes critical decisions in their day-to-day work that impact
   success. The more they understand the greater chance those decisions will be aligned with our
   vision and strategy.
 

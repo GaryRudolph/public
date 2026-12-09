@@ -13,7 +13,7 @@ gary personal [--aviation] [--fdm] [--pinball] [--red-pill] [--skiing]
 ## OPTIONS
 
 **--aviation**
-: Aviation hobbyist with a private and instrument rating. Currently working on my comercial and
+: Aviation hobbyist with a private and instrument rating. Currently working on my commercial and
   flight instructor ratings. I fly a STOL (slow) airplane (Savage Norden) and fast airplane
   (Harmon Rocket) out of Concord airport. These aircraft are experimental and I'm always
   improving them. I've designed, fabricated and installed "glass panel" avionics and autopilots

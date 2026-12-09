@@ -13,7 +13,7 @@ gary tools [--blanchard] [--pugh]
 ## OPTIONS
 
 **--blanchard**
-: Blanchard Situational Leadership — this a hammer and can be used everywhere. Maps development
+: Blanchard Situational Leadership — this is a hammer and can be used everywhere. Maps development
   levels (D1–D4) to leadership styles (S1–S4). Self-assessment example: *"I'm a D2 at our
   domain but a D4 at my skill (Software Leadership)."* Pairs with software engineering levels
   to calibrate how to lead individuals.
