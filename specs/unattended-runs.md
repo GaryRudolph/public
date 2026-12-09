@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval and 3 open questions.
+Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval and 2 open questions.
 Run branch: `run/unattended-runs`
 Root: none yet
 Handle: heron
@@ -39,7 +39,8 @@ Done looks like this:
     stretch needs;
   - each PR gets a merge forecast (`root` or `Owner: <why>`) and an undo
     line;
-  - a `## Sittings` section says when the Owner is needed.
+  - each sitting is an explicit step in the milestone it closes, so the
+    plan shows where the Owner comes in among the work.
 - The root holds Owner items for the next planned sitting instead of asking
   at each milestone.
 - At a sitting the Owner gets a walk of the decisions, then one runbook page
@@ -63,8 +64,10 @@ Done looks like this:
   sittings and the Owner holds them back to back. Revisit when a second
   two-repo plan runs.
 - Changes to `plan_state.py`. The forecast sits below the PRs table, since
-  the table's columns are positional, and the parser already ignores the new
-  header line and section. Revisit if a real run mis-reads a sitting.
+  the table's columns are positional. The parser already ignores the new
+  header line, and it already reads an untagged step (a sitting) as a step
+  with no tier. m1.s2 adds a fixture to prove it. Revisit if a real run
+  mis-reads a sitting.
 - The root creating GitHub native stacks (Q4).
 
 ## Research
@@ -148,9 +151,10 @@ No Anthropic skill gates auto-merge. Ours stays the gate script.
 New files:
 
 - `plugins/personal/skills/personal-unattended/SKILL.md`: the rules and the procedure for sittings and preflight, which the plan skills and orchestrate delegate to (m1.s1)
-- `plugins/personal/skills/personal-unattended/reference.md`: the sitting page's rows, the forecast and Sittings formats, and worked examples (m1.s1)
+- `plugins/personal/skills/personal-unattended/reference.md`: the sitting page's rows, the forecast and sitting-step formats, and worked examples (m1.s1)
 - `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`: PR facts for ordering, with no verdicts (m1.s2)
 - `plugins/personal/skills/personal-unattended/tests/test_sitting_facts.py` and fixtures (m1.s2)
+- `plugins/personal/skills/personal-plan-orchestrate/tests/` a sitting-step fixture and test (m1.s2)
 
 Modified:
 
@@ -165,6 +169,7 @@ Modified:
 - `plugins/personal/skills/personal-plan-orchestrate/changes.md`
 - `plugins/personal/skills/personal-plan-orchestrate/checkin.md`
 - `plugins/personal/skills/personal-plan-orchestrate/start.md`
+- `plugins/personal/skills/personal-plan-orchestrate/waves.md`
 - `plugins/personal/skills/personal-plan-orchestrate/prs.md`
 - `plugins/personal/skills/personal-plan-orchestrate/file.md`
 - `plugins/personal/README.md`
@@ -174,7 +179,7 @@ Modified:
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merge (one Owner-held PR with the new skill and its script, then three root-mergeable prose PRs that delegate to it), 12 steps: 1 [deep], 10 [exec], 1 [fast], no [xdeep] (rule 2).
+Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merge (one Owner-held PR with the new skill and its script, then three root-mergeable prose PRs that delegate to it), 13 steps: 1 [deep], 10 [exec], 1 [fast], and 1 untagged sitting, no [xdeep] (rule 2).
 
 - m1.s1 is [deep] because it designs the rules and the sitting procedure; the rest apply that design.
 
@@ -266,10 +271,28 @@ skill and its sections, and the skill holds the rules once.
     4. releases, applies and dispatches;
     5. live checks;
     6. start the next stretch.
-  - Every plan under the profile has S0 Preflight and a closing sitting. A
+  - Every plan under the profile has a closing sitting. It has S0
+    Preflight only when planning finds something outstanding (below). A
     middle sitting exists only where later work can't go on without the
     Owner.
-- **Preflight** clears what would stall a stretch hours in:
+- **A sitting is a step.**
+  - It's an untagged step (plan-tagging.md: an Owner step gets no tag; it's
+    a gate, not work), titled `Sitting S<n>: <name>`.
+  - It goes at the end of the milestone whose work it collects. A closing
+    sitting is the last step of the last milestone, and S0 is the first
+    step of the first.
+  - Its body holds `Trigger:` (when it comes due), `Items:` (what's planned
+    for it) and `Unblocks:` (the steps or milestones that wait on it).
+    Everything not listed keeps running.
+  - The root never dispatches it. Its state goes `todo`, then `running`
+    while its page is open, then `done` with the run-branch commit that
+    recorded its outcome. The State line names PRs as `#<n>` links, never
+    `PR <n>`, which `plan_state.py` reads as a PR row.
+  - There's no separate `## Sittings` section: the steps are the one
+    record.
+- **Preflight** clears what would stall a stretch hours in. At plan time,
+  check each item; only what's still outstanding becomes S0's items. With
+  nothing outstanding, there's no S0 step. It covers:
   - the repo's `Merge deploys:` line, which the Owner adds (an agent may
     not grant itself merges);
   - the allowlist, the merge-gate command included;
@@ -320,6 +343,11 @@ and `tests/`.
     review guide's tier and risk line, and its `Stacked on` lines;
   - the formal chains.
 - Wire its tests into `agents/` `make test`.
+
+- Add a `plan_state.py` fixture and test in
+  `personal-plan-orchestrate/tests/`: a plan with an untagged sitting step,
+  `running` and `done`, parses with no problems. If it doesn't, the smallest
+  fix to `plan_state.py` goes in this step.
 
 Checks: `make -C agents -j4 -O validate test`. The script against a
 fixture of two stacked PRs prints one chain.
@@ -394,8 +422,8 @@ Edit `plugins/personal/skills/personal-plan/SKILL.md` and `reference.md`:
 - Step 1 proposes the profile when `personal-unattended` says it fits, and
   never sets it without the Owner's yes.
 - Under the profile, steps 2 and 5 follow the skill's shaping rules. The
-  skeleton gets the `Optimize:` line, the `Merge forecast:` list and
-  `## Sittings`, in the formats the skill's reference.md gives.
+  skeleton gets the `Optimize:` line, the `Merge forecast:` list and the
+  sitting steps, in the formats the skill's reference.md gives.
 - Step 5's review shows `N of M PRs forecast to merge by the root`, and the
   sittings, one line each.
 
@@ -447,11 +475,12 @@ Under the profile:
 
 Checks: `make -C agents -j4 -O validate test`.
 
-#### ⬜ s2 - [exec] start.md and prs.md
+#### ⬜ s2 - [exec] start.md, waves.md and prs.md
 
-- `start.md`: under the profile, check that S0 is `done` before the first
-  unit. If it isn't, open S0 as a sitting and start nothing that needs its
-  items.
+- `start.md`: under the profile, when the plan has an S0 step that isn't
+  `done`, open it as a sitting first and start nothing it `Unblocks:`.
+- `waves.md`: an untagged step is never dispatched. A `Sitting` step comes
+  due as `checkin.md` says, and the steps it `Unblocks:` wait on it.
 - `prs.md` "Merging": add review.md's reversibility test (m2.s2) to the
   root's "still says no" list.
 
@@ -459,7 +488,7 @@ Checks: as s1.
 
 #### ⬜ s3 - [exec] file.md, the Phases table, the README
 
-- `file.md`: document `Optimize:`, the merge forecast and `## Sittings`,
+- `file.md`: document `Optimize:`, the merge forecast and sitting steps,
   and what each event writes into them.
 - `SKILL.md`'s Phases table: a row for a sitting, pointing to
   `personal-unattended`.
@@ -468,20 +497,23 @@ Checks: as s1.
 
 Checks: as s1.
 
-## Sittings
+#### ⬜ s4 - Sitting S1: Close
 
-- **S0 Preflight.** Trigger: before the first unit. Items: none. This repo
-  already has `Merge deploys: dev` and `Merge prose rules: yes`, and the
-  root's calls are on the allowlist. State: planned.
-- **S1 Close.** Trigger: every step is done. Items:
-  - the walk of logged decisions;
-  - merge PR 1;
-  - read `personal-unattended`'s SKILL.md;
-  - the root then restacks and merges PRs 2 to 4.
+Trigger: every other step is done. Unblocks: nothing; it ends the run.
 
-  The run can't use the new skill for this sitting, because it isn't on
-  `main` yet. The root builds the page by hand from m1.s1's rules and
-  records whatever the skill got wrong as a step. State: planned.
+Items:
+
+- the walk of logged decisions;
+- merge PR 1;
+- read `personal-unattended`'s SKILL.md;
+- the root then restacks and merges PRs 2 to 4.
+
+The run can't use the new skill for this sitting, because it isn't on
+`main` yet. The root builds the page by hand from m1.s1's rules and records
+whatever the skill got wrong as a step.
+
+There's no S0: this repo already has `Merge deploys: dev` and `Merge prose
+rules: yes`, and the root's calls are on the allowlist.
 
 ## Open questions
 
@@ -491,11 +523,12 @@ Checks: as s1.
   they do to `personal-walk` and `personal-owner-runbook`. It also runs on
   its own, for sittings over open PRs and preflight before queued sessions.
   This replaces the earlier draft's `sitting.md` and `personal-sitting`.
-- **Q2. Check-ins under the profile.**
-  - (a) (Recommended) Milestone check-ins ask nothing. Items wait for the
-    next planned sitting, and only "Nothing can start" pulls one forward.
-  - (b) Keep asking at each milestone, with a runbook page. Fewer moving
-    parts, but the Owner gets pinged whenever a boundary lands.
+- **Q2. Check-ins under the profile.** Answered: (a), 2026-12-09.
+  Milestone check-ins ask nothing. Items wait for the next planned sitting,
+  and only "Nothing can start" pulls one forward. Also asked: each sitting
+  shows in the plan as an explicit step. It's an untagged step at the end
+  of the milestone it closes, with `Trigger:`, `Items:` and `Unblocks:`, and
+  it replaces the `## Sittings` section (m1.s1, m3.s1, m4.s2).
 - **Q3. Merges outside a run.**
   - (a) (Recommended) On its own, `personal-unattended` only orders the PRs
     and hands over commands; the Owner merges every PR. The gate's
