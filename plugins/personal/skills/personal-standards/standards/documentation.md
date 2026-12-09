@@ -181,7 +181,7 @@ When a milestone's plan has ordered steps, prefix them `s{N}` (lowercase). Step 
 
 - **Naming:** prefix `s{N}` (lowercase) — `s1`, `s2`, … Use for the ordered tasks an agent will execute to complete a milestone (e.g. inside a `.scratch/plan-{topic}-{word}.md` or a `### m{N}` spec subsection).
 - **Section heading:** `#### s{N} - {Short Title}` when steps live as subsections under an `### m{N}` heading
-- **Checkpoint:** a step that fixes a shape later steps build on (a schema, an interface, a file layout, a dependency) carries a `Checkpoint: <the shape>` line under its heading. When it finishes, the session posts an FYI checkpoint ([collaboration.md](collaboration.md#three-ways-to-reach-the-owner)) and keeps going.
+- **Checkpoint:** a step that fixes a shape later steps build on carries a `Checkpoint: <the shape>` line under its heading; when it finishes, the session posts an FYI checkpoint ([collaboration.md](collaboration.md#three-ways-to-reach-the-owner)) and keeps going.
 - **Cross-references:** within the same milestone, write `s2` inline. To reference a step in a different milestone, qualify it as `m{N}.s{M}` (e.g. `m3.s2`). Don't write "Step 2" or "step two" for these.
 - **Commits and branches:** may reference the step alongside the milestone, e.g. `m3.s2 wire search results to view model` or `feature/m3-s2-search-results`
 - **Marking complete:** same convention as milestones: `#### ⬜ s2 - Wire search results` becomes `#### ✅ s2 - Wire search results (done)`. In a tagged plan the tag still follows the separator (`#### ✅ s2 - [exec] Wire search results (done)`); see "Marking steps done" and "Tag placement" in [plan-execution.md](plan-execution.md). Apply to checklists and TOC entries that enumerate steps.

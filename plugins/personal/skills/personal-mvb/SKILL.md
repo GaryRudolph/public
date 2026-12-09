@@ -31,7 +31,8 @@ Owner asks for one.
 A **rule** is one directive: a bullet, a table row, a skill step, or a
 sentence that tells an agent to do something. A bullet that bundles
 several directives is several rules. A rewording that changes no behavior
-is not a new rule.
+is not a new rule. Split wherever two parts would need different
+evidence.
 
 ## 1. List the rules
 

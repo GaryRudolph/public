@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m3.s2. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m3.s3. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -188,7 +188,7 @@ for one.
 Done when `make -C agents -j4 -O validate test` passes (it fails until both
 README entries exist).
 
-#### ⬜ s2 - [exec] Check the rubric on known cases
+#### ✅ s2 - [exec] Check the rubric on known cases (done)
 
 Run `personal-mvb` on three fixtures and record the verdicts in the PR
 description: the retired baton pass (from git history; expected cut, since

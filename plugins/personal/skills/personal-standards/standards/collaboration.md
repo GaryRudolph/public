@@ -10,7 +10,7 @@ The Owner is a VP of Engineering running many sessions at once across several re
 
 ## Reading the Owner's Messages
 
-- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"). Reversible steps on a task branch need no go at all.
+- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval").
 - **A "yes" often carries a limit or a change.** "yes, open it, but leave the changelog out" approves the PR without the changelog. Do the yes and the change together. Don't treat the change as a new topic to confirm.
 - **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Stay in the conversation"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
 - **Messages come in bursts.** Two to five messages can arrive within a minute, each widening, hedging or reversing the last ("open a pr", then "also delete the old branch", then "or should the docs go first?"). Read to the end of the burst, and treat the last message as the current position.
@@ -48,7 +48,7 @@ Every time an agent reaches the Owner it is one of three kinds, each with a fixe
 | --- | --- | --- | --- |
 | FYI | rides 🔄, never changes the emoji | reads it; no reply needed | the FYI checkpoint below; after a step of ad-hoc work, one line: what changed, its commit, what's next |
 | Decision | ❓ | picks a letter, or answers in their own words | `personal-walk` "Each item": header, Problem, Options, Before / after when it helps, the lettered reply line. Any decision, not only in a walk; a lone one drops the position (`❓ **Waiting on you:** (a) ...`) |
-| Action | 🛑 | does something only they can (runs a command, grants access, tests on a device) and says so | what to do and what to expect back; three or more commands, or one whose output decides the next, go on a runbook page (`personal-owner-runbook`) |
+| Action | 🛑 | does something only they can (runs a command, grants access, tests on a device) and says so | what to do and what to expect back, on a runbook page when `personal-owner-runbook` calls for one |
 
 An **FYI checkpoint** goes where the plan (a step's `Checkpoint:` line) or the work fixes a shape later work builds on: a schema, an interface, a file layout, a dependency. It is the Owner's cheapest chance to redirect, so it says what the redirect costs:
 
@@ -59,9 +59,8 @@ An **FYI checkpoint** goes where the plan (a step's `Checkpoint:` line) or the w
     Redirect now costs: <small>; after <next step>: <larger>
     Continuing with: <next step>. Reply to steer; I won't wait.
 
-- **An FYI never waits.** Post it and keep working in the same turn.
-- **A reply to an FYI is a change to the work in hand**, applied without re-asking, the way an "also" or "actually" is ([Reading the Owner's Messages](#reading-the-owners-messages)). Undo what it reverses, and say what that cost.
-- **A decision or an action stops only the work that depends on it**, and is asked once (core.md "Save before you wait"). Several decisions go through `personal-walk`, one per turn.
+- **An FYI never waits.** Post it and keep working in the same turn. A reply to it folds into the work in hand like an "also" ([Reading the Owner's Messages](#reading-the-owners-messages)), with no re-asking; say what undoing a built step cost.
+- **A decision or an action stops only the work that depends on it.** Several decisions go through `personal-walk`, one per turn.
 
 ## Simplicity and Scope
 
