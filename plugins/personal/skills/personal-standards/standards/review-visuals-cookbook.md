@@ -7,7 +7,7 @@ Contents:
 - [Terms](#terms): visual evidence, after, before, comparison, proof, drift, mockup
 - [Two audiences](#two-audiences): the Owner in the session, the reviewer on the PR
 - [Choosing an approach](#choosing-an-approach): five questions and the table they lead to
-- [Approaches](#approaches): session page, branch pair, review ref, preview site, proof page, committed snapshots
+- [Approaches](#approaches): session page, branch pair, review ref, preview site, central review site, proof page, committed snapshots
 - [Rendering recipes](#rendering-recipes): web, macOS, iOS, Android, CLI, diagrams, video
 - [Composing](#composing): the comparison image and the proof image
 - [Practices](#practices): what makes evidence trustworthy
@@ -44,7 +44,7 @@ Show the Owner in the session first; the PR gets the same images copied to its a
 Answer these in order:
 
 1. **Who can render it?** The agent's session (web pages, CLI output, diagrams, anything that runs on Linux), or only CI (macOS, iOS, anything needing Xcode or a GUI session the cloud lacks).
-2. **Is the repo private?** `gh api repos/<owner>/<repo> --jq .private`. Without GitHub Enterprise Cloud, a Pages site built from a private repo is **public**, so a private repo never uses a preview site.
+2. **Is the repo private?** `gh api repos/<owner>/<repo> --jq .private`. Without GitHub Enterprise Cloud, a Pages site built from a private repo is **public**, so a private repo never uses a preview site; its gallery goes on the organization's [central review site](#central-review-site).
 3. **Is anything shown from outside the repo's fixtures?** Customer data, personal photos, production, someone else's app: then no approach applies; re-render from fixtures ([review-visuals.md](review-visuals.md#visual-changes) hosting table).
 4. **How many items?** A few pairs fit in the description. A catalog (every screen, every fixture) needs a gallery or a comment listing changed items first.
 5. **Look or behaviour?** A look is a still. Behaviour (a flow, an animation, acceptance criteria) is a contact sheet or a short clip ([media.md](media.md)).
@@ -54,6 +54,7 @@ Answer these in order:
 | Agent | Any | A few | [Branch pair](#branch-pair) |
 | CI | Private | Any | [Review ref](#review-ref) |
 | CI | Public, fixtures only | A catalog, with history wanted | [Preview site](#preview-site) |
+| CI | Private | A catalog, with history wanted | [Central review site](#central-review-site), plus the key pair by review ref |
 | CI | Any | Behaviour, not a look | [Proof page](#proof-page), plus one still embedded by branch pair or review ref |
 | Tests already snapshot it | Any | Any | [Committed snapshots](#committed-snapshots), plus the key comparison embedded |
 
@@ -103,6 +104,37 @@ CI renders, a trusted workflow publishes a whole gallery to GitHub Pages, and a 
 - **Still embed:** the key comparison goes in the description by branch pair; the site holds the rest ([Visual changes](review-visuals.md#visual-changes)).
 - **Costs:** the most to build: a render-collect step in CI, a `workflow_run` publisher that never runs PR code, a publish script that validates the artifact, Pages and a domain.
 - **In use:** nowline's `gallery.yml` (`review.nowline.dev`, status `review/renders`).
+
+### Central review site
+
+One private site per organization where any repo's CI publishes its galleries, each repo in a space of its own that it fills however it likes. The private-repo counterpart of the [preview site](#preview-site): a public repo keeps its own site.
+
+What makes it one, whatever the cloud:
+
+- **Private at the edge.** Every request signs in with the organization's identity before reaching any content, and access is granted to a group, never to a person. A static host with no sign-in (a bucket website, Firebase Hosting and its preview channels) is public and can't be used.
+- **One origin per repo:** `<repo>.review.<org dev domain>`, such as `deskhound.review.example.dev`. A repo's pages can run script and fetch their own JSON (nowline's version compare does both), so repos must not share an origin, or one repo's PR pages could read another repo's pages with the viewer's session. Paths under one host (`review.example.dev/<repo>`) only work for static images, so don't use them. The domain is the organization's non-production domain, never a product's production domain ([Environment Domains](architecture.md#environment-domains)): review pages are built from untrusted PR code.
+- **Static only.** A repo publishes files: HTML, JS, JSON, images, video. The site serves them and runs nothing from any repo on the server, so a repo's gallery can be as dynamic as nowline's (compare any two builds, blink, slider, pixel diff) as long as it does it in the browser.
+- **Each repo writes only its own space,** from its own CI, with a keyless identity pinned to the repo's numeric id. A same-repo PR build can write there, so the fence is what limits a bad build to its own repo. Fork builds get no write identity.
+- **A shape inside each space,** so links and retention work across repos: `pr/<n>/<sha>/` for a PR build, `main/<sha>/` for a main build, `index.html` at the top. A repo that keeps history (a builds list, raw renders for later compares) keeps it in its own space, such as `_data/`, instead of an orphan branch. The site's own root lists the repos.
+- **Linked, not embedded.** GitHub's image proxy can't sign in, so nothing on the site renders in a PR description. The site is where the gallery link and the `review/<surface>` status point; the description's key pair still comes by [review ref](#review-ref) or [branch pair](#branch-pair).
+- **Retention by age** for PR builds; main builds kept by count or for good.
+- **Public too, if wanted.** A public repo that wants the central site rather than its own gets the same name pattern, served by a second, unauthenticated twin of the site with its own storage. Access is a property of the repo, decided by which twin its host points to, so there's one naming scheme and no per-path permissions. Never serve both from one store: a misrouted host would then publish private pages.
+- **Set up once per organization,** in its infrastructure repo ([infrastructure.md](infrastructure.md)). Onboarding a repo is one reviewed change there: its id on the writer grant, its host, its DNS record.
+
+#### On GCP
+
+| Part | Choice |
+| --- | --- |
+| Storage | One bucket, `<org>-review`: uniform bucket-level access, public access prevention, a top-level prefix per repo (`<repo>/`), and a lifecycle rule deleting objects under `<repo>/pr/` after 30 days (`matches_prefix`, one entry per onboarded repo, or one rule per age with all of them) |
+| Serving | One Cloud Run service, scaled to zero, that mounts the bucket read-only as a Cloud Storage volume and serves it with a stock static server (Caddy, nginx). The host's first label picks the prefix: `deskhound.review.example.dev` serves `/<bucket>/deskhound/`. Only labels on a fixed list are served; any other host gets 404. Responses carry `X-Content-Type-Options: nosniff` and short cache headers |
+| Sign-in | IAP on the Cloud Run service, `roles/iap.httpsResourceAccessor` bound to a review group ([Ops Plane on IAP](gcp.md#ops-plane-on-iap) for the Terraform). IAP sits on the service itself, so the `run.app` URL is gated too. The service skips the ops plane's IAP JWT check: it serves files and grants no per-user authority, so IAP admitting the request is the whole decision. Group membership changes reach IAP in minutes to hours |
+| Domains | One Cloud Run domain mapping per repo host, each with a CNAME to `ghs.googlehosted.com`. Domain mapping is Preview, which is fine for a review site; mappings don't take wildcards, which is why onboarding adds one. Move to the load balancer with a wildcard certificate if Preview ends badly or the mappings multiply. Check on first use that IAP's sign-in completes through a mapped host |
+| Writers | Workload identity federation straight to the bucket, no service account: a `principalSet` on `attribute.repository_id/<id>` gets `roles/storage.objectUser` with an IAM condition `resource.name.startsWith("projects/_/buckets/<org>-review/objects/<repo>/")`, so it creates, overwrites and deletes only under its own prefix. Listing is checked on the bucket, which a prefix condition can't fence, so each repo also gets unconditioned `storage.objects.list` and can see the other repos' object names, never their contents. Pin the provider to the owner's id and same-repo events ([CI Identity](gcp.md#ci-identity)) |
+| Publishing | The repo's own CI: `gcloud storage rsync --delete-unmatched-destination-objects <site>/ gs://<org>-review/<repo>/pr/<n>/<sha>/`, then the `review/<surface>` status linking `https://<repo>.review.<org dev domain>/pr/<n>/<sha>/`. A repo that takes fork PRs keeps nowline's split: render under `pull_request`, publish under `workflow_run` from the default branch |
+| Public twin | A second bucket and a second Cloud Run service without IAP, allowing unauthenticated invocation, with its own mappings. A repo moves between them by its mapping and its writer grant |
+| Cost | Storage, plus Cloud Run requests at scale to zero; no load balancer while the mappings hold |
+
+Nowline's gallery ([`specs/review-gallery.md`](https://github.com/lolay/nowline/blob/main/specs/review-gallery.md) and `gallery.yml`) is the prior art for what a repo puts in its space: lines per PR and main, a baseline per build, compare and range-compare pages, retention by count. It moves here unchanged except where it writes: its history under `_data/` instead of the `gallery-data` branch, its site under `main/` and `pr/` instead of a Pages artifact.
 
 ### Proof page
 
@@ -171,10 +203,10 @@ A repo names its approach per surface in `AGENTS.md` `## Review surfaces` ([revi
 - Counts: any change under `mac/DeskHound/UI/` or the screenshot harness
 - Tag: [check]
 - Preview: required
-- Approach: review ref (CI renders; private repo)
+- Approach: central review site, with the changed pairs by review ref (CI renders; private repo)
 - Render: `make -C mac screenshots SCENES=<ids>`
 - Before: CI renders the base from `git archive` in the same run
-- Publish: sticky comment `<!-- review/screens -->`, status `review/screens`, images on `refs/review/pr-<n>`
+- Publish: the gallery at `https://deskhound.review.<org dev domain>/pr/<n>/<sha>/`, linked by status `review/screens`; a sticky comment `<!-- review/screens -->` embeds the changed pairs from `refs/review/pr-<n>`
 ```
 
-`Approach` names one of the six above. When it's missing, the surface uses a branch pair, and the session page is always available before it.
+`Approach` names one of the seven above, or a site plus how the embedded pair travels. When it's missing, the surface uses a branch pair, and the session page is always available before it.

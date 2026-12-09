@@ -9,7 +9,7 @@ Contents:
 - [Plan-time preview](#plan-time-preview): when cheap, else at completion
 - [Review surfaces](#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
 
-The named approaches (session page, branch pair, review ref, preview site, proof page, committed snapshots), the rendering recipes per platform and the comparison and proof images are in [review-visuals-cookbook.md](review-visuals-cookbook.md).
+The named approaches (session page, branch pair, review ref, preview site, central review site, proof page, committed snapshots), the rendering recipes per platform and the comparison and proof images are in [review-visuals-cookbook.md](review-visuals-cookbook.md).
 
 ## Visual changes
 
