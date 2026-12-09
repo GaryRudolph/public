@@ -195,7 +195,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | draft, CI green at `30ddc50` | session_01BNKwNbNnxVMGKsuYxGXf72 |
 | 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | -, built at `92cc93b`; its driver waits for a free slot (three drivers live) | |
-| 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | ready at `84beed5`, CI green; root merges after #226 merges and it restacks | session_01BNKwNXjLcyt6sfwWdUKSLJ |
+| 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | ready, at `84beed5`, CI green; root merges after #226 merges and it restacks | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | session_01BNKwNboYEzGTuusHautJUP |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
