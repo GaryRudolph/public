@@ -196,8 +196,11 @@ a PR that waits for the Owner.
    the PR rows' notes (`native stack <n>`). When it falls back to a plain
    chain (the repo or host has no native stacks, or the API refuses) it logs
    a Deviation with the reason.
-10. **A merged base in a native stack.** GitHub rebases the layers above it,
-    so the root sends no restack message. It checks on GitHub that the
+10. **A merged base in a native stack.** The stack is native when the PR rows
+    say `native stack <n>` or `GET /repos/{o}/{r}/stacks?pull_request=N` finds
+    one for the layer above (the Owner may have made it in the UI, and then no
+    row says so: record it). GitHub rebases the layers above, so the root
+    sends no restack message. It checks on GitHub that the
     rebase landed (the next layer's base is the default branch, its head
     moved and its checks have run), then runs the gate on that new bottom
     layer ([Merging](#merging)). A rebase GitHub can't finish is a conflict:
