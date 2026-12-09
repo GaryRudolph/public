@@ -43,7 +43,7 @@ git reference to it). Nothing that may go public goes in the monorepo.
 
 Pick a boring, proven stack. If the request doesn't name it, propose one
 with a sentence of reasoning each, and wait for the Owner to confirm in a
-dialog (core.md "Ask fixed choices in a dialog"): `Use this stack
+dialog (core.md "Ask in chat, one decision per turn"): `Use this stack
 (Recommended)` plus an alternative where one is close, with Other for their
 own pick.
 

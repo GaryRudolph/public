@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 0 of 8 recorded; next C59
+Status: 1 of 8 recorded; next C64
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -12,7 +12,8 @@ Kind: decision
 Location: core.md "Ask fixed choices in a dialog" (with C60, its "a declined, dismissed or auto-resolved dialog is no answer")
 Evidence: contradicts collaboration.md "Three Ways to Reach the Owner" (decision row: the walk item layout for any decision, added by m1.s2 as the spec asked) and solo.md "The walk". 4ae8985 (#191): the AskUserQuestion dialog hid a walk item's Problem and Options. Skills that name a dialog for a short pick: personal-makefile, personal-new-project, personal-repo-baseline, personal-plan (start question), personal-release, personal-plan-tag-tiers. C60 is covered by "Wait for approval" ("dismissed ... never approval").
 Rec: (a) replace both core bullets with "**Ask in chat, one decision per turn** — a decision ends the turn on a lettered reply line, recommendation first and marked; a set goes one per turn: `personal-walk`. A skill that names a dialog for its pick keeps it", and repoint the skills' citations to "Wait for approval"; saves about 180 characters
-Outcome: pending
+Outcome: decided: (a) one rule, a reply line; skills that name a dialog keep it
+Applied: core.md "Ask in chat, one decision per turn"; citations repointed in collaboration.md, personal-plan and five skills
 
 ## C64 "A question or new thought isn't approval" in Stay in the conversation
 Kind: decision

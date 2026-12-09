@@ -131,8 +131,7 @@ stop here.** Present the report; write nothing.
 
 ### Step 3 — Confirm, repo by repo and item by item
 
-Ask each of these as a choice dialog (core.md "Ask fixed choices in a
-dialog"), never mixing two repos in one call:
+Ask each of these as a choice dialog (core.md "Ask in chat, one decision per turn"), never mixing two repos in one call:
 
 - **settings.json** — show the diff, then ask `Apply` or `Skip` for the file,
   and separately about each existing value the template would replace

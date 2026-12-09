@@ -102,7 +102,7 @@ Process one repo at a time that has findings. Group proposals as:
 When a rename mapping is ambiguous (e.g. is legacy `verify` this repo's `ci` or
 `lint`?), ask before proposing: a dialog with one option per candidate verb.
 
-Confirm per repo in a dialog (core.md "Ask fixed choices in a dialog"; up to
+Confirm per repo in a dialog (core.md "Ask in chat, one decision per turn"; up to
 four repos per call): **Approve** (apply all its proposals) / **Approve with
 edits** (a follow-up text question; apply the amended set) / **Skip** (write
 nothing); anything else is Skip.
