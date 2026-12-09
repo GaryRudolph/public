@@ -64,6 +64,20 @@ Themes distilled from peer recommendations:
 - Has delivered 50+ mobile applications for brands like OpenTable, Alibaba, Kaiser Permanente
   and TextPlus
 
+## BUGS
+
+- Replies to text in minutes, Slack in hours, voicemail never. See [gary-communication(1)](communication.md).
+- Types faster than autocorrect. Typos are not load-bearing.
+- Thinks out loud in bursts; the last message is the current position.
+- Silence means it's fine. Known issue: praise ships less often than it should.
+- Strong opinions, lightly held, though the "lightly" sometimes lands a day later.
+- Turns any decision with enough surface area into a spec (see `--red-pill` in [gary-personal(1)](personal.md)).
+- References assume you watched TV in the 80s and 90s. Won't fix.
+
+## REPORTING BUGS
+
+Text me. Phone is not supported.
+
 ## SEE ALSO
 
 [gary-leadership(1)](leadership.md), [gary-operating(1)](operating.md), [gary-communication(1)](communication.md), [gary-tools(1)](tools.md), [gary-personal(1)](personal.md), [LinkedIn](https://www.linkedin.com/in/garyrudolph/), [Resume](../resume/Gary-Rudolph-Resume-v8.pdf)
