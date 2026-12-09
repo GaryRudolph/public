@@ -111,11 +111,14 @@ has merged; without `gh`, read the base PR with `pull_request_read` at
 every wake), since a retained base branch can leave this PR looking
 `clean`. Retarget this PR to the default branch if GitHub didn't
 (`update_pull_request` with `base`), then restack as git.md "Stacked PRs"
-says. In a GitHub native stack (the PR page shows the stack, or the Owner
-said they made one), GitHub rebases it instead: wait for that rebase to
-land, `git fetch` and reset the local branch to it, and don't run
-`restack.py`. Otherwise: fetch the default branch and `pull/<base
-PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
+says. In a GitHub native stack (`gh api
+"repos/{owner}/{repo}/stacks?pull_request=<n>"` returns one, or the PR page
+shows it), GitHub rebases it instead: wait for that rebase to land, `git
+fetch` and reset the local branch to it, and don't run `restack.py`, which
+is for plain chains only. Merging a layer merges everything below it, and a
+stacked PR merges through the asynchronous merge API, never the synchronous
+one (git.md "Stacked PRs"). Otherwise: fetch the default branch and
+`pull/<base PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
 (`../personal-plan-orchestrate/scripts/restack.py`) with `base_pr`'s
 `merge_commit_sha` and `head_sha`, and tier only what it leaves
 conflicted. Its `diff_changed` line says whether the layer's own changed

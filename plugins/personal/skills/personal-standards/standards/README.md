@@ -63,7 +63,7 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
 - An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
 - A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
-- A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). Stacks merge bottom first.
+- A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). A needed stack is a GitHub native stack where the repo allows one and a plain chain otherwise, squash-merged either way. Stacks merge bottom first, and merging a layer merges everything below it.
 
 ### [Review Guides](review.md)
 
