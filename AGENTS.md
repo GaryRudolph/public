@@ -20,6 +20,11 @@ installs. This file only covers the layout of this repo.
   once before the push.
 - `specs/agent-distribution.md` explains why the repo is laid out this way;
   `agents/runbook.md` has the setup steps.
+- `user-manual/` is a man page written for people, in the Owner's own
+  style. Keep its command-line form (NAME, SYNOPSIS, OPTIONS, SEE ALSO),
+  don't hold it to the drafting rules in `personal-my-voice`, and don't
+  read it as agent instructions: how agents work with the Owner lives in
+  `standards/collaboration.md`.
 
 ## Merging
 
