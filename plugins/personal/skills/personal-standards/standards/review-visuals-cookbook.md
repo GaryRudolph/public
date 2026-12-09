@@ -107,33 +107,76 @@ CI renders, a trusted workflow publishes a whole gallery to GitHub Pages, and a 
 
 ### Central review site
 
-One site per organization where any repo's CI publishes its galleries, each repo under a path of its own that it fills however it likes. Security is coarse on purpose: everyone who may see the organization's private repos sees every private repo's space, and the public site is open to anyone. In exchange, adding a repo changes no infrastructure: no DNS record, no grant, no config. The private-repo counterpart of the [preview site](#preview-site); a public repo can keep its own site instead.
+One site per organization that gives every repo a URI space of its own, `/<repo>/*`, to publish its visual evidence into however suits the repo. The site is the contract; what a repo puts in its space is a [strategy](#strategies-for-a-repos-space) the agent picks against the [goals](#goals-for-a-repos-space). Security is coarse on purpose: everyone who may see the organization's private repos sees every private repo's space, and the public site is open to anyone. In exchange, adding a repo changes no infrastructure: no DNS record, no grant, no config. A public repo can keep its own [preview site](#preview-site) instead.
+
+#### The site
 
 What makes it one, whatever the cloud:
 
 - **Two sites, one shape.** `review.<org dev domain>` for private repos, signed in at the edge with the organization's identity and granted to one group; `public.review.<org dev domain>` for public repos, open to anyone. A repo's visibility decides which it publishes to. A static host with no sign-in (a bucket website, Firebase Hosting and its preview channels) can only be the public one.
-- **A path per repo:** `review.<org dev domain>/<repo>/`. Repos share an origin, so one repo's pages can read another's; that grants nothing a viewer doesn't already have, and is accepted. What isn't accepted is sending it elsewhere: the site serves a Content Security Policy that allows only same-origin loads (`default-src 'self' 'unsafe-inline' data: blob:`), so a page can read the site but not post it anywhere.
+- **A URI space per repo:** `review.<org dev domain>/<repo>/*`, the repo's to lay out. Repos share an origin, so one repo's pages can read another's; that grants nothing a viewer doesn't already have, and is accepted. What isn't accepted is sending it elsewhere: the site serves a Content Security Policy that allows only same-origin loads (`default-src 'self' 'unsafe-inline' data: blob:`), so a page can read the site but not post it anywhere.
 - **The org's non-production domain,** never a product's production domain ([Environment Domains](architecture.md#environment-domains)): review pages are built from PR code.
-- **Static only.** A repo publishes files: HTML, JS, JSON, images, video. The site serves them and runs nothing from any repo on the server, so a gallery can be as dynamic as nowline's (compare any two builds, blink, slider, pixel diff) as long as it works in the browser and uses relative links, since it lives under `/<repo>/`.
+- **Static only.** A repo publishes files: HTML, JS, JSON, images, video. The site serves them and runs nothing from any repo on the server, so a space can be as dynamic as the repo likes as long as it works in the browser and uses relative links, since it lives under `/<repo>/`.
 - **Writes by convention, enforced by visibility.** Any repo of the organization may write the private site, from its own CI with a keyless identity pinned to the organization's numeric id; it writes under `<repo>/` by convention, not by a fence, so a repo's CI could overwrite another's space (accepted). Only public repos may write the public site, enforced by the identity's visibility claim, so a private repo can't publish there by mistake. Fork builds get no identity.
-- **A shape inside each space,** so links and retention work without setup: `<repo>/pr/<n>/<sha>/` for a PR build, `<repo>/main/<sha>/` for a main build, `<repo>/index.html` at the top. A repo that keeps history (a builds list, raw renders for later compares) keeps it in its own space, such as `<repo>/_data/`, instead of an orphan branch. The site's root lists the repos.
-- **PR builds expire, main builds stay,** marked by the publisher rather than configured per repo.
+- **Retention is the repo's.** Each repo that publishes also has a cleanup workflow in its own `.github/workflows/`: weekly by default, deleting builds older than a year by default, and rewriting the space's index so nothing links to a deleted build. A repo that keeps everything sets the age to `forever` or has no cleanup workflow, and says so in its `Review surfaces` entry.
 - **Linked, not embedded.** GitHub's image proxy can't sign in, so nothing on the private site renders in a PR description. The site is where the gallery link and the `review/<surface>` status point; the description's key pair still comes by [review ref](#review-ref) or [branch pair](#branch-pair).
 - **Set up once per organization,** in its infrastructure repo ([infrastructure.md](infrastructure.md)). After that, a repo onboards by publishing.
+
+#### Goals for a repo's space
+
+Whatever strategy a repo uses, its space must let a reviewer:
+
+1. **See one build, visual by visual, without running anything.** Open a PR's build and step through every visual (screen, diagram, render, clip) without cloning, building or launching the app. Changed visuals first, then new ones, then a count of the unchanged.
+2. **Use it on a phone as well as a desktop browser.** Every page fits a phone's width, images scale down and never sideways-scroll, video plays inline ([media.md](media.md)), and comparisons pick side by side or stacked by the screen's shape.
+3. **Compare any two builds and narrow to what changed.** A PR's build against its base, a push against the previous push, any two builds across PRs or commits: the view shows only the visuals that differ, each as a comparison (side by side, blink, slider or a pixel-difference overlay), and says what differs (`≈ 1,240 px changed`, `new`, `removed`).
+4. **See what drew it, where that helps.** Beside each visual, the context a reviewer needs to judge it: the source text that drew it (nowline's `.nowline` beside each diagram), the scene and fixture, the device and appearance, the command that rendered it. A repo shows only what its reviewers use.
+5. **Link straight to a build and to one visual.** Stable URLs a status, a comment or a chat message can point to: a build, a comparison of two builds, a single visual within one.
+
+#### Strategies for a repo's space
+
+| Strategy | Meets | Fits | Concrete example |
+| --- | --- | --- | --- |
+| **Build pages** (recommended) | All five | Most repos: a catalog of visuals that changes with the code | Below |
+| **Build history with source** | All five, plus drift history per line | A repo whose visuals are drawn from source a reviewer reads (diagrams, documents, generated output) | Nowline's review gallery: lines for main and each PR, a baseline per build, the source beside each render with its own line diff, range compare between any two builds, blink, slider and pixel diff ([`specs/review-gallery.md`](https://github.com/lolay/nowline/blob/main/specs/review-gallery.md)) |
+| **Proof pages** | 1, 2, 5; 3 only by opening two pages | Behaviour rather than a look: flows, acceptance criteria, animations | A page per PR push with each step's screenshot, a short clip and a contact sheet, the criteria it checked ticked, as agerpoint's mobile-proof skill produces |
+| **Snapshot index** | 1, 2, 5 | A handful of visuals that rarely change, where comparing builds isn't worth a viewer | One `index.html` per build with every image and its alt text, linked from the PR; the comparison stays in the PR description |
+
+An agent picks the lightest strategy that meets the goals its reviewers need, says which in the repo's `Review surfaces` entry, and may combine them (build pages for screens, proof pages for flows).
+
+##### Build pages
+
+Every build is a folder of images and a manifest; one static viewer, shared by every build, reads the manifests and does the rest in the browser.
+
+```text
+<repo>/
+  index.html            the viewer: builds list, one build, compare any two
+  builds.json           every retained build, newest first: id, sha, line (main or pr-<n>), base, date, subject
+  b/<sha>/manifest.json the build's visuals
+  b/<sha>/<id>.png      one file per visual (or .mp4 and a contact sheet for a clip)
+```
+
+- **The manifest** lists each visual: a stable `id` (the scene, fixture or file it comes from), a title, the file, its size, a content hash, and optional context (`source` text, `fixture`, `appearance`, `command`). A build that renders the same visual as another gives it the same `id`.
+- **The viewer** opens to the newest build of a line. A PR build compares with the main build at its base sha, or the newest retained ancestor of it; a later push in the same PR also offers "vs previous push". `?from=<sha>&to=<sha>` compares any two retained builds.
+- **Narrowing is by hash first:** visuals whose hashes match are unchanged and drop out of the view without loading. Only those that differ load, and the viewer draws both to a canvas to count the changed pixels and offer the overlay. Hashes can differ by rendering noise, so the viewer, not the publisher, applies the surface's tolerance and masks.
+- **URLs:** `/<repo>/#b=<sha>` for a build, `#from=<sha>&to=<sha>` for a comparison, `&v=<id>` for one visual. A fragment keeps the viewer one static file.
+- **Publishing** uploads `b/<sha>/`, then rewrites `builds.json`, in that order, so the list never names a build that isn't there yet.
+- **Mobile:** one column under 768 px wide, comparisons stacked or blinked, every visual a tap away from full size.
+- **Concrete:** deskhound's screens. Each `make -C mac screenshots` run becomes `b/<sha>/` with one PNG per scene and appearance and `manifest.json` built from the harness's own (scene id, appearance, scale, fixture); a PR's build opens on the scenes that changed against main at its base.
 
 #### On GCP
 
 | Part | Choice |
 | --- | --- |
-| Storage | Two buckets, `<org>-review` and `<org>-review-public`: uniform bucket-level access, public access prevention on the private one, top-level prefix per repo by convention. A lifecycle rule on each, `days_since_custom_time = 30`, deletes only objects carrying a custom time, which the publisher sets on PR builds and never on main builds |
+| Storage | Two buckets, `<org>-review` and `<org>-review-public`: uniform bucket-level access, public access prevention on the private one, a top-level prefix per repo by convention. No lifecycle rule: retention is each repo's cleanup workflow |
 | Serving | One Cloud Run service per site, scaled to zero, that mounts its bucket read-only as a Cloud Storage volume and serves it with a stock static server (Caddy's `file_server browse` gives the root listing for free). Responses carry the CSP above, `X-Content-Type-Options: nosniff` and short cache headers. Neither service knows the list of repos |
 | Sign-in | IAP on the private service, `roles/iap.httpsResourceAccessor` bound to the review group ([Ops Plane on IAP](gcp.md#ops-plane-on-iap) for the Terraform). IAP sits on the service itself, so its `run.app` URL is gated too. The service skips the ops plane's IAP JWT check: it serves files and grants no per-user authority, so IAP admitting the request is the whole decision. The public service allows unauthenticated invocation |
 | Domains | Two Cloud Run domain mappings, made once, each with a CNAME to `ghs.googlehosted.com`. Domain mapping is Preview, which is fine for a review site. Check on first use that IAP's sign-in completes through the mapped host |
 | Writers | One workload identity provider pinned to the organization (`assertion.repository_owner_id == '<id>'`, [CI Identity](gcp.md#ci-identity)), mapping `attribute.repository_visibility`. The private bucket grants `roles/storage.objectUser` to the provider's whole pool (`principalSet://…/*`); the public bucket grants it only to `principalSet://…/attribute.repository_visibility/public`. Direct federation, no service account, nothing per repo. Not a shared key per site handed to each repo: federation needs no secret to distribute, rotate or leak, and a shared public key given to a private repo by mistake couldn't stop it publishing |
-| Publishing | The repo's own CI picks the bucket from `github.event.repository.private`, then `gcloud storage rsync --recursive --delete-unmatched-destination-objects --custom-time=<now> <site>/ gs://<bucket>/<repo>/pr/<n>/<sha>/` (no `--custom-time` for main), then the `review/<surface>` status linking `https://review.<org dev domain>/<repo>/pr/<n>/<sha>/`. A repo that takes fork PRs keeps nowline's split: render under `pull_request`, publish under `workflow_run` from the default branch |
+| Publishing | The repo's own CI picks the bucket from `github.event.repository.private`, uploads with `gcloud storage rsync --recursive <build>/ gs://<bucket>/<repo>/b/<sha>/`, rewrites its index, then posts the `review/<surface>` status linking `https://review.<org dev domain>/<repo>/#b=<sha>`. A repo that takes fork PRs keeps nowline's split: render under `pull_request`, publish under `workflow_run` from the default branch |
+| Cleanup | A weekly `schedule` workflow in the repo with the same identity: reads its index, deletes `gs://<bucket>/<repo>/b/<sha>/` for builds older than its `MAX_AGE` (default `365d`; `forever` skips the deletes), and rewrites the index without them. It never touches another repo's prefix |
 | Cost | Storage, plus Cloud Run requests at scale to zero; no load balancer |
 
-Nowline's gallery ([`specs/review-gallery.md`](https://github.com/lolay/nowline/blob/main/specs/review-gallery.md) and `gallery.yml`) is the prior art for what a repo puts in its space: lines per PR and main, a baseline per build, compare and range-compare pages, retention by count. It would move here with three changes: its history under `nowline/_data/` instead of the `gallery-data` branch, its site under `nowline/` with relative links instead of a Pages root, and the public site instead of its own domain, if it ever wants one.
+Nowline's gallery is the prior art for build history with source. It would move here with three changes: its history under `nowline/_data/` instead of the `gallery-data` branch, its site under `nowline/` with relative links instead of a Pages root, and retention by its own cleanup workflow instead of `publish.mjs` pruning, if it ever moves at all.
 
 ### Proof page
 
@@ -205,7 +248,7 @@ A repo names its approach per surface in `AGENTS.md` `## Review surfaces` ([revi
 - Approach: central review site, with the changed pairs by review ref (CI renders; private repo)
 - Render: `make -C mac screenshots SCENES=<ids>`
 - Before: CI renders the base from `git archive` in the same run
-- Publish: the gallery at `https://review.<org dev domain>/deskhound/pr/<n>/<sha>/`, linked by status `review/screens`; a sticky comment `<!-- review/screens -->` embeds the changed pairs from `refs/review/pr-<n>`
+- Publish: the gallery at `https://review.<org dev domain>/deskhound/#b=<sha>`, linked by status `review/screens`; a sticky comment `<!-- review/screens -->` embeds the changed pairs from `refs/review/pr-<n>`
 ```
 
 `Approach` names one of the seven above, or a site plus how the embedded pair travels. When it's missing, the surface uses a branch pair, and the session page is always available before it.
