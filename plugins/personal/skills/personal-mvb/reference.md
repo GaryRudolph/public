@@ -19,7 +19,8 @@ Score every item `pass`, `fail` or `unknown`, each with its evidence. Score a ru
    proposals simple at the scale one engineer runs alone), so work lands
    right the first time. Pass names the goal and how it serves it
    (`pass: 1`); for goal 2, what a redirect costs at that point against
-   later. Fail: it serves none, as with tidiness for its own sake or
+   later. Spend within the bounds the Owner sets counts under goal 1: an
+   overrun is a touch. Fail: it serves none, as with tidiness for its own sake or
    a guard against a case that doesn't happen in real use.
 2. **Default.** Whether agents would do it anyway without the rule. Pass:
    evidence the default fell short (a session, a PR, a review finding, a
@@ -29,6 +30,9 @@ Score every item `pass`, `fail` or `unknown`, each with its evidence. Score a ru
    evidence either way; for a rule too new to have any, name the first
    sample that will exist. A rule that removes a requirement (a pause, an
    ask) passes on evidence that the requirement cost more than it caught.
+   A goal-3 rule that picks one of several common conventions passes,
+   since no default lands on the pick. Fail only when every harness the
+   rule loads in already does it; name the others as the test.
 3. **Net involvement.** The Owner touches it adds per unit of work, against
    the touches and rework it saves, both compared with what applies without
    it: the default, or the rule that would govern instead (for a
@@ -38,20 +42,27 @@ Score every item `pass`, `fail` or `unknown`, each with its evidence. Score a ru
    either side can't be counted yet.
 4. **Shape.** A template, a check or a script, or a broad declaration.
    Pass: a fixed shape (a template, a table, a status vocabulary), a check
-   (a test, a hook, a guard, a script's facts), or a judgment no structure
-   can hold. Fail: a declaration that could be a template or a check ("be
+   (a test, a hook, a guard, a script's facts, a named command with a fixed
+   outcome), or a judgment no structure can hold. Fail: a declaration that could be a template or a check ("be
    careful with", "remember to", "make sure").
 5. **Cost.** Where it loads, what it takes to keep, and what it overlaps.
-   Pass: it loads only where needed (core.md and skill descriptions only
-   for what must hold from turn one, `plugins/maintaining.md` "Writing for
-   context"), its upkeep (tests, README rows, citations, a generated copy)
-   is in proportion, and no other rule restates or contradicts it. Fail:
-   any one of those, named. Score the rule's own text, not the bullet it
-   sits in: other clauses of the bullet are rules of their own. A guard,
-   test or skill that enforces, uses or details the rule and cites it is
-   upkeep, not overlap; a second definition of the same thing (its
-   vocabulary, its trigger, its threshold) in another file is overlap. When
-   an existing rule covers this one whole, item 6 fails too.
+   Score the rule's own text, not the bullet it sits in. Fail on any one
+   of these, named:
+   - **Load.** core.md and skill descriptions hold only what must hold from
+     turn one: a typical session in the rule's scope acts on it before any
+     skill or standard loads (`plugins/maintaining.md` "Writing for
+     context"). A rule the plugin's own files cite may stay in core.md
+     when its only on-demand home sits outside the plugin.
+   - **Upkeep.** Tests, README rows, citations and generated copies in
+     proportion. A guard, test or skill that enforces, uses or details the
+     rule and cites it is upkeep, not overlap.
+   - **Overlap.** A second definition of the same thing (its vocabulary,
+     its trigger, its threshold), in another file or the same one. A
+     standard that expands a core.md rule is detail; a copy that adds
+     nothing is overlap, and the copy outside core.md goes. When an
+     existing rule covers this one whole, item 6 fails too.
+   - **Conflict.** A contradiction names both rules and the decision
+     behind each; the change resolves toward the newer recorded decision.
 6. **Simplest form.** Whether it could be smaller, merged into an existing
    rule, or moved on demand. Pass: none of those. Fail: name the smaller
    form, the rule it merges into, or where it moves; say so when an
@@ -78,7 +89,7 @@ never `keep`.
 | 3 | 3 fail, and no smaller form saves more than it adds | `cut` |
 | 4 | 3 fail, and a smaller form does | `change`: to that form |
 | 5 | 6 fail because an existing rule covers it whole | `cut`, citing that rule |
-| 6 | 1, 2 or 3 unknown | `test`: how, and the result that flips it. A fail on 4 to 6 is a change applied now, not held for the test |
+| 6 | 1, 2 or 3 unknown | `test`: how, and the result that flips it. A fail on 4 to 6 is a change applied now when it holds whatever the test finds (a contradiction); one that assumes the rule survives (a dedupe) waits for the test |
 | 7 | 4, 5 or 6 fail | `change`: the structure, the move or the smaller form |
 | 8 | Everything else | `keep`, noting any unknown on 4 to 6 |
 
@@ -121,7 +132,12 @@ emoji.
 | 3 Net | pass | adds no touch; saves opening a session to learn its state, per session, every time the Owner scans the list |
 | 4 Shape | pass | six fixed emoji and a Stop hook that checks the title against the last line |
 | 5 Cost | pass | always loaded, and must be: every turn ends with it. `personal-ship-it` "Status" and `title_guard.py` use and enforce it, citing it: upkeep, not overlap |
-| 6 Simplest | pass | for the emoji itself. The bullet around it bundles other rules (the handed-to line, run titles), each scored on its own |
+| 6 Simplest | pass | for the emoji itself |
+
+The bullet around it bundles other rules, each scored on its own: the
+handed-to line (a rare event, so item 5's turn-one test fails it), the 🚶
+walk title (`personal-walk` defines it and `title_guard.py` enforces it,
+so item 6 fails it as covered).
 
 **The baton pass: `cut`** (retired in 70a8fac, #194). session-handover.md
 "The baton pass" before that commit: once the Owner's "Start N sessions

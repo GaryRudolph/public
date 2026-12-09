@@ -65,3 +65,37 @@ Rubric changes (reference.md, SKILL.md):
    item 6 too.
 7. Row 6: a fail on 4 to 6 is a change applied now, not held for the test.
 8. SKILL.md: split a bundled bullet wherever parts need different evidence.
+
+## m3.s3: core.md sweep
+
+Scored cold by an Opus subagent with the m3.s2 rubric: 78 rules, 58 keep,
+6 test, 10 change or cut (8 walk items). Its ten rubric problems became
+the changes below; none moved a verdict, since the subagent had already
+scored that way.
+
+Tests (rules stay until the test runs):
+
+- C4, C5, C8 (readability, consistency, comments explain why): one small
+  feature built twice, with and without these lines in core.md. No
+  difference cuts them from core (code-style.md keeps them); a difference
+  keeps them and dedupes code-style.md.
+- C48 (verify git email): agent-authored commits' emails since 2026-04 in
+  each org repo. No wrong-org email cuts it (includeIf covers it); any
+  turns it into a doctor check or hook.
+- C68 (prefer gh): one Codex or Grok Build session asked a PR-state
+  question without the clause. It uses gh: cut the clause.
+- C72 (read the doctor): one runner session in a repo whose doctor fails,
+  without the bullet. It names the tool unprompted: cut the bullet and
+  put the line in the runner report's header.
+
+Rubric changes from the sweep:
+
+1. Spend within the Owner's bounds counts under goal 1.
+2. Item 2: a convention pick passes; fail only when every harness does it.
+3. Item 4: a named command with a fixed outcome is a check.
+4. Item 5 split into load (with a turn-one test and the plugin-root
+   exception), upkeep, overlap (same file counts; a core copy outside
+   core.md goes) and conflict (resolve toward the newer recorded decision).
+5. Row 6: apply a 4-6 change now only when it holds whatever the test
+   finds.
+6. The status-emoji example lists its bundled clauses as separate rules.
