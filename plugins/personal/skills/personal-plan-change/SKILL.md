@@ -88,8 +88,9 @@ ask one question at most, and keep going until the Owner is satisfied.
 Read [`changes.md`](../personal-plan-orchestrate/changes.md) first: it is
 how the root will read the message, so the draft names the class it will
 land in and flags what the root would park. Word it so the root can classify
-it without a second round trip: one change per message, the four classes
-below named (or the profile, set or cleared), and every fact the root would otherwise ask for.
+it without a second round trip: one change per message, one of the four
+classes below named (or the profile, set or cleared), and every fact the
+root would otherwise ask for.
 
 Write the draft to `.scratch/plan-change-<topic>-<word>.md` (`<word>` a short
 random word), after checking that `.gitignore` covers `.scratch/`; if it
@@ -101,7 +102,7 @@ edit the file in place: read it again before sending.
 
 ```text
 Change for the run of specs/<topic>.md (<handle, if the file has one>), from the Owner via <this session's id>.
-Class: <a new step | a change to running step <id> | a Decision log entry | a re-plan of <m{N}>, not started | the unattended profile, set | cleared>
+Class: <a new step | a change to running step <id> | a Decision log entry | a re-plan of <m{N}>, not started | the unattended profile (set | cleared)>
 Owner's words: "<verbatim>"
 Files: <paths the change touches or adds>
 Acceptance: <how the root and the driver know it is done>
