@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:43 UTC. PR 1 (#226) draft, CI green, its driver in the review round; PRs 3 and 4 built and their drivers opening them; m2 (PR 2) still building in a subagent. Next: PR 2's driver once one of the three live drivers ends. Owner: not needed.
+Status: running, 2026-12-09 21:52 UTC. Every step built. PRs 1 (#226), 3 and 4 in their drivers' review rounds; PR 2 built, waiting for a driver slot. Next: Sitting S1 once PRs 1 and 4 report merge-ready. Owner: not needed yet, S1 (PRs 1 and 4 merge-ready).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -194,7 +194,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | draft, CI green at `30ddc50` | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | - | |
+| 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | -, built at `92cc93b`; its driver waits for a free slot (three drivers live) | |
 | 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | session_01BNKwNboYEzGTuusHautJUP |
 
@@ -239,14 +239,20 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 - **D16, reversible: clearing the profile drops sitting steps not yet started and sends their `Items:` to the next walk; a sitting whose page is open finishes first.** Undo: edit changes.md "The unattended profile". PR 3.
 - **D17, reversible: setting the profile on a live run writes S0 in the running milestone with `Trigger:` the next wake, re-splits no built PR and writes no forecast.** Undo: edit the Setting bullet. PR 3.
 - **D18, reversible: plan-change's `Class:` gains `the unattended profile, set | cleared`, handled in its own changes.md section rather than as a fifth class.** Undo: remove both. PR 3.
+- **D19, reversible: standards/README.md's Git Workflow and Solo lines updated for native stacks and the reversibility test, since the docs map requires it where a README quotes a changed rule.** Undo: revert those two lines. PR 2.
+- **D20, reversible: git.md reads GitHub's "history the same as merging each pull request individually, starting from the bottom" as one squash commit per PR, with no "trial pending" note; S1's trial checks it.** Undo: edit git.md's squash bullet. PR 2.
+- **D21, reversible: this run applies its own profile ahead of its merge, as the plan's S1 intends: the m1 to m4 boundaries ask nothing, their items wait for S1, and S1 comes due once PRs 1 and 4 report merge-ready (every other step is already built).** No main review at those boundaries: nothing has merged to `main`. Undo: hold a check-in at the next wake instead.
 
 ## Deviations
 
 1. **env: no `personal:plan-worker` agent type.** Plan: workers run as the plugin's `plan-worker`, under its worker guard. Reality: this cloud session has no personal plugin loaded, so neither that agent type nor the plugin's hooks (worker guard, card guard, merge_allow) exist here. Did: workers run as `general-purpose` with the brief's limits as the only fence; the root checks each unit's commits and pushes itself.
+2. **GitHub native stacks are GA.** Plan: Research finding 4 treated GA as unverified. Reality: GitHub's changelog (https://github.blog/changelog/2026-10-06-stacked-pull-requests-generally-available/) announces GA on github.com on 2026-10-06; git.md says so. Did: nothing else changes.
+3. **Two follow-ups dropped.** The m2 worker suggested prs.md cite git.md's native-stack bullets instead of naming the endpoints, and noted personal-unattended's shaping rule 2 restates the reversibility test. Dropped: the endpoints are one line in prs.md, and m1.s1 asked for the restatement so the skill stands alone.
+4. **PR 2 waits for a driver slot.** Plan: four drivers. Reality: three live is the cap (waves.md "Runner pools"), and drivers 1, 3 and 4 hold their PRs until merge. Did: PR 2 stays built and unopened until a driver ends, at latest after S1 merges PRs 1 and 4; its root merge comes after that.
 
 ## Check-in queue
 
-### C1 Confirm the workers' calls (D1 to D8, D10 to D18)
+### C1 Confirm the workers' calls (D1 to D8, D10 to D20)
 Kind: decision
 Rec: (a) keep all eight as built (b) name the ones to change
 Outcome: pending
@@ -420,8 +426,8 @@ Checks: `make -C agents test`.
 solo.md, review.md and git.md carry what every run needs and point to the
 skill for the rest.
 
-#### ⬜ s1 - [exec] solo.md: a short Unattended runs section
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s1 - [exec] solo.md: a short Unattended runs section (done)
+State: done `0557325`, PR 2. `## Unattended runs` after "When it involves the Owner", and a pointer in "PRs and merges".
 
 Add a short `## Unattended runs` section to
 `plugins/personal/skills/personal-standards/standards/solo.md`, after "When
@@ -435,8 +441,8 @@ Add a line to "PRs and merges" pointing to the skill's shaping rules.
 
 Checks: `make -C agents -j4 -O validate test`.
 
-#### ⬜ s2 - [exec] review.md: reversible without a major rewrite
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s2 - [exec] review.md: reversible without a major rewrite (done)
+State: done `9ed2509`, PR 2. The four-condition reversibility test in "Blast radius"; it only makes the root decline.
 
 In `plugins/personal/skills/personal-standards/standards/review.md` "Blast
 radius", define the test. It applies to every root merge, not only under
@@ -453,8 +459,8 @@ hold:
 
 Checks: as s1.
 
-#### ⬜ s3 - [exec] git.md: native stacks when a stack is needed
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s3 - [exec] git.md: native stacks when a stack is needed (done)
+State: done `92cc93b`, PR 2. "Native stacks" closing paragraph citing docs and the 2026-10-06 GA changelog; ship-it reference.md "Restacking" matched.
 
 Rewrite the closing paragraph of
 `plugins/personal/skills/personal-standards/standards/git.md` "Stacked PRs"
