@@ -1,8 +1,8 @@
 # Unattended runs and Owner sittings
 
-Status: approved 2026-12-09, not started. Owner: not needed.
+Status: running, 2026-12-09 21:40 UTC. Wave 1: m1.s1 [deep] and m1.s2 [exec] building in subagents for PR 1; m1.s3 next, then PR 1's driver. Next: PRs 2 to 4 once PR 1 is built. Owner: not needed.
 Run branch: `run/unattended-runs`
-Root: none yet
+Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
 Budget: about $20 for the run (API-equivalent). Spent: none.
 Optimize: unattended
@@ -225,7 +225,7 @@ None yet.
 
 ## Deviations
 
-None yet.
+1. **env: no `personal:plan-worker` agent type.** Plan: workers run as the plugin's `plan-worker`, under its worker guard. Reality: this cloud session has no personal plugin loaded, so neither that agent type nor the plugin's hooks (worker guard, card guard, merge_allow) exist here. Did: workers run as `general-purpose` with the brief's limits as the only fence; the root checks each unit's commits and pushes itself.
 
 ## Check-in queue
 
@@ -239,6 +239,7 @@ The skill that holds the rules, builds sittings and runs preflight, inside a
 run or on its own.
 
 #### ⬜ s1 - [deep] The rules and the sitting procedure
+State: running, subagent (Opus high), since 21:40 UTC.
 
 Add `plugins/personal/skills/personal-unattended/SKILL.md` and
 `reference.md`. Follow `plugins/maintaining.md` for a new skill and the
@@ -349,6 +350,7 @@ Checks: `make -C agents -j4 -O validate test`. The Owner reads the skill at
 S1.
 
 #### ⬜ s2 - [exec] The facts script
+State: running, subagent (Sonnet high), since 21:40 UTC.
 
 Add `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`
 and `tests/`.
