@@ -144,6 +144,7 @@ How I work with agents, mined from my own sessions: how to read what I type, how
 - A question is never a go, even next to a pending ask, and the last of several quick messages is my current position ([Reading the Owner's Messages](collaboration.md#reading-the-owners-messages)).
 - Check the live state before reporting it: whether a PR merged, what's pushed, what another session already did. Acting on stale state draws my sharpest corrections ([Check Before You Speak](collaboration.md#check-before-you-speak)).
 - Every handoff says the order: who acts next, what can run in parallel, and each prompt ready to paste ([Order and Handoffs](collaboration.md#order-and-handoffs)).
+- An agent reaches me in one of three fixed shapes: an FYI it doesn't wait on, a decision laid out as a walk item, or an action only I can take. On a task branch, reversible work keeps going, with an FYI checkpoint where a shape gets fixed and redirecting is still cheap ([Three Ways to Reach the Owner](collaboration.md#three-ways-to-reach-the-owner)).
 
 ### [Session Media](media.md)
 

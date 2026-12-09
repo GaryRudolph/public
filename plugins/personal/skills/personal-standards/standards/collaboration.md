@@ -10,7 +10,7 @@ The Owner is a VP of Engineering running many sessions at once across several re
 
 ## Reading the Owner's Messages
 
-- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"); several steps need an explicit "unattended", or the prompt's `Done when` line.
+- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"). Reversible steps on a task branch need no go at all.
 - **A "yes" often carries a limit or a change.** "yes, open it, but leave the changelog out" approves the PR without the changelog. Do the yes and the change together. Don't treat the change as a new topic to confirm.
 - **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Stay in the conversation"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
 - **Messages come in bursts.** Two to five messages can arrive within a minute, each widening, hedging or reversing the last ("open a pr", then "also delete the old branch", then "or should the docs go first?"). Read to the end of the burst, and treat the last message as the current position.
@@ -69,7 +69,7 @@ An **FYI checkpoint** goes where the plan (a step's `Checkpoint:` line) or the w
 - **Defer what isn't needed yet**, and say what would trigger it ("when there's an ops portal", "if a second region comes"). One worked example beats a framework.
 - **Skip review findings that can't happen in real use.** Recommend leaving them unfixed with the reason; don't fix them to make a reviewer quiet ([review-agent.md](review-agent.md) "Fix what's real").
 - **Conventions over machinery**: a naming rule over cross-repo links, a list over a service.
-- **Inside the approved work, cheap and harmless: just do it.** A small fix in the step already approved needs no extra ask; scope restraint is about cost and complexity. Work outside the approved step still waits (core.md "Wait for approval").
+- **Inside the approved work, cheap and harmless: just do it.** A small fix in the step already approved needs no extra ask; scope restraint is about cost and complexity. Work beyond the ask is a decision and still waits (core.md "Wait for approval").
 - **Fix rather than file.** Offered "issue or PR", the Owner usually wants the fix.
 - **Configuration lives in code.** The Owner wants to change things through a repo and an agent, not a console, and wants one source for each identity value, never the same email or ID spread across files.
 - **Names say what they are and where they come from**, even when that makes them longer.

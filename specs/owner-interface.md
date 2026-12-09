@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m1.s3. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m2.s1. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -73,7 +73,7 @@ Chosen: this session (Execute), Opus high (2026-12-09)
 
 ## Steps
 
-### ⬜ m1 - The principle and the touch shapes
+### ✅ m1 - The principle and the touch shapes (done)
 
 Agents read why the standards exist, touch the Owner in three fixed
 shapes, and keep going on reversible work.
@@ -108,7 +108,7 @@ In `core.md` "Say where a session stands", one clause: an FYI rides the
 work in hand, applied without re-asking. Done when the three shapes are in
 one place and `core.md` points at it.
 
-#### ⬜ s3 - [deep] Reversible means go, outside runs
+#### ✅ s3 - [deep] Reversible means go, outside runs (done)
 
 Per Q1. Change `core.md` "Wait for approval" so that a session on a task
 branch keeps going through reversible steps and informs as it goes: an FYI
