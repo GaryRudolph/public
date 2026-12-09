@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m3.s1. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m3.s2. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -150,7 +150,7 @@ skeleton) and this file's own End state matches the skeleton.
 A skill that audits a rule against the principle and says whether it
 stays.
 
-#### ⬜ s1 - [deep] Write the skill
+#### ✅ s1 - [deep] Write the skill (done)
 
 `personal-mvb/SKILL.md` restates the `core.md` principle in two lines,
 then runs the rubric from `reference.md` on a rule, a skill, a proposed

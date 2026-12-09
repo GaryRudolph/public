@@ -80,7 +80,7 @@ The full git rules are git.md "Rules"; these bullets beat a harness's git defaul
 
 ## On demand
 
-Load these with their skill or standard when the task reaches them, not before: plans, milestones (`m{N}`, `s{N}`) and model tiers (`personal-plan`, `personal-plan-orchestrate`); review guides and the PR loop (`personal-ship-it`, which runs `personal-review-guide`); stacked PRs (git.md "Stacked PRs"); reviewing main (`personal-codebase-review`); handoffs (`personal-handoff`); runbook pages for three or more commands (`personal-owner-runbook`); new projects and monorepos (`personal-new-project`, solo.md "Repos: monorepo by default"); media previews (`personal-media-preview`, media.md). `personal-new-project` and `personal-media-preview` are user-invoked: their slash command loads them, or read their `SKILL.md`.
+Load these when the task reaches them, not before: plans, milestones (`m{N}`, `s{N}`) and model tiers (`personal-plan`, `personal-plan-orchestrate`); review guides and the PR loop (`personal-ship-it`, which runs `personal-review-guide`); stacked PRs (git.md "Stacked PRs"); reviewing main (`personal-codebase-review`); handoffs (`personal-handoff`); runbook pages for three or more commands (`personal-owner-runbook`); new projects and monorepos (`personal-new-project`, solo.md "Repos: monorepo by default"); media previews (`personal-media-preview`, media.md); rule audits (`personal-mvb`). `personal-new-project`, `personal-media-preview` and `personal-mvb` are user-invoked: their slash command loads them, or read their `SKILL.md`.
 
 ## Standards Reference
 

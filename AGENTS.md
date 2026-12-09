@@ -9,6 +9,12 @@ installs. This file only covers the layout of this repo.
   `plugins/personal/skills/personal-standards/`. Edit the real files.
 - Keep every plugin self-contained: no paths above the plugin root, no
   top-level `bin/`. See `plugins/maintaining.md` for the rules.
+- Whenever a new skill or rule is proposed, or one under `plugins/` is
+  changed (in chat, a plan or a PR), run `personal-mvb` on that proposal
+  before it is written: it's user-invoked, so read
+  `plugins/personal/skills/personal-mvb/SKILL.md` and follow it. Its
+  verdicts go in the PR's review guide. It audits the proposal, never the
+  whole repo.
 - `plugins/personal/cursor/rules/personal-core.mdc` is generated from
   `core.md`; after editing `core.md`, run `make -C agents cursor-core-rule`.
 - The `agents/lib/` scripts take their identity from `ORG`.

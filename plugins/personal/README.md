@@ -132,6 +132,18 @@ Goes through whatever needs my call with me one item at a time: a run's check-in
 
 **More:** [`SKILL.md`](skills/personal-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
 
+## personal-mvb
+
+Tests a rule or skill against why the standards exist, so what stays earns its place and the rest gets cut: Minimal Viable Bureaucracy.
+
+**You say:** `/personal-mvb` on a rule, a skill, a plan or a PR, "is this rule worth it", "audit this rule", "MVB check". It's user-invoked: its description stays out of every session's context. In this repo it also runs whenever a skill or rule is proposed or changed (`AGENTS.md`), read by path.
+
+**You get:** each rule scored on six items (which of the three goals it serves, whether agents would do it anyway, the Owner touches it adds against those it saves, whether it's a template or check or just a declaration, what it costs to load and keep, and whether a smaller form would do), each with its evidence, and one verdict: keep, change (with the change), cut, or test (with how). One line per rule, then the table. On its own proposal the agent applies the verdict before writing; on an existing rule a change or cut comes to me as a walk item. It audits only what's in front of it, never the whole repo unless I ask.
+
+**Example:** `R2 cut · session-handover.md, baton pass · the run's root covers it with no Owner touch`.
+
+**More:** [`SKILL.md`](skills/personal-mvb/SKILL.md), [`reference.md`](skills/personal-mvb/reference.md) (the rubric).
+
 ## personal-new-project
 
 Starts a project on current versions, laid out to my standards.
