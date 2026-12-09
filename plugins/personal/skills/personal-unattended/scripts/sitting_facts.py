@@ -37,7 +37,7 @@ the same: a JSON object whose keys are API paths (a path's query string is tried
 whose values are the responses. A list endpoint's value is its whole list (the fixture pages it by `per_page` and
 `page`); a value `{"_status": 404}` makes that call fail with that HTTP status.
 
-Exit 0 on facts, 1 for a usage error (argparse), 2 when a read failed (the output still holds every PR that read,
+Exit 0 on facts, 2 for a usage error (argparse's own exit) or when a read failed (the output still holds every PR that read,
 and the failed one has an `error`). Standard library only; runs on Python 3.9.
 """
 
@@ -174,8 +174,6 @@ def review_guide(body):
         for tag in (t.lower() for t in re.findall(TAG, lead)):
             if tag in TIERS:
                 tier = tier or tag
-            elif tag not in tags:
-                tags.append(tag)
         for tag in (t.lower() for t in re.findall(TAG, rest)):
             if tag in RISK_TAGS and tag not in tags:
                 tags.append(tag)
@@ -306,9 +304,10 @@ def chains_of(prs):
             continue
         depth = {}
 
-        def level(n):
+        def level(n, seen=()):
             if n not in depth:
-                depth[n] = 0 if n not in under else level(under[n]["number"]) + 1
+                # two PRs naming each other's branch as base would recurse forever: cut the cycle there
+                depth[n] = 0 if n not in under or under[n]["number"] in seen else level(under[n]["number"], seen + (n,)) + 1
             return depth[n]
         for p in members:
             level(p["number"])
@@ -333,8 +332,11 @@ def edge_kind(upper, lower):
     a, b = upper["native_stack"], lower["native_stack"]
     if "unknown" in (a["status"], b["status"]):
         return "unknown"
-    if a["status"] == b["status"] == "in_stack" and a.get("number") is not None and a.get("number") == b.get("number"):
-        return "native"
+    if a["status"] == b["status"] == "in_stack":
+        if a.get("number") is None or b.get("number") is None:
+            return "unknown"  # both say they are in a stack but not which: never read that as plain
+        if a["number"] == b["number"]:
+            return "native"
     return "plain"
 
 
