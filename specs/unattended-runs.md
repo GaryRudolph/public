@@ -239,7 +239,7 @@ The skill that holds the rules, builds sittings and runs preflight, inside a
 run or on its own.
 
 #### ⬜ s1 - [deep] The rules and the sitting procedure
-State: running, subagent (Opus high), since 21:40 UTC.
+State: running subagent (Opus high), since 21:40 UTC.
 
 Add `plugins/personal/skills/personal-unattended/SKILL.md` and
 `reference.md`. Follow `plugins/maintaining.md` for a new skill and the
@@ -350,7 +350,7 @@ Checks: `make -C agents -j4 -O validate test`. The Owner reads the skill at
 S1.
 
 #### ⬜ s2 - [exec] The facts script
-State: running, subagent (Sonnet high), since 21:40 UTC.
+State: running subagent (Sonnet high), since 21:40 UTC.
 
 Add `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`
 and `tests/`.
