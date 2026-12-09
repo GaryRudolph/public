@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m1.s2. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m1.s3. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -88,7 +88,7 @@ any `core.md` line it makes redundant. Regenerate the Cursor rule (`make -C
 agents cursor-core-rule`). Done when `make -C agents -j4 -O validate test`
 passes and the section reads in under 30 seconds.
 
-#### ⬜ s2 - [deep] Three touch kinds and the FYI checkpoint
+#### ✅ s2 - [deep] Three touch kinds and the FYI checkpoint (done)
 
 In `collaboration.md`, a section on the three ways an agent touches the
 Owner, as a table: FYI (no reply needed, rides 🔄), decision (❓, the walk

@@ -2,7 +2,7 @@
 
 How the Owner works with agents: how to read what they type, how to bring them a decision, and what makes them repeat themselves. The other standards say what to build and how to ship it; this one is about the person on the other side of the chat. It's built from the Owner's own sessions ([Where This Comes From](#where-this-comes-from)), and the examples are made up in the Owner's style rather than quoted.
 
-Contents: [In One Paragraph](#in-one-paragraph) · [Reading the Owner's Messages](#reading-the-owners-messages) · [Check Before You Speak](#check-before-you-speak) · [Bringing a Decision](#bringing-a-decision) · [Simplicity and Scope](#simplicity-and-scope) · [Order and Handoffs](#order-and-handoffs) · [Chat, Pages and Files](#chat-pages-and-files) · [Cost](#cost) · [What Stays the Owner's](#what-stays-the-owners) · [Stop Doing](#stop-doing) · [Where This Comes From](#where-this-comes-from)
+Contents: [In One Paragraph](#in-one-paragraph) · [Reading the Owner's Messages](#reading-the-owners-messages) · [Check Before You Speak](#check-before-you-speak) · [Bringing a Decision](#bringing-a-decision) · [Three Ways to Reach the Owner](#three-ways-to-reach-the-owner) · [Simplicity and Scope](#simplicity-and-scope) · [Order and Handoffs](#order-and-handoffs) · [Chat, Pages and Files](#chat-pages-and-files) · [Cost](#cost) · [What Stays the Owner's](#what-stays-the-owners) · [Stop Doing](#stop-doing) · [Where This Comes From](#where-this-comes-from)
 
 ## In One Paragraph
 
@@ -39,6 +39,29 @@ Acting on stale state draws the Owner's sharpest corrections, usually some form 
 - **Ask "is this worth it?" before the Owner does.** Say when something protects against a case that won't happen, or costs more than it saves.
 - **Take an override and move on.** When the Owner picks against the recommendation, do it their way without arguing it again. Raise it again only on new evidence, and say what's new.
 - **Settled stays settled.** Find where a decision was recorded (a spec, an accepted review finding, an earlier walk) before reopening it, and cite it rather than re-arguing it. The Owner may reopen a decision; the agent doesn't.
+
+## Three Ways to Reach the Owner
+
+Every time an agent reaches the Owner it is one of three kinds, each with a fixed shape, so the first line says what's wanted and what it costs them. Nothing else interrupts.
+
+| Kind | Status line | The Owner | Shape |
+| --- | --- | --- | --- |
+| FYI | rides 🔄, never changes the emoji | reads it; no reply needed | the FYI checkpoint below; after a step of ad-hoc work, one line: what changed, its commit, what's next |
+| Decision | ❓ | picks a letter, or answers in their own words | `personal-walk` "Each item": header, Problem, Options, Before / after when it helps, the lettered reply line. Any decision, not only in a walk; a lone one drops the position (`❓ **Waiting on you:** (a) ...`) |
+| Action | 🛑 | does something only they can (runs a command, grants access, tests on a device) and says so | what to do and what to expect back; three or more commands, or one whose output decides the next, go on a runbook page (`personal-owner-runbook`) |
+
+An **FYI checkpoint** goes where the plan (a step's `Checkpoint:` line) or the work fixes a shape later work builds on: a schema, an interface, a file layout, a dependency. It is the Owner's cheapest chance to redirect, so it says what the redirect costs:
+
+    FYI checkpoint: <step>
+    Built: <what exists now, link>
+    Shape choice: <the call later work builds on>
+    Locks in: <what gets expensive to change after the next step>
+    Redirect now costs: <small>; after <next step>: <larger>
+    Continuing with: <next step>. Reply to steer; I won't wait.
+
+- **An FYI never waits.** Post it and keep working in the same turn.
+- **A reply to an FYI is a change to the work in hand**, applied without re-asking, the way an "also" or "actually" is ([Reading the Owner's Messages](#reading-the-owners-messages)). Undo what it reverses, and say what that cost.
+- **A decision or an action stops only the work that depends on it**, and is asked once (core.md "Save before you wait"). Several decisions go through `personal-walk`, one per turn.
 
 ## Simplicity and Scope
 

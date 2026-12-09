@@ -220,7 +220,7 @@ whether they've answered. The 🚶 title and the push tell them. A wake from
 anything else (a PR event, a child's report, a fallback wake, a hook)
 records nothing and doesn't re-post the item: do the work it brings, say
 what changed in one sentence or not at all, with no status line, so the
-title keeps its 🚶 (core.md "Say where a session stands"), and end the turn. The Owner may
+title keeps its 🚶 (core.md "Save before you wait"), and end the turn. The Owner may
 answer hours later; the walk file holds the place.
 
 **Attachments.** The Owner may attach screenshots, logs or files to any
