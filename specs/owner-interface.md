@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, not started. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m1.s2. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -78,7 +78,7 @@ Chosen: this session (Execute), Opus high (2026-12-09)
 Agents read why the standards exist, touch the Owner in three fixed
 shapes, and keep going on reversible work.
 
-#### ⬜ s1 - [deep] Purpose statement in core.md
+#### ✅ s1 - [deep] Purpose statement in core.md (done)
 
 A short section near the top of `core.md` (about five lines): the three
 goals, the net-involvement test (a rule earns its place by lowering the
