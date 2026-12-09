@@ -1,6 +1,6 @@
 # Review site on Cloudflare
 
-The concrete Cloudflare build of the [central review site](review-visuals-cookbook.md#central-review-site): one host, `review.<org dev domain>`, with `/priv/` behind Cloudflare Access and `/pub/` open, a landing page at `/`, and a URI space per repo under each half. The cookbook says what the site promises and what a repo puts in its space; this file says how an organization stands it up on Cloudflare, once, in its infrastructure repo ([infrastructure.md](infrastructure.md)). [review-visuals-site-gcp.md](review-visuals-site-gcp.md) is the same site on GCP, and the default.
+The concrete Cloudflare build of the [central review site](review-visuals-cookbook.md#central-review-site): one host, `review.<org dev domain>`, with `/priv/` behind Cloudflare Access and `/pub/` open, a landing page at `/`, and a URI space per repo under each half. The cookbook says what the site promises and what a repo puts in its space; this file says how an organization stands it up on Cloudflare, once, in its infrastructure repo ([infrastructure.md](infrastructure.md)). [review-visuals-site-gcp.md](review-visuals-site-gcp.md) is the same site on GCP, and the default; [review-visuals-site-azure.md](review-visuals-site-azure.md) on Azure.
 
 Choose this one when the organization dev domain's DNS can live on Cloudflare, or when "may see private" should mean "is a member of the GitHub organization" rather than a Workspace group.
 

@@ -1,6 +1,6 @@
 # Review site on GCP
 
-The concrete GCP build of the [central review site](review-visuals-cookbook.md#central-review-site): one host, `review.<org dev domain>`, with `/priv/` behind IAP and `/pub/` open, a landing page at `/`, and a URI space per repo under each half. The cookbook says what the site promises and what a repo puts in its space; this file says how an organization stands it up on GCP, once, in its infrastructure repo ([infrastructure.md](infrastructure.md)). [review-visuals-site-cloudflare.md](review-visuals-site-cloudflare.md) is the same site on Cloudflare.
+The concrete GCP build of the [central review site](review-visuals-cookbook.md#central-review-site): one host, `review.<org dev domain>`, with `/priv/` behind IAP and `/pub/` open, a landing page at `/`, and a URI space per repo under each half. The cookbook says what the site promises and what a repo puts in its space; this file says how an organization stands it up on GCP, once, in its infrastructure repo ([infrastructure.md](infrastructure.md)). [review-visuals-site-cloudflare.md](review-visuals-site-cloudflare.md) and [review-visuals-site-azure.md](review-visuals-site-azure.md) are the same site on Cloudflare and Azure.
 
 Contents: [Parts](#parts) · [Terraform resources](#terraform-resources) · [Check on first use](#check-on-first-use) · [Zero-cost variant](#zero-cost-variant)
 

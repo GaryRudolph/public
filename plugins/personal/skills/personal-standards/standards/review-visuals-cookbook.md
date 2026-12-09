@@ -166,10 +166,12 @@ Every build is a folder of images and a manifest; one static viewer, shared by e
 
 #### Hosts
 
-Two concrete builds, each its own file, set up once per organization in its infrastructure repo:
+Three concrete builds, each its own file, set up once per organization in its infrastructure repo:
 
 - [review-visuals-site-gcp.md](review-visuals-site-gcp.md) (the default): a global load balancer with IAP on `/priv/`, two Cloud Run services over two buckets, keyless publishing by workload identity federation. A fixed monthly fee for the load balancer; a zero-cost variant trades it for running the sign-in yourself.
 - [review-visuals-site-cloudflare.md](review-visuals-site-cloudflare.md): a Worker over two R2 buckets with Cloudflare Access on `/priv`, free at review sizes. Needs the org dev domain's DNS on Cloudflare: on Cloudflare's own `pages.dev` or `workers.dev` hostnames, Access covers a whole hostname, never a path, so the one-host shape can't be built there.
+
+- [review-visuals-site-azure.md](review-visuals-site-azure.md): one Container App over two Azure Files shares, Entra sign-in on `/priv/` from the app's built-in authentication, keyless publishing through flexible federated identity credentials (preview). Nothing fixed while idle.
 
 Hosts that don't fit: GitHub Pages is public without Enterprise Cloud, even from a private repo, and one repo has one site, so it can only ever be `/pub/`. Vercel and Netlify gate sites only on paid team plans, and viewers need accounts there.
 
