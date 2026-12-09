@@ -13,6 +13,7 @@ a discussion child this root started for the Owner (`personal-plan-change`
 file is for the message that only quotes the Owner.
 
 Contents: [On arrival](#on-arrival) · [The four classes](#the-four-classes) ·
+[The unattended profile](#the-unattended-profile) ·
 [One-way parts](#one-way-parts) · [The reply](#the-reply)
 
 ## On arrival
@@ -64,6 +65,25 @@ write follows [`file.md`](file.md) "After each event".
 
 A change that drops or shrinks work already merged is not a re-plan: it is a
 new step that undoes it, and the rubric's one-way test applies to it.
+
+## The unattended profile
+
+Setting or clearing `Optimize: unattended` is a reversible change the root
+applies, never parked: a Decision log entry (`Undo: clear it`, or `set it
+again`) and a Deviation. The rules are
+[`personal-unattended`](../personal-unattended/SKILL.md)'s; this file has
+only what the root writes.
+
+- **Setting** writes the line after `Budget:` ([reference.md](../personal-unattended/reference.md#the-header-line)
+  "The header line"), a closing sitting as the last step of the last
+  milestone, and S0 only when "Preflight" finds something outstanding, in
+  the milestone running now with `Trigger:` the next wake ("Sitting steps").
+  It re-splits no PR already built. S0's items are for the Owner; the root
+  runs none of them.
+- **Clearing** deletes the line. The Check-in queue's items, and the
+  planned `Items:` of each sitting step not started (which are dropped),
+  go to the next check-in's walk. A sitting whose page is open finishes
+  first.
 
 ## One-way parts
 
