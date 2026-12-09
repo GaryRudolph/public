@@ -96,6 +96,18 @@ Changes a run that is already going, from any session, without touching its file
 
 **More:** [`SKILL.md`](skills/personal-plan-change/SKILL.md), [`changes.md`](skills/personal-plan-orchestrate/changes.md), [`solo.md`](skills/personal-standards/standards/solo.md).
 
+## personal-unattended
+
+Shapes a run to need me as few times as possible, at moments I can plan for, and builds the sittings where I come in.
+
+**You say:** "optimize for unattended" (or yes when `personal-plan` proposes it), "set up a sitting for my open PRs", "check these cards will run unattended". Not "run unattended", which only means don't pause between steps.
+
+**You get:** under `Optimize: unattended` in a plan's header, PRs shaped for the merge gate: floor paths and `[study]` work in small PRs of their own, Owner-held PRs kept off the bottom of chains a later stretch needs, each PR with a merge forecast (`root` or `Owner: <why>`) and an `Undo:` line. Sittings are untagged steps in the plan (`Sitting S<n>: <name>`, with `Trigger:`, `Items:` and `Unblocks:`), and milestone check-ins ask nothing: their items wait for the next sitting. An S0 Preflight clears what would stall a stretch hours in (the `Merge deploys:` line, the allowlist, credentials, the runner pool, anything with an outside wait). A sitting shows what merged without me, walks the decisions, then hands me one `personal-owner-runbook` page with the merges in stack order, the by-hand steps and the live checks. On its own, with no plan, it orders open PRs into a sitting or preflights sessions I'm about to queue; it writes nothing to a repo and I merge everything.
+
+**Example:** a plan's review reads `3 of 4 PRs forecast to merge by the root` and `S1 Close: merge PR 1, the squash trial`. At S1 the summary opens with what the root merged since the last sitting, each with its undo, and ends with `Overturned: 0 of 6 logged decisions so far` and the age of the oldest waiting item.
+
+**More:** [`SKILL.md`](skills/personal-unattended/SKILL.md), [`reference.md`](skills/personal-unattended/reference.md), [`solo.md`](skills/personal-standards/standards/solo.md).
+
 ## personal-handoff
 
 Writes a handoff or plan file with the right name and place, so the next session can pick it up.

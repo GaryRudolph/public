@@ -74,6 +74,7 @@ from what you say; you rarely name one.
 | [personal-plan-tag-tiers](personal/README.md#personal-plan-tag-tiers) | Tag each plan step by how hard it is, and say how to run the plan |
 | [personal-plan-orchestrate](personal/README.md#personal-plan-orchestrate) | Run an approved plan from its milestone file: one root, a driver per PR, merges through a gate, check-ins with a walk |
 | [personal-plan-change](personal/README.md#personal-plan-change) | Change a running plan from any session: discuss it, then send the run's root one message |
+| [personal-unattended](personal/README.md#personal-unattended) | Shape a run to need me rarely: PRs the gate can merge, planned sittings, a preflight; or a sitting over my open PRs |
 | [personal-handoff](personal/README.md#personal-handoff) | Write a handoff or plan file the next session can pick up |
 
 **Reviewing**
