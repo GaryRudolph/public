@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval and 2 open questions.
+Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval and 1 open question.
 Run branch: `run/unattended-runs`
 Root: none yet
 Handle: heron
@@ -529,12 +529,9 @@ rules: yes`, and the root's calls are on the allowlist.
   shows in the plan as an explicit step. It's an untagged step at the end
   of the milestone it closes, with `Trigger:`, `Items:` and `Unblocks:`, and
   it replaces the `## Sittings` section (m1.s1, m3.s1, m4.s2).
-- **Q3. Merges outside a run.**
-  - (a) (Recommended) On its own, `personal-unattended` only orders the PRs
-    and hands over commands; the Owner merges every PR. The gate's
-    authority comes from an approved plan, and widening it is a security
-    boundary call.
-  - (b) Let the gate run outside a run, on PRs the agent authored.
+- **Q3. Merges outside a run.** Answered: (a), 2026-12-09. On its own,
+  `personal-unattended` only orders the PRs and hands over commands; the
+  Owner merges every PR. The gate's authority comes from an approved plan.
 - **Q4. GitHub native stacks.**
   - (a) (Recommended) Plain base-branch chains: the page orders them and
     the root restacks. Native stacks stay the Owner's optional switch.
