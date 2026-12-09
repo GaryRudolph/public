@@ -67,11 +67,12 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
 ### [Review Guides](review.md)
 
-How an agent hands a change to a human reviewer, so a person understands it in about two minutes on a phone. `review.md` holds the tiers, the description layout and the before and after; two companions split off by reader: [agent reviews on a PR](review-agent.md) (labels, levels, triage, the fast lane) and [visuals](review-visuals.md) (images, hosting, plan-time preview, review surfaces).
+How an agent hands a change to a human reviewer, so a person understands it in about two minutes on a phone. `review.md` holds the tiers, the description layout and the before and after; companions split off by reader: [agent reviews on a PR](review-agent.md) (labels, levels, triage, the fast lane), [visuals](review-visuals.md) (images, hosting, plan-time preview, review surfaces), and its [cookbook](review-visuals-cookbook.md) (named approaches for where evidence lives, rendering recipes per platform, comparison and proof), with the central review site built on [GCP](review-visuals-site-gcp.md), [Cloudflare](review-visuals-site-cloudflare.md) or [Azure](review-visuals-site-azure.md).
 
 - Each area of a change is tagged `[study]`, `[check]`, `[skim]` or `[skip]`, and the PR's tier is the highest tag. When an area could take either of two tags, it takes the deeper one ([Review tiers](review.md#review-tiers)).
 - An agent's review findings are each tiered the same way before the agent acts on them, and the tier opens its reply ([Agent reviews on a PR](review-agent.md#agent-reviews-on-a-pr)).
 - If the visual fits in the description, it goes there: Mermaid for a diagram, side-by-side images for what a person looks at. If it would make the PR excessively long, the key pair stays and the rest links to where the repo publishes it ([Visual changes](review-visuals.md#visual-changes)).
+- Visual evidence is a comparison (before and after) or a proof (after only); the Owner sees it on a session page first, and the PR gets it by the repo's named approach. A private repo never uses a Pages preview site, which is public without Enterprise; its galleries go on the organization's central review site, a URI space per repo that needs no setup to add, filled by a strategy that meets the goals (one build visual by visual, phone and desktop, compare any two builds narrowed to what changed) ([cookbook](review-visuals-cookbook.md#choosing-an-approach)).
 - Every review comment starts with a label. `blocking:` must name a trigger that happens in real use today and say what breaks ([Giving feedback](review-agent.md#giving-feedback)).
 
 ### [Codebase Review](codebase-review.md)

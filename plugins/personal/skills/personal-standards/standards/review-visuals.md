@@ -9,6 +9,8 @@ Contents:
 - [Plan-time preview](#plan-time-preview): when cheap, else at completion
 - [Review surfaces](#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
 
+The named approaches (session page, branch pair, review ref, preview site, central review site, proof page, committed snapshots), the rendering recipes per platform and the comparison and proof images are in [review-visuals-cookbook.md](review-visuals-cookbook.md).
+
 ## Visual changes
 
 The rule: if the visual fits in the description, put it there. A reviewer should see the difference without leaving the PR. Pick the form by what explains the change best:
@@ -92,6 +94,7 @@ A repo whose changes have their own before/after (rendered diagrams, UI screens,
 | Preview | `if-cheap` (the default when omitted), `required`, or `report-only` |
 | Render | The command that produces the output |
 | Before | How to produce the base version without switching branches or adding a worktree |
+| Approach | Which approach in [review-visuals-cookbook.md](review-visuals-cookbook.md#approaches) the surface uses for the PR; a branch pair when omitted |
 | Publish | Where the outputs go besides the description (a gallery, a CI artifact), if anywhere; where the pair fits, the description embeds it too, and where it doesn't, the key pair stays and the rest links here ([Visual changes](#visual-changes)) |
 
 A repo's existing rule in other words (nowline's "Visual changes") counts as a surface; renaming it is tidy but not required.
