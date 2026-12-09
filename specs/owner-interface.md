@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-09, not started. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -69,6 +69,7 @@ Modifies:
 
 Recommended: this session, Opus high (m1.s1, m1.s2, m1.s3, m3.s1 and m3.s3 are [deep]: each is a judgment about how agents should behave). One repo, one PR, 7 steps, no [xdeep] (rule 1: lands as one PR).
 Runner-up: this session with subagents, m2.s1 and m3.s2 on Sonnet high, if the [deep] steps leave the context heavy.
+Chosen: this session (Execute), Opus high (2026-12-09)
 
 ## Steps
 
