@@ -1,0 +1,617 @@
+# Unattended runs and Owner sittings
+
+Status: approved 2026-12-09, not started. Owner: not needed.
+Run branch: `run/unattended-runs`
+Root: none yet
+Handle: heron
+Budget: about $20 for the run (API-equivalent). Spent: none.
+Optimize: unattended
+
+## Goal
+
+Let the Owner mark a plan `Optimize: unattended` and get a run shaped to
+need them as few times as possible, at moments they can plan for. The run
+model already works unattended between check-ins (solo.md "When it involves
+the Owner"), and the merge gate already lets the root merge low-risk PRs.
+What's missing is shaping the plan for that:
+
+- The plan doesn't arrange PRs so that most of them clear the gate.
+- Nothing stops an Owner-held PR from sitting at the bottom of a chain and
+  holding the low-risk work stacked on it.
+- What would stall a run hours in isn't front-loaded: the `Merge deploys:`
+  opt-in, credentials, and registrations with outside lead time.
+- The Owner is asked at every milestone boundary, whenever that lands, with
+  merges and by-hand commands scattered across the walk.
+
+Done looks like this:
+
+- A new skill, `personal-unattended`, holds the rules: the profile, shaping
+  PRs for the gate, stretches and sittings, S0 Preflight, and how a sitting
+  is built and run. `personal-plan`, `personal-plan-tag-tiers` and
+  `personal-plan-orchestrate` delegate to it, the way they delegate to
+  `personal-walk` and `personal-owner-runbook`, and carry no copy of its
+  rules.
+- A plan can carry `Optimize: unattended`. It's opt-in, and most plans stay
+  as they are.
+- Under it, the plan shapes the PRs for the gate:
+  - floor paths and `[study]` areas go in their own small PRs;
+  - Owner-held PRs stay off the bottom of chains whose merged code a later
+    stretch needs;
+  - each PR gets a merge forecast (`root` or `Owner: <why>`) and an undo
+    line;
+  - each sitting is an explicit step in the milestone it closes, so the
+    plan shows where the Owner comes in among the work.
+- The root holds Owner items for the next planned sitting instead of asking
+  at each milestone.
+- At a sitting the Owner gets a walk of the decisions, then one runbook page
+  (`personal-owner-runbook`) with the merges in stack order, the by-hand
+  steps and the live checks.
+- **Without a plan**, `personal-unattended` runs on its own for two things:
+  - a sitting over open PRs no plan made ("set up a sitting for my open
+    PRs");
+  - a preflight before the Owner leaves work queued as separate sessions
+    ("check these cards will run unattended").
+
+  Shaping PRs and root merges stay inside a run, because outside one the
+  Owner merges everything.
+
+**Not planned:**
+
+- Lowering the merge gate's bar, or any root merge outside a run. The gate,
+  its floor and its "text can only say no" rule stay as they are (Q3).
+- Cross-repo sittings shared by two runs. Passbroker showed the need, but
+  two roots writing one sitting breaks "one writer". Each run keeps its own
+  sittings and the Owner holds them back to back. Revisit when a second
+  two-repo plan runs.
+- Changes to `plan_state.py`. The forecast sits below the PRs table, since
+  the table's columns are positional. The parser already ignores the new
+  header line, and it already reads an untagged step (a sitting) as a step
+  with no tier. m1.s2 adds a fixture to prove it. Revisit if a real run
+  mis-reads a sitting.
+
+## Research
+
+**The earlier session** (`session_01BNKwNXJ7ZwTa6ddgsMv6Vp`, the passbroker
+roadmaps) worked this out by hand. These ideas come from it:
+
+- **The sitting order:**
+  1. walk the decisions;
+  2. merge the high-risk PRs in merge order;
+  3. do the by-hand steps from a runbook page, pasting output back;
+  4. releases and applies;
+  5. checks on real devices or with real credentials;
+  6. start the next stretch.
+- **Stretches** of unattended work between sittings.
+- **Starting lead-time items** (OAuth verification, store review, provider
+  apps) at the earliest sitting.
+- **Floor-path PRs landing early** so later PRs clear the gate.
+- **The `Merge deploys:` line is the Owner's to add.** The auto-mode
+  classifier refused it when the agent tried ("an agent may not grant itself
+  merges"), so it belongs in S0. That session also named the two gaps this
+  plan closes: batching per milestone only, and no way to mark a step as
+  the Owner's with a runbook attached.
+
+**Prior art** supports self-merging two-way-door changes gated by tests,
+and surfacing them afterwards:
+
+- Ship/Show/Ask's "Show" (martinfowler.com/articles/ship-show-ask.html).
+- Renovate and Dependabot automerge: tests are the gate, a failure goes to
+  a person, nothing merges in the run that opened the PR
+  (docs.renovatebot.com/key-concepts/automerge).
+- ITIL standard changes: pre-approved, low-risk, rollback planned.
+- Bezos's one-way and two-way doors. The failure he warns about is a
+  one-way decision run through the light process.
+- Anthropic's harness posts: the agent that builds is not the agent that
+  judges; leave a clean, mergeable state at the end of each stretch.
+- Anthropic's autonomy study: monitor and redirect rather than approve each
+  action.
+
+The current design already matches most of this. The gate is a
+deterministic path floor, not the agent's own judgment; the reviewer is not
+the author; and a root merge needs CI green. The findings that change this
+plan:
+
+1. **Stack position overrides tier.** A low-risk PR on an Owner-held base
+   isn't self-mergeable until the base merges. prs.md already holds a
+   stacked PR at `base`. The plan-time answer is to keep low-risk work off
+   Owner-held chains (m1.s1).
+2. **Queues decay into rubber-stamping**
+   (workos.com/blog/curating-queues-beats-approving-actions). A sitting
+   reports how many logged decisions the Owner overturned and the age of
+   its oldest item (m1.s1). The four-layer stack cap already limits how far
+   work runs ahead of a sitting.
+3. **A rollback counts only if it's easy.** Google CRE's guidance is
+   "reversible" only when a revert alone undoes it, so the test in m2.s2 is
+   literal: revert the squash and nothing else.
+4. **GitHub native stacks are no longer a preview-only, UI-only feature.**
+   GitHub's docs now name REST endpoints to create, extend and dissolve
+   stacks, plus a `gh stack` extension. The research agent reported GA
+   (October 2026); the docs page itself doesn't say, so treat GA as
+   unverified. git.md's "in preview; the Owner turns a chain into one" text
+   is stale (m2.s3). The Owner has used native stacks, including in
+   orchestrated plans, and they worked, so a stack the rules call for is
+   native (Q4).
+5. **Copilot's coding agent can never merge its own PR.** That's a stricter
+   default than ours. Our root merges only in a repo whose Owner added
+   `Merge deploys:`. Nothing changes, but the opt-in stays the Owner's.
+
+**Skills worth borrowing from, none adopted wholesale:**
+
+- `zskills` `/run-plan` (github.com/zeveck/zskills-dev): phased plan runs
+  with a fresh-context verifier.
+- `overnight-workflows` (github.com/wan-huiyan/overnight-workflows): an
+  Owner-approved Phase 0, the same idea as S0, and stacking so the night
+  doesn't wait on a merge.
+- GitHub's `gh-stack` agent skill.
+
+No Anthropic skill gates auto-merge. Ours stays the gate script.
+
+
+## Shape
+
+New files:
+
+- `plugins/personal/skills/personal-unattended/SKILL.md`: the rules and the procedure for sittings and preflight, which the plan skills and orchestrate delegate to (m1.s1)
+- `plugins/personal/skills/personal-unattended/reference.md`: the sitting page's rows, the forecast and sitting-step formats, and worked examples (m1.s1)
+- `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`: PR facts for ordering, with no verdicts (m1.s2)
+- `plugins/personal/skills/personal-unattended/tests/test_sitting_facts.py` and fixtures (m1.s2)
+- `plugins/personal/skills/personal-plan-orchestrate/tests/` a sitting-step fixture and test (m1.s2)
+
+Modified:
+
+- `plugins/personal/skills/personal-standards/standards/solo.md`
+- `plugins/personal/skills/personal-standards/standards/review.md`
+- `plugins/personal/skills/personal-standards/standards/git.md`
+- `plugins/personal/skills/personal-plan/SKILL.md`
+- `plugins/personal/skills/personal-plan/reference.md`
+- `plugins/personal/skills/personal-plan-tag-tiers/SKILL.md`
+- `plugins/personal/skills/personal-plan-change/SKILL.md`
+- `plugins/personal/skills/personal-plan-orchestrate/SKILL.md`
+- `plugins/personal/skills/personal-plan-orchestrate/changes.md`
+- `plugins/personal/skills/personal-plan-orchestrate/checkin.md`
+- `plugins/personal/skills/personal-plan-orchestrate/start.md`
+- `plugins/personal/skills/personal-plan-orchestrate/waves.md`
+- `plugins/personal/skills/personal-plan-orchestrate/prs.md`
+- `plugins/personal/skills/personal-plan-orchestrate/file.md`
+- `plugins/personal/skills/personal-ship-it/reference.md`
+- `plugins/personal/README.md`
+- `plugins/README.md`
+- `specs/README.md`
+- `agents/Makefile` (guess: wiring the new tests into `make test`)
+
+## Execution
+
+Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merge (one Owner-held PR with the new skill and its script, then three root-mergeable prose PRs that delegate to it), 14 steps: 1 [deep], 11 [exec], 1 [fast], and 1 untagged sitting, no [xdeep] (rule 2).
+
+- m1.s1 is [deep] because it designs the rules and the sitting procedure; the rest apply that design.
+
+Runner-up: this session with subagents, Opus high, if the three prose PRs fold into one (the merge forecast is the same for one PR or three).
+
+Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
+
+## PRs
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
+|---|---|---|---|---|---|---|---|
+| 1 | - | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | - | |
+| 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | - | |
+| 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | |
+| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | |
+
+Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
+
+- PR 1: Owner, at S1. It adds a new `SKILL.md` (its frontmatter is on the
+  floor), a script, tests for it and for `plan_state.py` and `merge_gate.py`,
+  and `agents/` test wiring. Undo: revert the
+  squash.
+- PRs 2, 3: root, once PR 1 has merged and each has restacked. Each is a
+  two-layer plain chain on PR 1, stacked because it links to the new skill
+  (git.md condition 1).
+- PR 4: Owner, at S1, as the squash trial. It's a native stack on PR 1,
+  and merging it takes PR 1 in with it (m4.s5). If the trial fails, it
+  becomes a plain chain and the root merges it. They're
+  all Markdown under the prose carve-out, at `[check]`. Undo: revert the
+  squash.
+- **Why the Owner-held PR is at the bottom here.** PRs 2 to 4 link to the
+  new skill, so they can't build without it. Nothing in this run needs
+  their merged code before S1, so holding them until the Owner merges PR 1
+  at S1 costs no stretch. That's m1.s1's refined rule: an Owner-held base
+  only costs something when a later stretch needs the merged code (a dev
+  deploy for a live check, another repo, a dependent run).
+
+## Decision log
+
+None yet.
+
+## Deviations
+
+None yet.
+
+## Check-in queue
+
+None yet.
+
+## Steps
+
+### ⬜ m1 - personal-unattended
+
+The skill that holds the rules, builds sittings and runs preflight, inside a
+run or on its own.
+
+#### ⬜ s1 - [deep] The rules and the sitting procedure
+
+Add `plugins/personal/skills/personal-unattended/SKILL.md` and
+`reference.md`. Follow `plugins/maintaining.md` for a new skill and the
+shape of `personal-walk` and `personal-owner-runbook`: callers name the
+skill and its sections, and the skill holds the rules once.
+
+- **Description and triggers.**
+  - Triggers: "optimize for unattended", "set up a sitting", "organize my
+    open PRs for merging", "check these will run unattended".
+  - It must not fire on core.md's "run unattended", which only means "don't
+    pause between steps" on a single task. The description says so.
+- **The profile.**
+  - `Optimize: unattended` in a plan's header. It's opt-in per plan.
+  - It's set by the Owner's words, or `personal-plan` proposes it in the
+    review and the Owner's yes sets it. The proposal comes only for an
+    Orchestrate plan whose tag-tiers rule 2 matched on "needs unattended
+    hours".
+  - Without the line, nothing changes.
+- **Shaping PRs for the gate.**
+  - Forecast each PR's merge from the gate's own conditions (floor paths,
+    tier, risk tags, `Merge deploys:`), with an `Undo:` line.
+  - Floor paths and `[study]` or risk-tagged areas go in their own small
+    PRs.
+  - Floor-path PRs that later work needs land in the first stretch.
+  - An Owner-held base costs something only when a later stretch needs its
+    merged code. When one does, first look for a way to cut the dependency
+    (an additive interface, a flag that's off, expand before contract), then
+    move the Owner-held PR to the top of its chain, and stack only as a last
+    resort.
+  - A PR whose undo isn't a squash revert (review.md, m2.s2) is `Owner`.
+  - The forecast is the plan's; the gate decides. A mismatch is a
+    Deviation, not a rule change.
+- **Stretches and sittings.**
+  - A sitting always runs in this order:
+    0. show what merged without the Owner since the last sitting, with each
+       PR's undo;
+    1. walk the decisions, one-way first;
+    2. merge the Owner-held PRs in merge order;
+    3. do the by-hand steps from the page;
+    4. releases, applies and dispatches;
+    5. live checks;
+    6. start the next stretch.
+  - Every plan under the profile has a closing sitting. It has S0
+    Preflight only when planning finds something outstanding (below). A
+    middle sitting exists only where later work can't go on without the
+    Owner: a one-way action it needs, or a stack already at four layers on
+    an Owner-held base.
+- **A sitting is a step.**
+  - It's an untagged step (plan-tagging.md: an Owner step gets no tag; it's
+    a gate, not work), titled `Sitting S<n>: <name>`.
+  - It goes at the end of the milestone whose work it collects. A closing
+    sitting is the last step of the last milestone, and S0 is the first
+    step of the first.
+  - Its body holds `Trigger:` (when it comes due), `Items:` (what's planned
+    for it) and `Unblocks:` (the steps or milestones that wait on it).
+    Everything not listed keeps running.
+  - The root never dispatches it. Its state goes `todo`, then `running`
+    while its page is open, then `done` with the run-branch commit that
+    recorded its outcome. The State line names PRs as `#<n>` links, never
+    `PR <n>`, which `plan_state.py` reads as a PR row.
+  - There's no separate `## Sittings` section: the steps are the one
+    record.
+- **Preflight** clears what would stall a stretch hours in. At plan time,
+  check each item; only what's still outstanding becomes S0's items. With
+  nothing outstanding, there's no S0 step. It covers:
+  - the repo's `Merge deploys:` line, which the Owner adds (an agent may
+    not grant itself merges);
+  - the allowlist, the merge-gate command included;
+  - credentials and network hosts;
+  - the runner pool;
+  - anything with an outside wait, started now.
+- **Building a sitting.**
+  - **Items:** the Check-in queue, the PRs waiting on the Owner, parked
+    steps, the sitting's planned items, and the root merges since the last
+    sitting (with their `carved_out` paths).
+  - **Order:**
+    - formal stacks bottom first;
+    - informal order: `Stacked on` lines, PRs whose files overlap, and
+      decision dependencies;
+    - `[study]` first within a level.
+    - Facts come from the file's PRs table or `sitting_facts.py`. The
+      agent does the ordering.
+  - **The page:** one `personal-owner-runbook` page per sitting, its phases
+    in the sitting order.
+    - A merge step per PR: its link, tier, why the gate held it, the fish
+      `gh pr merge --squash` with `GH_TOKEN` for the account, and `after`
+      its base. Stop if CI is red or `mergeable` is false.
+    - A native stack (Q4) gets one merge step per run of layers the Owner
+      merges together. Merging a layer takes in everything below it, so the
+      step names every PR it includes, and `after` covers each one's
+      review.
+    - In a plain chain, a layer above a just-merged PR stays `pending`
+      until its restack lands. A native stack rebases on GitHub, so there's
+      nothing to wait for.
+  - **The summary** adds how many logged decisions the Owner has overturned
+    so far and the age of the oldest waiting item. A run that overturns
+    none across sittings is a sign of rubber-stamping.
+- **Two modes.**
+  - **In a run**, the root calls it. The skill returns rows and the page,
+    the walk runs in the root, and only the root writes the file.
+  - **On its own**, it covers open PRs by repo, author or list, and
+    preflight for sessions about to be queued. It writes nothing to any
+    repo; the page is the record. Nothing merges but the Owner (Q3). A
+    layer waiting on a restack stays `pending` until the Owner says "fix
+    the conflict on <repo>#<n>".
+
+Checks: `make -C agents -j4 -O validate test`. The Owner reads the skill at
+S1.
+
+#### ⬜ s2 - [exec] The facts script
+
+Add `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`
+and `tests/`.
+
+- It takes `--repo`, and either `--pr`s or `--author`.
+- It prints facts only (core.md "Facts in script, judgment in agent"):
+  - per PR: its base, head, changed files, CI state, `mergeable`, the
+    review guide's tier and risk line, its `Stacked on` lines, and the
+    native stack it belongs to, if any, from the REST stacks endpoint;
+  - the formal chains, marked native or plain.
+- Wire its tests into `agents/` `make test`.
+
+- Add a `plan_state.py` fixture and test in
+  `personal-plan-orchestrate/tests/`: a plan with an untagged sitting step,
+  `running` and `done`, parses with no problems. If it doesn't, the smallest
+  fix to `plan_state.py` goes in this step.
+- Add a `merge_gate.py` test in the same folder: a PR in a native stack
+  whose base isn't the default branch refuses with `base`. With native
+  stacks, merging a layer merges everything below it, so this refusal is
+  what keeps a root merge to one PR. If the refusal doesn't hold, the fix
+  goes in this step.
+- GitHub's docs say a PR in a stack merges through the asynchronous merge
+  API. Check how `merge_gate.py --merge` merges the bottom layer of a native
+  stack. If it needs that API, add it, still squash only, with a test.
+
+Checks: `make -C agents -j4 -O validate test`. The script against a
+fixture of two stacked PRs prints one chain.
+
+#### ⬜ s3 - [fast] Docs map entries
+
+Add a `## personal-unattended` section to `plugins/personal/README.md` and
+a "Skills" row to `plugins/README.md`; `make test` fails until both exist.
+Add a `specs/README.md` row for this spec.
+
+Checks: `make -C agents test`.
+
+### ⬜ m2 - The standards point to it
+
+solo.md, review.md and git.md carry what every run needs and point to the
+skill for the rest.
+
+#### ⬜ s1 - [exec] solo.md: a short Unattended runs section
+
+Add a short `## Unattended runs` section to
+`plugins/personal/skills/personal-standards/standards/solo.md`, after "When
+it involves the Owner", the way "The walk" points to `personal-walk`:
+
+- what the profile changes in a run: milestone check-ins ask nothing, and
+  their items wait for the next sitting (Q2);
+- that `personal-unattended` holds the rules.
+
+Add a line to "PRs and merges" pointing to the skill's shaping rules.
+
+Checks: `make -C agents -j4 -O validate test`.
+
+#### ⬜ s2 - [exec] review.md: reversible without a major rewrite
+
+In `plugins/personal/skills/personal-standards/standards/review.md` "Blast
+radius", define the test. It applies to every root merge, not only under
+the profile, and it can only make the root decline, never grant a merge.
+
+A PR is reversible when reverting its squash commit restores the prior
+behavior with nothing else to do. It is not reversible when any of these
+hold:
+
+- it writes data in a shape old code can't read;
+- a consumer outside the repo starts depending on it;
+- a later merged PR builds on it, so reverting it drags that PR too;
+- undoing it needs a coordinated change elsewhere.
+
+Checks: as s1.
+
+#### ⬜ s3 - [exec] git.md: native stacks when a stack is needed
+
+Rewrite the closing paragraph of
+`plugins/personal/skills/personal-standards/standards/git.md` "Stacked PRs"
+from GitHub's docs at build time (Q4):
+
+- Whether to stack doesn't change. Stack only when the four conditions
+  above hold: the code depends on the lower PR, its shape is settled,
+  waiting costs something, and the stack fits in at most four layers.
+- Squash-and-merge stays the only merge method, native or plain. GitHub
+  documents squash for stacks, and says the history matches merging each
+  PR on its own from the bottom up: one squash commit per PR.
+- When they do hold, the stack is a GitHub native stack wherever the repo
+  allows one. The agent that stacks a PR creates or extends the native
+  stack through the REST endpoints (`gh api`, which works on cloud runners;
+  the `gh stack` extension on a workstation). The four-layer limit counts
+  native layers the same way.
+- A plain base-branch chain is the fallback: a repo or host without native
+  stacks, an API refusal, or S1's trial failing (m4.s5).
+- GitHub rebases the layers above a merge itself, so `restack.py` is for
+  plain chains only. Fetch before pushing to any branch in a native stack.
+- Merging a layer merges everything below it. Nobody merges a layer whose
+  lower layers haven't been reviewed at their tier, and the gate never
+  merges a layer whose base isn't the default branch (it refuses with
+  `base`).
+- State the feature's status as GitHub's changelog does; GA only if it
+  says so.
+- Update `personal-ship-it` reference.md's native-stack paragraph to
+  match.
+
+Checks: as s1. Each claim about GitHub cites a docs URL.
+
+### ⬜ m3 - Plan time delegates
+
+#### ⬜ s1 - [exec] personal-plan
+
+Edit `plugins/personal/skills/personal-plan/SKILL.md` and `reference.md`:
+
+- Step 1 proposes the profile when `personal-unattended` says it fits, and
+  never sets it without the Owner's yes.
+- Under the profile, steps 2 and 5 follow the skill's shaping rules. The
+  skeleton gets the `Optimize:` line, the `Merge forecast:` list and the
+  sitting steps, in the formats the skill's reference.md gives.
+- Step 5's review shows `N of M PRs forecast to merge by the root`, and the
+  sittings, one line each.
+
+Checks: `make -C agents -j4 -O validate test`. `plan_state.py` reports no
+new problems on this spec or on a fixture with the new parts.
+
+#### ⬜ s2 - [exec] personal-plan-tag-tiers
+
+Edit `plugins/personal/skills/personal-plan-tag-tiers/SKILL.md`:
+
+- Under the profile, step 3 also proposes the splits and reorders that
+  `personal-unattended`'s shaping rules call for. They apply only on the
+  Owner's yes, as splits do today.
+- Step 6's readout adds the root-merge forecast count.
+
+Checks: as s1.
+
+#### ⬜ s3 - [exec] personal-plan-change
+
+Edit `plugins/personal/skills/personal-plan-change/SKILL.md` and
+`personal-plan-orchestrate/changes.md`:
+
+- Setting or clearing the profile on a live run is a reversible change the
+  root applies.
+- Clearing it sends the queued items to the next check-in's walk.
+- Setting it writes S0 and a closing sitting.
+
+Checks: as s1.
+
+### ⬜ m4 - Run time delegates
+
+#### ⬜ s1 - [exec] checkin.md
+
+Edit `plugins/personal/skills/personal-plan-orchestrate/checkin.md`.
+
+Under the profile:
+
+- A milestone boundary runs the main review, writes the summary into the
+  file, and asks nothing. The Status line reads `Owner: not needed, next
+  sitting S<n> (<trigger>)`.
+- A sitting is due at its trigger, at "Nothing can start", or at the run's
+  end. Then the root:
+  1. builds it with `personal-unattended`;
+  2. writes the page link into the sitting's row and the Status line
+     (`Owner: needed, sitting S<n>: <d> decisions, <m> merges`);
+  3. sends the summary and walks;
+  4. reads the page's ticks at each wake, and restacks after each Owner
+     merge.
+
+Checks: `make -C agents -j4 -O validate test`.
+
+#### ⬜ s2 - [exec] start.md, waves.md and prs.md
+
+- `start.md`: under the profile, when the plan has an S0 step that isn't
+  `done`, open it as a sitting first and start nothing it `Unblocks:`.
+- `waves.md`: an untagged step is never dispatched. A `Sitting` step comes
+  due as `checkin.md` says, and the steps it `Unblocks:` wait on it.
+- `prs.md` "Merging": add review.md's reversibility test (m2.s2) to the
+  root's "still says no" list.
+
+Checks: as s1.
+
+#### ⬜ s3 - [exec] prs.md: native stacks
+
+Edit `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks"
+to match git.md (m2.s3):
+
+- The root still stacks only where solo.md "PRs and merges" and git.md's
+  conditions call for it, with at most four layers. Every merge is a
+  squash. Then:
+  - it creates the native stack, or extends the one its base is in;
+  - it records the stack in the PR rows' notes;
+  - it logs a Deviation when it falls back to a plain chain.
+- After a base merges, GitHub rebases the layers. The root sends the
+  driver no restack message for a native stack. It checks the rebase
+  landed, then runs the gate on the new bottom layer.
+- A rebase GitHub can't finish (a real conflict) goes to the layer's
+  driver like any conflict (`prs.md` "Conflicts").
+- Dissolving a stack (the walk changed a base, a layer dropped) goes
+  through the REST endpoint and is logged.
+
+Checks: `make -C agents -j4 -O validate test`.
+
+#### ⬜ s4 - [exec] file.md, the Phases table, the README
+
+- `file.md`: document `Optimize:`, the merge forecast and sitting steps,
+  and what each event writes into them.
+- `SKILL.md`'s Phases table: a row for a sitting, pointing to
+  `personal-unattended`.
+- `plugins/personal/README.md`'s `personal-plan-orchestrate` section: one
+  line on sittings.
+
+Checks: as s1.
+
+#### ⬜ s5 - Sitting S1: Close
+
+Trigger: every other step is done. Unblocks: nothing; it ends the run.
+
+Items:
+
+- the walk of logged decisions;
+- merge PR 1;
+- read `personal-unattended`'s SKILL.md;
+- **the squash trial for native stacks.** PR 4 is a native stack on PR 1.
+  The Owner reviews both and merges PR 4 with squash, which takes PR 1 in
+  with it. The root then checks `main`:
+  - it should show two squash commits, PR 1's then PR 4's, each with its
+    PR's title and description;
+  - PRs 2 and 3, plain chains on PR 1, should retarget to `main`.
+
+  If it shows anything else (one combined commit, a merge commit, a lost
+  description), the root reworks PRs 2 and 4 to plain chains only, logs it
+  as a Deviation, and leaves native stacks the Owner's optional switch.
+  PRs 2 and 4 haven't merged yet, so this costs a revision, not a revert;
+- the root then restacks PRs 2 and 3 and merges them.
+
+The run can't use the new skill for this sitting, because it isn't on
+`main` yet. The root builds the page by hand from m1.s1's rules and records
+whatever the skill got wrong as a step.
+
+There's no S0: this repo already has `Merge deploys: dev` and `Merge prose
+rules: yes`, and the root's calls are on the allowlist.
+
+## Open questions
+
+- **Q1. Where does it live?** Answered: (a), with the rules in a skill of
+  their own, 2026-12-09. A new `personal-unattended` skill holds the rules
+  and builds sittings. The plan skills and orchestrate delegate to it, as
+  they do to `personal-walk` and `personal-owner-runbook`. It also runs on
+  its own, for sittings over open PRs and preflight before queued sessions.
+  This replaces the earlier draft's `sitting.md` and `personal-sitting`.
+- **Q2. Check-ins under the profile.** Answered: (a), 2026-12-09.
+  Milestone check-ins ask nothing. Items wait for the next planned sitting,
+  and only "Nothing can start" pulls one forward. Also asked: each sitting
+  shows in the plan as an explicit step. It's an untagged step at the end
+  of the milestone it closes, with `Trigger:`, `Items:` and `Unblocks:`, and
+  it replaces the `## Sittings` section (m1.s1, m3.s1, m4.s2).
+- **Q3. Merges outside a run.** Answered: (a), 2026-12-09. On its own,
+  `personal-unattended` only orders the PRs and hands over commands; the
+  Owner merges every PR. The gate's authority comes from an approved plan.
+- **Q4. GitHub native stacks.** Answered: (b), 2026-12-09, with two
+  limits. The Owner has used native stacks, including in orchestrated
+  plans, and they work. When to stack doesn't change: only when git.md's
+  conditions call for it, with at most four layers. When they do, the stack
+  is native wherever the repo allows one, with a plain chain as the
+  fallback. GitHub rebases the layers. The gate's `base` refusal is what
+  keeps a root merge to one PR, so PR 1 tests it (m1.s2, m2.s3, m4.s3).
+  Squash merge must keep working, one squash commit per PR. GitHub
+  documents squash for stacks, but not whether a one-click merge of several
+  layers lands one squash commit per PR, so S1 tries it on PR 4 before the
+  rules merge (m4.s5).
