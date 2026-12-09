@@ -187,8 +187,11 @@ come from and who records the outcome ([In a run](#in-a-run),
 `--pr` numbers or `--author <login>`, the path written out (its `--help`
 has the exact form). It prints facts only: per PR its base, head, changed files, CI state, `mergeable`,
 the review guide's tier and risk line, its `Stacked on` lines, and the
-native stack it belongs to; then the formal chains, each marked native or
-plain. It gives no order and no verdict.
+native stack it belongs to; then the formal chains, each marked native,
+plain, `mixed` or `unknown`. It gives no order and no verdict. A PR or chain
+whose stack is `unknown` (GitHub couldn't say) is treated as plain: one
+merge step per PR, bottom first, which is safe either way. Never read
+`unknown` as no stack when ordering a root merge.
 
 **Order** (the agent's call, from those facts):
 
