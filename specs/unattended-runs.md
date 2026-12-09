@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:37 UTC. PR 1 built; its driver (session_01BNKwNbNnxVMGKsuYxGXf72) is opening and shipping it. m2, m3 and m4 building in subagents on PR 1's head. Next: drivers for PRs 2 to 4 once PR 1 is green on GitHub. Owner: not needed.
+Status: running, 2026-12-09 21:43 UTC. PR 1 (#226) draft, CI green, its driver in the review round; PRs 3 and 4 built and their drivers opening them; m2 (PR 2) still building in a subagent. Next: PR 2's driver once one of the three live drivers ends. Owner: not needed.
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -193,10 +193,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | - | session_01BNKwNbNnxVMGKsuYxGXf72 |
+| 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | draft, CI green at `30ddc50` | session_01BNKwNbNnxVMGKsuYxGXf72 |
 | 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | - | |
-| 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | |
-| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | |
+| 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | session_01BNKwNXjLcyt6sfwWdUKSLJ |
+| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | session_01BNKwNboYEzGTuusHautJUP |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
@@ -230,6 +230,15 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 - **D7, reversible: `merge_gate.py --merge` squash-merges a native-stack PR through `PUT .../merge-async` (`merge_action=direct_merge`, polled, only `merged` with a sha counts) and reads the stacks endpoint on every merge; the result's sha is read from `details.sha`, unconfirmed until S1's trial.** The spec asked for it if the docs required it; they do. Undo: revert `1b87647`. PR 1.
 - **D8, reversible: scripts.md "The merge gate" gained a paragraph on the async merge, outside m1.s2's listed files, because the docs map requires it when `--merge` changes.** Undo: drop the paragraph. PR 1.
 - **D9, reversible: m2, m3 and m4 build in subagents on PR 1's built head while its driver opens it, instead of waiting for the driver's `built` report.** The steps were verified locally (`validate test` green); the rework risk is agent time only. Their branches are pushed only after PR 1's CI is green. The time stamps on this run's first two Status lines (21:40, 22:05) were guessed ahead of the clock; the real start was about 21:22. Undo: none needed.
+- **D10, reversible: "writes the summary into the file" at a profile boundary means each item where it already lives (PR rows, queue, Deviations, Budget spend) plus the Status line; no message is sent.** Undo: edit checkin.md "Under the unattended profile". PR 4.
+- **D11, reversible: "Nothing can start" pulls forward the next sitting that isn't `done`.** Undo: edit that bullet. PR 4.
+- **D12, reversible: a sitting that comes due runs the main review first when checkin.md "The main review" calls for one.** Undo: edit checkin.md. PR 4.
+- **D13, reversible: dissolving a native stack is logged as a Deviation.** Undo: change prs.md "Stacks" item 11. PR 4.
+- **D14, reversible: a native stack shows in a PR row's note as `native stack <n>`; file.md's four event rows beyond the spec's list are the worker's wording.** Undo: edit file.md. PR 4.
+- **D15, reversible: personal-plan proposes the profile in step 5's review, since rule 2's match is known only after step 3.** Undo: move the sentence to step 1. PR 3.
+- **D16, reversible: clearing the profile drops sitting steps not yet started and sends their `Items:` to the next walk; a sitting whose page is open finishes first.** Undo: edit changes.md "The unattended profile". PR 3.
+- **D17, reversible: setting the profile on a live run writes S0 in the running milestone with `Trigger:` the next wake, re-splits no built PR and writes no forecast.** Undo: edit the Setting bullet. PR 3.
+- **D18, reversible: plan-change's `Class:` gains `the unattended profile, set | cleared`, handled in its own changes.md section rather than as a fifth class.** Undo: remove both. PR 3.
 
 ## Deviations
 
@@ -237,11 +246,17 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
 ## Check-in queue
 
-### C1 Confirm the m1 workers' calls (D1 to D8)
+### C1 Confirm the workers' calls (D1 to D8, D10 to D18)
 Kind: decision
 Rec: (a) keep all eight as built (b) name the ones to change
 Outcome: pending
 Note:
+
+### C2 What a native stack does at a lower layer's merge-ready sync
+Kind: finding
+Rec: (a) decide after S1's squash trial: if GitHub rebases layers on a lower push too, prs.md "Stacks" item 4's merge-in applies to plain chains only (b) settle it now as plain-only
+Outcome: pending
+Note: prs.md item 4 tells an upper driver to merge the lower branch in when the lower reports merge-ready; in a native stack that may fight GitHub's own rebase. Neither the spec nor git.md says. Found by the m4 worker.
 
 ## Steps
 
@@ -473,8 +488,8 @@ Checks: as s1. Each claim about GitHub cites a docs URL.
 
 ### ⬜ m3 - Plan time delegates
 
-#### ⬜ s1 - [exec] personal-plan
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s1 - [exec] personal-plan (done)
+State: done `9a660df`, PR 3. Step 1 proposes the profile (in step 5's review), steps 2 and 5 cite the skill's shaping rules, the skeleton gains the new parts, the review shows the forecast count.
 
 Edit `plugins/personal/skills/personal-plan/SKILL.md` and `reference.md`:
 
@@ -489,8 +504,8 @@ Edit `plugins/personal/skills/personal-plan/SKILL.md` and `reference.md`:
 Checks: `make -C agents -j4 -O validate test`. `plan_state.py` reports no
 new problems on this spec or on a fixture with the new parts.
 
-#### ⬜ s2 - [exec] personal-plan-tag-tiers
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s2 - [exec] personal-plan-tag-tiers (done)
+State: done `9cc7104`, PR 3. Step 3 proposes shaping splits on the Owner's yes; step 6 adds the forecast count; a sitting takes no tag.
 
 Edit `plugins/personal/skills/personal-plan-tag-tiers/SKILL.md`:
 
@@ -501,8 +516,8 @@ Edit `plugins/personal/skills/personal-plan-tag-tiers/SKILL.md`:
 
 Checks: as s1.
 
-#### ⬜ s3 - [exec] personal-plan-change
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s3 - [exec] personal-plan-change (done)
+State: done `92db6b3`, PR 3. changes.md "The unattended profile": set or clear is reversible and applied; README sentences for the three skills.
 
 Edit `plugins/personal/skills/personal-plan-change/SKILL.md` and
 `personal-plan-orchestrate/changes.md`:
@@ -516,8 +531,8 @@ Checks: as s1.
 
 ### ⬜ m4 - Run time delegates
 
-#### ⬜ s1 - [exec] checkin.md
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s1 - [exec] checkin.md (done)
+State: done `b4f1054`, PR 4. "Under the unattended profile": boundaries ask nothing, a sitting comes due and the root's four steps.
 
 Edit `plugins/personal/skills/personal-plan-orchestrate/checkin.md`.
 
@@ -537,8 +552,8 @@ Under the profile:
 
 Checks: `make -C agents -j4 -O validate test`.
 
-#### ⬜ s2 - [exec] start.md, waves.md and prs.md
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s2 - [exec] start.md, waves.md and prs.md (done)
+State: done `e9656e5`, PR 4. start.md step 8 opens S0 first; waves.md never dispatches an untagged step; prs.md adds the reversibility test to the no-list.
 
 - `start.md`: under the profile, when the plan has an S0 step that isn't
   `done`, open it as a sitting first and start nothing it `Unblocks:`.
@@ -549,8 +564,8 @@ State: running subagent (Sonnet high), since 21:36 UTC.
 
 Checks: as s1.
 
-#### ⬜ s3 - [exec] prs.md: native stacks
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s3 - [exec] prs.md: native stacks (done)
+State: done `3906cb5`, PR 4. prs.md "Stacks" items 9 to 11: create or extend, no restack message, unstack logged.
 
 Edit `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks"
 to match git.md (m2.s3):
@@ -571,8 +586,8 @@ to match git.md (m2.s3):
 
 Checks: `make -C agents -j4 -O validate test`.
 
-#### ⬜ s4 - [exec] file.md, the Phases table, the README
-State: running subagent (Sonnet high), since 21:36 UTC.
+#### ✅ s4 - [exec] file.md, the Phases table, the README (done)
+State: done `d122604`, PR 4. file.md documents `Optimize:`, the forecast and sitting steps with five event rows; a Phases row; one README sentence.
 
 - `file.md`: document `Optimize:`, the merge forecast and sitting steps,
   and what each event writes into them.
