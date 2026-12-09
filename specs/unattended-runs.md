@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:40 UTC. Wave 1: m1.s1 [deep] and m1.s2 [exec] building in subagents for PR 1; m1.s3 next, then PR 1's driver. Next: PRs 2 to 4 once PR 1 is built. Owner: not needed.
+Status: running, 2026-12-09 22:05 UTC. PR 1's steps built (m1.s1-s3, checks green); starting its driver to open and ship it. Building m2, m3 and m4 in subagents on PR 1's head. Next: drivers for PRs 2 to 4. Owner: not needed.
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -221,7 +221,15 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
 ## Decision log
 
-None yet.
+- **D1, reversible: on its own, the walk's place and the runbook's no-Artifact fallback live in an uncommitted `.scratch/` file.** Keeps "writes nothing to any repo" true. Undo: edit personal-unattended SKILL.md "On its own". PR 1.
+- **D2, reversible: a `merge` item isn't asked in the walk; its merge step on the page is the question and the Owner's tick, checked on GitHub, the answer.** Undo: edit SKILL.md "Building a sitting". PR 1.
+- **D3, reversible: each Owner-held PR gets a review step before its merge step; a root-mergeable layer a native merge takes in is ticked by the agent once its driver reports merge-ready.** Undo: edit reference.md "The sitting page". PR 1.
+- **D4, reversible: a sitting stopped early is `done` and its leftovers go to the next sitting; the closing sitting stays `running` instead.** Undo: edit SKILL.md "Sitting steps". PR 1.
+- **D5, reversible: the rubber-stamp warning shows from the second sitting on while the overturned count is zero; overturned means a `reversible` entry whose walk answer wasn't the root's call.** Undo: edit reference.md "The summary". PR 1.
+- **D6, reversible: a native-stack merge step carries no command unless GitHub's docs say how a command-line merge treats a stack layer.** Undo: edit reference.md "The sitting page". PR 1.
+- **D7, reversible: `merge_gate.py --merge` squash-merges a native-stack PR through `PUT .../merge-async` (`merge_action=direct_merge`, polled, only `merged` with a sha counts) and reads the stacks endpoint on every merge; the result's sha is read from `details.sha`, unconfirmed until S1's trial.** The spec asked for it if the docs required it; they do. Undo: revert `1b87647`. PR 1.
+- **D8, reversible: scripts.md "The merge gate" gained a paragraph on the async merge, outside m1.s2's listed files, because the docs map requires it when `--merge` changes.** Undo: drop the paragraph. PR 1.
+- **D9, reversible: m2, m3 and m4 build in subagents on PR 1's built head while its driver opens it, instead of waiting for the driver's `built` report.** The steps were verified locally (`validate test` green); the rework risk is agent time only. Their branches are pushed only after PR 1's CI is green. Undo: none needed.
 
 ## Deviations
 
@@ -229,7 +237,11 @@ None yet.
 
 ## Check-in queue
 
-None yet.
+### C1 Confirm the m1 workers' calls (D1 to D8)
+Kind: decision
+Rec: (a) keep all eight as built (b) name the ones to change
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -238,8 +250,8 @@ None yet.
 The skill that holds the rules, builds sittings and runs preflight, inside a
 run or on its own.
 
-#### ⬜ s1 - [deep] The rules and the sitting procedure
-State: running subagent (Opus high), since 21:40 UTC.
+#### ✅ s1 - [deep] The rules and the sitting procedure (done)
+State: done `30ddc50`, PR 1. SKILL.md and reference.md: profile, shaping rules 1-6, sitting order 0-6, sitting steps, preflight, building a sitting, the two modes; the root added the `unknown` stack rule.
 
 Add `plugins/personal/skills/personal-unattended/SKILL.md` and
 `reference.md`. Follow `plugins/maintaining.md` for a new skill and the
@@ -349,8 +361,8 @@ skill and its sections, and the skill holds the rules once.
 Checks: `make -C agents -j4 -O validate test`. The Owner reads the skill at
 S1.
 
-#### ⬜ s2 - [exec] The facts script
-State: running subagent (Sonnet high), since 21:40 UTC.
+#### ✅ s2 - [exec] The facts script (done)
+State: done `526256e`, PR 1. sitting_facts.py with tests (`make -C agents test-unattended`); plan_state needed no fix; merge_gate refuses a native layer with `base` and squash-merges a native bottom layer through the async merge API.
 
 Add `plugins/personal/skills/personal-unattended/scripts/sitting_facts.py`
 and `tests/`.
@@ -379,7 +391,8 @@ and `tests/`.
 Checks: `make -C agents -j4 -O validate test`. The script against a
 fixture of two stacked PRs prints one chain.
 
-#### ⬜ s3 - [fast] Docs map entries
+#### ✅ s3 - [fast] Docs map entries (done)
+State: done `2e5a9c3`, PR 1. Built by the root. personal/README.md section, plugins/README.md Planning row, specs/README.md row.
 
 Add a `## personal-unattended` section to `plugins/personal/README.md` and
 a "Skills" row to `plugins/README.md`; `make test` fails until both exist.
