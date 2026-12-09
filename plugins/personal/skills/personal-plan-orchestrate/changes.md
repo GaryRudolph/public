@@ -68,9 +68,10 @@ new step that undoes it, and the rubric's one-way test applies to it.
 
 ## The unattended profile
 
-Setting or clearing `Optimize: unattended` is a fifth kind of change beside
-the four classes, and a reversible one: the root applies it, never parked: a Decision log entry (`Undo: clear it`, or `set it
-again`) and a Deviation. The rules are
+Setting or clearing `Optimize: unattended` is a change beside the four
+classes, handled here rather than as a fifth class. It is reversible, so the
+root applies it and never parks it, with a Decision log entry (`Undo: clear
+it`, or `set it again`) and a Deviation. The rules are
 [`personal-unattended`](../personal-unattended/SKILL.md)'s; this file has
 only what the root writes.
 
