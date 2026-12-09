@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval and 1 open question.
+Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval.
 Run branch: `run/unattended-runs`
 Root: none yet
 Handle: heron
@@ -68,7 +68,6 @@ Done looks like this:
   header line, and it already reads an untagged step (a sitting) as a step
   with no tier. m1.s2 adds a fixture to prove it. Revisit if a real run
   mis-reads a sitting.
-- The root creating GitHub native stacks (Q4).
 
 ## Research
 
@@ -129,7 +128,9 @@ plan:
    stacks, plus a `gh stack` extension. The research agent reported GA
    (October 2026); the docs page itself doesn't say, so treat GA as
    unverified. git.md's "in preview; the Owner turns a chain into one" text
-   is stale (m2.s3, Q4).
+   is stale (m2.s3). The Owner has used native stacks, including in
+   orchestrated plans, and they worked, so a stack the rules call for is
+   native (Q4).
 5. **Copilot's coding agent can never merge its own PR.** That's a stricter
    default than ours. Our root merges only in a repo whose Owner added
    `Merge deploys:`. Nothing changes, but the opt-in stays the Owner's.
@@ -172,6 +173,7 @@ Modified:
 - `plugins/personal/skills/personal-plan-orchestrate/waves.md`
 - `plugins/personal/skills/personal-plan-orchestrate/prs.md`
 - `plugins/personal/skills/personal-plan-orchestrate/file.md`
+- `plugins/personal/skills/personal-ship-it/reference.md`
 - `plugins/personal/README.md`
 - `plugins/README.md`
 - `specs/README.md`
@@ -179,7 +181,7 @@ Modified:
 
 ## Execution
 
-Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merge (one Owner-held PR with the new skill and its script, then three root-mergeable prose PRs that delegate to it), 13 steps: 1 [deep], 10 [exec], 1 [fast], and 1 untagged sitting, no [xdeep] (rule 2).
+Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merge (one Owner-held PR with the new skill and its script, then three root-mergeable prose PRs that delegate to it), 14 steps: 1 [deep], 11 [exec], 1 [fast], and 1 untagged sitting, no [xdeep] (rule 2).
 
 - m1.s1 is [deep] because it designs the rules and the sitting procedure; the rest apply that design.
 
@@ -192,14 +194,18 @@ Runner-up: this session with subagents, Opus high, if the three prose PRs fold i
 | 1 | - | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | - | |
 | 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | - | |
 | 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | |
-| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` | m4.s1-s3 | `[check]` | - | |
+| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` | m4.s1-s4 | `[check]` | - | |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
 - PR 1: Owner, at S1. It adds a new `SKILL.md` (its frontmatter is on the
-  floor), a script, tests and `agents/` test wiring. Undo: revert the
+  floor), a script, tests for it and for `plan_state.py` and `merge_gate.py`,
+  and `agents/` test wiring. Undo: revert the
   squash.
-- PRs 2, 3, 4: root, once PR 1 has merged and each has restacked. They're
+- PRs 2, 3, 4: root, once PR 1 has merged and each has restacked. Each is a
+  two-layer plain chain on PR 1, stacked because it links to the new skill
+  (git.md condition 1). They're plain, not native, because the native-stack
+  rules only land in PRs 2 and 4 of this same run. They're
   all Markdown under the prose carve-out, at `[check]`. Undo: revert the
   squash.
 - **Why the Owner-held PR is at the bottom here.** PRs 2 to 4 link to the
@@ -274,7 +280,8 @@ skill and its sections, and the skill holds the rules once.
   - Every plan under the profile has a closing sitting. It has S0
     Preflight only when planning finds something outstanding (below). A
     middle sitting exists only where later work can't go on without the
-    Owner.
+    Owner: a one-way action it needs, or a stack already at four layers on
+    an Owner-held base.
 - **A sitting is a step.**
   - It's an untagged step (plan-tagging.md: an Owner step gets no tag; it's
     a gate, not work), titled `Sitting S<n>: <name>`.
@@ -315,8 +322,13 @@ skill and its sections, and the skill holds the rules once.
     - A merge step per PR: its link, tier, why the gate held it, the fish
       `gh pr merge --squash` with `GH_TOKEN` for the account, and `after`
       its base. Stop if CI is red or `mergeable` is false.
-    - A layer above a just-merged PR stays `pending` until its restack
-      lands.
+    - A native stack (Q4) gets one merge step per run of layers the Owner
+      merges together. Merging a layer takes in everything below it, so the
+      step names every PR it includes, and `after` covers each one's
+      review.
+    - In a plain chain, a layer above a just-merged PR stays `pending`
+      until its restack lands. A native stack rebases on GitHub, so there's
+      nothing to wait for.
   - **The summary** adds how many logged decisions the Owner has overturned
     so far and the age of the oldest waiting item. A run that overturns
     none across sittings is a sign of rubber-stamping.
@@ -340,14 +352,20 @@ and `tests/`.
 - It takes `--repo`, and either `--pr`s or `--author`.
 - It prints facts only (core.md "Facts in script, judgment in agent"):
   - per PR: its base, head, changed files, CI state, `mergeable`, the
-    review guide's tier and risk line, and its `Stacked on` lines;
-  - the formal chains.
+    review guide's tier and risk line, its `Stacked on` lines, and the
+    native stack it belongs to, if any, from the REST stacks endpoint;
+  - the formal chains, marked native or plain.
 - Wire its tests into `agents/` `make test`.
 
 - Add a `plan_state.py` fixture and test in
   `personal-plan-orchestrate/tests/`: a plan with an untagged sitting step,
   `running` and `done`, parses with no problems. If it doesn't, the smallest
   fix to `plan_state.py` goes in this step.
+- Add a `merge_gate.py` test in the same folder: a PR in a native stack
+  whose base isn't the default branch refuses with `base`. With native
+  stacks, merging a layer merges everything below it, so this refusal is
+  what keeps a root merge to one PR. If the refusal doesn't hold, the fix
+  goes in this step.
 
 Checks: `make -C agents -j4 -O validate test`. The script against a
 fixture of two stacked PRs prints one chain.
@@ -396,22 +414,34 @@ hold:
 
 Checks: as s1.
 
-#### ⬜ s3 - [exec] git.md: native stacks are no longer UI-only
+#### ⬜ s3 - [exec] git.md: native stacks when a stack is needed
 
-Update the closing paragraph of
+Rewrite the closing paragraph of
 `plugins/personal/skills/personal-standards/standards/git.md` "Stacked PRs"
-from GitHub's docs at build time:
+from GitHub's docs at build time (Q4):
 
-- the REST endpoints to list, create, extend and dissolve stacks;
-- the `gh stack` extension;
-- the feature's status, which is GA only if the changelog says so.
+- Whether to stack doesn't change. Stack only when the four conditions
+  above hold: the code depends on the lower PR, its shape is settled,
+  waiting costs something, and the stack fits in at most four layers.
+- When they do hold, the stack is a GitHub native stack wherever the repo
+  allows one. The agent that stacks a PR creates or extends the native
+  stack through the REST endpoints (`gh api`, which works on cloud runners;
+  the `gh stack` extension on a workstation). The four-layer limit counts
+  native layers the same way.
+- A plain base-branch chain is the fallback: a repo or host without native
+  stacks, or an API refusal.
+- GitHub rebases the layers above a merge itself, so `restack.py` is for
+  plain chains only. Fetch before pushing to any branch in a native stack.
+- Merging a layer merges everything below it. Nobody merges a layer whose
+  lower layers haven't been reviewed at their tier, and the gate never
+  merges a layer whose base isn't the default branch (it refuses with
+  `base`).
+- State the feature's status as GitHub's changelog does; GA only if it
+  says so.
+- Update `personal-ship-it` reference.md's native-stack paragraph to
+  match.
 
-Keep native stacks the Owner's optional switch unless Q4 says otherwise.
-Note that merging a native-stack layer merges everything below it, so the
-gate must never merge a layer whose base isn't the default branch (it
-already refuses with `base`).
-
-Checks: as s1. Each claim cites a GitHub docs URL.
+Checks: as s1. Each claim about GitHub cites a docs URL.
 
 ### ⬜ m3 - Plan time delegates
 
@@ -486,7 +516,27 @@ Checks: `make -C agents -j4 -O validate test`.
 
 Checks: as s1.
 
-#### ⬜ s3 - [exec] file.md, the Phases table, the README
+#### ⬜ s3 - [exec] prs.md: native stacks
+
+Edit `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks"
+to match git.md (m2.s3):
+
+- The root still stacks only where solo.md "PRs and merges" and git.md's
+  conditions call for it, with at most four layers. Then:
+  - it creates the native stack, or extends the one its base is in;
+  - it records the stack in the PR rows' notes;
+  - it logs a Deviation when it falls back to a plain chain.
+- After a base merges, GitHub rebases the layers. The root sends the
+  driver no restack message for a native stack. It checks the rebase
+  landed, then runs the gate on the new bottom layer.
+- A rebase GitHub can't finish (a real conflict) goes to the layer's
+  driver like any conflict (`prs.md` "Conflicts").
+- Dissolving a stack (the walk changed a base, a layer dropped) goes
+  through the REST endpoint and is logged.
+
+Checks: `make -C agents -j4 -O validate test`.
+
+#### ⬜ s4 - [exec] file.md, the Phases table, the README
 
 - `file.md`: document `Optimize:`, the merge forecast and sitting steps,
   and what each event writes into them.
@@ -497,7 +547,7 @@ Checks: as s1.
 
 Checks: as s1.
 
-#### ⬜ s4 - Sitting S1: Close
+#### ⬜ s5 - Sitting S1: Close
 
 Trigger: every other step is done. Unblocks: nothing; it ends the run.
 
@@ -532,12 +582,10 @@ rules: yes`, and the root's calls are on the allowlist.
 - **Q3. Merges outside a run.** Answered: (a), 2026-12-09. On its own,
   `personal-unattended` only orders the PRs and hands over commands; the
   Owner merges every PR. The gate's authority comes from an approved plan.
-- **Q4. GitHub native stacks.**
-  - (a) (Recommended) Plain base-branch chains: the page orders them and
-    the root restacks. Native stacks stay the Owner's optional switch.
-    Revisit once the changelog confirms GA and a run has tried the REST
-    endpoints by hand.
-  - (b) The root turns each formal chain into a native stack through the
-    REST API, so the Owner merges a chain with one click. That changes what
-    a merge does (a layer takes everything below it in), so the gate's
-    `base` refusal becomes load-bearing.
+- **Q4. GitHub native stacks.** Answered: (b), 2026-12-09, with two
+  limits. The Owner has used native stacks, including in orchestrated
+  plans, and they work. When to stack doesn't change: only when git.md's
+  conditions call for it, with at most four layers. When they do, the stack
+  is native wherever the repo allows one, with a plain chain as the
+  fallback. GitHub rebases the layers. The gate's `base` refusal is what
+  keeps a root merge to one PR, so PR 1 tests it (m1.s2, m2.s3, m4.s3).
