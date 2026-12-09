@@ -67,7 +67,7 @@ escalation path catch a step that needed more); doubt between `[deep]` and
 `[xdeep]` resolves to `[deep]`. Every `[deep]` tag needs a one-line reason
 (what in the step needs top-tier reasoning), which goes in the readout, not
 the heading. A step that is the Owner's own decision gets no tag: it is a gate,
-not work. Do not rename, renumber, or otherwise change any other content. A
+not work, and so is a `Sitting S<n>` step. Do not rename, renumber, or otherwise change any other content. A
 leading `⬜` or `✅` on a heading stays where it is, ahead of the ID; the tag
 still goes after the separator (`#### ⬜ s1 - [exec] Title`). Don't add one to
 a plan that has none.
@@ -99,6 +99,15 @@ marker (after that, the orchestrator owns the numbering): split the heading and
 its text, renumber the later steps of that milestone, and update every
 cross-reference in the plan to the renumbered steps. Without a yes, the
 tags stand as they are.
+
+**Under the profile** (`Optimize: unattended` in the header, or the plan
+says it's proposed) also propose the splits and reorders that
+[`personal-unattended`](../personal-unattended/SKILL.md#shaping-prs-for-the-gate)
+"Shaping PRs for the gate" calls for: floor paths, `[study]` and
+risk-tagged areas in their own PRs, floor-path PRs early, an Owner-held PR
+off the bottom of a chain a later stretch needs. List each in the readout
+beside the splits above, and apply it only on the Owner's yes, under the
+same wave-marker condition. The rules live there; this skill copies none.
 
 ### 4. Write the Shape section
 
@@ -149,6 +158,11 @@ After tagging, print a short summary so the Owner can size the work:
   `[xdeep]` spend is easy to second-guess.
 - The proposed splits (step 3), if any, and any step ID that isn't one
   token.
+- Under the profile, the root-merge forecast count from the plan's `Merge
+  forecast:` list, `N of M PRs forecast to merge by the root`
+  ([`personal-unattended`](../personal-unattended/reference.md#the-merge-forecast)
+  reference.md "The merge forecast"), recounted when a shaping split is
+  applied.
 - The Shape summary: `N new files, M modified`, naming the new ones, so the
   plan's decomposition is visible before a line is written.
 - The `## Execution` section as written, so the recommendation, its model
