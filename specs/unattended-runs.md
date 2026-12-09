@@ -194,7 +194,7 @@ Runner-up: this session with subagents, Opus high, if the three prose PRs fold i
 | 1 | - | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | - | |
 | 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | - | |
 | 3 | - | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | - | |
-| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` | m4.s1-s4 | `[check]` | - | |
+| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
@@ -202,10 +202,12 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
   floor), a script, tests for it and for `plan_state.py` and `merge_gate.py`,
   and `agents/` test wiring. Undo: revert the
   squash.
-- PRs 2, 3, 4: root, once PR 1 has merged and each has restacked. Each is a
+- PRs 2, 3: root, once PR 1 has merged and each has restacked. Each is a
   two-layer plain chain on PR 1, stacked because it links to the new skill
-  (git.md condition 1). They're plain, not native, because the native-stack
-  rules only land in PRs 2 and 4 of this same run. They're
+  (git.md condition 1).
+- PR 4: Owner, at S1, as the squash trial. It's a native stack on PR 1,
+  and merging it takes PR 1 in with it (m4.s5). If the trial fails, it
+  becomes a plain chain and the root merges it. They're
   all Markdown under the prose carve-out, at `[check]`. Undo: revert the
   squash.
 - **Why the Owner-held PR is at the bottom here.** PRs 2 to 4 link to the
@@ -366,6 +368,9 @@ and `tests/`.
   stacks, merging a layer merges everything below it, so this refusal is
   what keeps a root merge to one PR. If the refusal doesn't hold, the fix
   goes in this step.
+- GitHub's docs say a PR in a stack merges through the asynchronous merge
+  API. Check how `merge_gate.py --merge` merges the bottom layer of a native
+  stack. If it needs that API, add it, still squash only, with a test.
 
 Checks: `make -C agents -j4 -O validate test`. The script against a
 fixture of two stacked PRs prints one chain.
@@ -423,13 +428,16 @@ from GitHub's docs at build time (Q4):
 - Whether to stack doesn't change. Stack only when the four conditions
   above hold: the code depends on the lower PR, its shape is settled,
   waiting costs something, and the stack fits in at most four layers.
+- Squash-and-merge stays the only merge method, native or plain. GitHub
+  documents squash for stacks, and says the history matches merging each
+  PR on its own from the bottom up: one squash commit per PR.
 - When they do hold, the stack is a GitHub native stack wherever the repo
   allows one. The agent that stacks a PR creates or extends the native
   stack through the REST endpoints (`gh api`, which works on cloud runners;
   the `gh stack` extension on a workstation). The four-layer limit counts
   native layers the same way.
 - A plain base-branch chain is the fallback: a repo or host without native
-  stacks, or an API refusal.
+  stacks, an API refusal, or S1's trial failing (m4.s5).
 - GitHub rebases the layers above a merge itself, so `restack.py` is for
   plain chains only. Fetch before pushing to any branch in a native stack.
 - Merging a layer merges everything below it. Nobody merges a layer whose
@@ -522,7 +530,8 @@ Edit `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks"
 to match git.md (m2.s3):
 
 - The root still stacks only where solo.md "PRs and merges" and git.md's
-  conditions call for it, with at most four layers. Then:
+  conditions call for it, with at most four layers. Every merge is a
+  squash. Then:
   - it creates the native stack, or extends the one its base is in;
   - it records the stack in the PR rows' notes;
   - it logs a Deviation when it falls back to a plain chain.
@@ -556,7 +565,18 @@ Items:
 - the walk of logged decisions;
 - merge PR 1;
 - read `personal-unattended`'s SKILL.md;
-- the root then restacks and merges PRs 2 to 4.
+- **the squash trial for native stacks.** PR 4 is a native stack on PR 1.
+  The Owner reviews both and merges PR 4 with squash, which takes PR 1 in
+  with it. The root then checks `main`:
+  - it should show two squash commits, PR 1's then PR 4's, each with its
+    PR's title and description;
+  - PRs 2 and 3, plain chains on PR 1, should retarget to `main`.
+
+  If it shows anything else (one combined commit, a merge commit, a lost
+  description), the root reworks PRs 2 and 4 to plain chains only, logs it
+  as a Deviation, and leaves native stacks the Owner's optional switch.
+  PRs 2 and 4 haven't merged yet, so this costs a revision, not a revert;
+- the root then restacks PRs 2 and 3 and merges them.
 
 The run can't use the new skill for this sitting, because it isn't on
 `main` yet. The root builds the page by hand from m1.s1's rules and records
@@ -589,3 +609,7 @@ rules: yes`, and the root's calls are on the allowlist.
   is native wherever the repo allows one, with a plain chain as the
   fallback. GitHub rebases the layers. The gate's `base` refusal is what
   keeps a root merge to one PR, so PR 1 tests it (m1.s2, m2.s3, m4.s3).
+  Squash merge must keep working, one squash commit per PR. GitHub
+  documents squash for stacks, but not whether a one-click merge of several
+  layers lands one squash commit per PR, so S1 tries it on PR 4 before the
+  rules merge (m4.s5).
