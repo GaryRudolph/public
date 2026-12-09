@@ -16,7 +16,7 @@ Check-in queue) · [After each event](#after-each-event) ·
 
 ## Shape
 
-The plan's own sections (goal, design, Shape, Execution) are the planner's
+The plan's own sections (goal, end state, design, Shape, Execution) are the planner's
 and stay as approved. A run needs the parts below, under these exact names.
 A step with no `State:` line is `todo` and an empty section is valid, so an
 approved plan needs no edit before its run starts.

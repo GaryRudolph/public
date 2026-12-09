@@ -50,7 +50,14 @@ step. Write it from reference.md "Skeleton". In it:
   `### ⬜ m{N} - Title`, each a deliverable someone could use, and
   `#### ⬜ s{N} - Title` under it, each naming the files it changes and
   the checks that prove it done (the worker's Verify layer, solo.md
-  "Review in three layers, each once").
+  "Review in three layers, each once"). Milestones go in [widening order](../personal-standards/standards/documentation.md#implementation-milestones),
+  and a step that fixes a shape later steps build on carries a
+  `Checkpoint:` line.
+- **End state**: where the work goes past this plan, in the skeleton's
+  form. With `Known: yes` or `partial`, each step that could serve a reuse
+  goal says whether serving it costs under about 10% more, then builds it
+  or defers it with its trigger. With `Known: no`, the plan builds in
+  widening order and nothing ahead of need.
 - **PRs** group the steps by risk as solo.md "PRs and merges" says, split
   where [Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)
   rule 2 splits them. Each row names its expected [PR tier](../personal-standards/standards/review.md#pr-tier)

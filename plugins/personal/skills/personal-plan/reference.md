@@ -5,8 +5,8 @@ Read the section `SKILL.md` names, when it names it.
 ## Skeleton
 
 What `specs/<topic>.md` starts as. The sections are the ones solo.md "The
-milestone file" lists; the planning session fills Goal, Steps, the planned
-PRs and Open questions, `personal-plan-tag-tiers` writes Shape and
+milestone file" lists; the planning session fills Goal, End state, Steps, the
+planned PRs and Open questions, `personal-plan-tag-tiers` writes Shape and
 Execution, and the root fills the rest as the run goes. An `Execute` plan
 leaves out `## Run`.
 
@@ -23,6 +23,14 @@ leaves out `## Run`.
     <What done looks like and why, in a paragraph. For a set of fixes: the
     source (issue, PR, review record) and a "Not planned" line per declined
     item with its reason.>
+
+    ## End state
+
+    Known: <yes | partial | no>
+    Where this goes: <the end state past this plan, in a line or two; for no, what would show it>
+    Reuse goals: <what later work should reuse from this plan, or none>
+    Built for it now (under ~10% extra): <what this plan builds toward it, or none>
+    Deferred, with trigger: <what waits, and what brings it back>
 
     ## Shape
 

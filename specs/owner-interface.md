@@ -1,6 +1,6 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m2.s1. Owner: not needed. Branch: `claude/great-ride-somi4j`.
+Status: approved 2026-12-09, running (Execute, this session). Next: m3.s1. Owner: not needed. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
@@ -124,12 +124,12 @@ stays as the definition of done, no longer the permission to run. Done when
 no standard still says a session pauses after every reversible step, and
 `make -C agents -j4 -O validate test` passes.
 
-### ⬜ m2 - End state and widening order
+### ✅ m2 - End state and widening order (done)
 
 Specs say where the work is going and build toward it from the narrowest
 working slice.
 
-#### ⬜ s1 - [exec] End state section and widening order
+#### ✅ s1 - [exec] End state section and widening order (done)
 
 Add `## End state` to the skeleton in `personal-plan/reference.md`,
 between Goal and Shape, in the form this file uses (Known, Where this goes,
