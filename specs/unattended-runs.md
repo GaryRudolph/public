@@ -1,10 +1,10 @@
 # Unattended runs and Owner sittings
 
-Status: running, 2026-12-09 21:56 UTC. Every step built. PR 3 (#229) merge-ready; PRs 1 (#226) and 4 in their drivers' review rounds; PR 2 built, waiting for a driver slot. Next: Sitting S1 once PRs 1 and 4 report merge-ready. Owner: not needed yet, S1 (PRs 1 and 4 merge-ready).
+Status: running, 2026-12-09 21:58 UTC. PR 1 (#226) merge-ready and PR 3 (#229) syncing onto it; PR 4 (#227) in its review round, native stack 228 on #226; PR 2 built and synced, waiting for a driver slot. Next: Sitting S1 when PR 4 reports merge-ready. Owner: not needed yet, S1 (PR 4 merge-ready).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
-Budget: about $20 for the run (API-equivalent). Spent: none.
+Budget: about $20 for the run (API-equivalent). Spent: ~$1.7 reported by PR 1's driver; the root and its subagents not yet tallied.
 Optimize: unattended
 
 ## Goal
@@ -193,10 +193,10 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | draft, CI green at `30ddc50` | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | -, built at `92cc93b`; its driver waits for a free slot (three drivers live) | |
+| 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | ready, at `d7aa95d`, native stack 228 (bottom), waits for the Owner (C3) | session_01BNKwNbNnxVMGKsuYxGXf72 |
+| 2 | - | `feature/m2-unattended-standards` | `feature/m1-personal-unattended` | m2.s1-s3 | `[check]` | -, built; PR 1's head merged in at `aa5e4b5` (checks green); its driver waits for a free slot (three drivers live) | |
 | 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `feature/m1-personal-unattended` | m3.s1-s3 | `[check]` | ready, at `84beed5`, CI green; root merges after #226 merges and it restacks | session_01BNKwNXjLcyt6sfwWdUKSLJ |
-| 4 | - | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | - | session_01BNKwNboYEzGTuusHautJUP |
+| 4 | [#227](https://github.com/GaryRudolph/public/pull/227) | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | draft, native stack 228 (top), PR 1's head merged in | session_01BNKwNboYEzGTuusHautJUP |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
@@ -253,6 +253,12 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 
 ## Check-in queue
 
+### C3 Merge PR 1 (#226), and with it the squash trial on PR 4 (#227)
+Kind: merge
+Rec: (a) at S1, review #226 and #227, then merge #227 with squash, which takes #226 in (native stack 228); the root checks `main` shows two squash commits (b) merge #226 alone first, then #227
+Outcome: pending
+Note: the gate holds #226 for its floor paths (new SKILL.md frontmatter, scripts, tests, agents/ wiring). Undo: revert the squash.
+
 ### C1 Confirm the workers' calls (D1 to D8, D10 to D20, D22)
 Kind: decision
 Rec: (a) keep all eight as built (b) name the ones to change
@@ -264,6 +270,12 @@ Kind: finding
 Rec: (a) decide after S1's squash trial: if GitHub rebases layers on a lower push too, prs.md "Stacks" item 4's merge-in applies to plain chains only (b) settle it now as plain-only
 Outcome: pending
 Note: prs.md item 4 tells an upper driver to merge the lower branch in when the lower reports merge-ready; in a native stack that may fight GitHub's own rebase. Neither the spec nor git.md says. Found by the m4 worker.
+
+### C4 Should the gate fall back to a plain merge when the stacks endpoint refuses?
+Kind: finding
+Rec: (a) keep failing closed: a 403 or 422 from the stacks lookup merges nothing (D7), revisit if a repo hits it (b) treat 403/422 as no readable stack and try the plain merge, which GitHub refuses for a stacked PR anyway
+Outcome: pending
+Note: from PR 1's review, declined there as a gate-safety call for the Owner. The endpoint answers 200 on this repo.
 
 ## Steps
 
