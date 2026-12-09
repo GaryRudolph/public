@@ -174,6 +174,14 @@ class ReadError(Exception):
     """GitHub answered with something the gate can't read."""
 
 
+class NotSent(ReadError):
+    """The stack lookup failed before any merge call went out."""
+
+
+class Unconfirmed(ReadError):
+    """The asynchronous merge was sent and hadn't finished when the reads ran out: it may still land."""
+
+
 def gh_api(path, method="GET", fields=None):
     """One `gh api` call, parsed. The only code that talks to GitHub."""
     argv = ["gh", "api", "-X", method, path]
@@ -775,7 +783,7 @@ def merge_async(repo, number, fields, api):
             break
         time.sleep(POLL_SECONDS)
         data = api(f"repos/{repo}/pulls/{number}/merge-async/{uuid}")
-    raise ReadError(f"asynchronous merge {uuid} still pending after {POLL_TRIES} reads; check the PR before doing anything else")
+    raise Unconfirmed(f"asynchronous merge {uuid} still pending after {POLL_TRIES} reads; it may still land, so check the PR before doing anything else")
 
 
 def squash_merge(repo, number, verdict, meta, api):
@@ -784,7 +792,11 @@ def squash_merge(repo, number, verdict, meta, api):
     fields = {"merge_method": "squash", "sha": verdict["head_sha"],
               "commit_title": f"{meta['title']} (#{number})", "commit_message": meta["body"]}
     try:
-        if meta.get("stacked") or stack_of(repo, number, api):
+        try:
+            stacked = meta.get("stacked") or stack_of(repo, number, api)
+        except Exception as e:  # noqa: BLE001 - nothing was sent yet
+            raise NotSent(f"stack lookup failed: {e}") from e
+        if stacked:
             data = merge_async(repo, number, fields, api)
         else:
             data = api(f"repos/{repo}/pulls/{number}/merge", "PUT", fields)
@@ -792,8 +804,11 @@ def squash_merge(repo, number, verdict, meta, api):
             raise ReadError(f"merge response says it did not merge: {short((data or {}).get('message'))}")
     except Exception as e:  # noqa: BLE001 - the merge failed or can't be confirmed: report it, never retry
         status = f" (HTTP {e.status})" if isinstance(e, ApiError) and e.status else ""
+        lead = ("merge not sent, nothing changed" if isinstance(e, NotSent)
+                else "merge not confirmed, it may still land" if isinstance(e, Unconfirmed)
+                else "merge not done, the head may have moved")
         verdict.update(clears=False, merged=False, refusals=[
-            refuse("error", detail=short(f"merge not done, the head may have moved: {type(e).__name__}: {e}{status}"))])
+            refuse("error", detail=short(f"{lead}: {type(e).__name__}: {e}{status}"))])
         return
     verdict.update(merged=True, merge_commit_sha=data["sha"])
 

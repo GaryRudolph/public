@@ -1688,6 +1688,9 @@ def a_native_stack_merge_that_does_not_land_is_an_error_and_never_retried():
         assert "merge_commit_sha" not in out and len(fake.puts) == 1, (answers, fake.puts)  # one PUT, no retry
     detail = merge_async_cli(async_merge=[PENDING, failed], pr={"stack": STACKED})[2]["refusals"][0]["detail"]
     assert "a rule failed" in detail, detail
+    # a merge still pending when the reads run out may yet land: the detail says so, not "the head may have moved"
+    detail = merge_async_cli(async_merge=list(too_long), pr={"stack": STACKED})[2]["refusals"][0]["detail"]
+    assert detail.startswith("merge not confirmed, it may still land") and "head may have moved" not in detail, detail
 
 
 @test
@@ -1695,6 +1698,7 @@ def a_stack_lookup_that_fails_merges_nothing_but_a_repo_without_stacks_merges_pl
     fake = Fake(stacks=[], fail=["/stacks"])
     rc, out = cli(fake, "--merge")
     assert rc == 2 and out["merged"] is False and reasons(out) == ["error"] and fake.puts == [], (rc, out)
+    assert out["refusals"][0]["detail"].startswith("merge not sent, nothing changed"), out["refusals"]
     # 404 on the stacks endpoint (Fake's default) is a repo with none: the plain squash PUT, as before
     fake = Fake()
     rc, out = cli(fake, "--merge")

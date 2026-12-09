@@ -564,7 +564,7 @@ def an_untagged_sitting_step_parses_with_no_problems():
     assert list(steps) == ["m1.s1", "m1.s2", "m2.s1", "m2.s2"], list(steps)  # the fenced s9 is skipped
     done, running = steps["m1.s2"], steps["m2.s2"]
     assert (done["tier"], done["state"], done["commit"]) == (None, "done", "b2c3d4e"), done
-    assert (running["tier"], running["state"], running["holder"]) == (None, "running", "Owner"), running
+    assert (running["tier"], running["state"], running["holder"]) == (None, "running", "root"), running
     assert steps["m1.s1"]["tier"] == "exec" and steps["m1.s1"]["state"] == "done"
     assert [(p["number"], p["steps"], p["state"]) for p in out["prs"]] == [(194, ["m1.s1"], "merged"), (195, ["m2.s1"], "draft")], out["prs"]
     # a sitting that says done with no commit is the same fault as any step's

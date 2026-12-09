@@ -98,6 +98,8 @@ def the_review_guide_is_read_from_the_body_outside_code_fences():
     assert g == {"review_tier": None, "risk_tags": [], "tier_line": None, "risk_line": None}, g
     g = sf.review_guide("review TIER: [study] [Hotspot], and [security] too")  # case is not significant; a risk tag anywhere counts
     assert g["review_tier"] == "[study]" and g["risk_tags"] == ["[hotspot]", "[security]"], g
+    g = sf.review_guide("Review tier: [skim] [docs], because prose\n")  # a leading tag that is no tier and no risk tag is neither
+    assert g["review_tier"] == "[skim]" and g["risk_tags"] == [], g
     g = sf.review_guide("Review tier: because [check] later\n")  # a tier word that isn't in the leading tags is no tier
     assert g["review_tier"] is None, g
 
@@ -150,6 +152,14 @@ def chains_order_bottom_first_and_mark_native_or_plain():
     assert sf.chains_of([mini(1, "main", "a", 7), mini(2, "a", "b")])[0]["kind"] == "plain"
     # an unknown stack status is never read as plain
     assert sf.chains_of([mini(1, "main", "a", 7), mini(2, "a", "b", stack_status="unknown")])[0]["kind"] == "unknown"
+
+
+@test
+def a_stack_that_names_no_number_is_unknown_and_a_base_cycle_is_cut_not_crashed():
+    nameless = sf.chains_of([mini(1, "main", "a", stack_status="in_stack"), mini(2, "a", "b", stack_status="in_stack")])
+    assert nameless[0]["kind"] == "unknown", nameless  # in a stack, which one unsaid: never plain
+    loop = sf.chains_of([mini(1, "y", "x"), mini(2, "x", "y")])  # each names the other's branch as its base
+    assert isinstance(loop, list), loop
 
 
 @test
@@ -251,7 +261,7 @@ def paging_reads_every_page_of_files_and_checks():
 
 
 @test
-def bad_arguments_exit_1_and_nothing_calls_github():
+def bad_arguments_exit_2_and_nothing_calls_github():
     for argv in (["--repo", REPO], ["--repo", REPO, "--pr", "1", "--author", "x"], ["--repo", "nope", "--pr", "1"],
                  ["--repo", REPO, "--pr", "0"], ["--repo", REPO, "--author", "a b"], ["--pr", "1"]):
         r = subprocess.run([sys.executable, "-I", str(scripts / "sitting_facts.py"), *argv, "--fixture", str(FIXTURE)],
