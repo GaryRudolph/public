@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: draft, 2026-12-09. Next: the Owner's review. Owner: needed, approval.
+Status: approved 2026-12-09, not started. Owner: not needed.
 Run branch: `run/unattended-runs`
 Root: none yet
 Handle: heron
@@ -186,6 +186,8 @@ Recommended: personal-plan-orchestrate, Opus high. One repo, 4 PRs split by merg
 - m1.s1 is [deep] because it designs the rules and the sitting procedure; the rest apply that design.
 
 Runner-up: this session with subagents, Opus high, if the three prose PRs fold into one (the merge forecast is the same for one PR or three).
+
+Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 
 ## PRs
 
