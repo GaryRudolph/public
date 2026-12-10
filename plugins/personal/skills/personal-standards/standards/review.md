@@ -92,7 +92,7 @@ A repo that wants a tag enforced, not just stated, maps it to paths in `CODEOWNE
 
 ### Blast radius
 
-Next to the tier, one line on who or what breaks if the change is wrong (callers, users, stored data, deploys) and how reversible it is. "Every `/v1/orders` client; additive field, revert is safe" tells the reviewer more than a risk word.
+Next to the tier, one line on who or what breaks if the change is wrong (callers, users, stored data, deploys) and how reversible it is, with how to undo it when a revert alone doesn't (a flag, a down migration). "Every `/v1/orders` client; additive field, revert is safe" tells the reviewer more than a risk word.
 
 **Reversible without a major rewrite.** A PR is reversible when reverting its squash commit restores the prior behavior with nothing else to do. It is not reversible when any of these hold:
 
@@ -105,7 +105,7 @@ Only revert-alone counts: a rollback that takes a migration, a second PR or a ch
 
 ## Time to understand
 
-A reviewer should understand the change from the visible part of the description in about 2 minutes, on a phone. That's roughly 300 words, tables included. Each collapsed block fits on about one phone screen. If it doesn't fit, the writing is too long or the PR is too big.
+The visible part of the description is what the Owner decides to approve from, in about 2 minutes on a phone. From it they should understand the problem and the change (the today paragraph, the before and after, the proof), judge the risk and so how hard to look (the tier and the blast radius), and, to go deep, know where to look and what to confirm there (the reading order). Every claim points at where it can be checked: approval comes from understanding, not from trusting the author. That's roughly 300 words, tables included. Each collapsed block fits on about one phone screen. If it doesn't fit, the writing is too long or the PR is too big.
 
 The guide states `Review time: ~N min`: the agent's estimate of reading the guide plus each area at its tag. A rough rate is a minute per 25 changed lines at `[study]`, per 75 at `[check]`, per 250 at `[skim]`, and nothing for `[skip]`. Above about 30 minutes, say so in the guide and propose a split; [git.md](git.md) already asks for PRs under 400 changed lines.
 
@@ -123,7 +123,7 @@ Not every back-and-forth in a session needs a walkthrough: the pre-PR one is the
 
 ## Description layout
 
-Everything goes in the PR description, because that's what a reviewer opens on GitHub, often from a phone, and because the squash copies it to `main` as the commit message ([git.md](git.md) "PR Body"). The always-visible part comes first: what's true today and what changes, the before and after, the review guide, validation and rollback. Then one `<details>` block per tier present, deepest first, so each tier collapses on its own. `[study]` starts open.
+Everything goes in the PR description, because that's what a reviewer opens on GitHub, often from a phone, and because the squash copies it to `main` as the commit message ([git.md](git.md) "PR Body"). The always-visible part comes first: what's true today and what changes, the before and after, the review guide and validation. Then one `<details>` block per tier present, deepest first, so each tier collapses on its own. `[study]` starts open.
 
 ````markdown
 Today `GET /v1/orders/{id}` says nothing about shipping, so the mobile app
@@ -144,8 +144,8 @@ carrier. Closes #123. Plan: `specs/fulfillment.md`.
 
 Review tier: [study], because `GET /v1/orders/{id}` gains a field.
 Blast radius: every orders client; the field is additive, a revert is safe.
+Proof: `TestCarrierTimeout` fails on base (no `fulfillment` field) and passes on head.
 Review time: ~12 min
-Docs: "Add or change an endpoint" applies; `docs/orders.md` updated (item 4)
 
 1. [study] [`api/orders.proto`](https://github.com/acme/orders/pull/124/files#diff-<sha256>): the field is optional, so old clients still parse the response
 2. [check] [`orders/service.go`](https://github.com/acme/orders/pull/124/files#diff-<sha256>): a carrier timeout returns `unknown`, never an error
@@ -158,11 +158,7 @@ Docs: "Add or change an endpoint" applies; `docs/orders.md` updated (item 4)
 
 - `make test`: pass, 412 tests
 - `make e2e`: not run, needs staging credentials
-
-## Rollback
-
-Revert the squash commit. Nothing is written in the new shape until the
-client ships.
+- Docs: "Add or change an endpoint" applies; `docs/orders.md` updated (item 4)
 
 <details open>
 <summary>[study] Contracts</summary>
@@ -197,19 +193,21 @@ client ships.
   - Bookkeeping lines (`Queue: <set> <n>`, a session link) go at the end, never first.
   - A repo template with Summary and Motivation headings keeps them: Motivation is the today paragraph.
 - **Before and after**: its own visible section on a `[study]` or `[check]` PR; see [Before and after](#before-and-after).
-- **Review guide**: the `Review tier:` line with its reason, the blast radius, the review time, the `Docs:` line, and the reading order as a numbered, tagged list. Contracts and the tests that define new behavior come first. Each line says what to confirm there, as a claim the diff can prove or refute ("a carrier timeout returns `unknown`, never an error"), in one line; listing what the diff contains (each field, each validation) is the diff's job. A tagalong ([git.md](git.md) "Creating") is an area like any other, tagged on its own merits and ending `(tagalong: <why>)`. Each path in the reading order links straight to its diff, `https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of the path>`, the anchor GitHub gives each file in the PR's changed files; `[skip]` paths too, since a link is markup and adds nothing to the length on a phone. An area that's a directory links its main file, or nothing. The PR number doesn't exist until the PR opens, so the draft links the compare view (`/compare/<base>...<branch>#diff-<sha256>`, same anchor) and the description switches to the PR's links once it's open, since the compare view dies with the branch.
-- **`Docs:` line**: the repo's [docs map](documentation.md#docs-map-in-agentsmd) checked against the diff. Name each row whose "When you" the change matches and whether its "Update" docs are in this PR; a row that looks close but doesn't apply gets a clause on why. A row that applies and isn't updated is fixed in this PR before it's marked ready, not listed as open, unless it needs the Owner (a doc in another repo, a call on what it should say): then the line names it. `Docs: no row applies` or `Docs: no docs map` when that's the answer.
-- **Validation** and **Rollback**: see [Evidence](#evidence). Validation is a list, one check per line. Rollback says how to undo it, including flags and migrations.
+- **Review guide**: the `Review tier:` line with its reason, the blast radius, the `Proof:` line, a `Needs your call:` line when there is one, the review time, and the reading order as a numbered, tagged list. Contracts and the tests that define new behavior come first. Each line says what to confirm there, as a claim the diff can prove or refute ("a carrier timeout returns `unknown`, never an error"), in one line; listing what the diff contains (each field, each validation) is the diff's job. A tagalong ([git.md](git.md) "Creating") is an area like any other, tagged on its own merits and ending `(tagalong: <why>)`. Each path in the reading order links straight to its diff, `https://github.com/<owner>/<repo>/pull/<n>/files#diff-<sha256 of the path>`, the anchor GitHub gives each file in the PR's changed files; `[skip]` paths too, since a link is markup and adds nothing to the length on a phone. An area that's a directory links its main file, or nothing. The PR number doesn't exist until the PR opens, so the draft links the compare view (`/compare/<base>...<branch>#diff-<sha256>`, same anchor) and the description switches to the PR's links once it's open, since the compare view dies with the branch.
+- **`Proof:` line**: the one check that shows the change does what it says, as a fact the reviewer can open: the test that fails on base and passes on head, a render, a fixture scored cold. Not the suite that passed; that's Validation. A `[study]` or `[check]` PR with nothing that can show it (a prose rule a reader judges) says `Proof: none, <reason>`.
+- **`Needs your call:` line**: what the Owner must settle before approving, in one line each: a review finding left open, a decision the change didn't make, a doc only the Owner can change. Never only in Validation or a collapsed block. Dropped when there's none. A call found after the PR opens goes on the line then; one the Owner (in a run, the root) settles comes off before the merge, into Decisions with the answer, so the squash never lands an open call on `main`.
+- **`Docs:` line**: the last line of Validation; the repo's [docs map](documentation.md#docs-map-in-agentsmd) checked against the diff. Name each row whose "When you" the change matches and whether its "Update" docs are in this PR; a row that looks close but doesn't apply gets a clause on why. A row that applies and isn't updated is fixed in this PR before it's marked ready, not listed as open, unless it needs the Owner (a doc in another repo, a call on what it should say): then the line names it and so does `Needs your call:`. `Docs: no row applies` or `Docs: no docs map` when that's the answer.
+- **Validation**: see [Evidence](#evidence). A list, one check per line, ending with the `Docs:` line. There's no Rollback section: the [blast radius](#blast-radius) says how to undo the change.
 - **Tier blocks**: inside each, whichever of these the tier's areas need beyond the visible before and after: Contracts (a before/after table), Control flow (before/after diagrams), Data and schema, Error handling (new failure modes, retries, what's swallowed). Leave a blank line after `<summary>` or the Markdown inside won't render.
 - **Decisions**: alternatives ruled out and why, collapsed, last.
-- Drop any section or tier with nothing to say, except Before and after on a `[study]` or `[check]` PR, which says `None: <reason>` instead. A `[skip]` block, if any, is just the linked file list with the tool that produced each.
+- Drop any section, line or tier with nothing to say, except Before and after and `Proof:` on a `[study]` or `[check]` PR, which say there's none and why (`None: <reason>`, `Proof: none, <reason>`) instead. A `[skip]` block, if any, is just the linked file list with the tool that produced each.
 - Keep tables to three or four narrow columns; wider ones scroll sideways on a phone.
 
 `<details>` tags and Mermaid source land on `main` through the squash. That's accepted: the design record sits with the change.
 
 ## Evidence
 
-Show, don't assert. Validation lists each check that was run with its result (`pass`, `fail`, or the count), and each check that applies but wasn't run as `not run` with the reason. Never describe an unrun check as passing. Separate failures that exist on the base branch from new ones. When behavior changed, name the test that fails if the change is reverted. A screenshot or a rendered output is evidence for a visual change; a paragraph saying it looks right isn't.
+Show, don't assert. Validation lists each check that was run with its result (`pass`, `fail`, or the count), and each check that applies but wasn't run as `not run` with the reason. Never describe an unrun check as passing. Separate failures that exist on the base branch from new ones. When behavior changed, the guide's `Proof:` line names the test that fails if the change is reverted. A screenshot or a rendered output is evidence for a visual change; a paragraph saying it looks right isn't.
 
 ## Before and after
 

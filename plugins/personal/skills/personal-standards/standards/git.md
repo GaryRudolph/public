@@ -191,7 +191,7 @@ Both shas come from `gh api "repos/{owner}/{repo}/pulls/<k>" --jq '.merge_commit
 
 ### PR Body
 
-The description is a review guide: what a reviewer needs to understand the change in about 2 minutes on a phone, with the rest collapsed by review tier. It's written for a reader who has seen neither the session nor the plan: what's true today, what changes, and on a `[study]` or `[check]` PR the before and after. [review.md](review.md) "Description layout" has the full example and the rules for tiers, the before and after, evidence and diagrams; the skeleton is:
+The description is a review guide: what a reviewer needs to understand the change in about 2 minutes on a phone, with the rest collapsed by review tier. It's written for a reader who has seen neither the session nor the plan: what's true today, what changes, and on a `[study]` or `[check]` PR the before and after and the proof; then how hard to look (the tier and blast radius) and, to go deep, where. [review.md](review.md) "Description layout" has the full example and the rules for tiers, the before and after, evidence and diagrams; the skeleton is:
 
 ```markdown
 Today <what's true now, and what goes wrong or is missing>.
@@ -207,7 +207,9 @@ This <what changes>. Closes #123.
 ## Review guide
 
 Review tier: [check], because <reason>.
-Blast radius: <who or what breaks if it's wrong; how reversible>.
+Blast radius: <who or what breaks if it's wrong; how reversible, and how to undo it when a revert alone doesn't>.
+Proof: `<test>` fails on base, passes on head.
+Needs your call: <only when there is one>
 Review time: ~N min
 
 1. [check] `path/one`: <what to confirm there>
@@ -217,10 +219,7 @@ Review time: ~N min
 
 - `make test`: pass
 - `make e2e`: not run, <reason>
-
-## Rollback
-
-<how to undo it>
+- Docs: <the docs-map rows that apply, and whether their docs are in this PR>
 
 <details>
 <summary>[check] Control flow and error handling</summary>

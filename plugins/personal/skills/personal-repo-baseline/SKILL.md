@@ -31,8 +31,8 @@ scripts' output, and the GitHub branches are in [reference.md](reference.md).
 | **Docs map and link check** | `AGENTS.md` `## Docs`, and `.github/workflows/docs.yml` | `AGENTS.md` carries a `## Docs` section per `standards/documentation.md` "Docs Map in AGENTS.md": the repo's ladder, then a "When you \| Update" trigger table; landing READMEs for the top-level directories a reader would open; [`templates/docs.yml`](templates/docs.yml) runs `lychee --offline` over the repo's Markdown |
 | **Merge deploys line** | `AGENTS.md`, one line `Merge deploys: <value>` outside any code fence | The Owner's answer, never a guess: `nothing` (merging deploys nothing), `dev` (merging deploys to a dev environment) or `prod` (merging deploys to prod; the merge gate refuses every root merge). No line means every merge waits for the Owner, and root merges stay off for the repo (`personal-plan-orchestrate`, scripts.md "The deploy declaration") |
 - **A PR template that exists stays the repo's** — when it has no `## Review
-  guide`, propose a hand edit that adds the Before and after, Review guide,
-  Validation and Rollback sections after its summary and the per-tier
+  guide`, propose a hand edit that adds the Before and after, Review guide
+  and Validation sections after its summary and the per-tier
   `<details>` after those, keeping its own sections. When it has the guide but no
   `## Before and after`, propose adding that section before the guide, and
   a prompt for what's true today if its summary has none; a repo's own

@@ -186,8 +186,8 @@ finds something on every push).
 
 Done means every finding has an outcome (fixed, declined, deferred) and a
 reply or tally line. A finding that needs the Owner (a contract, design or
-security call) doesn't hold the rest: finish the others, then exit with it
-open.
+security call) doesn't hold the rest: finish the others, put it on the
+description's `Needs your call:` line, then exit with it open.
 
 ## 5. Merge-ready, then stop
 
@@ -212,7 +212,7 @@ Check:
   it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
 - The `Docs:` line holds for the head; nothing waits on the Owner, or the
-  report names what does.
+  report and the description's `Needs your call:` line name what does.
 - No `specs/handoffs/` plan, session handoff, walk file, review draft or
   review image folder is on the branch. Milestone handoffs are allowed.
 - GitHub reports the PR as mergeable.
