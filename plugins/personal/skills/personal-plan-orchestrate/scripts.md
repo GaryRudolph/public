@@ -86,8 +86,13 @@ means a read failed (`refusals` then holds one `error` entry). With
 `--merge` and a clearance it merges with `merge_method=squash`, `sha` set to
 `head_sha` so a moved head fails, and the title and message
 [git.md](../personal-standards/standards/git.md#merging) gives, then adds
-`"merged": true` and `"merge_commit_sha"`. With `--merge` and a refusal it
-merges nothing and exits 1.
+`"merged": true` and `"merge_commit_sha"`. A PR in a GitHub native stack (its
+`stack` object, or `GET repos/<repo>/stacks?pull_request=<n>`) merges through
+`PUT .../merge-async` instead, which GitHub's docs say is the only API that
+merges a stacked PR: squash only, `merge_action=direct_merge`, the same `sha`,
+then reads of `merge-async/<uuid>` until it says `merged`; anything else is the
+same `error` refusal. `base` keeps that to the bottom layer. With `--merge` and
+a refusal it merges nothing and exits 1.
 
 **Refusals.** One per condition of
 [solo.md](../personal-standards/standards/solo.md#prs-and-merges), plus what
