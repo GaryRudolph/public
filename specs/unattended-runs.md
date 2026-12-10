@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-10 00:54 UTC. Sitting S1: #226, #227 merged by the Owner's order, #229 merged by root; PR 2's driver opening it with m2.s4 added. Owner: needed, sitting S1: 1 decision to walk (C4).
+Status: check-in, 2026-12-10 01:04 UTC. Sitting S1: PRs 1, 3 and 4 merged; PR 2 (#230) merge-ready, held by the gate for review.md. Owner: needed, sitting S1: 1 decision (C4) and 1 merge (C6).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -194,7 +194,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | merged, `9a10ae5`, taken in by #227's squash merge in native stack 228 | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | [#230](https://github.com/GaryRudolph/public/pull/230) | `feature/m2-unattended-standards` | `main` | m2.s1-s3 | `[check]` | ready, at `dfcf4bb` without m2.s4 (its report crossed the m2.s4 message); the root merges once m2.s4 and main are in | session_01BNKwNXeApeAHsNzrqUgUjW |
+| 2 | [#230](https://github.com/GaryRudolph/public/pull/230) | `feature/m2-unattended-standards` | `main` | m2.s1-s4 | `[check]` | ready, at `341aef9`, waits for the Owner (C6): the gate holds `standards/review.md` | session_01BNKwNXeApeAHsNzrqUgUjW |
 | 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `main` | m3.s1-s3 | `[check]` | merged by root, `506ab31`, carved out: plugins/personal/README.md, personal-plan-change/SKILL.md, personal-plan-orchestrate/changes.md, personal-plan-tag-tiers/SKILL.md, personal-plan/SKILL.md, personal-plan/reference.md | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | [#227](https://github.com/GaryRudolph/public/pull/227) | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | merged, `58a6884`, by the root on the Owner's order (C3), squash through `merge-async` | session_01BNKwNboYEzGTuusHautJUP |
 
@@ -254,8 +254,15 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 3. **Two follow-ups dropped.** The m2 worker suggested prs.md cite git.md's native-stack bullets instead of naming the endpoints, and noted personal-unattended's shaping rule 2 restates the reversibility test. Dropped: the endpoints are one line in prs.md, and m1.s1 asked for the restatement so the skill stands alone.
 4. **PR 2 waits for a driver slot.** Plan: four drivers. Reality: three live is the cap (waves.md "Runner pools"), and drivers 1, 3 and 4 hold their PRs until merge. Did: PR 2 stays built and unopened until a driver ends, at latest after S1 merges PRs 1 and 4; its root merge comes after that.
 5. **Spend past the budget before C5 was answered.** Plan: about $20. Reality: about $25 by the S1 merge (root $11.6, its subagents $7.3, drivers $2.5 + $2.3 + about $1.6 so far for PR 3); the root's own context cost about twice what was planned. The root also started PR 2's driver right after the merge, before C5 had an answer. Did: C5 restated with the real figure; PR 2's driver can be stopped if the Owner picks (b).
+6. **The forecast missed PR 2's floor path.** Plan: PR 2 root-merged under the prose carve-out. Reality: the gate holds `standards/review.md`, which matches its `REVIEW.md` agent-rules pattern at any depth and stays on the floor. Did: PR 2 is a `merge` item for the Owner at S1 (C6, page steps M4 and M5). A forecast that says root for a PR touching `review.md` is wrong; personal-unattended's shaping rules could name it.
 
 ## Check-in queue
+
+### C6 Merge PR 2 (#230)
+Kind: merge
+Rec: (a) review and merge it at S1 (page M4, M5), or say merge and the root makes it (b) hold it for a later sitting
+Outcome: pending
+Note: held for `standards/review.md` (Deviation 6). Undo: revert the squash.
 
 ### C5 Budget: about $25 spent against $20, with PRs 2 and 3 to merge
 Kind: decision
@@ -515,8 +522,8 @@ from GitHub's docs at build time (Q4):
 
 Checks: as s1. Each claim about GitHub cites a docs URL.
 
-#### ⬜ s4 - [exec] prs.md: the merge-ready sync holds for native stacks
-State: running session_01BNKwNXeApeAHsNzrqUgUjW, since 00:53 UTC. Joins PR 2 (#230) when its commit lands.
+#### ✅ s4 - [exec] prs.md: the merge-ready sync holds for native stacks (done)
+State: done `543612c`, PR 2. One sentence on item 4, citing S1's trial.
 
 Added at S1 from C2 (D25). In `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks", say item 4's merge-ready sync applies to native stacks too, citing the S1 trial: #227's driver merged #226's new head in, and native stack 228 still squash-merged as two commits.
 
