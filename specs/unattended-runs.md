@@ -194,7 +194,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | merged, `9a10ae5`, taken in by #227's squash merge in native stack 228 | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | - | `feature/m2-unattended-standards` | `main` | m2.s1-s4 | `[check]` | -, restacked onto `main` at `b8e993e` (checks green); its driver is opening it | session_01BNKwNXeApeAHsNzrqUgUjW |
+| 2 | [#230](https://github.com/GaryRudolph/public/pull/230) | `feature/m2-unattended-standards` | `main` | m2.s1-s3 | `[check]` | ready, at `dfcf4bb` without m2.s4 (its report crossed the m2.s4 message); the root merges once m2.s4 and main are in | session_01BNKwNXeApeAHsNzrqUgUjW |
 | 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `main` | m3.s1-s3 | `[check]` | merged by root, `506ab31`, carved out: plugins/personal/README.md, personal-plan-change/SKILL.md, personal-plan-orchestrate/changes.md, personal-plan-tag-tiers/SKILL.md, personal-plan/SKILL.md, personal-plan/reference.md | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | [#227](https://github.com/GaryRudolph/public/pull/227) | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | merged, `58a6884`, by the root on the Owner's order (C3), squash through `merge-async` | session_01BNKwNboYEzGTuusHautJUP |
 
@@ -516,7 +516,7 @@ from GitHub's docs at build time (Q4):
 Checks: as s1. Each claim about GitHub cites a docs URL.
 
 #### ⬜ s4 - [exec] prs.md: the merge-ready sync holds for native stacks
-State: running session_01BNKwNXeApeAHsNzrqUgUjW, since 00:53 UTC.
+State: running session_01BNKwNXeApeAHsNzrqUgUjW, since 00:53 UTC. Joins PR 2 (#230) when its commit lands.
 
 Added at S1 from C2 (D25). In `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks", say item 4's merge-ready sync applies to native stacks too, citing the S1 trial: #227's driver merged #226's new head in, and native stack 228 still squash-merged as two commits.
 
