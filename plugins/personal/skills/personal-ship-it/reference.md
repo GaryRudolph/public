@@ -113,9 +113,9 @@ every wake), since a retained base branch can leave this PR looking
 (`update_pull_request` with `base`), then restack as git.md "Stacked PRs"
 says. In a GitHub native stack (`gh api
 "repos/{owner}/{repo}/stacks?pull_request=<n>"` returns one, or the PR page
-shows it), GitHub rebases it instead: wait for that rebase to land, `git
-fetch` and reset the local branch to it, and don't run `restack.py`, which
-is for plain chains only. Merging a layer merges everything below it, and a
+shows it; an error or no stack means a plain chain), GitHub rebases it
+instead: wait for that rebase to land, `git fetch` and reset the local
+branch to it, and don't run `restack.py`, which is for plain chains only. Merging a layer merges everything below it, and a
 stacked PR merges through the asynchronous merge API, never the synchronous
 one (git.md "Stacked PRs"). Otherwise: fetch the default branch and
 `pull/<base PR>/head`, run `personal-plan-orchestrate`'s `scripts/restack.py`
