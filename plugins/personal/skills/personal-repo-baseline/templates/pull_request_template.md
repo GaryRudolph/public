@@ -1,9 +1,11 @@
 <!--
-A review guide (personal standards, review.md): a reviewer should understand
-the change from everything above the first <details> in about 2 minutes on a
-phone, without having seen the session or the plan that produced it. So say
-what's true today before what changes, give a linked plan's or issue's
-one-line content inline, and use no label the reader would have to look up.
+A review guide (personal standards, review.md). From everything above the
+first <details>, in about 2 minutes on a phone, the reviewer should
+understand the problem and the change, judge the risk and so how hard to
+look, and, to go deep, know where to look and what to confirm there. Every
+claim points at where it can be checked. Write for someone who hasn't seen
+the session or the plan: what's true today before what changes, a linked
+plan's or issue's one-line content inline, no label they'd have to look up.
 
 Tag each area of the diff with what the reviewer should do with it; the PR's
 tier is the highest tag, and an area that could take two takes the deeper.
@@ -15,9 +17,10 @@ tier is the highest tag, and an area that could take two takes the deeper.
 - [skim] glance: refactors covered by tests, docs, renames.
 - [skip] trust the tool: generated code, lockfiles, formatter passes.
 
-Drop any section or tier with nothing to say. A [skim] or [skip] PR also
-drops Before and after; a [study] or [check] PR keeps it, as
-"None: <reason>" when there's nothing to show.
+Drop any section, line or tier with nothing to say. A [skim] or [skip] PR
+also drops Before and after and Proof; a [study] or [check] PR keeps them,
+as "None: <reason>" and "Proof: none, <reason>" when there's nothing to
+show.
 -->
 
 Today <what's true now, and what goes wrong or is missing>.
@@ -43,9 +46,10 @@ Text output (CLI output, an infrastructure plan) follows the same visibility che
 ## Review guide
 
 Review tier: [check], because <reason>.
-Blast radius: <who or what breaks if it's wrong; how reversible>.
+Blast radius: <who or what breaks if it's wrong; how reversible, and how to undo it when a revert alone doesn't>.
+Proof: <the check that fails on base and passes on head: `<test>`, a render, a fixture>
+Needs your call: <an open finding or decision only the Owner can settle; drop the line when there's none>
 Review time: ~N min
-Docs: <each docs-map row the change matches, and whether its docs are in this PR; or "no row applies">
 
 <!-- Reading order: contracts and the tests that define new behavior first. One line per area, saying what to confirm there, not what the diff contains. Link each path to its diff. -->
 
@@ -57,10 +61,7 @@ Docs: <each docs-map row the change matches, and whether its docs are in this PR
 <!-- One line per check: what ran, with its result, and what applies but didn't run, with why. -->
 
 - `<command>`: pass, fail, or not run (why)
-
-## Rollback
-
-<how to undo it: revert, flag, migration>
+- Docs: <each docs-map row the change matches, and whether its docs are in this PR; or "no row applies">
 
 <!-- One collapsible block per tier present, deepest first; [study] starts open. Keep the blank line after <summary> or the Markdown inside won't render. -->
 

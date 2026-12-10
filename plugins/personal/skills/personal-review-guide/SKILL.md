@@ -118,10 +118,15 @@ lacks, the PR it waits on) and keep the table; a screen check moved to a
 runbook still gets that line. A UI-path change with nothing visibly
 different says `not rendered: no visible change` and why.
 
-### 5. Tier, blast radius, review time, docs
+### 5. Tier, blast radius, proof, review time, docs
 
 The PR tier is the highest area tag. Write the blast radius as who or what
-breaks and how reversible it is. Estimate the review time with the
+breaks and how reversible it is, with how to undo it when a revert alone
+doesn't. Name the proof: the one check that fails on base and passes on
+head (review.md "Description layout", `Proof:`); run it against the base
+when you can rather than assume it fails there. Collect what only the
+Owner can settle (an open finding, an unmade decision) for the
+`Needs your call:` line. Estimate the review time with the
 arithmetic in reference.md; above about 30 minutes, say so and propose a
 split.
 
@@ -131,16 +136,17 @@ apply with none of its docs in the diff, and that's the case to catch. The
 facts' `not changed` is a fact, not a verdict. A row that applies and whose
 docs the change didn't update gets them updated now, in this change
 (documentation.md "Docs Map in AGENTS.md"); a doc in another repo, or one
-that needs the Owner's call, goes to the report as what waits on the Owner.
+that needs the Owner's call, goes on `Needs your call:` and to the report as
+what waits on the Owner.
 In a repo with milestone specs, a change that lands a plan step also counts
 as touching its spec's status (documentation.md "Steps within a
-milestone"). Write the result as the `Docs:` line (review.md "Description
-layout").
+milestone"). Write the result as the `Docs:` line, the last line of Validation
+(review.md "Description layout").
 
 ### 6. Write the draft
 
 Follow review.md "Description layout": what's true today, what changes,
-`## Before and after`, `## Review guide`, Validation, Rollback, then one
+`## Before and after`, `## Review guide`, Validation, then one
 `<details>` per tier, deepest first, with `[study]` open, then Decisions.
 Validation lists only what ran, with results, and `not run` with a reason
 for the rest. Keep the visible part near 300 words.

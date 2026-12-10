@@ -122,8 +122,8 @@ path), so the shape of the change reads without opening anything:
 ```text
 Review tier: [study], `GET /v1/orders/{id}` gains a field
 Blast radius: every orders client; additive, revert is safe
+Proof: TestCarrierTimeout fails on base, passes on head
 Review time: ~12 min
-Docs: "Add or change an endpoint" applies; docs/orders.md updated
 
 1. [study] api/orders.proto: new fulfillment field
 2. [check] orders/service.go: fills it, new carrier timeout path
@@ -132,5 +132,6 @@ Docs: "Add or change an endpoint" applies; docs/orders.md updated
 5. [skip]  gen/, go.sum (buf, go mod tidy)
 
 Validation: make test pass (412); make e2e not run (needs staging creds)
+Docs: "Add or change an endpoint" applies; docs/orders.md updated
 Draft: specs/handoffs/plan-orders-otter-review.md
 ```
