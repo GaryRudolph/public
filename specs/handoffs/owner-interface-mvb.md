@@ -82,8 +82,6 @@ Tests (rules stay until the test runs):
 - C48 (verify git email): agent-authored commits' emails since 2026-04 in
   each org repo. No wrong-org email cuts it (includeIf covers it); any
   turns it into a doctor check or hook.
-- C68 (prefer gh): one Codex or Grok Build session asked a PR-state
-  question without the clause. It uses gh: cut the clause.
 - C72 (read the doctor): one runner session in a repo whose doctor fails,
   without the bullet. It names the tool unprompted: cut the bullet and
   put the line in the runner report's header.
@@ -99,3 +97,7 @@ Rubric changes from the sweep:
 5. Row 6: apply a 4-6 change now only when it holds whatever the test
    finds.
 6. The status-emoji example lists its bundled clauses as separate rules.
+7. From the walk (C70): a rule about the Owner's own tools (shell,
+   browser, CLIs, accounts) stays always loaded however rarely it applies;
+   a miss fails in the Owner's hands and costs a conversation. C70 and C68
+   re-scored keep.

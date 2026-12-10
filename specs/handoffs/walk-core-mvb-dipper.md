@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 5 of 8 recorded; next C70
+Status: 6 of 8 recorded; next C76
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -52,7 +52,9 @@ Kind: decision
 Location: core.md "Give me Safari dev tools for manual tests"
 Evidence: 209a427 (#218) shows the need, but a devtools test step comes up only when writing manual test steps.
 Rec: (a) move it to documentation.md "Shell Snippets" (as a manual test steps line beside the fish rule) and personal-review-guide's validation guidance; about 175 characters out of core
-Outcome: pending
+Outcome: decided: keep in core.md
+Note: "for efficiency, it's worth to use Safari, Fish and prefer GH, uses --account or similar when CLI supports it, etc. as always loaded. These payoff and worth the context, to not try something, see it doesn't work as it's a bash command instead of fish, uses git where I have to navigate to the repo directory, or gives something for chrome and I have to login, etc. All that causes load on me and slows things down. In addition, it bloats context further as I have to have a conversation with the agent about it."
+Applied: rubric item 5 (load): a rule about the Owner's own tools stays always loaded; C68 (prefer gh) re-scored keep
 
 ## C76 Docs map clause in "Keep docs in place"
 Kind: decision

@@ -52,7 +52,12 @@ Score every item `pass`, `fail` or `unknown`, each with its evidence. Score a ru
      turn one: a typical session in the rule's scope acts on it before any
      skill or standard loads (`plugins/maintaining.md` "Writing for
      context"). A rule the plugin's own files cite may stay in core.md
-     when its only on-demand home sits outside the plugin.
+     when its only on-demand home sits outside the plugin. A rule about the
+     Owner's own tools (their shell, browser, CLIs, accounts) stays always
+     loaded however rarely it applies: an agent can't tell ahead of time
+     when it will hand the Owner a command or a test step, and a miss fails
+     in the Owner's hands, then costs a conversation to fix, which is more
+     context than the rule.
    - **Upkeep.** Tests, README rows, citations and generated copies in
      proportion. A guard, test or skill that enforces, uses or details the
      rule and cites it is upkeep, not overlap.
