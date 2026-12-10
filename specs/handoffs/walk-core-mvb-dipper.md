@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 7 of 8 recorded; next C23
+Status: 8 of 8 recorded; at End
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -69,4 +69,5 @@ Kind: decision
 Location: code-style.md "Naming Conventions" (PascalCase, boolean prefixes, file name matches export, colocate) and "Imports" (order); covers C23 to C26
 Evidence: word-for-word copies of core.md "Code Style Quick Rules" (plugins/maintaining.md "Say it once"). No core.md change.
 Rec: (a) replace the copies with one line citing core.md "Code Style Quick Rules", keeping what core lacks (descriptive names, positive-case booleans, singular and plural file names, separate projects, one-way dependencies)
-Outcome: pending
+Outcome: decided: (a) dedupe
+Applied: code-style.md "Naming Conventions" and "Imports" cite core.md
