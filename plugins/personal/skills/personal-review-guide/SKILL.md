@@ -185,8 +185,8 @@ change paragraphs).
   it's open, update the description so the diff links point at
   `/pull/<n>/files` instead of the compare view. On later
   pushes to a PR this session opened or drives, regenerate the draft and
-  update the description when a tagged area, the tier, or the evidence
-  changed, and say in the report what changed in the guide. On Claude
+  update the description when a tagged area, the tier, the evidence, or
+  an Owner call (opened or settled) changed, and say in the report what changed in the guide. On Claude
   Code's cloud proxy, open the PR over REST (`gh api` or the GitHub MCP
   tools), not `gh pr create`, which goes through GraphQL, and edit its
   description with the GitHub MCP tools only.
