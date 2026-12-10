@@ -17,6 +17,7 @@ leaves out `## Run`.
     Root: none yet
     Handle: <one short lowercase word>
     Budget: about $<N> for the run (API-equivalent). Spent: none.
+    Optimize: unattended
 
     ## Goal
 
@@ -38,6 +39,11 @@ leaves out `## Run`.
     |---|---|---|---|---|---|---|---|
     | 1 | - | `feature/m1-<slug>` | `main` | m1.s1-s2 | `[check]` | - | |
     | 2 | - | `feature/m2-<slug>` | `feature/m1-<slug>` | m2.s1 | `[study]` `[security]` | - | |
+
+    Merge forecast (`<owner>/<repo>`: `Merge deploys: <value or none>`, `Merge prose rules: <value or none>`):
+
+    - PR 1: root: <why>. Undo: revert the squash.
+    - PR 2: Owner at S<k>: <why>. Undo: <how>.
 
     ## Decision log
 
@@ -61,9 +67,23 @@ leaves out `## Run`.
 
     <What changes, in which files, and the checks that prove it done.>
 
+    #### ⬜ s2 - Sitting S<n>: Close
+    Trigger: every other step is done.
+    Unblocks: nothing; it ends the run.
+
+    Items:
+
+    - the walk
+
     ## Open questions
 
     - **Q1. <The question.>** (a) <option> (Recommended): <why>. (b) <option>.
+
+The `Optimize:` line, the `Merge forecast:` list and the sitting steps are
+there only under the profile, and their formats are `personal-unattended`'s
+[reference.md](../personal-unattended/reference.md) "The header line", "The
+merge forecast" and "The sitting step"; a plan without the line has none of
+them.
 
 The header and the run sections are the shape
 `personal-plan-orchestrate`'s [file.md](../personal-plan-orchestrate/file.md)
