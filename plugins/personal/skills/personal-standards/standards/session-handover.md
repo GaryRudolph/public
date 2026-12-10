@@ -62,7 +62,7 @@ These follow the [Model picker](plan-models.md#model-picker)'s Claude Code row; 
     [Queue: <set> <n>[ after <m>[ (<owner>/<repo>)][, <k>]]. Put "Queue: <set> <n>" in your PR description.]
     Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the work isn't done already: search the default branch and open PRs for <the finding id, step id or queue line>; if it is, say where in one line and stop. [Then check the queue prerequisites, same section.]
 
-A prompt whose steps should run to merge-ready without the Owner approving each one says what done means in a `Done when:` line, which is the session's approval, whether it starts from a card, `create_session` or a paste ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)); leave the line out when the Owner should approve step by step (an `Execute specs/<topic>.md` prompt carries none: the plan's approval is its go). The `Branch:` line is `Branch: Base branch X: open your PR against X` when the PR should land on X, and is dropped when the prompt carries its own `On branch` line (git.md "Task branches and shared branches" says how a runner reads both).
+A prompt says what done means in a `Done when:` line, whether it starts from a card, `create_session` or a paste: the check that ends the work, not the permission to run it, since a session on a task branch keeps going through reversible steps anyway ([STOP gate semantics](plan-execution.md#stop-gate-semantics-fail-closed)). An `Execute specs/<topic>.md` prompt carries none: the plan's steps say it. The `Branch:` line is `Branch: Base branch X: open your PR against X` when the PR should land on X, and is dropped when the prompt carries its own `On branch` line (git.md "Task branches and shared branches" says how a runner reads both).
 
 **Recovering from a wrong repo or model.** The session does no work and never starts another session: a relaunch would leave this one holding its runner until idle release. After its reply it ends the turn, so the wrong session spends one short turn.
 
@@ -91,7 +91,7 @@ The effort line is there because the session can't see its own level, and a leve
 
 The independent sessions start now, as sessions or cards, in parallel up to what the Owner can review at once (about two to five open PRs; past that, the rest wait their turn as numbered cards). Then the session that planned the set ends: it doesn't stay open to watch.
 
-A session that started the one its work continues in ends on the handed-to line and retitles to match; core.md "Say where a session stands" has the wording.
+**The handed-to line.** A session whose work continues in one it started ends `🏁 **Done:** <what> handed to <session link>; archive this session` and adds "(handed to <what>)" to its 🏁 title. It never archives itself.
 
 **Dependents are numbered cards**, and the Owner's click is the wait. No session starts another's dependents for it: a run's root is the only session that does ([solo.md](solo.md#sessions-and-worktrees)).
 

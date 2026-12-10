@@ -52,7 +52,7 @@ Writes the plan for work too big for one go, takes my review, and starts the run
 
 **You say:** "/personal-plan search-ui", "plan this", "refine the plan", "break this down into milestones". Any session that finds an ask plan-sized starts it too.
 
-**You get:** `specs/<topic>.md` with milestones, steps tagged by `personal-plan-tag-tiers`, the PRs grouped by risk in merge order, a budget and the open questions, which it walks one at a time through `personal-walk`, never in a dialog. Once I approve, it commits the spec; for an orchestrated run it opens a PR with only the spec, waits for me to merge it, then cuts `run/<topic>` from the default branch, asks "Start the orchestrator now?" and on yes starts one session on `Orchestrate specs/<topic>.md`, or `Execute specs/<topic>.md` for a plan one session can run, then marks itself 🏁. A list of findings becomes a plan with one milestone per group. When I ask for the plan to be optimized for unattended, or say yes to its proposal (made only for an orchestrated plan that needs unattended hours), it shapes the PRs by `personal-unattended`, adds the `Optimize:` line, a merge forecast and the sitting steps, and the review shows how many PRs the root is forecast to merge and each sitting in a line.
+**You get:** `specs/<topic>.md` with an End state (where the work goes past this plan, and what it builds for that now or defers with a trigger), milestones in widening order (the narrowest working slice first), steps tagged by `personal-plan-tag-tiers`, the PRs grouped by risk in merge order, a budget and the open questions, which it walks one at a time through `personal-walk`, never in a dialog. Once I approve, it commits the spec; for an orchestrated run it opens a PR with only the spec, waits for me to merge it, then cuts `run/<topic>` from the default branch, asks "Start the orchestrator now?" and on yes starts one session on `Orchestrate specs/<topic>.md`, or `Execute specs/<topic>.md` for a plan one session can run, then marks itself 🏁. A list of findings becomes a plan with one milestone per group. When I ask for the plan to be optimized for unattended, or say yes to its proposal (made only for an orchestrated plan that needs unattended hours), it shapes the PRs by `personal-unattended`, adds the `Optimize:` line, a merge forecast and the sitting steps, and the review shows how many PRs the root is forecast to merge and each sitting in a line.
 
 **Example:** "plan the search UI" ends with a six-step, two-PR plan, a short summary and the file's link; I merge the spec PR, and "go" then starts an Opus root on `run/search-ui` and the planning session reports its link and finishes.
 
@@ -143,6 +143,18 @@ Goes through whatever needs my call with me one item at a time: a run's check-in
 **Example:** a walk file entry reads `## r1.f18 No CI runs make test on agent-authored PRs`, `Outcome: decided: required test.yml on Ubuntu with sops and age`.
 
 **More:** [`SKILL.md`](skills/personal-walk/SKILL.md), [`codebase-review.md`](skills/personal-standards/standards/codebase-review.md).
+
+## personal-mvb
+
+Tests a rule or skill against why the standards exist, so what stays earns its place and the rest gets cut: Minimal Viable Bureaucracy.
+
+**You say:** `/personal-mvb` on a rule, a skill, a plan or a PR, "is this rule worth it", "audit this rule", "MVB check". It's user-invoked: its description stays out of every session's context. In this repo it also runs whenever a skill or rule is proposed or changed (`AGENTS.md`), read by path.
+
+**You get:** each rule scored on six items (which of the three goals it serves, whether agents would do it anyway, the Owner touches it adds against those it saves, whether it's a template or check or just a declaration, what it costs to load and keep, and whether a smaller form would do), each with its evidence, and one verdict: keep, change (with the change), cut, or test (with how). One line per rule, then the table. On its own proposal the agent applies the verdict before writing; on an existing rule a change or cut comes to me as a walk item. It audits only what's in front of it, never the whole repo unless I ask.
+
+**Example:** `R2 cut · session-handover.md, baton pass · the run's root covers it with no Owner touch`.
+
+**More:** [`SKILL.md`](skills/personal-mvb/SKILL.md), [`reference.md`](skills/personal-mvb/reference.md) (the rubric).
 
 ## personal-new-project
 

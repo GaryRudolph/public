@@ -24,6 +24,7 @@ ALL_CAPS filename allowed here. Throwaway drafts and research go to `.scratch/`
 | [session-floor.md](session-floor.md) | What a fresh Claude Code cloud session holds before its first answer (about 120k tokens, measured from a transcript), ranked by size and need, and a proposal for what to defer: connectors coding never uses, core.md bullets whose rule already lives in a skill or standard, and the expected saving per session. |
 | [session-queuing.md](session-queuing.md) | How a session hands work to another: suggested-task cards against `create_session`, with a probe of `outcome_branch`, model and PR behavior on Claude Code's cloud, the approval and ordering choices, how a dependent card holds for its prerequisite, the tier-to-model map, and the rules that came from it. |
 | [unattended-runs.md](unattended-runs.md) | The `Optimize: unattended` profile and the `personal-unattended` skill: shaping PRs so the merge gate clears most of them, Owner-held PRs off the bottom of chains, planned sittings as plan steps, S0 Preflight, one runbook page per sitting, and GitHub native stacks. |
+| [owner-interface.md](owner-interface.md) | Why the standards exist (three goals, the net-involvement test), the three ways an agent reaches the Owner (FYI, decision, action), reversible work that keeps going outside runs, a plan's End state and widening order, and the `personal-mvb` rubric with its first audit of `core.md`. |
 
 The MacWhisper database spec lives in the notes repo with the whisper skills
 that use it (`specs/macwhisper-database.md` there).

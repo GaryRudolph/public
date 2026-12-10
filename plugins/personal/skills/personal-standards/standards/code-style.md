@@ -9,12 +9,11 @@
 
 ## Naming Conventions
 
+core.md "Code Style Quick Rules" sets case, boolean prefixes, file names and colocation. Beyond those:
+
 - Use **descriptive, pronounceable names**; avoid abbreviations unless widely understood
-- Use **PascalCase** for classes and types
-- Prefix booleans with `is`, `has`, `can`, `should`; make the positive case clear
+- Make a boolean's positive case clear
 - **Singular names** for single-entity files; **plural names** for collections: `utils/`, `helpers/`
-- Match file name to primary export (e.g. `UserService` class in `UserService` file)
-- Colocate related files (e.g. `src/user/data` and `src/user/service`)
 - Prefer separate projects for clean separation between services and UI
 
 ## Formatting
@@ -29,11 +28,7 @@ For open-source packages: consistent copyright and license header at top of ever
 
 ## Imports
 
-1. Standard library
-2. Third-party
-3. Local application
-
-Keep module dependencies unidirectional; extract shared code to separate modules.
+Order as core.md "Code Style Quick Rules" says. Keep module dependencies unidirectional; extract shared code to separate modules.
 
 ## Anti-Patterns
 

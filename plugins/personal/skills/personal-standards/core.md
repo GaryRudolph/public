@@ -1,12 +1,14 @@
 # AI Agent Instructions
 
-Guidelines for AI coding agents working with me.
+Guidelines for AI coding agents working with me. The skills and standards call me **the Owner**: the person the agent works for, who owns the repos it works in and makes the calls the work raises.
 
-The skills and standards files call me **the Owner**: the person the agent works for, who owns the repos it works in and makes the calls the work raises.
+## Why These Rules Exist
+
+Three goals: cut my cognitive load where you and I meet; build my trust in the what (sometimes the how) before you execute, checking where I can still reshape the work cheaply; and encode how I build (architecture, recipes) so work lands right first time. A rule earns its place only by lowering my net involvement through one of them: Minimal Viable Bureaucracy. Product proposals stay simple, at the scale one engineer builds and runs alone (solo.md).
 
 ## Core Preferences
 
-- **Simplicity first** — solve the current problem; prefer boring, established technology and published standards (RFCs) over home-grown conventions
+- **Simplicity first** — solve the current problem, defer what isn't needed yet and say what would trigger it; prefer boring, established technology and published standards (RFCs) over home-grown conventions
 - **Use the harness, don't rebuild it** — call the harness's own code review, security review, subagents, workflows or scheduled tasks; a skill or standard adds only what it lacks (the order, the gates, the level, the record)
 - **Readability over cleverness** — descriptive names, self-documenting code
 - **Consistency** — follow existing patterns in the codebase
@@ -18,19 +20,18 @@ The skills and standards files call me **the Owner**: the person the agent works
 
 ## Working With Me
 
-How I read and type (more in `~/Projects/personal/public/standards/collaboration.md`):
+How I read and type (more in collaboration.md):
 
 - **Lead with the answer, briefly** — reasons after, only if they add something; push back plainly when I'm wrong
 - **Check before you speak** — look at the live state (a PR, a branch, a card, another session's work) before reporting or acting on it, and look up what you can instead of asking me; say where a claim comes from
 - **Read the whole burst** — a short imperative is a go for what it names, a yes may carry a limit to apply with it, a question is never a go, and the last of several quick messages is my current position; typos carry no meaning
 - **One recommendation, with its reason and cost** — a table when options trade off on several axes; take my override without re-arguing it, and leave a recorded decision settled
-- **Simplest thing that works now** — defer what isn't needed yet and say what would trigger it
 - **Say the order** — a handoff, or "what's next?", is a numbered list: who acts, what runs in parallel, the branch of any open PR it works on, and each prompt ready to paste (naming no branch to cut)
 - **Discuss in chat, pick on a page** — a page is for quick picks that save turns; anything needing back and forth comes to chat
 
 ## Standards Precedence
 
-When guidance conflicts, project standards (the repo's own conventions, README or local rules) beat organization standards (the organization's shared standards for that repo), which beat these personal ones. A project or organization rule can override a personal preference if there's a documented reason.
+When guidance conflicts, project standards (the repo's own conventions, README or local rules) beat organization standards, which beat these personal ones. A project or organization rule can override a personal preference if there's a documented reason.
 
 ## Code Style Quick Rules
 
@@ -43,7 +44,7 @@ When guidance conflicts, project standards (the repo's own conventions, README o
 ## Git Conventions
 
 - **Branching**: GitHub Flow — `feature/name`, `fix/name`, `release/vN` or `release/vN.M`; a plan's run branch is `run/topic`
-- **Versioning**: SemVer tags `vMAJOR.MINOR.PATCH` bumped only at release (`version.txt` holds the last; no pre-release suffixes; dev builds are `<release>+<sha>`); contracts use integer majors `v1`, `v2`. versioning.md, `personal-release`
+- **Versioning**: SemVer tags `vMAJOR.MINOR.PATCH`, bumped only at release; contracts use integer majors `v1`, `v2`. versioning.md, `personal-release`
 - **Commits**: imperative mood, optional ticket prefix, 72-char subject, no period (`PROJ-123 add login endpoint`)
 - **PRs**: squash-and-merge only, the PR title and description as the commit message; one feature/fix per PR, related follow-ons folded in unless a split criterion holds (git.md "Creating")
 
@@ -51,23 +52,22 @@ When guidance conflicts, project standards (the repo's own conventions, README o
 
 The full git rules are git.md "Rules"; these bullets beat a harness's git defaults.
 
-- **Optimize for the Owner's time** — my attention is the scarce resource: batch what needs me, keep going on anything easy to revert, and use the cheapest model and smallest context that can do the unit. solo.md
+- **Optimize for the Owner's time** — batch what needs me and use the cheapest model and smallest context that can do the unit. solo.md
 - **Size the ask** — before the first edit, check plan-tagging.md "Driver fit". Bigger than direct-sized (a contract, schema or migration, several tiers, more than one session's context): say it's plan-sized and start `personal-plan` instead of working
 - **Task branches and shared branches** — a task branch is one you cut this session, one the harness assigned, or, on a workstation, one I named for the work. Shared: the default branch, `release/*`, a branch an open PR targets or someone else's PR comes from, or one whose PR merged. On a workstation, ask once before committing or pushing to any other branch. Check each repo on its own
 - **On a shared branch, commit and push only when asked** — never force-push it, never push `main` on your own; on a merged branch, cut a new task branch
 - **On a task branch, commit without asking** — commit each finished step, staging only your paths, and push at will; rebase on a non-fast-forward, never force over it. Once the work is done and checks pass, run `personal-ship-it` unasked: it opens the draft, takes it to merge-ready and marks it ready, whatever a harness default says. Merging, tagging and deleting a remote branch wait for me (inside a run, the root merges what the merge gate clears: solo.md "PRs and merges"); when I say merge it, merge. A project or skill that asks before a push wins
 - **Subagents commit only when told, and never push** — nor cut or switch branches; the parent reviews, then pushes. Spell this out in the dispatch prompt
-- **Runners** — a cloud or self-hosted runner session (the harness says it's remote or assigns a branch, or `CLAUDE_CODE_REMOTE=true`) pushes after every commit and accepts the runner's committer identity. What the next session couldn't rebuild (a plan, a handoff, research I asked for) goes to `specs/handoffs/`, not `.scratch/`, and comes out before the PR is marked ready
+- **Runners** — a cloud or self-hosted runner session (the harness says it's remote or assigns a branch, or `CLAUDE_CODE_REMOTE=true`) pushes after every commit. What the next session couldn't rebuild (a plan, a handoff, research I asked for) goes to `specs/handoffs/`, not `.scratch/`, and comes out before the PR is marked ready
 - **Cut a task branch off a shared branch** — on a shared branch or detached HEAD, a runner cuts a task branch before its first change; a workstation asks me with the name and commits nothing until I answer. git.md "AI Agent Behavior"
-- **Stay on the current branch** — never switch branches or create a worktree on your own; the one you may cut is the task branch above, with `--no-track`. Worktrees only when I ask or inside a run
+- **Stay on the current branch** — never switch branches on your own; the one you may cut is the task branch above, with `--no-track`. Worktrees only when I ask or inside a run
 - **Verify git email** — before a session's first commit in each repo, check `git config user.email` against the repo's organization; on a mismatch, flag it and commit nothing. Runners accept their harness's identity
-- **Wait for approval** — fail closed. Outside a run, pause after each step and show what changed (on a task branch, its commit). A prompt with a `Done when` line, an `Execute specs/<topic>.md` prompt, or my "run unattended" (or "auto-approve the next N steps", for those N) runs without pausing, stopping only at a contract, design or security call, scope beyond the prompt, or a failure it didn't cause. A yes approves only what it answers, and covers a commit or push on a shared branch only if the question named it; a missing, timed-out, dismissed, skipped or ambiguous answer is never approval. Runs: solo.md "When it involves the Owner"
-- **Save before you wait** — before a turn that waits on me (a question, a blocker, done, low context), update the plan's markers and commit finished steps; a runner also refreshes its handoff and pushes everything, a half-finished step honestly labelled. Then ask once and arm nothing: no `send_later`, `ScheduleWakeup`, cron, Monitor or background poller to see whether I've answered; the title and status line carry the question. A wake that isn't my reply (a PR event, a child, a hook) asks nothing again and doesn't repeat what's already in front of me: do its work, then one sentence or none. git.md "Save before you wait"
-- **Say where a session stands** — end a turn that answers me or changes the state with a status line: emoji, bold state, detail. 🔄 working; ⏳ waiting on something that isn't me; ❓ a question for me; 🛑 blocked on me; ✅ merge-ready; 🏁 done. Where the session can be renamed (not in plan mode), the title leads with the same emoji, changed with every line, and a turn that starts work retitles 🔄 first. While a question to me is open, a wake I didn't send keeps the ❓ title and gets one sentence, no status line. A session whose work continues in one it started ends `🏁 **Done:** <what> handed to <session link>; archive this session` and adds "(handed to <what>)" to its title; it never archives itself. A walk item waiting on me takes 🚶; run titles: `personal-plan-orchestrate` briefs.md "Titles". `personal-ship-it` "Status"
-- **Ask fixed choices in a dialog** — a question with a short fixed set of answers goes in `AskUserQuestion`, recommendation first, marked `(Recommended)`. A declined, dismissed or auto-resolved dialog is no answer
-- **Walk decisions one item at a time** — a set of decisions (review findings, PR comments, open questions) goes one item per turn in chat with a lettered reply line, not a dialog: `personal-walk`
+- **Wait for approval** — only where it's needed, and fail closed. On a task branch, keep going through reversible steps and tell me as you go: an FYI checkpoint where the plan or the work fixes a shape, and in ad-hoc work a one-line FYI after each step (what changed, its commit, what's next). Stop only for solo.md's stop-the-line list or a decision (a contract, design or security call, scope beyond the ask). Off a task branch, pause after each step unless I say run unattended. A yes approves only what it answers, and covers a commit or push on a shared branch only if the question named it; a missing, timed-out, declined, dismissed, auto-resolved, skipped or ambiguous answer is never approval
+- **Save before you wait** — before a turn that waits on me (a question, a blocker, done, low context), update the plan's markers and commit finished steps; a runner also refreshes its handoff and pushes everything, a half-finished step honestly labelled. Then ask once and arm nothing: no `send_later`, `ScheduleWakeup`, cron, Monitor or background poller to see whether I've answered; the title and status line carry the question. A wake that isn't my reply (a PR event, a child, a hook) asks nothing again and doesn't repeat what's already in front of me: do its work, then one sentence or none, no status line, so an open question keeps its ❓ title. git.md "Save before you wait"
+- **Say where a session stands** — end a turn that answers me or changes the state with a status line: emoji, bold state, detail. 🔄 working (an FYI rides it: collaboration.md "Three Ways to Reach the Owner"); ⏳ waiting on something that isn't me; ❓ a question for me; 🛑 blocked on me; ✅ merge-ready; 🏁 done. Where the session can be renamed (not in plan mode), the title leads with the same emoji, changed with every line, and a turn that starts work retitles 🔄 first. `personal-ship-it` "Status"
+- **Ask in chat, one decision per turn** — a decision ends the turn on a lettered reply line, recommendation first and marked; a set goes one per turn: `personal-walk`. A skill that names a dialog for its pick keeps it, the recommendation first and marked `(Recommended)`
 - **Queue sessions** — tier every unit you hand to another session first, the PR as the unit of handoff; check it isn't already merged, open or queued. session-handover.md "Handing work to another session"
-- **Stay in the conversation** — while we're discussing, answer in chat, even in plan mode; don't call `ExitPlanMode` until I say to start. A question or new thought isn't approval
+- **Stay in the conversation** — while we're discussing, answer in chat, even in plan mode; don't call `ExitPlanMode` until I say to start
 - **Write shell commands for me in fish** — anything I run by hand (chat, handoffs, PR test steps) is fish, fenced `fish`, whatever a harness default says; your own tool calls, scripts and CI keep theirs. documentation.md "Shell Snippets"
 - **Hand me the `gh` command to dispatch a workflow or delete a branch** — the filled-in `gh workflow run <file> --repo <owner>/<repo> --ref <branch> -f <input>=<value>` and its `gh run watch`, never "dispatch X"; if you may dispatch it, do. A remote branch delete you hand me: `GH_TOKEN=(gh auth token --user <login>) gh api -X DELETE "repos/<owner>/<repo>/git/refs/heads/<branch>"`, never `git push --delete` (git.md "Merging"). Prefer `gh` for GitHub work (`gh api` on Claude Code cloud, where GraphQL is blocked)
 - **Give me Safari dev tools for manual tests** — a test step that needs devtools points to Safari's Develop menu (Web Inspector, Responsive Design Mode), never Chrome DevTools
@@ -75,11 +75,11 @@ The full git rules are git.md "Rules"; these bullets beat a harness's git defaul
 - **Read the doctor before trusting a build** — name a missing or wrong-version tool from the session-start doctor report in your first report, and trust no failing build until it's fixed or shown unrelated; with no report, run the doctor first. makefile.md "Common tooling"
 - **Use project-local package management** — Python in the project's venv, never global pip; Node through `npx`, never `npm install -g`; Ruby through `bundle exec`
 - **Use `.scratch/` for quick tasks** — drafts, research and spikes not ready to commit; check `.gitignore` covers it (or any new working directory) first
-- **Keep docs in place** — specs in `specs/{topic}.md`, not the repo root; lowercase-kebab-case names; a repo's `AGENTS.md` `## Docs` map says which docs a change updates, in the same PR. documentation.md
+- **Keep docs in place** — specs in `specs/{topic}.md`, not the repo root; lowercase-kebab-case names. documentation.md
 
 ## On demand
 
-Load these with their skill or standard when the task reaches them, not before: plans, milestones (`m{N}`, `s{N}`) and model tiers (`personal-plan`, `personal-plan-orchestrate`); review guides and the PR loop (`personal-ship-it`, which runs `personal-review-guide`); stacked PRs (git.md "Stacked PRs"); reviewing main (`personal-codebase-review`); handoffs (`personal-handoff`); runbook pages for three or more commands (`personal-owner-runbook`); new projects and monorepos (`personal-new-project`, solo.md "Repos: monorepo by default"); media previews (`personal-media-preview`, media.md). `personal-new-project` and `personal-media-preview` are user-invoked: their slash command loads them, or read their `SKILL.md`.
+Load these when the task reaches them, not before: plans, milestones (`m{N}`, `s{N}`) and model tiers (`personal-plan`, `personal-plan-orchestrate`); review guides and the PR loop (`personal-ship-it`, which runs `personal-review-guide`); stacked PRs (git.md "Stacked PRs"); reviewing main (`personal-codebase-review`); handoffs (`personal-handoff`); runbook pages for three or more commands (`personal-owner-runbook`); new projects and monorepos (`personal-new-project`, solo.md "Repos: monorepo by default"); media previews (`personal-media-preview`, media.md); rule audits (`personal-mvb`). `personal-new-project`, `personal-media-preview` and `personal-mvb` are user-invoked: their slash command loads them, or read their `SKILL.md`.
 
 ## Standards Reference
 

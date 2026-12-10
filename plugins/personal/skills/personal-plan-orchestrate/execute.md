@@ -27,7 +27,10 @@ says.
    ([documentation.md](../personal-standards/standards/documentation.md#steps-within-a-milestone),
    "Marking complete") and keep the spec's `Status:` line current.
 4. **Don't pause between steps.** The plan's approval covers them (core.md
-   "Wait for approval"). Take a reversible call the plan left open, and list
+   "Wait for approval"). Where a step carries a `Checkpoint:` line, post an
+   FYI checkpoint when it finishes and keep going
+   ([collaboration.md](../personal-standards/standards/collaboration.md#three-ways-to-reach-the-owner)).
+   Take a reversible call the plan left open, and list
    it under "Decisions to confirm" in the PR description with how to undo
    it. Stop and ask only for what
    [solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner)

@@ -56,7 +56,14 @@ step. Write it from reference.md "Skeleton". In it:
   `### ⬜ m{N} - Title`, each a deliverable someone could use, and
   `#### ⬜ s{N} - Title` under it, each naming the files it changes and
   the checks that prove it done (the worker's Verify layer, solo.md
-  "Review in three layers, each once").
+  "Review in three layers, each once"). Milestones go in [widening order](../personal-standards/standards/documentation.md#implementation-milestones),
+  and a step that fixes a shape later steps build on carries a
+  `Checkpoint:` line.
+- **End state**: where the work goes past this plan, in the skeleton's
+  form. With `Known: yes` or `partial`, each step that could serve a reuse
+  goal says whether serving it costs under about 10% more, then builds it
+  or defers it with its trigger. With `Known: no`, the plan builds in
+  widening order and nothing ahead of need.
 - **PRs** group the steps by risk as solo.md "PRs and merges" says, split
   where [Execution recommendation](../personal-standards/standards/plan-tagging.md#execution-recommendation)
   rule 2 splits them. Each row names its expected [PR tier](../personal-standards/standards/review.md#pr-tier)
@@ -145,8 +152,7 @@ Show the plan in chat, short enough to read on a phone:
   its path.
 - The open questions. All of them go through `personal-walk` on the file's
   Open questions, one per turn in chat with the choices as a lettered reply
-  line, never the choice dialog (core.md "Walk decisions one item at a
-  time"). Each answer is written into the file (the question marked
+  line, never the choice dialog (core.md "Ask in chat, one decision per turn"). Each answer is written into the file (the question marked
   `Answered:`, the steps it changes) before the next.
 
 Then ask for approval, saying what it covers: approving the plan approves
@@ -213,7 +219,7 @@ Status lines and titles follow core.md "Say where a session stands" and
 | ❓ **Question:** \<the question\> | The review, an open question, the start question (asked after the spec PR merges), or a start question left unanswered |
 | ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-it` "Status") |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
-| The handed-to line (core.md "Say where a session stands") | The session started (solo.md "Execution starts fresh") |
+| The handed-to line (session-handover.md "Handing work to another session") | The session started (solo.md "Execution starts fresh") |
 | 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |
 
 The Owner archives this session; it never archives itself.

@@ -170,6 +170,7 @@ Large projects are broken into ordered milestones, each producing a user- or dev
 
 - **Naming:** prefix `m{N}` (lowercase) — `m1`, `m2`, …, `m13`. Avoid ambiguous generic terms like "Step" or "Phase" for this concept; reserve those for procedural steps within a milestone, algorithm steps, or onboarding-flow steps.
 - **Section heading in specs:** `### m{N} - {Short Title}` (e.g. `### m3 - Search UI (Noop Models)`)
+- **Widening order:** the first milestone is the narrowest end-to-end slice that works; each later one widens it with more cases, inputs or surfaces, never a horizontal layer (all the schema, then all the API). A spec's `## End state` says where the widening is headed (`personal-plan` reference.md "Skeleton").
 - **Cross-references:** write `m7` inline (not "Step 7", not "milestone 7")
 - **Commits and branches:** may reference the milestone tag, e.g. `m3 add floating search panel` or `feature/m3-search-ui`
 - **Marking complete:** no strikethrough, ever. A milestone heading starts with an empty checkbox emoji, `### ⬜ m3 - Search UI (Noop Models)`, switches it to `✅` when the milestone ships, and appends ` (done)`, which stays authoritative where the two disagree: `### ✅ m3 - Search UI (Noop Models) (done)`. The emoji leads the heading text, before the `m{N}` ID. Apply the same ⬜/✅ lead to any tracking lists or tables of contents that enumerate milestones (e.g. a `specs/README.md` checklist). Don't mark inline `m{N}` cross-references in prose, only the milestone's own heading and list entries.
@@ -180,6 +181,7 @@ When a milestone's plan has ordered steps, prefix them `s{N}` (lowercase). Step 
 
 - **Naming:** prefix `s{N}` (lowercase) — `s1`, `s2`, … Use for the ordered tasks an agent will execute to complete a milestone (e.g. inside a `.scratch/plan-{topic}-{word}.md` or a `### m{N}` spec subsection).
 - **Section heading:** `#### s{N} - {Short Title}` when steps live as subsections under an `### m{N}` heading
+- **Checkpoint:** a step that fixes a shape later steps build on carries a `Checkpoint: <the shape>` line under its heading; when it finishes, the session posts an FYI checkpoint ([collaboration.md](collaboration.md#three-ways-to-reach-the-owner)) and keeps going.
 - **Cross-references:** within the same milestone, write `s2` inline. To reference a step in a different milestone, qualify it as `m{N}.s{M}` (e.g. `m3.s2`). Don't write "Step 2" or "step two" for these.
 - **Commits and branches:** may reference the step alongside the milestone, e.g. `m3.s2 wire search results to view model` or `feature/m3-s2-search-results`
 - **Marking complete:** same convention as milestones: `#### ⬜ s2 - Wire search results` becomes `#### ✅ s2 - Wire search results (done)`. In a tagged plan the tag still follows the separator (`#### ✅ s2 - [exec] Wire search results (done)`); see "Marking steps done" and "Tag placement" in [plan-execution.md](plan-execution.md). Apply to checklists and TOC entries that enumerate steps.

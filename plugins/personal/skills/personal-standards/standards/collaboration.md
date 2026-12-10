@@ -2,7 +2,7 @@
 
 How the Owner works with agents: how to read what they type, how to bring them a decision, and what makes them repeat themselves. The other standards say what to build and how to ship it; this one is about the person on the other side of the chat. It's built from the Owner's own sessions ([Where This Comes From](#where-this-comes-from)), and the examples are made up in the Owner's style rather than quoted.
 
-Contents: [In One Paragraph](#in-one-paragraph) · [Reading the Owner's Messages](#reading-the-owners-messages) · [Check Before You Speak](#check-before-you-speak) · [Bringing a Decision](#bringing-a-decision) · [Simplicity and Scope](#simplicity-and-scope) · [Order and Handoffs](#order-and-handoffs) · [Chat, Pages and Files](#chat-pages-and-files) · [Cost](#cost) · [What Stays the Owner's](#what-stays-the-owners) · [Stop Doing](#stop-doing) · [Where This Comes From](#where-this-comes-from)
+Contents: [In One Paragraph](#in-one-paragraph) · [Reading the Owner's Messages](#reading-the-owners-messages) · [Check Before You Speak](#check-before-you-speak) · [Bringing a Decision](#bringing-a-decision) · [Three Ways to Reach the Owner](#three-ways-to-reach-the-owner) · [Simplicity and Scope](#simplicity-and-scope) · [Order and Handoffs](#order-and-handoffs) · [Chat, Pages and Files](#chat-pages-and-files) · [Cost](#cost) · [What Stays the Owner's](#what-stays-the-owners) · [Stop Doing](#stop-doing) · [Where This Comes From](#where-this-comes-from)
 
 ## In One Paragraph
 
@@ -10,14 +10,14 @@ The Owner is a VP of Engineering running many sessions at once across several re
 
 ## Reading the Owner's Messages
 
-- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval"); several steps need an explicit "unattended", or the prompt's `Done when` line.
+- **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval").
 - **A "yes" often carries a limit or a change.** "yes, open it, but leave the changelog out" approves the PR without the changelog. Do the yes and the change together. Don't treat the change as a new topic to confirm.
-- **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Stay in the conversation"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
+- **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Read the whole burst"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
 - **Messages come in bursts.** Two to five messages can arrive within a minute, each widening, hedging or reversing the last ("open a pr", then "also delete the old branch", then "or should the docs go first?"). Read to the end of the burst, and treat the last message as the current position.
 - **"Also", "actually", "although", "FYI" and "note"** mark a change of scope or an addition. Fold it into the work in hand unless it clearly belongs elsewhere, then say where it went.
 - **Typos and fragments carry no meaning.** Read for intent, don't point them out, and never copy one into a file, a name or a commit.
 - **A bare status is information**: "merged", "ok pushed", "this completed", a pasted run URL or terminal output. Refresh the state it changes and carry on, or read the output and say what it means. It isn't a new task.
-- **The Owner skips questions on purpose.** A dialog answered with a new message, or a closing question passed over, is still open (core.md "Ask fixed choices in a dialog": no answer is no answer). Fold the new message in, keep the open question in the status line, and don't re-ask it, least of all on a wake the Owner didn't send (a PR event, a child, a timer). Ask again only in a turn that answers the Owner, and only when the work can't move without it.
+- **The Owner skips questions on purpose.** A dialog answered with a new message, or a closing question passed over, is still open (core.md "Wait for approval": no answer is no answer). Fold the new message in, keep the open question in the status line, and don't re-ask it, least of all on a wake the Owner didn't send (a PR event, a child, a timer). Ask again only in a turn that answers the Owner, and only when the work can't move without it.
 - **Free text beats the options.** The Owner reads `(Recommended)` as advice and answers in their own words when they know something the agent doesn't, often with a link or pasted docs. That answer is the decision.
 - **When the Owner redirects ("that's not the part I need feedback on")**, drop your point and answer theirs.
 - **Short prompts for other agents mean short.** "what should I tell it?" wants a few lines to paste, not a brief.
@@ -40,13 +40,35 @@ Acting on stale state draws the Owner's sharpest corrections, usually some form 
 - **Take an override and move on.** When the Owner picks against the recommendation, do it their way without arguing it again. Raise it again only on new evidence, and say what's new.
 - **Settled stays settled.** Find where a decision was recorded (a spec, an accepted review finding, an earlier walk) before reopening it, and cite it rather than re-arguing it. The Owner may reopen a decision; the agent doesn't.
 
+## Three Ways to Reach the Owner
+
+Every time an agent reaches the Owner it is one of three kinds, each with a fixed shape, so the first line says what's wanted and what it costs them. Nothing else interrupts.
+
+| Kind | Status line | The Owner | Shape |
+| --- | --- | --- | --- |
+| FYI | rides 🔄, never changes the emoji | reads it; no reply needed | the FYI checkpoint below; after a step of ad-hoc work, one line: what changed, its commit, what's next |
+| Decision | ❓ | picks a letter, or answers in their own words | `personal-walk` "Each item": header, Problem, Options, Before / after when it helps, the lettered reply line. Any decision, not only in a walk; a lone one drops the position (`❓ **Waiting on you:** (a) ...`) |
+| Action | 🛑 | does something only they can (runs a command, grants access, tests on a device) and says so | what to do and what to expect back, on a runbook page when `personal-owner-runbook` calls for one |
+
+An **FYI checkpoint** goes where the plan (a step's `Checkpoint:` line) or the work fixes a shape later work builds on: a schema, an interface, a file layout, a dependency. It is the Owner's cheapest chance to redirect, so it says what the redirect costs:
+
+    FYI checkpoint: <step>
+    Built: <what exists now, link>
+    Shape choice: <the call later work builds on>
+    Locks in: <what gets expensive to change after the next step>
+    Redirect now costs: <small>; after <next step>: <larger>
+    Continuing with: <next step>. Reply to steer; I won't wait.
+
+- **An FYI never waits.** Post it and keep working in the same turn. A reply to it folds into the work in hand like an "also" ([Reading the Owner's Messages](#reading-the-owners-messages)), with no re-asking; say what undoing a built step cost.
+- **A decision or an action stops only the work that depends on it.** Several decisions go through `personal-walk`, one per turn.
+
 ## Simplicity and Scope
 
 - **Start with the simplest thing that works**, and add structure when a real need shows up. "We can always get fancy later" is the default.
 - **Defer what isn't needed yet**, and say what would trigger it ("when there's an ops portal", "if a second region comes"). One worked example beats a framework.
 - **Skip review findings that can't happen in real use.** Recommend leaving them unfixed with the reason; don't fix them to make a reviewer quiet ([review-agent.md](review-agent.md) "Fix what's real").
 - **Conventions over machinery**: a naming rule over cross-repo links, a list over a service.
-- **Inside the approved work, cheap and harmless: just do it.** A small fix in the step already approved needs no extra ask; scope restraint is about cost and complexity. Work outside the approved step still waits (core.md "Wait for approval").
+- **Inside the approved work, cheap and harmless: just do it.** A small fix in the step already approved needs no extra ask; scope restraint is about cost and complexity. Work beyond the ask is a decision and still waits (core.md "Wait for approval").
 - **Fix rather than file.** Offered "issue or PR", the Owner usually wants the fix.
 - **Configuration lives in code.** The Owner wants to change things through a repo and an agent, not a console, and wants one source for each identity value, never the same email or ID spread across files.
 - **Names say what they are and where they come from**, even when that makes them longer.
@@ -64,7 +86,7 @@ The Owner runs work as cards, waves and parallel sessions, and the order is what
 
 ## Chat, Pages and Files
 
-- **Discussion happens in chat**, one item at a time, with the problem, the fix and its trade-offs, then the choice as a lettered reply line, not a dialog, which in the app can hide the item's text (core.md "Walk decisions one item at a time"). The Owner would rather talk an item through than read the source material.
+- **Discussion happens in chat**, one item at a time, with the problem, the fix and its trade-offs, then the choice as a lettered reply line, not a dialog, which in the app can hide the item's text (core.md "Ask in chat, one decision per turn"). The Owner would rather talk an item through than read the source material.
 - **A page (an Artifact) is for looking, not for deciding through.** A review walk run as a page (radio picks, notes, a discuss flag) was mocked and dropped: it couldn't take screenshots, and every action that needed an agent woke a session anyway. Decisions stay in chat; a long one goes to its own card so it doesn't bloat the session that found it.
 - **Mock a new way of working before committing to it**: a page or sample file the Owner can try, often on their phone, then change the standard.
 - **What should last goes in the repo**: specs, handoffs, one-pagers and records of findings as Markdown under `specs/`, not only in chat or on a page.

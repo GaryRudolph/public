@@ -94,8 +94,7 @@ Process one repo at a time. For each repo that has any proposable entries:
    - For each command suppressed by a broad existing prefix, note the
      suppression (e.g. `"suppressed in cursor_ide by broad prefix 'make'"`).
 
-2. **Ask** for this repo in a dialog (core.md "Ask fixed choices in a
-   dialog"): **Approve** (all proposals as listed), **Approve with input**
+2. **Ask** for this repo in a dialog (core.md "Ask in chat, one decision per turn"): **Approve** (all proposals as listed), **Approve with input**
    (followed by a text question: the user removes commands or restricts them
    to specific harnesses; apply the amended list), or **Skip** (write
    nothing). Anything else is Skip.
