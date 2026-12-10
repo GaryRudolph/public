@@ -6,7 +6,8 @@ walk of the queue
 
 Contents: [When](#when) · [The main review](#the-main-review) ·
 [The summary](#the-summary) · [The walk](#the-walk) ·
-[After the walk](#after-the-walk) · [The fold](#the-fold)
+[After the walk](#after-the-walk) · [The fold](#the-fold) ·
+[Under the unattended profile](#under-the-unattended-profile)
 
 ## When
 
@@ -18,7 +19,9 @@ Contents: [When](#when) · [The main review](#the-main-review) ·
 - **The end of the run**, before the closing PR ([`prs.md`](prs.md)).
 
 A check-in holds nothing else back. Units in later milestones that don't
-need its answers keep running, and new ones start as usual.
+need its answers keep running, and new ones start as usual. A plan with
+`Optimize: unattended` in its header follows
+[Under the unattended profile](#under-the-unattended-profile) instead.
 
 Before the summary, gather what only the Owner can do into the queue once:
 every live check that needs a workstation (a WebSocket, a device) goes into
@@ -121,3 +124,36 @@ milestone"). A milestone whose PR still waits for the Owner isn't finished
 and folds at a later check-in. Run `plan_state.py` until it reports no
 problems, then commit both files together. The fold changes no step's
 state, no PR row and no rule, so it needs no answer from the Owner.
+
+## Under the unattended profile
+
+With `Optimize: unattended` in the header, the rules are
+[`personal-unattended`](../personal-unattended/SKILL.md) "The profile" and
+"Stretches and sittings". Its sittings are the plan's untagged steps; this
+is what the root does at each.
+
+- **A milestone boundary** asks nothing. It runs [The main review](#the-main-review),
+  writes the summary's items into the file where each already lives (the PR
+  rows, the queue, the Deviations, the `Budget:` line's spend), sends no
+  message and starts no walk. The queue keeps its items, live checks
+  included, for the next planned sitting. Status:
+  `Owner: not needed, next sitting S<n> (<trigger>)`, naming the next
+  sitting step that isn't `done` and its `Trigger:`.
+- **A sitting comes due** at its `Trigger:`, at "Nothing can start" (the
+  next sitting that isn't `done`, pulled forward), or at the run's end
+  (the closing sitting, before the closing PR). Then the root:
+  1. builds it with `personal-unattended` "Building a sitting": the main
+     review first when [that rule](#the-main-review) calls for one, then the
+     items, the order and the page;
+  2. writes the page's link into the sitting's State line and the Status
+     line: `Owner: needed, sitting S<n>: <d> decisions, <m> merges`;
+  3. sends the summary (`personal-unattended` reference.md "The
+     summary") and runs
+     [The walk](#the-walk) in the same turn. A `merge` item isn't a walk
+     question there: its merge step on the page is;
+  4. reads the page's ticks at each wake, and restacks after each Owner
+     merge ([`prs.md`](prs.md) "Stacks"), as `personal-unattended` "In a
+     run" says. The walk's answers apply as [After the walk](#after-the-walk)
+     says; the sitting ends as "Sitting steps" says.
+- **A sitting holds back only what its `Unblocks:` names.** Everything else
+  keeps running ([`waves.md`](waves.md) "What can start").

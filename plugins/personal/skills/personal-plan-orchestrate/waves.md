@@ -22,6 +22,10 @@ A unit can start when all of these hold:
   wait, though it hasn't reached merge-ready or merged: stack on it
   ([`prs.md`](prs.md) "Stacks"). A step that depends on an open decision is
   `parked` with its queue item.
+- **It holds no sitting.** An untagged step is never dispatched: a
+  `Sitting S<n>` step is the root's, with the Owner, and comes due as
+  [`checkin.md`](checkin.md) "Under the unattended profile" says. What it
+  `Unblocks:` waits until it is `done`; nothing else waits on it.
 - **Its files don't overlap a running unit's.** Take a unit's files from its
   steps' text and the plan's Shape section
   ([plan-tagging.md](../personal-standards/standards/plan-tagging.md#shape)).
