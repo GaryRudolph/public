@@ -8,7 +8,7 @@ Contents:
 - [Health](#health): one document from every service and static site, up versus operating, cached dependency checks, deploy verification
 - [Error Responses (RFC 9457)](#error-responses-rfc-9457), [Hidden Resources](#hidden-resources), [Custom Headers](#custom-headers), [Timestamps](#timestamps)
 - [Resource State](#resource-state) (wire enums, soft delete), [Protobuf](#protobuf), [Resource History](#resource-history), [Idempotency](#idempotency) (retried creates and updates, async operations, event handlers), [Activity Log](#activity-log)
-- [Environment Domains](#environment-domains), [Tenant Admin and Ops](#tenant-admin-and-ops), [State Management](#state-management)
+- [Environment Domains](#environment-domains), [Tenancy](#tenancy) (accounts, organizations, memberships, roles), [Tenant Admin and Ops](#tenant-admin-and-ops), [State Management](#state-management)
 
 ## Core Principles
 
@@ -630,11 +630,20 @@ Every environment (dev, qa, staging, prod) is served from the same host names, a
 - **Non-prod is gated, coarsely** — dev, qa and staging sit behind one gate for the whole host, such as IAP on GCP ([gcp.md](gcp.md#ops-plane-on-iap)), a shared login or an allowlist, so casual visitors and bots never reach the product. The gate admits whoever the environment is for: the team for dev, QA for `.works`, the customers or company a demo is for on `.show`. It's in addition to the app's own authorization, never instead of it, and prod isn't behind it
 - **Keep non-prod out of search indexes** — the gate is the real control. Send `X-Robots-Tag: noindex` on every non-prod response as a backstop for a host whose gate is open (a `.show` demo), and don't rely on a `robots.txt` `Disallow` alone: it's advisory, and a crawler barred from fetching a page never sees its `noindex`
 
+## Tenancy
+
+A person can hold several accounts (logins) and switch between them, and an account can join several organizations and switch between those. Most people have one of each, so the single case comes first ([ux.md](ux.md#one-account-one-organization)).
+
+- **Account, organization, membership** — an account is a person, with a UUIDv4 id like any resource, found by its unique identity-provider `iss` and `sub`, and belongs to no organization. The organization is the tenant. A membership joins the two and carries the role and its [state](#resource-state) (`ACTIVE`, `SUSPENDED`). What belongs to the person (devices, passkeys, recovery codes, second factors) hangs off the account, not a membership
+- **Isolation is a parameter and a test** — org-scoped resources live under `/organizations/{org}/…`, never scoped by a header or a token claim, and the role is read per request ([security.md](security.md#authorization)). Every org-scoped record carries the organization id, every store method on it takes the id as a required parameter, and a store conformance test proves one organization can't read another's records
+- **Accounts on a device stay apart** — each signed-in account has its own auth session and its own device keys. A key shared across accounts would let the server link a person's work and personal accounts
+- **Roles** — `OWNER` and `ADMIN` always, then `MEMBER` for one non-admin role, or `EDITOR` and `VIEWER` for two. Only an owner manages billing and what reaches it: adding or removing an owner, deleting the organization. An owner can do everything an admin can, admins everything else, and the last owner can't leave or demote themselves
+
 ## Tenant Admin and Ops
 
 "Admin" means the customer's admin, as it does at Google Workspace, Slack, Atlassian and Shopify. The vendor's own staff work in a separate **ops** plane. Words that name customer roles elsewhere ("super admin", "staff", "system") are never used to name an ops role, API or UI. The term "ops" is a house convention: vendors call this plane different things, and no standard names it.
 
-- **Tenant admin is a role** — tenant roles (`OWNER`, `ADMIN`, `EDITOR`, `VIEWER`, wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
+- **Tenant admin is a role** — tenant roles ([Tenancy](#tenancy), wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
 - **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP
 - **One origin** — the console at `/`, the API at `/api/v1/…`. IAP authenticates with a session cookie, so a second host would add a second IAP session, CORS preflights that IAP blocks by default, and `fetch` calls that fail on IAP's sign-in redirect. The product splits `api.` from its app hosts only because its bearer tokens cross origins cleanly
 - **The host names the plane** — ops paths follow the product's convention without repeating the plane (`/api/v1/organizations/{org}`, not `/api/v1/ops/…`). The ops `v1` versions independently of the product API

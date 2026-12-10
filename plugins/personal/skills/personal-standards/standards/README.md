@@ -17,6 +17,7 @@ Layering, constructor injection, immutable values, and the REST contract: errors
 - Delete is `state: DELETED` and a `404`, with no `isDeleted` or `deletedAt`; `updatedAt` is the delete time ([Resource State](architecture.md#resource-state)).
 - Authorization runs before `412`, `409` and validation, so an error never confirms a resource exists ([Hidden Resources](architecture.md#hidden-resources)).
 - Unknown request members are a `422`, not silently dropped. In RFC 9457 errors, `type` is the only field clients branch on ([Error Responses](architecture.md#error-responses-rfc-9457)).
+- An account is a person and belongs to no organization; a membership joins it to one, with the role. Each account signed in on a device keeps its own device keys, so the server can't link a person's work and personal accounts ([Tenancy](architecture.md#tenancy)).
 - `/health` returns `200` whenever the instance works, even with a dependency down, so one database outage can't make a platform restart the whole fleet ([Health](architecture.md#health)).
 - The request id is minted by the server and never read from the request ([Custom Headers](architecture.md#custom-headers)). Money is an exact decimal, never a float, and a string on the wire ([API Design](architecture.md#api-design)).
 
@@ -159,6 +160,12 @@ Phone-sized previews of renders, flyovers, stills and 3D.
 For products with native iOS and Android apps: the two codebases mirror each other.
 
 - Feature modules, view models, repositories and domain models carry the same names on both platforms, so `LoginViewModel` in Swift is findable as `LoginViewModel` in Kotlin ([Naming Parity](platform-parity.md#naming-parity)). Mechanics stay idiomatic to each platform.
+
+### [UX](ux.md)
+
+Product-level UX calls, the same on every platform and the web.
+
+- Design for one account and one organization first: a choice with one option never appears, but the current account and organization keep their place on screen, so a second one moves nothing ([One Account, One Organization](ux.md#one-account-one-organization)).
 
 ## Platform-specific standards
 
