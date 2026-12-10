@@ -91,7 +91,7 @@ The effort line is there because the session can't see its own level, and a leve
 
 The independent sessions start now, as sessions or cards, in parallel up to what the Owner can review at once (about two to five open PRs; past that, the rest wait their turn as numbered cards). Then the session that planned the set ends: it doesn't stay open to watch.
 
-A session that started the one its work continues in ends on the handed-to line and retitles to match; core.md "Say where a session stands" has the wording.
+**The handed-to line.** A session whose work continues in one it started ends `🏁 **Done:** <what> handed to <session link>; archive this session` and adds "(handed to <what>)" to its 🏁 title. It never archives itself.
 
 **Dependents are numbered cards**, and the Owner's click is the wait. No session starts another's dependents for it: a run's root is the only session that does ([solo.md](solo.md#sessions-and-worktrees)).
 

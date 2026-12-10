@@ -201,7 +201,7 @@ Status lines and titles follow core.md "Say where a session stands" and
 | ❓ **Question:** \<the question\> | The review, an open question, the start question (asked after the spec PR merges), or a start question left unanswered |
 | ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-it` "Status") |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
-| The handed-to line (core.md "Say where a session stands") | The session started (solo.md "Execution starts fresh") |
+| The handed-to line (session-handover.md "Handing work to another session") | The session started (solo.md "Execution starts fresh") |
 | 🏁 **Done:** approved, not started; the prompt above starts it | A no to the start question |
 
 The Owner archives this session; it never archives itself.

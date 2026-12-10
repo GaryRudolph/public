@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 3 of 8 recorded; next C57
+Status: 4 of 8 recorded; next C29
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -36,7 +36,8 @@ Kind: decision
 Location: core.md "Say where a session stands": "A session whose work continues in one it started ends `🏁 **Done:** ...` ... it never archives itself."
 Evidence: D33 made it a standard; personal-ship-it SKILL.md "Status" holds the line's template; session-handover.md "Session lifetime" already says a session never archives itself. Happens only when a session hands its work on.
 Rec: (a) move the sentence to session-handover.md "Handing work to another session" (which "Queue sessions" already cites); about 190 characters out of core
-Outcome: pending
+Outcome: decided: (a) move to session-handover.md
+Applied: session-handover.md "The handed-to line"; personal-plan and ship-it reference.md repointed
 
 ## C29 Versioning detail in core
 Kind: decision
