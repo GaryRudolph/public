@@ -80,7 +80,7 @@ The full git rules are git.md "Rules"; these bullets beat a harness's git defaul
 - **Read the doctor before trusting a build** — name a missing or wrong-version tool from the session-start doctor report in your first report, and trust no failing build until it's fixed or shown unrelated; with no report, run the doctor first. makefile.md "Common tooling"
 - **Use project-local package management** — Python in the project's venv, never global pip; Node through `npx`, never `npm install -g`; Ruby through `bundle exec`
 - **Use `.scratch/` for quick tasks** — drafts, research and spikes not ready to commit; check `.gitignore` covers it (or any new working directory) first
-- **Keep docs in place** — specs in `specs/{topic}.md`, not the repo root; lowercase-kebab-case names; a repo's `AGENTS.md` `## Docs` map says which docs a change updates, in the same PR. documentation.md
+- **Keep docs in place** — specs in `specs/{topic}.md`, not the repo root; lowercase-kebab-case names. documentation.md
 
 ## On demand
 

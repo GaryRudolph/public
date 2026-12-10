@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 6 of 8 recorded; next C76
+Status: 7 of 8 recorded; next C23
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -61,7 +61,8 @@ Kind: decision
 Location: core.md "Keep docs in place": "a repo's `AGENTS.md` `## Docs` map says which docs a change updates, in the same PR"
 Evidence: every repo with a map carries it in its own AGENTS.md, which loads there every session; personal-review-guide's facts script matches every PR's changed files against the map.
 Rec: (a) cut the clause, keep specs and file naming; about 85 characters
-Outcome: pending
+Outcome: decided: (a) cut the clause
+Applied: core.md "Keep docs in place"
 
 ## C23 code-style.md copies core's quick rules
 Kind: decision
