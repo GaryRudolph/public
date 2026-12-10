@@ -177,18 +177,18 @@ Large projects are broken into ordered milestones, each producing a user- or dev
 
 ### Launchable bars
 
-Launch is not an event a plan builds toward. A plan keeps its milestones in the widening order above, higher priority first, and marks bars on that one list: each bar is the smallest run of milestones, from m1, that an audience can use for real. A bar names a readiness (launchable), never a date or a release. Argue about the order and where the bars sit, never about what's "in launch".
+Launch is not an event a plan builds toward. A plan keeps its milestones in the widening order above, higher priority first, and marks bars on that one list: each bar is the smallest run of milestones, from m1, that an audience can use for real. Argue about the order and where the bars sit, never about what's "in launch". Cut the bars to these defaults unless the product's spec says otherwise:
 
-| Bar | Used for real by |
-| --- | --- |
-| `dogfoodable` | the team, in its own daily work |
-| `friends & family-able` | invited people outside the team |
-| `launchable` | anyone the product is for |
+- **`dogfoodable`**: the Owner uses it for real, on their own platform for one use case, to feel whether it works and shape it before the build is committed. No billing; setup by hand or in the ops console is fine.
+- **`friends & family-able`**: invited people come in and kick the tires; it's for feedback and a little market validation. Invitees get in without the Owner's help; still no billing.
+- **`launchable`**: it can be announced. Billing starts here, with a trial up front; paid tiers (Pro, Pro+, Enterprise) are ordered milestones like any other.
+
+The rules:
 
 - **Mark the bars once**, on one line at the top of the plan's `## Steps`: `Bars: dogfoodable after m3, friends & family-able after m5, launchable after m7`. A plan for something people outside the team will use names a launchable bar; the other two only where the plan uses them. A plan for internal work (a refactor, a set of fixes, the team's own tooling) names none.
 - **Each milestone after a bar says why it waits**, in one line under its heading, naming the nearest bar before it: `After launchable: sizing it needs usage data from launch.` Everything after the launchable bar is an ordered milestone, not a launch requirement.
 - **Building never pauses at a bar.** No milestone or step waits for a launch or freezes for one; release work (a store submission, a tag) is an ordinary step that holds nothing after it. When an audience gets the product, on purpose or not, it gets every milestone done by then; if the next one finishes first, it's in.
-- **A platform may have its own bars**: what an app must have when it ships (`Bars (iOS): launchable after m9`). They never hold the product's: the product reaches each bar on its own milestones, and the app joins when it reaches its own.
+- **A part may launch first**, the rest "coming soon": one platform (Android coming soon), one cloud (Google Cloud and AWS, Azure coming soon), an open core's OSS half before its paid half. The later part gets its own bar on the same line, `launchable (Android) after m9`, and never holds the product's.
 
 ### Steps within a milestone
 
