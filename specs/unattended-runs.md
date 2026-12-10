@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-10 00:52 UTC. Sitting S1: #226 and #227 merged, squash trial passed; #229 restacking onto main; PR 2's driver opening it. Owner: needed, sitting S1: 2 decisions to walk (C2 next).
+Status: check-in, 2026-12-10 00:54 UTC. Sitting S1: #226, #227 merged by the Owner's order, #229 merged by root; PR 2's driver opening it with m2.s4 added. Owner: needed, sitting S1: 1 decision to walk (C4).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -194,8 +194,8 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | merged, `9a10ae5`, taken in by #227's squash merge in native stack 228 | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | - | `feature/m2-unattended-standards` | `main` | m2.s1-s3 | `[check]` | -, restacked onto `main` at `b8e993e` (checks green); its driver is opening it | session_01BNKwNXeApeAHsNzrqUgUjW |
-| 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `main` | m3.s1-s3 | `[check]` | ready, retargeted to `main`; its driver restacks and reviews `d4543ab`, then the root merges it | session_01BNKwNXjLcyt6sfwWdUKSLJ |
+| 2 | - | `feature/m2-unattended-standards` | `main` | m2.s1-s4 | `[check]` | -, restacked onto `main` at `b8e993e` (checks green); its driver is opening it | session_01BNKwNXeApeAHsNzrqUgUjW |
+| 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `main` | m3.s1-s3 | `[check]` | merged by root, `506ab31`, carved out: plugins/personal/README.md, personal-plan-change/SKILL.md, personal-plan-orchestrate/changes.md, personal-plan-tag-tiers/SKILL.md, personal-plan/SKILL.md, personal-plan/reference.md | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | [#227](https://github.com/GaryRudolph/public/pull/227) | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | merged, `58a6884`, by the root on the Owner's order (C3), squash through `merge-async` | session_01BNKwNboYEzGTuusHautJUP |
 
 Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
@@ -245,6 +245,7 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 - **D22, reversible: from PR 3's review, setting the profile on a live run also writes the merge forecast for unmerged PRs, and clearing it deletes every unstarted sitting step, the closing one included.** Undo: drop the clause in changes.md "The unattended profile". PR 3.
 - **D23, one-way (Owner, 2026-12-10): merge #227 with squash, taking #226 in.** The answer to C3, "merge". The root made it through `PUT .../pulls/227/merge-async` (squash, `direct_merge`, the PR's title and description), polled to `merged`; the result's `details.sha` was the merge commit, which confirms D7.
 - **D24, one-way (Owner, 2026-12-10): the run's budget is about $32.** The answer to C5, "a".
+- **D25, reversible: C2's answer becomes m2.s4 in PR 2, built by PR 2's driver: prs.md "Stacks" item 4's merge-ready sync holds for native stacks, citing S1.** One sentence, and PR 2 already carries the native-stack standards. Undo: drop the commit. PR 2.
 
 ## Deviations
 
@@ -277,8 +278,8 @@ Note: "a" (Owner, 2026-12-10). D1 to D8, D10 to D20 and D22 confirmed.
 ### C2 What a native stack does at a lower layer's merge-ready sync
 Kind: finding
 Rec: (a) decide after S1's squash trial: if GitHub rebases layers on a lower push too, prs.md "Stacks" item 4's merge-in applies to plain chains only (b) settle it now as plain-only
-Outcome: pending
-Note: prs.md item 4 tells an upper driver to merge the lower branch in when the lower reports merge-ready; in a native stack that may fight GitHub's own rebase. Neither the spec nor git.md says. Found by the m4 worker.
+Outcome: decided: (a) keep item 4 for native stacks, citing S1
+Note: "a" (Owner, 2026-12-10). prs.md item 4 tells an upper driver to merge the lower branch in when the lower reports merge-ready; in a native stack that may fight GitHub's own rebase. Neither the spec nor git.md says. Found by the m4 worker.
 
 ### C4 Should the gate fall back to a plain merge when the stacks endpoint refuses?
 Kind: finding
@@ -513,6 +514,13 @@ from GitHub's docs at build time (Q4):
   match.
 
 Checks: as s1. Each claim about GitHub cites a docs URL.
+
+#### ⬜ s4 - [exec] prs.md: the merge-ready sync holds for native stacks
+State: running session_01BNKwNXeApeAHsNzrqUgUjW, since 00:53 UTC.
+
+Added at S1 from C2 (D25). In `plugins/personal/skills/personal-plan-orchestrate/prs.md` "Stacks", say item 4's merge-ready sync applies to native stacks too, citing the S1 trial: #227's driver merged #226's new head in, and native stack 228 still squash-merged as two commits.
+
+Checks: `make -C agents -j4 -O validate test`.
 
 ### ⬜ m3 - Plan time delegates
 
