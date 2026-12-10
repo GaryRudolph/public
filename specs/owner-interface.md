@@ -40,7 +40,7 @@ change, in this repo or an organization's standards; the FYI template is
 the one shape every skill uses for a non-blocking update.
 Built for it now (under ~10% extra): the rubric lives in the skill's
 `reference.md`, so another repo's standards can cite it.
-Deferred, with trigger: a full audit of the existing standards (the rest of
+Deferred, with trigger: the open `test` verdicts, each settled by its first sample: reversible-means-go and the per-step FYI (the next five ad-hoc task-branch sessions: more than about one redirect or revert in five pauses at shape-fixing steps only), the FYI checkpoint template, widening order and End state (the next three plans: no reply to a checkpoint, an unchanged first milestone or an End state that changes no step cuts it), core.md's readability, consistency and comments lines (one feature built with and without them), "Verify git email" (agent commits' emails since 2026-04), and "Read the doctor" (one runner session in a repo whose doctor fails); a full audit of the existing standards (the rest of
 the standards beyond `core.md`, once m3.s3 shows the rubric holds up); a measured,
 with-and-without eval per rule (when a `test` verdict comes up on a rule
 that costs the Owner touches).

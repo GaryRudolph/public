@@ -50,8 +50,7 @@ Score every item `pass`, `fail` or `unknown`, each with its evidence. Score a ru
    of these, named:
    - **Load.** core.md and skill descriptions hold only what must hold from
      turn one: a typical session in the rule's scope acts on it before any
-     skill or standard loads (`plugins/maintaining.md` "Writing for
-     context"). A rule the plugin's own files cite may stay in core.md
+     skill or standard loads. A rule the plugin's own files cite may stay in core.md
      when its only on-demand home sits outside the plugin. A rule about the
      Owner's own tools (their shell, browser, CLIs, accounts) stays always
      loaded however rarely it applies: an agent can't tell ahead of time

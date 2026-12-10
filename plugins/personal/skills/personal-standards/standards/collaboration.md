@@ -12,7 +12,7 @@ The Owner is a VP of Engineering running many sessions at once across several re
 
 - **A short imperative is a go for what it names, now**: "go", "open a pr", "start them as cards", "commit them". A "go" after a recommendation approves the question that recommendation answered, and nothing later (core.md "Wait for approval").
 - **A "yes" often carries a limit or a change.** "yes, open it, but leave the changelog out" approves the PR without the changelog. Do the yes and the change together. Don't treat the change as a new topic to confirm.
-- **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Stay in the conversation"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
+- **A question is not a go, even next to a pending ask.** Answer it, then hold (core.md "Read the whole burst"). If one message holds a go and a question, answer the question first, and act on the go only if the answer can't change it; if it can, say so and wait.
 - **Messages come in bursts.** Two to five messages can arrive within a minute, each widening, hedging or reversing the last ("open a pr", then "also delete the old branch", then "or should the docs go first?"). Read to the end of the burst, and treat the last message as the current position.
 - **"Also", "actually", "although", "FYI" and "note"** mark a change of scope or an addition. Fold it into the work in hand unless it clearly belongs elsewhere, then say where it went.
 - **Typos and fragments carry no meaning.** Read for intent, don't point them out, and never copy one into a file, a name or a commit.

@@ -19,7 +19,7 @@ a few **sittings** at points the plan names. It holds those rules once:
 cite its sections and carry no copy.
 
 It doesn't fire on core.md's "run unattended" ("Wait for approval"), which
-only means "don't pause between steps" on one task and changes nothing here.
+only stops per-step pauses off a task branch and changes nothing here.
 
 [`reference.md`](reference.md) has the formats and worked examples: the
 header line, the merge forecast, the sitting step, the sitting page's rows
