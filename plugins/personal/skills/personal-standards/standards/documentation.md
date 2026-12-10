@@ -170,14 +170,14 @@ Large projects are broken into ordered milestones, each producing a user- or dev
 
 - **Naming:** prefix `m{N}` (lowercase) — `m1`, `m2`, …, `m13`. Avoid ambiguous generic terms like "Step" or "Phase" for this concept; reserve those for procedural steps within a milestone, algorithm steps, or onboarding-flow steps.
 - **Section heading in specs:** `### m{N} - {Short Title}` (e.g. `### m3 - Search UI (Noop Models)`)
-- **Widening order:** the first milestone is the narrowest end-to-end slice that works; each later one widens it with more cases, inputs or surfaces, never a horizontal layer (all the schema, then all the API). Among widenings, the higher priority goes first, and the plan marks its [launchable bars](#launchable-bars) in that order. A spec's `## End state` says where the widening is headed (`personal-plan` reference.md "Skeleton").
+- **Widening order:** the first milestone is the narrowest end-to-end slice that works; each later one widens it with more cases, inputs or surfaces, never a horizontal layer (all the schema, then all the API). In a plan that names [launchable bars](#launchable-bars), the higher-priority widening goes first; a set of fixes keeps its merge order (`personal-plan` reference.md "A set of fixes"). A spec's `## End state` says where the widening is headed (`personal-plan` reference.md "Skeleton").
 - **Cross-references:** write `m7` inline (not "Step 7", not "milestone 7")
 - **Commits and branches:** may reference the milestone tag, e.g. `m3 add floating search panel` or `feature/m3-search-ui`
 - **Marking complete:** no strikethrough, ever. A milestone heading starts with an empty checkbox emoji, `### ⬜ m3 - Search UI (Noop Models)`, switches it to `✅` when the milestone ships, and appends ` (done)`, which stays authoritative where the two disagree: `### ✅ m3 - Search UI (Noop Models) (done)`. The emoji leads the heading text, before the `m{N}` ID. Apply the same ⬜/✅ lead to any tracking lists or tables of contents that enumerate milestones (e.g. a `specs/README.md` checklist). Don't mark inline `m{N}` cross-references in prose, only the milestone's own heading and list entries.
 
 ### Launchable bars
 
-Launch is not an event a plan builds toward. A plan orders its milestones by priority and marks bars on that one list: each bar is the smallest run of milestones, from m1, that an audience can use for real. A bar names a readiness (launchable), never a date or a release. Argue about the order and where the bars sit, never about what's "in launch".
+Launch is not an event a plan builds toward. A plan keeps its milestones in the widening order above, higher priority first, and marks bars on that one list: each bar is the smallest run of milestones, from m1, that an audience can use for real. A bar names a readiness (launchable), never a date or a release. Argue about the order and where the bars sit, never about what's "in launch".
 
 | Bar | Used for real by |
 | --- | --- |
@@ -187,7 +187,7 @@ Launch is not an event a plan builds toward. A plan orders its milestones by pri
 
 - **Mark the bars once**, on one line at the top of the plan's `## Steps`: `Bars: dogfoodable after m3, friends & family-able after m5, launchable after m7`. A plan for something people outside the team will use names a launchable bar; the other two only where the plan uses them. A plan for internal work (a refactor, a set of fixes, the team's own tooling) names none.
 - **Each milestone after a bar says why it waits**, in one line under its heading, naming the nearest bar before it: `After launchable: sizing it needs usage data from launch.` Everything after the launchable bar is an ordered milestone, not a launch requirement.
-- **Building never pauses at a bar.** No milestone or step is a launch, freeze or release gate. When an audience gets the product, on purpose or not, it gets every milestone done by then; if the next one finishes first, it's in.
+- **Building never pauses at a bar.** No milestone or step waits for a launch or freezes for one; release work (a store submission, a tag) is an ordinary step that holds nothing after it. When an audience gets the product, on purpose or not, it gets every milestone done by then; if the next one finishes first, it's in.
 - **A platform may have its own bars**: what an app must have when it ships (`Bars (iOS): launchable after m9`). They never hold the product's: the product reaches each bar on its own milestones, and the app joins when it reaches its own.
 
 ### Steps within a milestone

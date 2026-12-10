@@ -67,7 +67,7 @@ leaves out `## Run`.
 
     ## Steps
 
-    Bars: <dogfoodable after m<N>, friends & family-able after m<N>,> launchable after m<N>
+    Bars: <the bars in order, e.g. dogfoodable after m3, launchable after m7; no line for internal work>
 
     ### ⬜ m1 - <Title>
 

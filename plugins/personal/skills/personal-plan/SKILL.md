@@ -143,7 +143,7 @@ tagger recommended unless the Owner picks the other ([Execution recommendation](
 Show the plan in chat, short enough to read on a phone:
 
 - The goal in a line; the milestones with each one's tier sequence, and the
-  `Bars:` line; the PRs
+  `Bars:` line, if any; the PRs
   in merge order with tier and risk; Execute or Orchestrate with its model
   and effort; the budget; `N new files, M modified` from Shape, naming the
   new ones; tag-tiers' proposed splits.
