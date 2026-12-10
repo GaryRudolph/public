@@ -56,8 +56,10 @@ step. Write it from reference.md "Skeleton". In it:
   `### ⬜ m{N} - Title`, each a deliverable someone could use, and
   `#### ⬜ s{N} - Title` under it, each naming the files it changes and
   the checks that prove it done (the worker's Verify layer, solo.md
-  "Review in three layers, each once"). Milestones go in [widening order](../personal-standards/standards/documentation.md#implementation-milestones),
-  and a step that fixes a shape later steps build on carries a
+  "Review in three layers, each once"). Milestones go in [widening order](../personal-standards/standards/documentation.md#implementation-milestones)
+  by priority, with the `Bars:` line and each later milestone's why as
+  [Launchable bars](../personal-standards/standards/documentation.md#launchable-bars)
+  says, and a step that fixes a shape later steps build on carries a
   `Checkpoint:` line.
 - **End state**: where the work goes past this plan, in the skeleton's
   form. With `Known: yes` or `partial`, each step that could serve a reuse
@@ -140,7 +142,8 @@ tagger recommended unless the Owner picks the other ([Execution recommendation](
 
 Show the plan in chat, short enough to read on a phone:
 
-- The goal in a line; the milestones with each one's tier sequence; the PRs
+- The goal in a line; the milestones with each one's tier sequence, and the
+  `Bars:` line; the PRs
   in merge order with tier and risk; Execute or Orchestrate with its model
   and effort; the budget; `N new files, M modified` from Shape, naming the
   new ones; tag-tiers' proposed splits.
