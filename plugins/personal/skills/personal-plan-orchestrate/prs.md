@@ -152,7 +152,10 @@ a PR that waits for the Owner.
    did, the change's tier. In between, the lower PR's review-fix pushes stay
    below: each sync costs a merge and a round of checks on every layer
    above. With no driver alive the root syncs or restacks in a worktree of
-   that branch.
+   that branch. The sync at merge-ready holds for a native stack too: in the
+   squash trial (native stack 228, `specs/unattended-runs.md` Sitting S1),
+   #227's driver merged #226's new head in, and the stack still squash-merged
+   as two commits, `9a10ae5` and `58a6884`.
 5. **A conflict reopens no review.** Merging the lower branch or the default
    branch into a PR and resolving its conflicts reruns the checks only: no
    `/code-review` or `/security-review`, at any tier. The tier, which the

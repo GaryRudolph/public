@@ -94,6 +94,15 @@ A repo that wants a tag enforced, not just stated, maps it to paths in `CODEOWNE
 
 Next to the tier, one line on who or what breaks if the change is wrong (callers, users, stored data, deploys) and how reversible it is. "Every `/v1/orders` client; additive field, revert is safe" tells the reviewer more than a risk word.
 
+**Reversible without a major rewrite.** A PR is reversible when reverting its squash commit restores the prior behavior with nothing else to do. It is not reversible when any of these hold:
+
+- it writes data in a shape old code can't read;
+- a consumer outside the repo starts depending on it;
+- a later merged PR builds on it, so reverting it drags that PR too;
+- undoing it needs a coordinated change elsewhere.
+
+Only revert-alone counts: a rollback that takes a migration, a second PR or a change in another repo isn't one. The test applies to every merge the root makes, in a run under any profile or not, and it can only make the root decline: a PR that fails it waits for the Owner, and passing it grants nothing the merge gate hasn't already cleared.
+
 ## Time to understand
 
 A reviewer should understand the change from the visible part of the description in about 2 minutes, on a phone. That's roughly 300 words, tables included. Each collapsed block fits on about one phone screen. If it doesn't fit, the writing is too long or the PR is too big.

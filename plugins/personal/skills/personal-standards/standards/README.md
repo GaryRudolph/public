@@ -63,7 +63,7 @@ Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
 - An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
 - A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
-- A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). Stacks merge bottom first.
+- A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). A needed stack is a GitHub native stack where the repo allows one and a plain chain otherwise, squash-merged either way. Stacks merge bottom first, and merging a layer merges everything below it.
 
 ### [Review Guides](review.md)
 
@@ -129,7 +129,8 @@ How one Owner runs many agents: a root session runs an approved plan from its mi
 
 - Approving the plan approves the run. The root stops only for one-way actions and for what only the Owner can decide, and keeps going on anything reversible, logging it for the walk ([When it involves the Owner](solo.md#when-it-involves-the-owner)).
 - Runner pools are capped and shared, so the root starts children one at a time, three live at most, and when a pool leaves one `PENDING` it says so and builds the rest in subagents, which hold no runner ([Sessions and worktrees](solo.md#sessions-and-worktrees)).
-- A script decides whether the root may merge; the root can only say no. The gate reads GitHub and the diff, never a label the author wrote ([PRs and merges](solo.md#prs-and-merges)).
+- Under `Optimize: unattended` a milestone boundary asks nothing and its items wait for the next planned sitting; `personal-unattended` holds the rules ([Unattended runs](solo.md#unattended-runs)).
+- A script decides whether the root may merge; the root can only say no. The gate reads GitHub and the diff, never a label the author wrote ([PRs and merges](solo.md#prs-and-merges)). A PR whose squash revert alone doesn't undo it is never a root merge ([Blast radius](review.md#blast-radius)).
 
 ### [Code Style](code-style.md)
 
