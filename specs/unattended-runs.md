@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-09 22:06 UTC. Sitting S1 open: PRs 1 (#226) and 4 (#227) merge-ready in native stack 228; PR 3 (#229) syncing onto PR 1; PR 2 built, waiting for a driver slot. Owner: needed, sitting S1: 4 decisions, 1 merge.
+Status: check-in, 2026-12-10 00:45 UTC. Sitting S1: the Owner said merge (C3); the root is squash-merging #227, which takes #226 in (native stack 228). Owner: needed, sitting S1: 4 decisions.
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
