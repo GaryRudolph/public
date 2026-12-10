@@ -57,7 +57,8 @@ step. Write it from reference.md "Skeleton". In it:
   `#### ⬜ s{N} - Title` under it, each naming the files it changes and
   the checks that prove it done (the worker's Verify layer, solo.md
   "Review in three layers, each once"). Milestones go in [widening order](../personal-standards/standards/documentation.md#implementation-milestones)
-  by priority, with the `Bars:` line and each later milestone's why as
+  by priority (a set of fixes keeps its merge order), with the `Bars:`
+  line and each later milestone's why as
   [Launchable bars](../personal-standards/standards/documentation.md#launchable-bars)
   says, and a step that fixes a shape later steps build on carries a
   `Checkpoint:` line.
