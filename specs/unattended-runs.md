@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-10 00:50 UTC. Sitting S1: #226 and #227 merged, squash trial passed; #229 restacking onto main; PR 2's driver opening it. Owner: needed, sitting S1: 3 decisions to walk (C1 next).
+Status: check-in, 2026-12-10 00:52 UTC. Sitting S1: #226 and #227 merged, squash trial passed; #229 restacking onto main; PR 2's driver opening it. Owner: needed, sitting S1: 2 decisions to walk (C2 next).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -271,8 +271,8 @@ Note: "merge" (Owner, 2026-12-10 00:44 UTC). The gate holds #226 for its floor p
 ### C1 Confirm the workers' calls (D1 to D8, D10 to D20, D22)
 Kind: decision
 Rec: (a) keep all eight as built (b) name the ones to change
-Outcome: pending
-Note:
+Outcome: decided: (a) keep all as built
+Note: "a" (Owner, 2026-12-10). D1 to D8, D10 to D20 and D22 confirmed.
 
 ### C2 What a native stack does at a lower layer's merge-ready sync
 Kind: finding
