@@ -67,9 +67,12 @@ leaves out `## Run`.
 
     ## Steps
 
+    Bars: <the bars in order, e.g. dogfoodable after m3, launchable after m7; no line for internal work>
+
     ### ⬜ m1 - <Title>
 
     <The deliverable, in a line.>
+    <After <bar>: why that bar doesn't need it; only for a milestone past a bar>
 
     #### ⬜ s1 - [tier] <Title>
 

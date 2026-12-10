@@ -5,7 +5,7 @@ Contents:
 - [What to Document](#what-to-document), [Code Comments](#code-comments) (TODO format), [Filename Case Conventions](#filename-case-conventions)
 - [Doc Audience](#doc-audience): each doc is for a person or an agent; [README Ladder](#readme-ladder): gist first, one rung at a time; [Docs Map in AGENTS.md](#docs-map-in-agentsmd): which change updates which doc
 - [Product and Technical Specs](#product-and-technical-specs): the `specs/` layout; [Runbooks](#runbooks); [Shell Snippets](#shell-snippets): fish
-- [Implementation Milestones](#implementation-milestones): `m{N}` / `s{N}` naming, ⬜/✅ markers and a trailing (done), milestone handoffs
+- [Implementation Milestones](#implementation-milestones): `m{N}` / `s{N}` naming, launchable bars, ⬜/✅ markers and a trailing (done), milestone handoffs
 - [Diagrams](#diagrams): Mermaid; durable ones in docs and specs, a PR's in its description
 - [Architecture Decision Records](#architecture-decision-records)
 - [Changelog](#changelog): entries ship as `.changelog/` fragments, not edits to `CHANGELOG.md`
@@ -170,10 +170,25 @@ Large projects are broken into ordered milestones, each producing a user- or dev
 
 - **Naming:** prefix `m{N}` (lowercase) — `m1`, `m2`, …, `m13`. Avoid ambiguous generic terms like "Step" or "Phase" for this concept; reserve those for procedural steps within a milestone, algorithm steps, or onboarding-flow steps.
 - **Section heading in specs:** `### m{N} - {Short Title}` (e.g. `### m3 - Search UI (Noop Models)`)
-- **Widening order:** the first milestone is the narrowest end-to-end slice that works; each later one widens it with more cases, inputs or surfaces, never a horizontal layer (all the schema, then all the API). A spec's `## End state` says where the widening is headed (`personal-plan` reference.md "Skeleton").
+- **Widening order:** the first milestone is the narrowest end-to-end slice that works; each later one widens it with more cases, inputs or surfaces, never a horizontal layer (all the schema, then all the API). The higher-priority widening goes first, and the plan marks its [launchable bars](#launchable-bars) on that order; a set of fixes keeps its merge order (`personal-plan` reference.md "A set of fixes"). A spec's `## End state` says where the widening is headed (`personal-plan` reference.md "Skeleton").
 - **Cross-references:** write `m7` inline (not "Step 7", not "milestone 7")
 - **Commits and branches:** may reference the milestone tag, e.g. `m3 add floating search panel` or `feature/m3-search-ui`
 - **Marking complete:** no strikethrough, ever. A milestone heading starts with an empty checkbox emoji, `### ⬜ m3 - Search UI (Noop Models)`, switches it to `✅` when the milestone ships, and appends ` (done)`, which stays authoritative where the two disagree: `### ✅ m3 - Search UI (Noop Models) (done)`. The emoji leads the heading text, before the `m{N}` ID. Apply the same ⬜/✅ lead to any tracking lists or tables of contents that enumerate milestones (e.g. a `specs/README.md` checklist). Don't mark inline `m{N}` cross-references in prose, only the milestone's own heading and list entries.
+
+### Launchable bars
+
+Launch is not an event a plan builds toward. A plan keeps its milestones in the widening order above, higher priority first, and marks bars on that one list: each bar is the smallest run of milestones, from m1, that an audience can use for real. Argue about the order and where the bars sit, never about what's "in launch". Cut the bars to these defaults unless the product's spec says otherwise:
+
+- **`dogfoodable`**: the Owner uses it for real, on their own platform for one use case, to feel whether it works and shape it before the build is committed. No billing; setup by hand or in the ops console is fine.
+- **`friends & family-able`**: invited people come in and kick the tires; it's for feedback and a little market validation. Invitees get in without the Owner's help; still no billing.
+- **`launchable`**: it can be announced. For a paid product, billing starts here, with a trial up front; paid tiers (Pro, Pro+, Enterprise) are ordered milestones like any other.
+
+The rules:
+
+- **Mark the bars once**, on one line at the top of the plan's `## Steps`: `Bars: dogfoodable after m3, friends & family-able after m5, launchable after m7`. A plan names the bars its product hasn't reached: launchable for something people outside the team will use, the other two only where the plan uses them. A plan for internal work (a refactor, a set of fixes, the team's own tooling) or a product already past launchable names none.
+- **Each milestone after a bar says why that bar doesn't need it**, in one line under its heading, naming the nearest bar before it: `After dogfoodable: the Owner can set accounts up by hand.`, `After launchable: sizing it needs usage data from launch.` Everything after the launchable bar is an ordered milestone, not a launch requirement.
+- **Building never pauses at a bar.** No milestone or step waits for a launch or freezes for one; release work (a store submission, a tag) is an ordinary step that holds nothing after it. When an audience gets the product, on purpose or not, it gets every milestone done by then; if the next one finishes first, it's in.
+- **A part may launch first**, the rest "coming soon": one platform (Android coming soon), one cloud (Google Cloud and AWS, Azure coming soon), an open core's OSS half before its paid half. The later part gets its own bar on the same line, `launchable (Android) after m9`, and never holds the product's.
 
 ### Steps within a milestone
 
