@@ -634,10 +634,10 @@ Every environment (dev, qa, staging, prod) is served from the same host names, a
 
 A person can hold several accounts (logins) and switch between them, and an account can join several organizations and switch between those. Most people have one of each, so the single case comes first ([ux.md](ux.md#one-account-one-organization)).
 
-- **Account, organization, membership** — an account is a person, keyed by the identity provider's `iss` and `sub`, and belongs to no organization. The organization is the tenant. A membership joins the two and carries the role and its [state](#resource-state) (`ACTIVE`, `SUSPENDED`). What belongs to the person (devices, passkeys, recovery codes, second factors) hangs off the account, not a membership
+- **Account, organization, membership** — an account is a person, with a UUIDv4 id like any resource, found by its unique identity-provider `iss` and `sub`, and belongs to no organization. The organization is the tenant. A membership joins the two and carries the role and its [state](#resource-state) (`ACTIVE`, `SUSPENDED`). What belongs to the person (devices, passkeys, recovery codes, second factors) hangs off the account, not a membership
 - **Isolation is a parameter and a test** — org-scoped resources live under `/organizations/{org}/…`, never scoped by a header or a token claim, and the role is read per request ([security.md](security.md#authorization)). Every org-scoped record carries the organization id, every store method on it takes the id as a required parameter, and a store conformance test proves one organization can't read another's records
 - **Accounts on a device stay apart** — each signed-in account has its own auth session and its own device keys. A key shared across accounts would let the server link a person's work and personal accounts
-- **Roles** — `OWNER` and `ADMIN` always, then `MEMBER` for one non-admin role, or `EDITOR` and `VIEWER` for two. Only an owner manages billing and what reaches it: adding or removing an owner, deleting the organization. Admins get everything else, and the last owner can't leave or demote themselves
+- **Roles** — `OWNER` and `ADMIN` always, then `MEMBER` for one non-admin role, or `EDITOR` and `VIEWER` for two. Only an owner manages billing and what reaches it: adding or removing an owner, deleting the organization. An owner can do everything an admin can, admins everything else, and the last owner can't leave or demote themselves
 
 ## Tenant Admin and Ops
 
