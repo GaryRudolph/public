@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 1 of 8 recorded; next C64
+Status: 2 of 8 recorded; next C58
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -20,7 +20,8 @@ Kind: decision
 Location: core.md "Stay in the conversation", last sentence
 Evidence: "Read the whole burst" already says "a question is never a go"; "Wait for approval" says what approves. A second statement in the same file.
 Rec: (a) cut the sentence; 42 characters
-Outcome: pending
+Outcome: decided: (a) cut
+Applied: core.md "Stay in the conversation"
 
 ## C58 🚶 walk title and the run-titles pointer
 Kind: decision
