@@ -1,10 +1,10 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-10 00:47 UTC. Sitting S1: #226 and #227 merged, squash trial passed; #229 restacking onto main; PR 2 restacked and its driver starting. Spend ~$25 against $20. Owner: needed, sitting S1: 4 decisions (C5 the budget first).
+Status: check-in, 2026-12-10 00:50 UTC. Sitting S1: #226 and #227 merged, squash trial passed; #229 restacking onto main; PR 2's driver opening it. Owner: needed, sitting S1: 3 decisions to walk (C1 next).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
-Budget: about $20 for the run (API-equivalent). Spent ~$25 as of the S1 merge (root $11.6, its subagents $7.3, drivers $2.5 + $2.3 + about $1.6 for PR 3).
+Budget: about $32 for the run (API-equivalent), raised from $20 at S1 (C5). Spent ~$25 as of the S1 merge (root $11.6, its subagents $7.3, drivers $2.5 + $2.3 + about $1.6 for PR 3).
 Optimize: unattended
 
 ## Goal
@@ -244,6 +244,7 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 - **D21, reversible: this run applies its own profile ahead of its merge, as the plan's S1 intends: the m1 to m4 boundaries ask nothing, their items wait for S1, and S1 comes due once PRs 1 and 4 report merge-ready (every other step is already built).** No main review at those boundaries: nothing has merged to `main`. Undo: hold a check-in at the next wake instead.
 - **D22, reversible: from PR 3's review, setting the profile on a live run also writes the merge forecast for unmerged PRs, and clearing it deletes every unstarted sitting step, the closing one included.** Undo: drop the clause in changes.md "The unattended profile". PR 3.
 - **D23, one-way (Owner, 2026-12-10): merge #227 with squash, taking #226 in.** The answer to C3, "merge". The root made it through `PUT .../pulls/227/merge-async` (squash, `direct_merge`, the PR's title and description), polled to `merged`; the result's `details.sha` was the merge commit, which confirms D7.
+- **D24, one-way (Owner, 2026-12-10): the run's budget is about $32.** The answer to C5, "a".
 
 ## Deviations
 
@@ -258,8 +259,8 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 ### C5 Budget: about $25 spent against $20, with PRs 2 and 3 to merge
 Kind: decision
 Rec: (a) raise the budget to $32 to finish: PR 2's driver, PR 3's restack, the two root merges and the closing PR, about $5 to $7 more (b) stop here: the root archives PR 2's driver, leaves #229 and PR 2 open for the Owner, and opens the closing PR
-Outcome: pending
-Note:
+Outcome: decided: (a) raise to $32
+Note: "a" (Owner, 2026-12-10).
 
 ### C3 Merge PR 1 (#226), and with it the squash trial on PR 4 (#227)
 Kind: merge
