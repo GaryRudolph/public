@@ -1,10 +1,10 @@
 # Owner interface
 
-Status: approved 2026-12-09, running (Execute, this session). Next: m3.s3 walk, 0 of 8. Owner: needed, the core.md walk. Branch: `claude/great-ride-somi4j`.
+Status: done 2026-12-10, all steps built; the PR waits for the Owner's merge. Owner: needed, merge. Branch: `claude/great-ride-somi4j`.
 Run branch: none (Execute: the task branch this plan is committed on)
 Root: none yet
 Handle: dipper
-Budget: about $11 for the run (API-equivalent). Spent: none.
+Budget: about $11 for the run (API-equivalent). Spent: about $16 (the session; over budget: the walk resent a large context each turn, and two cold-scoring subagents).
 
 ## Goal
 
@@ -145,7 +145,7 @@ line, where the session posts an FYI checkpoint. Done when
 `make -C agents test-orchestrate` passes (`plan_state.py` reads the
 skeleton) and this file's own End state matches the skeleton.
 
-### ⬜ m3 - personal-mvb
+### ✅ m3 - personal-mvb (done)
 
 A skill that audits a rule against the principle and says whether it
 stays.
@@ -199,7 +199,7 @@ not the verdict. A change or cut verdict on one of this plan's own rules
 is applied in this PR if reversible, else raised as a decision. Done when
 both fixtures match and every rule this plan added has a verdict.
 
-#### ⬜ s3 - [deep] Audit core.md
+#### ✅ s3 - [deep] Audit core.md (done)
 
 Per Q2, after s2 passes. Run `personal-mvb` on every rule in `core.md`.
 Where a verdict looks wrong or the rubric has nothing to say about a rule,
