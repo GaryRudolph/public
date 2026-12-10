@@ -1,0 +1,59 @@
+{
+  "repos/o/r": {"default_branch": "main"},
+  "repos/o/r/pulls/11": {
+    "number": 11, "state": "open", "draft": false, "merged": false, "title": "Add the facts script",
+    "user": {"login": "heron-bot"},
+    "base": {"ref": "main"}, "head": {"ref": "feature/a", "sha": "1111111111111111111111111111111111111111"},
+    "mergeable": true, "mergeable_state": "clean", "changed_files": 2,
+    "body": "Adds the script.\n\n## Review guide\n\nReview tier: [check] [security], because a script reads GitHub.\nBlast radius: the Owner's sittings only; revert is safe.\nReview time: ~10 min\n\n```\nReview tier: [skip]\n```\n\nAssisted-by: Claude Code\n"
+  },
+  "repos/o/r/pulls/11/files": [
+    {"filename": "scripts/sitting_facts.py", "status": "added"},
+    {"filename": "tests/test_sitting_facts.py", "status": "added"}
+  ],
+  "repos/o/r/commits/1111111111111111111111111111111111111111/check-runs": {
+    "total_count": 2,
+    "check_runs": [
+      {"name": "test", "status": "completed", "conclusion": "success"},
+      {"name": "lint", "status": "completed", "conclusion": "skipped"}
+    ]
+  },
+  "repos/o/r/commits/1111111111111111111111111111111111111111/status": {
+    "state": "success",
+    "statuses": [{"context": "ci/legacy", "state": "success"}]
+  },
+  "repos/o/r/pulls/12": {
+    "number": 12, "state": "open", "draft": true, "merged": false, "title": "Use the facts script",
+    "user": {"login": "heron-bot"},
+    "base": {"ref": "feature/a"}, "head": {"ref": "feature/b", "sha": "2222222222222222222222222222222222222222"},
+    "mergeable": null, "mergeable_state": "unknown", "changed_files": 1,
+    "body": "Uses it.\n\nStacked on o/r#11; merge after it.\n\n## Review guide\n\nReview tier: [skim], because prose.\nBlast radius: none.\n"
+  },
+  "repos/o/r/pulls/12/files": [
+    {"filename": "docs/new-name.md", "status": "renamed", "previous_filename": "docs/old-name.md"}
+  ],
+  "repos/o/r/commits/2222222222222222222222222222222222222222/check-runs": {
+    "total_count": 1,
+    "check_runs": [{"name": "test", "status": "in_progress", "conclusion": null}]
+  },
+  "repos/o/r/commits/2222222222222222222222222222222222222222/status": {"state": "pending", "statuses": []},
+  "repos/o/r/stacks?pull_request=11": [
+    {"id": 1, "number": 7, "open": true, "base": {"ref": "main"},
+     "pull_requests": [
+       {"number": 11, "state": "open", "draft": false, "merged_at": null, "head": {"ref": "feature/a", "sha": "1111111111111111111111111111111111111111"}},
+       {"number": 12, "state": "open", "draft": true, "merged_at": null, "head": {"ref": "feature/b", "sha": "2222222222222222222222222222222222222222"}}
+     ]}
+  ],
+  "repos/o/r/stacks?pull_request=12": [
+    {"id": 1, "number": 7, "open": true, "base": {"ref": "main"},
+     "pull_requests": [
+       {"number": 11, "state": "open", "draft": false, "merged_at": null, "head": {"ref": "feature/a", "sha": "1111111111111111111111111111111111111111"}},
+       {"number": 12, "state": "open", "draft": true, "merged_at": null, "head": {"ref": "feature/b", "sha": "2222222222222222222222222222222222222222"}}
+     ]}
+  ],
+  "repos/o/r/pulls?state=open": [
+    {"number": 11, "user": {"login": "Heron-Bot"}},
+    {"number": 12, "user": {"login": "heron-bot"}},
+    {"number": 13, "user": {"login": "someone-else"}}
+  ]
+}

@@ -12,7 +12,13 @@ the `merge_deploys` and `merge_prose` values, the `carved_out` paths (and a
 `refusals`: one entry per reason, each with a `class` that says what the root
 does (`not-ready`, `owner`, `one-way`). Exit 0 clears, 1 refuses, 2 means a
 read or the merge call failed (`refusals` then holds one `error` entry). With
---merge and a refusal nothing is merged.
+--merge and a refusal nothing is merged. A PR in a GitHub native stack (the PR carries a `stack` object, or
+`GET repos/{repo}/stacks?pull_request=N` lists an open stack with it) merges through the asynchronous merge
+endpoint, `PUT repos/{repo}/pulls/{n}/merge-async`, which GitHub's docs say is the only API that merges a stacked
+PR (docs.github.com/en/pull-requests/reference/stacked-pull-requests-apis-and-webhooks): still squash only, at the
+checked head, with `merge_action: direct_merge` (never a merge queue) and no `bypass_rules`, then one read of
+`merge-async/{uuid}` at a time until it says `merged`. The `base` refusal keeps this to the bottom layer: a layer
+above one has a base that isn't the default branch, and merging a layer merges every layer below it.
 
 Every fact comes from GitHub's REST API through `gh api` (a cloud proxy
 refuses GraphQL): the PR, every page of its files with their patches, check
@@ -44,6 +50,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 import urllib.parse
 
 PER_PAGE = 100
@@ -52,6 +59,8 @@ FILE_PAGES = 30  # GitHub lists at most 3,000 files of a PR
 DETAIL_MAX = 300
 LIST_MAX = 50  # paths per risk_floor entry and its not_carved; a longer list adds paths_total / not_carved_total
 CARVED_MAX = 200  # carved_out paths; a longer list adds carved_out_total
+POLL_TRIES = 30  # reads of an asynchronous merge's result, POLL_SECONDS apart, before the merge counts as unconfirmed
+POLL_SECONDS = 2
 
 TIERS = ("study", "check", "skim", "skip")
 CARVED_TIERS = ("skim", "check")  # the only tiers at which a PR with carved-out prose clears: a person reads a rule edit
@@ -163,6 +172,14 @@ class ApiError(Exception):
 
 class ReadError(Exception):
     """GitHub answered with something the gate can't read."""
+
+
+class NotSent(ReadError):
+    """The stack lookup failed before any merge call went out."""
+
+
+class Unconfirmed(ReadError):
+    """The asynchronous merge was sent and hadn't finished when the reads ran out: it may still land."""
 
 
 def gh_api(path, method="GET", fields=None):
@@ -722,21 +739,76 @@ def read_facts(repo, number, api, result):
                           if agents is not None else f"{default} has no AGENTS.md"))
     if len(files) < changed:
         out.append(refuse("files_incomplete", detail=f"GitHub listed {len(files)} of {changed} changed files"))
-    return out, {"title": pr.get("title") or "", "body": pr.get("body") or ""}
+    return out, {"title": pr.get("title") or "", "body": pr.get("body") or "", "stacked": bool(pr.get("stack"))}
+
+
+def stack_of(repo, number, api):
+    """The open native stack that holds PR `number`, or None. The one place the stacks endpoint is read
+    (docs.github.com/en/rest/pulls/stacks: GET /repos/{owner}/{repo}/stacks?pull_request=N lists the stacks
+    holding that PR). A 404 means the repo has no stacks to read; any other failure raises."""
+    try:
+        stacks = api(f"repos/{repo}/stacks?pull_request={number}")
+    except ApiError as e:
+        if e.status == 404:
+            return None
+        raise
+    if not isinstance(stacks, list):
+        raise ReadError("the stacks endpoint returned something that isn't a list")
+    for stack in stacks:
+        if stack.get("open") is not False and any(p.get("number") == number for p in stack.get("pull_requests") or []):
+            return stack
+    return None
+
+
+def merge_async(repo, number, fields, api):
+    """Squash-merge a PR in a native stack through `PUT .../merge-async`, then read `merge-async/{uuid}` until
+    it says merged. Returns {"merged": True, "sha": <merge commit>}; anything else raises, and nothing is retried."""
+    sent = {k: fields[k] for k in ("merge_method", "sha", "commit_title", "commit_message")}
+    sent["merge_action"] = "direct_merge"  # never `default`, which may queue the PR instead of merging it
+    data = api(f"repos/{repo}/pulls/{number}/merge-async", "PUT", sent)
+    for attempt in range(POLL_TRIES + 1):
+        status = data.get("status") if isinstance(data, dict) else None
+        details = data.get("details") if isinstance(data, dict) else None
+        details = details if isinstance(details, dict) else {}
+        if status == "merged":
+            if not details.get("sha"):
+                raise ReadError("the asynchronous merge says merged and names no commit")
+            return {"merged": True, "sha": details["sha"]}
+        if status != "pending":
+            raise ReadError(f"asynchronous merge ended as {short(status)}: {short(details.get('message'))}")
+        uuid = details.get("uuid")
+        if not isinstance(uuid, str) or not re.fullmatch(r"[A-Za-z0-9-]{8,64}", uuid):
+            raise ReadError("the asynchronous merge is pending and names no request id to poll")
+        if attempt == POLL_TRIES:
+            break
+        time.sleep(POLL_SECONDS)
+        data = api(f"repos/{repo}/pulls/{number}/merge-async/{uuid}")
+    raise Unconfirmed(f"asynchronous merge {uuid} still pending after {POLL_TRIES} reads; it may still land, so check the PR before doing anything else")
 
 
 def squash_merge(repo, number, verdict, meta, api):
-    """PUT the squash merge for the head the verdict saw. Mutates the verdict with the outcome."""
+    """Squash-merge the head the verdict saw: through the asynchronous endpoint for a PR in a native stack,
+    else the plain PUT. Mutates the verdict with the outcome."""
     fields = {"merge_method": "squash", "sha": verdict["head_sha"],
               "commit_title": f"{meta['title']} (#{number})", "commit_message": meta["body"]}
     try:
-        data = api(f"repos/{repo}/pulls/{number}/merge", "PUT", fields)
+        try:
+            stacked = meta.get("stacked") or stack_of(repo, number, api)
+        except Exception as e:  # noqa: BLE001 - nothing was sent yet
+            raise NotSent(f"stack lookup failed: {e}") from e
+        if stacked:
+            data = merge_async(repo, number, fields, api)
+        else:
+            data = api(f"repos/{repo}/pulls/{number}/merge", "PUT", fields)
         if not isinstance(data, dict) or data.get("merged") is not True or not data.get("sha"):
             raise ReadError(f"merge response says it did not merge: {short((data or {}).get('message'))}")
     except Exception as e:  # noqa: BLE001 - the merge failed or can't be confirmed: report it, never retry
         status = f" (HTTP {e.status})" if isinstance(e, ApiError) and e.status else ""
+        lead = ("merge not sent, nothing changed" if isinstance(e, NotSent)
+                else "merge not confirmed, it may still land" if isinstance(e, Unconfirmed)
+                else "merge not done, the head may have moved")
         verdict.update(clears=False, merged=False, refusals=[
-            refuse("error", detail=short(f"merge not done, the head may have moved: {type(e).__name__}: {e}{status}"))])
+            refuse("error", detail=short(f"{lead}: {type(e).__name__}: {e}{status}"))])
         return
     verdict.update(merged=True, merge_commit_sha=data["sha"])
 

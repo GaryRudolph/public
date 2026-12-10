@@ -551,6 +551,27 @@ def the_runs_own_file_parses_before_and_after_its_fold():
     assert any("no `<topic>-history.md`" in p for p in parse(RUN_FOLDED)["problems"])
 
 
+# A sitting is an untagged step (the Owner's, no tier; personal-unattended), with the `Optimize: unattended` header
+# line, a merge forecast below the PRs table and `Trigger:` / `Unblocks:` lines under the step. None of that is a shape fault.
+SITTING = Path(__file__).resolve().parent / "fixtures" / "sitting" / "plan.md"
+
+
+@case
+def an_untagged_sitting_step_parses_with_no_problems():
+    out = parse(SITTING.read_text())
+    assert out["problems"] == [], out["problems"]
+    steps = {s["id"]: s for s in out["steps"]}
+    assert list(steps) == ["m1.s1", "m1.s2", "m2.s1", "m2.s2"], list(steps)  # the fenced s9 is skipped
+    done, running = steps["m1.s2"], steps["m2.s2"]
+    assert (done["tier"], done["state"], done["commit"]) == (None, "done", "b2c3d4e"), done
+    assert (running["tier"], running["state"], running["holder"]) == (None, "running", "root"), running
+    assert steps["m1.s1"]["tier"] == "exec" and steps["m1.s1"]["state"] == "done"
+    assert [(p["number"], p["steps"], p["state"]) for p in out["prs"]] == [(194, ["m1.s1"], "merged"), (195, ["m2.s1"], "draft")], out["prs"]
+    # a sitting that says done with no commit is the same fault as any step's
+    no_commit = SITTING.read_text().replace("State: done `b2c3d4e`, merged", "State: done, merged")
+    assert any("m1.s2" in p and "no commit" in p for p in parse(no_commit)["problems"]), parse(no_commit)["problems"]
+
+
 def run_sections(text):
     """`## <name>` -> body, for the run's sections."""
     parts = re.split(r"^## (.*)$", text, flags=re.M)

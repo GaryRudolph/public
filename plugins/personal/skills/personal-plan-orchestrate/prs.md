@@ -40,7 +40,7 @@ state, its head commit, its checks.
 | `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
 | `built` | Checks the PR on GitHub: its draft is open and its checks are green on the reported head. Then cuts the next PR's branch from that head and starts its driver ([`waves.md`](waves.md) "Starting a child"). The row stays `draft`; the stacked row's `Base` names the branch |
 | `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
-| `merged` | For the Owner's merge: records `merged`, sends the restack message to each PR stacked on it, and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
+| `merged` | For the Owner's merge: records `merged`, restacks what sat on it ([Stacks](#stacks) items 4 and 10), and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
 
 ## Merging
 
@@ -63,7 +63,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 | The gate | The root |
 | --- | --- |
-| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when the PR's own code changed beyond resolving a conflict and wasn't reviewed since, or when the repo's own rules reserve merges. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), send the restack message to each PR stacked on it, and start what waited on the merge |
+| Clears | May merge, and still says no when the driver's report lacks the review tally the PR's tier calls for, when the PR's own code changed beyond resolving a conflict and wasn't reviewed since, when the repo's own rules reserve merges, or when [review.md](../personal-standards/standards/review.md#blast-radius) "Blast radius"'s reversibility test says the PR isn't reversible. Otherwise `python3 -I $K/merge_gate.py --repo <owner>/<repo> --pr <number> --merge`, in exactly that form (above), which checks again and squash-merges that head. Record `merged by root`, with the merge commit and the `carved_out` paths copied from the gate's output ([`file.md`](file.md) "After each event"), restack what sat on it ([Stacks](#stacks) items 4 and 10), and start what waited on the merge |
 | Refuses, class `not-ready` (a draft, CI, a pending review, an unanswered thread, a conflict) | The PR isn't merge-ready after all. Send it back to its driver. No queue item |
 | Refuses, class `owner` (the risk floor, `[study]`, `[skip]` with carved-out prose, a risk tag, another author, changes requested, no deploy declaration) | The PR waits for the Owner: a `merge` item in the queue, in merge order. Stack what depends on it and go on |
 | Refuses, class `one-way` (the merge deploys past dev, or the diff runs a migration) | Stop the line: a `one-way` item, and every step that needs the merge itself is `parked` |
@@ -74,7 +74,7 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
   the other reasons: an `owner` or `one-way` one is queued now, right after
   its base's item, so one walk covers the whole stack. With `base` alone
   the row says `ready, stacked on PR <m>`, and the root merges it itself
-  after the restack.
+  after the restack (in a native stack, once GitHub's rebase has landed).
 - **No other route.** On its own authority the root never calls a merge API
   or `gh pr merge`, never turns on auto-merge and never asks a child to
   merge. Only the Owner answers a refusal.
@@ -144,14 +144,18 @@ a PR that waits for the Owner.
    itself, it sends no sync: the restack follows within the same wake, and a
    sync first would pay a merge and a round of checks twice. When a base
    merges, by the root or by the Owner, each driver stacked
-   directly on it gets the restack message: retarget the PR, run
+   directly on it in a plain chain (item 10 for a native stack) gets the
+   restack message: retarget the PR, run
    `restack.py` (it merges the default branch in), rerun the checks and
    report merge-ready again, saying whether the restack changed its diff
    (`restack.py` prints `diff_changed`, ignoring context lines) and, when it
    did, the change's tier. In between, the lower PR's review-fix pushes stay
    below: each sync costs a merge and a round of checks on every layer
    above. With no driver alive the root syncs or restacks in a worktree of
-   that branch.
+   that branch. The sync at merge-ready holds for a native stack too: in the
+   squash trial (native stack 228, `specs/unattended-runs.md` Sitting S1),
+   #227's driver merged #226's new head in, and the stack still squash-merged
+   as two commits, `9a10ae5` and `58a6884`.
 5. **A conflict reopens no review.** Merging the lower branch or the default
    branch into a PR and resolving its conflicts reruns the checks only: no
    `/code-review` or `/security-review`, at any tier. The tier, which the
@@ -183,6 +187,32 @@ a PR that waits for the Owner.
    each layer above gets the sync message (item 4) and fixes what the change
    broke. A layer whose own code the rework changed beyond the merge has its
    review reopened: that is new code, not a conflict resolution.
+9. **Native where git.md calls for a stack.** A stack the conditions above
+   call for, at most four layers and every merge a squash, is a GitHub
+   native stack ([git.md](../personal-standards/standards/git.md#stacked-prs)
+   "Stacked PRs"). The root creates it, or extends the one its base is in,
+   through the REST endpoints
+   ([docs](https://docs.github.com/en/rest/pulls/stacks)):
+   `GET /repos/{o}/{r}/stacks?pull_request=N` to find the base's stack,
+   `POST /repos/{o}/{r}/stacks` to create one and
+   `POST /repos/{o}/{r}/stacks/{n}/add` to extend it. It records the stack in
+   the PR rows' notes (`native stack <n>`). When it falls back to a plain
+   chain (the repo or host has no native stacks, or the API refuses) it logs
+   a Deviation with the reason.
+10. **A merged base in a native stack.** The stack is native when the PR rows
+    say `native stack <n>` or `GET /repos/{o}/{r}/stacks?pull_request=N` finds
+    one for the layer above (the Owner may have made it in the UI, and then no
+    row says so: record it). GitHub rebases the layers above, so the root
+    sends no restack message. It checks on GitHub that the
+    rebase landed (the next layer's base is the default branch, its head
+    moved and its checks have run), then runs the gate on that new bottom
+    layer ([Merging](#merging)). A rebase GitHub can't finish is a conflict:
+    the layer's driver takes it as [Conflicts](#conflicts) says.
+    `restack.py` is for plain chains only.
+11. **Dissolving a native stack** (the walk changed a base, a layer was
+    dropped) goes through `POST /repos/{o}/{r}/stacks/{n}/unstack`. The root
+    logs it as a Deviation; what is left is a plain chain, restacked as item
+    4 says.
 
 ## Conflicts
 

@@ -23,14 +23,15 @@ approved plan needs no edit before its run starts.
 
 ### Header
 
-Four lines, and an optional fifth, right under the title, each on its own
-line, before the first `##` heading:
+Four lines, and up to two optional ones (`Handle:`, `Optimize:`), right under
+the title, each on its own line, before the first `##` heading:
 
     Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.
     Run branch: `run/<topic>`
     Root: session_01ABC https://claude.ai/code/session_01ABC
     Handle: plover
     Budget: about $60 API-equiv. Spent ~$14 as of check-in 1 (root $5, children $9).
+    Optimize: unattended
 
 - `Status:` opens with the state (`draft`, `approved`, `running`, `check-in`, `finished`) and
   the time of the last write (`personal-plan` writes the first two, before any root exists; the root's start sets `running`), then says what is running and what comes
@@ -49,6 +50,10 @@ line, before the first `##` heading:
   and nothing adds a line to a run already going.
 - `Budget:` holds the plan's one budget and, after each check-in, the spend
   against it ([`waiting.md`](waiting.md) "Budget").
+- `Optimize:` turns on the unattended profile (`unattended` is the only
+  value): [`personal-unattended`](../personal-unattended/SKILL.md) "The
+  profile", reference.md "The header line". The plan and a change to it set
+  or clear it, never the root on its own.
 
 ### Steps
 
@@ -72,6 +77,14 @@ in the same edit; the heading and the line always agree. Merging belongs to
 the PR's row. A folded milestone's steps are one line each
 ([Folding a finished milestone](#folding-a-finished-milestone)).
 
+A plan under the profile also has **sitting steps**: untagged, titled
+`Sitting S<n>: <name>`, with `Trigger:`, `Items:` and `Unblocks:` in the body
+(`personal-unattended` "Sitting steps"; its reference.md "The sitting step"
+has the format). They take the same `State:` line (`running root`, the page's
+link, then `done` with the commit that recorded the outcome) and name PRs as
+`#<n>` links, never `PR <n>`. The root never dispatches one
+([`waves.md`](waves.md) "What can start").
+
 ### `## PRs`
 
 One table, every PR the plan makes, in merge order with the bottom of each
@@ -92,6 +105,10 @@ stack first:
 - `Driver` is the child session that holds the PR, or `root` on a harness
   with no child sessions.
 - A PR closed without merging leaves the table, with a Deviation saying why.
+- Under the profile a **merge forecast** list sits right below the table,
+  never a column in it, since the columns are positional
+  (`personal-unattended` reference.md "The merge forecast"). It is the
+  plan's: the root never edits it.
 
 ### `## Decision log`
 
@@ -159,6 +176,11 @@ section, then four lines:
 | It stops the line | The step `parked`; a `one-way`, `decision` or `finding` item |
 | The root changes (a takeover) | `Root:` (and `Run branch:` if it moved); a Deviation naming the old root |
 | A check-in | `Status: check-in`; the `Budget:` line's spend; after the walk, each answer applied, then each finished milestone folded |
+| The gate decides a PR differently from its forecast | A Deviation naming the PR, the forecast and the gate's answer. The forecast stays |
+| A milestone boundary under the profile | The summary's items in place, the `Budget:` line's spend, and `Owner: not needed, next sitting S<n> (<trigger>)` in `Status:`; no `Status: check-in`, no queue item moved ([`checkin.md`](checkin.md) "Under the unattended profile") |
+| A sitting comes due | Its step `running root, since <time>` with the page's link, and `Owner: needed, sitting S<n>: <d> decisions, <m> merges` in `Status:` |
+| The Owner ticks the page or answers the walk | Each answer as in "After the walk", and each Owner merge as the PR's row says `merged` |
+| A sitting ends | Its step `done` with the run-branch commit and a line on what it did, the heading marked in the same edit; what was left goes to the next sitting's `Items:`. The closing sitting stays `running` while Owner items are open |
 | Any of these | The `Status:` line |
 
 ## Folding a finished milestone

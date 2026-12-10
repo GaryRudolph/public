@@ -103,7 +103,14 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    (`SKILL.md` "Which role you are").
 7. **Write the file**, commit and push. On a first start, tell the Owner in
    one short message: the file's URL on the run branch, the budget, the
-   first wave, and that nothing is needed until the first check-in.
+   first wave, and that nothing is needed until the first check-in (unless
+   step 8 opens S0).
+8. **Under `Optimize: unattended`**, when the plan has a `Sitting S0` step
+   that isn't `done`, open it now as a sitting
+   ([`checkin.md`](checkin.md) "Under the unattended profile", step 1 on:
+   its page is `personal-unattended` "Preflight" and "Building a sitting")
+   and start nothing it `Unblocks:`. A resumed S0 that is `running` goes on
+   from its page's ticks. Everything else starts as usual.
 
 ## Resuming by hand
 
