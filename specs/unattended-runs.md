@@ -1,6 +1,6 @@
 # Unattended runs and Owner sittings
 
-Status: check-in, 2026-12-10 01:04 UTC. Sitting S1: PRs 1, 3 and 4 merged; PR 2 (#230) merge-ready, held by the gate for review.md. Owner: needed, sitting S1: 1 decision (C4) and 1 merge (C6).
+Status: check-in, 2026-12-10 01:50 UTC. Sitting S1: every PR merged (#226, #227, #229, #230); squash trial passed. Left: C4, then the fold and the closing PR. Owner: needed, sitting S1: 1 decision (C4).
 Run branch: `run/unattended-runs`
 Root: session_01BNKwNbZVtAidLzcaacRMfX https://claude.ai/code/session_01BNKwNbZVtAidLzcaacRMfX
 Handle: heron
@@ -194,7 +194,7 @@ Chosen: personal-plan-orchestrate, Opus high (2026-12-09)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#226](https://github.com/GaryRudolph/public/pull/226) | `feature/m1-personal-unattended` | `main` | m1.s1-s3 | `[check]` | merged, `9a10ae5`, taken in by #227's squash merge in native stack 228 | session_01BNKwNbNnxVMGKsuYxGXf72 |
-| 2 | [#230](https://github.com/GaryRudolph/public/pull/230) | `feature/m2-unattended-standards` | `main` | m2.s1-s4 | `[check]` | ready, at `341aef9`, waits for the Owner (C6): the gate holds `standards/review.md` | session_01BNKwNXeApeAHsNzrqUgUjW |
+| 2 | [#230](https://github.com/GaryRudolph/public/pull/230) | `feature/m2-unattended-standards` | `main` | m2.s1-s4 | `[check]` | merged, `0e1a3ab`, by the Owner at S1 (C6) | session_01BNKwNXeApeAHsNzrqUgUjW |
 | 3 | [#229](https://github.com/GaryRudolph/public/pull/229) | `feature/m3-unattended-plan-time` | `main` | m3.s1-s3 | `[check]` | merged by root, `506ab31`, carved out: plugins/personal/README.md, personal-plan-change/SKILL.md, personal-plan-orchestrate/changes.md, personal-plan-tag-tiers/SKILL.md, personal-plan/SKILL.md, personal-plan/reference.md | session_01BNKwNXjLcyt6sfwWdUKSLJ |
 | 4 | [#227](https://github.com/GaryRudolph/public/pull/227) | `feature/m4-unattended-run-time` | `feature/m1-personal-unattended` (native stack) | m4.s1-s4 | `[check]` | merged, `58a6884`, by the root on the Owner's order (C3), squash through `merge-async` | session_01BNKwNboYEzGTuusHautJUP |
 
@@ -261,8 +261,8 @@ Merge forecast (this repo: `Merge deploys: dev`, `Merge prose rules: yes`):
 ### C6 Merge PR 2 (#230)
 Kind: merge
 Rec: (a) review and merge it at S1 (page M4, M5), or say merge and the root makes it (b) hold it for a later sitting
-Outcome: pending
-Note: held for `standards/review.md` (Deviation 6). Undo: revert the squash.
+Outcome: decided: merge
+Note: the Owner merged it on GitHub, 2026-12-10 01:48 UTC, as `0e1a3ab`. Held for `standards/review.md` (Deviation 6). Undo: revert the squash.
 
 ### C5 Budget: about $25 spent against $20, with PRs 2 and 3 to merge
 Kind: decision
