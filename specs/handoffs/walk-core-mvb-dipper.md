@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 2 of 8 recorded; next C58
+Status: 3 of 8 recorded; next C57
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -28,7 +28,8 @@ Kind: decision
 Location: core.md "Say where a session stands": "A walk item waiting on me takes 🚶; run titles: `personal-plan-orchestrate` briefs.md "Titles"."
 Evidence: personal-walk SKILL.md "Session title" defines 🚶 and title_guard.py enforces it; a walk only runs inside personal-walk. Run sessions get briefs.md "Titles" through their brief.
 Rec: (a) cut both clauses; about 95 characters
-Outcome: pending
+Outcome: decided: (a) cut both
+Applied: core.md "Say where a session stands"
 
 ## C57 The "handed to" line in every session
 Kind: decision
