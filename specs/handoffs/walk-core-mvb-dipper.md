@@ -2,7 +2,7 @@
 
 Source: m3.s3 of specs/owner-interface.md; verdicts and evidence in specs/handoffs/owner-interface-mvb.md
 Order: the contradiction first, then cuts and moves in core.md file order, then the code-style.md dedupe
-Status: 4 of 8 recorded; next C29
+Status: 5 of 8 recorded; next C70
 
 Answers are applied in this PR (the spec's m3.s3 says so, overriding
 personal-walk's no-fix rule). core.md cap: 14,500 characters; now 14,477.
@@ -44,7 +44,8 @@ Kind: decision
 Location: core.md "Git Conventions" "Versioning"
 Evidence: `version.txt`, "no pre-release suffixes" and "dev builds are `<release>+<sha>`" are in versioning.md and git.md and matter only at release, under personal-release.
 Rec: (a) "**Versioning**: SemVer tags `vMAJOR.MINOR.PATCH`, bumped only at release; contracts use integer majors `v1`, `v2`. versioning.md, `personal-release`"; about 90 characters
-Outcome: pending
+Outcome: decided: (a) trim
+Applied: core.md "Git Conventions"
 
 ## C70 Safari dev tools in every session
 Kind: decision

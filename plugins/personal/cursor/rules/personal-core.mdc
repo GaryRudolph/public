@@ -49,7 +49,7 @@ When guidance conflicts, project standards (the repo's own conventions, README o
 ## Git Conventions
 
 - **Branching**: GitHub Flow — `feature/name`, `fix/name`, `release/vN` or `release/vN.M`; a plan's run branch is `run/topic`
-- **Versioning**: SemVer tags `vMAJOR.MINOR.PATCH` bumped only at release (`version.txt` holds the last; no pre-release suffixes; dev builds are `<release>+<sha>`); contracts use integer majors `v1`, `v2`. versioning.md, `personal-release`
+- **Versioning**: SemVer tags `vMAJOR.MINOR.PATCH`, bumped only at release; contracts use integer majors `v1`, `v2`. versioning.md, `personal-release`
 - **Commits**: imperative mood, optional ticket prefix, 72-char subject, no period (`PROJ-123 add login endpoint`)
 - **PRs**: squash-and-merge only, the PR title and description as the commit message; one feature/fix per PR, related follow-ons folded in unless a split criterion holds (git.md "Creating")
 
