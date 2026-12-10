@@ -37,6 +37,12 @@ direct-sized test in [Driver fit](../personal-standards/standards/plan-tagging.m
 - **A set of fixes** (a list of findings, review items, "fix them
   unattended"): build the plan as reference.md "A set of fixes" says, then
   continue at step 3.
+- **Unattended**: the Owner's "optimize for unattended" sets the profile
+  (`Optimize: unattended`) from step 2 on. Otherwise, once step 3 shows
+  Orchestrate by rule 2's "needs unattended hours", and only if
+  [`personal-unattended`](../personal-unattended/SKILL.md#the-profile) "The
+  profile" says it fits, propose it in step 5's review. Never set it
+  without the Owner's yes; a yes sends the plan back to step 2 to shape.
 - Otherwise plan it.
 
 ## 2. Write or refine the file
@@ -69,6 +75,13 @@ step. Write it from reference.md "Skeleton". In it:
   a security boundary. A reversible call the root can take goes in its
   step's text with the recommendation, for the root to log (solo.md "When
   it involves the Owner").
+- **Under the profile**, shape the PRs by
+  [`personal-unattended`](../personal-unattended/SKILL.md#shaping-prs-for-the-gate)
+  "Shaping PRs for the gate", and add the `Optimize:` line, the `Merge
+  forecast:` list and the sitting steps ("Stretches and sittings", "Sitting
+  steps", "Preflight") in the formats of its reference.md "The header line",
+  "The merge forecast" and "The sitting step". It holds those rules once;
+  this skill copies none.
 - A plan that changes a contract, a flow, a schema or a repo's review
   surface also gets its "Shape of the change" from `personal-review-guide`
   in `plan` mode.
@@ -91,8 +104,9 @@ the conversation").
 Read [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md) and
 follow it on the file, as a driver (it's user-invoked only, so the Skill
 tool won't load it): it tags every step, writes `## Shape` and `## Execution`, and returns. This skill never
-carries a copy of the tiers. Its proposed splits go to the Owner in step 5;
-re-run it whenever the steps change.
+carries a copy of the tiers. Its proposed splits (under the profile,
+its shaping splits and reorders too) go to the Owner in step 5; re-run it
+whenever the steps change.
 
 ## 4. Execute or Orchestrate
 
@@ -123,6 +137,10 @@ Show the plan in chat, short enough to read on a phone:
   in merge order with tier and risk; Execute or Orchestrate with its model
   and effort; the budget; `N new files, M modified` from Shape, naming the
   new ones; tag-tiers' proposed splits.
+  Under the profile also `N of M PRs forecast to merge by the root`
+  (reference.md "The merge forecast" of `personal-unattended`) and the
+  sittings, one line each: `S<n> <name>: <trigger>`, with S0's items.
+  Without the line, the proposal to set it, with why it fits.
 - The file's link: on a runner, the pushed draft's GitHub URL; elsewhere
   its path.
 - The open questions. All of them go through `personal-walk` on the file's
