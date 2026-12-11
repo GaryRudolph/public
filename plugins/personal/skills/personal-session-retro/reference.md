@@ -14,7 +14,7 @@ the bottom, each row short enough for a phone.
 
 | Run | Date | Session | Kind | Mode | Cost | Proposals | Record |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| t1 | 2026-12-11 | passbroker product design | product spec and design | trial | ~$10 | 15: 6 keep, 3 change, 6 test | [run](2026-12-11-passbroker.md) |
+| t1 | 2026-12-11 | passbroker product design | product spec and design | trial | ~$10 | 15: 6 keep, 3 change, 6 test | `2026-12-11-passbroker.md` |
 
 `Run` is `t{N}`, numbered across all retros. `Kind` names the kind of
 session, so a later retro of the same kind reads that row's run file
