@@ -166,6 +166,7 @@ For products with native iOS and Android apps: the two codebases mirror each oth
 Product-level UX calls, the same on every platform and the web.
 
 - Design for one account and one organization first: a choice with one option never appears, but the current account and organization keep their place on screen, so a second one moves nothing ([One Account, One Organization](ux.md#one-account-one-organization)).
+- Feedback on one platform's screen applies to every platform's matching screen unless a platform's conventions differ ([Across Platforms](ux.md#across-platforms)); modals, labels and sign-in follow the [House UI Conventions](ux.md#house-ui-conventions).
 
 ## Platform-specific standards
 

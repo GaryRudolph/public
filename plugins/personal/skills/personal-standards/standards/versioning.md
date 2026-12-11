@@ -223,7 +223,17 @@ Notes:
 
 - `CFBundleShortVersionString` rejects `-`, `+`, and letters — only dotted ints. Lazy-bump avoids ever needing a non-numeric value here: TestFlight gets clean `2.4.0` builds throughout the cycle; the App Store gets `2.4.1` from the release tag. The `+sha` lives only in the in-app About string.
 - ASC enforces strictly increasing `CFBundleVersion` per `CFBundleShortVersionString`. `git rev-list --count HEAD` satisfies this naturally — it grows by one with every commit.
-- Use a separate **beta bundle ID** (`com.foo.app.beta`) so internal testers seeing `2.4.0 (...)` for weeks don't conflate it with the production `2.4.0` already shipped.
+- Each **app flavor** has its own bundle ID, URL scheme and universal-link host, so flavors install side by side and a link opens the right one. Internal testers seeing `2.4.0 (...)` for weeks on Beta don't conflate it with the production `2.4.0` already shipped:
+
+  | Flavor | Bundle ID | Delivered by | Talks to |
+  | --- | --- | --- | --- |
+  | Debug | `com.foo.app.debug` | Xcode, simulator or device | dev |
+  | Dev | `com.foo.app.dev` | TestFlight | dev |
+  | Test | `com.foo.app.test` | TestFlight | the test environment |
+  | Beta | `com.foo.app.beta` | TestFlight | prod, beside Prod on the same device to compare |
+  | Prod | `com.foo.app` | App Store | prod |
+
+  The universal-link host sits on the flavor's environment domain ([architecture.md](architecture.md#environment-domains)).
 - About-screen string is generated as `BuildInfo.swift` constants at compile time; use it on the Settings → About screen and in any debug-overlay HUD.
 
 ### Android
