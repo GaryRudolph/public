@@ -26,5 +26,9 @@ ALL_CAPS filename allowed here. Throwaway drafts and research go to `.scratch/`
 | [unattended-runs.md](unattended-runs.md) | The `Optimize: unattended` profile and the `personal-unattended` skill: shaping PRs so the merge gate clears most of them, Owner-held PRs off the bottom of chains, planned sittings as plan steps, S0 Preflight, one runbook page per sitting, and GitHub native stacks. |
 | [owner-interface.md](owner-interface.md) | Why the standards exist (three goals, the net-involvement test), the three ways an agent reaches the Owner (FYI, decision, action), reversible work that keeps going outside runs, a plan's End state and widening order, and the `personal-mvb` rubric with its first audit of `core.md`. |
 
+Two logs live in their own folders: [reviews/](reviews/README.md) for
+reviews of `main`, and [retros/](retros/README.md) for session retros, the
+register of what sessions taught the standards.
+
 The MacWhisper database spec lives in the notes repo with the whisper skills
 that use it (`specs/macwhisper-database.md` there).
