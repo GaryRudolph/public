@@ -169,7 +169,7 @@ recommendation wins.
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
 
-❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** per-dir install (recommended) **(b)** single dir **(c)** defer **(d)** later, or something else?
+❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** per-dir install (recommended, simplest) **(b)** single dir **(c)** defer **(d)** later, or something else?
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
@@ -178,7 +178,9 @@ recommendation wins.
   the position and ID, so progress shows at the bottom of the message, where
   the Owner is reading when they answer.
 - **Problem**: where and how bad, in a short paragraph.
-- **Options**: for a plain fix with no real alternative, what the fix
+- **Options**: mark the simplest viable option; when the recommendation
+  isn't it, say what the extra buys (collaboration.md "Ask 'is this worth
+  it?'"). For a plain fix with no real alternative, what the fix
   touches and what accepting it as is would cost. Apply review-agent.md's
   "Fix what's real": when it doesn't happen in real use today and the fix isn't
   trivial, recommend `Accept as is` and put it first.
