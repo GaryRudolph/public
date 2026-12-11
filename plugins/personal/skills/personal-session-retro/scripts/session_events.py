@@ -20,7 +20,7 @@ Usage: session_events.py [--grep REGEX | --signals] [--context N]
                   is read recursively
   --grep REGEX    only windows around Owner messages that match (case-
                   insensitive)
-  --signals       --grep with the SIGNALS list
+  --signals       the SIGNALS list; with --grep, either one matches
   --context N     messages kept on each side of a match (default 5)
   --agent-chars N the tail of each agent message kept (default 600; 0 keeps
                   all)
@@ -31,6 +31,7 @@ Owner messages, the time span, and what was dropped and why.
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -70,9 +71,8 @@ REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>\s*", re.S)
 def parse_args(argv):
     p = argparse.ArgumentParser(description="Clean a session's conversation for a retro.")
     p.add_argument("paths", nargs="+")
-    g = p.add_mutually_exclusive_group()
-    g.add_argument("--grep")
-    g.add_argument("--signals", action="store_true")
+    p.add_argument("--grep")
+    p.add_argument("--signals", action="store_true")
     p.add_argument("--context", type=int, default=5)
     p.add_argument("--agent-chars", type=int, default=600)
     return p.parse_args(argv)
@@ -92,10 +92,17 @@ def documents(text):
     """Every JSON value in a file: a .jsonl transcript's lines, or each
     list_events page, found even inside the wrapper a harness adds."""
     lines = [l for l in text.splitlines() if l.strip()]
-    try:
-        return [json.loads(l) for l in lines]
-    except ValueError:
-        pass
+    parsed, bad = [], 0
+    for line in lines:
+        try:
+            parsed.append(json.loads(line))
+        except ValueError:
+            bad += 1
+    if any(isinstance(d, dict) and "type" in d and "message" in d for d in parsed):
+        # a .jsonl transcript; a half-written last line is counted, not fatal
+        return parsed + [None] * bad
+    if lines and not bad:
+        return parsed
     decoder, docs, i = json.JSONDecoder(), [], 0
     while True:
         i = text.find("{", i)
@@ -167,6 +174,9 @@ def load(paths):
             continue
         nfiles += 1
         for doc in documents(text):
+            if doc is None:
+                dropped["unparseable line"] += 1
+                continue
             if not isinstance(doc, dict):
                 continue
             for kind, time, body in raw_events(doc):
@@ -196,8 +206,16 @@ def load(paths):
                         continue
                     who = "owner" if kind == "user" else "agent"
                     msgs.append({"id": uid or "", "time": time, "who": who, "text": words})
-    msgs.sort(key=lambda m: m["time"])
+    msgs.sort(key=lambda m: when(m["time"]))
     return nfiles, nevents, msgs, dropped
+
+
+def when(stamp):
+    """A sortable time: ISO strings with and without fractions compare right."""
+    try:
+        return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp(), stamp
+    except (ValueError, AttributeError):
+        return float("inf"), str(stamp)
 
 
 def selected(msgs, pattern, context):
@@ -235,7 +253,8 @@ def main(argv):
     if args.context < 0 or args.agent_chars < 0:
         print("session_events.py: --context and --agent-chars take 0 or more", file=sys.stderr)
         return 2
-    pattern = "|".join(SIGNALS) if args.signals else args.grep
+    parts = (SIGNALS if args.signals else []) + ([args.grep] if args.grep is not None else [])
+    pattern = "|".join(f"(?:{p})" for p in parts) if parts else None
     if pattern is not None:
         try:
             re.compile(pattern)
@@ -245,6 +264,9 @@ def main(argv):
     nfiles, nevents, msgs, dropped = load(args.paths)
     if not nfiles:
         print("session_events.py: no readable file in the paths given", file=sys.stderr)
+        return 1
+    if not nevents:
+        print("session_events.py: no list_events page or transcript line found in the files given", file=sys.stderr)
         return 1
     owner = sum(1 for m in msgs if m["who"] == "owner")
     span = f"{msgs[0]['time']} to {msgs[-1]['time']}" if msgs else "none"

@@ -89,12 +89,27 @@ expect_grep "keeps the Owner's message" "Never ship on a Friday"
 expect_grep "drops a compaction summary" "compaction summary 1"
 expect_grep "drops a sidechain" "subagent 1"
 expect_grep "drops meta" "meta 1"
+cp "$work/t.jsonl" "$work/half.jsonl"
+printf '{"type":"assistant","uuid":"a9","timest' >> "$work/half.jsonl"
+expect_rc "a half-written last line" 0 "$work/half.jsonl"
+expect_grep "keeps the rest" "Never ship on a Friday"
+expect_grep "counts the bad line" "unparseable line 1"
+echo 'just some notes, no JSON' > "$work/t.jsonl.none"
+cat > "$work/order.jsonl" <<'J'
+{"type":"user","uuid":"o2","timestamp":"2026-12-01T10:00:00.500Z","message":{"role":"user","content":"second"}}
+{"type":"user","uuid":"o1","timestamp":"2026-12-01T10:00:00Z","message":{"role":"user","content":"first"}}
+J
+expect_rc "mixed time formats" 0 "$work/order.jsonl"
+first=$(grep -m1 '^### ' "$work/out")
+case "$first" in *o1*) pass "orders a whole second before its fraction" ;; *) fail "time order: $first" ;; esac
 
 echo "refusals"
 expect_rc "a bad pattern is refused" 2 "$work/pages" --grep '('
 expect_rc "a negative context is refused" 2 "$work/pages" --context -1
 expect_rc "no readable file" 1 "$work/missing"
-expect_rc "--grep and --signals together" 2 "$work/pages" --grep a --signals
+expect_rc "--grep and --signals together" 0 "$work/pages" --signals --grep 'scope' --context 0
+expect_grep "either matches" "Matches: 3 Owner messages"
+expect_rc "a file with no events" 1 "$work/t.jsonl.none"
 
 if [ "$failures" -gt 0 ]; then
   echo "test-session-retro: $failures failed" >&2

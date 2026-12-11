@@ -75,7 +75,8 @@ the saved pages or the file: it keeps the Owner's own messages and the
 agent's words, drops everything else and counts what it dropped.
 
 - **Standard**: `--signals` (windows of five messages each side of a
-  signal word), plus `--grep` for what each open test looks for.
+  signal word) with `--grep` for what each open test looks for, in one
+  run: a message matching either is kept.
 - **Full**: no filter. A long session goes to subagents on the cheapest
   tier that reads well, each given a range of pages, each returning
   candidates with event ids, never raw text.
