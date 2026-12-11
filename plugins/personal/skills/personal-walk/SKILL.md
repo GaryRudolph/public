@@ -169,7 +169,7 @@ recommendation wins.
 | --- | --- | --- |
 | Config dir the installer writes | `~/.claude` | each dir in `CLAUDE_CONFIG_DIRS` |
 
-❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** per-dir install (recommended) **(b)** single dir **(c)** defer **(d)** later, or something else?
+❓ **Waiting on you:** 3 of 26 · r1.f17 **(a)** per-dir install (recommended, simplest) **(b)** single dir **(c)** defer **(d)** later, or something else?
 ```
 
 - **The header**: position (`walk_state.py`'s `next.position` of `total`), ID,
