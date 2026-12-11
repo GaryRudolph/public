@@ -156,6 +156,18 @@ Tests a rule or skill against why the standards exist, so what stays earns its p
 
 **More:** [`SKILL.md`](skills/personal-mvb/SKILL.md), [`reference.md`](skills/personal-mvb/reference.md) (the rubric).
 
+## personal-session-retro
+
+Looks back at one finished session to improve the standards for the next one like it.
+
+**You say:** `/personal-session-retro <session>`, or `/personal-session-retro <session> full`, in this repo. The session is a cloud session id or link, or a local transcript. It's user-invoked: its description stays out of every session's context.
+
+**You get:** a run file in `specs/retros/` and an updated register there: what the standards got right (so a later audit keeps it), what was skipped or wrong, what's missing, and whether a test an earlier retro left open was exercised. Standard mode reads git history, PRs and published artifacts first, rebuilds the order the session ran in, and reads the transcript only around corrections and "as a rule"; full mode reads every message of mine. Each proposal is scored by `personal-mvb`, then walked with me one per turn, and what I accept ships as one PR. Project-specific lessons go to that project's repo, not here.
+
+**Example:** `python3 scripts/session_events.py pages/ --signals` prints my messages that hold a correction or a rule, five messages either side, with what it dropped (tool calls, subagents, reminders) counted.
+
+**More:** [`SKILL.md`](skills/personal-session-retro/SKILL.md), [`reference.md`](skills/personal-session-retro/reference.md), and `specs/retros/` in this repo.
+
 ## personal-new-project
 
 Starts a project on current versions, laid out to my standards.

@@ -117,6 +117,7 @@ plugins/
       personal-repo-baseline/       <- per-repo settings the plugin can't carry; facts + merge scripts
       personal-ship-it/             <- draft PR to merge-ready: /code-review, CI, requested-review rounds; pr_state.py, fast_lane.py, hook + tests
       personal-codebase-review/     <- reviews of main: full, incremental, estate; log facts script + tests
+      personal-session-retro/       <- one session looked back on: signals, open tests, proposals; session_events.py + tests
       personal-walk/                <- decisions one item per turn: a check-in queue, a review's outcomes; answers recorded before the next item; walk_state.py + tests
       personal-plan-tag-tiers/
       personal-plan-orchestrate/
