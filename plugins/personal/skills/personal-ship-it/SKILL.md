@@ -59,7 +59,8 @@ you started for this PR; at step 5, parking takes over.
 ## 1. Open the draft
 
 Open it as soon as the work on the task branch is done and its checks pass
-locally; don't ask first (git.md "Creating"). If you aren't confident it's
+locally, or, in a long session that never reaches done, once an area is
+past the split thresholds; don't ask first (git.md "Creating"). If you aren't confident it's
 done, say what's missing instead of opening it. Fetch and rebase onto the
 latest base branch first, and rerun the checks if that brought anything
 in: this is the last time the branch is rebased (see "Keeping up with
