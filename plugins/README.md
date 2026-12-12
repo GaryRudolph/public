@@ -84,6 +84,7 @@ from what you say; you rarely name one.
 | [personal-codebase-review](personal/README.md#personal-codebase-review) | Review `main`: every line since the last review, the architecture, or duplication across repos |
 | [personal-walk](personal/README.md#personal-walk) | Go through decisions with me one at a time: a check-in, a review's findings, PR threads |
 | [personal-mvb](personal/README.md#personal-mvb) | Test a rule or skill against why the standards exist: keep, change, cut or test |
+| [personal-session-retro](personal/README.md#personal-session-retro) | Look back at one session: what the standards got right or wrong, what to add, and the tests an earlier retro left open |
 
 **Setting up repos**
 
