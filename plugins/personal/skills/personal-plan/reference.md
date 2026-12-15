@@ -148,7 +148,7 @@ starts fresh").
 ## Starting the session
 
 Pick the way by [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session)
-"Pick the way", with the Owner's yes to the start question as the one ask:
+"Pick the way", with the spec PR's merge (Execute: the Owner's yes) as the one ask:
 
 - **`create_session`**: `source_url` the primary repo, `source_revision`
   and `outcome_branch` both the branch the prompt names, `model` and
@@ -200,7 +200,6 @@ milestone per group:
 
 "Fix them unattended" approves the plan built from the list only when the
 plan fixes exactly the listed items, declines none, and has no open
-question: then step 5's approval and step 6's start question are both
-answered, so commit, push and open the spec PR without asking, then start
-once the Owner has merged it. Anything else goes
+question: then commit, push and open the spec PR without asking, and its
+merge starts the run as SKILL.md step 6 says. Anything else goes
 through the review as usual.
