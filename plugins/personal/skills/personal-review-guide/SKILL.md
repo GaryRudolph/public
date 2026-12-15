@@ -88,7 +88,11 @@ or add a worktree to get the before.
 - Who can do what, a contract or config, behavior for given inputs: a
   before/after table, three or four narrow columns, one row per actor,
   field or case.
-- Control flow, lifecycle, data: a before/after Mermaid pair, only where the
+- An API: the method and URI with a key snippet of the payload, before and
+  after.
+- Components or services: a C4 pair; classes other code builds on: a UML
+  class pair; tables: an entity-relationship pair.
+- Control flow, lifecycle: a before/after Mermaid pair, only where the
   structure changed (reference.md "Diagram recipe").
 - Review surfaces: run each surface the change touches, per its `Render`
   and `Before` lines, into `.scratch/`, the before from the surface's own
@@ -159,10 +163,11 @@ results, and `not run` with a reason for the rest. Keep the TL;DR near
 300 words.
 
 Write the TL;DR for an engineering manager who has seen neither this
-session nor the plan: no function, type or file names, only what a user
-or caller sees (review.md "Time to understand" and "Description layout").
-Before showing it, reread it as that reader: could they say what changed,
-why, and what it cost, in one sentence each, without a code name? Fix
+session nor the plan, at system level: customer- and product-facing names
+and the system's shape exactly, no implementation detail (review.md "Time
+to understand" and "Description layout"). Before showing it, reread it as
+that reader: could they say what changed, why, and what it cost, in one
+sentence each, without opening the code? Fix
 what fails, then reread the reading order as the engineer who'll open
 the diff; the today paragraph comes from the base read
 in step 3, not "per the plan". Link each reading-order path to its diff

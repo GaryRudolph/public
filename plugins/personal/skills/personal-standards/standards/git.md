@@ -191,7 +191,7 @@ Both shas come from `gh api "repos/{owner}/{repo}/pulls/<k>" --jq '.merge_commit
 
 ### PR Body
 
-The description is a review guide in two layers. The visible TL;DR is what an engineering manager needs to understand the change in about 2 minutes on a phone, with no code names: what's true today, what changes, and on a `[study]` or `[check]` PR the before and after, the trade-off and the proof; then how hard to look (the tier and blast radius). Everything for the engineer reading the code, the reading order first, is collapsed under it. Both are written for a reader who has seen neither the session nor the plan. [review.md](review.md) "Description layout" has the full example and the rules for tiers, the before and after, evidence and diagrams; the skeleton is:
+The description is a review guide in two layers. The visible TL;DR is what an engineering manager needs to understand the change in about 2 minutes on a phone, at system level (contracts, config, tables, components; no implementation detail): what's true today, what changes, and on a `[study]` or `[check]` PR the before and after, the trade-off and the proof; then how hard to look (the tier and blast radius). Everything for the engineer reading the code, the reading order first, is collapsed under it. Both are written for a reader who has seen neither the session nor the plan. [review.md](review.md) "Description layout" has the full example and the rules for tiers, the before and after, evidence and diagrams; the skeleton is:
 
 ```markdown
 Today <what's true now, and what goes wrong or is missing>.
