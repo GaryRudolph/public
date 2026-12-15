@@ -167,12 +167,11 @@ the rows below still apply.
 
 ## Runners and workstations
 
-- **A self-hosted pool** has the operator's cap, shared with the Owner's
-  other runs (`mac-vm-gary`: 4 runners, an example that can't be relied
-  on). Children queue for a runner, so the root starts them as
-  [`waves.md`](../waves.md) "Runner pools" says, and when none comes it
-  treats the pool as constrained and builds with subagents, which hold no
-  runner.
+- **A self-hosted pool** is fixed (`mac-vm-gary`: 4 runners, shared with
+  the Owner's other runs) or starts a runner per session (`gcp-linux`).
+  Children queue for a runner, so the root starts them at the pool's cap
+  and pace ([`waves.md`](../waves.md) "Runner pools"), builds past the cap
+  with subagents, which hold no runner, and does the same when none comes.
 - **A cloud runner.** The root's assigned branch is the run branch when the
   planning session started it with that branch as `outcome_branch`;
   otherwise [`start.md`](../start.md) step 2 applies. The runner's stop hook

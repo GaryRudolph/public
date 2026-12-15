@@ -48,7 +48,7 @@ A unit can start when all of these hold:
 read again at every later wake for the life of the run. A unit whose result
 doesn't decide the next wave, and doesn't need the Decision log, goes to its
 PR's driver, which picks its own subagents, even though the driver starts
-slower than a subagent would. A constrained pool is the exception
+slower than a subagent would. A pool at its cap or stalled is the exception
 ([Runner pools](#runner-pools)).
 
 A step whose output is a decision or a design note, with no code, has no
@@ -75,7 +75,7 @@ CI and review event off the root and off the costlier models.
   root builds them in a worktree of the PR's branch;
 - their result decides what the next wave is, so a subagent in this turn
   beats a child's cold start;
-- the harness has no child sessions, or the pool is constrained
+- the harness has no child sessions, or the pool is at its cap or stalled
   ([Runner pools](#runner-pools)).
 
 Push the commits to the PR's branch, then start the driver with the prompt's
@@ -102,31 +102,36 @@ The root's checkout stays on the run branch, so no unit works in it
 
 ## Runner pools
 
-A pool's runners are the operator's, shared with the Owner's other runs, and
-the count can change. `mac-vm-gary` has 4, shared: an example, and even that
-number can't be relied on. The root never assumes a runner per child, so a
-wave's size is not the number of children it starts. A child with no runner
-sits `PENDING` (seen 2026-12-07: six of seven children on that pool, 12
-hours). The Owner may get more runners, and a run on a pool with room behaves
-as it always did: the rules below cost it nothing but the order of starts.
+A child holds a runner from a pool for as long as it lives, working or
+parked on its PR. A child with no runner sits `PENDING` (seen 2026-12-07:
+six of seven children on `mac-vm-gary`, 12 hours). The cap on live children
+is the pool's, not the run's; live means started and not yet archived.
 
-- **One at a time, three live at most** (the Owner's number for now; a larger
-  pool is the Owner's to raise). Live means started and not yet archived.
-  Start one child, then check it once with the adapter's call: a child
-  already past `PENDING` (running) lets the next start in the same turn. One
-  still `PENDING` is recorded with its start time, the one fallback wake is
-  set about 10 minutes out (not 90) and the turn ends: the next start waits
-  for that wake. The root never polls or sleeps for it.
-- **A unit past the cap stays `todo`** until a live child ends.
-- **A child `PENDING` for about 20 minutes** stops all further starts. The
-  run is stalled, and the root says so in its own chat, in one line (the
-  pool if it knows it, the child, how long), and on the file's Status line:
-  the Owner reads both and can restart runners or add them. The root does
-  not take the work on itself: no building the waiting unit in a subagent,
-  no shipping its PR, no replacing or archiving the pending child, which
-  starts when a runner frees. It goes on with what it does anyway: merges,
-  restacks, answers, and the children already running. When the child
-  leaves `PENDING`, starts continue one at a time.
+| Pool | Live children |
+| --- | --- |
+| **Fixed**: a set number of runners, shared with the Owner's other runs (`mac-vm-gary`: 4, a count that can change) | Three, started one at a time (the Owner's number for now; raising it is the Owner's) |
+| **Per session**: a runner starts for each session and goes when it ends, none idle (`gcp-linux`: a Cloud Run job per session) | No cap. Start them together: a live child bills while it lives, but a run's total is about the same however many run at once |
+| Not known, or the root can't name the pool its children start in | As fixed |
+
+- **One at a time on a fixed pool.** Start one child, then check it once
+  with the adapter's call: a child already past `PENDING` (running) lets
+  the next start in the same turn. One still `PENDING` is recorded with its
+  start time, the one fallback wake is set about 10 minutes out (not 90) and
+  the turn ends: the next start waits for that wake. The root never polls or
+  sleeps for it.
+- **A unit past the cap is built in a subagent**, which holds no runner
+  ([Build without the driver](#the-default-for-a-plan-with-several-prs)).
+  Its PR's ship-only driver starts when a live child ends.
+- **A child `PENDING` for about 20 minutes**, on any pool, stops all further
+  starts. The run is stalled, and the root says so in its own chat, in one
+  line (the pool if it knows it, the child, how long), and on the file's
+  Status line: the Owner reads both and can restart runners or add them.
+  The pending child keeps its unit: the root doesn't build that unit, ship
+  its PR, or replace or archive the child, which starts when a runner frees.
+  Other units are built in subagents as past the cap, and while the stall
+  lasts the root ships their PRs itself, with a Deviation. It goes on with
+  merges, restacks, answers, and the children already running. When the
+  child leaves `PENDING`, starts continue at the pool's pace.
 - A child that started and disconnected is "Checking a child"'s
   replacement, which waits its turn under the same rules.
 
@@ -168,8 +173,9 @@ resize hits every match), collide in ways that look like flaky tests.
    base is the default branch's head, or the lower PR's for a stacked one
    (the head its built report names). A child can only start from a revision the remote has, and the file then
    holds each PR's branch before its driver reports.
-2. Check [Runner pools](#runner-pools): fewer than three live, and no child
-   `PENDING` past the threshold. Otherwise the unit stays `todo`.
+2. Check [Runner pools](#runner-pools): fewer live than the pool's cap, and
+   no child `PENDING` past the threshold. Otherwise the steps go to a
+   subagent, and a driver for steps already built waits for a slot.
 3. Start it on that branch with the adapter's call and the prompt from
    [`briefs.md`](briefs.md). A driver whose PR a later unit will stack on
    gets the prompt's built-report part.
