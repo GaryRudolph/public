@@ -62,8 +62,8 @@ LINE_START = r"(?:^|\n|\\n)[ \t]*"
 # line is a risk tag or part of the reason, and a `Review tier: [check]` quoted inside a sentence,
 # before or after the guide's own line, is an example, not the tier.
 TAGGED_TIER = re.compile(LINE_START + r"Review tier:[ \t]*\[(study|check|skim|skip)\]", re.I)
-# A line of its own, not a mention: `Trade-off:`, `Tradeoff:` or `Trade off:`, a list item's included.
-TRADE_OFF = re.compile(LINE_START + r"(?:[-*][ \t]+)?Trade[- ]?off:", re.I)
+# A line of its own, not a mention: `Trade-off:`, `Tradeoff:`, `Trade off:` or a plural, a list item's included.
+TRADE_OFF = re.compile(LINE_START + r"(?:[-*][ \t]+)?Trade[- ]?offs?:", re.I)
 # A heading, not a mention.
 BEFORE_AFTER = re.compile(LINE_START + r"##+[ \t]+Before and after", re.I)
 # Evidence for a visual change: an embedded image, a link to the private page that holds them, or why not.

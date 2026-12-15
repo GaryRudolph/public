@@ -203,7 +203,7 @@ change paragraphs).
 
 The plugin's PR hook (`scripts/pr_body_guard.py`) denies a body without
 `## Review guide` and `Review tier:`, or a `[study]` or `[check]` one
-without `## Before and after`. It also denies a `[study]` or `[check]`
+without `## Before and after` or a `Trade-off:` line. It also denies a `[study]` or `[check]`
 body when the PR's diff changes a path a person may look at and the body
 has no image, `Images: <link>` line or `not rendered:` line; it passes
 when it can't work out the diff. Its message says how a repo turns it off.

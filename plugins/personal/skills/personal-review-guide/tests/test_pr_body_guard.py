@@ -313,6 +313,7 @@ check("[check] without a Trade-off line: denied, names it", run(mcp_body(NO_TRAD
 check("[study] without it: denied", run(mcp_body(NO_TRADE.replace("[check]", "[study]"))), True, "`Trade-off:` line")
 check("[skim] without it: allowed", run(mcp_body(NO_TRADE.replace("[check]", "[skim]"))), False)
 check("`Tradeoff:` spelling: allowed", run(mcp_body(NO_TRADE + "Tradeoff: none found.\n")), False)
+check("`Trade-offs:` plural: allowed", run(mcp_body(NO_TRADE + "Trade-offs: none found.\n")), False)
 check("as a list item: allowed", run(mcp_body(NO_TRADE + "- Trade-off: memory up 2 MB.\n")), False)
 check("the word only in prose: denied",
       run(mcp_body(NO_TRADE + "No trade-off: none that we know of.\n")), True, "`Trade-off:` line")
