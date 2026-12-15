@@ -234,7 +234,7 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | An API: a new or changed endpoint | The method and URI with a key snippet of the request or response payload, before and after; a table when many fields change |
 | A contract or config: fields, flags, settings, defaults, limits | A table, one row per field or setting |
 | Behavior for given inputs: validation, a guard or lint, a parser, error handling | A table, one row per input or case, with the result before and after |
-| Components or services: what's added, split or connected | A C4 diagram pair at container or component level ([Diagrams](#diagrams)) |
+| Components or services: what's added, split or connected | A C4 diagram pair at container or component level, drawn as a flowchart ([Diagrams](#diagrams)) |
 | Classes or interfaces other code builds on | A UML class diagram pair |
 | A table design or data model | A UML entity-relationship diagram pair |
 | A call path, orchestration, a lifecycle | A Mermaid pair ([Diagrams](#diagrams)) |
@@ -257,7 +257,7 @@ Draw only where structure changed, and pick the diagram that fits:
 
 | What changed | Mermaid diagram |
 | --- | --- |
-| Components, services, containers and what connects them (C4) | `C4Container` or `C4Component` |
+| Components, services, containers and what connects them (C4) | `flowchart TD`, each node `name<br/>[technology]<br/>purpose`, each edge labelled. Mermaid's own `C4Container` draws its text too small to read on a phone |
 | Classes and interfaces (UML) | `classDiagram` |
 | A request or call path between components | `sequenceDiagram` |
 | Orchestration, a pipeline, branching control flow | `flowchart TD` |
