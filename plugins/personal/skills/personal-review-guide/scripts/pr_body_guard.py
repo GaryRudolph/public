@@ -4,7 +4,8 @@
 Denies creating a pull request whose body has no `## Review guide` heading
 or no `Review tier:` line (standards/review.md "Description layout"), or
 whose `Review tier:` line says `[study]` or `[check]` with no
-`## Before and after` heading (standards/review.md "Before and after"). It
+`## Before and after` heading (standards/review.md "Before and after") or
+no `Trade-off:` line (standards/review.md "Trade-off"). It
 checks that they are present, nothing more: what they say is the
 personal-review-guide skill's job and the author's.
 
@@ -61,6 +62,8 @@ LINE_START = r"(?:^|\n|\\n)[ \t]*"
 # line is a risk tag or part of the reason, and a `Review tier: [check]` quoted inside a sentence,
 # before or after the guide's own line, is an example, not the tier.
 TAGGED_TIER = re.compile(LINE_START + r"Review tier:[ \t]*\[(study|check|skim|skip)\]", re.I)
+# A line of its own, not a mention: `Trade-off:`, `Tradeoff:` or `Trade off:`, a list item's included.
+TRADE_OFF = re.compile(LINE_START + r"(?:[-*][ \t]+)?Trade[- ]?off:", re.I)
 # A heading, not a mention.
 BEFORE_AFTER = re.compile(LINE_START + r"##+[ \t]+Before and after", re.I)
 # Evidence for a visual change: an embedded image, a link to the private page that holds them, or why not.
@@ -195,6 +198,9 @@ def decide(event):
         if deep and not BEFORE_AFTER.search(body):
             missing.append("a `## Before and after` section, which a `[study]` or `[check]` PR needs "
                            "(a table, a diagram pair, or `None: <reason>`)")
+        if deep and not TRADE_OFF.search(body):
+            missing.append("a `Trade-off:` line, which a `[study]` or `[check]` PR needs under the blast radius "
+                           "(what the change gives up if it's right, or `none found; <how that was checked>`)")
         if deep and not RENDERED.search(body):
             try:
                 shown = visual_changes(pc, kind, argv, tool_input, cwd)
@@ -222,7 +228,7 @@ def main():
             "hookEventName": "PreToolUse", "permissionDecision": "deny",
             "permissionDecisionReason": f"personal-review-guide: this PR's body has no {missing}. Write the review "
             "guide with the personal-review-guide skill (pr mode) and use its draft as the body, per "
-            "standards/review.md \"Description layout\" and \"Before and after\". A repo or machine that doesn't use review guides sets "
+            "standards/review.md \"Description layout\", \"Trade-off\" and \"Before and after\". A repo or machine that doesn't use review guides sets "
             "PERSONAL_REVIEW_GUIDE=0 in the harness environment; ask the Owner rather than setting it yourself."}}))
 
 

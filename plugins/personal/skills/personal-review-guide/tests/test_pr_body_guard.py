@@ -8,8 +8,9 @@ import sys
 import tempfile
 
 GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "pr_body_guard.py")
-GOOD = "Today x.\n\nThis y.\n\n## Before and after\n\n| | Before | After |\n\n## Review guide\n\nReview tier: [check], because x.\n"
-NO_BA = "Today x.\n\n## Review guide\n\nReview tier: {tier}, because x.\n"
+GOOD = ("Today x.\n\nThis y.\n\n## Before and after\n\n| | Before | After |\n\n## Review guide\n\n"
+        "Review tier: [check], because x.\nTrade-off: none found; output unchanged.\n")
+NO_BA = "Today x.\n\n## Review guide\n\nReview tier: {tier}, because x.\nTrade-off: none found.\n"
 failures = 0
 
 
@@ -305,6 +306,19 @@ check("gh api, [study] without it: denied",
 got = run(mcp_body("## Summary"))
 check("no guide and no tier: denied for those", got, True, "`Review tier:` line")
 check("...and the section isn't asked for", None if got and "`## Before and after` section" not in got else got, False)
+
+print("trade-off")
+NO_TRADE = GOOD.replace("Trade-off: none found; output unchanged.\n", "")
+check("[check] without a Trade-off line: denied, names it", run(mcp_body(NO_TRADE)), True, "`Trade-off:` line")
+check("[study] without it: denied", run(mcp_body(NO_TRADE.replace("[check]", "[study]"))), True, "`Trade-off:` line")
+check("[skim] without it: allowed", run(mcp_body(NO_TRADE.replace("[check]", "[skim]"))), False)
+check("`Tradeoff:` spelling: allowed", run(mcp_body(NO_TRADE + "Tradeoff: none found.\n")), False)
+check("as a list item: allowed", run(mcp_body(NO_TRADE + "- Trade-off: memory up 2 MB.\n")), False)
+check("the word only in prose: denied",
+      run(mcp_body(NO_TRADE + "No trade-off: none that we know of.\n")), True, "`Trade-off:` line")
+got = run(mcp_body(NO_BA.format(tier="[check]").replace("Trade-off: none found.\n", "")))
+check("missing both: names both", got, True, "`Trade-off:` line")
+check("...and the section", got, True, "`## Before and after` section")
 
 print("a [study] or [check] PR that changes what a person looks at")
 

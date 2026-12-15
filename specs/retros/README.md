@@ -13,7 +13,8 @@ What one session at a time taught the standards: the register every
 ## Signals
 
 Evidence on rules that already exist: `worked`, `skipped`, `wrong` or
-`harvested live` (made a standard while the session ran).
+`harvested live` (made a standard while the session ran). A row the Owner
+gave directly, outside a run, names the date in place of a run.
 
 | Rule | Signal | Evidence | Run |
 | --- | --- | --- | --- |
@@ -24,6 +25,8 @@ Evidence on rules that already exist: `worked`, `skipped`, `wrong` or
 | personal-walk | worked: ten open questions in 30 minutes, mostly the recommendation | transcript | t1 |
 | collaboration.md "Ask 'is this worth it?'" | skipped: several over-built proposals cut back by the Owner | R10 in the run | t1 |
 | a repo's `AGENTS.md` "nothing private goes in this repo" | skipped: private text reached a public repo twice | R1 in the run | t1 |
+| review.md "Before and after" | worked: one row per case a user hits (each old config key, flag or tool argument, the exact error it now gives, `n/a` for new cases) showed the product change at a glance; the Owner called it great | lolay/nowline#416 | Owner 2026-12-15 |
+| review.md "Description layout", two layers and "Trade-off" | harvested live: lolay/nowline#417's visible part read at function level and never said what the 3× speedup cost, so the Owner ran a follow-up to learn there was no big trade-off | lolay/nowline#417; this rule's PR | Owner 2026-12-15 |
 
 ## Open tests
 

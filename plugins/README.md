@@ -63,7 +63,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-ship-it](personal/README.md#personal-ship-it) | Draft PR to merge-ready: code review, CI, rounds on requested reviews. Never merges itself: the Owner does, or the run's root |
-| [personal-review-guide](personal/README.md#personal-review-guide) | A PR description a reviewer can read on a phone in two minutes |
+| [personal-review-guide](personal/README.md#personal-review-guide) | A PR description with a TL;DR an engineering manager reads on a phone in two minutes, detail collapsed |
 | [personal-release](personal/README.md#personal-release) | Cut a SemVer release or hotfix and tag it |
 
 **Planning**
