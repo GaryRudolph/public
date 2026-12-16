@@ -209,13 +209,16 @@ on, then push:
 Then, with no further question:
 
 - **Start**: once the spec PR merges (Orchestrate) or on the Owner's yes
-  (Execute), start the session as reference.md "Starting the session" says
+  (Execute), and no hold stands, start the session as reference.md "Starting the session" says
   (a `create_session` child where the harness has it, else a card whose
   `tldr` names the model), confirm it with `get_session`, report its link,
   and end 🏁. From here the session's root, or the Execute session, owns
   the file: this session doesn't touch it again.
 - **Hold**: the Owner said "hold" (in chat or on the spec PR) before the
-  merge or the yes. The plan stays committed (merged, for Orchestrate) and
+  merge or the yes. A hold said in chat is written into the spec PR at once:
+  its description's last line becomes `Held: merging this approves the
+  plan and starts nothing.` On the merge wake, read that line and the
+  Owner's comments on the PR before starting: either one holds it. The plan stays committed (merged, for Orchestrate) and
   the run doesn't start. Print the prompt (reference.md "The prompt") with
   how to start it later: a new session on the header's model with that
   prompt, or "start it" here.
