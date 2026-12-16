@@ -168,14 +168,21 @@ approves the run and its start, and the run stops only at check-ins and
 stop-the-line items (solo.md "When it involves the Owner").
 
 - **Orchestrate**: merging the spec PR (step 6) is the approval and the
-  start. The Owner gives no separate yes in chat; a "go" or "approve"
-  there sends the session to step 6, nothing more.
-- **Execute**: the Owner's yes in chat, which also starts the Execute
-  session.
+  start. After the walk's last answer, go to step 6 with no question:
+  opening the spec PR is reversible, and the Owner gives no separate yes in
+  chat (a "go" or "approve" there does nothing more).
+- **Execute**: ask once, ending the turn on the reply line `a. Start the
+  Execute session (recommended)  b. Change something`. The Owner's `a`, or a
+  plain yes, starts it.
 
 Fail closed (core.md "Wait for approval"): while an open question is
 unanswered the spec PR stays a draft and no yes counts; a dismissed dialog
-or a reply that changes the plan is no start. A change goes into
+or a reply that changes the plan is no start. One
+that comes after the spec PR is ready sends it back to draft (`gh api -X POST
+repos/<owner>/<repo>/pulls/<n>/ccr/convert_to_draft` on Claude Code cloud,
+else `gh pr ready --undo`) until it is settled, and on the merge wake check
+that the file's Open questions are all answered before cutting anything:
+if one isn't, start nothing and walk it. A change goes into
 the file, then back to step 3 or this step, as it needs.
 
 ## 6. Commit, push, merge the plan, start the run
