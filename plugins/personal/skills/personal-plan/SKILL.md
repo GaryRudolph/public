@@ -174,8 +174,8 @@ stop-the-line items (solo.md "When it involves the Owner").
   session.
 
 Fail closed (core.md "Wait for approval"): while an open question is
-unanswered the spec PR stays a draft and no yes counts; a dismissed dialog,
-a reply that changes the plan, or "hold" is no start. A change goes into
+unanswered the spec PR stays a draft and no yes counts; a dismissed dialog
+or a reply that changes the plan is no start. A change goes into
 the file, then back to step 3 or this step, as it needs.
 
 ## 6. Commit, push, merge the plan, start the run
@@ -192,36 +192,41 @@ on, then push:
   run/<topic>`; exit 2 is absent): if it is, stop, because it is another
   run. Ask whether to resume it (its own `Orchestrate` prompt) or pick
   another topic. Then open a PR whose only change is the spec file, as
-  `personal-ship-it` says, its description ending with the line `Merging
-  this approves the plan and starts the run: personal-plan-orchestrate,
-  <model> <effort>, on run/<topic>. Say "hold" to merge without starting.`,
+  `personal-ship-it` says, its description carrying, above the attribution footer, the line
+  `Merging this approves the plan and starts the run: personal-plan-orchestrate,
+  <model> <effort>, on run/<topic>. Say "merge only" to merge without starting.`,
   and wait for the Owner to merge it. On a runner
   the task branch also holds the drafts under `specs/handoffs/`: the push
   before ready removes them (git.md "Merging"), so the merged PR carries
   only the spec. Nothing skips the wait. It
   is not a question and the Owner's merge is the PR's own step, so the
-  status line is the merge-ready one (Status below). Once it is merged, cut `run/<topic>` fresh from the
-  default branch, which now holds the approved spec (reference.md "Cutting
-  the run branch").
+  status line is the merge-ready one (Status below).
 - **Execute**: no spec PR. The spec rides the task branch this session
   works on, and the Execute session carries on there.
 
 Then, with no further question:
 
 - **Start**: once the spec PR merges (Orchestrate) or on the Owner's yes
-  (Execute), and no hold stands, start the session as reference.md "Starting the session" says
-  (a `create_session` child where the harness has it, else a card whose
-  `tldr` names the model), confirm it with `get_session`, report its link,
-  and end 🏁. From here the session's root, or the Execute session, owns
-  the file: this session doesn't touch it again.
-- **Hold**: the Owner said "hold" (in chat or on the spec PR) before the
-  merge or the yes. A hold said in chat is written into the spec PR at once:
-  its description's last line becomes `Held: merging this approves the
-  plan and starts nothing.` On the merge wake, read that line and the
-  Owner's comments on the PR before starting: either one holds it. The plan stays committed (merged, for Orchestrate) and
-  the run doesn't start. Print the prompt (reference.md "The prompt") with
-  how to start it later: a new session on the header's model with that
-  prompt, or "start it" here.
+  (Execute), unless "merge only" stands. For Orchestrate, first cut
+  `run/<topic>` fresh from the default branch, which now holds the approved
+  spec (reference.md "Cutting the run branch"). Then start the session as
+  reference.md "Starting the session" says (a `create_session` child where
+  the harness has it, else a card whose `tldr` names the model), confirm
+  it with `get_session`, report its link, and end 🏁. From here the session's root,
+  or the Execute session, owns the file: this session doesn't touch it
+  again.
+- **Merge only** (Orchestrate): the Owner said "merge only" (in chat or on
+  the spec PR) before it merged. It is not ship-it's "hold": the PR's loop
+  keeps going to merge-ready. Record each such word as a comment on the
+  spec PR, which no review round rewrites: one said in chat at once, or
+  right after the PR opens if it came first, as `Merge only: merging this
+  approves the plan and starts nothing.`, and a later "start it" or "go"
+  as `Start on merge: merging this starts the run.` On the merge wake,
+  before cutting anything, read the PR's comments from the Owner and this
+  session: the latest of the two words wins. Under "merge only" the plan
+  stays merged, no run branch is cut, and the run doesn't start. Print the prompt (reference.md "The prompt") with how
+  to start it later: a new session on the header's model with that prompt,
+  or "start it" here.
 - **No merge** (the PR closed unmerged, or still open): nothing starts.
 
 No set digest, per-session handoffs, queue lines, Kickoff block or STOP
@@ -239,6 +244,6 @@ Status lines and titles follow core.md "Say where a session stands" and
 | ✅ **Merge-ready:** the spec PR; the run starts once you merge it | The spec PR is ready and the session waits for its merge (`personal-ship-it` "Status") |
 | 🛑 **Blocked:** \<what's needed\> | Something only the Owner can fix: a refused push, a branch rule |
 | The handed-to line (session-handover.md "Handing work to another session") | The session started (solo.md "Execution starts fresh") |
-| 🏁 **Done:** approved, held; the prompt above starts it | A hold |
+| 🏁 **Done:** approved, merge only; the prompt above starts it | "Merge only" |
 
 The Owner archives this session; it never archives itself.
