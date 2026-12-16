@@ -90,6 +90,10 @@ python3 -I "$badge" opaque.png --text dev --tint white >/dev/null 2>&1
 expect_eq "--tint without --icon exits 2" "$?" "2"
 python3 -I "$badge" opaque.png --offset 1.5 >/dev/null 2>&1
 expect_eq "fraction out of range exits 2" "$?" "2"
+python3 -I "$badge" opaque.png -o ./opaque.png >/dev/null 2>&1
+expect_eq "output onto the source exits 2" "$?" "2"
+out=$(python3 -I "$badge" opaque.png --text '50%' -o percent.png)
+expect_eq "text with a percent sign exits 0" "$?" "0"
 
 if [ "$failures" -gt 0 ]; then
     echo "$failures icon-badge test(s) failed" >&2

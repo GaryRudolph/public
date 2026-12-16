@@ -65,6 +65,8 @@ def main() -> int:
     magick = _imagemagick()
     src = Path(args.src)
     out = Path(args.output) if args.output else _default_output(src, args)
+    if out.resolve() == src.resolve():
+        _fail(f"{out} is the source; each variant is made from the original, so write it elsewhere")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         norm = work / "source.png"
@@ -215,7 +217,7 @@ def _draw_badge(magick: str, out: Path, g: Geometry, args: argparse.Namespace) -
         width, height = (max(1, round(diameter * f)) for f in TEXT_BOX)
         content = [
             "-background", "none", "-fill", args.text_color, "-font", args.font or _default_font(),
-            "-size", f"{width}x{height}", "-gravity", "center", f"caption:{args.text}",
+            "-size", f"{width}x{height}", "-gravity", "center", f"caption:{_literal(args.text)}",
         ]
     layers = ["(", *_disk(g.side, g.centre, g.radius, args.fill), ")"]
     if content:
@@ -266,6 +268,12 @@ def _disk(side: int, centre: float, radius: float, fill: str) -> list[str]:
     """A filled circle on a transparent canvas; ImageMagick puts pixel centres on whole numbers."""
     c = _px(centre)
     return ["-size", f"{side}x{side}", "xc:none", "-fill", fill, "-draw", f"circle {c},{c} {c},{_px(centre - radius)}"]
+
+
+def _literal(text: str) -> str:
+    """Text ImageMagick draws as written: % starts an escape, and a leading @ reads a file."""
+    escaped = text.replace("%", "%%")
+    return "\\" + escaped if escaped.startswith("@") else escaped
 
 
 def _px(value: float) -> str:

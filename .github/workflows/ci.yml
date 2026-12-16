@@ -7,8 +7,8 @@
 #
 # sops, age, ffmpeg, gltfpack, ImageMagick and triage are installed on both
 # so test-kit.sh, test-single-repo.sh, test-media-preview.sh,
-# test-icon-badge.sh and test-doctor.sh run; without them they print "SKIP: ..." and exit 0, which is why the last
-# step fails the job on a SKIP.
+# test-icon-badge.sh and test-doctor.sh run; without them they print
+# "SKIP: ..." and exit 0, which is why the last step fails the job on a SKIP.
 #
 # `validate` prints plugin manifest warnings (no version, no LICENSE, no
 # icon). They are known, and `claude plugin validate` exits 0 on them, so the
