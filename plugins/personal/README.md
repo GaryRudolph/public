@@ -252,6 +252,18 @@ Makes phone-sized previews of renders, video and 3D before I see them.
 
 **More:** [`SKILL.md`](skills/personal-media-preview/SKILL.md), [`media.md`](skills/personal-standards/standards/media.md).
 
+## personal-icon-badge
+
+Makes badged variants of a logo: a GitHub App or OAuth app icon, a `dev` or `stg` build.
+
+**You say:** `/personal-icon-badge` with the logo and what the badge shows. It's user-invoked: its description stays out of every session's context, so a phrase like "badge this icon" doesn't load it on its own.
+
+**You get:** the logo moved up and left with a circle badge in the lower right (an icon or short text, any colour), a knocked-out ring between them, sized so a circular crop keeps the whole badge. Each variant prints a JSON fact line, and the agent checks a square-and-circle preview before reporting.
+
+**Example:** `python3 scripts/badge.py logo.png --text dev --fill '#2f855a'` writes `logo-dev.png`.
+
+**More:** [`SKILL.md`](skills/personal-icon-badge/SKILL.md).
+
 ## personal-owner-runbook
 
 Puts the commands I have to run by hand on one page instead of in chat, so I can see what ran and which version of a command is current.

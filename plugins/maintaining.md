@@ -128,6 +128,7 @@ plugins/
       personal-plan-change/         <- the Owner's discussion of a change to a running plan; sends the root one message, writes nothing
       personal-makefile/
       personal-media-preview/       <- phone-sized previews of renders, video, stills, 3D; preview.py + tests
+      personal-icon-badge/          <- a logo's badged variants (GitHub app, dev, stg); badge.py + tests
       personal-owner-runbook/       <- commands the Owner runs by hand, as a runbook page; template + tests
   workstation/             <- needs this Mac's files
     .claude-plugin/  .codex-plugin/  .cursor-plugin/  gemini-extension.json

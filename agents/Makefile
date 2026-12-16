@@ -292,7 +292,7 @@ TEST_ENV = \
     LEGACY_JETBRAINS_GLOB="$(LEGACY_JETBRAINS_GLOB)"
 
 .PHONY: help install uninstall dry-run status doctor test test-blocks test-extensions test-hooks test-allowlists \
-        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-owner-runbook test-codebase-review test-session-retro test-media-preview test-orchestrate test-unattended test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
+        test-secrets test-release test-repo-baseline test-walk test-ship-pr test-owner-runbook test-codebase-review test-session-retro test-media-preview test-icon-badge test-orchestrate test-unattended test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-org clean-test \
         install-blocks uninstall-blocks dry-run-blocks status-blocks \
         install-extensions uninstall-extensions dry-run-extensions status-extensions \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
@@ -497,7 +497,7 @@ doctor:
 
 # The targets are independent, each in its own build/<name> sandbox that it
 # clears itself, so `make -j` runs them side by side (CI does).
-test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-unattended test-repo-baseline test-review-guide test-walk test-ship-pr test-owner-runbook test-codebase-review test-session-retro test-media-preview test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
+test: test-blocks test-extensions test-hooks test-allowlists test-manifests test-secrets test-release test-orchestrate test-unattended test-repo-baseline test-review-guide test-walk test-ship-pr test-owner-runbook test-codebase-review test-session-retro test-media-preview test-icon-badge test-origin test-card-guard test-archive-guard test-title-guard test-merge-allow test-doctor test-session-doctor test-session-start test-allowlist-scout test-claude-dirs test-roundtrip test-org
 
 # The managed settings render is current, and the org-settings issue script's tests.
 test-org:
@@ -558,6 +558,10 @@ test-owner-runbook:
 # Needs ffmpeg and ffprobe; prints SKIP and passes when they're missing.
 test-media-preview:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-media-preview/tests/test-media-preview.sh"
+
+# Needs ImageMagick (magick or convert); prints SKIP and passes when it's missing.
+test-icon-badge:
+	@bash "$(PLUGINS_DIR)/personal/skills/personal-icon-badge/tests/test-icon-badge.sh"
 
 test-codebase-review:
 	@bash "$(PLUGINS_DIR)/personal/skills/personal-codebase-review/tests/test-codebase-review.sh"
