@@ -266,7 +266,7 @@ Next
 2. Walk, in this session once 1 reports merge-ready: one item per turn;
    Later skips one to the end.
 3. Walk, at its end: outcomes posted to issue #<n>, then the fixes go to
-   personal-plan, which asks "Start the orchestrator now?".
+   personal-plan, whose spec PR starts the run when merged.
 4. Agent: the fixes, in the session step 3 starts.
 ```
 

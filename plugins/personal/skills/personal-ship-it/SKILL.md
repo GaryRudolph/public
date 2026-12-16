@@ -298,7 +298,8 @@ merges or closes, or the Owner says stop.
 Stop parking, unsubscribe from the PR, and write the final report: reference.md
 "When it merges". The session then ends. Its parent or the Owner archives
 it; it never archives itself, starts a session or queues a card for the
-merge.
+merge. The one exception is a `personal-plan` spec PR: its merge returns
+to that skill's step 6, which starts the run.
 
 ## Status
 

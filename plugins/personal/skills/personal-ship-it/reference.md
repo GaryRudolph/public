@@ -208,7 +208,8 @@ Owner, in this order:
 2. Write the final report and the 🏁 status line (a driver in a run sends
    `PR <n> merged` to the root as its prompt says). The session starts no
    session and queues no card for what the merge unblocks: the root or the
-   Owner does that. It never archives itself.
+   Owner does that (except a `personal-plan` spec PR, whose merge returns
+   to that skill's step 6 to start the run). It never archives itself.
 
 When the PR merges, the final report also says whether a review of `main`
 is due, where the repo keeps a `specs/reviews/` log: run
