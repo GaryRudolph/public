@@ -78,9 +78,10 @@ agent-first developer tooling in open source."
 
 ### The structural call: two variants, not one
 
-One resume can't sell both "VP of 500" and "EM at Anthropic". For EM, a VP
-resume reads as over-leveled and hands-off, and recruiters screen it out as a
-flight risk. Keep one source and cut two PDFs:
+Decided: the **default** resume targets VP Eng / CTO (startup) and VP /
+Director (big tech). A **second, hands-on** variant targets EM at a company
+like Anthropic. One resume can't sell both "VP of 500" and "EM": for EM, a VP
+resume reads as over-leveled and hands-off. Keep one source and cut two PDFs:
 
 | | Exec (VP / CTO / Director) | EM (Anthropic-type) |
 | --- | --- | --- |
@@ -157,7 +158,10 @@ staged orbital deploys are the closest, so frame them that way in the EM cut.
 
 ## Next
 
-Fill the `[brackets]` in section 1, then build v9: the exec cut in the
-existing DOCX layout, the EM cut as a second file, both exported to PDF, and
-`resume/README.md` and `user-manual/README.md` updated per the AGENTS.md docs
-table.
+1. Gary runs `specs/handoffs/agerpoint-resume-research.md` in an Agerpoint
+   agent session and pastes its report back here.
+2. Fill section 1 from the report, choosing only `Public: yes` facts.
+3. Build v9: the default (VP Eng / CTO) in the existing DOCX layout and the
+   hands-on EM variant as a second file, both exported to PDF. Then update
+   `resume/README.md` and `user-manual/README.md` per the AGENTS.md docs
+   table.
