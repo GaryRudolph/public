@@ -5,10 +5,10 @@
 # which the secrets kits and the other scripts must support. The repo is
 # public, so macOS minutes are free.
 #
-# sops, age, ffmpeg, gltfpack and triage are installed on both so
-# test-kit.sh, test-single-repo.sh, test-media-preview.sh and test-doctor.sh
-# run; without them they print "SKIP: ..." and exit 0, which is why the last
-# step fails the job on a SKIP.
+# sops, age, ffmpeg, gltfpack, ImageMagick and triage are installed on both
+# so test-kit.sh, test-single-repo.sh, test-media-preview.sh,
+# test-icon-badge.sh and test-doctor.sh run; without them they print
+# "SKIP: ..." and exit 0, which is why the last step fails the job on a SKIP.
 #
 # `validate` prints plugin manifest warnings (no version, no LICENSE, no
 # icon). They are known, and `claude plugin validate` exits 0 on them, so the
@@ -110,7 +110,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes age ffmpeg
+          sudo apt-get install --yes age ffmpeg imagemagick
 
       - uses: nhedger/setup-sops@v3
         if: runner.os == 'Linux'
@@ -119,7 +119,7 @@ jobs:
 
       - name: Install sops and age (macOS)
         if: runner.os == 'macOS'
-        run: brew install sops age ffmpeg
+        run: brew install sops age ffmpeg imagemagick
 
       # triage runs `make doctor` in test-doctor.sh. Pinned, and checked
       # against the release's checksums like setup/claude-cloud/README.md.
@@ -156,6 +156,7 @@ jobs:
           sops --version
           age --version
           ffmpeg -version | sed -n 1p
+          { command -v magick >/dev/null && magick -version || convert -version; } | sed -n 1p
           npm ls --global gltfpack | grep gltfpack
           triage --version
 
