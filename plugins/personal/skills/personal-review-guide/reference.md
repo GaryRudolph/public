@@ -122,6 +122,7 @@ path), so the shape of the change reads without opening anything:
 ```text
 Review tier: [study], `GET /v1/orders/{id}` gains a field
 Blast radius: every orders client; additive, revert is safe
+Trade-off: an order read waits up to 2 s more when the carrier is slow
 Proof: TestCarrierTimeout fails on base, passes on head
 Review time: ~12 min
 

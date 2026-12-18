@@ -88,7 +88,11 @@ or add a worktree to get the before.
 - Who can do what, a contract or config, behavior for given inputs: a
   before/after table, three or four narrow columns, one row per actor,
   field or case.
-- Control flow, lifecycle, data: a before/after Mermaid pair, only where the
+- An API: the method and URI with a key snippet of the payload, before and
+  after.
+- Components or services: a C4 pair; classes other code builds on: a UML
+  class pair; tables: an entity-relationship pair.
+- Control flow, lifecycle: a before/after Mermaid pair, only where the
   structure changed (reference.md "Diagram recipe").
 - Review surfaces: run each surface the change touches, per its `Render`
   and `Before` lines, into `.scratch/`, the before from the surface's own
@@ -118,11 +122,15 @@ lacks, the PR it waits on) and keep the table; a screen check moved to a
 runbook still gets that line. A UI-path change with nothing visibly
 different says `not rendered: no visible change` and why.
 
-### 5. Tier, blast radius, proof, review time, docs
+### 5. Tier, blast radius, trade-off, proof, review time, docs
 
 The PR tier is the highest area tag. Write the blast radius as who or what
 breaks and how reversible it is, with how to undo it when a revert alone
-doesn't. Name the proof: the one check that fails on base and passes on
+doesn't. Write the trade-off (review.md "Trade-off"): what the change
+gives up if it's right. Weigh speed, memory, money, output or behavior,
+flexibility, compatibility and how hard the code is to change, from the
+diff and the checks that ran, and when nothing is given up, say how that
+was checked. Name the proof: the one check that fails on base and passes on
 head (review.md "Description layout", `Proof:`); run it against the base
 when you can rather than assume it fails there. Collect what only the
 Owner can settle (an open finding, an unmade decision) for the
@@ -145,16 +153,23 @@ milestone"). Write the result as the `Docs:` line, the last line of Validation
 
 ### 6. Write the draft
 
-Follow review.md "Description layout": what's true today, what changes,
-`## Before and after`, `## Review guide`, Validation, then one
-`<details>` per tier, deepest first, with `[study]` open, then Decisions.
-Validation lists only what ran, with results, and `not run` with a reason
-for the rest. Keep the visible part near 300 words.
+Follow review.md "Description layout", two layers. The visible TL;DR:
+what's true today, what changes, `## Before and after` from the outside
+in, and `## Review guide`'s decision lines (tier, blast radius, trade-off,
+proof, needs your call, review time). Collapsed under it: the reading
+order with Validation, one `<details>` per tier, deepest first, then
+Decisions, every block closed. Validation lists only what ran, with
+results, and `not run` with a reason for the rest. Keep the TL;DR near
+300 words.
 
-Write it for a reader who has seen neither this session nor the plan
-(review.md "Description layout": the title, "Today and the change" and
-the reading order). Before showing it, reread it as that reader and fix
-what they couldn't follow; the today paragraph comes from the base read
+Write the TL;DR for an engineering manager who has seen neither this
+session nor the plan, at system level: customer- and product-facing names
+and the system's shape exactly, no implementation detail (review.md "Time
+to understand" and "Description layout"). Before showing it, reread it as
+that reader: could they say what changed, why, and what it cost, in one
+sentence each, without opening the code? Fix
+what fails, then reread the reading order as the engineer who'll open
+the diff; the today paragraph comes from the base read
 in step 3, not "per the plan". Link each reading-order path to its diff
 with the anchor from step 1.
 
@@ -193,7 +208,7 @@ change paragraphs).
 
 The plugin's PR hook (`scripts/pr_body_guard.py`) denies a body without
 `## Review guide` and `Review tier:`, or a `[study]` or `[check]` one
-without `## Before and after`. It also denies a `[study]` or `[check]`
+without `## Before and after` or a `Trade-off:` line. It also denies a `[study]` or `[check]`
 body when the PR's diff changes a path a person may look at and the body
 has no image, `Images: <link>` line or `not rendered:` line; it passes
 when it can't work out the diff. Its message says how a repo turns it off.
