@@ -1,0 +1,111 @@
+# v9 hands-on: engineering manager at an AI company (Anthropic-type).
+name: Gary Rudolph
+contact: "GaryRudolph@mac.com – SF Bay Area – LinkedIn: "
+footer: v9 EM
+summary: >-
+  Engineering leader who still ships. Runs an agent-first engineering org at Agerpoint
+  that ships about 3x the features with the same team, and builds products hands-on with
+  coding agents: 1,900 commits in 2026 across Swift, Go and TypeScript. Before that, led
+  teams from 5 to 500 engineers, built and flew two spacecraft in under 18 months, and
+  cut a $1M/month cloud bill to $20K.
+blocks:
+  - kind: heading
+    text: Products & Open Source, built with coding agents (2026)
+  - kind: bullets
+    items:
+      - "**Nowline:** roadmaps as code. Open source CLI, VS Code extension and free web editor live at free.nowline.io; paid tier with real-time API and MCP server launching Jan 2027 (Go, TypeScript, GCP)"
+      - "**Desk Hound:** private, on-device AI desktop search for macOS (Swift, Core ML, MCP), launching Jan 2027"
+      - "**agent-images:** self-hosted runners for Claude Code sessions: throwaway macOS, Android and GPU machines per session"
+      - "**Agent operating model:** the standards, skills and plan orchestrator behind all of it, plus Go CLIs ghx and triage. 1,900 commits and 650+ merged PRs in 2026 (github.com/GaryRudolph/public)"
+  - kind: heading
+    text: Leadership Experience
+  - kind: role
+    title: Agerpoint, VP Engineering
+    industry: Ag Tech
+    dates: 2026-Present
+    description: AI spatial intelligence platform turning phone, drone, LiDAR and AI-glasses capture into 3D crop analytics
+    sections:
+      Business:
+        - Shipped Agerpoint Capture for Meta AI glasses on iOS and Android (Apple MFi approved), featured in Meta's Connect developer keynote; won Meta's AI Glasses Impact Grant (Catalyst tier, one of five)
+        - Set an agent-first product direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
+      People:
+        - Lead 13 engineers across Product Engineering, Data Engineering, QC and Applied AI / ML
+        - Made coding agents the default workflow in six months; about 3x the features shipped with the same team, bug rate flat, fixes same day instead of three days, under $750 per engineer per month
+        - Coach the half of the team still under-using agents through shared skills, a weekly show-and-tell and per-person usage reports
+      Engineering:
+        - "Wrote most of the agent tooling myself: an agent-optimized knowledge base (200 of its 500 commits), a shared plugin of 31 skills (planning, review, ticket-to-PR) and an AI spend tracker across Cursor, Copilot and Claude Code"
+        - Added an AI QC agent to the orthomosaic pipeline, with a remediation agent that reruns failed jobs using corrected parameters
+        - Brought Android to parity with iOS and shipped Field Work (jobs and tasks) to every Cloud customer
+  - kind: role
+    title: Muon Space, VP Software
+    industry: Aerospace
+    dates: 2024-2025
+    description: Venture-backed startup building climate and defense satellites
+    sections:
+      Business:
+        - Built, launched and operated two 2nd-generation Halo spacecraft in under 18 months for Google / Earth Fire Alliance and Hydrosat
+        - Delivered two more ground station providers, the data platform, 2nd-generation command and control, and a simulation engine; stabilized and operated the 1st-generation spacecraft for a NOAA mission
+      People:
+        - Scaled 20 to 50 engineers, 7 to 11 teams and 1 to 4 directors across flight software, FPGA, ground, platform, simulation, operations, security and IT
+        - Paired startup speed with aerospace-grade rigor to hit contract and launch schedules
+      Engineering:
+        - Biweekly, staged software deployments to orbit across every hardware generation, with CI/CD from GitHub to production and hardware testbeds
+        - Stood up ITAR security across on-premise, AWS and GovCloud; introduced Rust in production
+  - kind: role
+    title: Granular, SVP Technology & Corteva, President Digital
+    industry: ""
+    dates: 2019-2022
+    description: Corteva (DowDuPont) subsidiary and the 2nd largest digital ag platform globally
+    sections:
+      Business:
+        - Convinced Corteva leadership to merge product silos into one global product; merged 22 teams in one year
+      People:
+        - Grew from Engineering (150) to Technology (250) to Digital (500 reports, including commercial and G&A) across 7 offices in the US, CA, EU and Brazil
+      Engineering:
+        - Cut geospatial processing from $3.50 to $0.50 per acre; sub-300 ms analytics over 5 PB of machine data
+  - kind: role
+    title: Premise, SVP Technology
+    industry: Gig Economy
+    dates: 2016-2018
+    description: Crowdsourced ground-truth data and analytics for governments, NGOs and enterprises
+    sections:
+      Business:
+        - Rebuilt a $1M/month cloud platform to run at $20K/month in nine months
+      People:
+        - Led engineering, product and data science (100 people); reset the R&D culture, grew two directors into VPs
+      Engineering:
+        - Moved from AWS to Google Cloud with scale-to-zero, per-event processing and sub-second responses; offline-first mobile for areas with little or no coverage
+  - kind: role
+    title: Climate, Sr Director Engineering
+    industry: Ag Tech
+    dates: 2014-2016
+    description: Bayer subsidiary and the largest digital ag platform globally
+    sections:
+      Business:
+        - Delivered the 1st and 2nd generations of Climate FieldView ($200M revenue); moved the company to mobile-first
+      People:
+        - Led 100 engineers in 5 offices, including opening Brazil; realigned all 250 engineers by mission
+      Engineering:
+        - Modular iOS, Android and React clients over shared services, offline-capable, with open partner APIs
+  - kind: role
+    title: Lolay, Owner
+    industry: Consulting
+    dates: 2010-2014
+    description: My software company, for client apps and, since 2023, my own products
+    sections:
+      Business:
+        - Delivered 50+ mobile apps, some featured by Apple, for OpenTable, Alibaba, Hearst, Kaiser Permanente, GoDaddy and others; launched FlipSeats in 2023
+      People:
+        - Recruited 15 engineers from past teams to take apps from concept to MVP in 3-6 months
+  - kind: text
+    text: "**Earlier (1995-2010):** Citysearch, VP Technology (75 engineers; held $100M revenue against Yelp; 3-month releases to weekly). eHarmony, Director Engineering (matching at 6,000 TPS and 60 ms). Intuit, Staff Software Engineer ($2B/month in payments). Sprint Nextel, Teradyne, Lolay consulting."
+  - kind: text
+    text: "**Hands-on:** Swift, Go, TypeScript, Python, Rust. Claude Code, MCP servers, agent skills and orchestration. GCP, AWS, Terraform, GitHub Actions CI/CD to TestFlight and Cloud Run."
+  - kind: heading
+    text: Education & Patents
+  - kind: tabbed
+    lines:
+      - "2004\tMS\tSystems Architecture & Engineering, University of Southern California"
+      - "1995\tBS\tElectrical Engineering, Rensselaer Polytechnic Institute"
+      - "2014\tUS 8843882\tSystems, methods, and algorithms for software source code analytics"
+      - "2013\tUS 8977113\tMobile device video decision tree"
