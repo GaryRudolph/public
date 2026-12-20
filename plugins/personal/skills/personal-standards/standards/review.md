@@ -12,7 +12,7 @@ Contents:
 - [Description layout](#description-layout): the PR description in two layers: a visible TL;DR for an engineering manager (today and the change, the before and after, the tier, blast radius and trade-off), then collapsed blocks for the engineer reading the code
 - [Evidence](#evidence): commands and results, "not run" when it wasn't
 - [Before and after](#before-and-after): required and visible on a `[study]` or `[check]` PR; a table, a diagram pair or images, by what changed
-- [Visual changes](review-visuals.md#visual-changes): if the visual fits in the description, show it there (Mermaid for a diagram, images for what a person looks at); if it makes the PR excessively long, keep the key pair and link the rest
+- [Visual changes](review-visuals.md#visual-changes): if the visual fits in the description, show it there (Mermaid for a diagram, images for what a person looks at); if it makes the PR excessively long, keep the key pair visible and collapse or link the rest
 - [Diagrams](#diagrams): before from the base commit, after from head, only where structure changed
 - [Plan-time preview](review-visuals.md#plan-time-preview): when cheap, else at completion
 - [Review surfaces](review-visuals.md#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
@@ -238,7 +238,7 @@ A `[study]` or `[check]` PR shows what changed as a before and an after, in a `#
 | Classes or interfaces other code builds on | A UML class diagram pair |
 | A table design or data model | A UML entity-relationship diagram pair |
 | A call path, orchestration, a lifecycle | A Mermaid pair ([Diagrams](#diagrams)) |
-| Something a person looks at: a screen, a rendered diagram, a generated image, PDF or chart, a [review surface's](review-visuals.md#review-surfaces) render | The before and after as one combined image in the description when it fits; the key pair plus a link when they'd make it excessively long ([Visual changes](review-visuals.md#visual-changes)), with a table of what differs |
+| Something a person looks at: a screen, a rendered diagram, a generated image, PDF or chart, a [review surface's](review-visuals.md#review-surfaces) render | The before and after as one combined image in the description when it fits; the key pair visible and the rest collapsed or linked when they'd make it excessively long ([Visual changes](review-visuals.md#visual-changes)), with a table of what differs |
 | Text output: CLI output, an infrastructure plan | A fenced before block and after block, with a table that sums it up (an infrastructure plan only where the visibility rule below allows) |
 
 - **System level, from the outside in**: the section is part of the TL;DR, so it shows what a user, caller or operator sees, one row per case they'd hit, with the result before and after; an exact message beats "rejected". A config change, say, is each old key, flag or tool argument someone might send and what it does now, new cases marked `n/a` before. Where the system's shape changed, draw it: C4 for components and services, UML for classes and tables, the URI and a payload snippet for an API. Implementation (a private call path, a helper) is the view only when nothing at system level changed, and a performance change shows the numbers.
@@ -270,7 +270,7 @@ Draw only where structure changed, and pick the diagram that fits:
 - Regenerate on every push that changes the drawn code. A diagram that describes an earlier push is worse than none.
 - Durable architecture diagrams belong in the repo's docs or specs; the PR's diagrams describe this change.
 
-GitHub's web and mobile browser render Mermaid in PR descriptions. Rendered output (SVG or PNG from a review surface) goes in as images when it fits, and is linked when it would make the description excessively long ([Visual changes](review-visuals.md#visual-changes)); the pre-PR Artifact page embeds the same files.
+GitHub's web and mobile browser render Mermaid in PR descriptions. Rendered output (SVG or PNG from a review surface) goes in as images when it fits, and is collapsed or linked when it would make the description excessively long ([Visual changes](review-visuals.md#visual-changes)); the pre-PR Artifact page embeds the same files.
 
 ## The draft
 

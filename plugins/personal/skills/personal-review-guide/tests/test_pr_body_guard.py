@@ -308,6 +308,9 @@ check("no guide and no tier: denied for those", got, True, "`Review tier:` line"
 check("...and the section isn't asked for", None if got and "`## Before and after` section" not in got else got, False)
 
 print("trade-off")
+check("Review guide only inside a comment: denied",
+      run(mcp_body("<!--\n## Review guide\nReview tier: [skim]\n-->\nToday x.\n")), True, "`## Review guide`")
+check("a comment beside the guide: allowed", run(mcp_body("<!-- guidance -->\n" + GOOD)), False)
 NO_TRADE = GOOD.replace("Trade-off: none found; output unchanged.\n", "")
 check("[check] without a Trade-off line: denied, names it", run(mcp_body(NO_TRADE)), True, "`Trade-off:` line")
 check("[study] without it: denied", run(mcp_body(NO_TRADE.replace("[check]", "[study]"))), True, "`Trade-off:` line")
@@ -358,6 +361,11 @@ with tempfile.TemporaryDirectory() as d:
     check("UI path with ![](...): allowed", run(bash(pr.format(GOOD + "![Before and after](x.png)\n"), d)), False)
     check("UI path with Images: <link>: allowed", run(bash(pr.format(GOOD + "Images: https://claude.ai/x\n"), d)), False)
     check("UI path with not rendered: allowed", run(bash(pr.format(GOOD + "- not rendered: no Aqua session\n"), d)), False)
+    check("UI path, <img> only inside a comment: denied",
+          run(bash(pr.format(GOOD + '<!--\n<img src="x.png" alt="Before and after">\n-->\n'), d)), True,
+          "app/UI/Onboarding.swift")
+    check("UI path, <img> after an unclosed comment: denied",
+          run(bash(pr.format(GOOD + '<!-- note\n<img src="x.png">\n'), d)), True, "app/UI/Onboarding.swift")
     check("UI path, not rendered only quoted in prose: denied",
           run(bash(pr.format(GOOD + "The standard asks for `not rendered: <why>`.\n"), d)), True, "app/UI/Onboarding.swift")
     check("UI path, [skim]: allowed", run(bash(pr.format(GOOD.replace("[check]", "[skim]")), d)), False)

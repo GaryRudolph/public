@@ -26,8 +26,8 @@ harness's:
   (`mcp__.+__(...)`, `worker_guard.py`'s `HOOK_MATCHER`),
   plus `personal-review-guide`'s
   check that a new PR's body has a review guide, and a before and after
-  and a `Trade-off:` line when its tier is `[study]` or `[check]` (on `Bash` and MCP
-  `create_pull_request`), and a `PostToolUse` hook from `personal-ship-it`
+  and a `Trade-off:` line when its tier is `[study]` or `[check]`, none of it
+  inside an HTML comment (on `Bash` and MCP `create_pull_request`), and a `PostToolUse` hook from `personal-ship-it`
   that starts its loop once a PR opens, and `scripts/card_guard.py`'s check
   that a session card or cloud `create_session` carries a tier and a
   `Model:`/`Preflight:` header, and `scripts/archive_guard.py`, which puts

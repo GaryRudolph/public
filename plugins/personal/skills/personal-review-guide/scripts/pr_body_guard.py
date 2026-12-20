@@ -6,7 +6,7 @@ or no `Review tier:` line (standards/review.md "Description layout"), or
 whose `Review tier:` line says `[study]` or `[check]` with no
 `## Before and after` heading (standards/review.md "Before and after") or
 no `Trade-off:` line (standards/review.md "Trade-off"). It
-checks that they are present, nothing more: what they say is the
+checks that they are present outside HTML comments, nothing more: what they say is the
 personal-review-guide skill's job and the author's.
 
 A `[study]` or `[check]` PR whose diff changes a path that usually draws
@@ -69,6 +69,9 @@ BEFORE_AFTER = re.compile(LINE_START + r"##+[ \t]+Before and after", re.I)
 # Evidence for a visual change: an embedded image, a link to the private page that holds them, or why not.
 # `not rendered:` and `Images:` start a line (a list item's included), so a body that quotes the rule doesn't count.
 RENDERED = re.compile(r"<img\b|!\[[^\]]*\]\(|" + LINE_START + r"(?:[-*][ \t]+)?(?:Images:[ \t]*\S|not rendered:)", re.I)
+# An HTML comment, which GitHub doesn't render: a template's guidance, or an unclosed one to the end of the body.
+# Nothing inside it counts, so a template's example image or heading left in a comment doesn't pass.
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 # Up to six git calls run inside the hook's 10 s limit (hooks/claude-hooks.json).
 GIT_TIMEOUT = 1.5
 
@@ -191,6 +194,7 @@ def decide(event):
             if body is not None:
                 bodies.append((body, kind, argv))
     for body, kind, argv in bodies:
+        body = COMMENT.sub("", body)
         missing = [what for what, rx in (("a `## Review guide` heading", GUIDE), ("a `Review tier:` line", TIER))
                    if not rx.search(body)]
         tier = TAGGED_TIER.search(body)
