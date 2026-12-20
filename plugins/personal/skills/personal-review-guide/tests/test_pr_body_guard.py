@@ -307,10 +307,16 @@ got = run(mcp_body("## Summary"))
 check("no guide and no tier: denied for those", got, True, "`Review tier:` line")
 check("...and the section isn't asked for", None if got and "`## Before and after` section" not in got else got, False)
 
-print("trade-off")
+print("HTML comments")
 check("Review guide only inside a comment: denied",
       run(mcp_body("<!--\n## Review guide\nReview tier: [skim]\n-->\nToday x.\n")), True, "`## Review guide`")
 check("a comment beside the guide: allowed", run(mcp_body("<!-- guidance -->\n" + GOOD)), False)
+check("an unclosed `<!--` in inline code: allowed", run(mcp_body("After an unclosed `<!--`, x.\n\n" + GOOD)), False)
+check("an unclosed <!-- in a fence: allowed", run(mcp_body("```\n<!-- x\n```\n" + GOOD)), False)
+check("an unclosed <!-- mid-line: allowed", run(mcp_body("Use <!-- to hide notes.\n" + GOOD)), False)
+check("an unclosed <!-- starting a line: denied", run(mcp_body("<!-- x\n" + GOOD)), True, "`## Review guide`")
+
+print("trade-off")
 NO_TRADE = GOOD.replace("Trade-off: none found; output unchanged.\n", "")
 check("[check] without a Trade-off line: denied, names it", run(mcp_body(NO_TRADE)), True, "`Trade-off:` line")
 check("[study] without it: denied", run(mcp_body(NO_TRADE.replace("[check]", "[study]"))), True, "`Trade-off:` line")
@@ -366,6 +372,9 @@ with tempfile.TemporaryDirectory() as d:
           "app/UI/Onboarding.swift")
     check("UI path, <img> after an unclosed comment: denied",
           run(bash(pr.format(GOOD + '<!-- note\n<img src="x.png">\n'), d)), True, "app/UI/Onboarding.swift")
+    check("UI path, the template's placeholder image line only: denied",
+          run(bash(pr.format(GOOD + '<a href="x"><img src="https://github.com/<owner>/<repo>/raw/<sha>/a.png"></a>\n'), d)),
+          True, "app/UI/Onboarding.swift")
     check("UI path, not rendered only quoted in prose: denied",
           run(bash(pr.format(GOOD + "The standard asks for `not rendered: <why>`.\n"), d)), True, "app/UI/Onboarding.swift")
     check("UI path, [skim]: allowed", run(bash(pr.format(GOOD.replace("[check]", "[skim]")), d)), False)
