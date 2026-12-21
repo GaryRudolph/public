@@ -7,7 +7,7 @@ summary: >-
   that ships about 3x the features with the same team, and builds products hands-on with
   coding agents: 1,900 commits in 2026 across Swift, Go and TypeScript. Before that, led
   teams from 5 to 500 engineers, built and flew two spacecraft in under 18 months, and
-  led platforms running 6,000 TPS at 60 ms and sub-300 ms analytics over 5 PB of data.
+  ran platforms at 6,000 TPS and 60 ms, and sub-300 ms analytics over 5 PB of data.
 blocks:
   - kind: heading
     text: Products & Open Source, built with coding agents (2026)
