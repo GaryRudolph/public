@@ -20,6 +20,7 @@
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Scratch / handoffs / ephemeral plans
 .scratch/
