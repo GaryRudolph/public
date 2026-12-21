@@ -27,6 +27,7 @@ gave directly, outside a run, names the date in place of a run.
 | a repo's `AGENTS.md` "nothing private goes in this repo" | skipped: private text reached a public repo twice | R1 in the run | t1 |
 | review.md "Before and after" | worked: one row per case a user hits (each old config key, flag or tool argument, the exact error it now gives, `n/a` for new cases) showed the product change at a glance; the Owner called it great | lolay/nowline#416 | Owner 2026-12-15 |
 | review.md "Description layout", two layers and "Trade-off" | harvested live: lolay/nowline#417's visible part read at function level and never said what the 3× speedup cost, so the Owner ran a follow-up to learn there was no big trade-off | lolay/nowline#417; this rule's PR | Owner 2026-12-15 |
+| review-visuals.md "Visual changes" | skipped, to verify: a visual that made sense was missing from one or two PRs; may have been under another organization's rules. Two gaps found and closed: the PR hook counted the template's example `<img>` inside its HTML comment, and the template kept that image line inside the comment | Owner report, no PR named; this rule's PR | Owner 2026-12-20 |
 
 ## Open tests
 
@@ -40,3 +41,5 @@ record the signal and settle the row.
 | R14 | architecture.md: an agent-facing CLI's refusals carry a reason and an exit code | a CLI spec meant for agents | missing: `keep`; given: `cut` | t1 |
 | R15 | where a native app takes payment, and an App Review demo account per environment | an app with a subscription: does the agent raise both before the Owner | Owner raises them: `keep`; agent does: `cut` | t1 |
 | shape pass | personal-session-retro step 3 | the next retro: does the outline find an Owner-led order a correction hunt misses | finds one: keep the step; never: fold it into step 2 | t1 |
+| visual gap | none: watches the comment fix above | the next few `[study]` or `[check]` PRs that change a screen or render, in repos on this plugin: is the image there, visible in `## Before and after` | present: settle the signal as worked; missing: read that session for why, and check which rules it ran under | Owner 2026-12-20 |
+| iOS public | review-visuals.md "Images on the branch": the tap hint on public repos too | the Owner opens a public repo's PR image in the GitHub iOS app ("A public repo on iOS is not checked yet") | blank: extend the hint to public repos; renders: record it as checked | Owner 2026-12-20 |

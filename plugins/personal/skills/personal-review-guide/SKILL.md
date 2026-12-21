@@ -211,7 +211,8 @@ The plugin's PR hook (`scripts/pr_body_guard.py`) denies a body without
 without `## Before and after` or a `Trade-off:` line. It also denies a `[study]` or `[check]`
 body when the PR's diff changes a path a person may look at and the body
 has no image, `Images: <link>` line or `not rendered:` line; it passes
-when it can't work out the diff. Its message says how a repo turns it off.
+when it can't work out the diff. Nothing inside an HTML comment counts, so
+a template's example image or heading left in one doesn't pass. Its message says how a repo turns it off.
 
 ## Don't
 

@@ -4,7 +4,7 @@ How a PR shows a change a person looks at: the images, where they may be hosted,
 
 Contents:
 
-- [Visual changes](#visual-changes): if the visual fits in the description, show it there (Mermaid for a diagram, images for what a person looks at); if it makes the PR excessively long, keep the key pair and link the rest; hosting by the repo's visibility
+- [Visual changes](#visual-changes): if the visual fits in the description, show it there (Mermaid for a diagram, images for what a person looks at); if it makes the PR excessively long, keep the key pair visible and collapse or link the rest; hosting by the repo's visibility
 - [Images on the branch](#images-on-the-branch) and [on a private page](#images-on-a-private-page)
 - [Plan-time preview](#plan-time-preview): when cheap, else at completion
 - [Review surfaces](#review-surfaces): a repo's own before/after renderers, in `AGENTS.md`
@@ -17,7 +17,7 @@ The rule: if the visual fits in the description, put it there. A reviewer should
 
 - **A diagram explains it** (a flow, a structure, relations, a lifecycle): draw Mermaid ([Diagrams](review.md#diagrams)), before and after, rather than a screenshot of a diagram.
 - **A person looks at it** (a screen, a rendered diagram, a generated image, PDF or chart, an email, a [review surface's](#review-surfaces) render): the before and after as one combined image.
-- **It would make the description excessively long** (a dozen fixtures, full-page screenshots): keep the one pair that shows the point inline, and link the rest where the repo publishes them (a review gallery, a CI artifact, or Files changed for images the diff itself commits). Without such a place, trim to the pairs that fit rather than going without images.
+- **It would make the description excessively long** (a dozen fixtures, full-page screenshots): keep the one pair that shows the point inline and visible, and put the rest in a closed `<details>` block (a tier block) or link them where the repo publishes them (a review gallery, a CI artifact, or Files changed for images the diff itself commits). Collapsing is only for length: the pair in `## Before and after` is never collapsed. Trim to the pairs that fit rather than going without images.
 
 A gallery link alone isn't enough when the pair would have fit: it costs the reviewer a click, and may be closed to them. Keep the table beneath the images, since it says what to look for (`56 px` before, `72 px` after). The same applies at plan time: the preview a plan shows before implementing ([Plan-time preview](#plan-time-preview)) uses the same forms, and the completion pair is made from the real implementation.
 
