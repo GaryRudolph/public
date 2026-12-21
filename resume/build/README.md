@@ -1,6 +1,6 @@
 # Building the resume
 
-Each cut of the resume is a YAML file here, built into a Word document on v8's layout (`template.docx`): role lines with industry and dates, an italic company line, and Business / People / Engineering bullets.
+Each cut of the resume is a YAML file here, built into a Word document on the layout in `template.docx` (v8's styles, no content): role lines with industry and dates, an italic company line, and Business / People / Engineering bullets.
 
 | File | Cut |
 | --- | --- |

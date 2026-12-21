@@ -7,7 +7,7 @@ summary: >-
   that ships about 3x the features with the same team, and builds products hands-on with
   coding agents: 1,900 commits in 2026 across Swift, Go and TypeScript. Before that, led
   teams from 5 to 500 engineers, built and flew two spacecraft in under 18 months, and
-  cut a $1M/month cloud bill to $20K.
+  ran platforms serving 6,000 TPS at 60 ms and analytics over 5 PB in under 300 ms.
 blocks:
   - kind: heading
     text: Products & Open Source, built with coding agents (2026)
@@ -27,7 +27,7 @@ blocks:
     sections:
       Business:
         - Shipped Agerpoint Capture for Meta AI glasses on iOS and Android (Apple MFi approved), featured in Meta's Connect developer keynote; won Meta's AI Glasses Impact Grant (Catalyst tier, one of five)
-        - Set an agent-first product direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
+        - Set an agent-first platform direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
       People:
         - Lead 13 engineers across Product Engineering, Data Engineering, QC and Applied AI / ML
         - Made coding agents the default workflow in six months; about 3x the features shipped with the same team, bug rate flat, fixes same day instead of three days, under $750 per engineer per month

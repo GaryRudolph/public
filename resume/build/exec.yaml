@@ -3,7 +3,7 @@ name: Gary Rudolph
 contact: "GaryRudolph@mac.com – SF Bay Area – LinkedIn: "
 footer: v9
 summary: >-
-  Engineering executive who has led organizations from 5 to 500 engineers across eight
+  Engineering leader who has led organizations from 5 to 500 engineers across eight
   industries. Built and flew two spacecraft in under 18 months, rebuilt a $1M/month cloud
   platform to run at $20K/month, and merged 22 teams into one global product in a year.
   Today runs an agent-first engineering org shipping about 3x the features with the same
@@ -27,7 +27,7 @@ blocks:
     sections:
       Business:
         - Shipped Agerpoint Capture for Meta AI glasses on iOS and Android (Apple MFi approved), featured in Meta's Connect developer keynote; won Meta's AI Glasses Impact Grant (Catalyst tier, one of five)
-        - Set an agent-first product direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
+        - Set an agent-first platform direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
         - Led a company-wide AI rollout on one platform across chat, personal assistants, Slack automation and code, chosen from a 37-criteria evaluation
       People:
         - Took over 13 engineers across Product Engineering, Data Engineering, QC and Applied AI / ML
