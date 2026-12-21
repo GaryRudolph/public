@@ -27,7 +27,7 @@ blocks:
     sections:
       Business:
         - Shipped Agerpoint Capture for Meta AI glasses on iOS and Android (Apple MFi approved), featured in Meta's Connect developer keynote; won Meta's AI Glasses Impact Grant (Catalyst tier, one of five)
-        - Set an agent-first product direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
+        - Set an agent-first platform direction where customers and solution teams work through AI agents over MCP, and repeated questions graduate into product pipelines
       People:
         - Lead 13 engineers across Product Engineering, Data Engineering, QC and Applied AI / ML
         - Made coding agents the default workflow in six months; about 3x the features shipped with the same team, bug rate flat, fixes same day instead of three days, under $750 per engineer per month
