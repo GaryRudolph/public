@@ -1,4 +1,4 @@
-"""Build a resume .docx from a YAML content file, using v8 (template.docx) as the layout template.
+"""Build a resume .docx from a YAML content file, using template.docx (v8 styles) as the layout.
 
 The template's styles, tables and footer are reused, so every version keeps the
 same look: Heading 2 role lines with tabbed industry and dates, an italic one-line
@@ -59,21 +59,21 @@ def bold_parts(text):
 
 
 class Builder:
+    """Clones the template's elements, in order: title, contact, summary, Heading 1,
+    Heading 2, description, empty spacer, tabbed row, then one Business-style table."""
+
     def __init__(self, template_path):
         self.doc = docx.Document(template_path)
         paragraphs = self.doc.paragraphs
-        by_style = {}
-        for paragraph in paragraphs:
-            by_style.setdefault(paragraph.style.name, paragraph)
         self.title = paragraphs[0]._p
         self.contact = paragraphs[1]._p
         self.summary = paragraphs[2]._p
-        self.heading1 = by_style["Heading 1"]._p
-        self.heading2 = by_style["Heading 2"]._p
+        self.heading1 = paragraphs[3]._p
+        self.heading2 = paragraphs[4]._p
         self.description = paragraphs[5]._p
-        self.patents = next(p for p in paragraphs if p.text.startswith("2014\tUS"))._p
-        self.empty = next(p for p in paragraphs if not p.text and p.style.name == "Normal")._p
-        table = self.doc.tables[1]
+        self.empty = paragraphs[6]._p
+        self.patents = paragraphs[7]._p
+        table = self.doc.tables[0]
         self.table = copy.deepcopy(table._tbl)
         self.row = copy.deepcopy(table.rows[0]._tr)
         self._widen_label_column()
