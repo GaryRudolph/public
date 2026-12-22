@@ -11,7 +11,7 @@ SPAWN = "mcp__ccd_session__spawn_task"
 CREATE = "mcp__claude-code-remote__create_session"
 TITLE = "Confirm or retract the weekend wave-boundary divergence"
 BODY = "In lolay/nowline, tests/break-stress.nowline (header comment, lines 7 to 9) says: ...\n"
-HEADER = ("Repos: lolay/nowline (primary)\nModel: claude-opus-5-5 (/model opus), effort high (/effort high)\n"
+HEADER = ("Repos: lolay/nowline (primary)\nModel: claude-opus-5-6 (/model opus), effort high (/effort high)\n"
           "Branch: work on your assigned branch\nPreflight: before anything else, check the model.\n\n")
 failures = 0
 
@@ -70,7 +70,7 @@ check("model with no effort: denied", run(card("[deep] x", HEADER + BODY, tldr="
 check("model glued to a word: denied", run(card("[deep] x", HEADER + BODY, tldr="Opusly high: x")), True, ("`tldr`",))
 
 print("allowed")
-check("tldr with a full model id", run(card("[exec] x", HEADER + BODY, tldr="claude-sonnet-5-5 high: x")), False)
+check("tldr with a full model id", run(card("[exec] x", HEADER + BODY, tldr="claude-sonnet-5-6 high: x")), False)
 check("tldr model in any case", run(card("[fast] x", HEADER + BODY, tldr="HAIKU medium: x")), False)
 check("tldr with xhigh", run(card("[xdeep] x", HEADER + BODY, tldr="  Opus xhigh: x")), False)
 check("create_session needs no tldr", run(card("[exec] x", HEADER + BODY, CREATE)), False)

@@ -17,7 +17,7 @@ needs a tier. A card's prompt is its whole hand-over, so an empty or missing one
 A card's session starts on the current session's model unless the Owner changes it under the card's Options
 before starting it, so the `tldr` (the line the Owner reads on the card) starts with the model and effort:
 `Sonnet high: ...`. It does when it opens with `opus`, `sonnet`, `haiku` or `fable` (any case, a full id
-such as `claude-sonnet-5-5` too) and then an effort level, `low`, `medium`, `high`, `xhigh` or `max`. `create_session` takes the model in its `model` field, which
+such as `claude-sonnet-5-6` too) and then an effort level, `low`, `medium`, `high`, `xhigh` or `max`. `create_session` takes the model in its `model` field, which
 the tier sets, so it has no tldr check. Either way, the tier and the Model line are what let the new
 session notice a wrong model and recover before it spends anything.
 
