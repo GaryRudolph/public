@@ -6,15 +6,15 @@ Inside a run, [solo.md](solo.md#waiting-cheaply) wins: the milestone file's head
 
 ## Expected cost
 
-The run budget comes from per-step anchors. The unit is one **medium plan step**: one FrontierCode v1.1 extended-set rollout, a maintainer-written issue turned into one mergeable patch with tests, median 308 lines over 6 files. Tokens are billed tokens: input, cache read, cache write and output together. Dollars are API-equiv at the [Model price table](plan-models.md#model-price-table)'s rates. Rows marked "est." have no direct measurement and are rounded coarsely.
+The run budget comes from per-step anchors. The unit is one **medium plan step**: one FrontierCode v1.1 extended-set rollout, a maintainer-written issue turned into one mergeable patch with tests, median 308 lines over 6 files. Tokens are billed tokens: input, cache read, cache write and output together. Dollars are API-equiv at the [Model price table](plan-models.md#model-price-table)'s rates. Rows marked "est." have no direct measurement and are rounded coarsely. The Opus 5.6 and Sonnet 5.6 rows carry the figures measured on 5.5, which lists at the same rates; the Basis column names the model measured.
 
 | Model (effort) | Used at | ~Tokens / step | ~$ / step (API-equiv) | Basis |
 |---|---|---|---|---|
-| Opus 5.5 (xhigh) + ultracode | Claude Code `[xdeep]`, audit-shaped steps | ~100M | ~$42 | The 9 Opus xhigh workflows of 5 or more agents in this standards repo: median $37, plus $5.8 for the parent's share. Range $15-55. Assumes one workflow per step |
+| Opus 5.6 (xhigh) + ultracode | Claude Code `[xdeep]`, audit-shaped steps | ~100M | ~$42 | The 9 Opus 5.5 xhigh workflows of 5 or more agents in this standards repo: median $37, plus $5.8 for the parent's share. Range $15-55. Assumes one workflow per step |
 | Fable 5.2 (xhigh) | `[xdeep]` (Claude Code, Grok Build Desktop) | ~4M | ~$5 | est.: the Opus 5.5 (xhigh) row ×2.7 for dollars (CursorBench 4.1's Fable 5.2 xhigh / Opus 5.5 xhigh cost per task, $17.84 / $6.54) and ×1.4 for tokens (that ratio over the 2× list-price ratio). No FrontierCode v1.1 run yet |
-| Opus 5.5 (xhigh) | Grok Build Desktop `[xdeep]` where Fable isn't offered | 3.1M | $1.9 | FrontierCode ($1.86, 49k output) |
-| Opus 5.5 (high) | `[deep]` (Claude Code, Grok Build Desktop); reviews; the run's root | 1.7M | $0.90 | FrontierCode ($0.90, 21k output) |
-| Sonnet 5.5 (high) | Claude Code `[exec]`; Grok Build Desktop `[exec]` alt; a PR's driver | 1.0M | $0.35 | FrontierCode ($0.35, 11k output) |
+| Opus 5.6 (xhigh) | Grok Build Desktop `[xdeep]` where Fable isn't offered | 3.1M | $1.9 | FrontierCode on Opus 5.5 ($1.86, 49k output) |
+| Opus 5.6 (high) | `[deep]` (Claude Code, Grok Build Desktop); reviews; the run's root | 1.7M | $0.90 | FrontierCode on Opus 5.5 ($0.90, 21k output) |
+| Sonnet 5.6 (high) | Claude Code `[exec]`; Grok Build Desktop `[exec]` alt; a PR's driver | 1.0M | $0.35 | FrontierCode on Sonnet 5.5 ($0.35, 11k output) |
 | Haiku 5.5 (medium) | Claude Code `[fast]` | ~2.6M | ~$0.05 | est.: CursorBench 4.1 puts Haiku 5.5 medium at 0.12× Sonnet 5.5 high's cost per task ($0.17 / $1.41), which gives $0.04 on the Sonnet row; tokens are Sonnet 5.5 high's volume ×1.8 (the Haiku 4.5 / Sonnet 4.5 input ratio on SWE-bench Verified) ×1.3 for Haiku 5.5's tokenizer. About 5× the dollars where calls pass 100k. No FrontierCode run yet |
 | Grok 4.7 (high), Grok Build Desktop | Grok Build Desktop `[exec]` | ~2.7M | ~$1.7 | est.: the Sonnet 5.5 (high) row ×4.9, CursorBench 4.1's Grok 4.7 high / Sonnet 5.5 high cost per task ($6.88 / $1.41) |
 | GPT-6.2 Sol (max) | Codex `[deep]` | ~2.0M | ~$0.53 | est.: FrontierCode 2.0's $1.29 over Opus 5.5 max's $12.82, applied to Opus 5.5 max's FrontierCode v1.1 step ($5.28) |
@@ -44,14 +44,14 @@ The run budget comes from per-step anchors. The unit is one **medium plan step**
     run tokens  = sum over steps of (row tokens  × size factor) + review tokens + root tokens
     run dollars = sum over steps of (row dollars × size factor) + review dollars + root dollars
 
-- **PR review** (`/code-review` in the draft round, once per PR that isn't `[skim]` or `[skip]` with no risk tag) and the **main review** (once per check-in): 0.6× a medium step at the review's model, in tokens and dollars (range 0.4-1.2×). On Opus 5.5 (high) that is about 1.0M and $0.54; at `[xdeep]` it is Opus 5.5 (xhigh) without ultracode, about 1.9M and $1.1. A review's cost follows calls × context, not output, so even at Sonnet the review of a small `[fast]` PR can cost more than the work.
-- **Drivers**: each PR's driver is a Sonnet 5.5 (high) session that waits on its subscription and fixes review and CI findings. Budget about 0.5× a medium step of Sonnet per PR for its rounds (est., unmeasured: refresh it from `token_tally.py`), more on a PR with several review rounds.
-- **The root** runs Opus 5.5 (high) ([solo.md](solo.md#how-the-root-runs-a-wave)). Its work is resending its own context, not writing, so its tokens follow the number of wakes and its dollars the rates: about 1.5M and $1.0 to start the run, and about 1.1M and $0.95 per wake that does work, plus 0.16M and $0.11 per earlier wake as its context grows. A wake past the 5-minute cache TTL re-writes the whole context at the write rate. These figures are est.: they come from the accumulation heuristic with Claude Code's 50k base context ([plan-tokens.md](plan-tokens.md#token-accounting--source-precedence)); refresh them from the first runs' `token_tally.py` output.
+- **PR review** (`/code-review` in the draft round, once per PR that isn't `[skim]` or `[skip]` with no risk tag) and the **main review** (once per check-in): 0.6× a medium step at the review's model, in tokens and dollars (range 0.4-1.2×). On Opus 5.6 (high) that is about 1.0M and $0.54; at `[xdeep]` it is Opus 5.6 (xhigh) without ultracode, about 1.9M and $1.1. A review's cost follows calls × context, not output, so even at Sonnet the review of a small `[fast]` PR can cost more than the work.
+- **Drivers**: each PR's driver is a Sonnet 5.6 (high) session that waits on its subscription and fixes review and CI findings. Budget about 0.5× a medium step of Sonnet per PR for its rounds (est., unmeasured: refresh it from `token_tally.py`), more on a PR with several review rounds.
+- **The root** runs Opus 5.6 (high) ([solo.md](solo.md#how-the-root-runs-a-wave)). Its work is resending its own context, not writing, so its tokens follow the number of wakes and its dollars the rates: about 1.5M and $1.0 to start the run, and about 1.1M and $0.95 per wake that does work, plus 0.16M and $0.11 per earlier wake as its context grows. A wake past the 5-minute cache TTL re-writes the whole context at the write rate. These figures are est.: they come from the accumulation heuristic with Claude Code's 50k base context ([plan-tokens.md](plan-tokens.md#token-accounting--source-precedence)); refresh them from the first runs' `token_tally.py` output.
 
 **Example** (Claude Code; three PRs, one root):
 
-- PR 1, 3 medium `[exec]` steps on Sonnet 5.5 (high): 3 × (1.0M, $0.35) = 3.0M and $1.05, plus its `/code-review`, 0.6 × (1.7M, $0.90) = 1.0M and $0.54. About 4.0M and $1.6.
-- PR 2, 1 large `[deep]` step on Opus 5.5 (high): 3 × (1.7M, $0.90) = 5.1M and $2.70, plus its review. About 6.1M and $3.2.
+- PR 1, 3 medium `[exec]` steps on Sonnet 5.6 (high): 3 × (1.0M, $0.35) = 3.0M and $1.05, plus its `/code-review`, 0.6 × (1.7M, $0.90) = 1.0M and $0.54. About 4.0M and $1.6.
+- PR 2, 1 large `[deep]` step on Opus 5.6 (high): 3 × (1.7M, $0.90) = 5.1M and $2.70, plus its review. About 6.1M and $3.2.
 - PR 3, 4 small `[fast]` steps on Haiku 5.5 (medium): 4 × 0.3 × (2.6M, $0.05) = 3.1M and $0.06, no review (`[skim]`, no risk tag).
 - Root: about 1.5M and $1.0 to start, and 5 working wakes at about 1.1M and $0.95 each, plus their growth.
 - Drivers: 3 × (0.5M, $0.18), about 1.5M and $0.5.

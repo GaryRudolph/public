@@ -47,9 +47,9 @@ The session starts checked out on `source_revision` (or the default branch), not
 
 | Tier | `model` | Effort in the header |
 |---|---|---|
-| `[xdeep]` | `claude-fable-5-2` (`claude-opus-5-5` when audit-shaped) | xhigh; `ultracode` as the prompt's first word when audit-shaped |
-| `[deep]` | `claude-opus-5-5` | high |
-| `[exec]` | `claude-sonnet-5-5` | high |
+| `[xdeep]` | `claude-fable-5-2` (`claude-opus-5-6` when audit-shaped) | xhigh; `ultracode` as the prompt's first word when audit-shaped |
+| `[deep]` | `claude-opus-5-6` | high |
+| `[exec]` | `claude-sonnet-5-6` | high |
 | `[fast]` | `claude-haiku-5-5` | medium |
 
 These follow the [Model picker](plan-models.md#model-picker)'s Claude Code row; change both together. Pass the table's effort to `create_session` as its `effort` field when the tool offers one. A card's tool can't set model or effort, so its `tldr` and header name both, the Owner picks them under Options, and the session asks for them when it started as it came.
@@ -68,7 +68,7 @@ A prompt says what done means in a `Done when:` line, whether it starts from a c
 
 When the repo is right and only the model is wrong, on a harness that switches models in a session (Claude Code, local or cloud), the session has just started and holds nothing but the prompt, so switching in place costs less than a new session. Its whole reply is:
 
-    Wrong model: this wants claude-sonnet-5-5 at high effort; this session runs claude-opus-5-5.
+    Wrong model: this wants claude-sonnet-5-6 at high effort; this session runs claude-opus-5-6.
     Switch here, then say go:
     /model <alias>
     /effort, then pick <level> and press s to keep it to this session
