@@ -1,9 +1,9 @@
 # PRs, reviews and merges
 
-What the root does once a PR exists. The rules are
-[solo.md](../personal-standards/standards/solo.md#prs-and-merges) and
-[git.md](../personal-standards/standards/git.md#stacked-prs); this file is
-who does what, and in which order.
+What the root does once a PR exists: who does what, and in which order,
+under [solo.md](../personal-standards/standards/solo.md#prs-and-merges)'s
+rules. Stacks also follow
+[git.md](../personal-standards/standards/git.md#stacked-prs).
 
 Contents: [Review layers](#review-layers) · [When a driver reports](#when-a-driver-reports) ·
 [Merging](#merging) · [Stacks](#stacks) · [Conflicts](#conflicts) ·
@@ -11,8 +11,8 @@ Contents: [Review layers](#review-layers) · [When a driver reports](#when-a-dri
 
 ## Review layers
 
-[solo.md](../personal-standards/standards/solo.md#review-in-three-layers-each-once)
-says what each layer checks and when it is skipped. In a run:
+No author judges their own work, and no change pays for the same review
+twice. In a run:
 
 | Layer | Who runs it | At what level |
 | --- | --- | --- |
@@ -20,6 +20,9 @@ says what each layer checks and when it is skipped. In a run:
 | PR review | The PR's driver, in [`personal-ship-it`](../personal-ship-it/SKILL.md) steps 2 and 4 | `/code-review` at the level [review-agent.md](../personal-standards/standards/review-agent.md#agent-reviews-on-a-pr) "Review levels" gives the PR's tier and risk tags, `/security-review` for `[security]`, and any review a ruleset requests |
 | Main review | The root, once per check-in ([`checkin.md`](checkin.md)) | [`personal-codebase-review`](../personal-codebase-review/SKILL.md) incremental, at the level the same table gives for `main` |
 
+- **Skipped when.** Verify never is. The PR review is for a `[skim]` or
+  `[skip]` PR with no risk tag, and where it runs, a root merge rests on it.
+  [`checkin.md`](checkin.md) "The main review" says when that one is.
 - **The reviewers are the harness's own.** This skill ships no reviewer.
   The PR review reads each diff once, and a per-unit reviewer in front of it
   would pay for the same reading twice.
@@ -60,7 +63,8 @@ It prints one JSON object: `clears`, the `head_sha` it looked at, and one
 refuses, and exit 2 means it couldn't check, which refuses too. The gate
 reads GitHub, the diff and the base branch itself, and the root passes it
 only the PR, so nothing the root believes or was told can clear one. The
-conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
+script holds the conditions and [`scripts.md`](scripts.md) lists each
+reason. The root may raise a PR's tier, never lower it below the risk floor.
 
 | The gate | The root |
 | --- | --- |
@@ -112,10 +116,9 @@ conditions are solo.md's; [`scripts.md`](scripts.md) lists each reason.
 
 ## Stacks
 
-Stack by [git.md](../personal-standards/standards/git.md#stacked-prs), with
-[solo.md](../personal-standards/standards/solo.md#prs-and-merges)'s
-replacement for the approval half of its condition 2: the root may stack on
-a PR that waits for the Owner.
+Stack by [git.md](../personal-standards/standards/git.md#stacked-prs),
+except the draft-round and approval halves of its condition 2: the rework
+risk is the root's, so it may stack on a PR that waits for the Owner.
 
 1. **Cut at built.** Cut the upper PR's branch from the lower PR's once the
    lower PR is built: its draft is open and its checks are green. Don't wait

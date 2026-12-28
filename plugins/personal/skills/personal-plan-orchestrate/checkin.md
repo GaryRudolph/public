@@ -41,6 +41,7 @@ the last check-in, or when everything that merged was `[skim]` or `[skip]`.
   walk, and to report its findings to the root.
 - Its register lands on a branch of its own and ships through a driver like
   any PR.
+- It is never a full review: those stay on the Owner's schedule.
 - Each finding goes through [`rubric.md`](rubric.md). A fix in code this run
   wrote is a new step. A call for the Owner is a `finding` item.
 
@@ -68,7 +69,8 @@ sending it.
 Run `personal-walk` on the file's `## Check-in queue` in this session, in
 the same turn as the summary. Its contract: one item per turn, the choices
 as a lettered reply line with the recommendation first, each answer written
-to the file before the next item, one-way items first. It fixes nothing.
+to the file before the next item, one-way items first, then `[study]` and
+risk-tagged `merge` items in merge order. It fixes nothing.
 Because it runs here, the root is still the file's only writer. Commit and
 push the file after each answer.
 
