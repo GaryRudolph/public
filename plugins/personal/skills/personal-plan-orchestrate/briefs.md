@@ -23,11 +23,15 @@ Spec: `git fetch origin <run branch>`, then `git show origin/<run branch>:specs/
 Files in scope: <paths>. Extend a file an earlier step created before adding a new one. Anything outside the scope: stop and say why.
 Acceptance: <the plan's criteria, or the ones the root derived from the step titles>.
 Repo rules: <the AGENTS.md lines that apply: the check command, the docs map, generated files>. Standards to read: <file and heading, one per line>.
+Project rules: <the project instructions' Briefs lines, verbatim; drop outside a project>.
 Limits: commit each finished step as its own commit, `<step id> <imperative subject>`, staging only your paths. Never push. Never switch or cut a branch, and touch no checkout but this one. Never open, comment on or merge a PR, and never deploy, release, tag or publish; where the spec names a dry-run form, run exactly that. Start no session, card, scheduled task or subagent (`Agent` and `Task` are disallowed for a worker): do the unit yourself. If the spec reads two ways with different results, or a step needs something you may not do, stop and return the one question.
 Head: [none: boot no simulator, emulator, headed browser or desktop app, and bind no fixed port] [or: you hold the <simulator/emulator/display> and nobody else uses it; shut down what you booted and free your ports before you return].
 Verify: run <the repo's checks> and fix what your change broke until they pass. A failure you didn't cause: report it, don't fix it, and don't loosen a test, a timeout or a golden. Checks only: run no review skill.
 Return, in under a page: done or not done; what changed; each step's commit; the result of the checks; each call you made that the spec didn't, with how to undo it; each file you created that the Shape section lacks, with why; workarounds the environment needed, on lines that start `env:`; follow-ups you recommend, which the root decides; every limit above you broke or tried to break.
 ```
+
+In a project, a driver or other-child prompt that runs outside the project
+carries the `Project rules:` line too.
 
 A unit run again after a failure adds one line: the earlier attempt and how
 it ended, quoted.
@@ -40,7 +44,10 @@ For the child session that carries one PR. Title: [Titles](#titles)'
 [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)'s;
 the model and effort are its table's `[exec]` row. The `Queue:` line orders
 nothing here (the root does that): it is the PR's identity, so a preflight
-or a replacement driver finds work already done.
+or a replacement driver finds work already done. In a project, use the lines
+in [`adapters/claude-project.md`](adapters/claude-project.md) "A driver
+thread". A delegated step ([`file.md`](file.md) "Steps") adds its `Spec:` and
+`Queue:` lines.
 
 ```text
 Repos: <owner>/<repo> (primary)

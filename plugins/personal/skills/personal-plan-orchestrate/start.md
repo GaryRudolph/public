@@ -19,14 +19,18 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      [solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
      so cut `run/<topic>` fresh from `origin/<default>` and push it (on a
      runner, the assigned branch is the run branch: fast-forward it to
-     `origin/<default>` instead of cutting, as the next bullet does). If
+     `origin/<default>` instead of cutting, as the next bullet does; a
+     project thread is the exception: it keeps `run/<topic>`,
+     [`adapters/claude-project.md`](adapters/claude-project.md)). If
      `specs/<topic>.md` is not on the default branch, stop and say the plan
      has not merged.
    - On a runner the root works on its assigned branch. When the live file
      is on another branch, fast-forward the assigned branch to it
      ([git.md](../personal-standards/standards/git.md#task-branches-and-shared-branches),
      `On branch X`). The assigned branch is the run branch from here, and
-     step 4 rewrites the `Run branch:` line.
+     step 4 rewrites the `Run branch:` line. A project thread is the
+     exception: it keeps `run/<topic>`
+     ([`adapters/claude-project.md`](adapters/claude-project.md)).
    - On a workstation with a shared branch checked out and no run branch
      yet, propose `run/<topic>` and wait for the yes (core.md "Cut a task
      branch off a shared branch"). A start asks nothing else.
@@ -59,7 +63,9 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    A healthy root is idle at every wait, so an idle root alone is no crash.
 
    **The handle.** On a new run, a file that already has a `Handle:` line
-   keeps it (`personal-plan` writes one with the header). One without it gets
+   keeps it (`personal-plan` writes one with the header), except that in a
+   project a new run replaces a handle another run's thread title carries,
+   with a Deviation ([`adapters/claude-project.md`](adapters/claude-project.md) "Handle"). One without it gets
    one now: a short lowercase word of the root's choosing (a bird or a river:
    `plover`) that no other live run's session titles already carry,
    written as the header's `Handle:` line ([`file.md`](file.md) "Header") in
@@ -87,7 +93,9 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      harness lists for this session. One the file lacks is recorded, or
      archived if it holds no unit. One that ended without reporting: read
      its last message and apply it as its report
-     ([`waiting.md`](waiting.md) "Checking a child").
+     ([`waiting.md`](waiting.md) "Checking a child"). In a project, only the
+     threads [`adapters/claude-project.md`](adapters/claude-project.md)
+     "Children" names.
    - **Branches.** `git ls-remote origin <branch>` for each PR row, against
      the commits the file records.
    - **PRs.** Each row's state on GitHub, found by the row's branch while it
@@ -99,7 +107,8 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    the default branch for what an agent may do there: merges reserved, PR
    bases restricted, pushes limited to one branch. A forbidden action is
    never taken. One the plan assumed is a Deviation, and one the repo gates
-   is a check-in item. Record whatever the prompt said beyond its one line
+   is a check-in item. Do this for every repo a PR row or a `Spec:` line
+   names. Record whatever the prompt said beyond its one line
    (`SKILL.md` "Which role you are").
 7. **Write the file**, commit and push. On a first start, tell the Owner in
    one short message: the file's URL on the run branch, the budget, the
@@ -119,6 +128,7 @@ the repo on the root's model, with the header and:
 
     On branch <run branch>. Orchestrate specs/<topic>.md
 
-Nothing else is needed: steps 2 to 5 above find the rest. A root never hands
+In a project the Owner says "resume the run" in the project chat. Nothing
+else is needed: steps 2 to 5 above find the rest. A root never hands
 itself to a successor to shed context; it compacts
 ([solo.md](../personal-standards/standards/solo.md#sessions-and-worktrees)).

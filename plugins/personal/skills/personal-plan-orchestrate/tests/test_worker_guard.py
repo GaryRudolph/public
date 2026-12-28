@@ -16,8 +16,10 @@ sys.path.insert(0, str(scripts))
 import worker_guard  # noqa: E402
 
 cases = []
-WORKERS = ("personal:plan-worker", "orch-spike:plan-worker")
-OTHERS = (None, "Explore", "personal:plan-worker-extra", "personal:plan-reviewer", "general-purpose")  # the root and drivers push; others aren't ours
+WORKERS = ("personal:plan-worker",)
+# The root and drivers push; the rest aren't ours, another plugin's plan-worker included.
+OTHERS = (None, "Explore", "personal:plan-worker-extra", "personal:plan-reviewer", "general-purpose", "other:plan-worker",
+          "plan-worker")
 
 
 def case(fn):

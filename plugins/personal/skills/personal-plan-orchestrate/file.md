@@ -77,6 +77,18 @@ in the same edit; the heading and the line always agree. Merging belongs to
 the PR's row. A folded milestone's steps are one line each
 ([Folding a finished milestone](#folding-a-finished-milestone)).
 
+A step delegated to another repo's plan keeps a heading here
+(`#### ⬜ s3 - [exec] OSS m1: <title>`) and copies no body:
+
+    State: todo
+    Spec: <owner>/<repo> specs/<topic>.md m1
+
+`State:` stays the first line under the heading, with `Spec:` below it. An
+approved plan has no `State:` line, so the root adds it above `Spec:`
+(`plan_state.py` rejects one added below). The spec it names is a plan only: no
+run sections, and the root never writes it. Its driver takes its steps from it,
+marks them done in its own PR and writes `Queue: <topic> m1`.
+
 A plan under the profile also has **sitting steps**: untagged, titled
 `Sitting S<n>: <name>`, with `Trigger:`, `Items:` and `Unblocks:` in the body
 (`personal-unattended` "Sitting steps"; its reference.md "The sitting step"
@@ -96,7 +108,9 @@ stack first:
     | 2 | - | `feature/m2-orchestrator` | `feature/m1-standards` | m2.s1-s6 | `[study]` | - | session_01GHI |
 
 - `#` is the merge order and the number prompts use (`PR 2`). `PR` is the
-  GitHub link, or `-` until the PR opens.
+  GitHub link, or `-` until the PR opens. A row in another repo holds
+  `<owner>/<repo>` there until the link replaces it.
+- In a project, `Branch` is `-` until the driver reports it.
 - `State` is `-` (not open), `draft`, `ready`, `merged by root` or `merged`,
   then a comma and a note when there is one. `ready` means the driver
   reported merge-ready and GitHub agrees.
@@ -167,6 +181,7 @@ section, then four lines:
 | It starts a unit | Each step `running` with who holds it. For a child: the PR row's `Driver` |
 | A subagent unit returns, pushed | Each step `done` with its commit. Each call the worker made: a Decision log entry and a `decision` item, or undone now. Follow-ups: a new step, a `fix` item, or dropped with the reason as a Deviation ([`rubric.md`](rubric.md)) |
 | A unit returns unfinished, or dies | The step back to `todo`, or `parked` with its item. A Deviation when it changes what happens next |
+| A driver reports `started` (a project only) | The row's `Branch` |
 | A driver reports merge-ready | After checking GitHub: the row's PR link, tier and `ready`; its steps `done`; its decisions, deviations and follow-ups as above; its spend, kept for the budget line |
 | A driver reports blocked | The answer as a Decision log entry, or the step `parked` with its item |
 | A PR changes on GitHub (opened, merged by the Owner, closed) | The row. `merged` when the root didn't merge it |

@@ -364,8 +364,10 @@ else and writes nothing.
 `hooks/claude-hooks.json` registers `scripts/worker_guard.py` on
 `PreToolUse` `Bash`, as its own entry with no exit-2 fallback, and on the
 GitHub write tools (below). It acts only
-when the hook input's `agent_type` is `<plugin>:plan-worker`, which roots and
-drivers both dispatch, and it denies the clearly outward commands
+when the hook input's `agent_type` is this plugin's own `<plugin>:plan-worker`
+(named by the skill folder, so a copy in another plugin answers to that one),
+which roots and drivers both dispatch. Another plugin's `plan-worker` has its
+own guard. It denies the clearly outward commands
 (`git push`, the `gh pr`, `gh release` and `gh workflow` commands that write, a `gh api` call that isn't a GET,
 a goreleaser release, package publishers, and `merge_gate.py` with `--merge`: only the root merges) and a run of the repo's own
 publish, release or deploy script or make target without its dry-run form.

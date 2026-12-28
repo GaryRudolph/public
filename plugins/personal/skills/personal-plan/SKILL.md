@@ -29,6 +29,10 @@ direct-sized test in [Driver fit](../personal-standards/standards/plan-tagging.m
   and do it under core.md's rules, with no spec. When another skill or
   session sent the ask, hand it back with that line instead. The Owner's
   "plan it anyway" plans it, and step 4 will give it `Execute`.
+- **In a Claude project**: take the plan repo and federation from the project
+  instructions. A federated milestone is written in the other repo's `specs/`,
+  merged there first, and pointed at from the plan (`personal-plan-orchestrate`
+  file.md "Steps").
 - **More than one run**: an ask that spans several products (a product is
   one repo, solo.md "Repos: monorepo by default") is one spec and one run
   per product. Say so, list the runs, ask in the choice dialog which to
