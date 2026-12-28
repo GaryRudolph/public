@@ -76,11 +76,12 @@ ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .cmd button:disabled { color: var(--muted); cursor: not-allowed; border-color: var(--line); }
 .blocked .cmd { opacity: 0.55; }
 .after-run { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 2px; }
-/* The three callouts: two lines at most, More opens the rest. */
+/* The three callouts: two lines until More opens them, so no text is ever out of reach. */
 .callout { border-radius: 4px; padding: 8px 12px; font-size: 14px; border-left: 4px solid; display: grid; gap: 4px; }
 .callout .head { display: flex; gap: 10px; align-items: baseline; }
 .callout .head b { font-weight: 600; }
 .callout .short { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.callout.open .short { display: block; }
 .callout .more-btn { margin-left: auto; font: 500 12px var(--sans); background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline; color: inherit; }
 .callout .more { display: grid; gap: 8px; padding-top: 4px; }
 .callout pre { margin: 0; padding: 8px 10px; background: var(--surface); border-radius: 4px; overflow-x: auto; font: 12.5px/1.4 var(--mono); }
@@ -207,18 +208,26 @@ function stateOf(s) {
 const nextStep = () => live().find((s) => stateOf(s) === "ready");
 
 function callout(kind, heading, key, shortText, fillMore) {
-  const box = el("div", "callout " + kind);
+  const isOpen = expanded.has(key);
+  const box = el("div", "callout " + kind + (isOpen ? " open" : ""));
   const head = el("div", "head"); head.append(el("b", null, heading)); box.append(head);
   const short = el("div", "short"); short.append(rich(shortText)); box.append(short);
-  if (fillMore) {
-    const isOpen = expanded.has(key);
-    const btn = el("button", "more-btn", isOpen ? "Less" : "More"); btn.type = "button";
-    btn.setAttribute("aria-expanded", String(isOpen));
-    btn.addEventListener("click", () => { isOpen ? expanded.delete(key) : expanded.add(key); render(); });
-    head.append(btn);
-    if (isOpen) { const more = el("div", "more"); fillMore(more); box.append(more); }
-  }
+  const btn = el("button", "more-btn", isOpen ? "Less" : "More"); btn.type = "button";
+  btn.setAttribute("aria-expanded", String(isOpen));
+  btn.addEventListener("click", () => { isOpen ? expanded.delete(key) : expanded.add(key); render(); });
+  head.append(btn);
+  if (fillMore) box.dataset.extra = "1";
+  else btn.hidden = !isOpen;
+  if (isOpen && fillMore) { const more = el("div", "more"); fillMore(more); box.append(more); }
   return box;
+}
+// A callout with nothing behind More still gets the button when its two lines cut the text
+// off, which only layout knows: run after each render, resize and font load.
+function fitMore() {
+  for (const box of document.querySelectorAll(".callout:not(.open):not([data-extra])")) {
+    const short = box.querySelector(".short");
+    box.querySelector(".more-btn").hidden = short.scrollHeight <= short.clientHeight + 1;
+  }
 }
 function noteBox(s) {
   const n = s.note;
@@ -675,6 +684,7 @@ function render() {
   const a = document.activeElement;
   const id = a && a.id, sel = a && "selectionStart" in a ? [a.selectionStart, a.selectionEnd] : null;
   renderHeader(); renderNext(); renderStrip(); renderPhases(); renderLog();
+  fitMore();
   const back = id && document.getElementById(id);
   if (back && back !== a) {
     back.focus({ preventScroll: true });
@@ -707,6 +717,8 @@ document.addEventListener("paste", (e) => {
 });
 
 render();
+window.addEventListener("resize", fitMore);
+document.fonts?.addEventListener("loadingdone", fitMore);
 
 (async () => {
   const use = (n) => Promise.resolve(window.claude?.use?.(n)).catch(() => null);

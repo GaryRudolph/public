@@ -38,7 +38,9 @@ if grep -qE '^## Before and after$' "$pr_tmpl"; then pass "PR template has the b
 if grep -q '<img src=' "$pr_tmpl" && grep -q 'Visual changes' "$pr_tmpl"; then pass "PR template shows how to embed before/after images"; else fail "PR template lacks the embedded before/after image snippet"; fi
 if grep -q '<a href=".*/blob/<sha>/' "$pr_tmpl"; then pass "PR template wraps the image in a blob link (the iOS app fallback)"; else fail "PR template's image snippet lacks the blob/<sha>/ link wrapper"; fi
 if grep -q 'never go in any repo, private included' "$pr_tmpl"; then pass "PR template bars customer data, secrets and personal data from any repo"; else fail "PR template lacks the customer-data and secrets gate"; fi
-if PERSONAL_REVIEW_GUIDE= python3 -I "$here/../../personal-review-guide/scripts/pr_body_guard.py" <<<"$(python3 -c 'import json,sys; print(json.dumps({"tool_name": "mcp__github__create_pull_request", "tool_input": {"body": open(sys.argv[1]).read()}}))' "$pr_tmpl")" | grep -q deny; then
+# cwd is the temp dir: from this repo the hook reads the branch's own diff and, when that
+# draws something, asks the bare template for an image.
+if PERSONAL_REVIEW_GUIDE= python3 -I "$here/../../personal-review-guide/scripts/pr_body_guard.py" <<<"$(python3 -c 'import json,sys; print(json.dumps({"tool_name": "mcp__github__create_pull_request", "cwd": sys.argv[2], "tool_input": {"body": open(sys.argv[1]).read()}}))' "$pr_tmpl" "$work")" | grep -q deny; then
     fail "PR template trips the review-guide hook"
 else
     pass "PR template passes the review-guide hook"

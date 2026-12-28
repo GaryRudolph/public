@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline tests for personal-owner-runbook's page: the template's script parses, and
-# its paste check (check()) finds stop and expect patterns line by line,
+# its paste check (check()) finds stop and expect patterns line by line, a clipped
+# callout gets a More button,
 # payload() stays inside Send to chat's bounds, a save refused for its size isn't
 # retried, any other failed save is retried after 30 s and on Send but never on a
 # render, its note goes when the draft is emptied or sent, and a send during a save
@@ -47,6 +48,16 @@ expectEq("ERROR: always stops", check({}, "ERROR: (gcloud) denied").hits[0].labe
 const partial = check(step, "displayName: projects/app-dev");
 expectEq("missing expect is unclear", [partial.verdict, partial.missing], ["unclear", ["site"]]);
 expectEq("no checks is unclear", check({}, "anything").verdict, "unclear");
+// fitMore(): a callout with nothing extra shows More only when its text is cut off.
+const fake = (scrollHeight, clientHeight) => {
+  const btn = { hidden: true };
+  return { btn, querySelector: (q) => (q === ".short" ? { scrollHeight, clientHeight } : btn) };
+};
+const boxes = [fake(63, 42), fake(42, 42), fake(43, 42)];
+var document = { querySelectorAll: () => boxes };
+eval(grab("fitMore"));
+fitMore();
+expectEq("More shows on clipped text only", boxes.map((b) => !b.btn.hidden), [true, false, false]);
 // payload(): what Send to chat hands over stays inside the platform's bounds.
 eval(src.match(/const VERDICT_WORD = .*;/)[0].replace("const", "var"));
 eval(src.match(/const clean = .*;/)[0].replace("const", "var"));
