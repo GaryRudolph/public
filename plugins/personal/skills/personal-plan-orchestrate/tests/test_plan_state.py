@@ -270,6 +270,16 @@ def a_ready_or_merged_row_needs_every_step_done():
 
 
 @case
+def a_done_when_section_covers_every_pr_row_that_has_steps():
+    one = "## Done when\n\n- PR 1: `make search` finds the empty query.\n"
+    both = one + "- PR 2: read: specs/x.md names the flow.\n"
+    closing = "| 3 | - | `run/solo` | `main` | - | `[skim]` | - | |\n"
+    text = swap("## Decision log", both + "\n## Decision log", swap("\n## Decision log", closing + "\n## Decision log"))
+    assert not problems(text), problems(text)
+    has(swap("## Decision log", one + "\n## Decision log"), "PR row 2 has no `- PR 2:` line")
+
+
+@case
 def a_step_in_no_pr_row_is_allowed():
     assert any(s["id"] == "m2.s4" for s in parse(GOOD)["steps"]) and problems(GOOD) == []
 

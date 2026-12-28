@@ -53,6 +53,13 @@ leaves out `## Run`.
     - PR 1: root: <why>. Undo: revert the squash.
     - PR 2: Owner at S<k>: <why>. Undo: <how>.
 
+    ## Done when
+
+    Run on each PR's final head before it is merge-ready; the PR description says what it showed.
+
+    - PR 1: <command or action, and what passes>
+    - PR 2: read: <file, and what it has to say>
+
     ## Decision log
 
     None yet.

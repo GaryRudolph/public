@@ -77,6 +77,11 @@ step. Write it from reference.md "Skeleton". In it:
   and [risk tags](../personal-standards/standards/review.md#risk-tags),
   its steps, and its base (the default branch, or the PR it stacks on). A
   milestone too big for one review splits now.
+- **Done when**: under `## Done when`, one line per PR (an `Execute` plan has
+  one, `PR 1`): a command or action and the result that passes, showing this
+  PR's change. The repo's test suite runs anyway, so alone it isn't one.
+  Where behavior is visible, run it (a request, a command, a screen). Where
+  nothing runs (prose, a design): `read: <file>` and what it has to say.
 - **Budget**: one figure for the run in the header, from the steps' tiers
   and the root by [Expected cost](../personal-standards/standards/plan-cost.md#expected-cost), rounded up.
 - **Handle**: the run's short word in the header, one lowercase word (a bird
@@ -155,7 +160,7 @@ Show the plan in chat, short enough to read on a phone:
 
 - The goal in a line; the milestones with each one's tier sequence, and the
   `Bars:` line, if any; the PRs
-  in merge order with tier and risk; Execute or Orchestrate with its model
+  in merge order with tier, risk and `Done when`; Execute or Orchestrate with its model
   and effort; the budget; `N new files, M modified` from Shape, naming the
   new ones; tag-tiers' proposed splits.
   Under the profile also `N of M PRs forecast to merge by the root`

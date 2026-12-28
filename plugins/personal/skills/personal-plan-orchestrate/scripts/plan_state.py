@@ -49,6 +49,7 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 ITEM = re.compile(r"^###\s+C(\d+)\b\s*(.*?)\s*$")
 DECISION = re.compile(r"^[-*]\s+\*\*D(\d+)\b,?\s*([A-Za-z-]*)")
 DEVIATION = re.compile(r"^(\d+)\.\s")
+DONE_WHEN = re.compile(r"^[-*]\s+PR\s+(\d+):\s*\S")
 STEP_REF = re.compile(r"((?:m\d+\.)?s\d+)(?:\s*-\s*((?:m\d+\.)?s\d+))?")
 COMMIT = re.compile(r"`([0-9a-f]{7,40})`")
 
@@ -289,6 +290,15 @@ def prs_of(body, steps, problems):
     return prs
 
 
+def check_done_when(named, prs, problems):
+    """Every PR row with steps has its line, in a plan that has the section (one approved without it has none)."""
+    if "Done when" not in named:
+        return
+    stated = {int(m.group(1)) for _, line in named["Done when"] if (m := DONE_WHEN.match(line))}
+    problems += [f"PR row {p['n']} has no `- PR {p['n']}:` line under `## Done when`"
+                 for p in prs if p["steps"] and p["n"] not in stated]
+
+
 def decisions_of(body, problems):
     entries, current = [], None
     for n, line in body:
@@ -400,6 +410,7 @@ def parse(text, history=None):
     check_steps(steps, {q["id"] for q in queue}, problems)
     out["steps"] = [{k: v for k, v in s.items() if not k.startswith("_")} for s in steps]
     out["prs"] = prs_of(named.get("PRs", []), steps, problems)
+    check_done_when(named, out["prs"], problems)
     out["decisions"] = decisions_of(named.get("Decision log", []), problems)
     deviations = deviation_numbers(named.get("Deviations", []))
     out["deviations"] = len(deviations)
