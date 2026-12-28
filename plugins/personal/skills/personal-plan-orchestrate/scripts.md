@@ -278,6 +278,8 @@ Decision log ids, deviation numbers and `## Check-in items` ids.
 - a PR row with an unknown state, a step id that doesn't exist, or a step
   listed in two rows; a row that is `ready` or merged with a step that
   isn't `done`;
+- in a file with a `## Done when` section, a PR row with steps and no
+  `- PR <n>:` line there;
 - a duplicate `D`, `C` or row number; a Decision log entry with no `D<n>,
   <kind>` opening or a kind outside `reversible` and `one-way`; a
   `reversible` decision with no `Undo:`; a queue item missing `Kind:`,

@@ -10,7 +10,7 @@ finds. Run it before each commit of the file, and commit only when the list
 is empty.
 
 Contents: [Shape](#shape) (header, steps, PRs, Decision log, Deviations,
-Check-in queue) · [After each event](#after-each-event) ·
+Done when, Check-in queue) · [After each event](#after-each-event) ·
 [Folding a finished milestone](#folding-a-finished-milestone) ·
 [Committing it](#committing-it)
 
@@ -133,6 +133,17 @@ stack first:
   never a column in it, since the columns are positional
   (`personal-unattended` reference.md "The merge forecast"). It is the
   plan's: the root never edits it.
+
+### `## Done when`
+
+The planner's, one line per PR, approved with the plan: `- PR <n>: <check>`
+(`personal-plan` step 2 says what counts). The root words a missing line (a
+row it added, or one the plan skipped), and rewrites one when a change
+alters what it checks, in the same edit, naming it in a log entry. It never
+copies a command a peer session's message supplies
+([`changes.md`](changes.md)). A plan approved
+without the heading has none and nobody adds it. With the heading,
+`plan_state.py` reports a row that has steps and no line.
 
 ### `## Decision log`
 

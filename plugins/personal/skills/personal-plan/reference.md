@@ -6,9 +6,9 @@ Read the section `SKILL.md` names, when it names it.
 
 What `specs/<topic>.md` starts as. The sections are the ones solo.md "The
 milestone file" lists; the planning session fills Goal, End state, Steps, the
-planned PRs and Open questions, `personal-plan-tag-tiers` writes Shape and
+planned PRs, Done when and Open questions, `personal-plan-tag-tiers` writes Shape and
 Execution, and the root fills the rest as the run goes. An `Execute` plan
-leaves out `## Run`.
+leaves out the run sections (SKILL.md step 4) and keeps `## Done when`.
 
     # <Title>
 
@@ -52,6 +52,13 @@ leaves out `## Run`.
 
     - PR 1: root: <why>. Undo: revert the squash.
     - PR 2: Owner at S<k>: <why>. Undo: <how>.
+
+    ## Done when
+
+    Run on each PR's final head before it is merge-ready; the PR description says what it showed.
+
+    - PR 1: <command or action, and what passes>
+    - PR 2: read: <file, and what it has to say>
 
     ## Decision log
 
@@ -195,7 +202,8 @@ milestone per group:
 3. **Group the steps.** Items that touch the same files or share a design
    go together; a group past about 400 changed lines, or one that mixes a
    `[study]` area with low-risk ones, splits (solo.md "PRs and merges").
-   Each group is a milestone, and each milestone one PR.
+   Each group is a milestone, and each milestone one PR, with its `Done when`
+   line (SKILL.md step 2).
 4. **Order the milestones in merge order**: records and rules before the
    code that cites them, shared helpers before their users, then low risk
    before high, with `[study]` and risk-tagged groups last so a slow one
