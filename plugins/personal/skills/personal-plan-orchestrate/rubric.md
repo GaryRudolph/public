@@ -48,7 +48,7 @@ Ask in this order and stop at the first yes.
 | A new credential, wider access, a weaker check, a wider allowlist | A security boundary: stop the line |
 | A migration, a backfill, deleting data, a prod apply or deploy, an email or a payment | One-way |
 | A step the repo keeps for the Owner (a visual sign-off, a contract review) | The Owner's: stop the line |
-| A hardening finding that needs a second human (required approvals, CODEOWNERS, signing) | Declined, naming its trigger (a second human with write access, or a customer asking), unless leaving it out closes off adding it later ([solo.md](../personal-standards/standards/solo.md#security-in-reviews-and-plans)) |
+| A hardening finding that needs a second human (required approvals, CODEOWNERS, signing) | Declined, naming its trigger (a second human with write access, or a customer asking), unless the change closes off adding it later ([solo.md](../personal-standards/standards/solo.md#security-in-reviews-and-plans)) |
 | A finding the code doesn't bear out, or one that repeats an accepted finding | Dropped, with the reason |
 
 ## What each outcome writes

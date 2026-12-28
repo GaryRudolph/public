@@ -20,9 +20,10 @@ twice. In a run:
 | PR review | The PR's driver, in [`personal-ship-it`](../personal-ship-it/SKILL.md) steps 2 and 4 | `/code-review` at the level [review-agent.md](../personal-standards/standards/review-agent.md#agent-reviews-on-a-pr) "Review levels" gives the PR's tier and risk tags, `/security-review` for `[security]`, and any review a ruleset requests |
 | Main review | The root, once per check-in ([`checkin.md`](checkin.md)) | [`personal-codebase-review`](../personal-codebase-review/SKILL.md) incremental, at the level the same table gives for `main` |
 
-- **Skipped when.** Verify never is. The PR review is for a `[skim]` or
-  `[skip]` PR with no risk tag, and where it runs, a root merge rests on it.
-  [`checkin.md`](checkin.md) "The main review" says when that one is.
+- **Skipped when.** Verify never is. The PR review is skipped only for a
+  `[skim]` or `[skip]` PR with no risk tag, and where it runs, a root merge
+  rests on it. [`checkin.md`](checkin.md) "The main review" says when the
+  main review is skipped.
 - **The reviewers are the harness's own.** This skill ships no reviewer.
   The PR review reads each diff once, and a per-unit reviewer in front of it
   would pay for the same reading twice.

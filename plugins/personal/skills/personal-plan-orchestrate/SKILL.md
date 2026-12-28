@@ -119,10 +119,13 @@ Read each file when its phase starts, and not before.
 - **One writer, one branch.** Only the root writes the milestone file, on
   the run branch, pushed at every change. Workers and children report, and
   the root applies the report. The run branch opens no PR before the closing
-  one. A run across repos has one plan repo, the most private, holding the
-  one file and run branch. The file is also the run's handoff, so the root
-  writes no other
+  one
   ([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
+  A run across repos has one plan repo, the most private, holding the one
+  file and run branch
+  ([solo.md](../personal-standards/standards/solo.md#repos-monorepo-by-default)).
+  The file is also the run's handoff, so the root writes no other
+  ([solo.md](../personal-standards/standards/solo.md#execution-starts-fresh)).
 - **Approval is the plan's.** Nothing is asked at the start and nothing
   pauses between units. A step stops only for what [`rubric.md`](rubric.md)
   calls stop the line, and the Owner is asked only at a check-in. Fail
