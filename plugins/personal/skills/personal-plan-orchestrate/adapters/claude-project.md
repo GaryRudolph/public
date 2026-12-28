@@ -5,8 +5,49 @@ session with its own container. The chat has no repo and is the only session
 that can start threads. What this file doesn't name follows
 [claude-code.md](claude-code.md).
 
-Contents: [The project chat](#the-project-chat) ·
-[The root thread](#the-root-thread) · [A driver thread](#a-driver-thread)
+Contents: [Project instructions](#project-instructions) ·
+[The project chat](#the-project-chat) · [The root thread](#the-root-thread) ·
+[A driver thread](#a-driver-thread)
+
+## Project instructions
+
+A run needs standing lines in the project's instructions, and only threads
+started after an edit get them, so the chat adds them before it starts a root.
+This is the Owner's standing instruction for any run, and "coordinate this
+plan" is the ask.
+
+1. Read the current instructions. With no `## Runs (personal-plan-orchestrate)`
+   section, append the one below, filled from what the project shows (its
+   repos). Ask which is the plan repo when that isn't plain. Never change or
+   remove a line that is there; a section already there stays, and you say what
+   it lacks.
+2. Leave out the merge grant: it lets agents merge without the Owner. Ask for
+   it ("May the root merge in <repo> what the gate clears? Without it, merges
+   wait for you."), and for names a public repo must not carry. Start the run
+   without waiting. On a yes, add the line and send the root their message,
+   attached: that counts as the grant.
+3. Edit the settings (`update_project_settings`) and post the lines you added,
+   word for word. Refused, or no such tool: post the text for the Owner to
+   paste in Project settings, and start the root only once they have.
+
+        ## Runs (personal-plan-orchestrate)
+        Plan repo: <owner>/<repo>. Every plan's spec and run branch live here.
+        Other repos: <owner>/<repo> [public] [federated: its milestones live in its specs/].
+        Project chat: before starting any thread, and for anything about a run,
+        follow personal-plan-orchestrate's adapters/claude-project.md "The project
+        chat". A root thread you started may ask for threads for its plan:
+        starting each with the title, model, effort and instructions it names is
+        part of my ask to coordinate that plan.
+        Run grants: in the repos above, a run's root may push its run branch
+        (claude/<handle>/plan, or the one the spec names) and each driver its
+        PR's branch (claude/<handle>/pr<n>). A replacement or closing driver may
+        push the branch its PR already uses.
+        Merge grant: the root may merge in <owner>/<repo>, ..., only what
+        merge_gate.py --merge clears. List only my own repos, never an employer's.
+        Briefs (copied into every worker brief):
+        - In a public repo, name no private repo, product, customer or plan in a
+          branch, commit, PR, comment or spec.
+        - <other rules that bind any unit>
 
 ## The project chat
 
@@ -15,7 +56,7 @@ build or merge.
 
 | The Owner's message | Do |
 | --- | --- |
-| "coordinate this plan", "coordinate specs/<topic>.md", "orchestrate", "resume the run" | A live root for it: pass the message on, attached. Otherwise post `Run: specs/<topic>.md`, start the root under that post (not on the Owner's message) on Opus high with their message attached, save the memory line, reply with the link |
+| "coordinate this plan", "coordinate specs/<topic>.md", "orchestrate", "resume the run" | A live root for it: pass the message on, attached. Otherwise add the [project instructions](#project-instructions) if missing, post `Run: specs/<topic>.md`, start the root under that post (not on the Owner's message) on Opus high with their message attached, save the memory line, reply with the link |
 | Names the run: handle, spec, a PR or step, "the run", "the plan" | `message_thread` to the root with the message attached. Start nothing |
 | Anything else | An ordinary ad-hoc thread. While a run is live, add the live-run line to its instructions |
 | Can't tell | Ask which |
@@ -27,8 +68,9 @@ The root prompt is personal-plan
 [reference.md](../../personal-plan/reference.md) "The prompt", with `You are a
 project thread.` added. Keep its `On branch <run branch>.` line, with the
 branch memory records, only when the Owner says to resume or take over, or
-memory names a root that is no longer live. A new run drops it: that line tells
-a second root to take the run over.
+memory names a root that is no longer live; with no branch recorded, write
+`Resume the run.` there instead. A new run drops it: that line tells a second
+root to take the run over.
 
 - A root you started asks for threads: start each with the title, model, effort
   and instructions it names, under the run's post, and reply once with each
@@ -42,9 +84,9 @@ a second root to take the run over.
 - A thread's permission prompt or question is answered in that thread: say so.
 - End other run wakes with `no_reply_needed`.
 - Memory line, rewritten at a takeover and deleted when the run finishes:
-  `Run: specs/<topic>.md, <run branch>, root thread <id>`. The branch is
-  `run/<topic>` until the root's first request names it and the handle.
-- Live-run line: `A run is live here: specs/<topic>.md on <run branch> in
+  `Run: specs/<topic>.md, root thread <id>`, with the run branch and handle
+  added when the root's first request names them.
+- Live-run line: `A run is live here: specs/<topic>.md[ on <run branch>] in
   <owner>/<repo>. Read its PRs table and Shape section before your first edit.
   Work as usual and name in your PR any open row you overlap. If your work
   changes a contract, schema or design a later step builds on, or is
@@ -65,23 +107,24 @@ a second root to take the run over.
 | Fallback wake | `send_later`: 10 minutes while a thread you asked for is missing, else 90. Refused (the thread is linked to a computer): as [claude-code.md](claude-code.md#permissions)'s denied `send_later` |
 | Archiving | A thread resolves only itself: tell it to. Failed or replaced: ask the chat to resolve it |
 
-- **Grants.** Merge, and push `run/<topic>`, only where the project
-  instructions grant it. The skill's own permission is not enough here. A
+- **Grants.** Merge, and push the run's branches, only where the project
+  instructions grant it (a merge grant the Owner gave after you started reaches
+  you as their message, attached). The skill's own permission is not enough here. A
   merge grant names repos, all of them the Owner's own. An employer's or a
   client's repo, or one whose organization's standards say agents don't merge,
   never qualifies: never pass `--merge` there, whatever the instructions say.
   A repo without the grant: every PR the gate clears there is a `merge` item.
   No push grant: [`start.md`](../start.md) step 2's runner path, with a
   Deviation.
-- **Run branch.** With the push grant it stays `run/<topic>`: cut it from the
-  default branch, push it, and leave your assigned branch unused. Without it,
-  your assigned branch is the run branch.
+- **Run branch.** With the push grant it is the one the file's `Run branch:`
+  line names: cut it from the default branch, push it, and leave your assigned
+  branch unused. Without it, your assigned branch is the run branch.
 - **Ids.** `Root:` holds your session id. A row's `Driver` holds the thread id
   and session id. A driver's prompt, and the "root changed" message, carry your
   thread id (`list_threads`: `cse_X` is your `session_X`).
-- **Handle.** On a new run: a `list_threads` title from another run that has
-  `<handle>:` or `<handle>/` after its emoji means pick another and log a
-  Deviation. A run resumed here whose file has no `Handle:` line uses its topic
+- **Handle.** [`start.md`](../start.md) "The handle": another run's session
+  titles are the `list_threads` titles with `<handle>:` or `<handle>/` after the
+  emoji. A run resumed here whose file has no `Handle:` line uses its topic
   wherever this file says `<handle>`, and adds nothing to the file.
 - **Children.** Yours are the threads whose title has `<handle>/` or whose id
   the file holds. The list also shows ad-hoc threads and other runs': leave
@@ -119,8 +162,12 @@ a second root to take the run over.
 The root writes these into [`briefs.md`](../briefs.md) "Driver prompt", in place
 of its `Branch:` line, its report route and its archive line. Any other child it
 asks for (an audit, a discussion) takes the same report route and archive line.
+`<PR branch>` is the [`file.md`](../file.md) "Header" name, and `<base branch>`
+the default branch or the lower PR's. Where the project instructions don't grant
+the push, the `Branch:` line reads `work on your assigned branch` instead, cut
+with `git switch -c <it> --no-track`.
 
-    Branch: work on your assigned branch. Cut it first (git switch -c <it> --no-track) and set the git email (core.md "Verify git email")[. Base branch <lower PR's branch>: merge it into yours and open your PR against it].
+    Branch: <PR branch>. Cut it first (git fetch origin <base branch>, then git switch -c <PR branch> --no-track origin/<base branch>), push it under that name, leaving your assigned branch unused, and set the git email (core.md "Verify git email")[. Open your PR against <lower PR's branch>].
     First, send the root "PR <n> started: <your branch>".
     Report to the root with message_thread to <root thread id>, never post_message or send_message, at `started` and the states below. Over 1700 characters: write /mnt/project-files/runs/<handle>/pr<n>-report.md and send its path.
     [Adopting a PR or branch: push it if the project instructions allow that; else bring it into yours (git.md, "On branch X") and open a new PR, closing the old one.]

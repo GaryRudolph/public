@@ -13,7 +13,7 @@ leaves out `## Run`.
     # <Title>
 
     Status: draft, <date>. Next: the Owner's review. Owner: needed, approval.
-    Run branch: `run/<topic>`
+    Run branch: `<prefix>/<handle>/plan`
     Root: none yet
     Handle: <one short lowercase word>
     Budget: about $<N> for the run (API-equivalent). Spent: none.
@@ -116,9 +116,11 @@ branches or adds a worktree (core.md "Stay on the current branch").
 `<default>` is the default branch.
 
     git fetch origin <default>
-    git ls-remote --exit-code --heads origin run/<topic>    # exit 2: absent, go on; a hit: stop (SKILL.md step 6)
+    git ls-remote --exit-code --heads origin <run branch>   # exit 2: absent, go on; a hit: stop (SKILL.md step 6)
     git show origin/<default>:specs/<topic>.md > /dev/null  # fails: the plan has not merged, wait
-    git push origin origin/<default>:refs/heads/run/<topic>
+    git push origin origin/<default>:refs/heads/<run branch>
+
+`<run branch>` is the header's `Run branch:` line.
 
 The run branch then holds exactly what the default branch holds, the approved
 spec included, whatever drafts this session's own branch carries. A root that
@@ -132,8 +134,8 @@ then the one line. For an Orchestrate run:
 
     Repos: <owner>/<repo> (primary)[, <owner>/<repo>]
     Model: claude-opus-5-6 (/model opus), effort high (/effort high)
-    On branch run/<topic>.
-    Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the run isn't running already: if the spec's Status line on run/<topic> names a root session that get_session shows running, say so in one line and stop.
+    On branch <run branch>.
+    Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the run isn't running already: if the spec's Status line on the run branch (its `Run branch:` line) names a root session that get_session shows running, say so in one line and stop.
     Orchestrate specs/<topic>.md
 
 For `Execute`, the `Model:` line is the session-handover.md tier table's
@@ -163,7 +165,7 @@ way by [Handing work to another session](../personal-standards/standards/session
   takes `[<tier>] <spec title>`), `prompt`
   the prompt. Then `get_session` the new id and report its link.
 - **A card**: the same title and prompt, and a `tldr` that starts with the
-  model and effort (`Opus high: run specs/<topic>.md on run/<topic>`). The
+  model and effort (`Opus high: run specs/<topic>.md on <run branch>`). The
   card's session takes this session's model until the Owner changes it
   under Options; the preflight catches one started as it came.
 - **Neither tool**: the printed prompt is the hand-over.

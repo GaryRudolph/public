@@ -177,7 +177,8 @@ resize hits every match), collide in ways that look like flaky tests.
 
 ## Starting a child
 
-1. Cut the PR's branch from its base and push it, without touching the
+1. Cut the PR's branch, named as [`file.md`](file.md) "Header" says, from its
+   base and push it, without touching the
    checkout: `git push origin <base commit>:refs/heads/<PR branch>`. The
    base is the default branch's head, or the lower PR's for a stacked one
    (the head its built report names). A child can only start from a revision the remote has, and the file then

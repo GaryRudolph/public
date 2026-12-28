@@ -27,7 +27,7 @@ Four lines, and up to two optional ones (`Handle:`, `Optimize:`), right under
 the title, each on its own line, before the first `##` heading:
 
     Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.
-    Run branch: `run/<topic>`
+    Run branch: `claude/plover/plan`
     Root: session_01ABC https://claude.ai/code/session_01ABC
     Handle: plover
     Budget: about $60 API-equiv. Spent ~$14 as of check-in 1 (root $5, children $9).
@@ -40,6 +40,15 @@ the title, each on its own line, before the first `##` heading:
 - `Run branch:` and `Root:` are how a resumed root and every child find the
   live copy and the session to report to. `Root:` is also the lock
   (`SKILL.md` "Every wake").
+- **Branch names.** A new run's branches sit under the harness's own prefix and
+  the run's handle: `<prefix>/<handle>/plan` is the run branch, and each PR's is
+  `<prefix>/<handle>/pr<n>` (`n` its PRs row, as in the session titles).
+  `<prefix>` is `claude` (Claude Code), `codex` (Codex) or `cursor` (Grok
+  Build Desktop), and `run` where the harness has no convention. No branch is
+  named `<prefix>/<handle>`: git can't hold it and the branches under it.
+  `personal-plan` writes the whole name on the `Run branch:` line, and that line
+  wins: a run that started on `run/<topic>`, or whose runner assigned it a
+  branch, keeps it, and names its PR branches as it did before.
 - `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
   titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
   the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child

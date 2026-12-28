@@ -17,7 +17,7 @@ share one made-up plan: `acme/shop` adds order exports in five PRs, with
 One line in the plan's header, after `Budget:`:
 
     Status: draft, 2026-12-10. Next: the Owner's review. Owner: needed, approval.
-    Run branch: `run/order-exports`
+    Run branch: `claude/heron/plan`
     Root: none yet
     Handle: wren
     Budget: about $40 for the run (API-equivalent). Spent: none.

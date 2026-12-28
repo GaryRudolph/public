@@ -244,7 +244,7 @@ It parses the shape [`file.md`](file.md) defines, and `<topic>-history.md`
 beside the file when it exists, and prints what it found:
 
     {"status": {"state": "running", "owner_needed": false, "text": "<the line>"},
-     "run_branch": "run/topic", "root": {"id": "<session id>", "url": "<link>"}, "budget": "<the line>",
+     "run_branch": "claude/plover/plan", "root": {"id": "<session id>", "url": "<link>"}, "budget": "<the line>",
      "steps": [{"id": "m2.s1", "tier": "xdeep", "state": "done", "commit": "a1b2c3d", "pr": 2, "holder": null, "item": null, "line": 120, "folded": false}],
      "prs": [{"n": 2, "number": 201, "branch": "<branch>", "base": "<branch>", "steps": ["m2.s1"], "tier": "[study]", "risk_tags": [], "state": "ready", "driver": "<session id>"}],
      "decisions": [{"id": "D4", "kind": "reversible"}],
@@ -294,6 +294,21 @@ It says nothing about what to do next. A step with no `State:` line is
 `todo`, a missing run section is empty, and a step in no PR row is allowed
 (a decision or a note has no PR). A step heading may carry its milestone
 (`m2.s1`) or leave it to the milestone heading above it.
+
+## The run lookup
+
+`find_run.py <topic> [--handle <word>] [--remote origin]`, run inside the repo.
+It fetches the branches under `claude/`, `codex/`, `cursor/` and `run/` (a cloud
+clone often holds only one) and prints:
+
+    {"topic": "search",
+     "runs": [{"branch": "claude/plover/plan", "status": "running",
+               "root": "<session id>", "handle": "plover"}],
+     "handle": {"word": "plover", "branches": ["claude/plover/plan", "claude/plover/pr1"]}}
+
+A branch is listed in `runs` when its own `specs/<topic>.md` names it on the
+`Run branch:` line, so a PR branch that carries the spec is not. `handle` comes
+only with `--handle`. Exit 0 with the facts, 2 when git can't list or fetch.
 
 ## The restack script
 
