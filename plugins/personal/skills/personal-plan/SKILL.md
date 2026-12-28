@@ -215,6 +215,12 @@ on, then push:
 - **Execute**: no spec PR. The spec rides the task branch this session
   works on, and the Execute session carries on there.
 
+**In a Claude project** a thread cuts no run branch and starts no root. The
+spec PR's line reads `Merging this approves the plan. Start it by saying
+"coordinate specs/<topic>.md" in the project chat.`, and after the merge tell
+the Owner that. An `Execute` plan starts as reference.md "Starting the session"
+says.
+
 Then, with no further question:
 
 - **Start**: once the spec PR merges (Orchestrate) or on the Owner's yes

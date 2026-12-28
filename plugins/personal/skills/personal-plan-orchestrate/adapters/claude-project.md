@@ -25,27 +25,34 @@ neither failed nor resolved. An idle or stopped one is live: message it.
 
 The root prompt is personal-plan
 [reference.md](../../personal-plan/reference.md) "The prompt", with `You are a
-project thread.` added. Keep its `On branch run/<topic>.` line only when the
-Owner says to resume or take over, or memory names a root that is no longer
-live. A new run drops it: that line tells a second root to take the run over.
+project thread.` added. Keep its `On branch <run branch>.` line, with the
+branch memory records, only when the Owner says to resume or take over, or
+memory names a root that is no longer live. A new run drops it: that line tells
+a second root to take the run over.
 
 - A root you started asks for threads: start each with the title, model, effort
   and instructions it names, under the run's post, and reply once with each
   thread id and session id. A title an unresolved thread already has is not
-  started again: reply with that thread's ids. Refuse out loud rather than
-  change one.
+  started again: reply with that thread's ids. A line that says it replaces
+  that thread is the exception: resolve it, then start. Refuse out loud rather
+  than change one.
+- A planning thread asks for a thread to run an `Execute` plan: start it the
+  same way.
 - The root asks you to resolve a failed or replaced driver: do it.
 - A thread's permission prompt or question is answered in that thread: say so.
 - End other run wakes with `no_reply_needed`.
 - Memory line, rewritten at a takeover and deleted when the run finishes:
-  `Run: specs/<topic>.md, run/<topic>, root thread <id>`. Add the handle when
-  the root's first request names it.
-- Live-run line: `A run is live here: specs/<topic>.md on run/<topic> in
+  `Run: specs/<topic>.md, <run branch>, root thread <id>`. The branch is
+  `run/<topic>` until the root's first request names it and the handle.
+- Live-run line: `A run is live here: specs/<topic>.md on <run branch> in
   <owner>/<repo>. Read its PRs table and Shape section before your first edit.
   Work as usual and name in your PR any open row you overlap. If your work
   changes a contract, schema or design a later step builds on, or is
   plan-sized, stop and tell the Owner it belongs in the plan. Never edit that
   spec.`
+- An ad-hoc thread's instructions also carry the project's Briefs lines. They
+  win over the live-run line: where they forbid naming the plan, its PR says it
+  overlaps open work and names no plan or row.
 
 ## The root thread
 
@@ -66,14 +73,16 @@ live. A new run drops it: that line tells a second root to take the run over.
   A repo without the grant: every PR the gate clears there is a `merge` item.
   No push grant: [`start.md`](../start.md) step 2's runner path, with a
   Deviation.
-- **Run branch.** It stays `run/<topic>`: cut it from the default branch and
-  push it, and leave your assigned branch unused.
+- **Run branch.** With the push grant it stays `run/<topic>`: cut it from the
+  default branch, push it, and leave your assigned branch unused. Without it,
+  your assigned branch is the run branch.
 - **Ids.** `Root:` holds your session id. A row's `Driver` holds the thread id
   and session id. A driver's prompt, and the "root changed" message, carry your
   thread id (`list_threads`: `cse_X` is your `session_X`).
-- **Handle.** On a new run only: a `list_threads` title from another run that
-  has `<handle>:` or `<handle>/` after its emoji means pick another and log a
-  Deviation.
+- **Handle.** On a new run: a `list_threads` title from another run that has
+  `<handle>:` or `<handle>/` after its emoji means pick another and log a
+  Deviation. A run resumed here whose file has no `Handle:` line uses its topic
+  wherever this file says `<handle>`, and adds nothing to the file.
 - **Children.** Yours are the threads whose title has `<handle>/` or whose id
   the file holds. The list also shows ad-hoc threads and other runs': leave
   them alone.
@@ -84,7 +93,7 @@ live. A new run drops it: that line tells a second root to take the run over.
   "Driver prompt") to `/mnt/project-files/runs/<handle>/pr<n>.md`. Ask the chat
   once per wave with `message_coordinator`:
 
-      Run <handle>. Start under the run's post, instructions unchanged:
+      Run <handle> on <run branch>. Start under the run's post, instructions unchanged:
       1. <title> | <model> | <effort> | Read <path> and follow it; it is your whole prompt.
       Reply with each thread id and session id.
 
@@ -94,6 +103,13 @@ live. A new run drops it: that line tells a second root to take the run over.
   three unresolved drivers. No thread at the wake: ask once more. Still none,
   or the chat refuses: steps back to `todo`, say so in one line here and on the
   Status line, and go on with everything else.
+- **Replacing a driver.** Add `replaces <thread id>` to its line: the chat
+  resolves that thread first. This stands in for
+  [`waiting.md`](../waiting.md)'s start-then-archive order. When a new PR takes
+  over from an old one, update the row in place, and send each driver stacked
+  on it the new base branch to merge and retarget to.
+- **A public repo.** Where a Briefs line forbids naming the plan, a driver's
+  `Queue:` line there is `Queue: <handle> <n>`.
 - **Quiet turns** end with `no_reply_needed`: a visible post wakes the chat.
 - **The walk** runs in this thread.
 - **Compaction** is the harness's own.
@@ -101,11 +117,18 @@ live. A new run drops it: that line tells a second root to take the run over.
 ## A driver thread
 
 The root writes these into [`briefs.md`](../briefs.md) "Driver prompt", in place
-of its `Branch:` line, its report route and its archive line:
+of its `Branch:` line, its report route and its archive line. Any other child it
+asks for (an audit, a discussion) takes the same report route and archive line.
 
     Branch: work on your assigned branch. Cut it first (git switch -c <it> --no-track) and set the git email (core.md "Verify git email")[. Base branch <lower PR's branch>: merge it into yours and open your PR against it].
     First, send the root "PR <n> started: <your branch>".
     Report to the root with message_thread to <root thread id>, never post_message or send_message, at `started` and the states below. Over 1700 characters: write /mnt/project-files/runs/<handle>/pr<n>-report.md and send its path.
     [Adopting a PR or branch: push it if the project instructions allow that; else bring it into yours (git.md, "On branch X") and open a new PR, closing the old one.]
-    [Closing PR: bring run/<topic> into your branch the same way and open the PR from yours.]
+    [Closing PR: bring <run branch> into your branch the same way and open the PR from yours. Send no `started`: the file is not written again.]
     When the root says so, resolve your thread.
+
+A unit in a repo other than the plan repo has no run branch to fetch. In its
+prompt, and in each worker brief it writes, `git fetch` and `git show` of the
+spec become:
+
+    gh api -H "Accept: application/vnd.github.raw" "repos/<plan owner>/<plan repo>/contents/specs/<topic>.md?ref=<run branch>"

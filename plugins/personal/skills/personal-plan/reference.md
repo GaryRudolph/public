@@ -147,8 +147,11 @@ starts fresh").
 
 ## Starting the session
 
-A project thread can't start the root: tell the Owner to say
-`coordinate specs/<topic>.md` in the project chat. Elsewhere, pick the way by [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session)
+A project thread can't start a session. For Orchestrate, tell the Owner to say
+`coordinate specs/<topic>.md` in the project chat. For Execute, ask the chat
+(`message_coordinator`) for a thread with the printed prompt on its header's
+model: the prompt's `On branch` line brings the spec over. Elsewhere, pick the
+way by [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session)
 "Pick the way", with the spec PR's merge (Execute: the Owner's yes) as the one ask:
 
 - **`create_session`**: `source_url` the primary repo, `source_revision`

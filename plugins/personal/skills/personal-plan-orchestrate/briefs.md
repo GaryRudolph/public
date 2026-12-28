@@ -46,8 +46,11 @@ the model and effort are its table's `[exec]` row. The `Queue:` line orders
 nothing here (the root does that): it is the PR's identity, so a preflight
 or a replacement driver finds work already done. In a project, use the lines
 in [`adapters/claude-project.md`](adapters/claude-project.md) "A driver
-thread". A delegated step ([`file.md`](file.md) "Steps") adds its `Spec:` and
-`Queue:` lines.
+thread".
+
+For a delegated step ([`file.md`](file.md) "Steps") the `Queue:` line is
+`<spec topic> m1` in place of `<topic> <n>`, and the prompt adds the step's
+`Spec:` line and `Take your steps from that file and mark them done in your PR.`
 
 ```text
 Repos: <owner>/<repo> (primary)

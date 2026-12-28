@@ -20,7 +20,7 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      so cut `run/<topic>` fresh from `origin/<default>` and push it (on a
      runner, the assigned branch is the run branch: fast-forward it to
      `origin/<default>` instead of cutting, as the next bullet does; a
-     project thread is the exception: it keeps `run/<topic>`,
+     project thread granted the push is the exception: it keeps `run/<topic>`,
      [`adapters/claude-project.md`](adapters/claude-project.md)). If
      `specs/<topic>.md` is not on the default branch, stop and say the plan
      has not merged.
@@ -28,8 +28,8 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      is on another branch, fast-forward the assigned branch to it
      ([git.md](../personal-standards/standards/git.md#task-branches-and-shared-branches),
      `On branch X`). The assigned branch is the run branch from here, and
-     step 4 rewrites the `Run branch:` line. A project thread is the
-     exception: it keeps `run/<topic>`
+     step 4 rewrites the `Run branch:` line. A project thread granted the
+     push is the exception: it keeps `run/<topic>`
      ([`adapters/claude-project.md`](adapters/claude-project.md)).
    - On a workstation with a shared branch checked out and no run branch
      yet, propose `run/<topic>` and wait for the yes (core.md "Cut a task
@@ -96,8 +96,9 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      ([`waiting.md`](waiting.md) "Checking a child"). In a project, only the
      threads [`adapters/claude-project.md`](adapters/claude-project.md)
      "Children" names.
-   - **Branches.** `git ls-remote origin <branch>` for each PR row, against
-     the commits the file records.
+   - **Branches.** `git ls-remote origin <branch>` for each PR row (a row in
+     another repo: that repo's URL in place of `origin`), against the commits
+     the file records.
    - **PRs.** Each row's state on GitHub, found by the row's branch while it
      has no number: opened, marked ready, merged by the Owner, closed. A
      merge the root didn't make is `merged`; restack what sat on it
