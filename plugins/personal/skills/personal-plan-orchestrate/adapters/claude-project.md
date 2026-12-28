@@ -5,7 +5,7 @@ session with its own container. The chat has no repo and is the only session
 that can start threads.
 
 The root thread also reads these parts of the Claude Code adapter, and no
-others: the `<P>` note above its contents,
+others: the notes above its contents,
 ["A subagent"](claude-code.md#a-subagent),
 ["The fallback wake"](claude-code.md#the-fallback-wake),
 ["Permissions"](claude-code.md#permissions), and the cloud runner and session
@@ -110,7 +110,7 @@ root to take the run over.
 | --- | --- |
 | A subagent | The `Agent` tool, unchanged |
 | A child session | Ask the chat (below) |
-| A look at a child | `list_threads` (state), `get_session` (model, status), `read_thread`, its branch and PR. `list_events` is refused. `interrupt_session` stops one stuck in a loop |
+| A look at a child | `list_threads` (state), `get_session` (model, `status_bucket`, `connection_status`: `disconnected` lost its worker), `read_thread`, its branch and PR. `list_events` is refused. `interrupt_session` stops one stuck in a loop |
 | A message | `message_thread`, 1700 characters. Longer: a file under `/mnt/project-files/runs/<handle>/`, send its path |
 | Fallback wake | `send_later`: 10 minutes while a thread you asked for is missing, else 90. Refused (the thread is linked to a computer): as [claude-code.md](claude-code.md#permissions)'s denied `send_later` |
 | Archiving | A thread resolves only itself: tell it to. Failed or replaced: ask the chat to resolve it |
