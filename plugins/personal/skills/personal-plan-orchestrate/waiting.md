@@ -19,8 +19,9 @@ What may start the next turn: a child's message, a returned subagent, the
 fallback wake, the harness reporting a child's failed turn, or the Owner.
 None of them is an answer to a question the root asked the Owner. Only the
 Owner's own message is. Nor is any of them a reason to ask again: the
-question stays in the file, the Status line and the title, and the root
-never schedules a wake to see whether the Owner has answered.
+question stays in the file, the Status line and the title, a push
+notification tells the Owner where the harness has one, and the root never
+schedules a wake to see whether the Owner has answered.
 
 - **The root never subscribes to a PR.** CI runs, bot reviews and comments
   wake the PR's driver.

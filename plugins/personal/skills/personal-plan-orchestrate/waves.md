@@ -4,9 +4,7 @@ A **unit** is the work one worker or child does and hands back: usually one
 PR's steps, sometimes a single step. A **wave** is every unit that can start
 now. The root starts every unit it can and never holds one unit back to
 watch another; children are the exception, paced by
-[Runner pools](#runner-pools). The rule it applies is the table in
-[solo.md](../personal-standards/standards/solo.md#how-the-root-runs-a-wave);
-this file is how to apply it.
+[Runner pools](#runner-pools).
 
 Contents: [What can start](#what-can-start) · [How a unit runs](#how-a-unit-runs) ·
 [The default for a plan with several PRs](#the-default-for-a-plan-with-several-prs) ·
@@ -50,8 +48,8 @@ Two things that don't hold a unit back the way they look:
 | Way | Use it when | It costs |
 | --- | --- | --- |
 | The root itself | The unit is small: its brief would be longer than the work, in files the root has already read. Or it sits on the root's own tier and needs what only the root holds, the Decision log and the view across PRs | Root context: every line it reads is read again at each later wake |
-| A subagent on the tier's model, in a worktree | The root needs the result to choose what runs next, the unit fits one context, and nothing about it has to outlive the root's container | A start of seconds and a summary in the root's context. It dies with the root's container |
-| A child session on the tier's model | The unit has to run while the root sleeps: it holds a PR's subscription, runs for hours, lives in another repo, or needs `ultracode` (an audit-shaped `[xdeep]` step, [plan-tagging.md](../personal-standards/standards/plan-tagging.md#xdeep-upgrade-checklist)) | A cold start ([session-handover.md](../personal-standards/standards/session-handover.md#session-lifetime-and-context) has the figure), its own container and branch, a check at every wake and an archive at the end |
+| A subagent or workflow on the tier's model, in a worktree | The root needs the result to choose what runs next, the unit fits one context, and nothing about it has to outlive the root's container | A start of seconds and a summary in the root's context. It dies with the root's container |
+| A child session on the tier's model | The unit isn't one for the root itself and is independent of the rest (another directory, an independent milestone), or it has to run while the root sleeps: it holds a PR's subscription, runs for hours, lives in another repo, or needs `ultracode` (an audit-shaped `[xdeep]` step, [plan-tagging.md](../personal-standards/standards/plan-tagging.md#xdeep-upgrade-checklist)) | A cold start ([session-handover.md](../personal-standards/standards/session-handover.md#session-lifetime-and-context) has the figure), its own container and branch, a check at every wake and an archive at the end |
 
 **Lean toward the driver.** The root's context is the run's dearest: Opus,
 read again at every later wake for the life of the run. A unit whose result
@@ -85,7 +83,7 @@ CI and review event off the root and off the costlier models.
 - their result decides what the next wave is, so a subagent in this turn
   beats a child's cold start;
 - the harness has no child sessions, or the pool is constrained
-  ([Runner pools](#runner-pools)).
+  ([Runner pools](#runner-pools)), which is logged as a Deviation.
 
 Never in a project ([`adapters/claude-project.md`](adapters/claude-project.md)
 "Starting drivers").

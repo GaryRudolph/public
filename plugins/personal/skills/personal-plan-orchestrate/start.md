@@ -50,8 +50,13 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    - no tier tags or `## Shape` section: read and follow
      [`personal-plan-tag-tiers`](../personal-plan-tag-tiers/SKILL.md)
      (user-invoked only, so not through the Skill tool);
-   - no `## PRs` table: group the steps into PRs by risk
-     ([solo.md](../personal-standards/standards/solo.md#prs-and-merges));
+   - no `## PRs` table: group the steps into PRs by risk, so low-risk
+     changes land on their own and `[study]` work stays small and separate:
+     one PR per milestone only when the milestone is one risk
+     ([solo.md](../personal-standards/standards/solo.md#prs-and-merges)).
+     Under `Optimize: unattended`, shape them as
+     [`personal-unattended`](../personal-unattended/SKILL.md) "Shaping PRs
+     for the gate" says;
    - no run sections: add them empty;
    - no budget: write `Budget: none set.` and queue a `decision` item.
 4. **Settle who the root is**, from the `Root:` line.

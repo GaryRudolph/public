@@ -12,14 +12,15 @@ description: >-
 
 Runs an approved plan as a run: one root session works the plan's milestone
 file to the end and involves the Owner only at check-ins and stop-the-line
-items. The model is [`solo.md`](../personal-standards/standards/solo.md).
-This skill is its procedure and cites it instead of repeating it, so a root
-reads solo.md whole once, before anything else. `core.md` below is
-`../personal-standards/core.md`.
+items. The model is [`solo.md`](../personal-standards/standards/solo.md),
+and these files are the root's whole procedure: a solo.md link says where a
+rule comes from, so the root doesn't read it. Inside a run solo.md and this
+skill win over `core.md` and session-handover.md where they differ. `core.md`
+below is `../personal-standards/core.md`.
 
 This file is the core. Everything else loads by phase ([Phases](#phases)).
 A root that compacted re-reads this file and the milestone file's header,
-nothing more. Read every standard cited here from the plugin that ships this
+nothing more. A standard cited here is read from the plugin that ships this
 skill (the paths are relative to this folder), so skill and standards are
 one version.
 
@@ -107,6 +108,7 @@ Read each file when its phase starts, and not before.
 | A driver's report, a merge, a stack or restack, a conflict, a flake, the closing PR | [`prs.md`](prs.md) |
 | Ending a turn while a child runs, a child that looks wrong, archiving, the budget | [`waiting.md`](waiting.md) |
 | A milestone boundary, or every remaining step parked | [`checkin.md`](checkin.md) |
+| The Owner asks in the root to change the plan without stating the change in full | [`personal-plan-change`](../personal-plan-change/SKILL.md) "In the root" |
 | A sitting comes due, under `Optimize: unattended` | [`checkin.md`](checkin.md) "Under the unattended profile", then [`personal-unattended`](../personal-unattended/SKILL.md) |
 | A peer message asking to change the run (from `personal-plan-change`) | [`changes.md`](changes.md) |
 | A subagent, session, wake or archive call | The harness adapter ([Harness](#harness)) |
@@ -117,7 +119,13 @@ Read each file when its phase starts, and not before.
 - **One writer, one branch.** Only the root writes the milestone file, on
   the run branch, pushed at every change. Workers and children report, and
   the root applies the report. The run branch opens no PR before the closing
-  one ([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
+  one
+  ([solo.md](../personal-standards/standards/solo.md#the-milestone-file)).
+  A run across repos has one plan repo, the most private, holding the one
+  file and run branch
+  ([solo.md](../personal-standards/standards/solo.md#repos-monorepo-by-default)).
+  The file is also the run's handoff, so the root writes no other
+  ([solo.md](../personal-standards/standards/solo.md#execution-starts-fresh)).
 - **Approval is the plan's.** Nothing is asked at the start and nothing
   pauses between units. A step stops only for what [`rubric.md`](rubric.md)
   calls stop the line, and the Owner is asked only at a check-in. Fail
@@ -145,7 +153,7 @@ Read each file when its phase starts, and not before.
   and, for a session, the table in
   [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session).
   On a harness that can't set a model, workers run on the root's and the
-  file records it.
+  file records it; nothing stops for a human model swap.
 - **The orchestrator is out of scope.** A run changes this skill, its
   scripts or the standards only where that change is a step of the plan,
   never to get itself unstuck.

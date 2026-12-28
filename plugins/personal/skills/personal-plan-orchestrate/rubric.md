@@ -1,9 +1,8 @@
 # Decisions
 
 One rubric for every call the plan didn't make, whoever raises it: the root,
-a worker's return, a driver's `blocked`, a review finding. The rule is
-[solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner);
-this file is how to apply it.
+a worker's return, a driver's `blocked`, a review finding (from
+[solo.md](../personal-standards/standards/solo.md#when-it-involves-the-owner)).
 
 Contents: [The rubric](#the-rubric) · [Examples](#examples) ·
 [What each outcome writes](#what-each-outcome-writes) ·
@@ -16,11 +15,11 @@ Ask in this order and stop at the first yes.
 
 1. **Already answered?** The plan, the repo's rules or a recorded decision
    says what to do. Do that. Nothing is logged.
-2. **One-way?** It is on solo.md's list (a prod apply or deploy, a merge
-   that deploys to prod or runs a migration, deleting data, sending to
-   people, spending money, changing a public contract already consumed), it
-   moves a security boundary, or it is a failure with no cause the root can
-   name. **Stop the line**: park that step and keep working on the rest.
+2. **One-way?** It is a prod apply or deploy, a merge that deploys to prod
+   or runs a migration, deleting data, sending to people, spending money or
+   changing a public contract already consumed, it moves a security
+   boundary, or it is a failure with no cause the root can name. **Stop the
+   line**: park that step and keep working on the rest.
 3. **Reversible?** All five hold:
    - undoing it later is a revert or a small edit in one PR, with no
      migration, data change or published release in between;
@@ -49,7 +48,7 @@ Ask in this order and stop at the first yes.
 | A new credential, wider access, a weaker check, a wider allowlist | A security boundary: stop the line |
 | A migration, a backfill, deleting data, a prod apply or deploy, an email or a payment | One-way |
 | A step the repo keeps for the Owner (a visual sign-off, a contract review) | The Owner's: stop the line |
-| A hardening finding that needs a second human (required approvals, CODEOWNERS, signing) | Declined, naming its trigger ([solo.md](../personal-standards/standards/solo.md#security-in-reviews-and-plans)) |
+| A hardening finding that needs a second human (required approvals, CODEOWNERS, signing) | Declined, naming its trigger (a second human with write access, or a customer asking), unless the change closes off adding it later ([solo.md](../personal-standards/standards/solo.md#security-in-reviews-and-plans)) |
 | A finding the code doesn't bear out, or one that repeats an accepted finding | Dropped, with the reason |
 
 ## What each outcome writes
