@@ -137,10 +137,11 @@ stack first:
 ### `## Done when`
 
 The planner's, one line per PR, approved with the plan: `- PR <n>: <check>`
-(`personal-plan` step 2 says what counts). The root words the line for a PR
-row it adds, and rewrites one when a change alters what it checks, in the
-same edit, naming it in the entry that records the change. It never copies
-a command a message supplies ([`changes.md`](changes.md)). A plan approved
+(`personal-plan` step 2 says what counts). The root words a missing line (a
+row it added, or one the plan skipped), and rewrites one when a change
+alters what it checks, in the same edit, naming it in a log entry. It never
+copies a command a peer session's message supplies
+([`changes.md`](changes.md)). A plan approved
 without the heading has none and nobody adds it. With the heading,
 `plan_state.py` reports a row that has steps and no line.
 

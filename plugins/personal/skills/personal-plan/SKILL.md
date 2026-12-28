@@ -79,7 +79,8 @@ step. Write it from reference.md "Skeleton". In it:
   milestone too big for one review splits now.
 - **Done when**: under `## Done when`, one line per PR (an `Execute` plan has
   one, `PR 1`): a command or action and the result that passes, showing this
-  PR's change. The repo's test suite runs anyway, so alone it isn't one.
+  PR's change. The repo's test suite runs anyway, so alone it isn't one. It
+  runs on the unmerged head and changes nothing outside the session.
   Where behavior is visible, run it (a request, a command, a screen). Where
   nothing runs (prose, a design): `read: <file>` and what it has to say.
 - **Budget**: one figure for the run in the header, from the steps' tiers

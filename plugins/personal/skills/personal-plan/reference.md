@@ -6,9 +6,9 @@ Read the section `SKILL.md` names, when it names it.
 
 What `specs/<topic>.md` starts as. The sections are the ones solo.md "The
 milestone file" lists; the planning session fills Goal, End state, Steps, the
-planned PRs and Open questions, `personal-plan-tag-tiers` writes Shape and
+planned PRs, Done when and Open questions, `personal-plan-tag-tiers` writes Shape and
 Execution, and the root fills the rest as the run goes. An `Execute` plan
-leaves out `## Run`.
+leaves out the run sections (SKILL.md step 4) and keeps `## Done when`.
 
     # <Title>
 
