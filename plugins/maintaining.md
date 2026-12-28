@@ -81,7 +81,8 @@ harness's:
   or a YAML list.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
   harness, which that harness's agent reads after `SKILL.md`. In a Claude
-  project that is `claude-project.md`, with `claude-code.md` where it is silent.
+  project that is `claude-project.md`, with the parts of `claude-code.md` it
+  names.
 
 `make -C agents test` fails if the manifests' names, descriptions, or
 marketplace listings drift apart, and `make -C agents validate` runs
