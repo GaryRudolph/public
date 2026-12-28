@@ -46,12 +46,13 @@ dearest.
 
 ## Find the run
 
-1. **Which run.** The topic the Owner names, else the one `specs/*.md` points
-   at; ask only when two fit.
+1. **Which run.** The topic the Owner names, else the one with a live run:
+   try `find_run.py` (below) for each `specs/*.md` not `finished`. Ask only
+   when two fit.
 2. **Read its state first**, from the run branch, since this session may not
    have it checked out. `python3 -I <this skill>/../personal-plan-orchestrate/scripts/find_run.py <topic>`
-   names it and fetches it; then
-   `git show origin/<run branch>:specs/<topic>.md`. Read the header (`Status:`,
+   names it and fetches it (skip a `finished` one; of two, take the one whose
+   `root` isn't null); then `git show origin/<run branch>:specs/<topic>.md`. Read the header (`Status:`,
    `Root:`, `Handle:` when there is one), which steps are `running`,
    `parked` or `done`, the PRs table, the Decision log and the Deviations.
    Don't parse it with the orchestrator's scripts; reading is enough.

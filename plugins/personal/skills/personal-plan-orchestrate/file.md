@@ -48,7 +48,8 @@ the title, each on its own line, before the first `##` heading:
   named `<prefix>/<handle>`: git can't hold it and the branches under it.
   `personal-plan` writes the whole name on the `Run branch:` line, and that line
   wins: a run that started on `run/<topic>`, or whose runner assigned it a
-  branch, keeps it, and names its PR branches as it did before.
+  branch, keeps it. A PR that already has a branch keeps it too, and a run with
+  no handle uses its topic in a new PR's name.
 - `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
   titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
   the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child

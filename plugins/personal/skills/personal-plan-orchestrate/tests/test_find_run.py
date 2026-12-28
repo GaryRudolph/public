@@ -76,6 +76,7 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, err = find(clone, "search")
     check("a branch just cut from main is the run, since the header already names it",
           code == 0 and branches(out) == ["claude/plover/plan"], (code, out, err))
+    check("`Root: none yet` is no root", out["runs"] and out["runs"][0]["root"] is None, out)
 
     push(work, "claude/plover/plan", text=spec("claude/plover/plan", "running", "session_01A https://x/1"))
     push(work, "claude/plover/pr1", text=spec("claude/plover/plan", "running", "session_01A https://x/1"))

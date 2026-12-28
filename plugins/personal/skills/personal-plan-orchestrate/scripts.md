@@ -307,8 +307,8 @@ clone often holds only one) and prints:
      "handle": {"word": "plover", "branches": ["claude/plover/plan", "claude/plover/pr1"]}}
 
 A branch is listed in `runs` when its own `specs/<topic>.md` names it on the
-`Run branch:` line, so a PR branch that carries the spec is not. `handle` comes
-only with `--handle`. Exit 0 with the facts, 2 when git can't list or fetch.
+`Run branch:` line, so a PR branch that carries the spec is not. `root` is null
+before a root is written. `handle` comes only with `--handle`. Exit 0 with the facts, 2 when git can't list or fetch.
 
 ## The restack script
 

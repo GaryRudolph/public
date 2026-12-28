@@ -15,8 +15,8 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    `python3 -I $K/find_run.py <topic>`, which lists the remote branches whose
    spec names them as its `Run branch:`.
    - The prompt names a branch (`On branch <run branch>`), or the script lists
-     one: that branch holds the live file. Of two, it is the one whose `Root:`
-     names a session.
+     one that isn't `finished`: that branch holds the live file. Of two, it is
+     the one whose `root` isn't null. A `finished` one is an earlier run.
    - Otherwise this is a new run: the approved spec is already on the
      default branch (the Owner merged the spec PR before the run started,
      [solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
@@ -71,7 +71,9 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    run's. On a new run, a file that already has a `Handle:` line keeps it
    (`personal-plan` writes one with the header) unless it is taken: then pick
    another, rewrite `Handle:` and a `Run branch:` line that carries it, and log
-   a Deviation. One without it gets one now: a short lowercase word of the
+   a Deviation. A run branch already cut is pushed again under the new name
+   (`git push origin origin/<old>:refs/heads/<new>`), the old one left for the
+   Owner to delete. One without it gets one now: a short lowercase word of the
    root's choosing (a bird or a river: `plover`) that isn't taken,
    written as the header's `Handle:` line ([`file.md`](file.md) "Header") in
    this step's commit and never changed. A resumed or taken-over run whose

@@ -9,7 +9,8 @@ prints one JSON object:
 
     runs    the branches that hold this plan's run: the branch's
             `specs/<topic>.md` has a `Run branch:` line naming that branch.
-            Each with its Status state, its Root id and its Handle.
+            Each with its Status state, its Root id (null before a root
+            is written) and its Handle.
     handle  with `--handle`, the word and the branches that take it:
             `<prefix>/<word>` and everything under it.
 
@@ -60,9 +61,10 @@ def run_on(remote, branch, topic):
     head = plan_state.header(pre, [])
     if head["run_branch"] != branch:
         return None
+    root = head["root"]["id"] if head["root"] else None
     return {"branch": branch,
             "status": head["status"]["state"] if head["status"] else None,
-            "root": head["root"]["id"] if head["root"] else None,
+            "root": None if root == "none" else root,  # `Root: none yet`
             "handle": head["handle"]}
 
 

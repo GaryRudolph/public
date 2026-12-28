@@ -38,9 +38,9 @@ plan" is the ask.
         chat". A root thread you started may ask for threads for its plan:
         starting each with the title, model, effort and instructions it names is
         part of my ask to coordinate that plan.
-        Run grants: in the repos above, a run's root may push its run branch
-        (claude/<handle>/plan, or the one the spec names) and each driver its
-        PR's branch (claude/<handle>/pr<n>). A replacement or closing driver may
+        Run grants: in the plan repo, and in a repo a PR of the plan names, a
+        run's root may push its run branch (claude/<handle>/plan, or the one the
+        spec names) and each driver its PR's branch (claude/<handle>/pr<n>). A replacement or closing driver may
         push the branch its PR already uses.
         Merge grant: the root may merge in <owner>/<repo>, ..., only what
         merge_gate.py --merge clears. List only my own repos, never an employer's.
@@ -163,11 +163,13 @@ The root writes these into [`briefs.md`](../briefs.md) "Driver prompt", in place
 of its `Branch:` line, its report route and its archive line. Any other child it
 asks for (an audit, a discussion) takes the same report route and archive line.
 `<PR branch>` is the [`file.md`](../file.md) "Header" name, and `<base branch>`
-the default branch or the lower PR's. Where the project instructions don't grant
-the push, the `Branch:` line reads `work on your assigned branch` instead, cut
-with `git switch -c <it> --no-track`.
+the default branch or the lower PR's. The fetch spells out its refspec because
+a container may hold one branch. Where the project instructions don't grant the
+push, the `Branch:` line reads instead `work on your assigned branch. Cut it
+first (git switch -c <it> --no-track)[, fetch <lower PR's branch> and merge it
+into yours, and open your PR against it]`.
 
-    Branch: <PR branch>. Cut it first (git fetch origin <base branch>, then git switch -c <PR branch> --no-track origin/<base branch>), push it under that name, leaving your assigned branch unused, and set the git email (core.md "Verify git email")[. Open your PR against <lower PR's branch>].
+    Branch: <PR branch>, leaving your assigned branch unused. If it is already on the remote, fetch it, switch to it and go on from its commits. Else cut it: git fetch origin +refs/heads/<base branch>:refs/remotes/origin/<base branch>, then git switch -c <PR branch> --no-track origin/<base branch>. Push under that name and set the git email (core.md "Verify git email")[. Open your PR against <lower PR's branch>].
     First, send the root "PR <n> started: <your branch>".
     Report to the root with message_thread to <root thread id>, never post_message or send_message, at `started` and the states below. Over 1700 characters: write /mnt/project-files/runs/<handle>/pr<n>-report.md and send its path.
     [Adopting a PR or branch: push it if the project instructions allow that; else bring it into yours (git.md, "On branch X") and open a new PR, closing the old one.]
