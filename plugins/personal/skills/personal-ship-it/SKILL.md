@@ -212,6 +212,8 @@ Check:
   merge or a conflict resolution push doesn't count: triage
   it if it posts before the merge).
 - Every thread has a reply, and every body-only finding a tally line.
+- The plan's `## Done when` line for this PR, where it has one, passes on the
+  head and the description says what it showed. Never edit the line to pass.
 - The `Docs:` line holds for the head; nothing waits on the Owner, or the
   report and the description's `Needs your call:` line name what does.
 - No `specs/handoffs/` plan, session handoff, walk file, review draft or

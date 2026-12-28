@@ -202,7 +202,8 @@ milestone per group:
 3. **Group the steps.** Items that touch the same files or share a design
    go together; a group past about 400 changed lines, or one that mixes a
    `[study]` area with low-risk ones, splits (solo.md "PRs and merges").
-   Each group is a milestone, and each milestone one PR.
+   Each group is a milestone, and each milestone one PR, with its `Done when`
+   line (SKILL.md step 2).
 4. **Order the milestones in merge order**: records and rules before the
    code that cites them, shared helpers before their users, then low risk
    before high, with `[study]` and risk-tagged groups last so a slow one
