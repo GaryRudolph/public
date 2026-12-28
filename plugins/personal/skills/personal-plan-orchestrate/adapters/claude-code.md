@@ -1,5 +1,7 @@
 # Claude Code adapter
 
+In a Claude project, read [claude-project.md](claude-project.md) first.
+
 What a run's calls are on Claude Code. The phase files say when each
 happens; this file says how. Load a deferred tool with ToolSearch before its
 first call.

@@ -73,7 +73,8 @@ A child's status line and title are its own. The Owner reads the file.
 The root archives every session it started, once that session's work is in
 the file: a driver after its `merged` report is applied or its PR is closed,
 any other child after its one report is applied, a replaced child at once.
-Nothing waits for the Owner to say recheck.
+Nothing waits for the Owner to say recheck. In a project the child resolves
+itself ([`adapters/claude-project.md`](adapters/claude-project.md)).
 
 Before the call, check on live state that nothing of the child lives only
 in its transcript:

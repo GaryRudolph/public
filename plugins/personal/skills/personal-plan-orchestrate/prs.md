@@ -39,6 +39,7 @@ state, its head commit, its checks.
 | --- | --- |
 | `merge-ready` | Records it ([`file.md`](file.md)), sorts the decisions and follow-ups it lists ([`rubric.md`](rubric.md)), then goes to [Merging](#merging) |
 | `built` | Checks the PR on GitHub: its draft is open and its checks are green on the reported head. Then cuts the next PR's branch from that head and starts its driver ([`waves.md`](waves.md) "Starting a child"). The row stays `draft`; the stacked row's `Base` names the branch |
+| `started` (a project only) | Records the row's `Branch` |
 | `blocked` | Answers the question or parks the step ([`rubric.md`](rubric.md) "A blocked child") |
 | `merged` | For the Owner's merge: records `merged`, restacks what sat on it ([Stacks](#stacks) items 4 and 10), and starts what waited on the merge. For its own merge that is already done. Either way it archives the driver ([`waiting.md`](waiting.md)) |
 

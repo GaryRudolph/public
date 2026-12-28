@@ -16,7 +16,7 @@ We follow **GitHub Flow** — short-lived feature branches merged frequently to 
 - **`main`** — production-ready, always deployable
 - **Feature**: `feature/feature-name` or `feature/TICKET-123-feature-name`
 - **Bugfix**: `fix/issue-description` or `fix/TICKET-123-description`
-- **Run**: `run/topic`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)); it opens no PR until the run's last one
+- **Run**: `claude/<handle>/plan`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)), with each PR's beside it as `claude/<handle>/pr<n>`. The first part is the harness's own prefix, or `run` where it has none. The run branch opens no PR until the run's last one
 - **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#hotfix-flow)
 
 These naming conventions apply when a branch is intentionally created (by me or on request) — they are not license for an agent to auto-branch. The one exception is a task branch cut off a shared branch, a detached HEAD, or (on a runner) any branch that isn't a task branch (see [AI Agent Behavior](#ai-agent-behavior)).
@@ -79,6 +79,8 @@ On a workstation, any other branch, such as my own existing feature branch, gets
 - **"New branch X" or "develop on X"**, with nothing on X yet: nothing to bring over; X is just the slug.
 - **`On branch X`, continue the work on X**: `git fetch origin X`, then `git merge --ff-only origin/X`, or `git merge origin/X` when the assigned branch has moved past the point X started from (cherry-pick X's commits instead if a merge would drag in unrelated history). Push, and open the PR from the assigned branch. Open it from X only if X is the assigned branch, as when the parent started this session with `create_session` and `outcome_branch` X. X itself stays as it is.
 - **`Base branch X`, land the PR on X** (a stacked PR onto an integration branch): bring X over the same way and open the PR with the assigned branch as head and X as base. Once a PR targets X, X is shared. When X is another open PR's branch, that's a stack: [Stacked PRs](#stacked-prs) says when it's worth it and how it merges.
+
+One exception, in a Claude project: the run's root pushes the run branch, each driver its PR's branch, and a replacement or closing driver the branch that PR already uses, each only where the project instructions grant it.
 
 On a workstation, "new branch X" is a branch to cut, `On branch X` is the branch to work on, and `Base branch X` means cut `fix/<slug>` (or `feature/<slug>`) off X and open the PR against X.
 

@@ -1,11 +1,11 @@
 ---
 name: personal-plan-orchestrate
 description: >-
-  Runs an approved plan from its milestone file: one root session builds
-  each wave itself, in subagents or in child sessions, merges what the
-  merge gate clears, and checks in with a walk. Use for "Orchestrate
-  specs/<topic>.md", "Execute specs/<topic>.md", "orchestrate this plan",
-  "run the plan", "resume the run".
+  Runs an approved plan's milestone file: a root builds it in subagents or
+  child sessions, merges what the gate clears, checks in with a walk. Use
+  for "Orchestrate specs/<topic>.md", "Execute specs/<topic>.md",
+  "orchestrate this plan", "run the plan", "resume the run", "coordinate
+  this plan", "coordinate specs/<topic>.md".
 ---
 
 # personal-plan-orchestrate
@@ -27,6 +27,7 @@ one version.
 
 | Your prompt | You are | Read |
 | --- | --- | --- |
+| A run request, and you hold `start_thread` | The **project chat** | [`adapters/claude-project.md`](adapters/claude-project.md) "The project chat", and nothing else. Never take the root |
 | `Orchestrate specs/<topic>.md`, "orchestrate this plan", "run the plan", "resume the run", "take over the run" | The **root** | This file, then [`start.md`](start.md) |
 | `Execute specs/<topic>.md` | An **Execute session** | [`execute.md`](execute.md), and nothing else here |
 | "You are the driver of PR n in the run of ..." (a root wrote it) | A **driver**, or another child | Your prompt is your procedure. [`briefs.md`](briefs.md) "Worker brief" when you brief a subagent, and nothing else here |
@@ -158,11 +159,15 @@ name its calls.
 
 1. Your final message returns to a caller, or you have no subagent tool:
    don't orchestrate. Tell the caller.
-2. An `Agent` tool: Claude Code,
+2. A Claude project. You hold `start_thread`: you are the project chat, so
+   don't orchestrate. You hold `message_coordinator`: a project thread, so
+   [`adapters/claude-project.md`](adapters/claude-project.md), and
+   claude-code.md where it is silent.
+3. An `Agent` tool: Claude Code,
    [`adapters/claude-code.md`](adapters/claude-code.md).
-3. A `Task` tool and no `Agent`: Grok Build Desktop,
+4. A `Task` tool and no `Agent`: Grok Build Desktop,
    [`adapters/grok-build-desktop.md`](adapters/grok-build-desktop.md).
-4. Any other subagent tool: untested. Follow the Grok Build Desktop adapter
+5. Any other subagent tool: untested. Follow the Grok Build Desktop adapter
    as a harness with no child sessions, and name the harness in a Deviation.
 
 ## Scripts
@@ -174,6 +179,8 @@ gate's, and the root can only decline it.
 
 - `plan_state.py <file>`: the milestone file parsed, with its shape
   `problems` ([`file.md`](file.md)).
+- `find_run.py <topic>`: the remote branches that hold the plan's run, and with
+  `--handle`, the branches that take a word ([`start.md`](start.md) step 2).
 - `merge_gate.py`: whether the root may merge a PR ([`prs.md`](prs.md)
   "Merging").
 - `restack.py`: a stacked branch moved onto the default branch after its

@@ -2,7 +2,7 @@
 """Claude Code PreToolUse hook on Bash and the GitHub write tools: keep personal-plan-orchestrate's workers inside their
 working directory.
 
-Workers (<plugin>:plan-worker) write and commit in their own worktree, but never
+This plugin's workers (<plugin>:plan-worker) write and commit in their own worktree, but never
 act outside it: the root or a driver pushes and opens the PR, and the Owner
 releases and deploys. A worker can run an outward command its brief forbids,
 so this hook denies, when the hook input's agent_type names a worker:
@@ -128,7 +128,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I lea
 from shell_scan import (ASSIGN, HEREDOC, QUOTED, SEPARATOR, START, STDIN_SHELL, Timeout, bare, deadline, env_split,  # noqa: E402
                         inner_strings, name_of, split_prefix, unquote_words)
 
-WORKER = re.compile(r"^[a-z][a-z0-9-]*:plan-worker$")
+# This plugin's own worker only, named by the skill folder (<plugin>-plan-orchestrate): another plugin's plan-worker has
+# its own guard and its own limits, which this one must not override.
+PLUGIN = os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).removesuffix("-plan-orchestrate")
+WORKER = re.compile("^" + re.escape(PLUGIN) + ":plan-worker$")
 
 # The GitHub write tools a worker may not call: merge, push, open or edit a PR or an issue (issue_write's update rewrites
 # a PR's body, the Review tier line the merge gate reads), comment, review, hand work to Copilot, trigger a workflow or

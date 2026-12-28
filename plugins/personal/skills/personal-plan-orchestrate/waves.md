@@ -36,6 +36,15 @@ A unit can start when all of these hold:
 - **Its head is free**, when it needs one ([Heads](#heads)).
 - **The repo's own rules allow it** ([`start.md`](start.md) step 6).
 
+Two things that don't hold a unit back the way they look:
+
+- **An open PR outside the run.** List the open PRs that aren't in the PRs
+  table, in each repo the unit touches, and read their files. An overlap
+  doesn't hold the unit: name the PR in its brief.
+- **Nothing stacks across repos.** A unit that pins another repo's commit
+  waits for that row's `merged`. One that needs a release waits on a
+  `one-way` item, since publishing is the Owner's.
+
 ## How a unit runs
 
 | Way | Use it when | It costs |
@@ -78,6 +87,9 @@ CI and review event off the root and off the costlier models.
 - the harness has no child sessions, or the pool is constrained
   ([Runner pools](#runner-pools)).
 
+Never in a project ([`adapters/claude-project.md`](adapters/claude-project.md)
+"Starting drivers").
+
 Push the commits to the PR's branch, then start the driver with the prompt's
 "the steps are built" line: it only ships. Where the harness has child
 sessions and runners come, a PR always gets its driver, so the subscription
@@ -118,6 +130,8 @@ as it always did: the rules below cost it nothing but the order of starts.
   set about 10 minutes out (not 90) and the turn ends: the next start waits
   for that wake. The root never polls or sleeps for it.
 - **A unit past the cap stays `todo`** until a live child ends.
+- **A project has no pool** and no `PENDING`. Live means a driver thread not
+  yet resolved, and the cap of three holds.
 - **A child `PENDING` for about 20 minutes** stops all further starts. The
   run is stalled, and the root says so in its own chat, in one line (the
   pool if it knows it, the child, how long), and on the file's Status line:
@@ -163,7 +177,8 @@ resize hits every match), collide in ways that look like flaky tests.
 
 ## Starting a child
 
-1. Cut the PR's branch from its base and push it, without touching the
+1. Cut the PR's branch, named as [`file.md`](file.md) "Header" says, from its
+   base and push it, without touching the
    checkout: `git push origin <base commit>:refs/heads/<PR branch>`. The
    base is the default branch's head, or the lower PR's for a stacked one
    (the head its built report names). A child can only start from a revision the remote has, and the file then

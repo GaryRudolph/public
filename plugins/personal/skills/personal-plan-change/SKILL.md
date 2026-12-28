@@ -46,11 +46,13 @@ dearest.
 
 ## Find the run
 
-1. **Which run.** The topic the Owner names, else the one `specs/*.md` or
-   `git branch -r --list 'origin/run/*'` points at; ask only when two fit.
+1. **Which run.** The topic the Owner names, else the one with a live run:
+   try `find_run.py` (below) for each `specs/*.md` not `finished`. Ask only
+   when two fit.
 2. **Read its state first**, from the run branch, since this session may not
-   have it checked out: `git fetch origin run/<topic>`, then
-   `git show origin/run/<topic>:specs/<topic>.md`. Read the header (`Status:`,
+   have it checked out. `python3 -I <this skill>/../personal-plan-orchestrate/scripts/find_run.py <topic>`
+   names it and fetches it (skip a `finished` one; of two, take the one whose
+   `root` isn't null); then `git show origin/<run branch>:specs/<topic>.md`. Read the header (`Status:`,
    `Root:`, `Handle:` when there is one), which steps are `running`,
    `parked` or `done`, the PRs table, the Decision log and the Deviations.
    Don't parse it with the orchestrator's scripts; reading is enough.
@@ -59,7 +61,7 @@ dearest.
 | What the file shows | Do |
 | --- | --- |
 | No file, or no `Root:` line, or `Root: none yet` | No run to change. Say so and start `personal-plan` on the work |
-| `Status:` is `finished`, or `run/<topic>` has merged | The run is over. Start `personal-plan` on the change instead |
+| `Status:` is `finished`, or the run branch has merged | The run is over. Start `personal-plan` on the change instead |
 | `Status:` is `draft` or `approved` | No root yet: the change is an edit to the plan, so `personal-plan` refines it |
 | A live `Root:` session | Go on |
 

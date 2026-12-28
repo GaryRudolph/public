@@ -41,6 +41,7 @@ suite orchestrate_check.py python3 -I "$kit/tests/orchestrate_check.py" "$root"
 suite test_plan_state.py python3 -I "$kit/tests/test_plan_state.py" "$kit/scripts"
 suite test_worker_guard.py python3 -I "$kit/tests/test_worker_guard.py" "$kit/scripts"
 suite test_restack.py python3 -I "$kit/tests/test_restack.py"
+suite test_find_run.py python3 -I "$kit/tests/test_find_run.py"
 suite test_token_tally.py python3 -I "$kit/tests/test_token_tally.py" "$kit/scripts" "$root/skills/$org-standards/standards/plan-models.md"
 # The merge gate's suite is not optional: a missing file is a failure (python exits 2), never a silent pass.
 suite test_merge_gate.py python3 -I "$kit/tests/test_merge_gate.py" "$kit/scripts"

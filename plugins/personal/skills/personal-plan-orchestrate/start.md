@@ -11,24 +11,32 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    checks them
    ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)),
    and the git email (core.md "Verify git email").
-2. **Find the run branch and the live file.** `git fetch origin` first.
-   - The prompt names a branch (`On branch run/<topic>`), or
-     `origin/run/<topic>` exists: that branch holds the live file.
+2. **Find the run branch and the live file.** `git fetch origin` first, then
+   `python3 -I $K/find_run.py <topic>`, which lists the remote branches whose
+   spec names them as its `Run branch:`.
+   - The prompt names a branch (`On branch <run branch>`), or the script lists
+     one that isn't `finished`: that branch holds the live file. Of two, it is
+     the one whose `root` isn't null. A `finished` one is an earlier run.
    - Otherwise this is a new run: the approved spec is already on the
      default branch (the Owner merged the spec PR before the run started,
      [solo.md](../personal-standards/standards/solo.md#the-milestone-file)),
-     so cut `run/<topic>` fresh from `origin/<default>` and push it (on a
-     runner, the assigned branch is the run branch: fast-forward it to
-     `origin/<default>` instead of cutting, as the next bullet does). If
-     `specs/<topic>.md` is not on the default branch, stop and say the plan
-     has not merged.
+     so cut the branch its `Run branch:` line names fresh from
+     `origin/<default>` and push it (on a runner, the assigned branch is the run
+     branch: fast-forward it to `origin/<default>` instead of cutting, as the
+     next bullet does; a project thread granted the push is the exception: it
+     keeps the named branch,
+     [`adapters/claude-project.md`](adapters/claude-project.md)). Check the
+     handle before the cut ("The handle" below). If `specs/<topic>.md` is not
+     on the default branch, stop and say the plan has not merged.
    - On a runner the root works on its assigned branch. When the live file
      is on another branch, fast-forward the assigned branch to it
      ([git.md](../personal-standards/standards/git.md#task-branches-and-shared-branches),
      `On branch X`). The assigned branch is the run branch from here, and
-     step 4 rewrites the `Run branch:` line.
+     step 4 rewrites the `Run branch:` line. A project thread granted the
+     push is the exception: it keeps the named branch
+     ([`adapters/claude-project.md`](adapters/claude-project.md)).
    - On a workstation with a shared branch checked out and no run branch
-     yet, propose `run/<topic>` and wait for the yes (core.md "Cut a task
+     yet, propose the named branch and wait for the yes (core.md "Cut a task
      branch off a shared branch"). A start asks nothing else.
 
    Read the spec from the run branch, never the default branch, once the
@@ -58,10 +66,15 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
 
    A healthy root is idle at every wait, so an idle root alone is no crash.
 
-   **The handle.** On a new run, a file that already has a `Handle:` line
-   keeps it (`personal-plan` writes one with the header). One without it gets
-   one now: a short lowercase word of the root's choosing (a bird or a river:
-   `plover`) that no other live run's session titles already carry,
+   **The handle.** A handle is taken when another run's session titles carry it,
+   or `find_run.py <topic> --handle <word>` lists a branch that isn't this
+   run's. On a new run, a file that already has a `Handle:` line keeps it
+   (`personal-plan` writes one with the header) unless it is taken: then pick
+   another, rewrite `Handle:` and a `Run branch:` line that carries it, and log
+   a Deviation. A run branch already cut is pushed again under the new name
+   (`git push origin origin/<old>:refs/heads/<new>`), the old one left for the
+   Owner to delete. One without it gets one now: a short lowercase word of the
+   root's choosing (a bird or a river: `plover`) that isn't taken,
    written as the header's `Handle:` line ([`file.md`](file.md) "Header") in
    this step's commit and never changed. A resumed or taken-over run whose
    file has no `Handle:` line stays without one: nothing migrates a run
@@ -87,9 +100,12 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
      harness lists for this session. One the file lacks is recorded, or
      archived if it holds no unit. One that ended without reporting: read
      its last message and apply it as its report
-     ([`waiting.md`](waiting.md) "Checking a child").
-   - **Branches.** `git ls-remote origin <branch>` for each PR row, against
-     the commits the file records.
+     ([`waiting.md`](waiting.md) "Checking a child"). In a project, only the
+     threads [`adapters/claude-project.md`](adapters/claude-project.md)
+     "Children" names.
+   - **Branches.** `git ls-remote origin <branch>` for each PR row (a row in
+     another repo: that repo's URL in place of `origin`), against the commits
+     the file records.
    - **PRs.** Each row's state on GitHub, found by the row's branch while it
      has no number: opened, marked ready, merged by the Owner, closed. A
      merge the root didn't make is `merged`; restack what sat on it
@@ -99,7 +115,12 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    the default branch for what an agent may do there: merges reserved, PR
    bases restricted, pushes limited to one branch. A forbidden action is
    never taken. One the plan assumed is a Deviation, and one the repo gates
-   is a check-in item. Record whatever the prompt said beyond its one line
+   is a check-in item. Do this for every repo a PR row or a `Spec:` line
+   names. Where the run's branches nest (`<prefix>/<handle>/...`), check the
+   workflows' branch filters and the ruleset patterns too: `*` stops at `/`, so
+   `claude/*` misses them. A miss is a Deviation, and a check-in item when it
+   leaves a required check unrun or a protection off. Record whatever the prompt
+   said beyond its one line
    (`SKILL.md` "Which role you are").
 7. **Write the file**, commit and push. On a first start, tell the Owner in
    one short message: the file's URL on the run branch, the budget, the
@@ -119,6 +140,7 @@ the repo on the root's model, with the header and:
 
     On branch <run branch>. Orchestrate specs/<topic>.md
 
-Nothing else is needed: steps 2 to 5 above find the rest. A root never hands
+In a project the Owner says "resume the run" in the project chat. Nothing
+else is needed: steps 2 to 5 above find the rest. A root never hands
 itself to a successor to shed context; it compacts
 ([solo.md](../personal-standards/standards/solo.md#sessions-and-worktrees)).

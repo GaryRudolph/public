@@ -29,6 +29,10 @@ direct-sized test in [Driver fit](../personal-standards/standards/plan-tagging.m
   and do it under core.md's rules, with no spec. When another skill or
   session sent the ask, hand it back with that line instead. The Owner's
   "plan it anyway" plans it, and step 4 will give it `Execute`.
+- **In a Claude project**: take the plan repo and federation from the project
+  instructions. A federated milestone is written in the other repo's `specs/`,
+  merged there first, and pointed at from the plan (`personal-plan-orchestrate`
+  file.md "Steps").
 - **More than one run**: an ask that spans several products (a product is
   one repo, solo.md "Repos: monorepo by default") is one spec and one run
   per product. Say so, list the runs, ask in the choice dialog which to
@@ -76,9 +80,11 @@ step. Write it from reference.md "Skeleton". In it:
 - **Budget**: one figure for the run in the header, from the steps' tiers
   and the root by [Expected cost](../personal-standards/standards/plan-cost.md#expected-cost), rounded up.
 - **Handle**: the run's short word in the header, one lowercase word (a bird
-  or a river: `plover`) that no other plan's header in the repo already has;
-  the run's session titles carry it (orchestrate `briefs.md` "Titles"), an
-  `Execute` plan's one session too. The root's start writes one when an
+  or a river: `plover`) that no other plan's header in the repo already has and
+  no branch takes (orchestrate `find_run.py <topic> --handle <word>`); the run's
+  session titles carry it (orchestrate `briefs.md` "Titles"), an
+  `Execute` plan's one session too, and its branches: `Run branch:` is
+  `<prefix>/<handle>/plan` (orchestrate `file.md` "Header"). The root's start writes one when an
   older plan has none.
 - **Open questions**: only what the Owner must answer before the run can
   start, each with its options and a recommendation: a one-way call, scope,
@@ -133,7 +139,7 @@ Make the call by solo.md [Execute or orchestrate](../personal-standards/standard
   harness's assigned branch on a runner). The session may use a subagent if
   it decides to; nothing in the plan or the prompt steers it either way.
 - **Orchestrate** otherwise, the tagger's rule 2: the root runs on Opus at
-  high effort, on `run/<topic>` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
+  high effort, on `<prefix>/<handle>/plan` ([Branch Strategy](../personal-standards/standards/git.md#branch-strategy)).
 
 An `Execute` plan drops the skeleton's run sections (PRs, Decision log,
 Deviations, Check-in queue): its one PR and its step markers are all its
@@ -194,14 +200,13 @@ With every open question answered, set the Status line to `approved
 on, then push:
 
 - **Orchestrate**: the approved plan merges to the default branch before its
-  run starts (solo.md "The milestone file"). First check that `run/<topic>`
-  isn't on the remote (`git ls-remote --exit-code --heads origin
-  run/<topic>`; exit 2 is absent): if it is, stop, because it is another
-  run. Ask whether to resume it (its own `Orchestrate` prompt) or pick
-  another topic. Then open a PR whose only change is the spec file, as
+  run starts (solo.md "The milestone file"). First check that no run of this
+  topic is on the remote (orchestrate `find_run.py <topic>`): if one is listed
+  and isn't `finished`, stop, because it is another run. Ask whether to resume
+  it (its own `Orchestrate` prompt) or pick another topic. Then open a PR whose only change is the spec file, as
   `personal-ship-it` says, its description carrying, above the attribution footer, the line
   `Merging this approves the plan and starts the run: personal-plan-orchestrate,
-  <model> <effort>, on run/<topic>. Say "merge only" to merge without starting.`,
+  <model> <effort>, on <run branch>. Say "merge only" to merge without starting.`,
   and wait for the Owner to merge it. On a runner
   the task branch also holds the drafts under `specs/handoffs/`: the push
   before ready removes them (git.md "Merging"), so the merged PR carries
@@ -211,11 +216,17 @@ on, then push:
 - **Execute**: no spec PR. The spec rides the task branch this session
   works on, and the Execute session carries on there.
 
+**In a Claude project** a thread cuts no run branch and starts no root. The
+spec PR's line reads `Merging this approves the plan. Start it by saying
+"coordinate specs/<topic>.md" in the project chat.`, and after the merge tell
+the Owner that. An `Execute` plan starts as reference.md "Starting the session"
+says.
+
 Then, with no further question:
 
 - **Start**: once the spec PR merges (Orchestrate) or on the Owner's yes
-  (Execute), unless "merge only" stands. For Orchestrate, first cut
-  `run/<topic>` fresh from the default branch, which now holds the approved
+  (Execute), unless "merge only" stands. For Orchestrate, first cut the run
+  branch fresh from the default branch, which now holds the approved
   spec (reference.md "Cutting the run branch"). Then start the session as
   reference.md "Starting the session" says (a `create_session` child where
   the harness has it, else a card whose `tldr` names the model), confirm

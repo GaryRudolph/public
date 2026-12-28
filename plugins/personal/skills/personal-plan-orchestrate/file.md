@@ -27,7 +27,7 @@ Four lines, and up to two optional ones (`Handle:`, `Optimize:`), right under
 the title, each on its own line, before the first `##` heading:
 
     Status: running, 2026-12-07 04:16 UTC. PR 1 merge-ready, waiting for the Owner; PRs 2 and 3 building, stacked on it. Next: the m2 check-in. Owner: not needed.
-    Run branch: `run/<topic>`
+    Run branch: `claude/plover/plan`
     Root: session_01ABC https://claude.ai/code/session_01ABC
     Handle: plover
     Budget: about $60 API-equiv. Spent ~$14 as of check-in 1 (root $5, children $9).
@@ -40,6 +40,16 @@ the title, each on its own line, before the first `##` heading:
 - `Run branch:` and `Root:` are how a resumed root and every child find the
   live copy and the session to report to. `Root:` is also the lock
   (`SKILL.md` "Every wake").
+- **Branch names.** A new run's branches sit under the harness's own prefix and
+  the run's handle: `<prefix>/<handle>/plan` is the run branch, and each PR's is
+  `<prefix>/<handle>/pr<n>` (`n` its PRs row, as in the session titles).
+  `<prefix>` is `claude` (Claude Code), `codex` (Codex) or `cursor` (Grok
+  Build Desktop), and `run` where the harness has no convention. No branch is
+  named `<prefix>/<handle>`: git can't hold it and the branches under it.
+  `personal-plan` writes the whole name on the `Run branch:` line, and that line
+  wins: a run that started on `run/<topic>`, or whose runner assigned it a
+  branch, keeps it. A PR that already has a branch keeps it too, and a run with
+  no handle uses its topic in a new PR's name.
 - `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
   titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
   the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child
@@ -77,6 +87,18 @@ in the same edit; the heading and the line always agree. Merging belongs to
 the PR's row. A folded milestone's steps are one line each
 ([Folding a finished milestone](#folding-a-finished-milestone)).
 
+A step delegated to another repo's plan keeps a heading here
+(`#### ⬜ s3 - [exec] OSS m1: <title>`) and copies no body:
+
+    State: todo
+    Spec: <owner>/<repo> specs/<topic>.md m1
+
+`State:` stays the first line under the heading, with `Spec:` below it. An
+approved plan has no `State:` line, so the root adds it above `Spec:`
+(`plan_state.py` rejects one added below). The spec it names is a plan only: no
+run sections, and the root never writes it. Its driver takes its steps from it,
+marks them done in its own PR and writes `Queue: <topic> m1`.
+
 A plan under the profile also has **sitting steps**: untagged, titled
 `Sitting S<n>: <name>`, with `Trigger:`, `Items:` and `Unblocks:` in the body
 (`personal-unattended` "Sitting steps"; its reference.md "The sitting step"
@@ -96,7 +118,9 @@ stack first:
     | 2 | - | `feature/m2-orchestrator` | `feature/m1-standards` | m2.s1-s6 | `[study]` | - | session_01GHI |
 
 - `#` is the merge order and the number prompts use (`PR 2`). `PR` is the
-  GitHub link, or `-` until the PR opens.
+  GitHub link, or `-` until the PR opens. A row in another repo holds
+  `<owner>/<repo>` there until the link replaces it.
+- In a project, `Branch` is `-` until the driver reports it.
 - `State` is `-` (not open), `draft`, `ready`, `merged by root` or `merged`,
   then a comma and a note when there is one. `ready` means the driver
   reported merge-ready and GitHub agrees.
@@ -167,6 +191,7 @@ section, then four lines:
 | It starts a unit | Each step `running` with who holds it. For a child: the PR row's `Driver` |
 | A subagent unit returns, pushed | Each step `done` with its commit. Each call the worker made: a Decision log entry and a `decision` item, or undone now. Follow-ups: a new step, a `fix` item, or dropped with the reason as a Deviation ([`rubric.md`](rubric.md)) |
 | A unit returns unfinished, or dies | The step back to `todo`, or `parked` with its item. A Deviation when it changes what happens next |
+| A driver reports `started` (a project only) | The row's `Branch` |
 | A driver reports merge-ready | After checking GitHub: the row's PR link, tier and `ready`; its steps `done`; its decisions, deviations and follow-ups as above; its spend, kept for the budget line |
 | A driver reports blocked | The answer as a Decision log entry, or the step `parked` with its item |
 | A PR changes on GitHub (opened, merged by the Owner, closed) | The row. `merged` when the root didn't merge it |

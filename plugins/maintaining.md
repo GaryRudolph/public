@@ -80,7 +80,8 @@ harness's:
   anything outside its `PERMITTED` set (an MCP tool, a wildcard, `Workflow`), reading a string
   or a YAML list.
 - `adapters/` inside `personal-plan-orchestrate`: one markdown file per
-  harness, which that harness's agent reads after `SKILL.md`.
+  harness, which that harness's agent reads after `SKILL.md`. In a Claude
+  project that is `claude-project.md`, with `claude-code.md` where it is silent.
 
 `make -C agents test` fails if the manifests' names, descriptions, or
 marketplace listings drift apart, and `make -C agents validate` runs
@@ -122,7 +123,7 @@ plugins/
       personal-plan-tag-tiers/
       personal-plan-orchestrate/
         SKILL.md                    <- harness-neutral core
-        adapters/                   <- claude-code.md, grok-build-desktop.md
+        adapters/                   <- claude-code.md, claude-project.md, grok-build-desktop.md
         claude-agents/              <- plan-worker (Claude only)
         scripts/  tests/            <- plan_state (the milestone file's parser), merge_gate, restack, token_tally, worker_guard; offline tests; scripts.md is their README
       personal-plan-change/         <- the Owner's discussion of a change to a running plan; sends the root one message, writes nothing
