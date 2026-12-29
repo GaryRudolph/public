@@ -51,7 +51,7 @@ the title, each on its own line, before the first `##` heading:
   branch, keeps it. A PR that already has a branch keeps it too, and a run with
   no handle uses its topic in a new PR's name.
 - `Handle:` is the run's short word, one lowercase word of up to 12 characters (`plover`), in the
-  titles of the run's sessions: `<emoji> plover: <what it does> [<tier>]` for
+  titles of the run's sessions: `<emoji> plover/plan: <what it does> [<tier>]` for
   the root and `<emoji> plover/<id>: <what it does> [<tier>]` for a child
   ([`briefs.md`](briefs.md) "Titles"). It is picked once, by `personal-plan`
   when it writes the header or by the root's start
@@ -81,11 +81,18 @@ right under the step's heading:
 | `running` | A unit holds it | Who: `root`, `subagent`, or the child's session id, and since when |
 | `parked` | It can't go on until the Owner answers | The queue item, `C<n>`, and the reason in a few words |
 | `done` | Built, verified and pushed to its PR's branch | The step's last commit, its PR's row number, one line on what landed |
+| `dropped` | The Owner refused it in the walk, so it won't be built | The queue item, `C<n>`, and the reason in a few words |
 
 `done` also marks the heading as documentation.md "Marking complete" says,
 in the same edit; the heading and the line always agree. Merging belongs to
 the PR's row. A folded milestone's steps are one line each
 ([Folding a finished milestone](#folding-a-finished-milestone)).
+
+A `dropped` step counts as `done` wherever every step must be (a PR row going
+`ready`, a milestone boundary, the fold, the end of the run), and its heading
+stays unmarked. A step that needed its result is dropped or re-planned, and a
+`## PRs` row left with nothing to build leaves the table, each with a Deviation.
+Folded, its line is `- ⬜ s4 - [exec] <title>: dropped, C<n>`.
 
 A step delegated to another repo's plan keeps a heading here
 (`#### ⬜ s3 - [exec] OSS m1: <title>`) and copies no body:

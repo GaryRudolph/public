@@ -252,17 +252,18 @@ beside the file when it exists, and prints what it found:
      "queue": [{"id": "C1", "kind": "decision", "outcome": "pending", "title": "<title>"}],
      "folded": ["m1"],
      "history": {"milestones": ["m1"], "steps": ["m1.s1"], "decisions": ["D3"], "deviations": [1, 2], "items": ["C2"]},
-     "problems": ["line 131: State `finished` is not one of todo, running, parked, done"]}
+     "problems": ["line 131: State `finished` is not one of todo, running, parked, done, dropped"]}
 
 A step's `id` is its milestone's and its own (`m2.s1`), and its `line` is its
 heading's. `holder` is the first word after `running` (`root`, `subagent` or a
-session id), `item` is the `C<n>` a parked step names, and `pr` is the number
+session id), `item` is the `C<n>` a parked or dropped step names, and `pr` is the number
 after `PR` on a `done` line. A PR row's `steps` is its Steps cell with ranges
 (`m1.s1-s3`) expanded in file order; `tier` is the row's review tier and
 `risk_tags` the other bracketed tags; `driver` is null for `-`. Text inside a
 code fence is ignored, so an example in the plan is never a step. A folded
 milestone's one-line steps (`- ✅ s1 - [exec] <title>: `<sha>`, PR 2 (<link>)`,
-inside the milestone) are `done` steps with `folded` true, their commit the
+inside the milestone) are `done` steps with `folded` true
+(a `- ⬜ ...: dropped, C<n>` line is a `dropped` one), their commit the
 line's last backticked sha; `folded` lists those milestones. `history` is null
 when there is no history file, else its folded milestones, their step ids,
 Decision log ids, deviation numbers and `## Check-in items` ids.
@@ -274,7 +275,8 @@ Decision log ids, deviation numbers and `## Check-in items` ids.
 - a step whose `State:` word isn't in the vocabulary, or isn't the first line
   under the heading; a `done` step with no commit, or whose heading and line
   disagree about done; a `running` step with no holder; a `parked` step that
-  names no queue item, or one that isn't in the queue;
+  names no queue item, or one that isn't in the queue; a `dropped` step that
+  names no queue item (an answered one has left the queue);
 - a PR row with an unknown state, a step id that doesn't exist, or a step
   listed in two rows; a row that is `ready` or merged with a step that
   isn't `done`;

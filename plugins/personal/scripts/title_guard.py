@@ -66,7 +66,7 @@ root's inline check-in) and stops with the walk: the next plain ❓ question (`�
 expects its own emoji. 🚶 is a title emoji only, never a status line's, so a 🚶 title under any other line is a
 mismatch and is rewritten like any other.
 
-What it rewrites. Only the leading status emoji (🚶 counts as one in a title): a title `⏳ plover: m6.2 wave 1 [deep]` becomes `🔄 plover: m6.2
+What it rewrites. Only the leading status emoji (🚶 counts as one in a title): a title `⏳ plover/plan: m6.2 wave 1 [deep]` becomes `🔄 plover/plan: m6.2
 wave 1 [deep]`, the rest of the title untouched (personal-plan-orchestrate briefs.md "Titles" gives titles their shape: handle,
 what it does, tier last). A title with no leading status emoji gets the emoji and a space in front of it, nothing else
 changed.
