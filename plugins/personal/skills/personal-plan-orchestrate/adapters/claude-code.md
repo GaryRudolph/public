@@ -91,6 +91,9 @@ brief is all it knows.
   its status line and the plugin's Stop hook keeps in step (it rewrites only
   the leading emoji).
 
+A call that timed out may still have started the session: look with
+`list_sessions` (`children: true`) before calling again.
+
 Then call `get_session` on the new id and write it into the file. A child
 works in one repo and attaches any other it only reads.
 
