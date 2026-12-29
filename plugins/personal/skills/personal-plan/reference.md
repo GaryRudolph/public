@@ -166,7 +166,7 @@ way by [Handing work to another session](../personal-standards/standards/session
 - **`create_session`**: `source_url` the primary repo, `source_revision`
   and `outcome_branch` both the branch the prompt names, `model` and
   `effort` from the header, `permission_mode` this session's (`get_session`
-  with no id) and never `plan`, `title` `🔄 <handle>: <spec title> [<tier>]`
+  with no id) and never `plan`, `title` `🔄 <handle>/plan: <spec title> [<tier>]`
   (`[deep]` for an Orchestrate root, the plan's highest tier for Execute;
   `<handle>` is the header's `Handle:` line, and a plan whose header has none
   takes `[<tier>] <spec title>`), `prompt`

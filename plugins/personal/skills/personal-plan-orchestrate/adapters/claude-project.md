@@ -86,6 +86,12 @@ root to take the run over.
   started again: reply with that thread's ids. A line that says it replaces
   that thread is the exception: resolve it, then start. Refuse out loud rather
   than change one.
+- The run's post is your own latest `Run: specs/<topic>.md`, and a takeover root
+  goes under a new one. A start that answers `project_post_id was not used` (seen
+  once the chat that posted it was replaced) still started the thread, unattached:
+  don't retry it, post a new `Run:` line and start the later ones under that.
+- You asked the Owner to resolve a dead root and say "resume the run": their word
+  that it's resolved is the resume.
 - A planning thread asks for a thread to run an `Execute` plan: start it the
   same way.
 - The root asks you to resolve a failed or replaced driver: do it.
@@ -131,11 +137,11 @@ root to take the run over.
   and session id. A driver's prompt, and the "root changed" message, carry your
   thread id (`list_threads`: `cse_X` is your `session_X`).
 - **Handle.** [`start.md`](../start.md) "The handle": another run's session
-  titles are the `list_threads` titles with `<handle>:` or `<handle>/` after the
-  emoji. A run resumed here whose file has no `Handle:` line uses its topic
+  titles are the `list_threads` titles with `<handle>/` after the emoji, or
+  `<handle>:` (an older root's). A run resumed here whose file has no `Handle:` line uses its topic
   wherever this file says `<handle>`, and adds nothing to the file.
-- **Children.** Yours are the threads whose title has `<handle>/` or whose id
-  the file holds. The list also shows ad-hoc threads and other runs': leave
+- **Children.** Yours are the threads whose title has `<handle>/` (`<handle>/plan`
+  is a root, never a child) or whose id the file holds. The list also shows ad-hoc threads and other runs': leave
   them alone.
 - **Starting drivers.** Every PR gets a driver, however small. You build no PR
   and cut no PR branch (this replaces [`waves.md`](../waves.md) "Build without

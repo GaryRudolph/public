@@ -85,7 +85,7 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
    file has no `Handle:` line stays without one: nothing migrates a run
    already going, and its sessions keep the titles without a handle
    ([`briefs.md`](briefs.md) "Titles"). Once the file has a handle, the
-   root retitles itself to `<emoji> <handle>: <what it does> [<tier>]` with
+   root retitles itself to `<emoji> <handle>/plan: <what it does> [<tier>]` with
    the status emoji it holds.
 
    **Taking over.** Write this session on the `Root:` line (and the `Run

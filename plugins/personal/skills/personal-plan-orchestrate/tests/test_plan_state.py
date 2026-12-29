@@ -233,6 +233,21 @@ def a_parked_step_names_a_queue_item_that_exists():
 
 
 @case
+def a_dropped_step_names_the_item_that_dropped_it():
+    out = parse(swap("State: parked C1, waits on the deploy call.", "State: dropped C7, the Owner said no."))
+    assert out["problems"] == [], out["problems"]  # an answered item has left the queue
+    step = next(s for s in out["steps"] if s["id"] == "m2.s2")
+    assert (step["state"], step["item"]) == ("dropped", "C7"), step
+    has(swap("State: parked C1, waits on the deploy call.", "State: dropped, no."), "m2.s2", "dropped and names no queue item")
+
+
+@case
+def a_ready_row_may_hold_a_dropped_step():
+    text = swap("Cite it (done)\nState: done `b2c3d4e`, PR 1. Cited.", "Cite it\nState: dropped C2, not wanted.")
+    assert problems(text) == [], problems(text)
+
+
+@case
 def the_heading_and_the_state_line_must_agree_about_done():
     has(swap("#### s1 - [xdeep] Write the model (done)", "#### s1 - [xdeep] Write the model"), "m1.s1", "disagree")
     has(swap("#### s1 - [exec] Scripts\nState: running subagent, since 05:00 UTC.", "#### s1 - [exec] Scripts (done)\nState: running subagent"), "m2.s1", "disagree")
@@ -463,6 +478,18 @@ def the_history_is_read_by_the_section_names_the_kit_check_compares():
 
 
 @case
+def a_folded_dropped_step_keeps_its_id_and_needs_no_commit():
+    text = swap("- ✅ s2 - [deep] Cite `x` and `cafe` here: `b2c3d4e`, PR 1 ([#194](https://github.com/o/r/pull/194))",
+                "- ⬜ s2 - [deep] Cite it: dropped, C2", FOLDED)
+    out = parse(text, HISTORY)
+    assert out["problems"] == [], out["problems"]
+    step = next(s for s in out["steps"] if s["id"] == "m1.s2")
+    assert (step["state"], step["item"], step["folded"], step["commit"]) == ("dropped", "C2", True, None), step
+    got = parse(swap("Cite it: dropped, C2", "Cite it", text), HISTORY)["problems"]
+    assert any("doesn't parse" in p for p in got), got
+
+
+@case
 def a_folded_step_needs_a_commit():
     text = swap("Write the model: `a1b2c3d`, PR 1", "Write the model, PR 1", FOLDED)
     got = parse(text, HISTORY)["problems"]
@@ -492,7 +519,7 @@ def a_list_line_under_the_folded_marker_that_doesnt_parse_is_a_problem():
     text = swap("\n- ✅ s1 -", "\n" + bad + "- ✅ s1 -", FOLDED)
     out = parse(text, HISTORY)
     at = text.split("\n").index(bad.strip()) + 1
-    assert out["problems"] == [f"line {at}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)"], out["problems"]
+    assert out["problems"] == [f"line {at}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2` or `- ⬜ s1 - [exec] <title>: dropped, C1`)"], out["problems"]
     assert [s["id"] for s in out["steps"] if s["folded"]] == ["m1.s1", "m1.s2"], out["steps"]
     for line in ("* s3 - star bullet, no check mark: `c3d4e5f`", "- ✅ sx - a bad id: `c3d4e5f`"):
         got = parse(swap("\n- ✅ s1 -", f"\n{line}\n- ✅ s1 -", FOLDED), HISTORY)["problems"]

@@ -15,7 +15,7 @@ It reports shape only and says nothing about what to do next. A step with no
 row is allowed. A folded milestone's one-line steps (`- ✅ s1 - [exec] <title>:
 `<sha>`, PR 2 (<link>)`, read only below its `Folded into [...](...-history.md)`
 line, so a progress checklist elsewhere stays prose) are `done` steps, so the
-PR rows that name them still check; the history file is read only to check
+PR rows that name them still check (a `- ⬜ ...: dropped, C<n>` line is a `dropped` one); the history file is read only to check
 that its ids and the file's never collide and that it holds each folded
 milestone and step.
 """
@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 HEADER_STATES = ("draft", "approved", "running", "check-in", "finished")
-STEP_STATES = ("todo", "running", "parked", "done")
+STEP_STATES = ("todo", "running", "parked", "done", "dropped")
 PR_STATES = ("-", "draft", "ready", "merged by root", "merged")
 MERGED_STATES = ("merged by root", "merged")
 DECISION_KINDS = ("reversible", "one-way")
@@ -42,6 +42,7 @@ MARK = r"(?:(?:⬜|✅)\s+)?"  # the empty and checked boxes documentation.md pu
 MILESTONE = re.compile(r"^(#{2,4})\s+" + MARK + r"(m\d+)\s+-\s")
 STEP = re.compile(r"^#{3,6}\s+" + MARK + r"((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")
 FOLDED_STEP = re.compile(r"^[-*]\s+✅\s+((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*?)\s*$")  # a folded milestone's step
+FOLDED_DROPPED = re.compile(r"^[-*]\s+⬜\s+((?:m\d+\.)?s\d+)\s+-\s+(?:\[(\w+)\]\s+)?(.*:\s*dropped,\s*(C\d+)\b.*?)\s*$")
 FOLDED_INTO = re.compile(r"^Folded into \[[^\]]*\]\([^)]*-history\.md\)")  # the line that marks a milestone folded
 HEADING = re.compile(r"^(#{1,6})\s")
 SECTION = re.compile(r"^##\s+(.*?)\s*$")
@@ -95,7 +96,7 @@ def header(pre, problems):
             out["handle"] = text
         else:
             problems.append(f"line {n}: Handle `{text}` is not one short lowercase word (letters and digits, "
-                            "starting with a letter, 12 characters at most), since titles read `<handle>: ` and `<handle>/<id>: `")
+                            "starting with a letter, 12 characters at most), since titles read `<handle>/plan: ` and `<handle>/<id>: `")
     if "Status" in found:
         n, text = found["Status"]
         word = re.match(r"([A-Za-z-]+)", text)
@@ -126,13 +127,18 @@ def state_line(text):
     commit = COMMIT.search(rest)
     pr = re.search(r"\bPR\s+(\d+)", rest)
     holder = re.match(r"\s*([^\s,.;]+)", rest) if state == "running" else None
-    item = re.search(r"\bC(\d+)\b", rest) if state == "parked" else None
+    item = re.search(r"\bC(\d+)\b", rest) if state in ("parked", "dropped") else None
     return (state, holder.group(1) if holder else None, commit.group(1) if commit else None,
             int(pr.group(1)) if pr else None, "C" + item.group(1) if item else None)
 
 
 def folded_step(sid, m, n):
-    """A folded milestone's one-line step: `done`, with the line's last backticked sha and its `PR <row>`."""
+    """A folded milestone's one-line step: `done`, with the line's last backticked sha and its `PR <row>`, or
+    `dropped`, with the queue item that dropped it."""
+    if m.re is FOLDED_DROPPED:
+        return {"id": sid, "tier": m.group(2) if m.group(2) in TIERS else None, "state": "dropped", "commit": None,
+                "pr": None, "holder": None, "item": m.group(4), "line": n, "folded": True, "_heading_done": False,
+                "_state_line": n}
     commits = COMMIT.findall(m.group(3))
     pr = re.search(r"\bPR\s+(\d+)", m.group(3))
     return {"id": sid, "tier": m.group(2) if m.group(2) in TIERS else None, "state": "done",
@@ -154,14 +160,14 @@ def steps_of(lines, problems):
             inside = None  # a heading at the milestone's level or above ends it, so a folded line elsewhere is prose
         elif inside and FOLDED_INTO.match(line):
             inside[2] = True  # only below this line are `- ✅ s<N> - ...` bullets steps, not a progress checklist
-        fm = FOLDED_STEP.match(line) if inside and inside[2] else None
+        fm = (FOLDED_STEP.match(line) or FOLDED_DROPPED.match(line)) if inside and inside[2] else None
         if fm:
             sid = fm.group(1) if "." in fm.group(1) else f"{inside[0]}.{fm.group(1)}"
             folded.setdefault(inside[0], n)
             steps.append(folded_step(sid, fm, n))
             continue
         if inside and inside[2] and re.match(r"[-*]\s", line):  # a list line that isn't a folded step would drop a step
-            problems.append(f"line {n}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)")
+            problems.append(f"line {n}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2` or `- ⬜ s1 - [exec] <title>: dropped, C1`)")
             continue
         m = STEP.match(line)
         if not m:
@@ -199,7 +205,7 @@ def check_steps(steps, queue_ids, problems):
     for s in steps:
         at = f"line {s['_state_line']}"
         if s["folded"]:
-            if not s["commit"]:
+            if s["state"] == "done" and not s["commit"]:
                 problems.append(f"{at}: folded step {s['id']} has no commit (a backticked sha)")
             continue
         if s["state"] not in STEP_STATES:
@@ -214,6 +220,8 @@ def check_steps(steps, queue_ids, problems):
                 problems.append(f"{at}: step {s['id']} is parked and names no queue item (C<n>)")
             elif s["item"] not in queue_ids:
                 problems.append(f"{at}: step {s['id']} is parked on {s['item']}, which is not in the Check-in queue")
+        if s["state"] == "dropped" and not s["item"]:
+            problems.append(f"{at}: step {s['id']} is dropped and names no queue item (C<n>)")
         if s["_heading_done"] != (s["state"] == "done"):
             problems.append(f"line {s['line']}: step {s['id']} heading and State line disagree about done")
 
@@ -275,7 +283,7 @@ def prs_of(body, steps, problems):
             if sid in claimed and claimed[sid] != row:
                 problems.append(f"{where}: step {sid} is in PR rows {claimed[sid]} and {row}")
             claimed.setdefault(sid, row)
-            if state in ("ready",) + MERGED_STATES and sid in by_id and by_id[sid]["state"] != "done":
+            if state in ("ready",) + MERGED_STATES and sid in by_id and by_id[sid]["state"] not in ("done", "dropped"):
                 problems.append(f"{where}: PR row {row} is {state} but step {sid} is {by_id[sid]['state']}, not done")
             if state not in MERGED_STATES and sid in by_id and by_id[sid]["folded"]:
                 problems.append(f"{where}: PR row {row} is {state}, not merged, but step {sid} is folded: "

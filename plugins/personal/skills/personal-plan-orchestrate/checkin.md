@@ -100,9 +100,9 @@ resolves.
 | A `merge` item, `decided: merge` | The Owner merged it on GitHub, or told the root to. Then the root makes that one merge as [git.md](../personal-standards/standards/git.md#merging) says for a merge it was asked to make, outside the gate, since the decision is the Owner's. Record `merged` and restack what sat on it. A stack merges bottom first, each layer after its restack. The answer for a layer stands through a restack that left its diff unchanged; otherwise the item goes back in the queue |
 | A `merge` item, `decided:` a change | The rework is a new step for the PR's driver ([`prs.md`](prs.md) "Stacks", step 8) |
 | A `one-way` item, `decided:` go | Do exactly the action the item names, once. Log a `one-way (Owner, <date>)` decision and take the step out of `parked` |
-| A `one-way` item, `decided:` no | The step stays out of the run, with a Deviation |
+| A `one-way` item, `decided:` no | The step is `dropped`, naming `C<n>` ([`file.md`](file.md) "Steps"), with a Deviation. One parked by a change to the plan goes back to `todo` as it was |
 | A `decision` item the plan parked a step on (the step's `State:` names it; no Decision log entry), `decided:` one of its `Rec:` options (this row wins over the two below) | Write that option into the step's text, log a decision citing `C<n>`, and set the step to `todo`. Any other answer but `no` keeps the item in the queue and the step parked, for the next walk |
-| The same item, `decided: no` | The step stays out of the run, with a Deviation |
+| The same item, `decided: no` | As a `one-way` item's no |
 | A `decision` item confirming what the root did | Mark the Decision log entry confirmed |
 | A `decision` item, `decided:` something else | Undo as the entry's `Undo:` says, in a new step, and log the Owner's choice |
 | `fix` | A new step ([`rubric.md`](rubric.md) "Follow-ups") |
