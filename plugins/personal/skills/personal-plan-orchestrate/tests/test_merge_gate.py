@@ -744,6 +744,7 @@ def a_path_under_a_keys_folder_is_on_the_auth_floor():
 NEW_PATTERNS = [
     ("openapi*/**", "migrations", "api/openapi/orders.yaml", "api/openapi-spec/orders.yaml"),
     ("openapi*/**", "migrations", "openapi/v1/spec.json", "OpenAPI/x.yaml"),
+    ("api/contract/**", "migrations", "api/contract/session-v1.yaml", "API/Contract/v1/orders.json"),
     ("swagger.*", "migrations", "swagger.yaml", "docs/Swagger.json"),
     ("migrations.*", "migrations", "src/db/migrations.ts", "app/Migrations.py"),
     ("npm-shrinkwrap.json", "dependencies", "npm-shrinkwrap.json", "web/npm-shrinkwrap.json"),

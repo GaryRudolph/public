@@ -1,31 +1,36 @@
 # Monorepo scaffold
 
 Loaded from `SKILL.md` step 5 when the new thing is a product (the default,
-solo.md "Repos: monorepo by default"). A repo that is one of the three
-exceptions gets the single-package layout instead: no `services/`, `apps/`
-or `packages/` split, one manifest at the root. New OSS is one of those
-exceptions: a library, or the public half of open core, is scaffolded as a
-repo of its own with this single-package layout, and the product repo
-declares a dependency on its published package once a first release exists
-(until then it pins a git reference to the library).
+solo.md "Repos: monorepo by default"), or the public half of an open core,
+which uses the same folders. A narrow OSS library, the other exception that
+holds code, gets the single-package layout instead: one manifest at the root,
+no component folders. New OSS is a repo of its own either way, and the
+product repo declares a dependency on its published package once a first
+release exists (until then it pins a git reference to it).
 
-Create only the directories the product has today. An empty `apps/` or
-`packages/` is scaffolding for a future nobody asked for.
+Create only the directories the product has today. An empty `web/` or
+`shared/` is scaffolding for a future nobody asked for.
 
 ## Layout
 
+The folder names, nesting, `shared/`, ops and the open-core split are
+architecture.md "Repo Layout"; versions and tags are versioning.md "One
+version per deployable". A product with an API, a web app and ops planned:
+
 ```
 <product>/
-  services/<name>/     deployables, one per service
-  apps/<name>/         clients: web, iOS, Android
-  packages/<name>/     internal libraries shared by the above
+  api/<name>/          services, one per folder
+  api/contract/        the API's definition
+  web/<name>/          web apps
+  web/shared/<lib>/    code the web apps share
+  site/                the marketing site
   specs/               specs and handoffs (documentation.md)
   runbooks/monorepo.md from templates/monorepo-runbook.md
-  Makefile  triage.yaml  version.txt  AGENTS.md  README.md
+  Makefile  triage.yaml  AGENTS.md  README.md
 ```
 
-Each unit carries its own manifest, its own `Makefile` with the standard
-vocabulary (makefile.md leaf repo), its own tests and its own README. The
+Each unit (a component, or each nested one) carries its own manifest, its own
+`Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests and its own README. The
 root `Makefile` follows the leaf contract in full, `help`, `init` and
 `doctor` included (`doctor` runs the one root `triage.yaml`, which names
 every toolchain). Its `build`, `lint`, `format`, `test`, `ci` and `clean`
@@ -42,9 +47,9 @@ Floor goes in each unit's manifest and the pin in one file at the root
 
 | Language | Root file | Members |
 | --- | --- | --- |
-| Node / TypeScript | `pnpm-workspace.yaml` | globs for `services/*`, `apps/*`, `packages/*` |
+| Node / TypeScript | `pnpm-workspace.yaml` | per stack folder: `web/pnpm-workspace.yaml` with globs `*` and `shared/*`; at the root, listing members, when packages are shared across components |
 | Python | root `pyproject.toml` with `[tool.uv.workspace]`, one `uv.lock` | `members` list |
-| Go | committed `go.work` | one `go.mod` per module, `use` each |
+| Go | none: one `go.mod` per top-level component (`api/go.mod`), or one at the root of a public repo released as one | packages under it, shared code in `internal/` |
 | Rust | root `Cargo.toml` with `[workspace]` and `resolver = "3"` (a virtual workspace gets no resolver from its members' edition), one `Cargo.lock` | `members` list |
 | Kotlin | `settings.gradle.kts`, version catalog in `gradle/libs.versions.toml` | `include(...)` each project |
 | Swift | one `Package.swift` per package; the app project references them | local packages |

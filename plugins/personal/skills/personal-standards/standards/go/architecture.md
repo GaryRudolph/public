@@ -51,6 +51,7 @@ myapp/
 
 - **`internal/`** — compiler-enforced privacy; all implementation packages live here
 - **`cmd/`** — only when the repo has **multiple binaries**; otherwise `main.go` at root
+- **In a repo of components** ([architecture.md](../architecture.md#repo-layout)): one `go.mod` per top-level component (`api/go.mod`), with each service in `api/<name>/` and what they share in `api/internal/`. A public repo released as one has a single `go.mod` at its root and shares through the root `internal/`. A CLI's `main.go` goes in `cli/cmd/<name>/`, since `go install` names the binary after its folder
 - **No `pkg/`** — the Go team does not recommend it; import paths stay short
 - Domain packages group by feature (`user/`, `order/`), not by layer (`handlers/`, `services/`)
 

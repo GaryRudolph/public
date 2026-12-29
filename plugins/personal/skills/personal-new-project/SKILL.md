@@ -86,12 +86,12 @@ or `Change` followed by a text question for what to change).
 
 ## 5. Scaffold to the standards
 
-For a product, start with [`monorepo.md`](monorepo.md): the workspace layout
-per language and the `runbooks/monorepo.md` it copies in (affected-only CI, an
-unplanned carve-out). For a repo that is one of the exceptions, new OSS
-included, scaffold the single-package layout `monorepo.md` describes for them:
-one manifest at the root, no `services/`, `apps/` or `packages/` split. There
-is no separate OSS template.
+For a product or the public half of an open core, start with
+[`monorepo.md`](monorepo.md): the component folders (architecture.md "Repo
+Layout"), the workspace per language and the `runbooks/monorepo.md` it copies
+in (affected-only CI, an unplanned carve-out). For a narrow OSS library,
+scaffold the single-package layout `monorepo.md` describes: one manifest at
+the root, no component folders. There is no separate OSS template.
 
 Then load only what the stack needs from `../personal-standards/standards/`:
 
