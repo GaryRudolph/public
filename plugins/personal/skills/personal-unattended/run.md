@@ -25,8 +25,10 @@ A boundary asks nothing. It runs
 [the main review](../personal-plan-orchestrate/checkin.md#the-main-review),
 writes the summary's items into the file where each already lives (the PR
 rows, the queue, the Deviations, the `Budget:` line's spend), sends no message
-and starts no walk. The queue keeps its items, live checks included, for the
-next planned sitting. Status:
+and starts no walk. The queue keeps its items for the next planned sitting,
+live checks included: queue those as
+[`checkin.md`](../personal-plan-orchestrate/checkin.md#when) "When" says.
+Status:
 `Owner: not needed, next sitting S<n> (<trigger>)`, naming the next sitting
 step that isn't `done` and its `Trigger:`.
 
@@ -76,8 +78,9 @@ Setting or clearing `Optimize: unattended` is a change beside
 [changes.md](../personal-plan-orchestrate/changes.md)'s four classes, handled
 here rather than as a fifth class. It is reversible, so the root applies it
 and never parks it, with a Decision log entry (`Undo: clear it`, or
-`set it again`) and a Deviation. The message names it in its `Class:` slot
-(`the unattended profile (set)`), and the reply reads
+`set it again`) and a Deviation. A `personal-plan-change` message names it in
+its `Class:` slot (`the unattended profile (set)`), and
+[the reply](../personal-plan-orchestrate/changes.md#the-reply) reads
 `Classified as the unattended profile, set, written as <D<n>>.` The rules are
 [SKILL.md](SKILL.md)'s; this section has only what the root writes.
 
