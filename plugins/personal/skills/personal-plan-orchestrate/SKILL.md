@@ -109,7 +109,7 @@ Read each file when its phase starts, and not before.
 | Ending a turn while a child runs, a child that looks wrong, archiving, the budget | [`waiting.md`](waiting.md) |
 | A milestone boundary, or every remaining step parked | [`checkin.md`](checkin.md) |
 | The Owner asks in the root to change the plan without stating the change in full | [`personal-plan-change`](../personal-plan-change/SKILL.md) "In the root" |
-| A sitting comes due, under `Optimize: unattended` | [`checkin.md`](checkin.md) "Under the unattended profile", then [`personal-unattended`](../personal-unattended/SKILL.md) |
+| The header says `Optimize: unattended` (at the start, a milestone boundary, a sitting), or a change sets or clears it | [`personal-unattended` run.md](../personal-unattended/run.md) |
 | A peer message asking to change the run (from `personal-plan-change`) | [`changes.md`](changes.md) |
 | A subagent, session, wake or archive call | The harness adapter ([Harness](#harness)) |
 | Changing a script or a hook of this skill | [`scripts.md`](scripts.md) |

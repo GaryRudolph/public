@@ -212,11 +212,7 @@ section, then four lines:
 | It stops the line | The step `parked`; a `one-way`, `decision` or `finding` item |
 | The root changes (a takeover) | `Root:` (and `Run branch:` if it moved); a Deviation naming the old root |
 | A check-in | `Status: check-in`; the `Budget:` line's spend; after the walk, each answer applied, then each finished milestone folded |
-| The gate decides a PR differently from its forecast | A Deviation naming the PR, the forecast and the gate's answer. The forecast stays |
-| A milestone boundary under the profile | The summary's items in place, the `Budget:` line's spend, and `Owner: not needed, next sitting S<n> (<trigger>)` in `Status:`; no `Status: check-in`, no queue item moved ([`checkin.md`](checkin.md) "Under the unattended profile") |
-| A sitting comes due | Its step `running root, since <time>` with the page's link, and `Owner: needed, sitting S<n>: <d> decisions, <m> merges` in `Status:` |
-| The Owner ticks the page or answers the walk | Each answer as in "After the walk", and each Owner merge as the PR's row says `merged` |
-| A sitting ends | Its step `done` with the run-branch commit and a line on what it did, the heading marked in the same edit; what was left goes to the next sitting's `Items:`. The closing sitting stays `running` while Owner items are open |
+| Anything under `Optimize: unattended` | [`personal-unattended` run.md](../personal-unattended/run.md#what-the-file-records) "What the file records" |
 | Any of these | The `Status:` line |
 
 ## Folding a finished milestone

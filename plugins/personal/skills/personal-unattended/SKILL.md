@@ -237,7 +237,8 @@ At plan time `personal-plan` and `personal-plan-tag-tiers` apply
 [The profile](#the-profile), [Shaping PRs for the gate](#shaping-prs-for-the-gate),
 [Stretches and sittings](#stretches-and-sittings),
 [Sitting steps](#sitting-steps) and [Preflight](#preflight). At run time the
-root builds each sitting when it comes due.
+root builds each sitting when it comes due; [`run.md`](run.md) has its
+steps.
 
 - **This skill gives the rows and the page;** the walk runs in the root,
   and only the root writes the milestone file
