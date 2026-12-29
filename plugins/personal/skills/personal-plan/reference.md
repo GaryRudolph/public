@@ -136,13 +136,13 @@ step 2).
 
 ## The prompt
 
-The header and preflight of [Handing work to another session](../personal-standards/standards/session-handover.md#handing-work-to-another-session),
+The header and preflight of [Header, preflight and model](../personal-standards/standards/session-handover.md#header-preflight-and-model),
 then the one line. For an Orchestrate run:
 
     Repos: <owner>/<repo> (primary)[, <owner>/<repo>]
     Model: claude-opus-5-6 (/model opus), effort high (/effort high)
     On branch <run branch>.
-    Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then check the run isn't running already: if the spec's Status line on the run branch (its `Run branch:` line) names a root session that get_session shows running, say so in one line and stop.
+    Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Header, preflight and model" says. Say in your first line the effort this wants, in case you aren't at it. Then check the run isn't running already: if the spec's Status line on the run branch (its `Run branch:` line) names a root session that get_session shows running, say so in one line and stop.
     Orchestrate specs/<topic>.md
 
 For `Execute`, the `Model:` line is the session-handover.md tier table's

@@ -9,7 +9,7 @@ The root runs it in its session's first turn, then goes on at `SKILL.md`
 
 1. **Preflight.** The header's repo and model, as any handed-over session
    checks them
-   ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)),
+   ([session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model)),
    and the git email (core.md "Verify git email").
 2. **Find the run branch and the live file.** `git fetch origin` first, then
    `python3 -I $K/find_run.py <topic>`, which lists the remote branches whose
