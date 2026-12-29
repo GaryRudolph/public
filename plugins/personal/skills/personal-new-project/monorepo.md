@@ -30,13 +30,13 @@ version per deployable". A product with an API, a web app and ops planned:
 ```
 
 Each unit (a component, or each nested one) carries its own manifest, its own
-`Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests and its own README. The
-root `Makefile` follows the leaf contract in full, `help`, `init` and
-`doctor` included (`doctor` runs the one root `triage.yaml`, which names
-every toolchain). Its `build`, `lint`, `format`, `test`, `ci` and `clean`
-loop over a `UNITS` list of the units that exist, calling each unit's own
-target. This is not makefile.md's "workspace repo", which orchestrates
-several git repos; here there is one repo.
+`Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests
+and its own README. The root `Makefile` follows the leaf contract in full,
+`help`, `init` and `doctor` included (`doctor` runs the one root
+`triage.yaml`, which names every toolchain). Its `build`, `lint`, `format`,
+`test`, `ci` and `clean` loop over a `UNITS` list of the units that exist,
+calling each unit's own target. This is not makefile.md's "workspace repo",
+which orchestrates several git repos; here there is one repo.
 
 ## Workspace per language
 
