@@ -445,7 +445,7 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
-- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. A service released in two halves (ops) reports the API's build in `build` and the console's in `webBuild`, same members, and the check reads the half it released
+- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
 - **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
@@ -675,7 +675,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 "Admin" means the customer's admin, as it does at Google Workspace, Slack, Atlassian and Shopify. The vendor's own staff work in a separate **ops** plane. Words that name customer roles elsewhere ("super admin", "staff", "system") are never used to name an ops role, API or UI. The term "ops" is a house convention: vendors call this plane different things, and no standard names it.
 
 - **Tenant admin is a role** — tenant roles ([Tenancy](#tenancy), wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
-- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `api/ops/` and `web/ops/`, each with its own version; a release of either redeploys the one service with the other half at its last release ([versioning.md](versioning.md#one-version-per-deployable))
+- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#one-version-per-deployable))
 - **One origin** — the console at `/`, the API at `/api/v1/…`. IAP authenticates with a session cookie, so a second host would add a second IAP session, CORS preflights that IAP blocks by default, and `fetch` calls that fail on IAP's sign-in redirect. The product splits `api.` from its app hosts only because its bearer tokens cross origins cleanly
 - **The host names the plane** — ops paths follow the product's convention without repeating the plane (`/api/v1/organizations/{org}`, not `/api/v1/ops/…`). The ops `v1` versions independently of the product API
 - **Roles** — one `OPS` role; split it only when a need appears. An ops role never shares a name with a tenant role

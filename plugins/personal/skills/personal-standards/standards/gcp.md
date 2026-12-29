@@ -6,8 +6,9 @@ Contents: [Ops Plane on IAP](#ops-plane-on-iap) · [Access Groups in Terraform](
 
 ## Ops Plane on IAP
 
-The ops console and API are one Cloud Run service behind Identity-Aware Proxy, on one origin at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; other environments follow [Environment Domains](architecture.md#environment-domains)): the console at `/`, the API at `/api/v1`. The host, path and role naming, and why it's one origin, are in [architecture.md](architecture.md#tenant-admin-and-ops).
+The ops console and API are one Cloud Run service behind Identity-Aware Proxy, on one origin at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; other environments follow [Environment Domains](architecture.md#environment-domains)): the console at `/`, the API at `/api/v1`. The console and the API are one container each in that service. The host, path and role naming, and why it's one origin, are in [architecture.md](architecture.md#tenant-admin-and-ops).
 
+- **Two containers, nginx in front** ([nginx sidecar][run-nginx]): `web/ops` is nginx with the built console and takes the service's traffic. It serves `/` and proxies `/api/` to the `api/ops` container on localhost, passing `Host` and the IAP headers through, with `/api/health*` going to that container's `/health*`. The API container has no port of its own from outside. nginx starts after it, on its startup probe. One service means one IAP sign-in and one `aud`; the two containers restart, scale and roll back together, which an internal console can take
 - **IAP on the Cloud Run service**: `iap_enabled = true` on [`google_cloud_run_v2_service`][tf-run]. The IAP service agent (`service-<project-number>@gcp-sa-iap.iam.gserviceaccount.com`) gets `roles/run.invoker`. Access is [`google_iap_web_cloud_run_service_iam_member`][tf-iap-run] with `roles/iap.httpsResourceAccessor`, bound to a group, never to a user ([IAP for Cloud Run][iap-run])
 - **Custom domain**: a global external Application Load Balancer with a serverless NEG, with IAP enabled on the Cloud Run service and not on the load balancer; it can't be on both ([IAP for Cloud Run][iap-run], [serverless NEG setup][lb-serverless]). Cloud Run domain mapping is Preview; check its [launch stage][run-domains] before relying on it
 - **Verify the IAP JWT on every request**: read `x-goog-iap-jwt-assertion` and check the ES256 signature against IAP's public keys, `iss` = `https://cloud.google.com/iap`, `aud` = this service's exact audience (`/projects/<project-number>/locations/<region>/services/<service>`), and the expiry. Then require `hd` to be the org's domain. Ignore the unsigned `x-goog-authenticated-user-*` headers ([signed headers][iap-jwt])
@@ -149,6 +150,7 @@ The generic rules are in [architecture.md](architecture.md#activity-log).
 [log-routing]: https://docs.cloud.google.com/logging/docs/routing/overview
 [lb-serverless]: https://docs.cloud.google.com/load-balancing/docs/https/setting-up-https-serverless
 [pam]: https://docs.cloud.google.com/iam/docs/pam-overview
+[run-nginx]: https://docs.cloud.google.com/run/docs/internet-proxy-nginx-sidecar
 [run-domains]: https://docs.cloud.google.com/run/docs/mapping-custom-domains
 [run-env]: https://docs.cloud.google.com/run/docs/container-contract#env-vars
 [tf-iap-run]: https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/iap_web_cloud_run_service_iam
