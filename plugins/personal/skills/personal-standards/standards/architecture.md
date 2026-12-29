@@ -684,7 +684,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 - **Prefer a coarse control** — for an admin, incident or safety control, one coarse action that covers about 80% of cases beats a set of fine-grained ones, even if it's a little aggressive on the other 20%: in a password broker, "Suspend member" and "Pause provider (one or all)", not separate revoke-all-for-member, disconnect-member-connection and revoke-member-devices actions. It keeps the surface small on every platform and the web. Its over-reach must be undoable (suspend, not delete; erasure stays its own action), it takes effect on the next request ([security.md](security.md#authorization)), and it errs toward stopping too much, never too little
 - **Same registrable domain** — ops cookies are host-only `__Host-` cookies, and state-changing ops requests must be same-origin, because sibling subdomains are same-site ([security.md](security.md#shared-domain-cookies))
 
-Identity, bootstrap, revocation and break-glass: [security.md](security.md#authorization). IAP, Terraform and load-balancer setup: [gcp.md](gcp.md#ops-plane-on-iap).
+Identity, bootstrap, revocation and break-glass: [security.md](security.md#authorization). IAP, custom-domain and Terraform setup: [gcp.md](gcp.md#ops-plane-on-iap).
 
 ## State Management
 
