@@ -48,16 +48,18 @@ In a repo laid out as components ([architecture.md](architecture.md#repo-layout)
 
 | Folder | Tag | GitHub environments | Hotfix branch |
 | --- | --- | --- | --- |
-| `api/` (one service) | `api/v1.4.0` | `api-dev`, `api-prod` | `release/api/v1.4` |
+| `api/rest/` | `api/rest/v1.4.0` | `api-rest-dev`, `api-rest-prod` | `release/api/rest/v1.4` |
 | `web/app/` | `web/app/v2.1.0` | `web-app-dev`, `web-app-prod` | `release/web/app/v2.1` |
 | `api/ops/` | `api/ops/v0.3.0` | `api-ops-dev`, `api-ops-prod` | `release/api/ops/v0.3` |
 | `web/ops/` | `web/ops/v0.5.0` | `web-ops-dev`, `web-ops-prod` | `release/web/ops/v0.5` |
+| `site/` (one of its kind, not nested) | `site/v1.1.0` | `site-dev`, `site-prod` | `release/site/v1.1` |
 
 - **What isn't released has no version** — `shared/`, `internal/` and `tests/` ship inside what uses them. A change there adds a changelog fragment to each component whose users notice it
 - **Parts that release together share one** — a public repo whose CLI, contract and fake ship as one release, or whose npm packages bump in lock-step, keeps one root `version.txt` and plain `vX.Y.Z` tags
 - **The contract keeps its integer major** (Regime 1). A consumer pins the release tag it came from
-- **Two halves behind one origin** (ops) keep two versions: a tag on either deploys the service with the other half at its latest tag, and both halves' versions are shown in the About
+- **Two halves behind one origin** (ops) keep two versions: dev builds both from `main`; a tag on either deploys prod with the other half at its latest tag, and fails until both halves have one. The About shows both versions
 - **Patterns need `**`** — `*` stops at a `/`, so a ruleset or workflow filter of `*/v*.*.*` misses `web/ops/v0.5.0`. Use `**/v*.*.*` for all of them, or the full prefix (`web/ops/v*.*.*`) for one
+- **`personal-release`'s templates cover one root version line**; a repo with several gives its release script the folder as an input
 - **A rename starts new tags, not a new line** — the old tags stay where they are and the version carries on from the last one: after `app/v0.10.0`, `web/app/v0.10.1` or later
 
 ### Source of truth: last-released, lazy bump

@@ -17,7 +17,7 @@ We follow **GitHub Flow** — short-lived feature branches merged frequently to 
 - **Feature**: `feature/feature-name` or `feature/TICKET-123-feature-name`
 - **Bugfix**: `fix/issue-description` or `fix/TICKET-123-description`
 - **Run**: `claude/<handle>/plan`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)), with each PR's beside it as `claude/<handle>/pr<n>`. The first part is the harness's own prefix, or `run` where it has none. The run branch opens no PR until the run's last one
-- **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#hotfix-flow)
+- **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only); with a version per component, the component's folder comes first (`release/web/app/v2.4`, [versioning.md](versioning.md#one-version-per-deployable)). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#hotfix-flow)
 
 These naming conventions apply when a branch is intentionally created (by me or on request) — they are not license for an agent to auto-branch. The one exception is a task branch cut off a shared branch, a detached HEAD, or (on a runner) any branch that isn't a task branch (see [AI Agent Behavior](#ai-agent-behavior)).
 

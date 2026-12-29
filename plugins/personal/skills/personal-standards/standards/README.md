@@ -90,7 +90,7 @@ Reviewing `main` after integration: what drifts across many merged changes and a
 Which scheme applies to what you're versioning, and the release and hotfix flows.
 
 - Contracts (URL paths, wire and file formats) use an integer major (`v1`, `v2`); artifacts use SemVer. They bump independently ([Design principles](versioning.md#design-principles)).
-- Each thing released on its own has its own version and tags prefixed with its folder: `api/v1.4.0`, `web/ops/v0.5.0` ([One version per deployable](versioning.md#one-version-per-deployable)).
+- Each thing released on its own has its own version and tags prefixed with its folder: `site/v1.1.0`, `web/ops/v0.5.0` ([One version per deployable](versioning.md#one-version-per-deployable)).
 - `version.txt` holds the last released version, and dev builds show `2.4.0+abc1234`, so nobody guesses the next bump weeks early ([Source of truth](versioning.md#source-of-truth-last-released-lazy-bump)). Store build numbers are the commit count.
 - No `-rc` or `-beta` tags: every tag is a stable release ([Regime 2](versioning.md#regime-2-semver-20)).
 

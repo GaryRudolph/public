@@ -31,7 +31,8 @@ version per deployable". A product with an API, a web app and ops planned:
 
 Each unit (a component, or each nested one) carries its own manifest, its own
 `Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests
-and its own README. The root `Makefile` follows the leaf contract in full,
+and its own README. One that ships also has its own `version.txt`,
+`CHANGELOG.md` and `.changelog/`. The root `Makefile` follows the leaf contract in full,
 `help`, `init` and `doctor` included (`doctor` runs the one root
 `triage.yaml`, which names every toolchain). Its `build`, `lint`, `format`,
 `test`, `ci` and `clean` loop over a `UNITS` list of the units that exist,
