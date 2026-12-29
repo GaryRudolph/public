@@ -44,7 +44,7 @@ is approved. When the prompt disagrees with the plan:
 | --- | --- | --- |
 | `Orchestrate` | Fits Execute | Run it as Execute in this session, on the model you have, and log one Deviation line in the file. Don't ask |
 | `Execute` | Needs a root, and this session runs the root's model | Run it as the root and log a Deviation. Don't ask |
-| `Execute` | Needs a root, on another model | Do no work. Reply as [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session) "Recovering from a wrong repo or model" says for a wrong model, naming the root's model, and go on as the root once the Owner says go |
+| `Execute` | Needs a root, on another model | Do no work. Reply as [session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model) "Recovering from a wrong repo or model" says for a wrong model, naming the root's model, and go on as the root once the Owner says go |
 
 **A prompt that says more than its one line** (a scope, an order, a limit)
 is the Owner's newer word, and so is a message from the Owner mid-run. The
@@ -151,7 +151,7 @@ Read each file when its phase starts, and not before.
 - **Tiers are cited, never copied.** A step's tag picks its model by
   [plan-models.md](../personal-standards/standards/plan-models.md#model-picker)
   and, for a session, the table in
-  [session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session).
+  [session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model).
   On a harness that can't set a model, workers run on the root's and the
   file records it; nothing stops for a human model swap.
 - **The orchestrator is out of scope.** A run changes this skill, its

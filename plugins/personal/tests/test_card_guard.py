@@ -47,7 +47,7 @@ def check(name, got, want_deny, contains=(), absent=()):
 
 print("denied")
 check("real failing card: both reasons", run(card(TITLE, BODY)), True,
-      ("tier tag", "`Model:` line", "`Preflight:` line", "Handing work to another session", "current model"))
+      ("tier tag", "`Model:` line", "`Preflight:` line", "Header, preflight and model", "Handing work to another session", "current model"))
 check("tier in the title, no header: denied for the header only", run(card("[deep] " + TITLE, BODY)), True,
       ("`Model:` line", "`Preflight:` line"), ("tier tag",))
 check("header but no tier: denied for the title only", run(card(TITLE, HEADER + BODY)), True,

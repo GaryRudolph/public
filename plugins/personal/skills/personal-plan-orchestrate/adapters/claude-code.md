@@ -73,7 +73,7 @@ brief is all it knows.
   its assigned branch and opens its PR from it. A child that returns only a
   note takes neither.
 - `model` and `effort`: the row of the table in
-  [session-handover.md](../../personal-standards/standards/session-handover.md#handing-work-to-another-session)
+  [session-handover.md](../../personal-standards/standards/session-handover.md#header-preflight-and-model)
   for the unit's tier, which is the `[exec]` row for a driver.
 - Pacing: a new session reads `PENDING` until a runner on the pool takes it
   (seen 2026-12-07). [`waves.md`](../waves.md) "Runner pools" says how many
@@ -90,6 +90,9 @@ brief is all it knows.
   The title carries the session's status emoji, which the child changes with
   its status line and the plugin's Stop hook keeps in step (it rewrites only
   the leading emoji).
+
+A call that timed out may still have started the session: look with
+`list_sessions` (`children: true`) before calling again.
 
 Then call `get_session` on the new id and write it into the file. A child
 works in one repo and attaches any other it only reads.

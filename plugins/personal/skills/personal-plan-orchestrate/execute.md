@@ -14,7 +14,7 @@ git instruction as
 says.
 
 1. **Preflight** as the header says
-   ([session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)):
+   ([session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model)):
    the repo, then the model. Then size the plan by `SKILL.md` "Which role
    you are": a plan that needs a root isn't run here.
 2. **Branch.** Work on the branch the session started on, which holds the

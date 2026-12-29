@@ -36,7 +36,7 @@ A plan, prompt or older doc that cites `plan-execution.md "<section>"` finds it 
 | Model picker, Model price table, How the tiers compare | [plan-models.md](plan-models.md) |
 | Token accounting: source precedence | [plan-tokens.md](plan-tokens.md#token-accounting--source-precedence) |
 | Expected cost | [plan-cost.md](plan-cost.md#expected-cost) |
-| Printing a prompt in chat, Handing work to another session, Session lifetime and context | [session-handover.md](session-handover.md) |
+| Printing a prompt in chat, Handing work to another session, Header, preflight and model, Session lifetime and context | [session-handover.md](session-handover.md) |
 | Who updates progress, Marking steps done | [plan-progress.md](plan-progress.md#marking-steps-done) |
 | Review gate | [solo.md](solo.md#review-in-three-layers-each-once) in a run; [codebase-review.md](codebase-review.md) outside one |
 | STOP marker, Kickoff template, Wave annotation and title, Review beat and log, Consolidation step | Retired: the milestone file ([solo.md](solo.md#the-milestone-file)) holds a run's state, and nothing stops for a model swap |

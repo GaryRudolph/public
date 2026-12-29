@@ -67,7 +67,7 @@ that apply it read it.
 
 **One driver per PR.** For each PR in the wave the root starts one child
 session on the `[exec]` row of the table in
-[session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session),
+[session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model),
 on a branch the root names. The driver sends a step on another tier to a
 subagent on that tier's model, builds a step on its own tier itself or in a
 subagent, whichever keeps its context leaner, then opens the PR, runs

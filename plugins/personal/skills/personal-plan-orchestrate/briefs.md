@@ -41,7 +41,7 @@ it ended, quoted.
 For the child session that carries one PR. Title: [Titles](#titles)'
 `<emoji> <handle>/pr<n>: <PR title> [exec]`, or `[exec] Drive
 <owner>/<repo> PR <n>: <PR title>` in a run with no handle. The header and preflight are
-[session-handover.md](../personal-standards/standards/session-handover.md#handing-work-to-another-session)'s;
+[session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model)'s;
 the model and effort are its table's `[exec]` row. The `Queue:` line orders
 nothing here (the root does that): it is the PR's identity, so a preflight
 or a replacement driver finds work already done. In a project, use the lines
@@ -57,7 +57,7 @@ Repos: <owner>/<repo> (primary)
 Model: <model id> (/model <alias>), effort <level> (/effort <level>)
 Branch: work on your assigned branch, <PR branch>[. Base branch <lower PR's branch>: open your PR against it]
 Queue: <topic> <n>. Put "Queue: <topic> <n>" in your PR description.
-Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Handing work to another session" says. Say in your first line the effort this wants, in case you aren't at it. Then look for a PR from your branch or one whose description has your Queue line: an open one is yours to adopt (subscribe, read its state, go on from there); a merged one means report `merged` and end.
+Preflight: before anything else, check that `git remote get-url origin` is the primary repo and that you run the model above (on a runner, get_session with no id; elsewhere, your system prompt). If either is wrong, do no work and recover as session-handover.md "Header, preflight and model" says. Say in your first line the effort this wants, in case you aren't at it. Then look for a PR from your branch or one whose description has your Queue line: an open one is yours to adopt (subscribe, read its state, go on from there); a merged one means report `merged` and end.
 Done when: PR <n> has merged, or you have reported `blocked` and the root has answered.
 
 You are the driver of PR <n> in the run of specs/<topic>.md (personal-plan-orchestrate). The root is session <root id> and the live spec is on <run branch>. You build this PR's steps, yourself or through subagents, take the PR to merge-ready and hold it until it merges. Nobody else works on it.
