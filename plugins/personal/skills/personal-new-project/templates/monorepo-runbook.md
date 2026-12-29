@@ -29,9 +29,10 @@ change it: `<minutes>`.
    unit reads. A skip-list of paths that provably affect nothing is safer
    than a list of inputs, because a new input then runs everything by default.
 4. Make each unit's jobs `needs: changes` with an `if:` on that unit's output.
-   When a `shared/` or `internal/` folder changes, include every unit that
-   depends on it. For Node, `pnpm --filter "...[origin/main]" test` selects changed
-   packages plus their dependents; Turborepo and Nx have the same idea
+   When a `shared/` or `internal/` folder or `api/contract/` changes, include
+   every unit that depends on it, the clients of the API included. For Node,
+   `pnpm --filter "...[origin/main]" test` selects changed packages plus their
+   dependents; Turborepo and Nx have the same idea
    (`--filter=...[origin/main]`, `nx affected`). In other languages, keep the
    path-to-unit map by hand until it is wrong twice, then adopt a build tool
    with a dependency graph (Nx, Turborepo or Bazel).

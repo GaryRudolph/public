@@ -445,7 +445,7 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
-- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers
+- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. A service released in two halves (ops) reports the API's build in `build` and the console's in `webBuild`, same members, and the check reads the half it released
 - **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run

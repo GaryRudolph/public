@@ -32,9 +32,9 @@ version per deployable". A product with an API, a web app and ops planned:
 Each unit (a component, or each nested one) carries its own manifest, its own
 `Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests
 and its own README. One that ships also has its own `version.txt`,
-`CHANGELOG.md` and `.changelog/`. The root `Makefile` follows the leaf contract in full,
-`help`, `init` and `doctor` included (`doctor` runs the one root
-`triage.yaml`, which names every toolchain). Its `build`, `lint`, `format`,
+`CHANGELOG.md` and `.changelog/`. The root `Makefile` follows the leaf
+contract in full, `help`, `init` and `doctor` included (`doctor` runs the one
+root `triage.yaml`, which names every toolchain). Its `build`, `lint`, `format`,
 `test`, `ci` and `clean` loop over a `UNITS` list of the units that exist,
 calling each unit's own target. This is not makefile.md's "workspace repo",
 which orchestrates several git repos; here there is one repo.
@@ -50,7 +50,7 @@ Floor goes in each unit's manifest and the pin in one file at the root
 | --- | --- | --- |
 | Node / TypeScript | `pnpm-workspace.yaml` | per stack folder: `web/pnpm-workspace.yaml` with globs `*` and `shared/*`; at the root, listing members, when packages are shared across components |
 | Python | root `pyproject.toml` with `[tool.uv.workspace]`, one `uv.lock` | `members` list |
-| Go | none: one `go.mod` per top-level component (`api/go.mod`), or one at the root of a public repo released as one | packages under it, shared code in `internal/` |
+| Go | none: one `go.mod` per top-level component (`api/go.mod`), or one at the root when components share Go code or a public repo releases as one | packages under it, shared code in `internal/` |
 | Rust | root `Cargo.toml` with `[workspace]` and `resolver = "3"` (a virtual workspace gets no resolver from its members' edition), one `Cargo.lock` | `members` list |
 | Kotlin | `settings.gradle.kts`, version catalog in `gradle/libs.versions.toml` | `include(...)` each project |
 | Swift | one `Package.swift` per package; the app project references them | local packages |
