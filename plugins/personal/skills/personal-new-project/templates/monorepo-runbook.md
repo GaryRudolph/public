@@ -6,9 +6,12 @@ personal standards, solo.md "Repos: monorepo by default".
 
 ## Where things live
 
-`services/` and `apps/` are what ships. `packages/` is internal code shared
-between them. Open-source code does not live here: it is a repo of its own,
-and this repo depends on its published package.
+Each top-level folder is a component that ships (`api/`, `web/`, `site/`,
+`apple/`, `android/`, `cli/`), several of a kind nested one level down.
+`shared/` (`internal/` in Go) is code they share, in the lowest folder that
+holds everything using it. The names are in the personal standards,
+architecture.md "Repo Layout". Open-source code does not live here: it is a
+repo of its own, and this repo depends on its published package.
 
 ## The day CI time hurts
 
@@ -26,9 +29,10 @@ change it: `<minutes>`.
    unit reads. A skip-list of paths that provably affect nothing is safer
    than a list of inputs, because a new input then runs everything by default.
 4. Make each unit's jobs `needs: changes` with an `if:` on that unit's output.
-   When `packages/` changes, include every unit that depends on
-   it. For Node, `pnpm --filter "...[origin/main]" test` selects changed
-   packages plus their dependents; Turborepo and Nx have the same idea
+   When a `shared/` or `internal/` folder or `api/contract/` changes, include
+   every unit that depends on it, the clients of the API included. For Node,
+   `pnpm --filter "...[origin/main]" test` selects changed packages plus their
+   dependents; Turborepo and Nx have the same idea
    (`--filter=...[origin/main]`, `nx affected`). In other languages, keep the
    path-to-unit map by hand until it is wrong twice, then adopt a build tool
    with a dependency graph (Nx, Turborepo or Bazel).

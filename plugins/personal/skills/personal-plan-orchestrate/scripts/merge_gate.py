@@ -92,7 +92,7 @@ FLOOR = [
     ("ci", "owner", [".github/**", ".gitlab-ci.yml", ".circleci/**", "CODEOWNERS", ".pre-commit-config.yaml"]),
     ("migrations", "one-way", [
         "**/migrations/**", "**/migrate/**", "**/alembic/**", "prisma/**", "*.sql", "**/schema.*", "*.proto",
-        "openapi*", "openapi*/**", "swagger.*", "migrations.*", "*.graphql*", "firestore.rules",
+        "openapi*", "openapi*/**", "api/contract/**", "swagger.*", "migrations.*", "*.graphql*", "firestore.rules",
         "firestore.indexes.json", "storage.rules", "database.rules.json"]),
     ("auth", "owner", []),  # by word, see AUTH_WORDS
     ("secrets", "owner", [

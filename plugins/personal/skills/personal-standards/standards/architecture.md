@@ -2,7 +2,7 @@
 
 Contents:
 
-- [Core Principles](#core-principles), [Starting New Projects](#starting-new-projects), [Toolchain Floor and Pin](#toolchain-floor-and-pin), [CI Configuration](#ci-configuration)
+- [Core Principles](#core-principles), [Starting New Projects](#starting-new-projects), [Repo Layout](#repo-layout), [Toolchain Floor and Pin](#toolchain-floor-and-pin), [CI Configuration](#ci-configuration)
 - [Layered Architecture](#layered-architecture), [Dependency Management](#dependency-management), [Immutable Values](#immutable-values), [Error Handling Layers](#error-handling-layers)
 - [API Design](#api-design): the standards table, then house conventions (lowerCamel JSON, strict decoding, custom methods, `/health`, success envelope)
 - [Health](#health): one document from every service and static site, up versus operating, cached dependency checks, deploy verification
@@ -31,7 +31,38 @@ When scaffolding a new project, repo, package, or service, start on current vers
 
 Does not apply to existing repos — established projects follow their own upgrade cadence and version policy (see [versioning.md](versioning.md)).
 
-**Repo shape: a monorepo by default.** A product is one repo: services, apps, web, specs, and the release-relevant resources inside its projects (tables, indexes, schemas, queues, its own service config). The exceptions are the public half of open core, a narrowly targeted OSS library, and the organization's infrastructure repo ([infrastructure.md](infrastructure.md)). OSS starts as its own repo that the product consumes as a published package, and CI goes affected-only when CI time starts to hurt, not before ([solo.md](solo.md#repos-monorepo-by-default)).
+**Repo shape: a monorepo by default.** A product is one repo, laid out as [Repo Layout](#repo-layout) says: services, apps, web, specs, and the release-relevant resources inside its projects (tables, indexes, schemas, queues, its own service config). The exceptions are the public half of open core, a narrowly targeted OSS library, and the organization's infrastructure repo ([infrastructure.md](infrastructure.md)). OSS starts as its own repo that the product consumes as a published package, and CI goes affected-only when CI time starts to hurt, not before ([solo.md](solo.md#repos-monorepo-by-default)).
+
+## Repo Layout
+
+A repo's top-level folders are its components, named from this table. A folder appears with its first code. New repos and new folders follow it; an existing repo is renamed only when the Owner asks, since paths reach CI, deploy identities and tags.
+
+| Folder | Holds |
+| --- | --- |
+| `api/` | The API's services |
+| `api/contract/` | The API's definition: OpenAPI, Protobuf or JSON Schema, whatever the format |
+| `api/fake/` | A runnable stand-in for the API, so clients build and test without the real one |
+| `api/conformance/` | The suite both the fake and the real API pass |
+| `web/` | Web apps (never `app/`, `console/`, `frontend/` or `spa/`) |
+| `site/` | The marketing and docs site |
+| `apple/` | Every Apple platform, even when only one ships (never `ios/` or `mac/`) |
+| `android/` | Android apps |
+| `cli/` | The command-line tool, in any language |
+| `action/` | The source of a GitHub Action |
+| `shared/` | Code two or more components use |
+| `tests/` | Integration tests and fixtures that span components, nothing else; other tests stay with their code ([testing.md](testing.md)) |
+| `infra/`, `design/`, `branding/`, `scripts/`, `specs/`, `runbooks/` | Support, each at the root |
+
+Anything else that ships takes the plain name of what it is (`mcp/`, `vscode/`).
+
+- **One sits in the folder, several nest** — a single web app is `web/`; with several, each is `web/<name>/`, and the same for `api/`, `apple/`, `android/` and `cli/`. No `apps/`, `services/` or `packages/` level in between. When a second is already planned (ops usually is), nest from the start: `web/app/` beside the coming `web/ops/`
+- **Ops nests by stack** — the ops plane is `api/ops/` and `web/ops/`, so each half shares code with its own stack. They still serve one origin ([Tenant Admin and Ops](#tenant-admin-and-ops))
+- **`shared/` sits in the lowest folder that holds everything using it** — `web/shared/<lib>/` for web apps, the root `shared/<lib>/` across components. In Go it is `internal/`, placed the same way, because the compiler enforces it ([go/architecture.md](go/architecture.md#project-layout)). Not `lib/`, `libs/`, `common/` or `packages/`
+- **Open core is two repos with the same folder names** — `<project>` is public, `<project>-commercial` is private. A definition lives once: a public API's `api/contract/`, `api/fake/` and `api/conformance/` are in the public repo, and the private one consumes them from a release. A private API keeps its `api/contract/` in the private repo
+- **A marketplace that needs its own repo gets a mirror** — `<project>-action` for the [GitHub Marketplace][gh-marketplace], which wants a public repo with one `action.yml` at its root. The source stays in `action/`; the release pipeline is the mirror's only writer, and it takes no PRs
+- **A library with one component skips all this** — a narrow OSS library keeps its code at the root, one manifest, no component folders
+
+Each component's version and tags: [versioning.md](versioning.md#one-version-per-deployable).
 
 ## Toolchain Floor and Pin
 
@@ -414,7 +445,7 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
-- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers
+- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
 - **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
@@ -644,7 +675,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 "Admin" means the customer's admin, as it does at Google Workspace, Slack, Atlassian and Shopify. The vendor's own staff work in a separate **ops** plane. Words that name customer roles elsewhere ("super admin", "staff", "system") are never used to name an ops role, API or UI. The term "ops" is a house convention: vendors call this plane different things, and no standard names it.
 
 - **Tenant admin is a role** — tenant roles ([Tenancy](#tenancy), wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
-- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP
+- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#one-version-per-deployable))
 - **One origin** — the console at `/`, the API at `/api/v1/…`. IAP authenticates with a session cookie, so a second host would add a second IAP session, CORS preflights that IAP blocks by default, and `fetch` calls that fail on IAP's sign-in redirect. The product splits `api.` from its app hosts only because its bearer tokens cross origins cleanly
 - **The host names the plane** — ops paths follow the product's convention without repeating the plane (`/api/v1/organizations/{org}`, not `/api/v1/ops/…`). The ops `v1` versions independently of the product API
 - **Roles** — one `OPS` role; split it only when a need appears. An ops role never shares a name with a tenant role
@@ -653,7 +684,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 - **Prefer a coarse control** — for an admin, incident or safety control, one coarse action that covers about 80% of cases beats a set of fine-grained ones, even if it's a little aggressive on the other 20%: in a password broker, "Suspend member" and "Pause provider (one or all)", not separate revoke-all-for-member, disconnect-member-connection and revoke-member-devices actions. It keeps the surface small on every platform and the web. Its over-reach must be undoable (suspend, not delete; erasure stays its own action), it takes effect on the next request ([security.md](security.md#authorization)), and it errs toward stopping too much, never too little
 - **Same registrable domain** — ops cookies are host-only `__Host-` cookies, and state-changing ops requests must be same-origin, because sibling subdomains are same-site ([security.md](security.md#shared-domain-cookies))
 
-Identity, bootstrap, revocation and break-glass: [security.md](security.md#authorization). IAP, Terraform and load-balancer setup: [gcp.md](gcp.md#ops-plane-on-iap).
+Identity, bootstrap, revocation and break-glass: [security.md](security.md#authorization). IAP, custom-domain and Terraform setup: [gcp.md](gcp.md#ops-plane-on-iap).
 
 ## State Management
 
@@ -683,6 +714,7 @@ Identity, bootstrap, revocation and break-glass: [security.md](security.md#autho
 [RFC 9557]: https://www.rfc-editor.org/rfc/rfc9557
 [RFC 9562]: https://www.rfc-editor.org/rfc/rfc9562
 [RFC 9745]: https://www.rfc-editor.org/rfc/rfc9745
+[gh-marketplace]: https://docs.github.com/actions/creating-actions/publishing-actions-in-github-marketplace
 [OpenAPI]: https://spec.openapis.org/oas/
 [ProtoJSON]: https://protobuf.dev/programming-guides/json/
 [Trace Context]: https://www.w3.org/TR/trace-context/

@@ -7,7 +7,7 @@ Pick the regime by **what you're versioning**, not by personal preference. The t
 | 1. Integer-major | URL API paths, wire/RPC formats, message schemas, file/serialization formats | `v1`, `v2`, `v3` (`vN.x` only for hotfixes) |
 | 2. SemVer 2.0 | Service binaries, published packages, libraries, distributed apps | `MAJOR.MINOR.PATCH` |
 
-Contents: [Design principles](#design-principles) · [Regime 1](#regime-1-integer-major-contracts) · [Regime 2](#regime-2-semver-20) (lazy bump, build string, build code) · [Version string grammars](#version-string-grammars) · [Per-platform surfaces](#per-platform-surfaces) · [Promote-to-release flow](#promote-to-release-flow) · [Hotfix flow](#hotfix-flow)
+Contents: [Design principles](#design-principles) · [Regime 1](#regime-1-integer-major-contracts) · [Regime 2](#regime-2-semver-20) (one version per deployable, lazy bump, build string, build code) · [Version string grammars](#version-string-grammars) · [Per-platform surfaces](#per-platform-surfaces) · [Promote-to-release flow](#promote-to-release-flow) · [Hotfix flow](#hotfix-flow)
 
 ## Design principles
 
@@ -41,6 +41,26 @@ Full [Semantic Versioning](https://semver.org/) — `MAJOR.MINOR.PATCH`, tagged 
 - **`0.x.y`** — minors may break; patches are bug-fix only. Call out breaking changes in the changelog.
 - **No pre-release suffixes.** We do not ship `-rc.N`, `-beta.N`, or `-alpha.N` artifacts. Every tag is a stable release. Dev builds iterate on `main` as `<release>+<sha>` (build-metadata only) until the release pipeline cuts a stable tag. If a "next" channel is ever needed for external testers, revisit this rule then; until then, internal testers consume the same lazy-bump dev builds via TestFlight / Firebase / canary deployments.
 - **Build metadata (`+sha`)** — informational only, per SemVer §10. Equal precedence to the version without it. Allowed in human-readable surfaces (CLI `--version`, in-app About, GitHub Release asset filenames). **Never** in a published `package.json#version`, `pyproject.toml`, `Info.plist`, an Android `versionName` you upload to Play, or any other registry/store identity field — most registries strip or reject it, and SemVer requires comparators to ignore it for ordering.
+
+### One version per deployable
+
+In a repo laid out as components ([architecture.md](architecture.md#repo-layout)), each thing released on its own has its own version line: a `version.txt`, a `CHANGELOG.md` and a `.changelog/` in its folder, and tags prefixed with its folder's path.
+
+| Folder | Tag | GitHub environments | Hotfix branch |
+| --- | --- | --- | --- |
+| `api/rest/` | `api/rest/v1.4.0` | `api-rest-dev`, `api-rest-prod` | `release/api/rest/v1.4` |
+| `web/app/` | `web/app/v2.1.0` | `web-app-dev`, `web-app-prod` | `release/web/app/v2.1` |
+| `api/ops/` | `api/ops/v0.3.0` | `api-ops-dev`, `api-ops-prod` | `release/api/ops/v0.3` |
+| `web/ops/` | `web/ops/v0.5.0` | `web-ops-dev`, `web-ops-prod` | `release/web/ops/v0.5` |
+| `site/` (one of its kind, not nested) | `site/v1.1.0` | `site-dev`, `site-prod` | `release/site/v1.1` |
+
+- **What isn't released has no version** — `shared/`, `internal/` and `tests/` ship inside what uses them. A change there adds a changelog fragment to each component whose users notice it
+- **Parts that release together share one** — a public repo whose CLI, contract and fake ship as one release, or whose npm packages bump in lock-step, keeps one root `version.txt` and plain `vX.Y.Z` tags
+- **The contract keeps its integer major** (Regime 1). A consumer pins the release tag it came from
+- **Two halves in one service** (ops) keep two versions, one per container ([gcp.md](gcp.md#ops-plane-on-iap)). A release of either deploys its new image with the image the other container is running now, passing both. Both deploys share one concurrency group and read the running image inside it, so releases close together can't put an old half back. The first deploy needs both images. The About shows both versions
+- **Patterns need `**`** — `*` stops at a `/`, so a ruleset or workflow filter of `*/v*.*.*` misses `web/ops/v0.5.0`. Use `**/v*.*.*` for all of them, or the full prefix (`web/ops/v*.*.*`) for one
+- **`personal-release`'s templates cover one root version line**; a repo with several gives its release script the folder as an input
+- **A rename starts new tags, not a new line** — the old tags stay where they are and the version carries on from the last one: after `app/v0.10.0`, `web/app/v0.10.1` or later
 
 ### Source of truth: last-released, lazy bump
 

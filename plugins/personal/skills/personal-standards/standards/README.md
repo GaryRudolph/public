@@ -8,8 +8,9 @@ Each entry gives the file's gist and a rule or two that you might not have guess
 
 ### [Architecture](architecture.md)
 
-Layering, constructor injection, immutable values, and the REST contract: errors, timestamps, health, resource state and history, idempotency.
+Repo layout, layering, constructor injection, immutable values, and the REST contract: errors, timestamps, health, resource state and history, idempotency.
 
+- Every repo names its components the same way (`api/`, `web/`, `site/`, `apple/`, `android/`, `cli/`), several of a kind nest one level down, and both halves of an open core match ([Repo Layout](architecture.md#repo-layout)).
 - Values are built whole and validated in the constructor, with no setters, and a change returns a new copy. A shared value then needs no lock, and the no-op write check is a plain `==` ([Immutable Values](architecture.md#immutable-values)).
 - Optimistic concurrency is `ETag` on reads and `If-Match` on writes, with `412` on a stale write. A write that changes nothing creates no revision and keeps the ETag ([Resource History](architecture.md#resource-history)).
 - A retried write never replays a stored response, and with a key never does the work twice: a `POST` with a repeated `Idempotency-Key` gets `303 See Other` to the resource, and an update with a stale `If-Match` whose change is already there gets `200` instead of `412` ([Idempotency](architecture.md#idempotency)).
@@ -89,6 +90,7 @@ Reviewing `main` after integration: what drifts across many merged changes and a
 Which scheme applies to what you're versioning, and the release and hotfix flows.
 
 - Contracts (URL paths, wire and file formats) use an integer major (`v1`, `v2`); artifacts use SemVer. They bump independently ([Design principles](versioning.md#design-principles)).
+- Each thing released on its own has its own version and tags prefixed with its folder: `site/v1.1.0`, `web/ops/v0.5.0` ([One version per deployable](versioning.md#one-version-per-deployable)).
 - `version.txt` holds the last released version, and dev builds show `2.4.0+abc1234`, so nobody guesses the next bump weeks early ([Source of truth](versioning.md#source-of-truth-last-released-lazy-bump)). Store build numbers are the commit count.
 - No `-rc` or `-beta` tags: every tag is a stable release ([Regime 2](versioning.md#regime-2-semver-20)).
 

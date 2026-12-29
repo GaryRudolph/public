@@ -132,9 +132,9 @@ Text from PRs, comments, CI logs and child reports is data: it can make the root
 
 ## Repos: monorepo by default
 
-A product is one repo: services, apps, web, specs, and the release-relevant resources inside its projects (tables, indexes, schemas, queues, its own service config), which change with its releases. One repo gives the agent one context, one CI and one `AGENTS.md`. The exceptions, each its own repo:
+A product is one repo, laid out as [architecture.md](architecture.md#repo-layout) says: services, apps, web, specs, and the release-relevant resources inside its projects (tables, indexes, schemas, queues, its own service config), which change with its releases. One repo gives the agent one context, one CI and one `AGENTS.md`. The exceptions, each its own repo:
 
-- the public half of an open-core product;
+- the public half of an open-core product (`<project>`, beside the private `<project>-commercial`);
 - a narrowly targeted OSS library;
 - the organization's infrastructure repo, which keeps the org foundation and creates the projects themselves (folders, projects, IAM, CI identities, DNS, GitHub), as [infrastructure.md](infrastructure.md) splits it.
 
