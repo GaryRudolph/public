@@ -519,7 +519,7 @@ def a_list_line_under_the_folded_marker_that_doesnt_parse_is_a_problem():
     text = swap("\n- ✅ s1 -", "\n" + bad + "- ✅ s1 -", FOLDED)
     out = parse(text, HISTORY)
     at = text.split("\n").index(bad.strip()) + 1
-    assert out["problems"] == [f"line {at}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2`)"], out["problems"]
+    assert out["problems"] == [f"line {at}: folded step line doesn't parse (want `- ✅ s1 - [exec] <title>: `<sha>`, PR 2` or `- ⬜ s1 - [exec] <title>: dropped, C1`)"], out["problems"]
     assert [s["id"] for s in out["steps"] if s["folded"]] == ["m1.s1", "m1.s2"], out["steps"]
     for line in ("* s3 - star bullet, no check mark: `c3d4e5f`", "- ✅ sx - a bad id: `c3d4e5f`"):
         got = parse(swap("\n- ✅ s1 -", f"\n{line}\n- ✅ s1 -", FOLDED), HISTORY)["problems"]

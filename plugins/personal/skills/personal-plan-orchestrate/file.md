@@ -88,9 +88,11 @@ in the same edit; the heading and the line always agree. Merging belongs to
 the PR's row. A folded milestone's steps are one line each
 ([Folding a finished milestone](#folding-a-finished-milestone)).
 
-A `dropped` step counts as `done` wherever every step must be (a PR row going
-`ready`, a milestone boundary, the fold, the end of the run), and its heading
-stays unmarked. A step that needed its result is dropped or re-planned, and a
+A `dropped` step is no unit's work, counts as `done` wherever every step must be
+(a PR row going `ready`, a milestone boundary, the fold, the end of the run), and
+keeps its heading unmarked. A driver that holds it is told
+([`briefs.md`](briefs.md) "Messages to a child"), and a removed row's open PR is
+closed. A step that needed its result is dropped or re-planned, and a
 `## PRs` row left with nothing to build leaves the table, each with a Deviation.
 Folded, its line is `- ⬜ s4 - [exec] <title>: dropped, C<n>`.
 

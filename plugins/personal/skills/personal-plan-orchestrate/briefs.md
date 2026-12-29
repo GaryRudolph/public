@@ -78,7 +78,7 @@ Report to the root with send_message to <root id>, at these states and no others
 - `PR <n> merge-ready`: the PR link and head commit; each step's commit; the results of the `## Done when` line, the checks and CI; the review tally by tier and outcome, or the line saying why no review ran; each decision with how to undo it; where reality differed from the spec; follow-ups you recommend; what waits on the Owner; your spend (the skill's scripts/token_tally.py on your session directory, else what the harness shows, else unknown).
 - `PR <n> blocked`: the one question, your recommendation, and what you have pushed.
 - `PR <n> merged`: the merge commit.
-After merge-ready, stay parked on your subscription. A message from the root (a sync, a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. Take a new root id only once you've fetched <run branch> and the spec's `Root:` line names the sender's session. When the PR merges, report and end: the root archives you. These reports replace personal-ship-it's push notifications.
+After merge-ready, stay parked on your subscription. A message from the root (a sync, a restack, a rework, an answer, a new root id) is yours to act on, and you report merge-ready again after it. Take a new root id only once you've fetched the run branch its message names and the spec's `Root:` line there names the sender's session. When the PR merges, report and end: the root archives you. These reports replace personal-ship-it's push notifications.
 ```
 
 ## Other children
