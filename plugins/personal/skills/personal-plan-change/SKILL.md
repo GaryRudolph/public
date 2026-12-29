@@ -75,8 +75,9 @@ ask one question at most, and keep going until the Owner is satisfied.
   decision already logged covers it.
 - **The unattended profile** is a change like any other: setting or
   clearing `Optimize: unattended` on a live run. Say what it would add or
-  drop, as [`changes.md`](../personal-plan-orchestrate/changes.md) "The
-  unattended profile" has it, and what
+  drop, as
+  [`run.md`](../personal-unattended/run.md#setting-or-clearing-it) "Setting
+  or clearing it" has it, and what
   [`personal-unattended`](../personal-unattended/SKILL.md#preflight)
   "Preflight" would put in S0, if you can tell from the file.
 - Give a recommendation, and the alternatives you'd decide against with a

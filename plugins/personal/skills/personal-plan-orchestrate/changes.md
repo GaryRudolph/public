@@ -71,27 +71,9 @@ new step that undoes it, and the rubric's one-way test applies to it.
 ## The unattended profile
 
 Setting or clearing `Optimize: unattended` is a change beside the four
-classes, handled here rather than as a fifth class. It is reversible, so the
-root applies it and never parks it, with a Decision log entry (`Undo: clear
-it`, or `set it again`) and a Deviation. The message names it in its `Class:`
-slot (`the unattended profile (set)`), and the reply reads `Classified as the
-unattended profile, set, written as <D<n>>.` The rules are
-[`personal-unattended`](../personal-unattended/SKILL.md)'s; this file has
-only what the root writes.
-
-- **Setting** writes the line after `Budget:` ([reference.md](../personal-unattended/reference.md#the-header-line)
-  "The header line"), the `Merge forecast:` list for the PRs not yet merged
-  ([reference.md](../personal-unattended/reference.md#the-merge-forecast)
-  "The merge forecast"), a closing sitting as the last step of the last
-  milestone, and S0 only when "Preflight" finds something outstanding, in
-  the milestone running now with `Trigger:` the next wake ("Sitting steps").
-  It re-splits no PR already built. S0's items are for the Owner; the root
-  runs none of them.
-- **Clearing** deletes the line, the `Merge forecast:` list and every
-  sitting step not started (the closing sitting included), so no step is
-  left whose `Trigger:` can't fire. The Check-in queue's items and the
-  `Items:` of the deleted sitting steps go to the next check-in's walk. A
-  sitting whose page is open finishes first, then is deleted when done.
+classes, not a fifth one. Follow
+[`personal-unattended` run.md](../personal-unattended/run.md#setting-or-clearing-it)
+"Setting or clearing it".
 
 ## One-way parts
 

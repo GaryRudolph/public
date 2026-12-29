@@ -22,7 +22,7 @@ A unit can start when all of these hold:
   `parked` with its queue item.
 - **It holds no sitting.** An untagged step is never dispatched: a
   `Sitting S<n>` step is the root's, with the Owner, and comes due as
-  [`checkin.md`](checkin.md) "Under the unattended profile" says. What it
+  [`run.md`](../personal-unattended/run.md#a-sitting) "A sitting" says. What it
   `Unblocks:` waits until it is `done`; nothing else waits on it.
 - **Its files don't overlap a running unit's.** Take a unit's files from its
   steps' text and the plan's Shape section
