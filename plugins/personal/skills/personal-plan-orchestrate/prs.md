@@ -88,9 +88,9 @@ reason. The root may raise a PR's tier, never lower it below the risk floor.
   branch never clears. The root queues one `decision` item for that repo,
   asking the Owner to declare it ([`scripts.md`](scripts.md) "The merge
   gate").
-- **`carved_out`** in the gate's output lists the rule Markdown that a
-  repo's `Merge prose rules: yes` let clear ([`scripts.md`](scripts.md) "The
-  prose carve-out"). The root copies those paths into the PR's row when it
+- **`carved_out`** in the gate's output lists the Markdown that a repo's
+  `Merge prose rules: yes` let clear, agent rules and auth-named docs alike
+  ([`scripts.md`](scripts.md) "The prose carve-out"). The root copies those paths into the PR's row when it
   merges (past 200 the row ends `and N more`, N being `carved_out_total`
   minus 200), and the check-in summary lists them under "Rule changes merged
   without you" ([`checkin.md`](checkin.md) "The summary"), so the Owner sees
