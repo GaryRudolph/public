@@ -169,8 +169,8 @@ name its calls.
    don't orchestrate. Tell the caller.
 2. A Claude project. You hold `start_thread`: you are the project chat, so
    don't orchestrate. You hold `message_coordinator`: a project thread, so
-   [`adapters/claude-project.md`](adapters/claude-project.md), and
-   claude-code.md where it is silent.
+   [`adapters/claude-project.md`](adapters/claude-project.md), which names
+   the parts of claude-code.md to read with it.
 3. An `Agent` tool: Claude Code,
    [`adapters/claude-code.md`](adapters/claude-code.md).
 4. A `Task` tool and no `Agent`: Grok Build Desktop,
