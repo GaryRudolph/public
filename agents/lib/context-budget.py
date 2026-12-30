@@ -31,7 +31,7 @@ PLUGINS = REPO / "plugins"
 # to it, which is all the listing is for.
 DESCRIPTION_MAX = 400
 # Every description in one plugin, together: the plugin's share of the listing.
-PLUGIN_DESCRIPTIONS_MAX = {"personal": 4600, "workstation": 600}
+PLUGIN_DESCRIPTIONS_MAX = {"personal": 4850, "workstation": 600}
 # The always-on core, in characters. Trimmed to about 14k on 2026-12-08; room for a
 # rule or two, not for another section.
 ORG = os.environ.get("ORG", "personal")

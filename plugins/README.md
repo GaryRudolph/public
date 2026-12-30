@@ -100,6 +100,7 @@ from what you say; you rarely name one.
 | Skill | What it does |
 | --- | --- |
 | [personal-standards](personal/README.md#personal-standards) | The standards themselves, loaded by topic |
+| [personal-runners](personal/README.md#personal-runners) | Keep work on the project's runner, and name the right pool when it needs another |
 | [personal-my-voice](personal/README.md#personal-my-voice) | Draft email, Slack and one-pagers the way I write them |
 | [personal-media-preview](personal/README.md#personal-media-preview) | Phone-sized previews of renders, video and 3D before showing them |
 | [personal-icon-badge](personal/README.md#personal-icon-badge) | A logo's badged variants: a GitHub App icon, a dev or stg build |

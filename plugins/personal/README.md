@@ -232,6 +232,18 @@ The standards themselves, loaded by topic.
 
 **More:** [`SKILL.md`](skills/personal-standards/SKILL.md), [`core.md`](skills/personal-standards/core.md), [`standards/`](skills/personal-standards/standards/README.md).
 
+## personal-runners
+
+Says which cloud or self-hosted runner a piece of work belongs on, so I don't paste the list into each project.
+
+**You say:** "which runner for this", "run this on a Mac", or nothing: the work needs a Mac, Android, GIS tools or a GPU. To make a project load it every time, add to its instructions: `Before starting work that may need a different runner (Mac, Android, GPU, GIS), load the personal-runners skill and follow it.`
+
+**You get:** work stays on the runner the project's environment setting names. When it needs another pool, the session names it, says why, and hands me a prompt to start a session there, since a project can't start one itself.
+
+**Example:** a Linux project reaches an Android build and reports `gcp-android`, its pool id, and the prompt to paste.
+
+**More:** [`SKILL.md`](skills/personal-runners/SKILL.md).
+
 ## personal-my-voice
 
 Drafts email, Slack and one-pagers the way I write them.

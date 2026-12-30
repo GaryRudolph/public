@@ -132,6 +132,7 @@ plugins/
       personal-media-preview/       <- phone-sized previews of renders, video, stills, 3D; preview.py + tests
       personal-icon-badge/          <- a logo's badged variants (GitHub app, dev, stg); badge.py + tests
       personal-owner-runbook/       <- commands the Owner runs by hand, as a runbook page; template + tests
+      personal-runners/             <- which runner a task belongs on: the project's default and the exception pools
   workstation/             <- needs this Mac's files
     .claude-plugin/  .codex-plugin/  .cursor-plugin/  gemini-extension.json
     skills/
