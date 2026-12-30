@@ -29,15 +29,15 @@ would do. Leave it only for a need in the table that it can't meet.
 | `mac-vm-gary` | `ccpool_01RyCrdg15DhJ1noNduJUkzo` | Mac development; the default Mac |
 | `mac-host-gary` | `ccpool_01KZj1rEJxGp6o9ifkkdbHYt` | Mac work that needs the host: Apple Intelligence or Docker |
 
-The `-gary` pools are for Gary's own work only: never name one for anyone
-else.
+The `-gary` pools are for the Owner's own work only: never name one for
+anyone else.
 
 ## When the work needs another runner
 
 A project can't start work on a self-hosted pool other than its own, so
 don't try: the Owner starts that session.
 
-1. Do the parts this runner can do, and push them.
+1. Do the parts this runner can do.
 2. Tell the Owner which runner, its pool id, and the need this one can't
    meet.
 3. Give a ready-to-paste prompt for a new session on that runner, shaped by
