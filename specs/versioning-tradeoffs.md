@@ -1092,8 +1092,9 @@ Decided by the Owner, 2027-01-01:
   the hosted pack id. No candidates: a pack is cut as a release.
 - **Checks before anything ships**: `dev.yml` and `release.yml` call
   `ci.yml` as well as `build.yml`, and go on only when both pass.
-- **A CLI's beta** is a second formula and manifest, `foo-rc`, installed
-  beside `foo`, that a tester asks for by name.
+- **A CLI's beta** is a second formula and manifest, `foo-beta`, installed
+  beside `foo`, that a tester asks for by name. Like the Beta app it holds
+  whatever was promoted to `beta`, a candidate or a release.
 - **`latest` and a dry run**: a `tag` input takes `latest` and defaults to
   it, and `cut.yml`, `promote.yml` and `branch.yml` default to
   `dry_run=true`, ending with the exact command to run for real.

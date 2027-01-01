@@ -334,7 +334,7 @@ bake-in table in today's `versioning.md` carry over as they are.
 | Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `147600` | `0.2.1-rc.1`, `148000` | `0.2.1`, `1485` | Promote the release to production |
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
-| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-rc` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
+| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
 | npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` on `next`, if published | `0.2.1` | `latest` |
 | PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1` | `0.2.1` | Publish |
 | VS Code extension | `package.json` | `0.2.1`, installed from the file | `0.2.1`, installed from the file | `0.2.1` | Publish to Marketplace and Open VSX |
@@ -351,13 +351,13 @@ bake-in table in today's `versioning.md` carry over as they are.
   a candidate is installed from its `.vsix`, never published
 - **A pre-release on a registry always has an explicit dist-tag**, never
   `latest`
-- **A CLI's `beta` is a second formula and manifest, `foo-rc`.** Promoting a
-  candidate to `beta` points it at the candidate's binaries on the GitHub
-  pre-release. It installs the binary as `foo-rc`, beside `foo`, so
-  `brew install lolay/tap/foo-rc` is something a tester asks for and a
-  normal `brew upgrade` never touches. At a release `foo-rc` moves to the
-  release too, so the channel never falls behind. A CLI with no testers
-  skips it: the pre-release download is enough
+- **A CLI's `beta` is a second formula and manifest, `foo-beta`**, the way
+  an app's is the Beta flavor. Promoting any tag to `beta`, candidate or
+  release, points `foo-beta` at that tag's binaries; promoting a release to
+  `prod` points `foo` at it. It installs the binary as `foo-beta`, beside
+  `foo`, so `brew install lolay/tap/foo-beta` is something a tester asks
+  for and a normal `brew upgrade` never touches. The name says the stage,
+  not what is in it: `foo-beta --version` says whether it is an `rc`
 - **A static bundle is promotable only if it learns its servers at
   runtime**: it derives the API host from its own
   ([Environment Domains](../plugins/personal/skills/personal-standards/standards/architecture.md#environment-domains)).
