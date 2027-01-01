@@ -267,6 +267,9 @@ install side by side and a dev build can't touch prod data on the device.
 
 - **The cut builds Test, Beta and Prod together**, from one tag, with one
   version and one build code. They differ only in flavor config
+- **Beta and Prod are never built from `main`.** They talk to the prod
+  backend, which moves only at a cut, so a build of `main` can call what
+  prod doesn't have yet. Dev is the only flavor a merge uploads
 - **Promotion is distribution.** `test` releases the Test upload to its
   group, `beta` the Beta upload, and `prod` submits the Prod upload that
   has been on TestFlight since the cut. Nothing is rebuilt for review

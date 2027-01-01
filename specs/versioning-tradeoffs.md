@@ -12,7 +12,8 @@ follow from the recommendation are drafted in
 Status: draft for the Owner's decisions in §12. Repo facts were read on
 2027-01-01 from `lolay/ghx`, `triage`, `triage-action`, `passbroker`,
 `nowline`, `nowline-action`, `nowline-commercial`, `deskhound`,
-`agent-images`, `homebrew-tap` and `scoop-bucket`.
+`agent-images`, `homebrew-tap` and `scoop-bucket`, and from
+`passbroker-commercial` for its flavors and release flow.
 
 ## 1. Recommendation
 
@@ -59,7 +60,7 @@ The criteria the variants are scored against, from the ask.
 
 ## 3. What you do today
 
-Six mechanisms across eleven repos.
+Six mechanisms across twelve repos.
 
 | Repo | Version lives in | A `main` build is called | Build number | Cut | After the tag |
 | --- | --- | --- | --- | --- | --- |
@@ -68,6 +69,8 @@ Six mechanisms across eleven repos.
 | triage-action | `VERSION` (also the CLI pin) | n/a | None | Automatic when `VERSION` changes on `main` | Moves `v0` and `v0.5` |
 | nowline (22 npm packages, VS Code, MCP, action) | Every `package.json`, lock-step, last released | `0.17.3+abc1234`; npm canary `0.0.0-dev.<time>.g<sha>` on `next` | None | Job in `release.yml`, GitHub App | Same file rebuilds and publishes everything |
 | nowline-commercial api, web, site | `version.txt` per component | `0.8.1+abc1234`, build code in `/health` | Commit count, repo-wide | `release.yml` dispatch (component, level), GitHub App | `<component>-deploy-prod.yml` rebuilds in the prod project |
+| passbroker-commercial api, web, site | `version.txt` per component, all `0.0.0`: nothing cut yet | Last release plus SHA | Commit count, repo-wide | `release.yml` dispatch (component, level), GitHub App | `deploy.yml` rebuilds for prod |
+| passbroker-commercial apple, android | `version.txt` per app | `0.0.0 (<count>)` in every flavor | Commit count | Same `release.yml` | The tag triggers nothing. Every merge that touches the app uploads Dev, Beta and Prod to TestFlight and Play's internal track; the stores are by hand |
 | nowline-commercial infra | The latest `infra/v*` tag | `1.25.0+abc1234` on the deployment record | None | Same | `infra-apply-prod.yml` plans and applies from the tag |
 | deskhound app | `MAJOR.MINOR` in `project.yml` | `0.1.96 (100096)`: the patch is the CI run number | Base of 100,000 plus the run number | `bump.yml`, never run, makes no tag | Nothing is tag-driven. Every merge uploads the prod bundle to TestFlight; the App Store is by hand |
 | deskhound site | `package.json`, static `0.1.0` | Version and commit in `/health.json` | None | None | Deployed by hand, rebuilt per environment |
@@ -87,10 +90,16 @@ What that adds up to:
   `-next` slot, deskhound from TestFlight to the App Store by hand, and
   deskhound's model packs ("upload that exact file to both records",
   because a Core ML conversion isn't byte-identical between runs).
-- **A build number and a commit hash are both visible in three of eleven
-  repos.** nowline and triage have no build number. The deskhound app
+- **A build number and a commit hash are both visible in three of the
+  eleven repos audited in full.** nowline and triage have no build number. The deskhound app
   embeds no commit and has no version in its UI. nowline-commercial shows
   both, in `/health` only.
+- **The newest repo is the old "everything is always submitted" model on
+  the new standard.** passbroker-commercial has the full flavor set (Debug,
+  Dev, Beta, Prod, with Test held for a `.works` environment) and uploads
+  Dev, Beta and Prod on every merge. Its Beta is its own app on the prod
+  backend, which is the `beta` stage of §5, but it carries `main`, not a
+  candidate (§9).
 - **deskhound is the old single-number model with a dot in it.** `0.1.96`
   is "build 96". Every merge is already submitted, and promotion is one
   manual step. It has no tags, changelog or release record.
@@ -579,6 +588,38 @@ Three things stand between today's repos and this table:
 3. **Order between artifacts.** A Beta app talks to prod services, so a
    service change the app needs has to be in prod first. The contract's
    integer major, not the versions, says what's compatible.
+
+### The worked example: passbroker-commercial's beta
+
+The one repo with every artifact type: a service, a web app, a site,
+Apple and Android apps in four flavors, and a public CLI and contract in
+`lolay/passbroker` that talk to the same prod API.
+
+| | Today | Under the recommended variant |
+| --- | --- | --- |
+| A merge touching the app | Dev, Beta and Prod flavors all upload | Dev uploads |
+| What Beta runs | `main`, against the prod API | The candidate, against the prod API |
+| What Beta is called | The last release's version, with a new build code | The candidate's version |
+| A cut of the app | A release commit, which is a merge like any other, so the same three uploads happen at the new version. The tag starts nothing | The tag builds Beta and Prod once and uploads both. `beta` releases the Beta build to testers; `prod` submits the Prod upload |
+| A cut of the service | The tag rebuilds and deploys prod | The tag builds once; the same image goes to prod |
+
+Three things follow from today's column:
+
+1. **Beta can be ahead of the backend it talks to.** The Dev flavor and the
+   dev API both move on every merge, so they stay in step. Beta also moves
+   on every merge, but the prod API moves only at a cut. A merge that adds
+   an endpoint and the screen that calls it reaches Beta testers before the
+   endpoint reaches prod.
+2. **The Prod upload will start failing after the first App Store release.**
+   Every merge uploads the Prod flavor at the last released version, and
+   Apple doesn't accept new builds of a version it has released. The
+   uploads work again at the next cut.
+3. **One part is already right**: the build that gets submitted is an
+   upload that has been on TestFlight, not a rebuild.
+
+Building Beta and Prod at the cut fixes the first two. The next-patch dev
+name (§12 k) fixes only the second. So this repo is the case for the
+variant, and a reason the dev name alone isn't enough.
 
 ## 10. Monorepos
 
