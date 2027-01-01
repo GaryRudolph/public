@@ -167,8 +167,9 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | `at` | A branch, a tag or a commit. The default is the branch the workflow was dispatched on | Where to cut |
 | `dry_run` | `true` (the default), `false` | Show what the cut would do, and change nothing |
 
-1. Refuse unless CI is green at `at`, and unless the component has no open
-   release branch other than the one named.
+1. Refuse unless CI is green at `at`; unless the component has no open
+   release branch other than the one named; and unless the component's
+   last release has been promoted to `prod`.
 2. Work out where the commit goes. The head of `main`: on `main`. An open
    release branch: on it. A tag or a commit that `main` has moved past:
    open a release branch there and use it
@@ -216,6 +217,12 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **The Owner picks the type, the level and `at`.** The agent proposes them
   with evidence: the pending fragment kinds, and the commits at `at` since
   the last candidate, which a release cut there would ship untested
+- **One release in flight.** Once a release is cut, nothing else is cut
+  for that component until it has been promoted to `prod`, which for a
+  store means submitted. Candidates before it can be cut as often as
+  needed, and the release itself can be cut again as `+N` on its release
+  branch. A release that won't ship is withdrawn by deleting its draft
+  GitHub Release, which frees the component and leaves the version unused
 - **A release needs no candidate first.** A repo with no `test` or `beta`
   stage cuts `type=release` directly
 - **A version is used up when somebody receives it, not when it is
@@ -268,12 +275,17 @@ Pick the regime by what is being versioned. The two coexist: a service at
   names it. A workflow's dropdown can't list tags: its options are fixed
   in the file
 
-- **It runs from `main`, on a named tag.** The pipeline's code is today's;
+- **It runs on a named tag, with `main`'s pipeline.** The code is today's;
   the bytes are the tag's. It reads the manifest from the tag's GitHub
   Release, moves what the manifest names, and refuses a tag with no
   manifest. It never builds
 - **A candidate goes to `test` and `beta`. Only a release goes to `prod`.**
   So nothing in `prod` ever reads `-rc`
+- **A promotion brings the earlier stages along.** Promoting to `beta`
+  first puts the tag in `test` if it isn't there, and promoting to `prod`
+  first puts it in `test` and `beta`. So `prod` never holds something
+  `test` and `beta` don't. It only ever raises a stage: one that already
+  holds a newer tag, as `beta` can during a hotfix, is left alone
 - **A promotion makes no tag and no commit.** It records a deployment for
   the tag in the stage's GitHub environment, so "what is in `beta`" is that
   GitHub environment's latest deployment
@@ -354,7 +366,8 @@ bake-in table in today's `versioning.md` carry over as they are.
 - **A CLI's `beta` is a second formula and manifest, `foo-beta`**, the way
   an app's is the Beta flavor. Promoting any tag to `beta`, candidate or
   release, points `foo-beta` at that tag's binaries; promoting a release to
-  `prod` points `foo` at it. It installs the binary as `foo-beta`, beside
+  `prod` points `foo` at it, after `foo-beta`, so the beta is never behind
+  the release. It installs the binary as `foo-beta`, beside
   `foo`, so `brew install lolay/tap/foo-beta` is something a tester asks
   for and a normal `brew upgrade` never touches. The name says the stage,
   not what is in it: `foo-beta --version` says whether it is an `rc`
@@ -367,6 +380,12 @@ bake-in table in today's `versioning.md` carry over as they are.
   digest from a registry they can all read, or the promotion copies it
 - **A GitHub Release exists only for an exact tag.** `vX` and `vX.Y` are
   plain tags that move, which is what lets the release be immutable
+- **An action repo follows the same flow.** Its artifact is the tag: a
+  candidate is an exact tag a tester pins (`@v0.2.1-rc.1`), the release is
+  `v0.2.1`, and the `prod` promotion is what moves `v0` and `v0.2`, so
+  nobody on `@v0` gets it early. Its `beta` is pinning the exact tag. A
+  mirror repo that exists only to publish an action (one built from
+  another repo's source) gets its tags from that repo's promotion
 - **A TestFlight build expires after 90 days.** A tag older than that is
   cut again
 
@@ -580,7 +599,7 @@ by the script beside it.
 | `0a1b2c3` | A bug found in beta; the fix merged | `dev.yml` | `0.2.1-dev+0a1b2c3 (146400)` | `dev` |
 | `5c6d7e8` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (146500)` | `test`, `beta` |
 | `7d8e9f0` | `cut.yml -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (146600)` | `test` |
-| | The Owner promotes | `promote.yml -f tag=v0.2.1 -f stage=prod` | The same build | `prod`: servers, the stores, registries |
+| | The Owner promotes | `promote.yml -f tag=v0.2.1 -f stage=prod` | The same build | `beta`, then `prod`: servers, the stores, registries |
 | `b2c3d4e` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 
 A cut's commit is also a commit on `main`, so `dev.yml` builds it as a dev
@@ -595,11 +614,11 @@ a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | Rejected. Its GitHub Release stays a draft |
+| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a draft |
 | `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
 | `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2`. Nobody received `0.2.1`, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
-| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `prod`: submitted again |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `beta`, then `prod`: submitted again |
 | `f1a2b3c` | `release/v0.2` | Submitted. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
 | `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
@@ -617,7 +636,7 @@ simply the next release. No branch.
 | --- | --- | --- | --- | --- |
 | `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (146800)` | `dev` |
 | `f3a4b5c` | `cut.yml -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (146900)` | `test` |
-| | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
+| | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `beta`, then `prod` |
 
 ### 4. A hotfix to a published release
 
@@ -632,7 +651,7 @@ tag is the next patch because people have `0.2.1`. Nothing is cut from
 | `11aa22b` | `main` | Later work merged | `dev.yml` | `0.2.2-dev+11aa22b (146800)` | `dev` |
 | `9a8b7c6` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch. From here `main` can't cut | `ci.yml` | Built and tested | Nowhere |
 | `6f5e4d3` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
-| | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `beta`, then `prod` |
 | `a7b6c5d` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
 | `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3` | `dev.yml` | `0.2.3-dev+5d4c3b2 (146900)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
@@ -651,7 +670,7 @@ given the candidate's tag and opens the release branch itself.
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
 | `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (146700)` | `dev` |
-| `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`, then `prod` on a promotion |
+| `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`; then `beta` and `prod` on one promotion |
 | `b8c9d0e` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
 | `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
