@@ -1075,13 +1075,24 @@ Decided by the Owner, 2027-01-01:
   its own level, beside the single-component dispatch.
 - **The root `CHANGELOG.md` is an index** pointing at each component's
   changelog.
+- **No "none" level**: the level is relative to the last published
+  release, defaults to `patch`, and can only be `patch` on a release
+  branch.
+- **Nothing on a release branch reaches `dev`.**
+- **`branch.yml` checks and deletes; it doesn't merge.** Bringing the
+  branch back to `main` is an agent's work. Closing merges the branch's PR
+  only when it is open, up to date and green.
+- **A refusal explains itself**: `cut.yml` and `branch.yml` say which
+  precondition failed and print a prompt to hand an agent.
+- **`cut.yml` and `branch.yml` run from `main` or from a release branch.**
+- **`build.yml`** holds the build, called by `ci.yml`, `dev.yml` and
+  `release.yml`. `ci.yml` keeps its name.
 - **Publishing** (was c): at the `prod` promotion.
 
-Proposed in answer to the Owner and not yet confirmed: the level is
-relative to the last published release, so there is no "none"; nothing on
-a release branch reaches `dev`; `cut.yml` and `branch.yml` are dispatched
-from `main` and take where to act as an input; a shared-code change needs
-a fragment per linking component.
+Proposed in answer to the Owner and not yet confirmed: a shared-code
+change needs a fragment per linking component; the worked flows become
+committed pictures generated from a scenario file, which the release
+tooling's tests also read.
 
 Open. The draft standard assumes the first answer to each.
 

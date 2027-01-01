@@ -157,14 +157,14 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ## Cut
 
-`cut.yml`, dispatched from `main`.
+`cut.yml`, dispatched from `main` or from a release branch.
 
 | Input | Values | Means |
 | --- | --- | --- |
-| `component`, `level` | A component's folder, and `patch`, `minor` or `major` | The usual cut: one component |
+| `component`, `level` | A component's folder, and `patch` (the default), `minor` or `major` | The usual cut: one component |
 | `components` | `api:minor web/app:patch` | Several components on one commit, each with its own level. Given in place of the two above |
 | `type` | `rc`, `release` | A candidate, or the real release |
-| `at` | `main` (the default), a release branch, a tag or a commit | Where to cut |
+| `at` | A branch, a tag or a commit. The default is the branch the workflow was dispatched on | Where to cut |
 
 1. Refuse unless CI is green at `at`, and unless the component has no open
    release branch other than the one named.
@@ -190,13 +190,23 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **The level is relative to the last published release**, not to
   `version.txt`. After `0.2.0`, `patch` means `0.2.1` however many times it
   is cut, so a second candidate is the same dispatch as the first. There is
-  no "none", and on a release branch the level isn't read
+  no "none". On a release branch the level can only be `patch`, its
+  default
 - **Several components can be cut together**: one commit, one tag each, the
-  same SHA and build code, each at its own level. Only on `main`. GitHub
+  same SHA and build code, each at its own level. Only on `main`. Each tag
+  then starts its own `release.yml` run, so every component is built and
+  promoted on its own. GitHub
   starts no workflow for tags when more than three arrive in one push, so
   a cut of more than three components pushes its tags three at a time
-- **It cuts where `at` says.** To release exactly what a candidate tested
-  after `main` has moved on, give the candidate's tag
+- **It cuts where `at` says**, and without `at`, on the branch it was
+  dispatched on: `--ref release/v0.2` and `-f at=release/v0.2` are the same
+  cut. Dispatched on a branch it runs that branch's copy of the workflow.
+  To release exactly what a candidate tested after `main` has moved on,
+  give the candidate's tag
+- **A refusal explains itself.** When `cut.yml` or `branch.yml` stops on a
+  precondition, its run summary says which one, and where an agent can fix
+  it, carries a prompt to hand one: the repo, the branch, what to do and
+  the command to run again
 - **The Owner picks the type, the level and `at`.** The agent proposes them
   with evidence: the pending fragment kinds, and the commits at `at` since
   the last candidate, which a release cut there would ship untested
@@ -468,9 +478,12 @@ of branch for both. It is named for its component and minor:
 3. Cut on it: `cut.yml -f type=release -f at=release/v0.2`, or `type=rc`
    first to try the fix in `test`.
 4. The tag's release goes to `test` by itself. Promote it to `prod`.
-5. Close it: `branch.yml -f action=close`. It checks the release has been
-   promoted to `prod`, merges `main` into the branch, and opens the
-   branch's PR to `main`. Merging that PR deletes the branch.
+5. Bring it back: merge `main` into the branch, open the branch's PR to
+   `main`, and merge it. This is an agent's work or the Owner's, since the
+   merge isn't always simple.
+6. Close it: `branch.yml -f action=close`. It checks the release has been
+   promoted to `prod` and the branch's PR is merged, then deletes the
+   branch.
 
 - **One release branch per component at a time.** While it is open,
   `cut.yml` refuses that component on `main`, and `promote.yml` moves only
@@ -479,11 +492,17 @@ of branch for both. It is named for its component and minor:
 - **`main` is merged into the branch last.** That merge settles conflicts
   on the branch, and after it nothing is cut there, so no tag on the
   branch ever contains `main`'s later work
+- **`branch.yml` checks; it doesn't resolve.** If the branch's PR is open,
+  up to date and green, closing merges it. Anything less and it stops,
+  says what is missing, and prints the prompt for an agent: merge `main`
+  into the branch, resolve the conflicts, get the PR merged, run close
+  again
+- **It runs from `main` or from the branch itself**, like the cut
 - **The PR to `main` carries the fix and the changelog section**, and
   leaves `main`'s `version.txt` above the release: untouched after a `+N`,
   the next patch after a new version, and never lowered
 - **Closing doesn't wait for a store's answer.** Once the release is
-  submitted the branch can go. The tag still holds its commits, so a
+  submitted the branch can be merged back and closed. The tag still holds its commits, so a
   second rejection opens a new release branch at the `+2` tag and cuts
   `+3`
 - **After a squash merge the tagged commits are in no branch.** The tag
@@ -571,8 +590,9 @@ gitGraph
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
 | `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2`. Nobody received `0.2.1`, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
 | | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `prod`: submitted again |
-| `f1a2b3c` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
+| `f1a2b3c` | `release/v0.2` | Submitted. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
+| | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
 
 The tag's `+2` and the build's `+4e5f6a7` are separate things.
 
@@ -624,9 +644,10 @@ gitGraph
 | `9a8b7c6` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch. From here `main` can't cut | `ci.yml` | Built and tested | Nowhere |
 | `6f5e4d3` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
 | | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
-| `a7b6c5d` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3`. The branch is deleted | `dev.yml` | `0.2.3-dev+5d4c3b2 (146900)` | `dev` |
-| `33cc44d` | `main` | `main` can cut again: `cut.yml -f type=rc -f level=minor` | `release.yml`, then `test` by itself | `0.3.0-rc.1+33cc44d (147000)` | `test`, with the fix in it |
+| `a7b6c5d` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3` | `dev.yml` | `0.2.3-dev+5d4c3b2 (146900)` | `dev` |
+| | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
+| `33cc44d` | `main` | With the branch gone, `main` can cut again: `cut.yml -f type=rc -f level=minor` | `release.yml`, then `test` by itself | `0.3.0-rc.1+33cc44d (147000)` | `test`, with the fix in it |
 
 The branch's build codes, `146601` to `146603`, sit between the release
 it starts from (`146600`) and `main`'s next commit (`146700`).
@@ -654,14 +675,15 @@ gitGraph
 | --- | --- | --- | --- | --- | --- |
 | `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (146700)` | `dev` |
 | `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`, then `prod` on a promotion |
-| `b8c9d0e` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
+| `b8c9d0e` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
+| | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
 
 ### Where a cut can be pointed
 
 | `at` | The cut's commit lands on | Use it for |
 | --- | --- | --- |
-| `main`, the default | `main` | A candidate. A release, when `main` holds nothing the candidate didn't |
+| `main` | `main` | A candidate. A release, when `main` holds nothing the candidate didn't |
 | An open release branch | That branch | A hotfix |
 | A tag or a commit that is `main`'s head | `main` | The same as `main` |
 | A tag or a commit `main` has moved past | A release branch, opened there by the cut | A release of exactly what that candidate tested |
@@ -673,12 +695,13 @@ somewhere else.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | PRs, `main`, release branches | Tests. Builds what a release builds, uploads nothing |
+| `ci.yml` | PRs, `main`, release branches | Lint and tests, and a call to `build.yml` to prove it builds. Uploads nothing |
+| `build.yml` | Called by the others, never started on its own | Builds a component's artifacts: the one place the build is written down |
 | `dev.yml` | A merge to `main` | Builds and deploys `dev`: dev's servers, the Dev flavor to TestFlight and Play's internal track, a dev package. No tag, no promotion |
-| `cut.yml` | Dispatch from `main`: `component` and `level`, or `components`; `type`; `at` | Changelog, version files, the commit and the tag. Builds nothing |
-| `release.yml` | A release tag is pushed | Builds every artifact once, attaches them to the tag's GitHub Release, starts the promotion to `test` |
+| `cut.yml` | Dispatch: `component` and `level`, or `components`; `type`; `at` | Changelog, version files, the commit and the tag. Builds nothing |
+| `release.yml` | A release tag is pushed | Calls `build.yml` once for the tag, attaches the artifacts to the tag's GitHub Release, starts the promotion to `test` |
 | `promote.yml` | Dispatch from `main`: `tag`, `stage` | Moves what that tag's release built to a stage. Never builds |
-| `branch.yml` | Dispatch from `main`: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks, merges `main` in, opens its PR |
+| `branch.yml` | Dispatch: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks it was promoted and merged, then deletes it |
 
 - **One trigger per file.** A workflow that does different things
   depending on how it was started has to be worked out before a run can be
@@ -689,10 +712,11 @@ somewhere else.
   `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`
 - **`promote.yml` is the only workflow that touches a stage after `dev`.**
   `release.yml` reaches `test` by dispatching it
-- **`dev.yml` and `release.yml` share the build**, as make targets or a
-  reusable workflow, so a tag is never the first run of a build step. They
-  share nothing else: `dev.yml` always ships, may float dependencies, and
-  uses dev's credentials
+- **`ci.yml`, `dev.yml` and `release.yml` all call `build.yml`**, so a tag
+  is never the first run of a build step. They share nothing else:
+  `dev.yml` always ships, may float dependencies, and uses dev's
+  credentials. `ci.yml` keeps its name: it is the required check on every
+  PR
 - **A repo with many components keeps one of each file**, calling a
   reusable workflow per component
 - **`personal-release` carries the templates** and the facts script
