@@ -44,7 +44,8 @@ The flow the Owner walked on 2027-01-01, Variant F in §7. Keep SemVer and
 | Promotion | A tag is built once and the same bytes move between stages | Rebuild per server environment |
 | Workflows | One trigger each: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` | One workflow that tags and publishes |
 | App flavors | Dev gets every merge. Test, Beta and Prod are built from release tags | One app record for everything |
-| Monorepo | One version line per repo, and a cut builds only what changed | A version line per component |
+| Components | Every releasable component has its own version, changelog and tags, in a monorepo or out of one (unchanged) | One version line per repo |
+| Hotfix | Always on a branch from the tag, one at a time, deleted after its PR back. An App Review rejection is one | Cutting again on `main`; long-lived lines |
 | Model assets | A pack is an artifact: SemVer whose major is its compatibility contract, a sha256, and stages | A hand-written signature string and an upload counter |
 
 The two that reverse something recent, and so deserve the hardest look, are
@@ -847,6 +848,27 @@ variant, and a reason the dev name alone isn't enough.
 
 ## 10. Monorepos
 
+Decided (Owner, 2027-01-01): a version per component, M3 below, which is
+what the standard and both commercial repos already do. The test applied:
+the rules have to work the same in a monorepo, a single repo and many
+repos, and only a component that owns its own version, changelog and tags
+passes it. Lift `api/` into a repo of its own and nothing about its
+versioning changes. The example that settled it: a backend rewrite is a
+major for the backend, and under one repo-wide line the app's next release
+would inherit a major it didn't earn. This section's recommendation of M2
+is kept below as the analysis it was.
+
+What follows from the decision:
+
+| Question | Answer |
+| --- | --- |
+| Where `version.txt` lives | In the component's folder. A root file listing every version would have two cuts editing the same lines, and a bump to one component would read as a change to all |
+| Changelog fragments | Per component, in its own `.changelog/`, as today |
+| A shared-code change | Needs a fragment in every component that links the shared code, checked by CI. Today's check asks for one |
+| A root changelog | None. The repo's GitHub Releases page already lists every component's releases in order |
+| Specs, plans, handoffs | At the root: they span components |
+| The cost that stays | A change that spans components is one cut each. An engine bump in nowline-commercial is three |
+
 The question: one version for the repo, with only some artifacts built at
 each cut, or a version per component. The worked example is
 nowline-commercial, where `web/free` and `web/pro` both link `web/shared`.
@@ -1031,20 +1053,28 @@ Decided by the Owner, 2027-01-01:
 - **Words**: stage, server environment, GitHub environment.
 - **The stage is called `test`** (was g).
 - **The build number** (was l): the commit count at the branch point times
-  100, plus commits on the line.
+  100, plus commits on the branch.
+- **Components** (was d and e): every releasable component has its own
+  version, in its own folder, with its own tags. Nothing moves in
+  nowline-commercial.
+- **Hotfix**: always on a branch from the tag, one at a time, deleted once
+  it is back on `main`. An App Review rejection is a hotfix that keeps its
+  version as `vX.Y.Z+N`; for a Go module, a Swift package or an action it
+  is always a new version.
+- **Publishing** (was c): at the `prod` promotion.
 
-Proposed in answer to the Owner and not yet confirmed: a release that
-fails before it is published is cut again as `vX.Y.Z+N`; the level is
+Proposed in answer to the Owner and not yet confirmed: the level is
 relative to the last published release, so there is no "none"; a cut
-pointed at a tag creates the line branch.
+pointed at a tag creates the branch; nothing on a hotfix branch reaches
+`dev`; a hotfix branch stays open until its release is published, so a
+second rejection is the next `+N` on the same branch; the hotfix lock is
+per component; a shared-code change needs a fragment per linking
+component; no root changelog.
 
 Open. The draft standard assumes the first answer to each.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
-| c | Publish to public registries | At the prod stage | At the tag, as today |
-| d | Monorepo line | One per repo, build what changed (M2) | Keep per component, cut as a set (M4) |
-| e | Move nowline-commercial to it | Yes, before Pro's first release, while Free and Pro are both at `0.11.0` | Leave it, adopt M2 for new repos only |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
