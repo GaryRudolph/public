@@ -1,0 +1,339 @@
+# Versioning adoption
+
+Status: draft, 2027-01-01. Next: the Owner's review. Owner: needed, approval.
+Run branch: `claude/kestrel/plan`
+Root: none yet
+Handle: kestrel
+Budget: about $50 for the run (API-equivalent). Spent: none.
+
+## Goal
+
+Put the versioning and release flow the Owner walked on 2027-01-01 into
+force in this repo: the standards say it, `personal-release` does it, and a
+repo can adopt it by copying templates. Done means an agent that loads the
+standards cuts a candidate or a release, promotes it through `test`, `beta`
+and `prod`, and opens and closes a release branch the way
+[versioning-standard.md](versioning-standard.md) describes, with the cut
+logic tested against the five worked flows. The reasons are in
+[versioning-tradeoffs.md](versioning-tradeoffs.md).
+
+Applying it to other repos (ghx, triage, passbroker, the nowline pair,
+deskhound, agent-images) is not in this plan. It follows as one handoff per
+repo or group of repos, written after this plan is approved, and m6 builds
+what those handoffs cite.
+
+## End state
+
+Known: partial
+Where this goes: every lolay repo on the same four workflows and one cut script, adopted repo by repo from the handoffs that follow this plan.
+Reuse goals: the templates and the migration guide are copied by each adopting repo; the scenario file is the tooling's test fixture and the source of the standard's pictures.
+Built for it now (under ~10% extra): a migration guide per starting point (m6.s2), so a handoff is a pointer and a repo's facts; the scenario file read by both the generator and the tests (m2.s1).
+Deferred, with trigger: a long-lived release branch for an old major, when a product has to support two at once; store submission automation beyond "submit the Prod upload", when the first app adopts this; signing, SBOM and attestation, at a product's launch.
+
+## Shape
+
+Creates:
+- `plugins/personal/skills/personal-standards/standards/versioning-platforms.md` — per-platform surfaces, app flavors, grammars and model assets, split out so the core file is one readable load
+- `plugins/personal/skills/personal-standards/standards/versioning-flows.md` — the five worked flows with their pictures and tables
+- `plugins/personal/skills/personal-standards/standards/versioning-flows/flows.json` — the scenarios, moved from `specs/versioning-flows/`
+- `plugins/personal/skills/personal-standards/standards/versioning-flows/flow-1.svg` to `flow-5.svg` — the generated pictures, moved with it
+- `plugins/personal/skills/personal-release/scripts/flows.py` — the picture generator, moved from `specs/versioning-flows/generate.py`; a script belongs with the skill, not in the standards folder
+- `plugins/personal/skills/personal-release/design.md` — m2.s1's design note: how the tooling reads state, and the module layout
+- `plugins/personal/skills/personal-release/templates/build_info.py` — the one place a build's label, SHA, dirty flag and build code are computed
+- `plugins/personal/skills/personal-release/templates/cut.py` — the cut; replaces `bump_version.py`, which can't express candidates, `at` or several components
+- `plugins/personal/skills/personal-release/templates/promote.py` — resolves `latest`, brings earlier stages along, moves pointers forward only
+- `plugins/personal/skills/personal-release/templates/branch.py` — opens and closes a release branch, with its checks
+- `plugins/personal/skills/personal-release/templates/github.py` — the GitHub reads and writes the three scripts share, so tests can fake them
+- `plugins/personal/skills/personal-release/templates/build.yml`, `dev.yml`, `cut.yml`, `promote.yml`, `branch.yml` — the workflow templates; `release.yml` exists and is rewritten
+- `plugins/personal/skills/personal-release/templates/changelog-index.md` — the root `CHANGELOG.md` index for a repo with several components
+- `plugins/personal/skills/personal-release/tests/test_flows.py` — asserts the cut logic against `flows.json`
+- `plugins/personal/skills/personal-release/migrate.md` — how a repo moves from each starting point; what the per-repo handoffs cite
+
+Modifies:
+- `plugins/personal/skills/personal-standards/standards/versioning.md`
+- `plugins/personal/skills/personal-standards/standards/git.md`
+- `plugins/personal/skills/personal-standards/standards/architecture.md`
+- `plugins/personal/skills/personal-standards/standards/documentation.md`
+- `plugins/personal/skills/personal-standards/standards/gcp.md`
+- `plugins/personal/skills/personal-standards/standards/infrastructure.md`
+- `plugins/personal/skills/personal-standards/standards/go/architecture.md`
+- `plugins/personal/skills/personal-standards/standards/README.md`
+- `plugins/personal/skills/personal-standards/core.md`
+- `plugins/personal/cursor/rules/personal-core.mdc`
+- `plugins/personal/skills/personal-release/SKILL.md`
+- `plugins/personal/skills/personal-release/setup.md`
+- `plugins/personal/skills/personal-release/scripts/release_facts.py`
+- `plugins/personal/skills/personal-release/templates/changelog.py`
+- `plugins/personal/skills/personal-release/templates/changelog.yml`
+- `plugins/personal/skills/personal-release/templates/release.yml`
+- `plugins/personal/skills/personal-release/tests/test-release.sh`
+- `plugins/personal/skills/personal-new-project/SKILL.md`
+- `plugins/personal/skills/personal-new-project/monorepo.md`
+- `plugins/personal/README.md`
+- `plugins/README.md`
+- `agents/Makefile`
+- `AGENTS.md`
+- `specs/versioning-standard.md`
+- `specs/versioning-tradeoffs.md`
+- `specs/README.md`
+
+Removes:
+- `plugins/personal/skills/personal-release/templates/bump_version.py`
+- `specs/versioning-flows/`
+
+## Execution
+
+Recommended: personal-plan-orchestrate, Opus high. One repo, 7 PRs that merge separately (prose the root may merge, and tooling under `plugins/` and `agents/` that stays with the Owner), 16 steps in about 8 prospective waves, no [xdeep] (rule 2).
+Runner-up: this session with subagents, Opus high, if the tooling milestones were cut to one PR; they aren't, because each is a review of its own.
+
+## PRs
+
+| # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
+|---|---|---|---|---|---|---|---|
+| 1 | - | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | - | |
+| 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | |
+| 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | |
+| 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
+| 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
+| 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
+| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
+
+PR 1 is Markdown and the generated Cursor rule, which this repo's
+`Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
+touches scripts, templates, tests or `agents/`, which stay with the Owner.
+
+## Done when
+
+Run on each PR's final head before it is merge-ready; the PR description says what it showed.
+
+- PR 1: read: `standards/versioning.md` and its two split files. Every rule the tradeoffs doc lists under §12 "Decided" is stated once, no sentence still describes the tag-publishes flow, and `grep -rn "versioning.md#" plugins/` finds no link to a heading that no longer exists.
+- PR 2: `make -C agents versioning-flows` rewrites nothing, and after editing one tag in `flows.json` the same target changes exactly that flow's SVG and `make -C agents test-release` fails until it is committed.
+- PR 3: in a scratch git repo with a `v0.2.0` tag and two fragments, `python3 cut.py --type rc --level patch --dry-run` prints tag `v0.2.1-rc.1`, the files it would write and the command to run for real; without `--dry-run` it makes the commit and the tag, and a second run makes `v0.2.1-rc.2` into the same changelog section. `build_info.py` on that commit prints `0.2.1-rc.1+<sha> (<count>00)`.
+- PR 4: against the fake GitHub, `promote.py --tag latest --stage prod --dry-run` names the newest release tag and lists `test`, `beta`, `prod` in that order; the real run records three deployments and moves no pointer for a tag that isn't the newest. `actionlint` passes on all six workflow templates.
+- PR 5: `test_flows.py` passes for flows 2, 4 and 5: the tags come out `v0.2.1+2`, `v0.2.2` and `v0.2.1`, the build codes `146602`, `146602` and `146501`; a cut on `main` while a release branch is open exits non-zero with a summary that names the branch and prints an agent prompt.
+- PR 6: in a scratch repo with `api/` and `web/app/`, `cut.py --components "api:minor web/app:patch"` makes one commit and the tags `api/v0.3.0-rc.1` and `web/app/v1.4.1-rc.1`; the changelog check fails a change under a shared folder that has a fragment in only one of the two components linking it.
+- PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own.
+
+## Decision log
+
+None yet.
+
+## Deviations
+
+None yet.
+
+## Check-in queue
+
+None yet.
+
+## Steps
+
+### ⬜ m1 - The standard, in force
+
+The standards describe the new flow, and nothing in them still describes the old one.
+
+#### ⬜ s1 - [deep] Audit the draft's rules
+
+Run `personal-mvb` (read its `SKILL.md` and `reference.md`; it is
+user-invoked) over every directive in `specs/versioning-standard.md`. Give
+each one verdict. A rule the Owner decided in the walk (tradeoffs §12
+"Decided") that comes out `change` or `cut` is not applied: it goes to the
+check-in queue as a decision with the verdict as its recommendation. Every
+other verdict is applied in s2. The one-line list goes in PR 1's review
+guide under `MVB`.
+
+Checkpoint: the verdict list, since s2 writes only what survives it.
+
+#### ⬜ s2 - [exec] Write the standard
+
+Replace `standards/versioning.md` with the draft, applying s1's verdicts,
+and split it in three so each is one load: `versioning.md` (words, regimes,
+version and build, stages, cut, release, promote, failures, components,
+release branches, workflows), `versioning-platforms.md` (per-platform
+surfaces, app flavors, the grammars and bake-in table carried from today's
+file, model and data assets) and `versioning-flows.md` (the worked flows;
+its pictures arrive in s5, so it links the tables only until then). Links
+stay inside `standards/`. The split is the root's call to reverse if the
+core file reads better whole: log it either way.
+
+Check: no heading another file links to disappears without its link being
+updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
+
+#### ⬜ s3 - [exec] Bring the citing standards into line
+
+- `git.md`: the Versioning headlines, the release branch naming line and
+  the hotfix references now describe short-lived release branches
+- `architecture.md`: the health `build` object (the labelled version, the
+  build code formula, `environment` read at deploy time), and Environment
+  Domains, where `qa` becomes `test` (Open question Q1 decides `staging`)
+- `documentation.md`: a shared-code change needs a fragment in every
+  component that links it; the root `CHANGELOG.md` is an index; a generated
+  SVG is allowed where Mermaid can't draw the diagram, with its generator
+  and data committed
+- `gcp.md`, `infrastructure.md`, `go/architecture.md`: the one mention each
+- `standards/README.md`: the Versioning entry, and entries for the two new
+  files (the docs map requires them)
+
+#### ⬜ s4 - [exec] core.md, the skill's prose and the READMEs
+
+- `core.md`: the Branching and Versioning bullets, inside the 14,500
+  character cap, then `make -C agents cursor-core-rule`
+- `personal-release/SKILL.md` and `setup.md`: the cut, promote and branch
+  flows, the dry run, and the rule that an agent cuts or promotes to `prod`
+  only on the Owner's word. Until m2 to m5 land, the skill says which
+  template each flow waits for. No frontmatter change
+- `plugins/personal/README.md`'s `personal-release` section, and any
+  example in `plugins/README.md` or the root `README.md` that shows a
+  version string or the release flow
+
+Check: `make -C agents -j4 -O validate test`.
+
+#### ⬜ s5 - [exec] Move the flow pictures into the plugin
+
+Move `specs/versioning-flows/flows.json` and the SVGs to
+`standards/versioning-flows/`, and `generate.py` to
+`personal-release/scripts/flows.py` reading that folder. Add
+`make -C agents versioning-flows` and run its `--check` from
+`test-release`. Link the pictures from `versioning-flows.md`. Remove
+`specs/versioning-flows/`.
+
+### ⬜ m2 - A cut, for one component on `main`
+
+A single-component repo can cut a candidate and a release with the new script, and every build reads the new string.
+
+#### ⬜ s1 - [deep] Design note: how the tooling reads state
+
+Write `personal-release/design.md`. It settles, with the options and the
+choice for each: how "published", "the last published release" and "a
+release in flight" are read (tags, GitHub Releases, deployments); how a
+release branch and its branch point are found for the build code; the
+manifest a tag's GitHub Release carries; the module layout (`cut.py`,
+`promote.py`, `branch.py`, `build_info.py`, `github.py`) with constructor
+injection so tests fake GitHub; the run summary format for a dry run and
+for a refusal with its agent prompt; and how `test_flows.py` turns a flow
+in `flows.json` into a scratch repo and expected outputs. Add to
+`flows.json` whatever fields the tests need (each cut's inputs and expected
+tag, version and build code).
+
+Checkpoint: the state model and module layout, which m2.s3 to m5 build on.
+
+#### ⬜ s2 - [exec] `build_info.py`
+
+The label (`-dev`, `-rc.N`, none) from who is building and which tag, the
+short SHA, `.dirty`, and the build code: the commit count at the branch
+point times 100, plus commits since, plus `build-offset.txt`. Prints the
+full string and each part, for a Makefile, a CI step or an IDE build phase
+to call. Tests in `test-release.sh`.
+
+#### ⬜ s3 - [exec] `cut.py` and `cut.yml`, on `main`
+
+`--type rc|release`, `--level` (default `patch`, relative to the last
+published release), `--dry-run` (the default in the workflow). Writes
+`version.txt` and the fields that follow it, folds fragments into the
+version's section (extending `changelog.py` to add to an existing section),
+commits, tags, bumps to the next patch after a release, pushes atomically.
+Replaces `bump_version.py`; its tests move over. `test_flows.py` passes
+flows 1 and 3.
+
+### ⬜ m3 - A tag is built once and promoted
+
+The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
+
+#### ⬜ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract
+
+`build.yml` as a called workflow with the inputs the others pass (the ref,
+the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
+deploying only when both pass. The template states what a repo's own
+`ci.yml` must accept to be called. Each typed input's description shows a
+sample.
+
+#### ⬜ s2 - [exec] `release.yml` and the manifest
+
+On a release tag: check the tag against `version.txt`, call `ci.yml` and
+`build.yml`, attach the artifacts and the manifest to the tag's GitHub
+Release (a pre-release for a candidate, a draft for a release), dispatch
+`promote.yml` for `test`. Confirm by test that a `+` in a tag survives in a
+release download URL, since a Homebrew formula and a Scoop manifest would
+carry one; if it doesn't, log the deviation and keep `+N` to store apps.
+
+#### ⬜ s3 - [exec] `promote.py` and `promote.yml`
+
+`--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
+`beta`. Earlier stages that are behind are brought along first, and none is
+lowered. Records a deployment per stage. At `prod`: what can refuse, then
+the GitHub Release leaves draft, then pointers, forward only. Each step
+skips what is done. The deploy itself is a hook the repo fills in per
+artifact type; the template ships the CLI case (tap and bucket, with the
+`-beta` formula) as the worked one.
+
+### ⬜ m4 - Release branches
+
+A hotfix, a store rejection and a release of an earlier candidate all work, on one kind of branch.
+
+#### ⬜ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at`
+
+`branch.yml -f action=open|close`, from `main` or from the branch. Open
+creates `release/<component>/vX.Y` at a tag (`latest` by default) and
+refuses a second one. Close checks the release was promoted to `prod` and
+the branch's PR merged, merges that PR itself only when it is open, up to
+date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
+or a commit, opens the branch itself when `main` has moved past, and on a
+release branch tags the next patch, or `+N` when nobody received the
+release.
+
+#### ⬜ s2 - [exec] The locks and the refusals
+
+`cut.py` refuses on `main` while the component has a release branch open,
+and while its last release isn't promoted to `prod`; `promote.py` moves
+only the branch's tags while one is open. Every refusal's summary names the
+precondition and prints a prompt to hand an agent. `test_flows.py` passes
+flows 2, 4 and 5.
+
+### ⬜ m5 - Components
+
+A repo with several components cuts and promotes each on its own, or several in one cut.
+
+#### ⬜ s1 - [exec] Component tags and a cut of several
+
+`--component`, path-prefixed tags and branch names, `release.yml` reading
+the component from the tag's prefix, and `--components "api:minor
+web/app:patch"`: one commit, one tag each, tags pushed three at a time.
+
+#### ⬜ s2 - [exec] Shared-code fragments and the changelog index
+
+The changelog check reads a map of shared folders to the components that
+link them and fails a shared change that lacks a fragment in any of them.
+`changelog-index.md` is the root `CHANGELOG.md` a multi-component repo
+copies.
+
+### ⬜ m6 - The adoption kit
+
+Everything a per-repo handoff needs to point at.
+
+#### ⬜ s1 - [exec] `release_facts.py` and `personal-new-project`
+
+The facts script reports the new things: the labelled build string, the
+last published release, a release in flight, an open release branch, what
+each stage holds. `personal-new-project` scaffolds `version.txt`, the
+workflow templates and, for a monorepo, the changelog index.
+
+#### ⬜ s2 - [exec] `migrate.md`
+
+One section per starting point found in the audit (tradeoffs §3): a repo
+on today's standard; a repo that derives versions from tags; a repo whose
+build number is a CI run number and needs `build-offset.txt`; a repo with
+no versions that deploys `main`; an app that uploads every flavor on every
+merge. Each ends in the files to copy and the one-time commands.
+
+#### ⬜ s3 - [fast] Retire the old pieces and close the specs
+
+Remove `bump_version.py`. Shrink `specs/versioning-standard.md` to a
+pointer at the standard. Set the tradeoffs doc's status to decided and
+applied. Update `specs/README.md`, the skill and plugin READMEs, and
+`AGENTS.md`'s docs table for the new standards files and templates.
+
+## Open questions
+
+- **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard.
+- **Q2. A shared-code change needs a changelog fragment in every component that links it.** Proposed in the walk and not confirmed. (a) Yes, checked by CI (Recommended): today the other component ships the change with nothing in its changelog. (b) One fragment in any of them, as nowline-commercial does now.
+- **Q3. The scenario file also drives the tooling's tests.** Proposed in the walk and not confirmed. (a) Yes (Recommended): the pictures and the tests can then never disagree about what a flow does. (b) Keep it for the pictures only, and write the tests' cases separately.
