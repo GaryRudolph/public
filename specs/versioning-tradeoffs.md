@@ -1057,19 +1057,31 @@ Decided by the Owner, 2027-01-01:
 - **Components** (was d and e): every releasable component has its own
   version, in its own folder, with its own tags. Nothing moves in
   nowline-commercial.
-- **Hotfix**: always on a branch from the tag, one at a time, deleted once
-  it is back on `main`. An App Review rejection is a hotfix that keeps its
-  version as `vX.Y.Z+N`; for a Go module, a Swift package or an action it
-  is always a new version.
+- **Release branches**: one kind of branch for a hotfix and for releasing
+  a commit `main` has moved past. Always from a tag, one per component at
+  a time, named `release/<component>/vX.Y`. While one is open, nothing is
+  cut from `main` for that component. It closes once its release is
+  promoted to `prod` (for a store, submitted): `main` is merged into it,
+  its PR merges to `main`, and it is deleted. An App Review rejection is
+  one of these and keeps its version as `vX.Y.Z+N`; a second rejection
+  opens a new branch at the `+2` tag. For a Go module, a Swift package or
+  an action it is always a new version.
+- **A workflow opens and closes release branches**, `branch.yml`, so the
+  checks run before a branch goes.
+- **The cut takes `at`**: `main`, a release branch, a tag or a commit. Given
+  a tag or commit `main` has moved past, it opens the release branch
+  itself, and fails if one is already open.
+- **Several components in one cut**: one commit, one tag each, each with
+  its own level, beside the single-component dispatch.
+- **The root `CHANGELOG.md` is an index** pointing at each component's
+  changelog.
 - **Publishing** (was c): at the `prod` promotion.
 
 Proposed in answer to the Owner and not yet confirmed: the level is
-relative to the last published release, so there is no "none"; a cut
-pointed at a tag creates the branch; nothing on a hotfix branch reaches
-`dev`; a hotfix branch stays open until its release is published, so a
-second rejection is the next `+N` on the same branch; the hotfix lock is
-per component; a shared-code change needs a fragment per linking
-component; no root changelog.
+relative to the last published release, so there is no "none"; nothing on
+a release branch reaches `dev`; `cut.yml` and `branch.yml` are dispatched
+from `main` and take where to act as an input; a shared-code change needs
+a fragment per linking component.
 
 Open. The draft standard assumes the first answer to each.
 

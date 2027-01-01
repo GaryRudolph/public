@@ -20,14 +20,14 @@ is written into `plugins/`.
 | Every server environment rebuilds | A tag is built once and the same bytes move |
 | Registries, taps and rolling tags move at the tag | They move at the `prod` promotion, and only forward |
 | A failed release costs its number | A version is used up when it is published, not when it is tagged |
-| A hotfix line is long-lived | A hotfix branch is short-lived: one at a time, deleted once its release is out and its PR back is merged |
-| Release workflow, plus per-platform publish workflows | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml`: one trigger each, the same names in every repo |
+| A hotfix line is long-lived | A release branch is short-lived: one per component at a time, merged back and deleted once its release is promoted |
+| Release workflow, plus per-platform publish workflows | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml`, `branch.yml`: one trigger each, the same names in every repo |
 | Build code is the commit count | The commit count times 100, plus commits on a line, so a hotfix has room |
 | Model assets not covered | A pack is an artifact with a contract, a version, a digest and stages |
 | Contract hotfixes named `v2.1` | The name stays `v2`. The contract's document carries `2.1.0` |
 | Unchanged | SemVer, integer-major contracts, one version per component, the Owner picks the level at the cut, `+<sha> (<buildCode>)` |
 
-Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](#version-and-build) · [Stages](#stages) · [Cut](#cut) · [Release](#release) · [Promote](#promote) · [When something fails](#when-something-fails) · [Per-platform surfaces](#per-platform-surfaces) · [App flavors](#app-flavors) · [Components](#components) · [Model and data assets](#model-and-data-assets) · [Hotfix](#hotfix) · [Worked flows](#worked-flows) · [Workflows](#workflows)
+Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](#version-and-build) · [Stages](#stages) · [Cut](#cut) · [Release](#release) · [Promote](#promote) · [When something fails](#when-something-fails) · [Per-platform surfaces](#per-platform-surfaces) · [App flavors](#app-flavors) · [Components](#components) · [Model and data assets](#model-and-data-assets) · [Release branches](#release-branches) · [Worked flows](#worked-flows) · [Workflows](#workflows)
 
 ## Words
 
@@ -157,51 +157,56 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ## Cut
 
-`cut.yml`, dispatched with a `type` and a `level`, on the ref to cut from.
+`cut.yml`, dispatched from `main`.
 
 | Input | Values | Means |
 | --- | --- | --- |
-| `component` | A component's folder | Which component, in a repo with more than one |
+| `component`, `level` | A component's folder, and `patch`, `minor` or `major` | The usual cut: one component |
+| `components` | `api:minor web/app:patch` | Several components on one commit, each with its own level. Given in place of the two above |
 | `type` | `rc`, `release` | A candidate, or the real release |
-| `level` | `patch`, `minor`, `major` | How far the target is from the last published release |
-| The ref | A branch or a tag | Where the cut's commit goes |
+| `at` | `main` (the default), a release branch, a tag or a commit | Where to cut |
 
-1. Refuse unless the tree is clean and CI is green on the ref's head.
-2. Work out the target, `X.Y.Z`. On `main`: the component's last published
-   release, bumped by the level. On a hotfix branch: the release it was
-   branched from if that was never published, else its next patch.
-3. Write the target into `version.txt` and the fields that follow it, if it
+1. Refuse unless CI is green at `at`, and unless the component has no open
+   release branch other than the one named.
+2. Work out where the commit goes. The head of `main`: on `main`. An open
+   release branch: on it. A tag or a commit that `main` has moved past:
+   open a release branch there and use it
+   ([Release branches](#release-branches)).
+3. Work out the target, `X.Y.Z`. On `main`: the component's last published
+   release, bumped by the level. On a release branch: the version it was
+   opened at if nobody received that version, else its next patch.
+4. Write the target into `version.txt` and the fields that follow it, if it
    isn't there. Fold the pending `.changelog/` fragments into
    `## [vX.Y.Z]`, adding to that section if an earlier candidate started
    it, and delete them. A release cut dates the section.
-4. Commit: `cut vX.Y.Z-rc.N` or `release vX.Y.Z`. The commit may touch only
+5. Commit: `cut vX.Y.Z-rc.N` or `release vX.Y.Z`. The commit may touch only
    version files, `CHANGELOG.md` and `.changelog/`.
-5. Tag it, annotated: `vX.Y.Z-rc.N` with the next free `N`, or `vX.Y.Z`.
-6. For a release on `main`, commit once more: `version.txt` to the next
+6. Tag it, annotated: `vX.Y.Z-rc.N` with the next free `N`; or `vX.Y.Z`; or
+   `vX.Y.Z+N` when that release tag exists and nobody received it.
+7. For a release on `main`, commit once more: `version.txt` to the next
    patch.
-7. Push the branch and the tag in one `git push --atomic`.
+8. Push the branch and the tags in one `git push --atomic`.
 
 - **The level is relative to the last published release**, not to
   `version.txt`. After `0.2.0`, `patch` means `0.2.1` however many times it
   is cut, so a second candidate is the same dispatch as the first. There is
-  no "none"
-- **It cuts where it is pointed.** On a branch, the commit goes on that
-  branch. On a tag, it first creates `release/vX.Y` at the tag and commits
-  there. To release exactly what a candidate tested after `main` has moved
-  on, point the release cut at the candidate's tag
-- **A cut that isn't on `main` opens a PR** carrying its commits to `main`,
-  and is a hotfix ([Hotfix](#hotfix)): its level is always `patch`
-- **The Owner picks the type, the level and the ref.** The agent proposes
-  them with evidence: the pending fragment kinds, and the commits on the
-  ref since the last candidate, which a release cut from there would ship
-  untested
+  no "none", and on a release branch the level isn't read
+- **Several components can be cut together**: one commit, one tag each, the
+  same SHA and build code, each at its own level. Only on `main`. GitHub
+  starts no workflow for tags when more than three arrive in one push, so
+  a cut of more than three components pushes its tags three at a time
+- **It cuts where `at` says.** To release exactly what a candidate tested
+  after `main` has moved on, give the candidate's tag
+- **The Owner picks the type, the level and `at`.** The agent proposes them
+  with evidence: the pending fragment kinds, and the commits at `at` since
+  the last candidate, which a release cut there would ship untested
 - **A release needs no candidate first.** A repo with no `test` or `beta`
   stage cuts `type=release` directly
-- **A version is used up when it is published, not when it is tagged.** If
-  `vX.Y.Z` exists and was never published, a release cut on its hotfix
-  branch tags `vX.Y.Z+2`, then `+3`. It is the same version and the same
-  changelog section, and its artifacts read `X.Y.Z`. The tag's `+2` and an
-  artifact's `+<sha>` are separate: neither appears in the other
+- **A version is used up when somebody receives it, not when it is
+  tagged.** A release that a store's review rejected is cut again, on a
+  release branch, as `vX.Y.Z+2`, then `+3`. It is the same version and the
+  same changelog section, and its artifacts read `X.Y.Z`. The tag's `+2`
+  and an artifact's `+<sha>` are separate: neither appears in the other
 - **The cut builds nothing and uploads nothing.** The tag push starts
   `release.yml`
 - **Pushed by a GitHub App token** held in the `release` GitHub
@@ -359,7 +364,7 @@ install side by side and a dev build can't touch prod data on the device.
   has been on TestFlight since the release was built. Nothing is rebuilt
   for review
 - **A rejected binary is a hotfix that keeps its version**
-  ([Hotfix](#hotfix)): the store still has `0.2.1` open, and the new build
+  ([Release branches](#release-branches)): the store still has `0.2.1` open, and the new build
   has a higher build number
 - **A flavor needs a reason**: a different server environment, or sitting
   beside Prod. An app with no servers has Debug, Dev and Prod, and its
@@ -378,8 +383,8 @@ releasable component has its own version.
   and nothing about its versioning changes. There is no root file listing
   versions: two cuts would edit the same lines, and a bump to one
   component would read as a change to all of them
-- **Its tags carry its path**: `api/v0.2.1-rc.1`, `web/app/v1.4.0`,
-  `apple/v2.0.0+2`. The root component's tags have no prefix. Patterns
+- **Its tags and its release branch carry its path**: `api/v0.2.1-rc.1`,
+  `web/app/v1.4.0`, `apple/v2.0.0+2`, `release/api/v0.2`. The root component's tags have no prefix. Patterns
   need `**/v*.*.*`, since `*` stops at `/`
 - **The tag says which component.** `cut.yml` takes a `component`,
   `release.yml` reads it from the prefix of the tag that was pushed, and
@@ -392,9 +397,10 @@ releasable component has its own version.
   it**, and CI checks for each. Every one of them ships the change at its
   own next cut, and says so in its own changelog
 - **What isn't released has no version**: `shared/`, `internal/`, `tests/`
-- **No root changelog.** The repo's GitHub Releases page already lists
-  every component's releases in order. A curated one waits until someone
-  needs it
+- **The root `CHANGELOG.md` is an index**, not a changelog: a line saying
+  each component keeps its own changelog and fragments, and a link to each
+  one. It changes only when a component is added or removed. The repo's
+  GitHub Releases page is the list of releases in order
 - **Specs, plans and handoffs stay at the root.** They span components,
   which is the point of sharing a repo
 - **Packages that are installed together are one component**: one version,
@@ -444,53 +450,63 @@ A model pack is an artifact. It gets the same identities, and one more.
 - **On-disk formats, database schemas and index formats are contracts**:
   integers with migrations, unrelated to the app's version
 
-## Hotfix
+## Release branches
 
-A fix to something already cut, without what `main` has taken since. It
-always happens on a branch.
+A release branch is where a cut happens when it can't happen on `main`: a
+hotfix, or a release of a commit `main` has moved past. There is one kind
+of branch for both. It is named for its component and minor:
+`release/v0.2`, or `release/api/v0.2`.
 
-1. Create the branch at the tag being fixed: `release/v0.2`, or
-   `release/api/v0.2` for a component. A cut pointed at a tag creates it. A
-   fix that has to land first needs the branch first, which is one command.
-2. PR the fix to the branch. `ci.yml` builds and tests it.
-3. Dispatch `cut.yml` on the branch with `type=release`, or `type=rc` first
-   to try it in `test`.
+| Used for | Opened by | Its release is tagged |
+| --- | --- | --- |
+| A hotfix to a release people have | `branch.yml -f action=open -f tag=v0.2.1`, then the fix by PR | The next patch, `v0.2.2` |
+| A fix to a release nobody received, as when a store's review rejected it | The same | The same version again, `v0.2.1+2` |
+| Releasing a candidate after `main` has taken later work | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
+
+1. Open it at a tag.
+2. PR any fix to it. `ci.yml` builds and tests the branch.
+3. Cut on it: `cut.yml -f type=release -f at=release/v0.2`, or `type=rc`
+   first to try the fix in `test`.
 4. The tag's release goes to `test` by itself. Promote it to `prod`.
-5. Merge the cut's PR back to `main`, and delete the branch.
+5. Close it: `branch.yml -f action=close`. It checks the release has been
+   promoted to `prod`, merges `main` into the branch, and opens the
+   branch's PR to `main`. Merging that PR deletes the branch.
 
-- **The tag depends on whether the release being fixed was published.**
-  Published: the next patch, `v0.2.2`. Never published, as when a store's
-  review rejected it: the same version again, `v0.2.1+2`
+- **One release branch per component at a time.** While it is open,
+  `cut.yml` refuses that component on `main`, and `promote.yml` moves only
+  tags cut on the branch. A candidate from `main` wouldn't have the fix,
+  and there is one `test` to try things in
+- **`main` is merged into the branch last.** That merge settles conflicts
+  on the branch, and after it nothing is cut there, so no tag on the
+  branch ever contains `main`'s later work
+- **The PR to `main` carries the fix and the changelog section**, and
+  leaves `main`'s `version.txt` above the release: untouched after a `+N`,
+  the next patch after a new version, and never lowered
+- **Closing doesn't wait for a store's answer.** Once the release is
+  submitted the branch can go. The tag still holds its commits, so a
+  second rejection opens a new release branch at the `+2` tag and cuts
+  `+3`
+- **After a squash merge the tagged commits are in no branch.** The tag
+  keeps them, and git never prunes what a tag points at. `main` has the
+  change but not the tag in its history, so nothing here looks up tags by
+  what `main` can reach
 - **For something whose tag is its publication** (a Go module, a Swift
-  package, an action) it is always the next patch
-- **The PR back carries the fix and the changelog section**, and leaves
-  `main`'s `version.txt` above the hotfix: untouched after a `+N`, the
-  patch after a new version, and never lowered. `main` never has to step
-  its number back
-- **One hotfix branch at a time, per component.** While it exists,
-  `cut.yml` refuses that component on `main` and `promote.yml` moves only
-  the hotfix's tags. Anything released from `main` meanwhile would ship
-  without the fix
-- **The branch is closed by deleting it**, once its release is published
-  and its PR back is merged. A second rejection before that is another fix
-  on the same branch and the next `+N`
+  package, an action) the release is always a new version, never `+N`
 - **Nothing on the branch reaches `dev`.** `dev` is one slot, and it is
-  `main`'s. A hotfix is seen first in `test`, from a cut
-- **Its build codes sit between the release it fixes and `main`'s next
-  build**, so the stores take them without an override
-- **The Mac App Store wants every upload to a record to be higher than the
-  last.** If a later candidate from `main` was already uploaded to the
-  Beta record before the hotfix began, the hotfix's Beta upload is
-  refused. Skip that flavor
-- **A fix that can wait for `main` isn't a hotfix.** It merges to `main`
+  `main`'s. The branch's work is seen first in `test`, from a cut
+- **Its build codes sit between the release it starts from and `main`'s
+  next build**, so the stores take them without an override. A branch
+  opened later at the `+2` tag carries on from there
+- **A fix that can wait for `main` needs no branch.** It merges to `main`
   and ships as the next release (flow 3)
-- **Not covered: a line kept alive for months**, such as an old major that
-  still gets fixes. It waits until a product has to support two at once
+- **Not covered: a branch kept alive for months**, such as an old major
+  that still gets fixes. It waits until a product has to support two at
+  once
 
 ## Worked flows
 
-Made-up commits. Each table row is a commit or a dispatch: what ran, what a
-build from it reads, and where it landed.
+Made-up commits, in a repo with one component. Each table row is a commit
+or a dispatch: what ran, what a build from it reads, and where it landed.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
@@ -518,11 +534,11 @@ gitGraph
 | `91c3e5a` | `0.2.0` is live | | `0.2.0+91c3e5a (146000)` | `prod` |
 | `a1f0c22` | The same cut left `version.txt` at `0.2.1` | `dev.yml` | `0.2.1-dev+a1f0c22 (146100)` | `dev` |
 | `abc1234` | A feature PR merged | `dev.yml` | `0.2.1-dev+abc1234 (146200)` | `dev` |
-| `def5678` | `cut.yml --ref main -f type=rc -f level=patch` | `release.yml`, then `promote.yml -f tag=v0.2.1-rc.1 -f stage=test` by itself | `0.2.1-rc.1+def5678 (146300)` | `test` |
+| `def5678` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `promote.yml -f tag=v0.2.1-rc.1 -f stage=test` by itself | `0.2.1-rc.1+def5678 (146300)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.1-rc.1 -f stage=beta` | The same build | `beta` |
 | `0a1b2c3` | A bug found in beta; the fix merged | `dev.yml` | `0.2.1-dev+0a1b2c3 (146400)` | `dev` |
-| `5c6d7e8` | `cut.yml --ref main -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (146500)` | `test`, `beta` |
-| `7d8e9f0` | `cut.yml --ref main -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (146600)` | `test` |
+| `5c6d7e8` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (146500)` | `test`, `beta` |
+| `7d8e9f0` | `cut.yml -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (146600)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.1 -f stage=prod` | The same build | `prod`: servers, the stores, registries |
 | `b2c3d4e` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 
@@ -531,9 +547,8 @@ build too.
 
 ### 2. App Review rejects the release
 
-A hotfix to a release nobody received. The Prod upload of `v0.2.1` was
-submitted and rejected, and the fix needs a new binary. Nothing was
-published, so the hotfix keeps the version.
+The Prod upload of `v0.2.1` was submitted and rejected, and the fix needs
+a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
 ```mermaid
 gitGraph
@@ -544,26 +559,27 @@ gitGraph
   checkout release/v0.2
   commit id: "c4d5e6f"
   commit id: "4e5f6a7" tag: "v0.2.1+2"
+  merge main id: "f1a2b3c"
   checkout main
-  commit id: "d6e7f80"
+  merge release/v0.2 id: "d6e7f80"
 ```
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
 | `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | Rejected. Its GitHub Release stays a draft |
 | `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
-| `c4d5e6f` | `release/v0.2` | The branch is created at `v0.2.1`, and the fix merges to it | `ci.yml` | Built and tested | Nowhere |
-| `4e5f6a7` | `release/v0.2` | `cut.yml --ref release/v0.2 -f type=release`. `0.2.1` was never published, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
-| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `prod`. Its GitHub Release is published |
-| `d6e7f80` | `main` | The cut's PR back: the fix and the changelog. `main` stays at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
+| `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
+| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2`. Nobody received `0.2.1`, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `prod`: submitted again |
+| `f1a2b3c` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
 
 The tag's `+2` and the build's `+4e5f6a7` are separate things.
 
-### 3. A hotfix from `main`
+### 3. A fix that goes forward from `main`
 
-`0.2.1` is live and `main` holds nothing else unreleased, so the fix goes
-forward as the next release. No branch, and not a hotfix in the sense
-above.
+`0.2.1` is live and `main` holds nothing else unreleased, so the fix is
+simply the next release. No branch.
 
 ```mermaid
 gitGraph
@@ -577,14 +593,14 @@ gitGraph
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
 | `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (146800)` | `dev` |
-| `f3a4b5c` | `cut.yml --ref main -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (146900)` | `test` |
+| `f3a4b5c` | `cut.yml -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (146900)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
 
 ### 4. A hotfix to a published release
 
-`0.2.1` is live. `main` already carries `0.3.0` work, with a candidate in
-beta. The mechanism is flow 2's; the tag is the next patch because `0.2.1`
-was published.
+`0.2.1` is live and `main` has later work. The mechanism is flow 2's; the
+tag is the next patch because people have `0.2.1`. Nothing is cut from
+`main` until the branch is back in.
 
 ```mermaid
 gitGraph
@@ -593,29 +609,32 @@ gitGraph
   checkout main
   commit id: "b2c3d4e"
   commit id: "11aa22b"
-  commit id: "33cc44d" tag: "v0.3.0-rc.1"
   checkout release/v0.2
   commit id: "9a8b7c6"
   commit id: "6f5e4d3" tag: "v0.2.2"
+  merge main id: "a7b6c5d"
   checkout main
-  commit id: "5d4c3b2"
+  merge release/v0.2 id: "5d4c3b2"
+  commit id: "33cc44d" tag: "v0.3.0-rc.1"
 ```
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `33cc44d` | `main` | `cut.yml --ref main -f type=rc -f level=minor` | `release.yml`; promoted to `beta` | `0.3.0-rc.1+33cc44d (146900)` | `test`, `beta` |
-| `9a8b7c6` | `release/v0.2` | The branch is created at `v0.2.1`, and the fix merges to it. From here `main` can't cut or promote | `ci.yml` | Built and tested | Nowhere |
-| `6f5e4d3` | `release/v0.2` | `cut.yml --ref release/v0.2 -f type=release` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
-| | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod`. `0.3.0` isn't released, so `0.2.2` is the newest and the pointers move |
-| `5d4c3b2` | `main` | The cut's PR back: the fix and the `[v0.2.2]` changelog section. The branch is deleted, and `main` can cut again | `dev.yml` | `0.3.0-dev+5d4c3b2 (147000)` | `dev` |
+| `11aa22b` | `main` | Later work merged | `dev.yml` | `0.2.2-dev+11aa22b (146800)` | `dev` |
+| `9a8b7c6` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch. From here `main` can't cut | `ci.yml` | Built and tested | Nowhere |
+| `6f5e4d3` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
+| `a7b6c5d` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3`. The branch is deleted | `dev.yml` | `0.2.3-dev+5d4c3b2 (146900)` | `dev` |
+| `33cc44d` | `main` | `main` can cut again: `cut.yml -f type=rc -f level=minor` | `release.yml`, then `test` by itself | `0.3.0-rc.1+33cc44d (147000)` | `test`, with the fix in it |
 
-The branch's build codes, `146601` and `146602`, sit between the release
-they fix (`146600`) and `main`'s next commit (`146700`).
+The branch's build codes, `146601` to `146603`, sit between the release
+it starts from (`146600`) and `main`'s next commit (`146700`).
 
 ### 5. Releasing exactly what a candidate tested
 
-`rc.2` passed, and `main` has since taken work meant for later. The release
-cut is pointed at the candidate's tag, and makes the branch itself.
+`rc.2` passed, and `main` has since taken work meant for later. The cut is
+given the candidate's tag and opens the release branch itself.
 
 ```mermaid
 gitGraph
@@ -626,41 +645,47 @@ gitGraph
   commit id: "cc33dd4"
   checkout release/v0.2
   commit id: "e7f8a9b" tag: "v0.2.1"
+  merge main id: "b8c9d0e"
   checkout main
-  commit id: "6a5b4c3"
+  merge release/v0.2 id: "6a5b4c3"
 ```
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
 | `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (146700)` | `dev` |
-| `e7f8a9b` | `release/v0.2` | `cut.yml --ref v0.2.1-rc.2 -f type=release -f level=patch`. The cut creates the branch at the tag | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`, then `prod` on a promotion |
-| `6a5b4c3` | `main` | The cut's PR back: the dated changelog section, and `version.txt` at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
+| `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`, then `prod` on a promotion |
+| `b8c9d0e` | `release/v0.2` | `branch.yml -f action=close` merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
+| `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2`. The branch is deleted | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
 
 ### Where a cut can be pointed
 
-| `--ref` | The cut's commit lands on | Use it for |
+| `at` | The cut's commit lands on | Use it for |
 | --- | --- | --- |
-| `main` | `main` | A candidate. A release, when `main` holds nothing the candidate didn't |
-| A hotfix branch, `release/v0.2` | That branch | A hotfix |
-| A tag, `v0.2.1-rc.2` | `release/v0.2`, created at the tag | A release of exactly what that candidate tested |
-| A bare commit | Nowhere: GitHub dispatches on a branch or a tag | Branch or tag it first |
+| `main`, the default | `main` | A candidate. A release, when `main` holds nothing the candidate didn't |
+| An open release branch | That branch | A hotfix |
+| A tag or a commit that is `main`'s head | `main` | The same as `main` |
+| A tag or a commit `main` has moved past | A release branch, opened there by the cut | A release of exactly what that candidate tested |
+
+The cut refuses if the component already has a release branch open
+somewhere else.
 
 ## Workflows
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | PRs, `main`, hotfix branches | Tests. Builds what a release builds, uploads nothing |
+| `ci.yml` | PRs, `main`, release branches | Tests. Builds what a release builds, uploads nothing |
 | `dev.yml` | A merge to `main` | Builds and deploys `dev`: dev's servers, the Dev flavor to TestFlight and Play's internal track, a dev package. No tag, no promotion |
-| `cut.yml` | Dispatch on a ref: `component`, `type`, `level` | Changelog, version files, the commit and the tag. Builds nothing |
+| `cut.yml` | Dispatch from `main`: `component` and `level`, or `components`; `type`; `at` | Changelog, version files, the commit and the tag. Builds nothing |
 | `release.yml` | A release tag is pushed | Builds every artifact once, attaches them to the tag's GitHub Release, starts the promotion to `test` |
 | `promote.yml` | Dispatch from `main`: `tag`, `stage` | Moves what that tag's release built to a stage. Never builds |
+| `branch.yml` | Dispatch from `main`: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks, merges `main` in, opens its PR |
 
 - **One trigger per file.** A workflow that does different things
   depending on how it was started has to be worked out before a run can be
   read
 - **The same names in every repo**, so a handoff reads the same
   everywhere:
-  `gh workflow run cut.yml --ref main -f type=rc -f level=patch`, then
+  `gh workflow run cut.yml -f type=rc -f level=patch`, then
   `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`
 - **`promote.yml` is the only workflow that touches a stage after `dev`.**
   `release.yml` reaches `test` by dispatching it
