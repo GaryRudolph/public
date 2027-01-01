@@ -33,8 +33,8 @@ somewhere to promote to.
 | Candidate | The cut's own version. A failed candidate is abandoned and the fix is the next patch | `-rc.N` tags (kept as an opt-in for libraries and tag-published artifacts) |
 | Build number | `git rev-list --count HEAD`, plus a per-repo offset where history demands one | CI run number, timestamp |
 | Promotion | Build once at the tag, move the same bytes | Rebuild per environment |
-| Workflows | `cut.yml` makes the tag. `release.yml` runs off the tag: builds, then promotes on dispatch | One workflow that tags and publishes |
-| App flavors | Dev gets every merge. Test, Beta and Prod are built together at the cut | One app record for everything |
+| Workflows | One trigger each: `dev.yml` on a merge, `cut.yml` makes the tag, `release.yml` builds from the tag, `promote.yml` moves a stage | One workflow that tags and publishes |
+| App flavors | Dev gets every merge. Test, Beta and Prod are built together from the tag | One app record for everything |
 | Monorepo | One version line per repo, and a cut builds only what changed | A version line per component |
 | Model assets | A pack is an artifact: SemVer whose major is its compatibility contract, a sha256, and stages | A hand-written signature string and an upload counter |
 
@@ -376,7 +376,7 @@ in the same run, so the version and build code still match (§9).
 | Dev builds named for the last release | Fine | Rejected after that release is approved |
 
 Pick: flavors, with two refinements. Test, Beta and Prod are built together
-at the cut, so the Prod binary is on TestFlight for a final check before
+from the tag, so the Prod binary is on TestFlight for a final check before
 it's submitted, and the build that is submitted is that exact upload. And a
 flavor exists only where it has a different backend to talk to or a reason
 to sit beside Prod: an on-device app with no backend (deskhound) needs Dev
@@ -389,17 +389,48 @@ and Prod, with beta as a TestFlight group on the Prod record.
 | One file: dispatch cuts, the tag push re-enters it to publish | triage, nowline | One file | Two triggers with opposite meanings. No place for a stage |
 | Cut file and publish file | ghx, passbroker, commercial | The cut never builds. The publish can be re-run for a tag | Named differently in each repo: Release and Publish, or `release.yml` and `<component>-deploy-prod.yml` |
 
-Pick: two files with the same names everywhere. `cut.yml` is dispatched
-with a level and makes the release commit and the tag. `release.yml` runs
-on the tag push (build once, deploy to the first stage) and on dispatch
-from the tag with a stage (promote, redeploy or roll back, never rebuild).
+Pick: the same file names everywhere, one trigger per file.
+
+| File | Trigger | Does |
+| --- | --- | --- |
+| `dev.yml` | A merge to `main` | Builds and deploys `dev`: the dev environment, the Dev flavor to TestFlight and Play's internal track, a canary package. No tag, no shelf, no promotion |
+| `cut.yml` | Dispatch, with a level | The release commit and the tag. Builds nothing, uploads nothing |
+| `release.yml` | The tag push | Builds the candidate once from the tag and shelves it, store uploads included |
+| `promote.yml` | Dispatch from the tag, with a stage | Moves what that tag's release built. Never builds |
+
+An earlier draft put the last two in one file with two triggers. That is
+the smell this section holds against triage and nowline: a file that does
+different things depending on how it was started, where reading a run
+means first working out which half ran. One trigger per file also lets
+`promote.yml` be the only place that can touch a stage.
+
+`dev.yml` is separate for more than its trigger. It always ships, it may
+float dependencies, it uses dev credentials, and nothing it builds is
+ever promoted. What it shares with `release.yml` is the build itself, as
+make targets or a reusable workflow, so a candidate isn't the first time
+a build step runs.
+
+Uploading a flavor to TestFlight or Play's internal track is part of
+`release.yml`, which runs from the tag, never of `cut.yml`. An upload is
+storage, not distribution: nobody outside the team gets the build until a
+promotion adds it to a tester group or submits it. Doing it in the tag's
+run means Apple's processing and validation are over before anyone wants
+to distribute. The alternative is to keep the signed archives on the
+GitHub Release and upload at promotion, which keeps everything off
+Apple's servers until the decision and makes every promotion slower and
+able to fail on validation.
+
+Which stages a repo promotes to without being asked is a setting, since
+`release.yml` can dispatch `promote.yml` when the build is done: `test`
+where there is one, and `prod` only in a repo that has chosen to keep
+today's tag-publishes behavior.
 
 A promotion makes no tag. The cut's tag is the only one, and it names the
 candidate for good. What moves is a pointer:
 
 | What | Where it's recorded |
 | --- | --- |
-| Which candidate | The ref the run was dispatched from: `gh workflow run release.yml --ref v2.5.0 -f stage=prod` |
+| Which candidate | The ref the run was dispatched from: `gh workflow run promote.yml --ref v2.5.0 -f stage=prod` |
 | What the candidate is made of | The manifest on the tag's GitHub Release: image digests, file checksums, store build numbers |
 | What is in each stage | The stage's GitHub environment: each promotion is a deployment there, with the tag as its ref |
 | That it's public | The GitHub Release leaves draft at `prod`, and the platform's own pointer moves: traffic, a Play track, a dist-tag, `v2` |
@@ -459,8 +490,8 @@ flowchart TD
   M --> C["cut.yml<br/>level=minor"]
   C --> T["commit + tag v2.5.0<br/>build once: 2.5.0+def5678 (1470)"]
   T --> TE["test<br/>auto"]
-  TE --> BE["beta<br/>release.yml stage=beta"]
-  BE --> PR["prod<br/>release.yml stage=prod"]
+  TE --> BE["beta<br/>promote.yml stage=beta"]
+  BE --> PR["prod<br/>promote.yml stage=prod"]
   BE -. "candidate fails" .-> F["fix on main<br/>cut v2.5.1"]
 ```
 
@@ -495,7 +526,7 @@ flowchart TD
   T --> TE["test, then beta"]
   TE -. "fails" .-> R2["fix on main<br/>tag v2.5.0-rc.2 (1473)"]
   R2 --> TE
-  TE --> FT["release.yml<br/>tag v2.5.0 on the same commit"]
+  TE --> FT["tag v2.5.0<br/>on the same commit"]
   FT --> PR["prod<br/>2.5.0+0a1b2c3 (1473)"]
 ```
 
@@ -577,9 +608,9 @@ shipped. "Candidate" is what testers get before prod.
 | Android: `versionName` and `versionCode` | As iOS | As iOS. The Play release is promoted from the internal track to production | As B | As iOS |
 | Service: `/health` `build.version` | Dev `2.4.0+abc1234`. Prod `2.5.0+def5678`, a second build | `2.5.0+def5678` in test and prod: one image digest | Test `2.5.0-rc.1+def5678`. Prod `2.5.0+...`, rebuilt or relabelled | `2.5.0+abc1234` in every stage |
 | Web app: `/health.json` and the build header | As the service | One built bundle, deployed to each stage's site | As the service | As the service |
-| CLI: `--version`, GitHub Release, Homebrew | `2.5.0+def5678 (1470)`, release and tap at the tag | Draft release at the cut. Published, and the tap updated, at prod | Pre-release `v2.5.0-rc.1`, tap untouched. The final is rebuilt | Snapshots say `2.5.0`. The release tags one |
-| npm: `package.json` and dist-tag | `2.5.0` on `latest` at the tag | Packed at the cut. That tarball goes to `next` at beta and `latest` at prod | `2.5.0-rc.1` on `next`, then `2.5.0` on `latest`, rebuilt | Canary `2.5.0-dev.1469` |
-| VS Code extension | `2.5.0` at the tag | `.vsix` built at the cut, published at prod | No pre-release form. As B | As A |
+| CLI: `--version`, GitHub Release, Homebrew | `2.5.0+def5678 (1470)`, release and tap at the tag | Draft release from the tag. Published, and the tap updated, at prod | Pre-release `v2.5.0-rc.1`, tap untouched. The final is rebuilt | Snapshots say `2.5.0`. The release tags one |
+| npm: `package.json` and dist-tag | `2.5.0` on `latest` at the tag | Packed from the tag. That tarball goes to `next` at beta and `latest` at prod | `2.5.0-rc.1` on `next`, then `2.5.0` on `latest`, rebuilt | Canary `2.5.0-dev.1469` |
+| VS Code extension | `2.5.0` at the tag | `.vsix` built from the tag, published at prod | No pre-release form. As B | As A |
 | GitHub Action: tags | `v2.5.0` and `v2` move together | `v2.5.0` at the cut. `v2` moves at prod | `v2.5.0-rc.1`, then `v2.5.0` and `v2` | As A |
 | Container image: tags on one digest | `2.5.0`, `2.5`, `2`, `latest` at the tag | `2.5.0` at the cut. `2.5`, `2`, `latest` at prod | `2.5.0-rc.1`, then the rest | `sha-abc1234`, then `2.5.0` |
 | Terraform root | Prod applied from the tag | Test applied from the tag, then prod from the same tag | As B with an rc tag | Applied from a picked commit |
@@ -593,7 +624,7 @@ track, a dist-tag, `v2`, `latest`, a Hosting channel, a traffic split).
 Under the recommended variant. "Shelf" is where the candidate waits between
 the cut and prod.
 
-| Artifact | Built at the cut | Shelf | test | beta | prod | Same bytes? |
+| Artifact | Built from the tag | Shelf | test | beta | prod | Same bytes? |
 | --- | --- | --- | --- | --- | --- | --- |
 | Store app with a backend | Test, Beta and Prod flavors, one version and build code | TestFlight, Play internal track | Test flavor | Beta flavor | The Prod upload is submitted and released | Per flavor yes. Across flavors no |
 | Store app, on-device only | Prod flavor | TestFlight | n/a | External TestFlight group | The same upload, submitted | Yes |
@@ -664,7 +695,7 @@ Three things follow from today's column:
 3. **One part is already right**: the build that gets submitted is an
    upload that has been on TestFlight, not a rebuild.
 
-Building Beta and Prod at the cut fixes the first two. The next-patch dev
+Building Beta and Prod from the tag fixes the first two. The next-patch dev
 name (§12 k) fixes only the second. So this repo is the case for the
 variant, and a reason the dev name alone isn't enough.
 
@@ -847,7 +878,7 @@ it still shows today's forms.
 | c | Publish to public registries | At the prod stage | At the tag, as today |
 | d | Monorepo line | One per repo, build what changed (M2) | Keep per component, cut as a set (M4) |
 | e | Move nowline-commercial to it | Yes, before Pro's first release, while Free and Pro are both at `0.11.0` | Leave it, adopt M2 for new repos only |
-| f | Workflow names | `cut.yml` and `release.yml` everywhere | Keep each repo's names |
+| f | Workflow names | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` everywhere | Keep each repo's names |
 | g | Stage name | `test`, renaming the `qa` environment in architecture.md | Keep `qa`, with a Test flavor that talks to it |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |

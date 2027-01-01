@@ -19,7 +19,7 @@ change the examples throughout: the dev build name and the build number
 | Every environment rebuilds | Build once at the tag, move the same bytes |
 | Registries, taps and rolling tags move at the tag | They move at the `prod` promotion, and only forward |
 | One version line per deployable | One version line per repo, and a cut builds only what changed |
-| Release workflow, plus per-platform publish workflows | `cut.yml` and `release.yml`, the same names in every repo |
+| Release workflow, plus per-platform publish workflows | `dev.yml`, `cut.yml`, `release.yml` and `promote.yml`: one trigger each, the same names in every repo |
 | Model assets not covered | A pack is an artifact with a contract, a version, a digest and stages |
 | Contract hotfixes named `v2.1` | The name stays `v2`. The contract's document carries `2.1.0` |
 | Unchanged | SemVer, integer-major contracts, `version.txt` holds the last cut, the lazy bump, `<version>+<sha> (<buildCode>)`, commit-count build code, no suffixes by default, hotfix lines |
@@ -148,12 +148,13 @@ Three identities, never mixed.
 
 - **The Owner picks the level.** The agent proposes one with a sentence of
   evidence: the pending fragment kinds and the commits since the last tag
-- **The cut builds nothing.** The tag push starts `release.yml`
+- **The cut builds nothing and uploads nothing.** The tag push starts
+  `release.yml`
 - **Pushed by a GitHub App token** held in the `release` environment, which
   only `main` and line branches may enter. A `GITHUB_TOKEN` push starts no
   workflow, and a PAT is one person's access
 - **Never re-run the cut to repair a release.** It would bump again.
-  Re-dispatch `release.yml` with the tag
+  Re-dispatch `release.yml` from the tag
 
 ## Candidate
 
@@ -162,7 +163,15 @@ A tag is a candidate. `release.yml`, on the tag push:
 1. Checks the tag equals `version.txt`.
 2. Builds every artifact once.
 3. Puts them on the shelf with a manifest of their digests.
-4. Deploys to the repo's first stage after `dev`.
+4. Dispatches `promote.yml` for each stage the repo marks automatic.
+
+- **A store upload is shelving, not distribution.** `release.yml` uploads
+  each cut flavor to TestFlight and Play's internal track, so processing
+  and validation are done before anyone wants the build. Nobody outside
+  the team receives it until a promotion
+- **`test` is the automatic stage**, where a repo has one. `beta` and
+  `prod` wait for the Owner. A repo with neither may mark `prod`
+  automatic, which is the tag-publishes flow it has today
 
 - **The shelf** is a draft GitHub Release for the tag (binaries, tarballs,
   bundles, the manifest), plus the registry or store that holds what can't
@@ -183,8 +192,8 @@ A tag is a candidate. `release.yml`, on the tag push:
 
 ## Promote
 
-`release.yml`, dispatched from the tag with a `stage`:
-`gh workflow run release.yml --ref v2.5.0 -f stage=prod`.
+`promote.yml`, dispatched from the tag with a `stage`:
+`gh workflow run promote.yml --ref v2.5.0 -f stage=prod`.
 
 - **A promotion makes no tag and no commit.** The cut's tag names the
   candidate. The promotion is recorded as a deployment in the stage's
@@ -270,18 +279,19 @@ install side by side and a dev build can't touch prod data on the device.
 | --- | --- | --- | --- | --- |
 | Debug | `com.foo.app.debug` | Locally | Xcode | dev |
 | Dev | `com.foo.app.dev` | Every merge | TestFlight | dev |
-| Test | `com.foo.app.test` | At the cut | TestFlight | test |
-| Beta | `com.foo.app.beta` | At the cut | TestFlight | prod |
-| Prod | `com.foo.app` | At the cut | TestFlight, then the App Store | prod |
+| Test | `com.foo.app.test` | From the tag | TestFlight | test |
+| Beta | `com.foo.app.beta` | From the tag | TestFlight | prod |
+| Prod | `com.foo.app` | From the tag | TestFlight, then the App Store | prod |
 
-- **The cut builds Test, Beta and Prod together**, from one tag, with one
+- **The tag's release builds Test, Beta and Prod together**, with one
   version and one build code. They differ only in flavor config
 - **Beta and Prod are never built from `main`.** They talk to the prod
   backend, which moves only at a cut, so a build of `main` can call what
   prod doesn't have yet. Dev is the only flavor a merge uploads
 - **Promotion is distribution.** `test` releases the Test upload to its
   group, `beta` the Beta upload, and `prod` submits the Prod upload that
-  has been on TestFlight since the cut. Nothing is rebuilt for review
+  has been on TestFlight since the tag's release. Nothing is rebuilt for
+  review
 - **A flavor needs a reason**: a different backend, or sitting beside Prod.
   An app with no backend has Debug, Dev and Prod, and its `beta` is an
   external TestFlight group on the Prod record: the same upload, submitted
@@ -386,14 +396,23 @@ When a released line needs a fix without newer work.
 | File | Trigger | Does |
 | --- | --- | --- |
 | `ci.yml` | PRs, `main` | Tests. Builds what a release builds, uploads nothing |
-| The dev deploy | Merge to `main` | Builds and deploys `dev`. A Dev-flavor upload for apps |
-| `cut.yml` | Dispatch: `level` | The release commit and the tag. Builds nothing |
-| `release.yml` | Tag push | Builds once, shelves, deploys to the first stage |
-| `release.yml` | Dispatch from the tag: `stage` | Promotes, redeploys or rolls back. Never builds |
+| `dev.yml` | A merge to `main` | Builds and deploys `dev`: the dev environment, the Dev flavor to TestFlight and Play's internal track, a canary package. No tag, no shelf, no promotion |
+| `cut.yml` | Dispatch: `level` | The release commit and the tag. Builds nothing, uploads nothing |
+| `release.yml` | The tag push | Builds the candidate once and shelves it, store uploads included |
+| `promote.yml` | Dispatch from the tag: `stage` | Moves what that tag's release built. Never builds |
 
-- **The same two names in every repo**, so a handoff reads the same
+- **One trigger per file.** A workflow that does different things
+  depending on how it was started has to be worked out before a run can be
+  read
+- **The same names in every repo**, so a handoff reads the same
   everywhere: `gh workflow run cut.yml -f level=minor`, then
-  `gh workflow run release.yml --ref v2.5.0 -f stage=prod`
-- **A repo with many deployables keeps one `release.yml`** that calls a
+  `gh workflow run promote.yml --ref v2.5.0 -f stage=prod`
+- **`promote.yml` is the only workflow that touches a stage after `dev`.**
+  `release.yml` reaches one by dispatching it
+- **`dev.yml` and `release.yml` share the build**, as make targets or a
+  reusable workflow, so a candidate is never the first run of a build step.
+  They share nothing else: `dev.yml` always ships, may float dependencies,
+  and uses dev credentials
+- **A repo with many deployables keeps one of each file**, calling a
   reusable workflow per deployable
 - **`personal-release` carries the templates** and the facts script
