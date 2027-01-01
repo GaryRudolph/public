@@ -76,6 +76,8 @@
 <text x="20" y="462" font-size="13" fill="#1f2328" font-weight="700">beta</text>
 <text x="62" y="462" font-size="11" fill="#57606a">prod servers · Beta app</text>
 <line x1="250" y1="474" x2="1270" y2="474" stroke="#eaeef2"/>
+<rect x="914" y="448" width="92" height="22" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+<text x="960" y="463" font-size="12" fill="#9a6700" font-weight="600" text-anchor="middle">promoted</text>
 <text x="20" y="494" font-size="13" fill="#1f2328" font-weight="700">prod</text>
 <text x="62" y="494" font-size="11" fill="#57606a">prod servers · stores · registries</text>
 <line x1="250" y1="506" x2="1270" y2="506" stroke="#eaeef2"/>

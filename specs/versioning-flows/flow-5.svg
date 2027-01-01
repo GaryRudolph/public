@@ -101,6 +101,8 @@
 <line x1="250" y1="534" x2="1670" y2="534" stroke="#eaeef2"/>
 <rect x="314" y="508" width="92" height="22" rx="5" fill="#fff8c5" stroke="#9a6700"/>
 <text x="360" y="523" font-size="12" fill="#9a6700" font-weight="600" text-anchor="middle">promoted</text>
+<rect x="914" y="508" width="92" height="22" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+<text x="960" y="523" font-size="12" fill="#9a6700" font-weight="600" text-anchor="middle">promoted</text>
 <text x="20" y="554" font-size="13" fill="#1f2328" font-weight="700">prod</text>
 <text x="62" y="554" font-size="11" fill="#57606a">prod servers · stores · registries</text>
 <line x1="250" y1="566" x2="1670" y2="566" stroke="#eaeef2"/>
