@@ -5,8 +5,12 @@ file's form so it can be read as the standard. The reasons, the variants
 that were turned down and the evidence from the repos are in
 [versioning-tradeoffs.md](versioning-tradeoffs.md).
 
-Status: proposed, and it assumes the recommended answer to each open
-decision in the tradeoffs doc (§12). Not in force: `standards/versioning.md`
+Status: proposed, and behind the walk. The Owner has since chosen
+rc-labelled builds, a separately cut release and a `release.yml` in place
+of `candidate.yml` (tradeoffs §12, "Decided"); the Cut, Candidate and
+Promote sections below still describe the earlier same-bytes design and
+are rewritten when the flow is agreed. It assumes the recommended answer
+to each open decision in the tradeoffs doc (§12). Not in force: `standards/versioning.md`
 is unchanged. The plan that applies it runs `personal-mvb` over each rule
 here before any of them is written into `plugins/`. One open decision
 would change the examples throughout: the build number (tradeoffs §12 l).

@@ -966,20 +966,33 @@ Other data assets, by the same rule:
 
 Decided by the Owner, 2027-01-01:
 
-- **The variant** (was a and b): candidates are tagged `-rc.N`, the same
-  build is promoted, a failed candidate is left behind for the next `rc`,
-  and the final number is never abandoned. Variant E.
+- **The variant** (was a and b): candidates are tagged `-rc.N`, and a
+  failed candidate is left behind for the next `rc`.
+- **Where the `rc` lives** (was m): in the artifact's own version, so a
+  person can tell an rc from the real release in About or `--version`. The
+  real release is cut and built on its own, as open source does it, and is
+  not the last rc's bytes. This replaces Variant E's same-bytes promotion
+  to `prod`; an rc is still promoted between `test` and `beta` as one
+  build.
+- **Workflows** (was f): `dev.yml`, `cut.yml`, `release.yml` and
+  `promote.yml`. `release.yml` builds from any release tag, rc or final;
+  there is no `candidate.yml`.
+
+Being walked with the Owner, and not yet written into the sections above
+or the draft standard, which still describe Variant E: the version on
+`main` after a release (bumped to the next patch and marked `-dev`), the
+cut's inputs (a type, `rc` or `release`, and a level), a workflow that
+prepares a hotfix line, and three words for "environment" (stage, server
+environment, GitHub environment).
 
 Open. The draft standard assumes the first answer to each, except l,
 where it still shows today's form.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
-| m | Where the `rc` lives | On the tag only: the artifact says `2.5.0`, so the candidate that passes ships as it is (E) | In the artifact's version too: a tester's build reads `2.5.0-rc.1`, and the final is rebuilt from the same commit (C) |
 | c | Publish to public registries | At the prod stage | At the tag, as today |
 | d | Monorepo line | One per repo, build what changed (M2) | Keep per component, cut as a set (M4) |
 | e | Move nowline-commercial to it | Yes, before Pro's first release, while Free and Pro are both at `0.11.0` | Leave it, adopt M2 for new repos only |
-| f | Workflow names | `dev.yml`, `cut.yml`, `candidate.yml`, `promote.yml` everywhere | Keep each repo's names |
 | g | Stage name | `test`, renaming the `qa` environment in architecture.md | Keep `qa`, with a Test flavor that talks to it |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
