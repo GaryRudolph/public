@@ -165,6 +165,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | `components` | `api:minor web/app:patch` | Several components on one commit, each with its own level. Given in place of the two above |
 | `type` | `rc`, `release` | A candidate, or the real release |
 | `at` | A branch, a tag or a commit. The default is the branch the workflow was dispatched on | Where to cut |
+| `dry_run` | `true` (the default), `false` | Show what the cut would do, and change nothing |
 
 1. Refuse unless CI is green at `at`, and unless the component has no open
    release branch other than the one named.
@@ -203,6 +204,11 @@ Pick the regime by what is being versioned. The two coexist: a service at
   cut. Dispatched on a branch it runs that branch's copy of the workflow.
   To release exactly what a candidate tested after `main` has moved on,
   give the candidate's tag
+- **A dry run comes first.** `cut.yml`, `promote.yml` and `branch.yml` all
+  default to `dry_run=true`: the run resolves everything, shows it in its
+  summary (the version, the tag, the commits, where it would land) and ends
+  with the exact command that does it for real. What gets confirmed is
+  that command, with every value spelled out
 - **A refusal explains itself.** When `cut.yml` or `branch.yml` stops on a
   precondition, its run summary says which one, and where an agent can fix
   it, carries a prompt to hand one: the repo, the branch, what to do and
@@ -253,8 +259,14 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ## Promote
 
-`promote.yml`, dispatched from `main` with a `tag` and a `stage`:
-`gh workflow run promote.yml -f tag=v0.2.1 -f stage=prod`.
+`promote.yml`, dispatched with a `tag` and a `stage`:
+`gh workflow run promote.yml -f tag=v0.2.1 -f stage=prod -f dry_run=false`.
+
+- **`tag` can be `latest`, and is when nothing is given**: the component's
+  newest tag that is allowed in that stage, so for `prod` the newest
+  release. The dry run shows which tag that is, and the command it prints
+  names it. A workflow's dropdown can't list tags: its options are fixed
+  in the file
 
 - **It runs from `main`, on a named tag.** The pipeline's code is today's;
   the bytes are the tag's. It reads the manifest from the tag's GitHub
@@ -330,7 +342,7 @@ bake-in table in today's `versioning.md` carry over as they are.
 | Go module, Swift package | Tags | A pseudo-version or branch | `v0.2.1-rc.1`, installable on request | `v0.2.1`, public at the tag | None |
 | Public image | Tags on a digest | `sha-abc1234`, `dev` | `0.2.1-rc.1` | `0.2.1` | Move `0.2`, `0`, `latest` |
 | Terraform root | The tag | Applied from `main` | Applied to `test` from the tag | Applied to `test` from the tag | Applied to `prod` from the tag |
-| Model pack | Pack id, manifest | Local, version `0` | Archive and manifest on the GitHub Release | The same | The same file to the Prod record |
+| Model pack | Pack id, manifest | Local, version `0` | None: a pack is cut as a release | Archive and manifest on the GitHub Release | The same file to the Prod record |
 
 - **Store fields take dotted integers only**, so every build of a version
   is `0.2.1` there and the store tells them apart by build number. The
@@ -498,6 +510,8 @@ of branch for both. It is named for its component and minor:
   into the branch, resolve the conflicts, get the PR merged, run close
   again
 - **It runs from `main` or from the branch itself**, like the cut
+- **`tag` defaults to `latest` when opening**: the component's newest
+  published release, which is what a hotfix usually starts from
 - **The PR to `main` carries the fix and the changelog section**, and
   leaves `main`'s `version.txt` above the release: untouched after a `+N`,
   the next patch after a new version, and never lowered
@@ -524,8 +538,11 @@ of branch for both. It is named for its component and minor:
 
 ## Worked flows
 
-Made-up commits, in a repo with one component. Each table row is a commit
-or a dispatch: what ran, what a build from it reads, and where it landed.
+Made-up commits, in a repo with one component. Each picture shows a flow's
+branches and tags, what a build of each commit reads, what ran, and the
+stage it reached; the table under it says the same in words. The pictures
+are drawn from [versioning-flows/flows.json](versioning-flows/flows.json)
+by the script beside it.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
@@ -536,17 +553,7 @@ or a dispatch: what ran, what a build from it reads, and where it landed.
 
 ### 1. The happy path
 
-```mermaid
-gitGraph
-  commit id: "91c3e5a" tag: "v0.2.0"
-  commit id: "a1f0c22"
-  commit id: "abc1234"
-  commit id: "def5678" tag: "v0.2.1-rc.1"
-  commit id: "0a1b2c3"
-  commit id: "5c6d7e8" tag: "v0.2.1-rc.2"
-  commit id: "7d8e9f0" tag: "v0.2.1"
-  commit id: "b2c3d4e"
-```
+![The happy path: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-1.svg)
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
@@ -569,19 +576,7 @@ build too.
 The Prod upload of `v0.2.1` was submitted and rejected, and the fix needs
 a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
-```mermaid
-gitGraph
-  commit id: "7d8e9f0" tag: "v0.2.1"
-  branch release/v0.2
-  checkout main
-  commit id: "b2c3d4e"
-  checkout release/v0.2
-  commit id: "c4d5e6f"
-  commit id: "4e5f6a7" tag: "v0.2.1+2"
-  merge main id: "f1a2b3c"
-  checkout main
-  merge release/v0.2 id: "d6e7f80"
-```
+![App Review rejects the release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-2.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -601,14 +596,7 @@ The tag's `+2` and the build's `+4e5f6a7` are separate things.
 `0.2.1` is live and `main` holds nothing else unreleased, so the fix is
 simply the next release. No branch.
 
-```mermaid
-gitGraph
-  commit id: "7d8e9f0" tag: "v0.2.1"
-  commit id: "b2c3d4e"
-  commit id: "e1f2a3b"
-  commit id: "f3a4b5c" tag: "v0.2.2"
-  commit id: "a9b8c7d"
-```
+![A fix that goes forward from main: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-3.svg)
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
@@ -622,21 +610,7 @@ gitGraph
 tag is the next patch because people have `0.2.1`. Nothing is cut from
 `main` until the branch is back in.
 
-```mermaid
-gitGraph
-  commit id: "7d8e9f0" tag: "v0.2.1"
-  branch release/v0.2
-  checkout main
-  commit id: "b2c3d4e"
-  commit id: "11aa22b"
-  checkout release/v0.2
-  commit id: "9a8b7c6"
-  commit id: "6f5e4d3" tag: "v0.2.2"
-  merge main id: "a7b6c5d"
-  checkout main
-  merge release/v0.2 id: "5d4c3b2"
-  commit id: "33cc44d" tag: "v0.3.0-rc.1"
-```
+![A hotfix to a published release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-4.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -657,19 +631,7 @@ it starts from (`146600`) and `main`'s next commit (`146700`).
 `rc.2` passed, and `main` has since taken work meant for later. The cut is
 given the candidate's tag and opens the release branch itself.
 
-```mermaid
-gitGraph
-  commit id: "5c6d7e8" tag: "v0.2.1-rc.2"
-  branch release/v0.2
-  checkout main
-  commit id: "aa11bb2"
-  commit id: "cc33dd4"
-  checkout release/v0.2
-  commit id: "e7f8a9b" tag: "v0.2.1"
-  merge main id: "b8c9d0e"
-  checkout main
-  merge release/v0.2 id: "6a5b4c3"
-```
+![Releasing exactly what a candidate tested: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-5.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -702,6 +664,20 @@ somewhere else.
 | `release.yml` | A release tag is pushed | Calls `build.yml` once for the tag, attaches the artifacts to the tag's GitHub Release, starts the promotion to `test` |
 | `promote.yml` | Dispatch from `main`: `tag`, `stage` | Moves what that tag's release built to a stage. Never builds |
 | `branch.yml` | Dispatch: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks it was promoted and merged, then deletes it |
+
+```mermaid
+flowchart TD
+  PR["a pull request, or a push to<br/>main or a release branch"] --> CI["ci.yml<br/>lint and tests"]
+  MERGE["a merge to main"] --> DEV["dev.yml<br/>deploys the dev stage"]
+  WHO["a dispatch, by the Owner<br/>or an agent"] --> CUT["cut.yml<br/>the commit and the tag"]
+  WHO --> PROMOTE["promote.yml<br/>moves a tag's build to a stage"]
+  WHO --> BRANCH["branch.yml<br/>opens or closes a release branch"]
+  CUT -- "pushes a release tag" --> REL["release.yml<br/>builds the tag once"]
+  REL -- "starts, for test" --> PROMOTE
+  CI -- calls --> BUILD["build.yml<br/>the build"]
+  DEV -- calls --> BUILD
+  REL -- calls --> BUILD
+```
 
 - **One trigger per file.** A workflow that does different things
   depending on how it was started has to be worked out before a run can be

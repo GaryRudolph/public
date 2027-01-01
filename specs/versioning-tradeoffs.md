@@ -1087,12 +1087,17 @@ Decided by the Owner, 2027-01-01:
 - **`cut.yml` and `branch.yml` run from `main` or from a release branch.**
 - **`build.yml`** holds the build, called by `ci.yml`, `dev.yml` and
   `release.yml`. `ci.yml` keeps its name.
+- **`latest` and a dry run**: a `tag` input takes `latest` and defaults to
+  it, and `cut.yml`, `promote.yml` and `branch.yml` default to
+  `dry_run=true`, ending with the exact command to run for real.
+- **The worked flows are generated pictures**: scenarios in a data file,
+  drawn by a script, committed as SVG (`specs/versioning-flows/`). The
+  small Mermaid graphs they replace are gone.
 - **Publishing** (was c): at the `prod` promotion.
 
 Proposed in answer to the Owner and not yet confirmed: a shared-code
-change needs a fragment per linking component; the worked flows become
-committed pictures generated from a scenario file, which the release
-tooling's tests also read.
+change needs a fragment per linking component; the scenario file also
+drives the release tooling's tests.
 
 Open. The draft standard assumes the first answer to each.
 

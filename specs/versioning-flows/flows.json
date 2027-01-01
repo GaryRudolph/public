@@ -1,0 +1,733 @@
+{
+  "stages": [
+    [
+      "dev",
+      "dev servers · Dev app"
+    ],
+    [
+      "test",
+      "test servers · Test app"
+    ],
+    [
+      "beta",
+      "prod servers · Beta app"
+    ],
+    [
+      "prod",
+      "prod servers · stores · registries"
+    ]
+  ],
+  "flows": [
+    {
+      "file": "flow-1.svg",
+      "title": "The happy path",
+      "number": 1,
+      "subtitle": "0.2.0 is live. Two candidates, then the release.",
+      "lanes": [
+        "main"
+      ],
+      "events": [
+        {
+          "commit": "91c3e5a",
+          "lane": "main",
+          "tag": "v0.2.0",
+          "what": [
+            "0.2.0 is live"
+          ],
+          "reads": [
+            "0.2.0",
+            "+91c3e5a (146000)"
+          ],
+          "stages": {
+            "prod": "live"
+          }
+        },
+        {
+          "commit": "a1f0c22",
+          "lane": "main",
+          "what": [
+            "same cut left",
+            "version.txt at 0.2.1"
+          ],
+          "reads": [
+            "0.2.1-dev",
+            "+a1f0c22 (146100)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "abc1234",
+          "lane": "main",
+          "what": [
+            "feature merged"
+          ],
+          "reads": [
+            "0.2.1-dev",
+            "+abc1234 (146200)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "def5678",
+          "lane": "main",
+          "tag": "v0.2.1-rc.1",
+          "what": [
+            "cut a candidate"
+          ],
+          "reads": [
+            "0.2.1-rc.1",
+            "+def5678 (146300)"
+          ],
+          "ran": [
+            "cut.yml type=rc",
+            "level=patch",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=beta"
+          ],
+          "stages": {
+            "test": "auto",
+            "beta": "promote"
+          }
+        },
+        {
+          "commit": "0a1b2c3",
+          "lane": "main",
+          "what": [
+            "bug found in beta,",
+            "fix merged"
+          ],
+          "reads": [
+            "0.2.1-dev",
+            "+0a1b2c3 (146400)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "5c6d7e8",
+          "lane": "main",
+          "tag": "v0.2.1-rc.2",
+          "what": [
+            "cut a candidate"
+          ],
+          "reads": [
+            "0.2.1-rc.2",
+            "+5c6d7e8 (146500)"
+          ],
+          "ran": [
+            "cut.yml type=rc",
+            "level=patch",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=beta"
+          ],
+          "stages": {
+            "test": "auto",
+            "beta": "promote"
+          }
+        },
+        {
+          "commit": "7d8e9f0",
+          "lane": "main",
+          "tag": "v0.2.1",
+          "what": [
+            "cut the release"
+          ],
+          "reads": [
+            "0.2.1",
+            "+7d8e9f0 (146600)"
+          ],
+          "ran": [
+            "cut.yml type=release",
+            "level=patch",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "promote"
+          }
+        },
+        {
+          "commit": "b2c3d4e",
+          "lane": "main",
+          "what": [
+            "same cut left",
+            "version.txt at 0.2.2"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+b2c3d4e (146700)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        }
+      ]
+    },
+    {
+      "file": "flow-2.svg",
+      "title": "App Review rejects the release",
+      "number": 2,
+      "subtitle": "Nobody received 0.2.1, so the fix keeps the version: a release branch from the tag, cut as v0.2.1+2, merged back and deleted.",
+      "lanes": [
+        "main",
+        "release/v0.2"
+      ],
+      "events": [
+        {
+          "commit": "7d8e9f0",
+          "lane": "main",
+          "tag": "v0.2.1",
+          "what": [
+            "the release,",
+            "submitted"
+          ],
+          "reads": [
+            "0.2.1",
+            "+7d8e9f0 (146600)"
+          ],
+          "ran": [
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "rejected"
+          },
+          "opens_branch": "release/v0.2"
+        },
+        {
+          "commit": "b2c3d4e",
+          "lane": "main",
+          "what": [
+            "same cut left",
+            "version.txt at 0.2.2"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+b2c3d4e (146700)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "c4d5e6f",
+          "lane": "release/v0.2",
+          "what": [
+            "branch opened at v0.2.1,",
+            "fix merged to it"
+          ],
+          "no_build": [
+            "ci.yml builds and tests;",
+            "nothing is deployed"
+          ],
+          "ran": [
+            "branch.yml action=open",
+            "tag=v0.2.1",
+            "ci.yml"
+          ]
+        },
+        {
+          "commit": "4e5f6a7",
+          "lane": "release/v0.2",
+          "tag": "v0.2.1+2",
+          "what": [
+            "cut the release",
+            "on the branch"
+          ],
+          "reads": [
+            "0.2.1",
+            "+4e5f6a7 (146602)"
+          ],
+          "ran": [
+            "cut.yml type=release",
+            "--ref release/v0.2",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "promote"
+          }
+        },
+        {
+          "commit": "f1a2b3c",
+          "lane": "release/v0.2",
+          "what": [
+            "submitted; an agent merges",
+            "main into the branch"
+          ],
+          "no_build": [
+            "ci.yml builds and tests;",
+            "nothing is deployed"
+          ],
+          "ran": [
+            "ci.yml"
+          ],
+          "merges_in_from": "b2c3d4e"
+        },
+        {
+          "commit": "d6e7f80",
+          "lane": "main",
+          "what": [
+            "the branch's PR merges:",
+            "fix and changelog on main"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+d6e7f80 (146800)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          },
+          "merges_back": "release/v0.2"
+        },
+        {
+          "close": true,
+          "lane": "release/v0.2",
+          "what": [
+            "checks it was promoted",
+            "and merged, then deletes it"
+          ],
+          "ran": [
+            "branch.yml action=close"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "flow-3.svg",
+      "title": "A fix that goes forward from main",
+      "number": 3,
+      "subtitle": "0.2.1 is live and main holds nothing else unreleased, so the fix is simply the next release. No branch.",
+      "lanes": [
+        "main"
+      ],
+      "events": [
+        {
+          "commit": "7d8e9f0",
+          "lane": "main",
+          "tag": "v0.2.1",
+          "what": [
+            "0.2.1 is live"
+          ],
+          "reads": [
+            "0.2.1",
+            "+7d8e9f0 (146600)"
+          ],
+          "stages": {
+            "prod": "live"
+          }
+        },
+        {
+          "commit": "b2c3d4e",
+          "lane": "main",
+          "what": [
+            "version.txt at 0.2.2"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+b2c3d4e (146700)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "e1f2a3b",
+          "lane": "main",
+          "what": [
+            "fix merged"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+e1f2a3b (146800)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "f3a4b5c",
+          "lane": "main",
+          "tag": "v0.2.2",
+          "what": [
+            "cut the release"
+          ],
+          "reads": [
+            "0.2.2",
+            "+f3a4b5c (146900)"
+          ],
+          "ran": [
+            "cut.yml type=release",
+            "level=patch",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "promote"
+          }
+        },
+        {
+          "commit": "a9b8c7d",
+          "lane": "main",
+          "what": [
+            "same cut left",
+            "version.txt at 0.2.3"
+          ],
+          "reads": [
+            "0.2.3-dev",
+            "+a9b8c7d (147000)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        }
+      ]
+    },
+    {
+      "file": "flow-4.svg",
+      "title": "A hotfix to a published release",
+      "number": 4,
+      "subtitle": "0.2.1 is live and main has later work. Same mechanism as flow 2; the tag is the next patch. Nothing is cut from main until the branch is back in.",
+      "lanes": [
+        "main",
+        "release/v0.2"
+      ],
+      "events": [
+        {
+          "commit": "7d8e9f0",
+          "lane": "main",
+          "tag": "v0.2.1",
+          "what": [
+            "0.2.1 is live"
+          ],
+          "reads": [
+            "0.2.1",
+            "+7d8e9f0 (146600)"
+          ],
+          "stages": {
+            "prod": "live"
+          },
+          "opens_branch": "release/v0.2"
+        },
+        {
+          "commit": "b2c3d4e",
+          "lane": "main",
+          "what": [
+            "version.txt at 0.2.2"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+b2c3d4e (146700)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "11aa22b",
+          "lane": "main",
+          "what": [
+            "later work merged"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+11aa22b (146800)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "9a8b7c6",
+          "lane": "release/v0.2",
+          "what": [
+            "branch opened at v0.2.1,",
+            "fix merged to it"
+          ],
+          "no_build": [
+            "ci.yml builds and tests;",
+            "nothing is deployed"
+          ],
+          "ran": [
+            "branch.yml action=open",
+            "tag=v0.2.1",
+            "ci.yml"
+          ]
+        },
+        {
+          "commit": "6f5e4d3",
+          "lane": "release/v0.2",
+          "tag": "v0.2.2",
+          "what": [
+            "cut the release",
+            "on the branch"
+          ],
+          "reads": [
+            "0.2.2",
+            "+6f5e4d3 (146602)"
+          ],
+          "ran": [
+            "cut.yml type=release",
+            "--ref release/v0.2",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "promote"
+          }
+        },
+        {
+          "commit": "a7b6c5d",
+          "lane": "release/v0.2",
+          "what": [
+            "released; an agent merges",
+            "main into the branch"
+          ],
+          "no_build": [
+            "ci.yml builds and tests;",
+            "nothing is deployed"
+          ],
+          "ran": [
+            "ci.yml"
+          ],
+          "merges_in_from": "11aa22b"
+        },
+        {
+          "commit": "5d4c3b2",
+          "lane": "main",
+          "what": [
+            "the branch's PR merges;",
+            "version.txt to 0.2.3"
+          ],
+          "reads": [
+            "0.2.3-dev",
+            "+5d4c3b2 (146900)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          },
+          "merges_back": "release/v0.2"
+        },
+        {
+          "close": true,
+          "lane": "release/v0.2",
+          "what": [
+            "checks it was promoted",
+            "and merged, then deletes it"
+          ],
+          "ran": [
+            "branch.yml action=close"
+          ]
+        },
+        {
+          "commit": "33cc44d",
+          "lane": "main",
+          "tag": "v0.3.0-rc.1",
+          "what": [
+            "main can cut again:",
+            "a candidate, with the fix"
+          ],
+          "reads": [
+            "0.3.0-rc.1",
+            "+33cc44d (147000)"
+          ],
+          "ran": [
+            "cut.yml type=rc",
+            "level=minor",
+            "release.yml (tag)",
+            "promote stage=test"
+          ],
+          "stages": {
+            "test": "auto"
+          }
+        }
+      ]
+    },
+    {
+      "file": "flow-5.svg",
+      "title": "Releasing exactly what a candidate tested",
+      "number": 5,
+      "subtitle": "rc.2 passed, and main has since taken work meant for later. The cut is pointed at the candidate's tag and opens the release branch itself.",
+      "lanes": [
+        "main",
+        "release/v0.2"
+      ],
+      "events": [
+        {
+          "commit": "5c6d7e8",
+          "lane": "main",
+          "tag": "v0.2.1-rc.2",
+          "what": [
+            "rc.2 passed in beta"
+          ],
+          "reads": [
+            "0.2.1-rc.2",
+            "+5c6d7e8 (146500)"
+          ],
+          "stages": {
+            "test": "auto",
+            "beta": "promote"
+          },
+          "opens_branch": "release/v0.2"
+        },
+        {
+          "commit": "aa11bb2",
+          "lane": "main",
+          "what": [
+            "later work merged"
+          ],
+          "reads": [
+            "0.2.1-dev",
+            "+aa11bb2 (146600)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "cc33dd4",
+          "lane": "main",
+          "what": [
+            "later work merged"
+          ],
+          "reads": [
+            "0.2.1-dev",
+            "+cc33dd4 (146700)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          }
+        },
+        {
+          "commit": "e7f8a9b",
+          "lane": "release/v0.2",
+          "tag": "v0.2.1",
+          "what": [
+            "cut the release at the tag;",
+            "the cut opens the branch"
+          ],
+          "reads": [
+            "0.2.1",
+            "+e7f8a9b (146501)"
+          ],
+          "ran": [
+            "cut.yml type=release",
+            "at=v0.2.1-rc.2",
+            "release.yml (tag)",
+            "promote stage=test",
+            "promote stage=prod"
+          ],
+          "stages": {
+            "test": "auto",
+            "prod": "promote"
+          }
+        },
+        {
+          "commit": "b8c9d0e",
+          "lane": "release/v0.2",
+          "what": [
+            "released; an agent merges",
+            "main into the branch"
+          ],
+          "no_build": [
+            "ci.yml builds and tests;",
+            "nothing is deployed"
+          ],
+          "ran": [
+            "ci.yml"
+          ],
+          "merges_in_from": "cc33dd4"
+        },
+        {
+          "commit": "6a5b4c3",
+          "lane": "main",
+          "what": [
+            "the branch's PR merges;",
+            "version.txt to 0.2.2"
+          ],
+          "reads": [
+            "0.2.2-dev",
+            "+6a5b4c3 (146800)"
+          ],
+          "ran": [
+            "dev.yml"
+          ],
+          "stages": {
+            "dev": "merge"
+          },
+          "merges_back": "release/v0.2"
+        },
+        {
+          "close": true,
+          "lane": "release/v0.2",
+          "what": [
+            "checks it was promoted",
+            "and merged, then deletes it"
+          ],
+          "ran": [
+            "branch.yml action=close"
+          ]
+        }
+      ]
+    }
+  ]
+}
