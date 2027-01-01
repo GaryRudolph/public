@@ -18,22 +18,23 @@ Status: draft for the Owner's decisions in §12. Repo facts were read on
 ## 1. Recommendation
 
 Keep SemVer, the lazy bump and `<version>+<sha> (<buildCode>)`. Change what
-a tag means: **a cut tags a candidate, the tag builds it once, and that one
-build is promoted through `test`, `beta` and `prod`. Nothing public is
-published until the last stage.** This is Variant B (§7). Today's flow is
-the same thing with no stages between the tag and prod, so every repo that
-follows the standard already conforms, and a repo adds stages when it has
-somewhere to promote to.
+a tag means: **a cut tags a candidate, `v2.5.0-rc.1`. The tag builds it
+once, and that one build is promoted through `test`, `beta` and `prod`.
+A candidate that fails is left behind and the next is `rc.2`. The one that
+reaches `prod` is tagged `v2.5.0`, and nothing public is published until
+then.** This is Variant E (§7): B's promotion with C's candidate tags,
+chosen by the Owner on 2027-01-01 over abandoning a failed candidate's
+number. A repo adds stages when it has somewhere to promote to.
 
 | Decision | Pick | Instead of |
 | --- | --- | --- |
 | Scheme | SemVer for anything cut, integer majors for contracts (unchanged) | A single number, CalVer |
 | When the number is picked | At the cut, by the Owner (unchanged) | Ahead of time in the repo, or from commit messages |
 | Dev build name | `<last cut>+<sha> (<buildCode>)` (unchanged) | A guessed next version |
-| Candidate | The cut's own version. A failed candidate is abandoned and the fix is the next patch | `-rc.N` tags (kept as an opt-in for libraries and tag-published artifacts) |
+| Candidate | `vX.Y.Z-rc.N` tags. The artifact itself says `X.Y.Z`, so the candidate that passes ships as it is | Abandoning a failed candidate's number; a rebuild at the final |
 | Build number | `git rev-list --count HEAD`, plus a per-repo offset where history demands one | CI run number, timestamp |
 | Promotion | Build once at the tag, move the same bytes | Rebuild per environment |
-| Workflows | One trigger each: `dev.yml` on a merge, `cut.yml` makes the tag, `release.yml` builds from the tag, `promote.yml` moves a stage | One workflow that tags and publishes |
+| Workflows | One trigger each: `dev.yml` on a merge, `cut.yml` makes the tag, `candidate.yml` builds from the tag, `promote.yml` moves a stage | One workflow that tags and publishes |
 | App flavors | Dev gets every merge. Test, Beta and Prod are built together from the tag | One app record for everything |
 | Monorepo | One version line per repo, and a cut builds only what changed | A version line per component |
 | Model assets | A pack is an artifact: SemVer whose major is its compatibility contract, a sha256, and stages | A hand-written signature string and an upload counter |
@@ -271,17 +272,17 @@ among themselves. Under today's form that order exists only in the build
 code, outside the version, so anything that compares versions (a registry,
 an updater, a store's version field) can't see it.
 
-Pick, as drafted: keep today's form everywhere a person reads it, and use
-the next-patch pre-release only as the projection for a registry that needs
-an orderable version (npm's `next`, a PyPI dev release), the same way Maven
-gets `-SNAPSHOT` today.
+Pick: keep today's form. With `-rc.N` candidates (§6.5) the tie is the
+point: `version.txt` names the version `main` is on, every build of it is
+one train ordered by build code, and a candidate is the build that got
+tagged. That is Apple's own model, version plus build number. The
+next-patch form would need the build to know whether that version is
+final yet, which only the tags say.
 
-Under review (§12 k): making the next-patch form the one form,
-`0.2.2-dev+abc1234 (1469)`. It claims only "at least `0.2.2`", which is
-true of any next release, it needs no separate registry projection, and a
-store's version field for a dev build (`0.2.2`) is then above the released
-one, which removes the closed-train problem below. The cost is changing
-what every repo on the standard prints today.
+For a registry that takes dev builds (npm's `next`, a PyPI dev release),
+publish them outside the version line altogether, as nowline's canary
+already does: `0.0.0-dev.<buildCode>.g<sha>`. It makes no claim about which
+release it precedes, and it's installed by dist-tag, never by range.
 
 One platform rule forces the flavor layout (§6.8): Apple doesn't let a
 version number be reused, and App Store Connect closes a version to new
@@ -300,11 +301,15 @@ The decision the variants turn on.
 | The cut's version (B) | Is abandoned. The fix is `2.5.1` | One tag per cut. The tested bytes ship. No pre-release forms | Numbers skip. A tag is public for tag-published artifacts |
 | `-rc.N` (C) | Is followed by `rc.N+1` | Final numbers don't skip. Registries understand pre-releases | A pre-release rule per platform. The final is a rebuild wherever the version is baked in |
 | Version plus build (D) | Is followed by the next build | Native to the App Store and Play | Two builds share a name. The tag comes last |
+| `-rc.N` on the tag only (E) | Is followed by `rc.N+1` | Final numbers don't skip, and the tested bytes ship: the artifact never said `rc` | Two candidates of a version differ only by build code and SHA. The final tag comes at `prod` |
 
-Pick: the cut's version. `-rc.N` stays available, but only where a
-pre-release is the ecosystem's own idiom and the tag itself is the
-publication: a Go module, a Swift package, a public npm package that wants
-outside testers.
+Decided (Owner, 2027-01-01): `-rc.N`. A failed `rc.1` is left behind and
+the next cut is `rc.2`; the final number is never used up.
+
+What that leaves open is where the `rc` lives (§12 m). In Variant C it is
+in the artifact's own version, so the final is a rebuild. In Variant E it
+is only on the tag, so the final is the candidate's bytes with a second
+tag on the same commit. The draft takes E.
 
 ### 6.6 The build number
 
@@ -395,8 +400,8 @@ Pick: the same file names everywhere, one trigger per file.
 | --- | --- | --- |
 | `dev.yml` | A merge to `main` | Builds and deploys `dev`: the dev environment, the Dev flavor to TestFlight and Play's internal track, a canary package. No tag, no shelf, no promotion |
 | `cut.yml` | Dispatch, with a level | The release commit and the tag. Builds nothing, uploads nothing |
-| `release.yml` | The tag push | Builds the candidate once from the tag and shelves it, store uploads included |
-| `promote.yml` | Dispatch from the tag, with a stage | Moves what that tag's release built. Never builds |
+| `candidate.yml` | A candidate tag (`v*.*.*-rc.*`) is pushed | Builds the candidate once from the tag and shelves it, store uploads included |
+| `promote.yml` | Dispatch from `main`, naming a candidate and a stage | Moves what that candidate's build made. Never builds. At `prod` it adds the final tag |
 
 An earlier draft put the last two in one file with two triggers. That is
 the smell this section holds against triage and nowline: a file that does
@@ -406,12 +411,12 @@ means first working out which half ran. One trigger per file also lets
 
 `dev.yml` is separate for more than its trigger. It always ships, it may
 float dependencies, it uses dev credentials, and nothing it builds is
-ever promoted. What it shares with `release.yml` is the build itself, as
+ever promoted. What it shares with `candidate.yml` is the build itself, as
 make targets or a reusable workflow, so a candidate isn't the first time
 a build step runs.
 
 Uploading a flavor to TestFlight or Play's internal track is part of
-`release.yml`, which runs from the tag, never of `cut.yml`. An upload is
+`candidate.yml`, which runs from the tag, never of `cut.yml`. An upload is
 storage, not distribution: nobody outside the team gets the build until a
 promotion adds it to a tester group or submits it. Doing it in the tag's
 run means Apple's processing and validation are over before anyone wants
@@ -421,34 +426,73 @@ Apple's servers until the decision and makes every promotion slower and
 able to fail on validation.
 
 Which stages a repo promotes to without being asked is a setting, since
-`release.yml` can dispatch `promote.yml` when the build is done: `test`
+`candidate.yml` can dispatch `promote.yml` when the build is done: `test`
 where there is one, and `prod` only in a repo that has chosen to keep
 today's tag-publishes behavior.
 
-A promotion makes no tag. The cut's tag is the only one, and it names the
-candidate for good. What moves is a pointer:
+A promotion to `test` or `beta` makes no tag and no commit. The candidate
+tag names the candidate for good, and what moves is a pointer. The
+promotion to `prod` adds one thing: the final tag `v2.5.0`, on the
+candidate's commit, which records which candidate became the release.
 
 | What | Where it's recorded |
 | --- | --- |
-| Which candidate | The ref the run was dispatched from: `gh workflow run promote.yml --ref v2.5.0 -f stage=prod` |
-| What the candidate is made of | The manifest on the tag's GitHub Release: image digests, file checksums, store build numbers |
-| What is in each stage | The stage's GitHub environment: each promotion is a deployment there, with the tag as its ref |
-| That it's public | The GitHub Release leaves draft at `prod`, and the platform's own pointer moves: traffic, a Play track, a dist-tag, `v2` |
+| Which candidate | The dispatch's input: `gh workflow run promote.yml -f candidate=v2.5.0-rc.2 -f stage=prod` |
+| What the candidate is made of | The manifest on the candidate's GitHub pre-release: image digests, file checksums, store build numbers |
+| What is in each stage | The stage's GitHub environment: each promotion records a deployment there for the candidate's tag |
+| Which candidate shipped | The final tag, and a published GitHub Release for it holding the candidate's files |
+| That it's public | The platform's own pointer moves: traffic, a Play track, a dist-tag, `v2` |
 
-Running from the tag means the workflow and its scripts are the tag's own,
-and the environment's rule ("only `v*.*.*` tags deploy here") is what
-keeps a branch from deploying to a stage. The alternatives were a moving
-tag or branch per stage (`prod` pointing at a commit), which is a second
-thing in git to force-move and keep honest, and an approval step inside
-the tag's run, which private repos don't get below Enterprise and which
-expires after 30 days.
+The final tag is pushed by `promote.yml` with the job's own token, which
+starts no workflow, so nothing rebuilds. `candidate.yml` listens for
+candidate tags only.
+
+`promote.yml` runs from `main` and takes the candidate as an input. It
+could instead run from the candidate's tag, which would let the stage's
+environment refuse anything but a version tag. Running from `main` wins
+because a promotion never builds: it only moves bytes that are already
+fixed, so nothing is lost by using today's pipeline code to move them, and
+two things are gained. A bug in the promotion itself is fixed on `main` and
+the same candidate is promoted again, with no new `rc` and no rebuild. And
+an old release can still be rolled back to after its own workflow file has
+rotted, which nowline-commercial has already met (`app/v0.11.0` can't be
+dispatched, because its workflow is gone from `main`). The guard moves from
+the ref to the workflow: the prod credentials are issued only to
+`promote.yml` on `main`, and it refuses an input that isn't a candidate
+with a manifest.
+
+The candidate's build is the opposite case. It runs from the tag, with the
+tag's own workflow and scripts, because what it produces has to be a
+function of the tag alone.
+
+What that means when something breaks, which is the case for `-rc.N` and
+for keeping the pipeline's code out of the candidate:
+
+| What failed | What to do | A new tag? |
+| --- | --- | --- |
+| The candidate's build, on a flake or an outage | Re-run the failed jobs. A job skips what is already on the shelf, such as a build number a store has taken | No |
+| The candidate's build, on a bug in the pipeline or the code | Fix it on `main`, cut again at the same level | `rc.N+1`: the same version and the same changelog section |
+| The candidate, in testing | Fix it on `main`, cut again at the same level | `rc.N+1` |
+| A promotion, on a flake or an outage | Re-run it | No |
+| A promotion, on a bug in the pipeline | Fix it on `main`, dispatch again for the same candidate | No |
+| The `prod` promotion, partway through | The same. Each step skips what is done, and the final tag goes on only after everything that can refuse the release has taken it | No |
+| The release, after its final tag exists | The next patch | `vX.Y.(Z+1)-rc.1` |
+
+A version is never used up by a failure. SemVer has no fourth number
+(`0.2.1.1` isn't valid, and neither is `0.2.1b`), and it doesn't need one
+here: every retry before the final tag is the same `0.2.1`.
+
+The alternatives for the pointer itself were a moving tag or branch per
+stage (`prod` pointing at a commit), which is a second thing in git to
+force-move and keep honest, and an approval step inside the candidate's
+run, which private repos don't get below Enterprise and which expires
+after 30 days.
 
 The button is the dispatch, not an environment approval. Required
 reviewers exist only for public repos below GitHub Enterprise, and for one
 person a second click on the same run adds nothing. nowline-commercial
 already decided this ("the release dispatch is the approval"). Each stage
-is still a GitHub environment, limited to version tags, for its secrets
-and its deployment record.
+is still a GitHub environment, for its secrets and its deployment record.
 
 ## 7. Variants
 
@@ -580,22 +624,64 @@ distinction. The tag comes after the build, so the release doesn't run off
 a tag, and the tagged commit doesn't contain its own changelog entry. Every
 merge pays for every flavor's build and upload.
 
+### Variant E: candidate tags, the build promoted (chosen)
+
+B's promotion with C's tags. The cut tags `v2.5.0-rc.1`. The artifact built
+from it says `2.5.0`, never `rc`. A failed candidate is left behind and the
+next cut is `rc.2`. The promotion to `prod` puts the final tag `v2.5.0` on
+the candidate's commit and publishes the candidate's own files.
+
+```mermaid
+flowchart TD
+  M["merge to main<br/>2.4.0+abc1234 (1469)"] --> D["dev<br/>dev.yml"]
+  M --> C["cut.yml<br/>level=minor"]
+  C --> T["commit + tag v2.5.0-rc.1<br/>candidate.yml builds once<br/>2.5.0+def5678 (1470)"]
+  T --> TE["test<br/>auto"]
+  TE --> BE["beta<br/>promote.yml rc.1, beta"]
+  BE -. "fails" .-> R2["fix on main, cut again<br/>v2.5.0-rc.2 (1473)"]
+  R2 --> TE
+  BE --> PR["prod<br/>promote.yml rc.2, prod<br/>adds tag v2.5.0"]
+```
+
+| Step | Tag | Version string | Where |
+| --- | --- | --- | --- |
+| Merge | none | `2.4.0+abc1234 (1469)` | dev |
+| Cut, `level=minor` | `v2.5.0-rc.1` | `2.5.0+def5678 (1470)` | test, automatically |
+| Promote to beta | the same | `2.5.0+def5678 (1470)` | beta, on the prod backend |
+| It fails; fix merged; cut again | `v2.5.0-rc.2` | `2.5.0+0a1b2c3 (1473)` | test, then beta |
+| Promote to prod | `v2.5.0` added | `2.5.0+0a1b2c3 (1473)` | prod, and the public registries |
+| Merge after the release | none | `2.5.0+9f8e7d6 (1476)` | dev |
+
+What it costs: two candidates of one version differ only by build code and
+SHA, so a tester's build reads `2.5.0`, not `2.5.0-rc.1`. The store apps
+work this way already. The final tag is made at the end, by the promotion,
+not by the cut. And the cut has to know whether it is starting a version
+or continuing one, which it reads from the tags: the level is always
+relative to the last final release, and the candidate number is one more
+than the candidates that version already has.
+
+Where a registry needs its own copy of a candidate (a public npm package
+that wants outside testers on `next`), that copy is relabelled
+`2.5.0-rc.1`: the registry won't take `2.5.0` twice. It is a twin of the
+shelved tarball, differing only in its version field, and the shelved one
+is what ships.
+
 ### Scorecard
 
-| Criterion (§2) | A | B | C | D |
-| --- | --- | --- | --- | --- |
-| 1. SemVer, no guessing ahead | Yes | Yes | Yes | No: guessed or computed |
-| 2. Dev ships on every merge | Yes | Yes | Yes | Yes |
-| 3. Build number and commit visible | Yes | Yes | Yes | Yes |
-| 4. A release is cut | Yes | Yes | Yes | No: a build is picked |
-| 5. A test stage first | No place for it | Yes | Yes | Yes |
-| 6. Beta is the release candidate | No: beta runs a dev build | Yes | Yes | Yes |
-| What was tested is what ships | No | Yes | Stores yes, baked-version artifacts no | Yes |
-| 7. Cut makes a tag, release runs off it | Yes, with no gap between them | Yes | Yes, with two tags | No: the tag comes last |
-| 8. One mechanism for every artifact | Yes | Yes, though a tag-published artifact is public at the cut | A pre-release rule per platform | Weak for libraries |
-| A failed candidate | Can't happen | Uses up the number | `rc.N+1`, number kept | Next build, number kept |
-| Workflows to keep | 1 or 2 | 2 | 2, plus the candidate cycle | 2, plus every-flavor builds per merge |
-| Distance from today's standard | None | Small | Medium: reverses "no suffixes" | Large: reverses the lazy bump |
+| Criterion (§2) | A | B | C | D | E |
+| --- | --- | --- | --- | --- | --- |
+| 1. SemVer, no guessing ahead | Yes | Yes | Yes | No: guessed or computed | Yes |
+| 2. Dev ships on every merge | Yes | Yes | Yes | Yes | Yes |
+| 3. Build number and commit visible | Yes | Yes | Yes | Yes | Yes |
+| 4. A release is cut | Yes | Yes | Yes | No: a build is picked | Yes |
+| 5. A test stage first | No place for it | Yes | Yes | Yes | Yes |
+| 6. Beta is the release candidate | No: beta runs a dev build | Yes | Yes | Yes | Yes |
+| What was tested is what ships | No | Yes | Stores yes, baked-version artifacts no | Yes | Yes |
+| 7. Cut makes a tag, release runs off it | Yes, with no gap between them | Yes | Yes, with two tags | No: the tag comes last | Yes: the candidate tag. The final tag is added at prod |
+| 8. One mechanism for every artifact | Yes | Yes, though a tag-published artifact is public at the cut | A pre-release rule per platform | Weak for libraries | Yes. Only a registry copy of a candidate is relabelled |
+| A failed candidate | Can't happen | Uses up the number | `rc.N+1`, number kept | Next build, number kept | `rc.N+1`, number kept |
+| Workflows to keep | 1 or 2 | 3 | 3, plus the candidate cycle | 2, plus every-flavor builds per merge | 3, plus the candidate cycle |
+| Distance from today's standard | None | Small | Medium: reverses "no suffixes" | Large: reverses the lazy bump | Small to medium: suffixes on tags only |
 
 ## 8. Each platform under each variant
 
@@ -614,6 +700,15 @@ shipped. "Candidate" is what testers get before prod.
 | GitHub Action: tags | `v2.5.0` and `v2` move together | `v2.5.0` at the cut. `v2` moves at prod | `v2.5.0-rc.1`, then `v2.5.0` and `v2` | As A |
 | Container image: tags on one digest | `2.5.0`, `2.5`, `2`, `latest` at the tag | `2.5.0` at the cut. `2.5`, `2`, `latest` at prod | `2.5.0-rc.1`, then the rest | `sha-abc1234`, then `2.5.0` |
 | Terraform root | Prod applied from the tag | Test applied from the tag, then prod from the same tag | As B with an rc tag | Applied from a picked commit |
+
+Variant E reads as column B with two differences: the candidate's tag is
+`v2.5.0-rc.N`, and the plain `v2.5.0` arrives at `prod`. So an action is
+pinned at `v2.5.0-rc.1` for its beta and gets `v2.5.0` and a moved `v2` at
+prod; an image is tagged `2.5.0-rc.1`, then `2.5.0`, `2.5`, `2` and
+`latest` on the same digest; a CLI's binaries sit on a GitHub pre-release
+and are attached unchanged to the release; a Go module or Swift package is
+installable at the `rc` tag by anyone who asks for it, and never by
+default.
 
 The pattern in column B is the whole idea: the exact version is fixed at the
 cut and never moves, and each stage is a pointer that moves to it (a Play
@@ -753,7 +848,8 @@ How M2 works, since it is the least familiar: the repo has one sequence and
 one tag per cut (`v1.26.0`). The cut script lists the deployables whose
 paths, shared code included, changed since each one's current version, and
 writes the new number into those deployables' `version.txt` only. The tag's
-release run builds a deployable only if its `version.txt` equals the tag.
+candidate build covers a deployable only if its `version.txt` equals the
+tag's version.
 It has to work that way: GitHub doesn't evaluate `paths:` filters for a
 tag push, so one tag can't pick workflows by what changed.
 
@@ -868,22 +964,27 @@ Other data assets, by the same rule:
 
 ## 12. Open decisions
 
-The draft standard assumes the first answer to each, except k and l, where
-it still shows today's forms.
+Decided by the Owner, 2027-01-01:
+
+- **The variant** (was a and b): candidates are tagged `-rc.N`, the same
+  build is promoted, a failed candidate is left behind for the next `rc`,
+  and the final number is never abandoned. Variant E.
+
+Open. The draft standard assumes the first answer to each, except l,
+where it still shows today's form.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
-| a | The variant | B: cut a candidate, promote the build | C if skipped numbers matter more than a second tag form |
-| b | Failed candidates | Abandon the number | `-rc.N` everywhere |
+| m | Where the `rc` lives | On the tag only: the artifact says `2.5.0`, so the candidate that passes ships as it is (E) | In the artifact's version too: a tester's build reads `2.5.0-rc.1`, and the final is rebuilt from the same commit (C) |
 | c | Publish to public registries | At the prod stage | At the tag, as today |
 | d | Monorepo line | One per repo, build what changed (M2) | Keep per component, cut as a set (M4) |
 | e | Move nowline-commercial to it | Yes, before Pro's first release, while Free and Pro are both at `0.11.0` | Leave it, adopt M2 for new repos only |
-| f | Workflow names | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` everywhere | Keep each repo's names |
+| f | Workflow names | `dev.yml`, `cut.yml`, `candidate.yml`, `promote.yml` everywhere | Keep each repo's names |
 | g | Stage name | `test`, renaming the `qa` environment in architecture.md | Keep `qa`, with a Test flavor that talks to it |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
-| k | Dev build name (§6.4) | `<next patch>-dev+<sha> (<buildCode>)`: sorts after the last release and before the next | Keep `<last cut>+<sha> (<buildCode>)`, which ties with the release, and project to `-dev.N` only for registries |
+| k | Dev build name (§6.4) | Keep `<version>+<sha> (<buildCode>)`: with `rc` candidates, every build of a version is one train ordered by build code | `<next patch>-dev+<sha> (<buildCode>)`, which sorts after the last release but needs the build to know whether the version is final |
 | l | Build number (§6.6) | Commit count with room: branch-point count times 100, plus commits on the line | Plain commit count with a by-hand override, as drafted; or commit time, which covers every case and reads badly |
 
 ## 13. Sources
