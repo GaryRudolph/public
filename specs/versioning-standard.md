@@ -334,7 +334,7 @@ bake-in table in today's `versioning.md` carry over as they are.
 | Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `147600` | `0.2.1-rc.1`, `148000` | `0.2.1`, `1485` | Promote the release to production |
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
-| CLI | `--version`, release assets | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then tap and bucket |
+| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-rc` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
 | npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` on `next`, if published | `0.2.1` | `latest` |
 | PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1` | `0.2.1` | Publish |
 | VS Code extension | `package.json` | `0.2.1`, installed from the file | `0.2.1`, installed from the file | `0.2.1` | Publish to Marketplace and Open VSX |
@@ -351,6 +351,13 @@ bake-in table in today's `versioning.md` carry over as they are.
   a candidate is installed from its `.vsix`, never published
 - **A pre-release on a registry always has an explicit dist-tag**, never
   `latest`
+- **A CLI's `beta` is a second formula and manifest, `foo-rc`.** Promoting a
+  candidate to `beta` points it at the candidate's binaries on the GitHub
+  pre-release. It installs the binary as `foo-rc`, beside `foo`, so
+  `brew install lolay/tap/foo-rc` is something a tester asks for and a
+  normal `brew upgrade` never touches. At a release `foo-rc` moves to the
+  release too, so the channel never falls behind. A CLI with no testers
+  skips it: the pre-release download is enough
 - **A static bundle is promotable only if it learns its servers at
   runtime**: it derives the API host from its own
   ([Environment Domains](../plugins/personal/skills/personal-standards/standards/architecture.md#environment-domains)).
@@ -437,14 +444,17 @@ releasable component has its own version.
 
 ## Model and data assets
 
-A model pack is an artifact. It gets the same identities, and one more.
+A model pack is a component like any other: its own folder
+(`models/embedding-example-768d/`), `version.txt`, changelog and tags
+(`models/embedding-example-768d/v1.0.1`), cut, built and promoted by the
+same workflows. Three things are particular to it.
 
 | Identity | For a pack |
 | --- | --- |
-| Contract | An integer in the pack id: `embedding-example-768d-v1`. It changes when data stored against the pack stops being valid |
-| Version | SemVer, whose major is the contract |
+| Contract | The version's major, and the suffix of the id the pack is hosted under: version `2.1.0` is served as `embedding-example-768d-v2`. It changes when data stored against the pack stops being valid |
+| Version | SemVer in `version.txt`, whose major is the contract |
 | Build | The archive's sha256, with its provenance |
-| Stage | Which app record or manifest serves it |
+| Stage | Which app record serves it: `test` is the Dev record, `prod` the Prod record |
 
 | Change | Bump | Consumers |
 | --- | --- | --- |
@@ -455,10 +465,15 @@ A model pack is an artifact. It gets the same identities, and one more.
 - **Pin every source**: the upstream repo at a revision, a checksum for
   every download, a lockfile for the toolchain. The manifest records them
   with the converter's commit
-- **Convert once, then move the file.** A conversion isn't byte-identical
-  between runs, so the tested archive is the only one that ships. The tag
-  can't rebuild it, so the GitHub Release holds the only copy: attach the
-  archive and its manifest to the pack's release (`models/<pack>/vX.Y.Z`)
+- **A pack has no candidates.** A conversion isn't byte-identical between
+  runs and the version is written inside the archive, so a release rebuilt
+  after an `rc` would be different bytes from the ones tested. A pack is
+  cut as a release, tried in `test`, and cut again as `+2` if it fails
+- **Convert once, then move the file.** The tag can't rebuild the archive,
+  so its GitHub Release holds the only copy, with its manifest, and every
+  promotion uploads that file
+- **It builds where its toolchain is**: a Mac runner with the pinned
+  converter, not a hosted one
 - **The consumer checks the contract exactly**, not by prefix, and records
   it with what it stores. A mismatch means rebuild
 - **A store's own upload counter is delivery, not identity.** It differs
@@ -486,7 +501,7 @@ of branch for both. It is named for its component and minor:
 | Releasing a candidate after `main` has taken later work | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
 
 1. Open it at a tag.
-2. PR any fix to it. `ci.yml` builds and tests the branch.
+2. PR any fix to it. `ci.yml` checks each PR.
 3. Cut on it: `cut.yml -f type=release -f at=release/v0.2`, or `type=rc`
    first to try the fix in `test`.
 4. The tag's release goes to `test` by itself. Promote it to `prod`.
@@ -657,24 +672,26 @@ somewhere else.
 
 | File | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | PRs, `main`, release branches | Lint and tests, and a call to `build.yml` to prove it builds. Uploads nothing |
+| `ci.yml` | A PR, and called by `dev.yml` and `release.yml` | Lint and tests. On a PR it also calls `build.yml` to prove it builds. Uploads nothing |
 | `build.yml` | Called by the others, never started on its own | Builds a component's artifacts: the one place the build is written down |
-| `dev.yml` | A merge to `main` | Builds and deploys `dev`: dev's servers, the Dev flavor to TestFlight and Play's internal track, a dev package. No tag, no promotion |
+| `dev.yml` | A merge to `main` | Calls `ci.yml` and `build.yml`, and when both pass deploys `dev`: dev's servers, the Dev flavor to TestFlight and Play's internal track, a dev package. No tag, no promotion |
 | `cut.yml` | Dispatch: `component` and `level`, or `components`; `type`; `at` | Changelog, version files, the commit and the tag. Builds nothing |
-| `release.yml` | A release tag is pushed | Calls `build.yml` once for the tag, attaches the artifacts to the tag's GitHub Release, starts the promotion to `test` |
+| `release.yml` | A release tag is pushed | Calls `ci.yml` and `build.yml` for the tag, and when both pass attaches the artifacts to the tag's GitHub Release and starts the promotion to `test` |
 | `promote.yml` | Dispatch from `main`: `tag`, `stage` | Moves what that tag's release built to a stage. Never builds |
 | `branch.yml` | Dispatch: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks it was promoted and merged, then deletes it |
 
 ```mermaid
 flowchart TD
-  PR["a pull request, or a push to<br/>main or a release branch"] --> CI["ci.yml<br/>lint and tests"]
+  PR["a pull request"] --> CI["ci.yml<br/>lint and tests"]
   MERGE["a merge to main"] --> DEV["dev.yml<br/>deploys the dev stage"]
   WHO["a dispatch, by the Owner<br/>or an agent"] --> CUT["cut.yml<br/>the commit and the tag"]
   WHO --> PROMOTE["promote.yml<br/>moves a tag's build to a stage"]
   WHO --> BRANCH["branch.yml<br/>opens or closes a release branch"]
   CUT -- "pushes a release tag" --> REL["release.yml<br/>builds the tag once"]
   REL -- "starts, for test" --> PROMOTE
-  CI -- calls --> BUILD["build.yml<br/>the build"]
+  DEV -- calls --> CI
+  REL -- calls --> CI
+  CI -- "calls, on a PR" --> BUILD["build.yml<br/>the build"]
   DEV -- calls --> BUILD
   REL -- calls --> BUILD
 ```
@@ -694,11 +711,15 @@ flowchart TD
   `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`
 - **`promote.yml` is the only workflow that touches a stage after `dev`.**
   `release.yml` reaches `test` by dispatching it
-- **`ci.yml`, `dev.yml` and `release.yml` all call `build.yml`**, so a tag
-  is never the first run of a build step. They share nothing else:
-  `dev.yml` always ships, may float dependencies, and uses dev's
-  credentials. `ci.yml` keeps its name: it is the required check on every
-  PR
+- **Nothing is deployed or stored untested.** `dev.yml` and `release.yml`
+  each call `ci.yml` and `build.yml` side by side and go on only when both
+  pass. A squash merge can make a `main` no PR ever tested, and a tag's
+  commit is new, so a green PR isn't taken as proof. `ci.yml` has no
+  trigger of its own on `main`, so nothing runs twice
+- **All three call `build.yml`**, so a tag is never the first run of a
+  build step. `dev.yml` and `release.yml` share nothing else: `dev.yml`
+  always ships, may float dependencies, and uses dev's credentials.
+  `ci.yml` keeps its name: it is the required check on every PR
 - **A repo with many components keeps one of each file**, calling a
   reusable workflow per component
 - **`personal-release` carries the templates** and the facts script

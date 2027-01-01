@@ -1087,6 +1087,13 @@ Decided by the Owner, 2027-01-01:
 - **`cut.yml` and `branch.yml` run from `main` or from a release branch.**
 - **`build.yml`** holds the build, called by `ci.yml`, `dev.yml` and
   `release.yml`. `ci.yml` keeps its name.
+- **Model packs** (was i): components like any other, with their own
+  version, tags and promotion. The contract is the major and the suffix of
+  the hosted pack id. No candidates: a pack is cut as a release.
+- **Checks before anything ships**: `dev.yml` and `release.yml` call
+  `ci.yml` as well as `build.yml`, and go on only when both pass.
+- **A CLI's beta** is a second formula and manifest, `foo-rc`, installed
+  beside `foo`, that a tester asks for by name.
 - **`latest` and a dry run**: a `tag` input takes `latest` and defaults to
   it, and `cut.yml`, `promote.yml` and `branch.yml` default to
   `dry_run=true`, ending with the exact command to run for real.
@@ -1104,7 +1111,6 @@ Open. The draft standard assumes the first answer to each.
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
-| i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
 
 ## 13. Sources
