@@ -682,6 +682,12 @@ flowchart TD
 - **One trigger per file.** A workflow that does different things
   depending on how it was started has to be worked out before a run can be
   read
+- **Every typed input shows a sample.** GitHub prints an input's
+  description above its field, so each one says what to type: `tag` reads
+  "`latest`, or a tag such as `api/v0.2.1-rc.2`"; `components` reads
+  "`api:minor web/app:patch`: one `component:level` pair per component,
+  separated by spaces"; `at` reads "a branch, a tag or a commit; leave
+  empty for this branch"
 - **The same names in every repo**, so a handoff reads the same
   everywhere:
   `gh workflow run cut.yml -f type=rc -f level=patch`, then
