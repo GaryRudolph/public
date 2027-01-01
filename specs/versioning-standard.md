@@ -22,11 +22,12 @@ is written into `plugins/`.
 | A failed release costs its number | A version is used up when it is published, not when it is tagged |
 | One version line per deployable | One version line per repo, and a cut builds only what changed |
 | Release workflow, plus per-platform publish workflows | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml`: one trigger each, the same names in every repo |
+| Build code is the commit count | The commit count times 100, plus commits on a line, so a hotfix has room |
 | Model assets not covered | A pack is an artifact with a contract, a version, a digest and stages |
 | Contract hotfixes named `v2.1` | The name stays `v2`. The contract's document carries `2.1.0` |
-| Unchanged | SemVer, integer-major contracts, the Owner picks the level at the cut, `+<sha> (<buildCode>)`, commit-count build code, hotfix lines |
+| Unchanged | SemVer, integer-major contracts, the Owner picks the level at the cut, `+<sha> (<buildCode>)`, hotfix lines |
 
-Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](#version-and-build) · [Stages](#stages) · [Cut](#cut) · [Release](#release) · [Promote](#promote) · [When something fails](#when-something-fails) · [Per-platform surfaces](#per-platform-surfaces) · [App flavors](#app-flavors) · [Monorepos](#monorepos) · [Model and data assets](#model-and-data-assets) · [Hotfix](#hotfix) · [Workflows](#workflows)
+Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](#version-and-build) · [Stages](#stages) · [Cut](#cut) · [Release](#release) · [Promote](#promote) · [When something fails](#when-something-fails) · [Per-platform surfaces](#per-platform-surfaces) · [App flavors](#app-flavors) · [Monorepos](#monorepos) · [Model and data assets](#model-and-data-assets) · [Hotfix](#hotfix) · [Worked flows](#worked-flows) · [Workflows](#workflows)
 
 ## Words
 
@@ -64,12 +65,12 @@ Pick the regime by what is being versioned. The two coexist: a service at
 ## Version and build
 
 ```text
-0.2.0+91c3e5a (1460)            the release v0.2.0
-0.2.1-dev+abc1234 (1476)        a build of main after it
-0.2.1-dev+abc1234.dirty (1476)  the same, built locally with uncommitted changes
-0.2.1-rc.1+def5678 (1480)       the candidate v0.2.1-rc.1
-0.2.1-rc.2+0a1b2c3 (1484)       the candidate v0.2.1-rc.2
-0.2.1+7d8e9f0 (1485)            the release v0.2.1
+0.2.0+91c3e5a (146000)            the release v0.2.0
+0.2.1-dev+abc1234 (147600)        a build of main after it
+0.2.1-dev+abc1234.dirty (147600)  the same, built locally with uncommitted changes
+0.2.1-rc.1+def5678 (148000)       the candidate v0.2.1-rc.1
+0.2.1-rc.2+0a1b2c3 (148400)       the candidate v0.2.1-rc.2
+0.2.1+7d8e9f0 (148500)            the release v0.2.1
 ```
 
 ### Version
@@ -106,10 +107,13 @@ Pick the regime by what is being versioned. The two coexist: a service at
   field
 - **`.dirty`** is added by the build when `git status --porcelain` isn't
   empty. Nobody types it, and CI never shows it
-- **`<buildCode>`** is `git rev-list --count HEAD`, plus the integer in
-  `build-offset.txt` when the repo has one. The offset lets a repo adopt
-  the scheme above a number its store record already holds. Whether the
-  count also reserves room for hotfix lines is open (tradeoffs §12 l)
+- **`<buildCode>`** is the commit count with room for a line: the count at
+  the point the branch left `main`, times 100, plus the commits on the
+  branch since. On `main` that is the count times 100. A line's builds so
+  sit above the release they fix and below `main`'s next build, and no two
+  commits share a number. A line has room for 99 commits
+- **`build-offset.txt`**, when a repo has one, is added to it, so a repo can
+  adopt the scheme above a number its store record already holds
 - **Full history in CI**: `fetch-depth: 0` on every checkout that computes
   a build code
 - **Baked in at build time**, never read from git or the server at runtime,
@@ -162,8 +166,9 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | The ref | A branch or a tag | Where the cut's commit goes |
 
 1. Refuse unless the tree is clean and CI is green on the ref's head.
-2. Work out the target, `X.Y.Z`: the last published release reachable from
-   the ref, bumped by the level.
+2. Work out the target, `X.Y.Z`: the last published release, bumped by the
+   level. On `main` that is the highest published release anywhere; on a
+   line, the highest in the line's range.
 3. Write the target into `version.txt` and the fields that follow it, if it
    isn't there. Fold the pending `.changelog/` fragments into
    `## [vX.Y.Z]`, adding to that section if an earlier candidate started
@@ -192,7 +197,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **A version is used up when it is published, not when it is tagged.** If
   `vX.Y.Z` exists and was never published, the next release cut at that
   target tags `vX.Y.Z+2`, then `+3`. It is the same version and the same
-  changelog section, and its artifacts read `X.Y.Z`
+  changelog section, and its artifacts read `X.Y.Z`. The tag's `+2` and an
+  artifact's `+<sha>` are separate: neither appears in the other
 - **The cut builds nothing and uploads nothing.** The tag push starts
   `release.yml`
 - **Pushed by a GitHub App token** held in the `release` GitHub
@@ -280,6 +286,11 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **`+N` is SemVer's own slot for "the same version, another build"**, so
   every tool that reads the tag still reads `X.Y.Z`. Precedence ignores it,
   which is right: only one of them is ever public
+- **`+N` can't rescue a tag-published artifact.** Go turns a tag with build
+  metadata into a pseudo-version, Swift Package Manager treats `0.2.1` and
+  `0.2.1+2` as the same version, and either way the first tag was already
+  fetchable. For those, cut a candidate first: an `rc` costs nothing to
+  leave behind, and a consumer can install it by name to try it
 
 ## Per-platform surfaces
 
@@ -289,13 +300,13 @@ bake-in table in today's `versioning.md` carry over as they are.
 
 | Artifact | Fields | A `dev` build | A candidate | The release | `prod` promotion |
 | --- | --- | --- | --- | --- | --- |
-| iOS, macOS app | `CFBundleShortVersionString`, `CFBundleVersion`, About | `0.2.1`, `1476`, `0.2.1-dev+…` | `0.2.1`, `1480`, `0.2.1-rc.1+…` | `0.2.1`, `1485`, `0.2.1+…` | The Prod upload is submitted, then released |
-| Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `1476` | `0.2.1-rc.1`, `1480` | `0.2.1`, `1485` | Promote the release to production |
+| iOS, macOS app | `CFBundleShortVersionString`, `CFBundleVersion`, About | `0.2.1`, `147600`, `0.2.1-dev+…` | `0.2.1`, `148000`, `0.2.1-rc.1+…` | `0.2.1`, `148500`, `0.2.1+…` | The Prod upload is submitted, then released |
+| Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `147600` | `0.2.1-rc.1`, `148000` | `0.2.1`, `1485` | Promote the release to production |
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
-| CLI | `--version`, release assets | `0.2.1-dev+abc1234 (1476)` | `0.2.1-rc.1+def5678 (1480)`, on a GitHub pre-release | `0.2.1+7d8e9f0 (1485)` | Publish the GitHub Release, then tap and bucket |
-| npm package | `package.json`, dist-tag | `0.2.1-dev.1476` on `dev`, if published | `0.2.1-rc.1` on `next`, if published | `0.2.1` | `latest` |
-| PyPI package | The package version | `0.2.1.dev1476` | `0.2.1rc1` | `0.2.1` | Publish |
+| CLI | `--version`, release assets | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then tap and bucket |
+| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` on `next`, if published | `0.2.1` | `latest` |
+| PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1` | `0.2.1` | Publish |
 | VS Code extension | `package.json` | `0.2.1`, installed from the file | `0.2.1`, installed from the file | `0.2.1` | Publish to Marketplace and Open VSX |
 | GitHub Action | Tags | `main` | `v0.2.1-rc.1` | `v0.2.1` | Move `v0` and `v0.2` |
 | Go module, Swift package | Tags | A pseudo-version or branch | `v0.2.1-rc.1`, installable on request | `v0.2.1`, public at the tag | None |
@@ -377,7 +388,8 @@ One version line per repo (open: tradeoffs §12 d).
   install them together
 - **A separate line needs a reason**: the part has outside consumers of its
   own version (a published CLI or package inside a product repo), or a
-  review cycle the rest shouldn't wait for (a store app). It then has its
+  review cycle the rest shouldn't wait for, or a version its users read
+  (a store app, on both counts). It then has its
   own `version.txt`, `CHANGELOG.md`, and tags prefixed with its folder
   (`cli/v1.4.0`; patterns need `**/v*.*.*`, since `*` stops at `/`)
 - **What isn't released has no version**: `shared/`, `internal/`, `tests/`
@@ -434,14 +446,169 @@ A fix to a released line without the newer work on `main`.
 
 - **The line is the one a cut makes when it is pointed at a tag.** A fix
   that has to land first needs the branch first, which is one command
-- **A line's build code is lower than `main`'s** and can equal one `main`
-  used. The SHA tells them apart
-- **Play and the Mac App Store need a build number above the one in
-  production**, across versions. Override the build code for that upload
-  and note it in the release. iOS needs nothing: its build numbers are
-  unique per version
+- **A line's build codes sit between the release it fixes and `main`'s
+  next build**, so Play and the stores take them without an override
+- **The Mac App Store wants every upload to a record to be higher than the
+  last.** A line's build can't follow a newer build from `main` on the same
+  record, which can happen on the Beta record while a later candidate is
+  out. Skip that flavor for the hotfix
 - **In a monorepo the line covers every deployable**, and the cut on it
   builds the ones the fix touched
+
+## Worked flows
+
+Made-up commits. Each table row is a commit or a dispatch: what ran, what a
+build from it reads, and where it landed.
+
+| Stage | Servers it uses | An app | A package or CLI |
+| --- | --- | --- | --- |
+| `dev` | dev | Dev flavor | `dev` dist-tag |
+| `test` | test | Test flavor | None |
+| `beta` | prod | Beta flavor | A pre-release, `next` |
+| `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
+
+### 1. The happy path
+
+```mermaid
+gitGraph
+  commit id: "91c3e5a" tag: "v0.2.0"
+  commit id: "a1f0c22"
+  commit id: "abc1234"
+  commit id: "def5678" tag: "v0.2.1-rc.1"
+  commit id: "0a1b2c3"
+  commit id: "5c6d7e8" tag: "v0.2.1-rc.2"
+  commit id: "7d8e9f0" tag: "v0.2.1"
+  commit id: "b2c3d4e"
+```
+
+| Commit | What happened | What ran | A build reads | Lands in |
+| --- | --- | --- | --- | --- |
+| `91c3e5a` | `0.2.0` is live | | `0.2.0+91c3e5a (146000)` | `prod` |
+| `a1f0c22` | The same cut left `version.txt` at `0.2.1` | `dev.yml` | `0.2.1-dev+a1f0c22 (146100)` | `dev` |
+| `abc1234` | A feature PR merged | `dev.yml` | `0.2.1-dev+abc1234 (146200)` | `dev` |
+| `def5678` | `cut.yml --ref main -f type=rc -f level=patch` | `release.yml`, then `promote.yml -f tag=v0.2.1-rc.1 -f stage=test` by itself | `0.2.1-rc.1+def5678 (146300)` | `test` |
+| | The Owner promotes | `promote.yml -f tag=v0.2.1-rc.1 -f stage=beta` | The same build | `beta` |
+| `0a1b2c3` | A bug found in beta; the fix merged | `dev.yml` | `0.2.1-dev+0a1b2c3 (146400)` | `dev` |
+| `5c6d7e8` | `cut.yml --ref main -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (146500)` | `test`, `beta` |
+| `7d8e9f0` | `cut.yml --ref main -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (146600)` | `test` |
+| | The Owner promotes | `promote.yml -f tag=v0.2.1 -f stage=prod` | The same build | `prod`: servers, the stores, registries |
+| `b2c3d4e` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
+
+A cut's commit is also a commit on `main`, so `dev.yml` builds it as a dev
+build too.
+
+### 2. App Review rejects the release
+
+Picks up at `7d8e9f0`. The Prod upload was submitted and rejected, and the
+fix needs a new binary. Nothing was published, so `0.2.1` isn't used up.
+
+```mermaid
+gitGraph
+  commit id: "7d8e9f0" tag: "v0.2.1"
+  commit id: "b2c3d4e"
+  commit id: "c4d5e6f"
+  commit id: "4e5f6a7" tag: "v0.2.1+2"
+  commit id: "d6e7f80"
+```
+
+| Commit | What happened | What ran | A build reads | Lands in |
+| --- | --- | --- | --- | --- |
+| `7d8e9f0` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | Rejected. Its GitHub Release stays a draft |
+| `c4d5e6f` | The fix merged | `dev.yml` | `0.2.2-dev+c4d5e6f (146800)` | `dev` |
+| `4e5f6a7` | `cut.yml --ref main -f type=release -f level=patch`. The last published release is still `0.2.0`, so the target is `0.2.1`; `v0.2.1` is taken, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146900)` | `test` |
+| | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146900` | `prod`. Its GitHub Release is published |
+| `d6e7f80` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (147000)` | `dev` |
+
+The tag's `+2` and the build's `+4e5f6a7` are separate things. The cut here
+is on `main`, so it ships everything on `main`; to resubmit the fix alone,
+put it on a line as in flow 4.
+
+### 3. A hotfix from `main`
+
+`0.2.1` is live and `main` holds nothing else unreleased, so the fix goes
+forward.
+
+```mermaid
+gitGraph
+  commit id: "7d8e9f0" tag: "v0.2.1"
+  commit id: "b2c3d4e"
+  commit id: "e1f2a3b"
+  commit id: "f3a4b5c" tag: "v0.2.2"
+  commit id: "a9b8c7d"
+```
+
+| Commit | What happened | What ran | A build reads | Lands in |
+| --- | --- | --- | --- | --- |
+| `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (146800)` | `dev` |
+| `f3a4b5c` | `cut.yml --ref main -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (146900)` | `test` |
+| | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod` |
+
+### 4. A hotfix to a release `main` has moved past
+
+`0.2.1` is live. `main` already carries `0.3.0` work, with a candidate in
+beta.
+
+```mermaid
+gitGraph
+  commit id: "7d8e9f0" tag: "v0.2.1"
+  branch release/v0.2
+  checkout main
+  commit id: "b2c3d4e"
+  commit id: "11aa22b"
+  commit id: "33cc44d" tag: "v0.3.0-rc.1"
+  checkout release/v0.2
+  commit id: "9a8b7c6"
+  commit id: "6f5e4d3" tag: "v0.2.2"
+  commit id: "2b1a0f9"
+  checkout main
+  commit id: "5d4c3b2"
+```
+
+| Commit | Branch | What happened | What ran | A build reads | Lands in |
+| --- | --- | --- | --- | --- | --- |
+| `33cc44d` | `main` | `cut.yml --ref main -f type=rc -f level=minor` | `release.yml`; promoted to `beta` | `0.3.0-rc.1+33cc44d (146900)` | `test`, `beta` |
+| | | The line is created at `v0.2.1` | | | |
+| `9a8b7c6` | `release/v0.2` | The fix merged to the line | Nothing: `dev.yml` is `main` only | | |
+| `6f5e4d3` | `release/v0.2` | `cut.yml --ref release/v0.2 -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `prod`. `0.3.0` isn't released, so `0.2.2` is the newest and the pointers move |
+| `5d4c3b2` | `main` | The cut's PR back: the fix and the `[v0.2.2]` changelog section | `dev.yml` | `0.3.0-dev+5d4c3b2 (147000)` | `dev` |
+
+The line's build codes, `146601` to `146603`, sit between the release
+they fix (`146600`) and `main`'s next commit (`146700`).
+
+### 5. Releasing exactly what a candidate tested
+
+`rc.2` passed, and `main` has since taken work meant for later. The release
+cut is pointed at the candidate's tag.
+
+```mermaid
+gitGraph
+  commit id: "5c6d7e8" tag: "v0.2.1-rc.2"
+  branch release/v0.2
+  checkout main
+  commit id: "aa11bb2"
+  commit id: "cc33dd4"
+  checkout release/v0.2
+  commit id: "e7f8a9b" tag: "v0.2.1"
+  commit id: "0f1e2d3"
+  checkout main
+  commit id: "6a5b4c3"
+```
+
+| Commit | Branch | What happened | What ran | A build reads | Lands in |
+| --- | --- | --- | --- | --- | --- |
+| `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (146700)` | `dev` |
+| `e7f8a9b` | `release/v0.2` | `cut.yml --ref v0.2.1-rc.2 -f type=release -f level=patch`. The cut creates the line at the tag | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`, then `prod` on a promotion |
+| `6a5b4c3` | `main` | The cut's PR back: the dated changelog section, and `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
+
+### Where a cut can be pointed
+
+| `--ref` | The cut's commit lands on | Use it for |
+| --- | --- | --- |
+| `main` | `main` | A candidate. A release, when `main` holds nothing the candidate didn't |
+| A line, `release/v0.2` | That line | A hotfix, or another cut on a line |
+| A tag, `v0.2.1-rc.2` | `release/v0.2`, created at the tag | A release of exactly what that candidate tested |
+| A bare commit | Nowhere: GitHub dispatches on a branch or a tag | Branch or tag it first |
 
 ## Workflows
 

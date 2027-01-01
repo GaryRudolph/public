@@ -40,7 +40,7 @@ The flow the Owner walked on 2027-01-01, Variant F in §7. Keep SemVer and
 | What `main` is called | `version.txt` holds the next patch after a release; a dev build reads `0.2.1-dev+<sha> (<buildCode>)` | The last release's number, which ties with it |
 | Candidate | `vX.Y.Z-rc.N`, shown in the artifact | Abandoning a failed candidate's number; an `rc` a person can't see |
 | A failed release | Cut again as `vX.Y.Z+N` while it is unpublished | The next patch |
-| Build number | `git rev-list --count HEAD`, plus a per-repo offset where history demands one | CI run number, timestamp |
+| Build number | The commit count times 100, plus commits on a line, so a hotfix has room | Plain commit count, CI run number, commit time |
 | Promotion | A tag is built once and the same bytes move between stages | Rebuild per server environment |
 | Workflows | One trigger each: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` | One workflow that tags and publishes |
 | App flavors | Dev gets every merge. Test, Beta and Prod are built from release tags | One app record for everything |
@@ -352,13 +352,16 @@ from a release branch after unstable builds from HEAD") and moved its Mac
 build number to the commit date. Signal reserves a hundred hotfix slots
 under every Android build number.
 
-Pick, as drafted: commit count, plus an optional committed offset so a
+Decided (Owner, 2027-01-01): commit count with room, the second row. The
+two paragraphs below are how it was weighed.
+
+As first drafted: commit count, plus an optional committed offset so a
 repo whose store record already holds a higher number can adopt it
 (deskhound is past 100,096) and a merged or split repo stays monotonic,
 with a by-hand override for hotfixes. Today's standard also says Apple is
 unaffected, which is true of iOS only.
 
-Under review (§12 l): commit count with room. It keeps the number
+The alternative that won: commit count with room. It keeps the number
 readable and derived from git, and makes the ordinary hotfix need no
 override. It depends on §6.8's rule that only a cut uploads to the Prod
 record: if `main`'s builds go there too, no amount of room helps. The cost
@@ -683,27 +686,27 @@ release is cut as `v2.5.0` and built on its own. `main` reads
 
 ```mermaid
 flowchart TD
-  M["merge to main<br/>2.5.0-dev+abc1234 (1469)"] --> D["dev<br/>dev.yml"]
+  M["merge to main<br/>2.5.0-dev+abc1234 (146900)"] --> D["dev<br/>dev.yml"]
   M --> C["cut.yml<br/>type=rc"]
-  C --> T["tag v2.5.0-rc.1<br/>release.yml builds<br/>2.5.0-rc.1+def5678 (1470)"]
+  C --> T["tag v2.5.0-rc.1<br/>release.yml builds<br/>2.5.0-rc.1+def5678 (147000)"]
   T --> TE["test<br/>auto"]
   TE --> BE["beta<br/>promote.yml"]
-  BE -. "fails" .-> R2["fix, cut type=rc<br/>v2.5.0-rc.2 (1473)"]
+  BE -. "fails" .-> R2["fix, cut type=rc<br/>v2.5.0-rc.2 (147300)"]
   R2 --> TE
   BE --> RC["cut.yml<br/>type=release"]
-  RC --> RT["tag v2.5.0<br/>release.yml builds<br/>2.5.0+7d8e9f0 (1474)"]
+  RC --> RT["tag v2.5.0<br/>release.yml builds<br/>2.5.0+7d8e9f0 (147400)"]
   RT --> TE2["test<br/>auto"]
   TE2 --> PR["prod<br/>promote.yml"]
 ```
 
 | Step | Tag | Version string | Where |
 | --- | --- | --- | --- |
-| Merge | none | `2.5.0-dev+abc1234 (1469)` | dev |
-| Cut a candidate | `v2.5.0-rc.1` | `2.5.0-rc.1+def5678 (1470)` | test, automatically; beta on a promotion |
-| It fails; fix merged; cut again | `v2.5.0-rc.2` | `2.5.0-rc.2+0a1b2c3 (1473)` | test, then beta |
-| Cut the release | `v2.5.0` | `2.5.0+7d8e9f0 (1474)` | test, automatically; then beta and prod on a promotion |
-| App Review rejects it; fix; cut the release again | `v2.5.0+2` | `2.5.0+4e5f6a7 (1477)` | test, then prod |
-| Merge after the release | none | `2.5.1-dev+9f8e7d6 (1479)` | dev |
+| Merge | none | `2.5.0-dev+abc1234 (146900)` | dev |
+| Cut a candidate | `v2.5.0-rc.1` | `2.5.0-rc.1+def5678 (147000)` | test, automatically; beta on a promotion |
+| It fails; fix merged; cut again | `v2.5.0-rc.2` | `2.5.0-rc.2+0a1b2c3 (147300)` | test, then beta |
+| Cut the release | `v2.5.0` | `2.5.0+7d8e9f0 (147400)` | test, automatically; then beta and prod on a promotion |
+| App Review rejects it; fix; cut the release again | `v2.5.0+2` | `2.5.0+4e5f6a7 (147700)` | test, then prod |
+| Merge after the release | none | `2.5.1-dev+9f8e7d6 (147900)` | dev |
 
 What it costs: the release isn't the bytes the candidates' testers ran. It
 is their source plus a commit that changes only version files and the
@@ -1027,14 +1030,15 @@ Decided by the Owner, 2027-01-01:
 - **The release is tagged before it is built.**
 - **Words**: stage, server environment, GitHub environment.
 - **The stage is called `test`** (was g).
+- **The build number** (was l): the commit count at the branch point times
+  100, plus commits on the line.
 
 Proposed in answer to the Owner and not yet confirmed: a release that
 fails before it is published is cut again as `vX.Y.Z+N`; the level is
 relative to the last published release, so there is no "none"; a cut
 pointed at a tag creates the line branch.
 
-Open. The draft standard assumes the first answer to each, except l,
-where it still shows today's form.
+Open. The draft standard assumes the first answer to each.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
@@ -1044,7 +1048,6 @@ where it still shows today's form.
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
-| l | Build number (§6.6) | Commit count with room: branch-point count times 100, plus commits on the line | Plain commit count with a by-hand override, as drafted; or commit time, which covers every case and reads badly |
 
 ## 13. Sources
 
