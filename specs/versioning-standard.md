@@ -8,9 +8,9 @@ that were turned down and the evidence from the repos are in
 Status: proposed, and it assumes the recommended answer to each open
 decision in the tradeoffs doc (§12). Not in force: `standards/versioning.md`
 is unchanged. The plan that applies it runs `personal-mvb` over each rule
-here before any of them is written into `plugins/`. One decision would
-change the examples throughout: the dev build name (tradeoffs §12 k). This
-draft shows today's form.
+here before any of them is written into `plugins/`. Two decisions would
+change the examples throughout: the dev build name and the build number
+(tradeoffs §12 k and l). This draft shows today's forms.
 
 | Today's standard | Proposed |
 | --- | --- |
@@ -183,7 +183,16 @@ A tag is a candidate. `release.yml`, on the tag push:
 
 ## Promote
 
-`release.yml`, dispatched with `tag` and `stage`.
+`release.yml`, dispatched from the tag with a `stage`:
+`gh workflow run release.yml --ref v2.5.0 -f stage=prod`.
+
+- **A promotion makes no tag and no commit.** The cut's tag names the
+  candidate. The promotion is recorded as a deployment in the stage's
+  GitHub environment, with the tag as its ref, so "what is in `prod`" is
+  that environment's latest deployment
+- **The run's ref is the candidate.** It reads the manifest from the tag's
+  GitHub Release and deploys what the manifest names. A run from a branch
+  is refused by the environment
 
 - **Promotion moves the shelf's bytes. It never builds.** If the artifact
   isn't on the shelf, the run fails
@@ -380,11 +389,11 @@ When a released line needs a fix without newer work.
 | The dev deploy | Merge to `main` | Builds and deploys `dev`. A Dev-flavor upload for apps |
 | `cut.yml` | Dispatch: `level` | The release commit and the tag. Builds nothing |
 | `release.yml` | Tag push | Builds once, shelves, deploys to the first stage |
-| `release.yml` | Dispatch: `tag`, `stage` | Promotes, redeploys or rolls back. Never builds |
+| `release.yml` | Dispatch from the tag: `stage` | Promotes, redeploys or rolls back. Never builds |
 
 - **The same two names in every repo**, so a handoff reads the same
   everywhere: `gh workflow run cut.yml -f level=minor`, then
-  `gh workflow run release.yml -f tag=v2.5.0 -f stage=prod`
+  `gh workflow run release.yml --ref v2.5.0 -f stage=prod`
 - **A repo with many deployables keeps one `release.yml`** that calls a
   reusable workflow per deployable
 - **`personal-release` carries the templates** and the facts script

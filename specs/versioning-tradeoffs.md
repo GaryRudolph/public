@@ -308,22 +308,51 @@ outside testers.
 
 ### 6.6 The build number
 
-| Source | For | Against |
-| --- | --- | --- |
-| Commit count (today) | Same commit, same number, anywhere. Nothing to store | Needs full history. A hotfix line's count is lower than `main`'s and can repeat a number `main` used. Merging or splitting repos moves it |
-| CI run number (deskhound) | Always increases, no history needed | A re-run changes it. Local builds have none. Tied to one workflow in one CI |
-| Timestamp | Always increases | Not reproducible. Overflows Play's limit in the obvious encodings |
+The one integer a store orders by: Apple's build number (`CFBundleVersion`),
+Android's `versionCode`, this standard's build code. The stores' rules
+differ, and the strictest one decides:
 
-Pick: commit count, plus an optional committed offset so a repo whose store
-record already holds a higher number can adopt it (deskhound is past
-100,096) and a merged or split repo stays monotonic. The hotfix weakness
-stays a documented caveat: the SHA tells two equal counts apart, and the
-stores that need a number above the one in production get an override.
-That is Play today, and the Mac App Store too, which today's standard
-misses: it says Apple is unaffected, which is true of iOS only. Tailscale
-hit the same wall ("issues when doing cherrypick stable builds from a
-release branch after unstable builds from HEAD") and Signal reserves a
-hundred hotfix slots under every build number to avoid it.
+| Store | Rule |
+| --- | --- |
+| iOS | Unique within a version. A new version may use a lower number |
+| Mac App Store | Must rise with every upload, across versions |
+| Google Play | Never reused. Users move only to a higher one |
+| All three | A version below the released one can't ship, so a store hotfix is always a fix to the live release, never to an older line |
+
+| Source | Hotfix to the live release | Hotfix when a newer candidate is already uploaded | Same commit, same number | Looks like |
+| --- | --- | --- | --- | --- |
+| Commit count (today) | Works only while `main` has more commits since the tag than the line does, and only if `main`'s builds never went to the Prod record. Otherwise an override by hand | Override on Mac | Yes | `1505` |
+| Commit count with room: count at the branch point times 100, plus commits on the line | Always: the line's numbers sit between the release and `main`'s next build | Override on Mac, or cut from `main` | Yes | `150500`, hotfix `150502` |
+| Commit time: seconds since a fixed date | Always | Always: a later commit is a higher number on any branch | Yes | `63072000` |
+| CI run number (deskhound) | Always | Always | No: a re-run changes it, and local builds have none | `96` |
+
+How today's scheme fails, with `2.5.0` cut at build `1505`: the hotfix
+line's first commits are `1506` and `1507`, which are also two different
+commits on `main`. If `main`'s builds reached the same store record, Play
+has already seen `1507`, and the Mac App Store has seen higher. That is
+passbroker-commercial as wired today, where every merge uploads the Prod
+flavor.
+
+Tailscale hit the same wall ("issues when doing cherrypick stable builds
+from a release branch after unstable builds from HEAD") and moved its Mac
+build number to the commit date. Signal reserves a hundred hotfix slots
+under every Android build number.
+
+Pick, as drafted: commit count, plus an optional committed offset so a
+repo whose store record already holds a higher number can adopt it
+(deskhound is past 100,096) and a merged or split repo stays monotonic,
+with a by-hand override for hotfixes. Today's standard also says Apple is
+unaffected, which is true of iOS only.
+
+Under review (§12 l): commit count with room. It keeps the number
+readable and derived from git, and makes the ordinary hotfix need no
+override. It depends on §6.8's rule that only a cut uploads to the Prod
+record: if `main`'s builds go there too, no amount of room helps. The cost
+is two more digits on every build in every repo, and a one-time jump in
+each repo's number (upward, so the stores accept it). The case it doesn't
+cover, a Mac hotfix while a newer candidate is already on TestFlight, is
+cut from `main` or overridden. Commit time covers that too, at the price
+of a number nobody can read aloud.
 
 ### 6.7 Rebuild or promote
 
@@ -363,7 +392,25 @@ and Prod, with beta as a TestFlight group on the Prod record.
 Pick: two files with the same names everywhere. `cut.yml` is dispatched
 with a level and makes the release commit and the tag. `release.yml` runs
 on the tag push (build once, deploy to the first stage) and on dispatch
-with a tag and a stage (promote, redeploy or roll back, never rebuild).
+from the tag with a stage (promote, redeploy or roll back, never rebuild).
+
+A promotion makes no tag. The cut's tag is the only one, and it names the
+candidate for good. What moves is a pointer:
+
+| What | Where it's recorded |
+| --- | --- |
+| Which candidate | The ref the run was dispatched from: `gh workflow run release.yml --ref v2.5.0 -f stage=prod` |
+| What the candidate is made of | The manifest on the tag's GitHub Release: image digests, file checksums, store build numbers |
+| What is in each stage | The stage's GitHub environment: each promotion is a deployment there, with the tag as its ref |
+| That it's public | The GitHub Release leaves draft at `prod`, and the platform's own pointer moves: traffic, a Play track, a dist-tag, `v2` |
+
+Running from the tag means the workflow and its scripts are the tag's own,
+and the environment's rule ("only `v*.*.*` tags deploy here") is what
+keeps a branch from deploying to a stage. The alternatives were a moving
+tag or branch per stage (`prod` pointing at a commit), which is a second
+thing in git to force-move and keep honest, and an approval step inside
+the tag's run, which private repos don't get below Enterprise and which
+expires after 30 days.
 
 The button is the dispatch, not an environment approval. Required
 reviewers exist only for public repos below GitHub Enterprise, and for one
@@ -790,8 +837,8 @@ Other data assets, by the same rule:
 
 ## 12. Open decisions
 
-The draft standard assumes the first answer to each, except k, where it
-still shows today's form.
+The draft standard assumes the first answer to each, except k and l, where
+it still shows today's forms.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
@@ -806,6 +853,7 @@ still shows today's form.
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
 | k | Dev build name (§6.4) | `<next patch>-dev+<sha> (<buildCode>)`: sorts after the last release and before the next | Keep `<last cut>+<sha> (<buildCode>)`, which ties with the release, and project to `-dev.N` only for registries |
+| l | Build number (§6.6) | Commit count with room: branch-point count times 100, plus commits on the line | Plain commit count with a by-hand override, as drafted; or commit time, which covers every case and reads badly |
 
 ## 13. Sources
 
