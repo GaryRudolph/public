@@ -247,10 +247,32 @@ After `2.4.0` ships, a build of `main` can say:
 | Next patch, pre-release | `2.4.1-dev.1469+abc1234` | Sorts correctly after `2.4.0`. Legal on npm and PyPI. Go's own pseudo-versions have this shape | Claims `2.4.1` when the release may be `2.5.0`. A second display format |
 | No version | `0.0.0-dev.<time>.g<sha>` (nowline's canary) | Honest: it's no release | Says nothing about which line it's on |
 
-Pick: keep today's form everywhere a person reads it, and use the next-patch
-pre-release only as the projection for a registry that needs an orderable
-version (npm's `next`, a PyPI dev release), the same way Maven gets
-`-SNAPSHOT` today.
+How each sorts, which is where today's form is weakest. SemVer ignores
+build metadata for precedence, so `0.2.1+abc1234` doesn't sort after
+`0.2.1`: it ties with it, and with every other dev build on that version.
+
+| Form | Order under SemVer |
+| --- | --- |
+| Today's | `0.2.1` = `0.2.1+abc1234` = `0.2.1+def5678` < `0.2.2` < `0.3.0` < `1.0.0` |
+| Next patch, pre-release | `0.2.1` < `0.2.2-dev.1469` < `0.2.2-dev.1473` < `0.2.2` < `0.3.0` < `1.0.0` |
+
+Both put a dev build before the next release whatever that turns out to
+be. Only the second puts it after the last one, and orders dev builds
+among themselves. Under today's form that order exists only in the build
+code, outside the version, so anything that compares versions (a registry,
+an updater, a store's version field) can't see it.
+
+Pick, as drafted: keep today's form everywhere a person reads it, and use
+the next-patch pre-release only as the projection for a registry that needs
+an orderable version (npm's `next`, a PyPI dev release), the same way Maven
+gets `-SNAPSHOT` today.
+
+Under review (§12 k): making the next-patch form the one form,
+`0.2.2-dev+abc1234 (1469)`. It claims only "at least `0.2.2`", which is
+true of any next release, it needs no separate registry projection, and a
+store's version field for a dev build (`0.2.2`) is then above the released
+one, which removes the closed-train problem below. The cost is changing
+what every repo on the standard prints today.
 
 One platform rule forces the flavor layout (§6.8): Apple doesn't let a
 version number be reused, and App Store Connect closes a version to new
@@ -529,6 +551,16 @@ the cut and prod.
 | Terraform root | Nothing: the tag is the artifact | Git | Apply the tag | n/a | Apply the tag | Same config, a fresh plan per stage |
 | Model pack | The pack archive and its manifest | Release asset, by sha256 | Dev app record | Beta | Prod app record | Yes, and it has to be (§11) |
 
+For a store app, "promote" never moves a binary between flavors, because
+it can't: each flavor is its own signed binary on its own app record, with
+its own asset-pack uploads. The cut builds every flavor's binary at once,
+from one tag, and uploads them all to TestFlight then, so Apple holds
+them. Promotion is distribution of an upload that already exists: release
+the Test build to its group, then the Beta build to its group, then submit
+the Prod build for review. The only step where the same bytes move is
+TestFlight to the App Store, on the Prod record. What ties the flavors
+together is the tag, the version and the build code, not the binary.
+
 Most of these have a native "hold, then release" that the shelf can use
 instead of a file: a TestFlight build (for 90 days), a Play track, a Cloud
 Run revision tagged with no traffic, a Firebase Hosting version cloned from
@@ -717,7 +749,8 @@ Other data assets, by the same rule:
 
 ## 12. Open decisions
 
-The draft standard assumes the first answer to each.
+The draft standard assumes the first answer to each, except k, where it
+still shows today's form.
 
 | | Decision | Recommended | Alternative |
 | --- | --- | --- | --- |
@@ -731,6 +764,7 @@ The draft standard assumes the first answer to each.
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | i | Model packs | Contract in the pack id, SemVer, pinned sources, archive on a release | Keep the signature string, add only pinning and a shelf |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
+| k | Dev build name (§6.4) | `<next patch>-dev+<sha> (<buildCode>)`: sorts after the last release and before the next | Keep `<last cut>+<sha> (<buildCode>)`, which ties with the release, and project to `-dev.N` only for registries |
 
 ## 13. Sources
 

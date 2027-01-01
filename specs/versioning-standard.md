@@ -8,7 +8,9 @@ that were turned down and the evidence from the repos are in
 Status: proposed, and it assumes the recommended answer to each open
 decision in the tradeoffs doc (§12). Not in force: `standards/versioning.md`
 is unchanged. The plan that applies it runs `personal-mvb` over each rule
-here before any of them is written into `plugins/`.
+here before any of them is written into `plugins/`. One decision would
+change the examples throughout: the dev build name (tradeoffs §12 k). This
+draft shows today's form.
 
 | Today's standard | Proposed |
 | --- | --- |
@@ -19,6 +21,7 @@ here before any of them is written into `plugins/`.
 | One version line per deployable | One version line per repo, and a cut builds only what changed |
 | Release workflow, plus per-platform publish workflows | `cut.yml` and `release.yml`, the same names in every repo |
 | Model assets not covered | A pack is an artifact with a contract, a version, a digest and stages |
+| Contract hotfixes named `v2.1` | The name stays `v2`. The contract's document carries `2.1.0` |
 | Unchanged | SemVer, integer-major contracts, `version.txt` holds the last cut, the lazy bump, `<version>+<sha> (<buildCode>)`, commit-count build code, no suffixes by default, hotfix lines |
 
 Contents: [Two regimes](#two-regimes) · [Version, build, stage](#version-build-stage) · [Stages](#stages) · [Cut](#cut) · [Candidate](#candidate) · [Promote](#promote) · [Per-platform surfaces](#per-platform-surfaces) · [App flavors](#app-flavors) · [Monorepos](#monorepos) · [Model and data assets](#model-and-data-assets) · [Hotfix](#hotfix) · [Workflows](#workflows)
@@ -30,11 +33,18 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 | Regime | Use for | Format |
 | --- | --- | --- |
-| 1. Integer major | What consumers code or store data against: URL API paths, wire and RPC schemas, file formats, database and index formats, a model's embedding space | `v1`, `v2` (`vN.x` only for a hotfix) |
+| 1. Integer major | What consumers code or store data against: URL API paths, wire and RPC schemas, file formats, database and index formats, a model's embedding space | `v1`, `v2` |
 | 2. SemVer 2.0 | What ships: service images, apps, CLIs, packages, extensions, actions, infra roots, model packs | `MAJOR.MINOR.PATCH`, tagged `vMAJOR.MINOR.PATCH` |
 
 - **A contract bumps only when it breaks**, and the new major ships beside
   the old one, which keeps serving until its consumers have moved
+- **The integer is a SemVer major with the rest left off the name.**
+  Consumers address the major and nothing else, because additive and
+  corrective changes never ask them to choose. The contract's own document
+  may carry the full version, with its major equal to the name: an OpenAPI
+  `info.version: 1.3.0` behind `/api/v1`, where the minor counts additions
+  and the patch corrections. Minor and patch never appear in a path, a
+  header or a file's version line
 - **A contract is not a tag.** It lives where it is exposed (a path segment,
   a `{Product}-Version` header, a line in the file, a pack id) and the
   artifact that implements it is tagged under Regime 2
