@@ -34,9 +34,9 @@ released and `main` is on `0.2.1`.
   version is `0.2.1` there and the build number tells them apart. Play shows
   `versionName`, so it carries the label, never the `+<sha>`
 - **An Android hotfix takes no build code override.** When the internal
-  track holds a higher code, its Play upload goes straight to production, at
-  the `prod` promotion. Google's docs don't cover a lower code following a
-  higher one there, so the first Android app to ship checks it live
+  track holds a higher code, its bundle waits on the tag's GitHub Release,
+  and the `prod` promotion uploads it straight to production. Google's docs
+  don't cover that last case, so the first Android app to ship checks it live
 - **`beta` is an opt-in pointer on the production path, named `beta`
   wherever the platform lets us name it.** A tester asks for it; nobody
   gets it by default:
@@ -231,7 +231,7 @@ The forms we **produce**. What each surface accepts is in
 <version>         ::= <release> ["-" <label>]
 <build-version>   ::= <version> "+" <build-meta>
 <build-meta>      ::= <sha-short> [".dirty"]
-<build-code>      ::= <numeric-id>    ; (commits at the branch point × 100) + commits since + build-offset.txt
+<build-code>      ::= <numeric-id>    ; (commits at the branch point × 100) + first-parent commits since + build-offset.txt
 <release-tag>     ::= [<component-path> "/"] "v" <release> ["-rc." <numeric-id> | "+" <numeric-id>]
                                       ; <component-path> is the component's folder: "api", "web/app"
 <contract-version> ::= "v" <numeric-id>

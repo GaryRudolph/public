@@ -208,7 +208,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 6. Tag it, annotated: `vX.Y.Z-rc.N` with the next free `N`; or `vX.Y.Z`; or
    for `level=build`, `vX.Y.Z+N` with the next free `N`.
 7. For a release on `main`, commit once more: `version.txt` to the next
-   patch.
+   patch, never below what it held.
 8. Make each tag's GitHub Release, an empty draft, so that a cut tag with
    no Release is a withdrawn one. Then push the branch and the tags in one
    `git push --atomic`; with more than three tags, the rest follow three at a
@@ -527,9 +527,9 @@ Say the reason when the branch is opened.
    merge isn't always simple. The cut already folded the fix's changelog
    fragment, so label that PR `no-changelog`.
 6. Close it: `branch.yml -f action=close`. It checks the release has been
-   promoted to `prod` and the branch's PR is merged, or that nothing cut on
-   the branch is in flight, then deletes the branch. Its dry run lists the
-   branch's commits that `main` doesn't have.
+   promoted to `prod` and the branch's PR is merged, or that nothing was cut
+   on the branch, or everything cut on it was withdrawn. Then it deletes the
+   branch. Its dry run lists the branch's commits that `main` doesn't have.
 
 - **One release branch per component at a time.** While it is open,
   `cut.yml` refuses that component on `main`, and `promote.yml` moves only
