@@ -81,8 +81,10 @@ Projects", writing down the reason for any pre-release. Also:
   target.
 
 Present the table of component, version, source, and any reason for
-deviating, and wait for approval before scaffolding (a dialog: `Approve`,
-or `Change` followed by a text question for what to change).
+deviating, with the project's stages (default `dev` and `prod`;
+`versioning.md` "Stages") and the artifacts it ships, and wait for approval
+before scaffolding (a dialog: `Approve`, or `Change` followed by a text
+question for what to change).
 
 ## 5. Scaffold to the standards
 
@@ -105,10 +107,15 @@ Then load only what the stack needs from `../personal-standards/standards/`:
 - `testing.md` plus `<language>/testing.md`: test layout and the first test
 - `documentation.md`: `README.md` with a "Requirements" section listing the
   version baseline; specs go in `specs/`
-- `versioning.md`: `version.txt`, `CHANGELOG.md` with `.changelog/`
-  fragments from the first commit, and the Release and Changelog
-  workflows (the `personal-release` skill's `setup.md`, "Set up
-  versioning in a repo" and "Changelog fragments")
+- `versioning.md`: the repo is on the release tooling from the first commit.
+  Follow the `personal-release` skill's
+  [`setup.md`](../personal-release/setup.md): "Set up versioning in a repo"
+  (`version.txt`), "Changelog fragments", "Build once and promote", and for a
+  monorepo with more than one component "Several components" (which has the
+  changelog index). Workflows: `build`, `cut`, `release`, `promote`, `branch`
+  and `changelog`, plus `dev` where there is a `dev` stage (with several
+  components, see "Several components"). Write `.github/release.json` with the
+  approved stages ([`design.md`](../personal-release/design.md) "release.json")
 - `makefile.md`: a self-documenting `Makefile` with the standard target
   vocabulary (the `personal-makefile` skill can audit it afterwards), and
   the `triage.yaml` its `doctor` runs, listing every tool `make ci` needs
@@ -142,6 +149,11 @@ the Owner. This skill asks nothing of its own; make sure the question was
 asked before reporting done, and say which way it went. When the baseline's
 dialog never ran (skipped, auto-resolved, or no dialog tool on a runner), report
 "no Merge deploys line, root merges off" instead of done.
+
+The closing report also lists what the Owner creates for the release tooling
+([`setup.md`](../personal-release/setup.md)): the GitHub environments
+(`release`, and one per stage; `<component>-<stage>` with several), the
+release App and the rulesets.
 
 A brand-new repo starts on `main`, a shared branch, so commits wait until
 the Owner asks (core.md); a task branch can follow once `main` has its first
