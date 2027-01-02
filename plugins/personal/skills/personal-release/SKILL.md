@@ -83,14 +83,17 @@ only: `-f components="api:minor web/app:patch"`.
 python3 scripts/release_facts.py            # add --next patch|minor|major to preview
 ```
 
-It reports the branch, whether the tree is clean or the clone is shallow,
-the commit count, the last v-tag and the commits since it, every version field
-and whether it matches `version.txt`, pre-release suffixes, the CHANGELOG's
-Unreleased entries, release tooling and checkout depth, the platform surfaces
-the repo appears to ship, and `/api/vN` contract paths. It makes no
-recommendation. Decide from these facts. With `cut.py`, `version.txt` is the
-version `main` is working toward, so leave `--next` off: the cut's dry run names
-the next version.
+It reports the branch, whether the tree is clean or the clone is shallow, the
+tags by version, and for each component the local build string, the last
+published release, the newest release tag and candidate, a release in flight, an
+open release branch, what each stage holds and the commits since the last
+published release. Then every version field and whether it matches the root
+`version.txt`, pre-release suffixes, the CHANGELOG's Unreleased entries, release
+tooling and checkout depth, the platform surfaces the repo appears to ship, and
+`/api/vN` contract paths. It only reads, and what it says it didn't check, it
+didn't: don't fill it in. It makes no recommendation. Decide from these facts.
+With `cut.py`, `version.txt` is the version `main` is working toward, so leave
+`--next` off: the cut's dry run names the next version.
 
 ## Cut a release
 
@@ -183,7 +186,9 @@ The standard's string is `<version>+<sha>[.dirty] (<buildCode>)`, labelled by
 who built it (versioning.md "Version and build"). A repo with
 `scripts/build_info.py` ([template](templates/build_info.py)) has one answer:
 `python3 scripts/build_info.py` for a local build (`-debug`), with `--label dev`
-or `--tag <tag>` for a pipeline's. Without it, `release_facts.py` prints what
-the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if the
-tree has uncommitted changes) and `git rev-list --count HEAD`, with no label. A
-shallow clone undercounts the count; fetch the full history first.
+or `--tag <tag>` for a pipeline's. `release_facts.py` prints the `-debug` one
+in any repo with a `version.txt`, and in a repo without `build_info.py` also
+what the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if
+the tree has uncommitted changes) and `git rev-list --count HEAD`, with no
+label. A shallow clone undercounts that count, and `build_info.py` refuses it;
+fetch the full history first.

@@ -286,6 +286,11 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | `deploy.py` | `Hooks`, the repo's own | `build_info`, `github` |
 | `branch.py` | `Branch` | `build_info`, `github` |
 
+One script stays in the plugin, `scripts/release_facts.py`: the agent's facts
+before a cut, read through `build_info`, `github` and `Promote.holding`. It
+writes and fetches nothing, says what it couldn't read instead of guessing, and
+is the one reader of `dev`'s deployments.
+
 ```python
 class Repo:
     def __init__(self, root, run=subprocess.run, name="."): ...   # name: the component

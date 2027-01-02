@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests for templates/build_info.py, templates/cut.py, templates/changelog.py
-# and scripts/release_facts.py against fixture repos, the cut against the
+# and scripts/release_facts.py against fixture repos (its tags and releases in
+# test_facts.py), the cut against the
 # versioning standard's flows (test_flows.py), what happens to a tag after its cut
 # and the release branches (test_pipeline.py), the workflow templates (actionlint, where installed), and
 # that the flow pictures match flows.json (scripts/flows.py).
@@ -90,6 +91,8 @@ printf '\n'
 python3 "$here/test_flows.py" || fail "test_flows.py"
 printf '\n'
 python3 "$here/test_pipeline.py" || fail "test_pipeline.py"
+printf '\n'
+python3 "$here/test_facts.py" || fail "test_facts.py"
 
 printf '\ncut.py\n'
 cut_fixture() {  # cut_fixture <name>: fixture on main, on changelog fragments
@@ -260,6 +263,9 @@ expect_grep "  ...says so"                           "Refused to cut: GitHub can
 expect_grep "  ...with the fix"                      "gh auth login"
 expect_fail "  ...a dry run too"                     on_github python3 "$cut" --type rc --dry-run
 expect_eq   "  ...and changes nothing"               "$(unchanged)" "$snapshot"
+expect_ok   "  ...while the facts still run, signed out" on_github python3 "$facts"
+expect_grep "  ...saying what wasn't checked"        "last published release: not checked: GitHub can't be read"
+expect_grep "  ...with origin's branches still read" "open release branch: none"
 git remote set-url origin git@git.example.com:owner/repo.git
 expect_fail "  ...and an unknown host isn't a scratch repo" on_github python3 "$cut" --type rc --dry-run
 git remote set-url origin git@github.com:owner/repo.git
@@ -533,13 +539,15 @@ expect_grep "  ...names it"                          "release line: v2.4 (minor 
 
 printf '\nrelease_facts.py\n'
 fixture b
+git branch -M main
 printf '{\n  "name": "@example/a",\n  "version": "2.4.1-rc.1"\n}\n' > packages/a/package.json
 git commit -qam "bump a"
 expect_ok   "facts run"                              python3 "$facts" --next minor
 sha=$(git rev-parse --short=7 HEAD)
 count=$(git rev-list --count HEAD)
-expect_grep "last tag"                               "last v-tag reachable from HEAD: v2.4.0"
-expect_grep "commits since the tag"                  "commits since v2.4.0: 2"
+expect_grep "newest release tag"                     "newest release tag: v2.4.0"
+expect_grep "  ...not taken as published"            "last published release: not checked: there is no origin"
+expect_grep "commits since the tag"                  "commits since v2.4.0 (the newest release tag here; whether it is published wasn't checked): 2"
 expect_grep "  ...listed"                            "feat: more work"
 expect_grep "build-version string"                   "build-version for HEAD: 2.4.0+$sha ($count)"
 expect_grep "flags a pre-release suffix"             "has a pre-release/dev suffix"
@@ -550,6 +558,7 @@ expect_grep "changelog entries counted"              "## [Unreleased]: 2 entries
 expect_grep "surfaces: npm"                          "npm package (packages/a/package.json)"
 expect_grep "surfaces: python"                       "Python package"
 expect_grep "--next"                                 "minor: 2.4.0 -> 2.5.0"
+expect_grep "labelled build string"                  "build string (a local build of this checkout): 2.4.0-debug+$sha"
 # From a subdirectory, the version files are still found (ls-files runs from the root).
 (cd packages/a && python3 "$facts") >"$work/out" 2>"$work/err" && pass "facts run from a subdirectory" || fail "facts from a subdirectory: exit $?"
 expect_grep "  ...finds the root's pyproject"      "Python package"
