@@ -358,22 +358,43 @@ bake-in table in today's `versioning.md` carry over as they are.
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
 | CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
-| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` on `next`, if published | `0.2.1` | `latest` |
-| PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1` | `0.2.1` | Publish |
-| VS Code extension | `package.json` | `0.2.1`, installed from the file | `0.2.1`, installed from the file | `0.2.1` | Publish to Marketplace and Open VSX |
-| GitHub Action | Tags | `main` | `v0.2.1-rc.1` | `v0.2.1` | Move `v0` and `v0.2` |
+| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1`; `beta` publishes it on the `beta` dist-tag | `0.2.1` | Publish, or move `latest` to it if `beta` already published it |
+| PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1`; `beta` publishes it, and `pip install --pre` finds it | `0.2.1` | Publish |
+| VS Code extension | `package.json` | `0.2.147600`, installed from the file | `0.2.148000`; `beta` publishes it to the listing's pre-release channel | `0.2.1` | Publish to Marketplace and Open VSX |
+| GitHub Action | Tags | `main` | `v0.2.1-rc.1`; `beta` moves the `beta` tag to it | `v0.2.1` | Move `v0` and `v0.2` |
 | Go module, Swift package | Tags | A pseudo-version or branch | `v0.2.1-rc.1`, installable on request | `v0.2.1`, public at the tag | None |
-| Public image | Tags on a digest | `sha-abc1234`, `dev` | `0.2.1-rc.1` | `0.2.1` | Move `0.2`, `0`, `latest` |
+| Public image | Tags on a digest | `sha-abc1234`, `dev` | `0.2.1-rc.1`; `beta` moves the `beta` tag to it | `0.2.1` | Move `0.2`, `0`, `latest` |
 | Terraform root | The tag | Applied from `main` | Applied to `test` from the tag | Applied to `test` from the tag | Applied to `prod` from the tag |
 | Model pack | Pack id, manifest | Local, version `0` | None: a pack is cut as a release | Archive and manifest on the GitHub Release | The same file to the Prod record |
 
 - **Store fields take dotted integers only**, so every build of a version
   is `0.2.1` there and the store tells them apart by build number. The
   label lives in the About string, which is ours
-- **The VS Code Marketplace takes no pre-release tags**, so a dev build or
-  a candidate is installed from its `.vsix`, never published
-- **A pre-release on a registry always has an explicit dist-tag**, never
-  `latest`
+- **`beta` is an opt-in pointer on the production path, named `beta`
+  wherever the platform lets us name it.** A tester asks for it; nobody
+  gets it by default:
+
+  | Artifact | Its `beta` | A tester opts in by |
+  | --- | --- | --- |
+  | Store app | The Beta flavor, its own app | Accepting the TestFlight or Play invite |
+  | CLI | The `foo-beta` formula and manifest | `brew install lolay/tap/foo-beta` |
+  | npm package | The `beta` dist-tag on the same package | `npm install foo@beta` |
+  | PyPI package | A pre-release version on the same project | `pip install --pre foo` |
+  | VS Code extension | The pre-release channel of the same listing | "Switch to Pre-Release Version" |
+  | Image | The `beta` tag | Pulling `foo:beta` |
+  | GitHub Action | The `beta` tag | `uses: org/foo@beta` |
+  | Go module, Swift package | The candidate's exact tag | Asking for `@v0.2.1-rc.1` |
+  | Web app | A preview channel on the prod site | Its URL |
+
+- **The VS Code Marketplace takes only `major.minor.patch`**, never a
+  suffix, and never the same version twice. So a candidate is published
+  there as `X.Y.<buildCode>`, which is numeric, unique and above every
+  release in its minor, and the release is published as plain `X.Y.Z`.
+  The extension's own About string still reads `0.2.1-rc.1+<sha>`. Someone
+  on the pre-release channel moves to a release when it is the higher
+  version, which the next minor always is
+- **A pre-release on a registry always has an explicit dist-tag**, `beta`
+  for a candidate and `dev` for a dev build, never `latest`
 - **A CLI's `beta` is a second formula and manifest, `foo-beta`**, the way
   an app's is the Beta flavor. Promoting any tag to `beta`, candidate or
   release, points `foo-beta` at that tag's binaries; promoting a release to
@@ -593,7 +614,7 @@ by the script beside it.
 | --- | --- | --- | --- |
 | `dev` | dev | Dev flavor | `dev` dist-tag |
 | `test` | test | Test flavor | None |
-| `beta` | prod | Beta flavor | A pre-release, `next` |
+| `beta` | prod | Beta flavor | `foo-beta`, the `beta` dist-tag |
 | `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
 
 ### 1. The happy path

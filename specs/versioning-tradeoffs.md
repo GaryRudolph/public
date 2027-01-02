@@ -1100,6 +1100,11 @@ Decided by the Owner, 2027-01-01:
 - **A CLI's beta** is a second formula and manifest, `foo-beta`, installed
   beside `foo`, that a tester asks for by name. Like the Beta app it holds
   whatever was promoted to `beta`, a candidate or a release.
+- **Every artifact's beta is an opt-in pointer named `beta`** where the
+  platform allows a name: the `beta` dist-tag on npm, a `beta` tag on an
+  image or an action, the pre-release channel of a VS Code listing (where
+  a candidate is published as `X.Y.<buildCode>`, since the Marketplace
+  takes no suffix).
 - **A promotion brings the earlier stages along**: promoting to `prod`
   first puts the tag in `test` and `beta` if they are behind.
 - **One release in flight**: once a release is cut, nothing else is cut for
