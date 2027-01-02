@@ -1049,7 +1049,9 @@ Decided by the Owner, 2027-01-01:
 - **App flavor bundle IDs follow the server environment's domain**:
   `dev.foo.app.debug`, `dev.foo.app`, `works.foo.app`, `show.foo.app`,
   `com.foo.app.beta`, `com.foo.app`. Today's `versioning.md` has them all
-  under `com.foo.app.*`, which was never what the apps use.
+  under `com.foo.app.*`, which was never what the apps use. Environment
+  Domains in `architecture.md` takes precedence over the versioning
+  standard on server environments, domains and anything derived from them.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism

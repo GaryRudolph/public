@@ -39,6 +39,10 @@ Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](
 | Server environment | Where servers and data run: a cloud project and a domain | dev, test, staging, prod |
 | GitHub environment | The GitHub Actions settings object that holds a job's secrets and deploy rules | One per component and stage, such as `api-prod` |
 
+The server environments and their domains are defined in
+[Environment Domains](../plugins/personal/skills/personal-standards/standards/architecture.md#environment-domains),
+which takes precedence over anything said about them here.
+
 `beta` is a stage with no server environment of its own. It uses prod's.
 `staging` is a stage with a server environment of its own, the `.show`
 domain: the last stop before anything touches prod's servers. It may also
@@ -528,6 +532,9 @@ install side by side and a dev build can't touch prod data on the device.
   the ID says which servers a build talks to. Two flavors that share a
   server environment are told apart by a suffix: `.debug` beside Dev, and
   `.beta` beside Prod
+- **Environment Domains wins.** It is where the server environments and
+  their domains are defined. This table is derived from it, and where the
+  two differ, this one is wrong and gets corrected
 
 - **A merge uploads Dev and nothing else.** Beta and Prod talk to prod's
   servers, which move only at a release, so a build of `main` can call what
