@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in 4, 2027-01-02 19:15 UTC. PRs 1 to 9 merged. Next: the rest of the walk, then the closing PR. Owner: needed, 2 items to walk.
+Status: check-in 4, 2027-01-02 19:15 UTC. PRs 1 to 9 merged. Next: the rest of the walk, then the closing PR. Owner: needed, 1 item to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -192,7 +192,7 @@ Note:
 ### C29 Two more small calls in PR 6 (D50)
 Kind: decision
 Rec: (a) keep them as built (b) name the one to undo
-Outcome: pending
+Outcome: decided: keep both
 Note: PR 6 merged on C25 with these in it; C27 listed the rest.
 
 ### C32 The budget: ~$110 spent against about $105
