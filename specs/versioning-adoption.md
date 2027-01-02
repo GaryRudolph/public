@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:47 UTC. Check-in 1 covers m1 and m2: PRs 1 and 2 merged, PR 3 restacking onto `main` and then ready for the Owner, PR 4 (build, release and promote) in its review round. Next: the walk, then PR 5. Owner: needed, 11 items to walk.
+Status: check-in, 2027-01-02 07:47 UTC. Check-in 1 covers m1 and m2: PRs 1 and 2 merged, PR 3 restacking onto `main` and then ready for the Owner, PR 4 (build, release and promote) in its review round. Next: the walk, then PR 5. Owner: needed, 10 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -151,8 +151,8 @@ Note: Merged on GitHub at 07:46 UTC, before an answer in chat.
 ### C3 Merge PR 3, the cut ([#264](https://github.com/GaryRudolph/public/pull/264), `[study]` `[security]` `[concurrency]`)
 Kind: merge
 Rec: (a) merge, after PR 2 (b) change something first
-Outcome: pending
-Note:
+Outcome: decided: merge once the restack is green
+Note: Stands if the restack leaves the diff unchanged; otherwise it comes back to the Owner.
 
 ### C7 A store release stays a pre-release until the store approves it (audit R78)
 Kind: decision
