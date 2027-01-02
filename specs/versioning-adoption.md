@@ -222,7 +222,8 @@ Checkpoint: the state model and module layout, which m2.s3 to m5 build on.
 
 #### ⬜ s2 - [exec] `build_info.py`
 
-The label (`-dev`, `-rc.N`, none) from who is building and which tag, the
+The label (`-debug`, `-dev`, `-rc.N`, none) from who is building and which
+tag (`-dev` only when `dev.yml` says so; `-debug` is the default), the
 short SHA, `.dirty`, and the build code: the commit count at the branch
 point times 100, plus commits since, plus `build-offset.txt`. Prints the
 full string and each part, for a Makefile, a CI step or an IDE build phase

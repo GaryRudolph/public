@@ -14,7 +14,7 @@ is written into `plugins/`.
 | Today's standard | Proposed |
 | --- | --- |
 | A tag is a release: the tag push builds and publishes | Two kinds of cut: a candidate, `vX.Y.Z-rc.N`, and the release, `vX.Y.Z`. Each tag is built once and **promoted** through stages |
-| No pre-release suffixes | `-rc.N` on candidates and `-dev` on everything else that isn't a release. Only the real release reads `X.Y.Z` |
+| No pre-release suffixes | `-rc.N` on candidates, `-dev` on what `dev.yml` builds, `-debug` on every other build. Only the real release reads `X.Y.Z` |
 | `version.txt` holds the last release; a dev build is `2.4.0+abc1234` | `version.txt` holds the version `main` is working toward; a dev build is `2.4.1-dev+abc1234` |
 | No stages between the tag and the public | Up to five stages, in order: `dev`, `test`, `staging`, `beta`, `prod`. Only `dev` and `prod` are required |
 | Every server environment rebuilds | A tag is built once and the same bytes move |
@@ -69,12 +69,13 @@ Pick the regime by what is being versioned. The two coexist: a service at
 ## Version and build
 
 ```text
-0.2.0+91c3e5a (146000)            the release v0.2.0
-0.2.1-dev+abc1234 (147600)        a build of main after it
-0.2.1-dev+abc1234.dirty (147600)  the same, built locally with uncommitted changes
-0.2.1-rc.1+def5678 (148000)       the candidate v0.2.1-rc.1
-0.2.1-rc.2+0a1b2c3 (148400)       the candidate v0.2.1-rc.2
-0.2.1+7d8e9f0 (148500)            the release v0.2.1
+0.2.0+91c3e5a (146000)              the release v0.2.0
+0.2.1-debug+abc1234 (147600)        a local build of that commit on main
+0.2.1-debug+abc1234.dirty (147600)  the same, with uncommitted changes
+0.2.1-dev+abc1234 (147600)          dev.yml's build of it, in the dev stage
+0.2.1-rc.1+def5678 (148000)         the candidate v0.2.1-rc.1
+0.2.1-rc.2+0a1b2c3 (148400)         the candidate v0.2.1-rc.2
+0.2.1+7d8e9f0 (148500)              the release v0.2.1
 ```
 
 ### Version
@@ -98,17 +99,23 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
   | Built by | Label | Reads |
   | --- | --- | --- |
-  | `dev.yml`, a local build, an IDE | `-dev` | `0.2.1-dev` |
+  | A local build, an IDE, a pull request's CI build | `-debug` | `0.2.1-debug` |
+  | `dev.yml`, from a merge to `main` | `-dev` | `0.2.1-dev` |
   | `release.yml`, from a candidate tag | `-rc.N` | `0.2.1-rc.1` |
   | `release.yml`, from a release tag | none | `0.2.1` |
 
+- **`-dev` means the pipeline built it for the `dev` stage.** Nothing else
+  carries it. `-debug` means the pipeline didn't build it for a stage,
+  whatever the build configuration: a release-configuration binary built
+  on a laptop still reads `-debug`. The label says who built it; `.dirty`
+  says whether the source matched the commit
 - **Only a real release reads `X.Y.Z`.** Anyone looking at an About screen
-  or `--version` can tell a dev build, a candidate and the release apart
-  without looking anything up
-- **They sort the way they happened**: `0.2.0` < `0.2.1-dev` <
-  `0.2.1-rc.1` < `0.2.1-rc.2` < `0.2.1`. Dev builds share one label and
-  are ordered among themselves by build code
-- **Two labels only.** No `-alpha` or `-beta`: every merge to `dev` is the
+  or `--version` can tell a local build, a dev build, a candidate and the
+  release apart without looking anything up
+- **They sort the way they happened**: `0.2.0` < `0.2.1-debug` <
+  `0.2.1-dev` < `0.2.1-rc.1` < `0.2.1-rc.2` < `0.2.1`. Builds that share
+  a label are ordered among themselves by build code
+- **Three labels only.** No `-alpha` or `-beta`: every merge to `dev` is the
   alpha, and beta is a stage a candidate is promoted to. Never a letter run
   onto the version (`0.2.1b` isn't SemVer)
 
@@ -133,7 +140,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **An IDE build computes it too.** Pressing Run in Xcode or Android Studio
   doesn't go through make, so the project has a build phase (a Run Script
   phase, a Gradle task) that writes the same constants from git. It is
-  always a `-dev` build
+  always a `-debug` build
 - **Shown where a person can reach it**:
 
   | Artifact | Where |

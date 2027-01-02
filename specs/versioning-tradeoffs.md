@@ -1041,8 +1041,10 @@ Decided by the Owner, 2027-01-01:
 
 - **The variant**: F. Candidates are `-rc.N`, a failed one is left behind
   for the next, and the release is cut and built on its own.
-- **The label is in the artifact**: `-dev`, `-rc.N`, or nothing for the
-  real release, so a person can tell them apart.
+- **The label is in the artifact**: `-debug`, `-dev`, `-rc.N`, or nothing
+  for the real release, so a person can tell them apart. `-dev` is only
+  what `dev.yml` builds for the `dev` stage; a local, IDE or pull-request
+  build is `-debug`. `.dirty` stays the suffix for uncommitted changes.
 - **`main` after a release**: `version.txt` goes to the next patch.
 - **A hand bump goes through the workflow**: `cut.yml` with `type=bump`
   and `level=minor` or `major` raises `version.txt` on `main` with a commit
