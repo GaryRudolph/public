@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 6 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 5 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -176,7 +176,7 @@ Note: Under (b) whoever can create a `release/x` branch can put their own workfl
 ### C23 Merge PR 5, release branches ([#267](https://github.com/GaryRudolph/public/pull/267), `[study]` `[security]` `[concurrency]`)
 Kind: merge
 Rec: (a) merge, once C22's answer is in it (b) change something else first
-Outcome: pending
+Outcome: decided: (a) merge
 Note:
 
 ### C25 Merge PR 6, components ([#268](https://github.com/GaryRudolph/public/pull/268), `[study]` `[security]` `[concurrency]`)
