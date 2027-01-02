@@ -421,8 +421,15 @@ def names_in_release_json(base):
                        ([".", "api"], "only a repo's one component")):
         raised = refusal(".github/release.json can't be used", lambda: build_info.read_config(config(names)))
         check(f"  ...{', '.join(names)}: {why}", why in raised.why)
-    found, _ = build_info.read_config(config(["api", "web/app"]))
-    check("a good one reads", [c.environment("prod") for c in found.values()], ["api-prod", "web-app-prod"])
+    for shared, why in (({"../x": ["api"]}, "isn't a plain folder path"), ({"/x": ["api"]}, "isn't a plain"),
+                        ({"shared": ["web"]}, "lists the components that link it"),
+                        ({"shared": []}, "lists the components that link it")):
+        raised = refusal(".github/release.json can't be used",
+                         lambda: build_info.read_config(config(["api"], shared=shared)))
+        check(f"  ...shared {shared}: {why}", why in raised.why)
+    found, shared = build_info.read_config(config(["api", "web/app"], shared={"internal/go": ["api"]}))
+    check("a good one reads", ([c.environment("prod") for c in found.values()], shared),
+          (["api-prod", "web-app-prod"], {"internal/go": ["api"]}))
 
     world, fake = two_components(base, "names")
     for text, why in (("../v1.0.0", "no release or candidate tag"), ("nope/v1.0.0", "there is no component nope"),

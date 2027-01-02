@@ -36,6 +36,7 @@ BRANCH_ROOM = 99  # commits above the branch point that the build code has room 
 # A component is "." (the root) or its folder: plain names, so it is safe in a path, a ref and a command
 FOLDER = r"[A-Za-z0-9_](?:[A-Za-z0-9_-]|\.(?=[A-Za-z0-9_-]))*"
 COMPONENT_PATH = rf"{FOLDER}(?:/{FOLDER})*"
+SHARED_PATH = rf"\.?{FOLDER}(?:/\.?{FOLDER})*"  # a shared folder is only compared with, so .github/x may be one
 # any component's release branch: release/v0.2, release/web/app/v0.2
 RELEASE_BRANCH = re.compile(rf"release/(?:(?P<component>{COMPONENT_PATH})/)?v{NUMBER}\.{NUMBER}")
 FIELDS = ("VERSION", "SHA", "BUILD_CODE", "BUILD_VERSION", "RELEASE", "COMMIT", "DIRTY")
@@ -166,8 +167,8 @@ class Component:
 
 
 def read_config(text):
-    """({name: Component}, {}) from release.json's text, None for a repo with no
-    file: the root alone, with dev and prod."""
+    """({name: Component}, {shared folder: [names]}) from release.json's text,
+    None for a repo with no file: the root alone, with dev and prod."""
     if text is None:
         return {".": Component()}, {}
 
@@ -182,11 +183,11 @@ def read_config(text):
 
     try:
         data = json.loads(text)
-        entries = data["components"].items()
+        entries, shared = data["components"].items(), data.get("shared", {}).items()
         if not entries:
             raise KeyError("components")
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise bad('it needs {"components": {".": {"stages": [...], "auto": ...}}}')
+        raise bad('it needs {"components": {".": {"stages": [...], "auto": ...}}}, and any "shared" is an object')
 
     components = {}
     for name, entry in entries:
@@ -220,7 +221,16 @@ def read_config(text):
             raise bad(f"{other} and {name} would share the GitHub environments "
                       f"{component.environment_prefix}<stage>: rename one")
 
-    return components, {}
+    folders = {}
+    for folder, linked in shared:
+        if not plain(folder, SHARED_PATH):
+            raise bad(f"shared folder '{clean(folder)}' isn't a plain folder path: no leading '/' or '-', "
+                      "no '..', no trailing '/'")
+        if not isinstance(linked, list) or not linked or any(
+                not isinstance(name, str) or name not in components for name in linked):
+            raise bad(f"shared folder {folder} lists the components that link it, each one in \"components\"")
+        folders[folder] = linked
+    return components, folders
 
 
 class Repo:

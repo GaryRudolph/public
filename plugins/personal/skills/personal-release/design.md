@@ -158,7 +158,17 @@ A repo with one component at its root names it `"."`.
 | `tag_publishes` | `true` for a Go module, a Swift package or an action. Left out, `false` |
 
 With no file, the repo is one root component with `dev` and `prod` and
-`auto: null`. `m5.s2` adds the map of shared folders here.
+`auto: null`.
+
+A repo whose components share code adds the map of which links what, beside
+`components`, and [changelog.py](#changelogpy) reads it:
+
+```json
+"shared": {"shared": ["api", "web/app"], "internal/auth": ["api"]}
+```
+
+Each key is a plain folder path (a leading `.` is allowed, as for
+`.github/actions`), and each name in its list is a component.
 
 A name goes into paths, refs and commands, so `build_info.read_config` refuses
 the whole file for one that isn't plain:
@@ -483,6 +493,19 @@ repo's, and is skipped.
 
 It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
 `cut.py` can turn it into a refusal and `bump_version.py` needs no change.
+
+**With components** it reads release.json through `build_info.read_config`, and
+imports it only where there is a release.json:
+
+- **A changelog is its component's**: whether an undated section is a
+  candidate's is asked of that component's tags
+- **`check --require` fails a shared change that lacks a fragment in any
+  component that links it.** A shared change is a changed, added or removed
+  path under a key of `shared`; a component's fragment is one added or edited
+  anywhere under its folder. Without `--require`, as on a PR labelled
+  `no-changelog`, neither this nor the plain requirement applies
+- **`release` refuses** where components are in folders: one version for all
+  of their changelogs is never right, and `cut.py` writes each
 
 ## cut.yml
 
@@ -902,4 +925,5 @@ without touching a tag already made.
 | `promote.yml` "moves only tags cut on the branch" | Tags on the branch's own commits. "Going back" is a stage the release has a recorded promotion to |
 | Nothing says a branch can't open while a release is in flight elsewhere | It isn't opened: neither could move |
 | Whether a repo with several components has one at its root too | It doesn't: the root `CHANGELOG.md` is the index |
+| A shared change needs a fragment in every component that links it, and a PR with no user-visible change needs none | The `no-changelog` label skips both |
 | A promotion marks the newest release latest, and a repo has one "latest" | Newest among its own: the last component published holds GitHub's marker |

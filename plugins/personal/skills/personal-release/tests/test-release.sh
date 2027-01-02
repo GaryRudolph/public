@@ -338,7 +338,8 @@ mkdir -p scripts .github
 cp "$cut" "$build" "$changelog" "$here/../templates/github.py" scripts/
 cat > .github/release.json <<'EOF'
 {"components": {"api": {"stages": ["dev", "test", "prod"], "auto": "test"},
-                "web/app": {"stages": ["dev", "prod"], "auto": null}}}
+                "web/app": {"stages": ["dev", "prod"], "auto": null}},
+ "shared": {"shared": ["api", "web/app"]}}
 EOF
 for part in api:0.2.0 web/app:1.4.0; do
     dir=${part%:*}
@@ -382,6 +383,49 @@ expect_grep "  ...says whose it is"                  "web/app/v1.4.1-rc.1 is web
 expect_fail "--components with --level"              python3 scripts/cut.py --type rc --components api:minor --level minor
 python3 scripts/cut.py --type rc --components api >/dev/null 2>&1
 expect_eq   "  ...and a pair with no level is a bad command line" "$?" "2"
+
+# ...and the changelog check's half
+printf '\nchangelog.py check, in that repo, whose shared/ both components link\n'
+note() {  # note <component> <words>
+    printf '```release-note:changed\n%s\n```\n' "$2" > "$1/.changelog/$2.txt"
+}
+pr() {  # pr <branch>: a change under shared/, whose name git would quote
+    git switch -q main && git switch -q -c "$1" && mkdir -p shared && printf 'x\n' > "shared/café.txt"
+}
+checked() { git add -A && git commit -qm change && python3 scripts/changelog.py check --base main --require; }
+pr one-of-two && note api only-api
+expect_fail "a shared change with a fragment in only one component" checked
+expect_grep "  ...names the other"                   "shared/ changed and web/app links it"
+expect_grep "  ...and where its fragment goes"       "add web/app/.changelog/<name>.txt"
+if grep -qF "api links it" "$work/out"; then fail "api was named too"; else pass "  ...and only that one"; fi
+expect_ok   "  ...which no-changelog skips"          python3 scripts/changelog.py check --base main
+note web/app and-web
+expect_ok   "with one in each, it passes"            checked
+pr none-of-two && mkdir -p api && printf 'y\n' > api/code.txt
+expect_fail "with none at all"                       checked
+expect_grep "  ...both are named"                    "shared/ changed and api links it"
+expect_grep "  ...both"                              "shared/ changed and web/app links it"
+git switch -q main && git switch -q -c own && printf 'y\n' > api/code.txt && note api own-change
+expect_ok   "a component's own change needs only its own" checked
+# a section nobody dated is a candidate's until the component's own tag names it
+by_hand() {
+    printf '# Changelog\n\n## [v0.3.0]\n\n### Added\n\n- An endpoint\n- By hand\n' > api/CHANGELOG.md
+    git commit -qam by-hand && python3 scripts/changelog.py check --base main
+}
+git switch -q main && git switch -q -c by-hand
+expect_fail "a hand-written entry in a component's candidate section" by_hand
+expect_grep "  ...is turned down"                    "api/CHANGELOG.md gains '- By hand'"
+git tag -a api/v0.3.0 -m api/v0.3.0 main
+expect_ok   "  ...and once api/v0.3.0 is released, is a fix to it" python3 scripts/changelog.py check --base main
+git switch -q main && git tag -d api/v0.3.0 >/dev/null
+expect_ok   "preview covers each component"          python3 scripts/changelog.py preview
+expect_grep "  ...api"                               "== api/CHANGELOG.md"
+expect_grep "  ...web/app"                           "== web/app/CHANGELOG.md"
+expect_fail "release leaves components to cut.py"    python3 scripts/changelog.py release 9.9.9
+expect_grep "  ...says so"                           "cut.py writes their changelogs"
+cp "$here/../templates/changelog-index.md" CHANGELOG.md
+git add CHANGELOG.md && git commit -qm "the index"
+expect_ok   "the index template is not a changelog to the check" python3 scripts/changelog.py check --base HEAD~1
 
 printf '\nworkflow templates\n'
 if python3 - "$here"/../templates/*.yml <<'EOF'
