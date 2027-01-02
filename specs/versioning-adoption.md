@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: check-in 4, 2027-01-02 19:05 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is built, reviewed and ready. Next: the walk, PR 9's merge, then the closing PR. Owner: needed, 4 items to walk.
+Status: check-in 4, 2027-01-02 19:15 UTC. PRs 1 to 9 merged. Next: the rest of the walk, then the closing PR. Owner: needed, 3 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $11.10 in all, PR 9 $9.47, root ~$29: ~$110, over the budget (C32).
+Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $11.10 in all, PR 9 $9.90 in all, root ~$29: ~$110, over the budget (C32).
 
 ## Goal
 
@@ -99,7 +99,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 9eaa059, waits for the Owner (C30) | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 145d6ba, by the Owner (C30) | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -180,8 +180,8 @@ The items of check-ins 1 to 3 are in [the history](versioning-adoption-history.m
 ### C30 Merge PR 9 (#270): `dev.yml` for several components, and the report back
 Kind: merge
 Rec: (a) merge at 9eaa059 (b) rework
-Outcome: pending
-Note: Holds up the closing PR and the five handoffs. The gate leaves it: `[study]`, risk tags, scripts and templates.
+Outcome: decided: merge
+Note: Merged on GitHub from the Owner's account, 145d6ba, 19:12 UTC; neither the root nor the driver merged it. Holds up the closing PR and the five handoffs. The gate leaves it: `[study]`, risk tags, scripts and templates.
 
 ### C31 PR 9's smaller calls (D52 to D59)
 Kind: decision
@@ -298,7 +298,7 @@ candidates still go there, and `prod` moves npm's `beta` dist-tag to the
 release, so the beta is never behind it. The comment in `deploy.py` says the
 same.
 
-### ⬜ m7 - `dev.yml` for several components
+### ✅ m7 - `dev.yml` for several components (done)
 
 A merge to `main` in a repo with several components builds and deploys only
 the ones it touched. Added at check-in 3 (D49).
