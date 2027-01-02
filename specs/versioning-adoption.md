@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 2 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 1 item to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -200,7 +200,7 @@ Note: As put to the Owner: model packs may use `+N` from `main`; only version ta
 ### C1 The small calls already made in PRs 1 to 3 (D1 to D4, D7 to D11)
 Kind: decision
 Rec: (a) keep them all as built (b) name the one to undo
-Outcome: pending
+Outcome: decided: keep them all as built
 Note: Takes in C5 and C13.
 
 ### C15 When to review `main`
