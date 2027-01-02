@@ -41,7 +41,7 @@ build too.
 ## 2. App Review rejects the release
 
 The Prod upload of `v0.2.1` was submitted and rejected, and the fix needs
-a new binary. Nobody received `0.2.1`, so the fix keeps the version.
+a new binary. `0.2.1` isn't published, so the fix keeps the version.
 
 ![App Review rejects the release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-2.svg)
 
@@ -50,7 +50,7 @@ a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 | `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a pre-release |
 | `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
-| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. Nobody received `0.2.1`, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
+| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. `0.2.1` isn't published, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
 | | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `beta`, then `prod`: submitted again |
 | `f1a2b3c` | `release/v0.2` | Submitted. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
 | `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
@@ -74,7 +74,7 @@ simply the next release. No branch.
 ## 4. A hotfix to a published release
 
 `0.2.1` is live and `main` has later work. The mechanism is flow 2's; the
-tag is the next patch because people have `0.2.1`. Nothing is cut from
+tag is the next patch because `0.2.1` is published. Nothing is cut from
 `main` until the branch is back in.
 
 ![A hotfix to a published release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-4.svg)

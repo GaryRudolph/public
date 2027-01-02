@@ -17,7 +17,7 @@ We follow **GitHub Flow** — short-lived feature branches merged frequently to 
 - **Feature**: `feature/feature-name` or `feature/TICKET-123-feature-name`
 - **Bugfix**: `fix/issue-description` or `fix/TICKET-123-description`
 - **Run**: `claude/<handle>/plan`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)), with each PR's beside it as `claude/<handle>/pr<n>`. The first part is the harness's own prefix, or `run` where it has none. The run branch opens no PR until the run's last one
-- **Release**: `release/v0.2`, named for the component and minor; with a version per component, the component's folder comes first (`release/web/app/v0.2`, [versioning.md](versioning.md#components)). Short-lived, one per component at a time: opened at a tag, and merged back and deleted once its release is promoted to `prod`. For a hotfix, or to release a commit `main` has moved past ([Release branches](versioning.md#release-branches))
+- **Release**: `release/v0.2`, named for the component and minor; with a version per component, the component's folder comes first (`release/web/app/v0.2`, [versioning.md](versioning.md#components)). Short-lived, one per component at a time: opened at a tag, and deleted once it's done with. For a hotfix, or to release a commit `main` has moved past ([Release branches](versioning.md#release-branches))
 
 These naming conventions apply when a branch is intentionally created (by me or on request) — they are not license for an agent to auto-branch. The one exception is a task branch cut off a shared branch, a detached HEAD, or (on a runner) any branch that isn't a task branch (see [AI Agent Behavior](#ai-agent-behavior)).
 
@@ -49,7 +49,7 @@ See **[versioning.md](versioning.md)** for the full standard, [versioning-platfo
 - **`version.txt` holds the version `main` is working toward**, and nobody edits it by hand; the level is picked at the cut, relative to the last published release ([Version](versioning.md#version), [Cut](versioning.md#cut)).
 - **Cut, build once, promote.** A candidate `vX.Y.Z-rc.N` or the release `vX.Y.Z` is cut, the tag is built once, and those bytes move through the repo's stages: `dev`, `test`, `staging`, `beta`, `prod`, of which only `dev` and `prod` are required ([Stages](versioning.md#stages)).
 - **The label says who built it**: `-debug`, `-dev`, `-rc.N`, or nothing for the real release, then `+<sha>` ([Version](versioning.md#version)).
-- **Build code** (`CFBundleVersion`, `versionCode`) = the commit count at the branch point × 100, plus the commits since, plus `build-offset.txt`. Requires `fetch-depth: 0` in CI ([Build](versioning.md#build)).
+- **Build code** (`CFBundleVersion`, `versionCode`) = the commit count at the branch point × 100, plus the first-parent commits since, plus `build-offset.txt`. Requires `fetch-depth: 0` in CI ([Build](versioning.md#build)).
 
 ## AI Agent Behavior
 

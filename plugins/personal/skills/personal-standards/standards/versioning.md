@@ -105,12 +105,13 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **`.dirty`** is added by the build when `git status --porcelain` isn't
   empty. Nobody types it, and CI never shows it
 - **`<buildCode>`** is the commit count with room for a line: the count at
-  the point the branch left `main`, times 100, plus the commits on the
-  branch since. On `main` that is the count times 100. A branch's builds so
-  sit above the release they fix and below `main`'s next build, and no two
-  builds that are cut share a number. A branch has room for 99 commits: the
-  build fails on its 100th, and the failure says to bring the branch back and
-  cut from `main`
+  the point the branch left `main`, times 100, plus the first-parent commits
+  on the branch since, so a merge counts once. On `main` that is the count
+  times 100. A branch's builds so sit above the release they fix and below
+  `main`'s next build, and no two builds that are cut share a number. A
+  branch has room for 99 commits: a cut and a tag's build fail on its 100th,
+  saying to bring the branch back and cut from `main`. A `-debug` build
+  doesn't fail
 - **`build-offset.txt`**, when a repo has one, is added to it, so a repo can
   adopt the scheme above a number its store record already holds
 - **Full history in CI**: `fetch-depth: 0` on every checkout that computes
@@ -187,16 +188,16 @@ Pick the regime by what is being versioned. The two coexist: a service at
    merged. Refuse while the component has a release branch open other than the
    one this cut lands on, and while its last release isn't promoted to `prod`,
    unless this cut lands on that release's own branch (the one it was cut on,
-   or one opened at its tag).
+   one opened at its tag, or `main` for a model pack's `+N`).
 2. Work out where the commit goes. The head of `main`: on `main`. An open
    release branch: on it. A tag or a commit that `main` has moved past:
    open a release branch there and use it
    ([Release branches](#release-branches)).
-3. Work out the target, `X.Y.Z`. On `main`: the component's last published
-   release bumped by the level, or what `version.txt` holds if that is higher.
-   On a release branch opened at a candidate: that candidate's version until
-   it is released. On any other: the next patch, or the same version with
-   `level=build`.
+3. Work out the target, `X.Y.Z`. With `level=build`, the version being cut
+   again. Otherwise, on `main`: the component's last published release bumped
+   by the level, or what `version.txt` holds if that is higher. On a release
+   branch opened at a candidate: that candidate's version until it is
+   released. On any other: the next patch.
 4. Write the target into `version.txt` and the fields that follow it, if it
    isn't there. Fold the pending `.changelog/` fragments into `## [vX.Y.Z]`
    and delete them. If the newest section is undated (an earlier candidate's)
@@ -207,9 +208,11 @@ Pick the regime by what is being versioned. The two coexist: a service at
 6. Tag it, annotated: `vX.Y.Z-rc.N` with the next free `N`; or `vX.Y.Z`; or
    for `level=build`, `vX.Y.Z+N` with the next free `N`.
 7. For a release on `main`, commit once more: `version.txt` to the next
-   patch.
-8. Push the branch and the tags in one `git push --atomic`; with more than
-   three tags, the rest follow three at a time.
+   patch, never below what it held.
+8. Make each tag's GitHub Release, an empty draft, so that a cut tag with
+   no Release is a withdrawn one. Then push the branch and the tags in one
+   `git push --atomic`; with more than three tags, the rest follow three at a
+   time.
 
 - **The level is relative to the last published release**, not to
   `version.txt`. After `0.2.0`, `patch` means `0.2.1` however many times it
@@ -217,15 +220,15 @@ Pick the regime by what is being versioned. The two coexist: a service at
   no "none"
 - **`build` is the fourth level**, named for SemVer's own fourth part:
   `MAJOR.MINOR.PATCH+BUILD`. It cuts the same version again, as `+2`, then
-  `+3`. It is accepted only on a release branch, and only while nobody has
-  received that version. On a release branch the level is `patch`, the
-  default, or `build`
+  `+3`. It is accepted only on a release branch, or from `main` for a model
+  pack, which has no candidates, and only until that version is used up. On
+  a release branch the level is `patch`, the default, or `build`
 - **`build` is allowed, never required.** Nothing says a fix to an
-  unreceived release must keep its version: cutting the next patch is
+  unpublished release must keep its version: cutting the next patch is
   always valid, and is what a tag-published artifact does every time
   ([Release branches](#release-branches)). `build` is for when the number
-  is worth keeping. The usual case: App Review rejects `0.2.1`. Nobody has
-  it, the release notes and the store listing already say `0.2.1`, so the
+  is worth keeping. The usual case: App Review rejects `0.2.1`. It was never
+  published, the release notes and the store listing already say `0.2.1`, so the
   fix goes out as `v0.2.1+2` and users never see a skipped `0.2.1`. Had
   the same fix gone out as `v0.2.2`, nothing would be wrong, only a number
   would be missing from the store's history
@@ -253,23 +256,26 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **One release in flight.** Once a release is cut, nothing else is cut
   for that component until it has been promoted to `prod`, which for a
   store means submitted. Candidates before it can be cut as often as
-  needed, and the release itself can be fixed and cut again on its release
-  branch. A release that won't ship is withdrawn by deleting its GitHub
+  needed, and the release itself can be fixed and cut again. A release that won't ship is withdrawn by deleting its GitHub
   Release while that is still a draft or a pre-release, which frees the
   component and leaves the version unused
 - **A release needs no candidate first.** A repo with no `test`, `staging`
   or `beta` stage cuts `type=release` directly
-- **A version is used up when somebody receives it, not when it is
-  tagged.** A release cut again as `+N` is the same version and the same
-  changelog section, and its artifacts read `X.Y.Z`. The tag's `+2` and an
+- **A version is used up when its GitHub Release is published at `prod`**,
+  not when it is tagged, and testers don't count. An artifact whose tag is
+  its publication (a Go module, a Swift package, an action) uses it up at
+  the cut. A release tag from before the repo adopted this, with no GitHub
+  Release, counts as published. A release cut again as `+N` is the same
+  version and the same changelog section, and its artifacts read `X.Y.Z`. The tag's `+2` and an
   artifact's `+<sha>` are separate: neither appears in the other
 - **The cut builds nothing and uploads nothing.** The tag push starts
   `release.yml`
 - **Pushed by a GitHub App token** held in the `release` GitHub
   environment. A `GITHUB_TOKEN` push starts no workflow, and a PAT is one
   person's access
-- **A tag that was pushed is never moved or deleted.** Clones and module
-  proxies keep the old one
+- **A version tag that was pushed is never moved or deleted**: `vX.Y.Z`,
+  with any `-rc.N` or `+N`. Clones and module proxies keep the old one.
+  `vX`, `vX.Y` and `beta` are pointers, which a promotion moves
 
 ### Raising the working version
 
@@ -289,6 +295,8 @@ without cutting anything.
 - Only on `main`, and only `minor` or `major`: `patch` is where
   `version.txt` already is. It only raises. A bump to a version at or
   below the one `version.txt` holds is refused
+- It is refused wherever a cut would be ([Cut](#cut), step 1), so its commit
+  needs a green `ci.yml` too
 - `components` works here too, each component with its own level
 
 ## Release
@@ -301,9 +309,10 @@ without cutting anything.
 1. Checks the tag's `X.Y.Z` equals `version.txt` at that commit.
 2. Calls `ci.yml` and `build.yml` ([both must pass](#workflows)). Every
    artifact is built once, with the tag's label.
-3. Attaches them to a GitHub Release for the tag, with a manifest of their
-   digests. The Release starts as a draft, for a candidate and a release
-   alike ([its state follows the stage](#promote)).
+3. Attaches them, with a manifest of their digests, to the draft GitHub
+   Release the cut made (it makes one only for a tag pushed by hand). It
+   starts as a draft for a candidate and a release alike
+   ([its state follows the stage](#promote)).
 4. Dispatches `promote.yml` for the stage the tag reaches by itself, if there
    is one ([Stages](#stages)).
 
@@ -359,7 +368,7 @@ without cutting anything.
   | `dev` | Nothing: a dev build has no tag, so no Release | |
   | `test` | A draft | People with write access to the repo |
   | `staging`, `beta` | A pre-release | Everyone. It is labelled so and is never "latest" |
-  | `prod` | Published, and marked latest if it is the newest | Everyone |
+  | `prod` | Published once nothing can still refuse it, and marked latest if it is the newest | Everyone |
 
   So what only the team is trying stays private, what goes to people
   outside it can be downloaded, and only `prod` is what GitHub calls a
@@ -370,9 +379,12 @@ without cutting anything.
   `/releases/latest`, install scripts and update checkers follow it. A
   stage's latest is its GitHub environment's latest deployment
 - **The promotion to `prod` publishes**, in order: everything that can
-  refuse the release (deploy and verify, submit to a store, publish to a
+  refuse the release (deploy and verify, a store's review, publish to a
   registry); then the GitHub Release is published, which is what uses up
-  the version; then the pointers
+  the version; then the pointers. A review outlasts the run, so the
+  promotion that submits leaves the Release a pre-release and moves no
+  pointer: the same promotion, dispatched again once the store approves,
+  publishes it
 - **Pointers only move forward.** `latest`, a Homebrew formula, a Scoop
   manifest, `vX` and `vX.Y`, an image's `2.5` and `2`: each moves only when
   the release is the newest version. A hotfix to an older release gets its
@@ -381,8 +393,9 @@ without cutting anything.
   partway is dispatched again
 - **The dispatch is the approval.** No required reviewers: below GitHub
   Enterprise they exist only for public repos, and for one person a second
-  click adds nothing. An agent promotes to `prod`, or cuts, only on the
-  Owner's word for that tag
+  click adds nothing. An agent cuts, or promotes past `test`, only on the
+  Owner's word, which can be given in advance, in a plan or in chat, naming
+  the component and the stage
 - **Verify every deploy** by polling the health document until
   `build.commit` is the tag's commit ([architecture.md](architecture.md#deploy-verification))
 - **Roll back by promoting an earlier release** to that stage: the one case
@@ -393,7 +406,7 @@ without cutting anything.
 
 ## When something fails
 
-**Why:** a failure at 1am should have one obvious next step, and a new number only when somebody already has the old one.
+**Why:** a failure at 1am should have one obvious next step, and a new number only when the old one is already published.
 
 | What failed | What to do | What it is called |
 | --- | --- | --- |
@@ -499,34 +512,36 @@ Say the reason when the branch is opened.
 
 | Used for | Opened by | Its release is tagged |
 | --- | --- | --- |
-| A hotfix to a release people have | `branch.yml -f action=open -f tag=v0.2.1`, then the fix by PR | The next patch, `v0.2.2` |
-| A fix to a release nobody received, as when a store's review rejected it | The same | With `level=build`, the same version again: `v0.2.1+2` |
+| A hotfix to a published release | `branch.yml -f action=open -f tag=v0.2.1`, then the fix by PR | The next patch, `v0.2.2` |
+| A fix to a release not yet published, as when a store's review rejected it | The same | With `level=build`, the same version again: `v0.2.1+2` |
 | Releasing a candidate after `main` has taken later work, or stabilizing one for a stated reason | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
 
 1. Open it at a tag.
 2. PR any fix to it. `ci.yml` checks each PR.
 3. Cut on it: `cut.yml -f type=release -f at=release/v0.2`, or `type=rc`
-   first to try the fix in `test`.
-4. The tag's release goes to `test` by itself. Promote it to `prod`.
+   first to try the fix.
+4. Promote the release to `prod`, unless it got there by itself
+   ([Stages](#stages)).
 5. Bring it back: merge `main` into the branch, open the branch's PR to
    `main`, and merge it. This is an agent's work or the Owner's, since the
    merge isn't always simple. The cut already folded the fix's changelog
    fragment, so label that PR `no-changelog`.
 6. Close it: `branch.yml -f action=close`. It checks the release has been
-   promoted to `prod` and the branch's PR is merged, then deletes the
-   branch.
+   promoted to `prod` and the branch's PR is merged, or that nothing was cut
+   on the branch, or everything cut on it was withdrawn. Then it deletes the
+   branch. Its dry run lists the branch's commits that `main` doesn't have.
 
 - **One release branch per component at a time.** While it is open,
   `cut.yml` refuses that component on `main`, and `promote.yml` moves only
   tags cut on the branch, or a release going back to a stage it has already
   been in. A candidate from `main` wouldn't have the fix,
-  and there is one `test` to try things in
+  and each stage holds one build at a time
 - **`main` is merged into the branch last.** That merge settles conflicts
   on the branch, and after it nothing is cut there, so no tag on the
   branch ever contains `main`'s later work
 - **`branch.yml` checks; it doesn't resolve.** If the branch's PR is open,
-  up to date and green, closing merges it. Anything less and it stops,
-  says what is missing, and prints the prompt for an agent: merge `main`
+  up to date and green, closing merges it. Where step 6 still isn't met, it
+  stops, says what is missing, and prints the prompt for an agent: merge `main`
   into the branch, resolve the conflicts, get the PR merged, run close
   again
 - **It runs from `main` or from the branch itself**, like the cut
@@ -544,7 +559,7 @@ Say the reason when the branch is opened.
   change but not the tag in its history, so nothing here looks up tags by
   what `main` can reach
 - **Nothing on the branch reaches `dev`.** `dev` is one slot, and it is
-  `main`'s. The branch's work is seen first in `test`, from a cut
+  `main`'s. The branch's work is seen first from a cut
 - **A fix that can wait for `main` needs no branch.** It merges to `main`
   and ships as the next release (flow 3)
 - **Not covered: a branch kept alive for months**, such as an old major
@@ -563,7 +578,7 @@ Say the reason when the branch is opened.
 | `cut.yml` | Dispatch: `component` and `level`, or `components`; `type`; `at` | Changelog, version files, the commit and the tag, or only raises `version.txt` (`type=bump`). Builds nothing |
 | `release.yml` | A candidate or release tag is pushed | Calls `ci.yml` and `build.yml` for the tag, and when both pass attaches the artifacts to the tag's GitHub Release and starts the promotion to the stage a tag reaches by itself |
 | `promote.yml` | Dispatch from `main`: `tag`, `stage` | Moves what that tag's release built to a stage. Never builds |
-| `branch.yml` | Dispatch: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks it was promoted and merged, then deletes it |
+| `branch.yml` | Dispatch: `action`, and a `tag` to open at | Opens a release branch, or closes one: checks it is done with, then deletes it |
 
 ```mermaid
 flowchart TD
