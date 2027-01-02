@@ -136,6 +136,7 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 3. **The cut writes to GitHub from m2.** Plan: `github.py` is only what the three scripts share, and m2 pushes a tag. Reality: the cut also makes the draft Release (D5), so `github.py` starts in PR 3. Did: accepted it.
 4. **PR 1's driver went quiet.** Plan: it reports merge-ready. Reality: it ended its turn at 06:13 UTC waiting for CI and no event woke it when CI passed. Did: asked it to check and report.
 5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
+6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
 
 ## Check-in queue
 
