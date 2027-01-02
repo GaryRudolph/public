@@ -26,10 +26,12 @@ non-prod tap, foo-beta and foo in the main one). For anything else, replace
 the methods' bodies: a service shifts traffic and polls /health until it names
 built.commit; a static site writes the stage's build.environment into
 health.json and renders health.html from it again, the only two files a
-promotion may rewrite; an app submits the upload. An npm release skips beta:
-there deploy() publishes a candidate under the beta dist-tag and does nothing
-for a release, and only prod publishes X.Y.Z, since a registry takes no
-version twice.
+promotion may rewrite; an app submits the upload.
+
+On npm, PyPI and VS Code only prod publishes X.Y.Z, since a registry takes no
+version twice: at beta, deploy() publishes a candidate there (npm's beta
+dist-tag) and does nothing for a release. At prod, npm's point() also moves the
+beta dist-tag up to the release, never down, so the beta is never behind it.
 
 TAP_TOKEN is a GitHub App's token with Contents write on the tap and bucket.
 Python 3.9's standard library and git.

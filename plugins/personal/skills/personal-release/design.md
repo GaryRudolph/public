@@ -729,9 +729,9 @@ The one file a repo edits. `Hooks` has `deploy(stage, built)`,
 component, version, candidate, revision, commit, build code, artifacts, `files()`,
 `bytes(name)`). Every method skips what is done.
 
-An npm release skips `beta`: there `deploy()` publishes a candidate under the
-`beta` dist-tag and does nothing for a release, and only `prod` publishes
-`X.Y.Z`.
+On npm, PyPI and VS Code only `prod` publishes `X.Y.Z`: at `beta`, `deploy()`
+publishes a candidate and does nothing for a release. At `prod`, npm's
+`point()` also moves the `beta` dist-tag up to the release, never down.
 
 A promotion ships what the tag built, unchanged, with one exception a static
 site's `deploy(stage, built)` makes: it writes `build.environment` into
