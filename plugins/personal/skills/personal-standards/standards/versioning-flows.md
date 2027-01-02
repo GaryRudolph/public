@@ -7,13 +7,20 @@ Made-up commits, in a repo with one component and every stage but `staging`.
 Commands leave out `-f dry_run=false`. Each table shows a flow's commits, what
 ran, what a build of each commit reads and the stage it reached.
 
-The pictures of these flows are generated, not drawn by hand, from one
-scenario file that the release tooling's tests also assert against. They join
-this file with their generator; until then the tables are the whole record.
+Each picture shows a flow's branches and tags, what a build of each commit
+reads, what ran and the stage it reached; the table under it says the same in
+words. The pictures are generated from
+[versioning-flows/flows.json](versioning-flows/flows.json) by
+`personal-release/scripts/flows.py`, so don't edit an SVG by hand: edit the
+scenario file, run `make -C agents versioning-flows` where the standards live
+and commit both. The release tooling's tests are to assert against the same
+file, so a picture and a test can't disagree about what a flow does.
 
 Contents: [The happy path](#1-the-happy-path) · [App Review rejects the release](#2-app-review-rejects-the-release) · [A fix that goes forward from main](#3-a-fix-that-goes-forward-from-main) · [A hotfix to a published release](#4-a-hotfix-to-a-published-release) · [Releasing exactly what a candidate tested](#5-releasing-exactly-what-a-candidate-tested)
 
 ## 1. The happy path
+
+![The happy path: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-1.svg)
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
@@ -36,6 +43,8 @@ build too.
 The Prod upload of `v0.2.1` was submitted and rejected, and the fix needs
 a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
+![App Review rejects the release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-2.svg)
+
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
 | `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a pre-release |
@@ -54,6 +63,8 @@ The tag's `+2` and the build's `+4e5f6a7` are separate things.
 `0.2.1` is live and `main` holds nothing else unreleased, so the fix is
 simply the next release. No branch.
 
+![A fix that goes forward from main: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-3.svg)
+
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
 | `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (146800)` | `dev` |
@@ -65,6 +76,8 @@ simply the next release. No branch.
 `0.2.1` is live and `main` has later work. The mechanism is flow 2's; the
 tag is the next patch because people have `0.2.1`. Nothing is cut from
 `main` until the branch is back in.
+
+![A hotfix to a published release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-4.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -84,6 +97,8 @@ it starts from (`146600`) and `main`'s next commit (`146700`).
 
 `rc.2` passed, and `main` has since taken work meant for later. The cut is
 given the candidate's tag and opens the release branch itself.
+
+![Releasing exactly what a candidate tested: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-5.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |

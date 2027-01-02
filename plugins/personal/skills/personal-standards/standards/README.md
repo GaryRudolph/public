@@ -104,7 +104,7 @@ What each platform's version fields carry, app flavors, the version string gramm
 
 ### [Versioning worked flows](versioning-flows.md)
 
-Five flows as commit-by-commit tables: a normal release, a store rejection, a fix from `main`, a hotfix, and releasing what a candidate tested.
+Five flows, each a generated picture and a commit-by-commit table: a normal release, a store rejection, a fix from `main`, a hotfix, and releasing what a candidate tested.
 
 ### [Makefile](makefile.md)
 

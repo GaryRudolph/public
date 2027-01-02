@@ -1153,7 +1153,7 @@ Decided by the Owner, 2027-01-01:
   it, and `cut.yml`, `promote.yml` and `branch.yml` default to
   `dry_run=true`, ending with the exact command to run for real.
 - **The worked flows are generated pictures**: scenarios in a data file,
-  drawn by a script, committed as SVG (`specs/versioning-flows/`). The
+  drawn by a script, committed as SVG (`standards/versioning-flows/`). The
   small Mermaid graphs they replace are gone.
 - **Publishing** (was c): at the `prod` promotion.
 
