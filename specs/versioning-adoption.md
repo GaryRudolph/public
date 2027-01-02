@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 18:50 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is built and reviewed, and is getting two small text fixes. Next: check-in 4, with PR 9's merge, then the closing PR. Owner: not needed yet.
+Status: check-in 4, 2027-01-02 19:05 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is built, reviewed and ready. Next: the walk, PR 9's merge, then the closing PR. Owner: needed, 4 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $11.10 in all.
+Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $11.10 in all, PR 9 $9.47, root ~$29: ~$110, over the budget (C32).
 
 ## Goal
 
@@ -99,7 +99,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 5aba5f1, two text fixes coming (Deviation 19) | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 9eaa059, waits for the Owner (C30) | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -177,11 +177,29 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 
 The items of check-ins 1 to 3 are in [the history](versioning-adoption-history.md#check-in-items).
 
+### C30 Merge PR 9 (#270): `dev.yml` for several components, and the report back
+Kind: merge
+Rec: (a) merge at 9eaa059 (b) rework
+Outcome: pending
+Note: Holds up the closing PR and the five handoffs. The gate leaves it: `[study]`, risk tags, scripts and templates.
+
+### C31 PR 9's smaller calls (D52 to D59)
+Kind: decision
+Rec: (a) keep them as built (b) name the one to undo
+Outcome: pending
+Note:
+
 ### C29 Two more small calls in PR 6 (D50)
 Kind: decision
 Rec: (a) keep them as built (b) name the one to undo
 Outcome: pending
 Note: PR 6 merged on C25 with these in it; C27 listed the rest.
+
+### C32 The budget: ~$110 spent against about $105
+Kind: decision
+Rec: (a) raise it to about $120, for the closing PR and the run's end (b) stop after PR 9, and leave the closing PR out
+Outcome: pending
+Note: The review of `main` is outside this budget (D19).
 
 ## Steps
 
@@ -303,7 +321,7 @@ merge, and a merge that touches none deploys nothing and passes. A repo with one
 component at its root behaves exactly as it does now.
 
 #### ✅ s2 - [exec] The changelog check by component, and the setup that describes it (done)
-State: done `3d50c1f`, PR 9; review fixes in `5aba5f1`. Two text fixes follow (Deviation 19).
+State: done `3d50c1f`, PR 9; review fixes in `5aba5f1`, text fixes in `9eaa059` (Deviation 19).
 
 A change inside a component's folder needs a fragment in that component, as
 a shared change already does in each that links it; `no-changelog` still skips
