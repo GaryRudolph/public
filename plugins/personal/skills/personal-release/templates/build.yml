@@ -8,6 +8,11 @@
 # it builds goes to the run's artifacts, named dist-<something>; release.yml
 # attaches the files in them to the tag's GitHub Release.
 #
+# In a repo with several components it builds one: the `component` a caller
+# names, or the one the tag's prefix names. Its artifacts' names end in
+# @<component>, each "/" a "-" (dist-build@web-app), so that dev.yml deploys a
+# component's own and no other's.
+#
 # A build that needs a secret (signing) declares it under
 # on.workflow_call.secrets here, and each caller passes that one by name.
 name: Build
@@ -21,6 +26,10 @@ on:
         required: true
       label:
         description: "dev or debug, such as dev; leave empty to build the tag named in ref"
+        type: string
+        default: ""
+      component:
+        description: "with several components, the one to build, such as api; leave empty for one, or a tag's"
         type: string
         default: ""
 
@@ -39,11 +48,13 @@ jobs:
 
       # Every step after this one, and any Makefile it calls, sees VERSION, SHA,
       # BUILD_CODE and BUILD_VERSION, plus BUILD_LABEL or BUILD_TAG, and in a
-      # repo with several components BUILD_COMPONENT, the one to build.
+      # repo with several components BUILD_COMPONENT, the one to build, and
+      # BUILD_SUFFIX, what ends its artifacts' names.
       - name: Work out the version and build code
         env:
           REF: ${{ inputs.ref }}
           LABEL: ${{ inputs.label }}
+          BUILD_COMPONENT: ${{ inputs.component }}   # empty counts as unset; build_info.py checks a name
         run: |
           if [ -n "$LABEL" ]; then
             who=(--label "$LABEL")
@@ -58,7 +69,7 @@ jobs:
       # <name>-<version>-<platform>-<arch>, with $VERSION as the version: all of
       # it is attached to the tag's Release. An image or an app build, which the
       # caller pushes or uploads after the tests, is saved elsewhere and kept
-      # by a step of its own as store-<something>. One exception: an Android
+      # by a step of its own as store-<something>${{ env.BUILD_SUFFIX }}. One exception: an Android
       # hotfix's bundle, when Play's internal track holds a higher code, waits on
       # the tag's GitHub Release, so it goes in dist/ and the prod promotion
       # uploads it.
@@ -67,10 +78,12 @@ jobs:
           mkdir -p dist
           make dist
 
-      # A second build job (another runner, a matrix) names its own dist-<name>.
+      # A second build job (another runner, a matrix) runs the version step above
+      # and names its own dist-<name>, ending in BUILD_SUFFIX like this one:
+      # without it, dev.yml fetches it for no component.
       - name: Keep what was built for the jobs after this one
         uses: actions/upload-artifact@v7
         with:
-          name: dist-build
+          name: dist-build${{ env.BUILD_SUFFIX }}
           path: dist/
           if-no-files-found: error    # a repo with no files to ship removes this step

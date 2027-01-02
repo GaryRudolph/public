@@ -266,6 +266,11 @@ def components(base):
     check("  ...stages, each from its own environments",
           (said(api, "stage prod"), said(web, "stage prod"), said(api, "stage dev")),
           ("no successful deployment recorded", "web/app/v1.4.0", f"{sha} (deployed from main)"))
+    # a job's own deployment says success even where it deployed nothing: dev.py's record wins
+    fake.record_deployment("a" * 40, "api-dev", "live", task="dev")
+    fake.dev_deploy("b" * 40, "api-dev")
+    check("  ...and with a record of dev.py's, what that says",
+          said(section(lines(world.repo, fake), "== releases: api"), "stage dev"), "aaaaaaa (recorded by dev.yml)")
 
 
 def command_line(base):

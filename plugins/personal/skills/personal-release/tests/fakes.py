@@ -65,6 +65,7 @@ class FakeGitHub:
         self.drafted = set()
         self.files, self.uploads, self.dispatched = {}, [], []  # files: {tag: {name: (id, bytes)}}
         self.deployed, self.latest = [], None  # deployed: every deployment recorded, oldest first
+        self.tasks, self.run_jobs = {}, {}  # {deployment id: task, if not a promotion's}, {run id: jobs}
         self.starters = set()  # ids of assets a failed upload left half-made
         self.prs = {}  # {number: dict}, made by open_pull(); a merge writes to its bare origin
         self.reads_only = False  # a token that can't write isn't listed drafts
@@ -130,15 +131,20 @@ class FakeGitHub:
         if latest and state == "published":
             self.latest = tag
 
-    def deployments(self, environment):
+    def jobs(self, run_id):
+        return self.run_jobs.get(str(run_id), [])
+
+    def deployments(self, environment, task=github.TASK):
         return [github.Deployment(number, ref) for number, ref, where, _ in reversed(self.deployed)
-                if where == environment]
+                if where == environment and self.tasks.get(number, github.TASK) == task]
 
     def succeeded(self, deployment_id):
         return next(description for number, _, _, description in self.deployed if number == deployment_id)
 
-    def record_deployment(self, ref, environment, description, url=None):
-        self.deployed.append((self._id(), ref, environment, description))
+    def record_deployment(self, ref, environment, description, url=None, task=github.TASK):
+        number = self._id()
+        self.deployed.append((number, ref, environment, description))
+        self.tasks[number] = task
 
     def pulls(self, base, head=None):
         return [self.pull(number) for number, found in self.prs.items()

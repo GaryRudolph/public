@@ -2,7 +2,10 @@
 """The repo's own deploys. Copy to scripts/deploy.py, with build_info.py and
 github.py, and fill it in: promote.py imports Hooks and dev.yml runs it.
 
-    deploy.py dev [--dist DIR]
+    deploy.py dev [--component NAME] [--dist DIR]
+
+In a repo with several components dev.yml runs it once for each component a
+merge touched, with BUILD_COMPONENT set: dev() reads which from self.repo.name.
 
 Hooks has one method for each thing a pipeline asks of the repo. Each skips
 what is already done, since a run that stopped is run again.
@@ -18,7 +21,8 @@ what is already done, since a run that stopped is run again.
 
 `built` is promote.py's Built: tag, component ("." or its folder), version,
 candidate, revision, commit, build_code, artifacts, files() and bytes(name).
-A repo with several components tells them apart by `built.component`.
+A repo with several components tells them apart by `built.component`, and in
+dev() by `self.repo.name`.
 
 What is written here is the CLI case. Set CLI: its formulae and manifests are
 then pushed to the tap and bucket (foo-dev, foo-test and foo-staging in the
@@ -295,6 +299,7 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="deploy.py", allow_abbrev=False,
                                      description="Deploy a merge to main's build to dev.")
     parser.add_argument("stage", choices=("dev",), help="promote.py deploys the other stages")
+    parser.add_argument("--component", help="the component that was built, in a repo with several")
     parser.add_argument("--dist", default="dist", help="what build.yml made (dist)")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -302,9 +307,10 @@ def main(argv):
 
     asked = "stage=dev"
     try:
-        repo = Repo.here()
+        repo = Repo.here().pick(args.component or os.environ.get("BUILD_COMPONENT") or None)
         head = repo.rev("HEAD")
-        asked = f"stage=dev at={repo.short(head)}"
+        which = "" if repo.name == "." else f" component={repo.name}"
+        asked = f"stage=dev{which} at={repo.short(head)}"
         stamp = repo.stamp(label="dev", rev=head)
         did = Hooks(repo).dev(args.dist)
     except Refusal as refusal:
@@ -314,7 +320,8 @@ def main(argv):
     summary.add("Asked", asked)
     summary.add("Did", lines=did)
     summary.add("Build", f"{stamp['BUILD_VERSION']} ({stamp['BUILD_CODE']})")
-    summary.add("Next", "gh workflow run cut.yml -f type=rc -f level=patch -f dry_run=false", code=True)
+    which = "" if repo.name == "." else f" -f component={repo.name}"
+    summary.add("Next", f"gh workflow run cut.yml -f type=rc -f level=patch{which} -f dry_run=false", code=True)
     summary.show()
     return 0
 

@@ -958,6 +958,14 @@ def github_py():
     check("ci: dev.yml with green ci jobs, its deploy failed",
           ci(workflow("dev.yml", conclusion="failure"),
              jobs=[("ci / test", "success"), ("ci / build", "skipped"), ("deploy", "failure")]), "passed")
+    check("ci: dev.yml with no component to build or deploy",
+          ci(workflow("dev.yml"), jobs=[("ci / test", "success"), ("ci / changed", "skipped"),
+                                        ("ci / build", "skipped"), ("plan", "success"), ("build", "skipped"),
+                                        ("deploy", "skipped")]), "passed")
+    check("ci: dev.yml with one component's build and deploy failed",
+          ci(workflow("dev.yml", conclusion="failure"),
+             jobs=[("ci / test", "success"), ("build api / build", "failure"), ("deploy api", "failure"),
+                   ("deploy web/app", "success")]), "passed")
     check("ci: release.yml with a red ci job",
           ci(workflow("release.yml", conclusion="failure"), jobs=[("ci / test", "failure")]), "failed")
     check("ci: a skipped ci job proves nothing",

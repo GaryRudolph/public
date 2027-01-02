@@ -377,6 +377,7 @@ expect_eq   "build_info.py --tag names the component" "$(python3 scripts/build_i
 expect_eq   "  ...--component too"                   "$(python3 scripts/build_info.py --component web/app)" "1.4.1-debug+$short ($code)"
 expect_eq   "  ...or BUILD_COMPONENT"                "$(BUILD_COMPONENT=api python3 scripts/build_info.py --label dev)" "0.3.0-dev+$short ($code)"
 expect_eq   "--env passes the component on"          "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -1)" "BUILD_COMPONENT=web/app"
+expect_eq   "  ...and what ends its artifacts' names" "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -2 | head -1)" "BUILD_SUFFIX=@web-app"
 expect_eq   "  ...and --field reads its version"     "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --field RELEASE)" "1.4.1"
 expect_fail "with no component named, refuses"       python3 scripts/build_info.py
 expect_grep "  ...listing them"                      "name one of api, web/app"
@@ -496,10 +497,22 @@ EOF
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
             # actionlint 1.7.12 doesn't know concurrency's queue key yet either
-            if [ "$name" = promote ]; then echo "      - 'unexpected key \"queue\" for \"concurrency\" section'"; fi
+            case "$name" in dev|promote) echo "      - 'unexpected key \"queue\" for \"concurrency\" section'" ;; esac
         done
     } > .github/actionlint.yaml
     expect_ok "every template passes" actionlint
+    # Several components: ci.yml's jobs exactly as dev.yml's note gives them, and dev.yml
+    # without its top-level group, which setup.md has such a repo delete
+    cp .github/workflows/ci.yml "$work/ci.yml" && cp .github/workflows/dev.yml "$work/dev.yml"
+    sed '/^  build:$/,$d' "$work/ci.yml" > .github/workflows/ci.yml
+    sed -n '/^#     With several components it builds/,/^name:/p' "$work/dev.yml" | sed -n 's/^#       //p' >> .github/workflows/ci.yml
+    sed '/^concurrency:$/,/^  cancel-in-progress: false$/d' "$work/dev.yml" > .github/workflows/dev.yml
+    expect_eq "  ...dev.yml loses one block" "$(grep -c '^concurrency:' .github/workflows/dev.yml)" "0"
+    expect_eq "  ...and ci.yml's note is two jobs" "$(grep -cE '^  (changed|build):$' .github/workflows/ci.yml)" "2"
+    expect_ok "every template passes, with several components" actionlint
+    cp "$work/ci.yml" .github/workflows/ci.yml && cp "$work/dev.yml" .github/workflows/dev.yml
+    # a job can't wait for a group its own run holds
+    expect_fail "  ...and no job of dev.yml's asks for the run's own group" grep -q '^      group: deploy-dev\b' .github/workflows/dev.yml
     # a component's stages share a group: the default queue of one would cancel a waiting promotion
     expect_ok "  ...and a waiting promotion isn't cancelled" grep -q '^      queue: max ' .github/workflows/promote.yml
     sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"

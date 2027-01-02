@@ -30,6 +30,7 @@ import branch  # noqa: E402
 import build_info  # noqa: E402
 import cut  # noqa: E402
 import deploy  # noqa: E402
+import dev  # noqa: E402
 import github  # noqa: E402
 import promote  # noqa: E402
 import release  # noqa: E402
@@ -1107,6 +1108,222 @@ def component_pipeline(base):
         os.chdir(here)
 
 
+def dev_world(base, name):
+    """api and web/app, linking shared/, with a component that has no dev stage beside them."""
+    world, fake = World(base, name), FakeGitHub()
+    entries = {part: {"stages": ["dev", "prod"], "auto": None} for part in ("api", "web/app")}
+    entries["site"] = {"stages": ["prod"], "auto": None}
+    world.write(".github/release.json", json.dumps(
+        {"components": entries, "shared": {"shared": ["api", "web/app"]}}))
+    for part in entries:
+        world.write(f"{part}/version.txt", "0.1.0\n")
+    world.write("README.md", "scratch\n")
+    world.commit("start")
+    return world, fake
+
+
+def merge(world, *paths):
+    """A merge to main that changes each path. Returns its commit."""
+    for path in paths:
+        target = world.root / path
+        world.write(path, (target.read_text() if target.is_file() else "") + "more\n")
+    world.commit(f"change {' '.join(paths)}")
+    return world.git("rev-parse", "HEAD")
+
+
+def outputs(call):
+    """(exit code, {name: value} of what a dev.py command wrote for $GITHUB_OUTPUT, its stderr)."""
+    out, err = io.StringIO(), io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+    real = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+    with contextlib.redirect_stdout(real), contextlib.redirect_stderr(err):
+        code = call()
+    out = real.buffer.getvalue().decode()
+    return code, dict(line.split("=", 1) for line in out.splitlines() if "=" in line), err.buffer.getvalue().decode()
+
+
+def dev_deploys(base):
+    print("\ndev.py, which components a merge builds, with several")
+    world, fake = dev_world(base, "dev-several")
+    part = dev.Dev(world.repo, fake)
+    names = lambda: part.plan()[0]
+
+    def deployed(*which):
+        for each in which:
+            part.record(each)
+
+    check("nothing deployed yet: every component with a dev stage", names(), ["api", "web/app"])
+    check("  ...one with none is built by no merge", part.plan()[1]["site"], "no dev stage: no merge builds it")
+    deployed("api", "web/app")
+    first = world.git("rev-parse", "HEAD")
+    check("a record is the commit, in the component's dev environment, marked as dev.py's",
+          (fake.recorded, sorted(fake.tasks.values())),
+          ([("api-dev", first), ("web-app-dev", first)], ["dev", "dev"]))
+    check("nothing since: nothing to build", names(), [])
+
+    merge(world, "api/code.txt")
+    check("a change in api/ names api alone", names(), ["api"])
+    deployed("api")
+    merge(world, "shared/lib.txt")
+    check("one in the shared folder names both", names(), ["api", "web/app"])
+    check("  ...saying which folder", part.plan()[1]["web/app"], f"changed since {first[:7]}: shared/")
+    deployed("api", "web/app")
+    merge(world, "README.md", "docs/notes.md", "site/page.txt", "apiary/x.txt")
+    check("one in a root doc, or a folder that only starts like a component's, names none", names(), [])
+
+    # a deploy that failed records nothing: the next merge, whatever it changes, names it again
+    good = fake.recorded[-2:]
+    merge(world, "api/code.txt")
+    check("api's deploy fails", names(), ["api"])
+    merge(world, "README.md")
+    check("  ...and the next merge names it again", (names(), fake.recorded[-2:]), (["api"], good))
+    # so does a change that a later merge took back: dev may hold half of the one that failed
+    world.git("revert", "--no-edit", "HEAD~1")
+    world.git("push", "-q", "origin", "main")
+    check("  ...and one a later merge reverted", names(), ["api"])
+
+    # only dev.py's record counts: not what GitHub writes for a job that names the environment
+    fake.record_deployment(world.git("rev-parse", "HEAD"), "api-dev", "live", task="deploy")
+    check("GitHub's own deployment of the job doesn't read as deployed", names(), ["api"])
+    fake.record_deployment(world.git("rev-parse", "HEAD"), "api-dev", None, task="dev")
+    check("  ...nor a record with no success", names(), ["api"])
+
+    # a recorded commit that is gone, or isn't behind this one, counts as never deployed
+    deployed("api")
+    fake.record_deployment("f" * 40, "api-dev", "live", task="dev")
+    check("a recorded commit that isn't here", (names(), "isn't here" in part.plan()[1]["api"]), (["api"], True))
+    world.git("switch", "-q", "-c", "side")
+    world.commit("side", push=False)
+    side = world.git("rev-parse", "HEAD")
+    world.git("switch", "-q", "main")
+    fake.record_deployment(side, "api-dev", "live", task="dev")
+    check("  ...or isn't an ancestor", (names(), "isn't behind this commit" in part.plan()[1]["api"]),
+          (["api"], True))
+    fake.record_deployment("main", "api-dev", "live", task="dev")
+    check("  ...and a record that isn't a commit is passed over",
+          part.held("api-dev"), side)
+
+    check("the matrix a workflow runs", part.matrix(["api", "web/app"]),
+          [{"component": "api", "environment": "api-dev", "suffix": "@api"},
+           {"component": "web/app", "environment": "web-app-dev", "suffix": "@web-app"}])
+
+    print("\ndev.py check, before a component's deploy")
+    world, fake = dev_world(base, "dev-check")
+    part = dev.Dev(world.repo, fake, run_id="7")
+    older = merge(world, "api/code.txt")
+    ok = [("build api / build", "success", 1), ("build web/app / build", "failure", 1), ("ci / test", "success", 1)]
+    fake.run_jobs["7"] = ok
+    check("api's build passed: deploy it, whatever web/app's did", part.check("api")[1], None)
+    refusal("web/app's build didn't pass", lambda: part.check("web/app"))
+    fake.run_jobs["7"] = ok + [("build web/app / build", "success", 2)]
+    check("  ...and once it is re-run and passes", part.check("web/app")[1], None)
+    fake.run_jobs["7"] = ok + [("build api / sign", "skipped", 1), ("build api / extra", "failure", 1)]
+    refusal("api's build didn't pass", lambda: part.check("api"))
+    fake.run_jobs["7"] = [("build api-two / build", "success", 1)]
+    refusal("api's build didn't pass", lambda: part.check("api"))
+    fake.run_jobs["7"] = ok
+    newer = merge(world, "api/code.txt")
+    part.record("api")
+    world.git("switch", "-q", "--detach", older)
+    check("an older run that gets there late leaves the newer merge", part.check("api")[1], newer)
+    world.git("switch", "-q", "main")
+    check("  ...the same commit is deployed again", part.check("api")[1], None)
+    refusal("there is no component ../api", lambda: part.check("../api"))
+    refusal("there is no component api; rm -rf x", lambda: part.record("api; rm -rf x"))
+    refusal("site has no dev stage", lambda: part.check("site"))
+
+    # a newer deploy than this job's checkout is fetched before it is judged
+    clone = base / "dev-late"
+    World.git_in(base, "clone", "-q", str(world.origin), str(clone))
+    World.git_in(clone, "reset", "-q", "--hard", older)
+    latest = merge(world, "api/code.txt")
+    part.record("api")
+    late = dev.Dev(build_info.Repo(clone), fake, run_id="7")
+    check("a newer merge this job never checked out is still seen", late.check("api")[1], latest)
+
+    print("\ndev.py, as dev.yml and ci.yml run it")
+    real, here, real_env = dev.connect, Path.cwd(), os.environ.get("GITHUB_RUN_ID")
+    dev.connect = lambda repo: fake
+    try:
+        os.chdir(world.root)
+        os.environ["GITHUB_RUN_ID"] = "7"
+        base_sha = world.git("rev-parse", "HEAD")
+        code, got, said = outputs(lambda: dev.main(["plan"]))
+        check("plan: the matrix for $GITHUB_OUTPUT, and that there are several",
+              (code, [p["component"] for p in json.loads(got["matrix"])], got["several"]),
+              (0, ["web/app"], "true"))
+        check("  ...and what it decided, for a person", "Building web/app for dev" in said)
+        merge(world, "web/app/page.txt")
+        code, got, said = outputs(lambda: dev.main(["plan", "--base", base_sha]))
+        check("plan --base: what the pull request touches, deployed or not",
+              (code, [p["component"] for p in json.loads(got["matrix"])]), (0, ["web/app"]))
+        merge(world, "site/page.txt")
+        code, got, _ = outputs(lambda: dev.main(["plan", "--base", base_sha]))
+        check("  ...a component with no dev stage is still built there",
+              [p["component"] for p in json.loads(got["matrix"])], ["web/app", "site"])
+        code, got, said = outputs(lambda: dev.main(["plan", "--base", "nothing-such"]))
+        check("  ...and refuses a base it can't find", (code, got, "there is no commit nothing-such" in said),
+              (1, {}, True))
+        code, got, _ = outputs(lambda: dev.main(["check", "--component", "api"]))
+        check("check: deploy=true", (code, got), (0, {"deploy": "true"}))
+        world.git("switch", "-q", "--detach", older)
+        code, got, said = outputs(lambda: dev.main(["check", "--component", "api"]))
+        check("  ...deploy=false where dev holds a newer merge",
+              (code, got, "api-dev holds a newer merge" in said), (0, {"deploy": "false"}, True))
+        world.git("switch", "-q", "main")
+        code, _, said = outputs(lambda: dev.main(["record", "--component", "web/app"]))
+        check("record: marks dev as holding HEAD",
+              (code, fake.recorded[-1], "Recorded web/app in web-app-dev" in said),
+              (0, ("web-app-dev", world.git("rev-parse", "HEAD")), True))
+        code, _, said = outputs(lambda: dev.main(["record", "--component", "$(id)"]))
+        check("  ...refusing a name release.json doesn't list", (code, "there is no component $(id)" in said),
+              (1, True))
+
+        # nothing is read or written for a repo with one component at its root
+        single, _ = pipeline_world(base, "dev-single")
+        os.chdir(single.root)
+        dev.connect = lambda repo: None  # a read of GitHub would fail
+        code, got, _ = outputs(lambda: dev.main(["plan"]))
+        check("one component at its root: every merge builds it, unasked",
+              (code, json.loads(got["matrix"]), got["several"]),
+              (0, [{"component": ".", "environment": "dev", "suffix": ""}], "false"))
+    finally:
+        dev.connect = real
+        os.chdir(here)
+        os.environ.pop("GITHUB_RUN_ID", None)
+        if real_env:
+            os.environ["GITHUB_RUN_ID"] = real_env
+
+    print("\ndeploy.py dev, with several components")
+    world, fake = dev_world(base, "dev-deploy")
+    world.write("web/app/version.txt", "0.4.0\n")
+    world.commit("bump web/app")
+    seen = []
+
+    class Recording(deploy.Hooks):
+        def dev(self, dist):
+            seen.append((self.repo.name, self.repo.version()))
+            return ["deployed"]
+
+    real_hooks, here = deploy.Hooks, Path.cwd()
+    deploy.Hooks = Recording
+    try:
+        os.chdir(world.root)
+        os.environ["BUILD_COMPONENT"] = "web/app"
+        code, _, _ = outputs(lambda: deploy.main(["dev"]))
+        check("dev() gets the repo as the component BUILD_COMPONENT names", (code, seen),
+              (0, [("web/app", (0, 4, 0))]))
+        del os.environ["BUILD_COMPONENT"]
+        code, _, said = outputs(lambda: deploy.main(["dev"]))
+        check("  ...and refuses with none named", (code, "the component isn't named" in said), (1, True))
+        os.environ["BUILD_COMPONENT"] = "../api"
+        code, _, said = outputs(lambda: deploy.main(["dev"]))
+        check("  ...or one release.json doesn't list", (code, "there is no component ../api" in said), (1, True))
+    finally:
+        deploy.Hooks = real_hooks
+        os.environ.pop("BUILD_COMPONENT", None)
+        os.chdir(here)
+
+
 def github_py():
     print("\ngithub.py, assets and dispatch")
     calls = []
@@ -1176,6 +1393,20 @@ def github_py():
     check("deployments() asks for promotions only, and puts the newest first", (listed, calls[0][0][-1]),
           ([github.Deployment(4, "v1.1.0"), github.Deployment(3, "v1.0.0")],
            "repos/o/r/deployments?environment=api-prod&task=promote&per_page=100"))
+    del calls[:]
+    github.GitHub("o/r", run("[]")).deployments("api-dev", github.DEV_TASK)
+    check("  ...or dev.py's records", calls[0][0][-1],
+          "repos/o/r/deployments?environment=api-dev&task=dev&per_page=100")
+    del calls[:]
+    github.GitHub("o/r", run('{"id": 8}')).record_deployment("a" * 40, "api-dev", "live", task=github.DEV_TASK)
+    check("  ...which record_deployment writes under their own task",
+          [json.loads(calls[0][1])[key] for key in ("task", "environment", "production_environment")],
+          ["dev", "api-dev", False])
+    del calls[:]
+    listed = '{"jobs": [{"name": "build api / build", "conclusion": "success", "run_attempt": 2}]}'
+    check("jobs() reads every attempt's",
+          (github.GitHub("o/r", run(listed)).jobs("7"), calls[0][0][-1]),
+          ([("build api / build", "success", 2)], "repos/o/r/actions/runs/7/jobs?per_page=100&filter=all"))
     statuses = '[{"state": "inactive"}, {"state": "success", "description": "submitted"}]'
     check("succeeded() counts a success that was later marked inactive",
           (github.GitHub("o/r", run(statuses)).succeeded(3),
@@ -1208,6 +1439,7 @@ def main():
         branch_command_line(base)
         locked_promotion(base)
         component_pipeline(base)
+        dev_deploys(base)
         deploying(base)
         github_py()
     if fakes.failures:

@@ -6,13 +6,14 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [Components](#components) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [branch.py](#branchpy) · [branch.yml](#branchyml) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [Components](#components) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [dev.py](#devpy) · [release.yml](#releaseyml-and-releasepy) · [branch.py](#branchpy) · [branch.yml](#branchyml) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
 the build and release workflows, the manifest, `release.py` and `deploy.py`.
 `m4`: `branch.py`, the cut's
-`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components).
+`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components). `m7`:
+[`dev.py`](#devpy), and `dev.yml` and `build.yml` a component at a time.
 
 ## Choices
 
@@ -39,6 +40,7 @@ is one component's ([Components](#components)).
 | A tag's Release: draft, pre-release, published | `GET /repos/{r}/releases`, all pages. `/releases/tags/{tag}` never returns a draft |
 | Promoted to a stage | `GET /repos/{r}/deployments?environment={e}&task=promote&ref={tag}`: one that has ever had a `success` status |
 | What a stage holds | The newest `task=promote` deployment in its GitHub environment with a `success` status. For `dev`, which nothing is promoted to, the newest of any task |
+| What a component's `dev` last deployed, with several | The newest `task=dev` deployment in `<component>-dev` with a `success` status, which [`dev.py record`](#devpy) writes after the deploy |
 | A release branch brought back to `main` | Its tip is on `origin/main`, or in the head of a merged pull request from the branch into `main`: `GET /repos/{r}/pulls?state=all&base=main&head={owner}:{branch}` |
 
 - **`task=promote` is the filter.** An Actions job that names an
@@ -159,14 +161,21 @@ With no file, the repo is one root component with `dev` and `prod` and
 `auto: null`.
 
 A repo whose components share code adds the map of which links what, beside
-`components`, and [changelog.py](#changelogpy) reads it:
+`components`:
 
 ```json
 "shared": {"shared": ["api", "web/app"], "internal/auth": ["api"]}
 ```
 
 Each key is a plain folder path (a leading `.` is allowed, as for
-`.github/actions`), and each name in its list is a component.
+`.github/actions`), and each name in its list is a component. A key may be
+inside a component, as `api/contract` is, listing the clients that use it.
+
+**What a component is made of** is its own folder and each `shared` key that
+lists it. `build_info.components_touched` is the one reader of that: given
+changed paths, it names the components and the folders of each that changed.
+[dev.py](#devpy) (`dev.yml`, and `ci.yml`'s build of a pull request) and
+[changelog.py](#changelogpy) both ask it.
 
 A name goes into paths, refs and commands, so `build_info.read_config` refuses
 the whole file for one that isn't plain:
@@ -199,9 +208,11 @@ component.
 | `pick(name)` | The view of a component release.json lists, refusing any other name. With no name, the only component there is |
 | `for_tag(text)` | The view and the tag's name for a tag input: `web/app/v0.2.1`, `web/app/latest`, and `latest` where only one component can be meant |
 
-Who says which component: `--component` (`cut.yml`, `branch.yml`,
-`build_info.py`, which also reads `BUILD_COMPONENT`), or the tag's prefix
-(`release.yml`, `promote.yml`, `branch.yml`'s open, `build_info.py --tag`).
+Who says which component: `--component` (`cut.yml`, `branch.yml`, `dev.py`,
+`build_info.py` and `deploy.py`, which also read `BUILD_COMPONENT`), the
+matrix of `dev.yml` and `ci.yml` (`build.yml`'s `component` input), or the
+tag's prefix (`release.yml`, `promote.yml`, `branch.yml`'s open,
+`build_info.py --tag`).
 
 ## The manifest
 
@@ -248,6 +259,8 @@ Facts the design rests on, each with where it comes from.
 | An immutable release locks its assets and its tag. Whether it is a pre-release or the latest can still be changed, so a pre-release can be published | [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) |
 | A draft or a pre-release is never the latest release | [REST releases](https://docs.github.com/en/rest/releases/releases) |
 | A release download URL works for a tag with `+` in it, written as `+` or as `%2B` | Tried 2027-01-02 on a public release, `k3s-io/k3s` `v1.30.0+k3s1` |
+| A job that names an `environment:` creates a deployment object of its own, unless the environment says `deployment: false` | [Control deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments) |
+| Jobs in a concurrency group start in the order they began waiting on it, not the order their runs were started, and ordering isn't guaranteed. With `queue: max` up to 100 wait | [Concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency) |
 | Editing a Release whose target commit differs from the default branch under `.github/workflows/` needs the `workflows` permission, which `GITHUB_TOKEN` can't have. A draft made with no `target_commitish` targets the default branch, so `promote.py` can edit it | [REST releases](https://docs.github.com/en/rest/releases/releases#update-a-release) |
 
 **To check live.** What the docs above don't settle, and what only ran against a
@@ -263,9 +276,10 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 
 | File | Holds | Imports |
 | --- | --- | --- |
-| `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json` | Nothing |
+| `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json`, `components_touched` | Nothing |
 | `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, `promoted()`, `in_flight()`, and `Summary` | `build_info` |
 | `cut.py` | `Cut` | `build_info`, `github`, `changelog` |
+| `dev.py` | `Dev`: what `dev.yml` builds, and what `dev` holds | `build_info`, `github` |
 | `release.py` | `Attach` | `build_info`, `github` |
 | `promote.py` | `Promote` | `build_info`, `github`, `deploy` |
 | `deploy.py` | `Hooks`, the repo's own | `build_info`, `github` |
@@ -273,8 +287,9 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 
 One script stays in the plugin, `scripts/release_facts.py`: the agent's facts
 before a cut, read through `build_info`, `github` and `Promote.holding`. It
-writes and fetches nothing, says what it couldn't read instead of guessing, and
-is the one reader of `dev`'s deployments.
+writes and fetches nothing and says what it couldn't read instead of guessing.
+For `dev` it reads `dev.py`'s record first where there are several
+components, and otherwise the newest deployment of any task.
 
 ```python
 class Repo:
@@ -298,7 +313,8 @@ class Cut:                        # Promote and Branch have the same shape
   made). `m3`: `upload_asset`, `delete_asset`, `asset` (its bytes),
   `dispatch`, deployments and a Release's state. `m4`: `pulls(base, head)`,
   `pull(number)` and `merge_pull(number, sha)`. `m5`: `require_drafts(tag)`
-  ([branch.py](#branchpy))
+  ([branch.py](#branchpy)). `m7`: `jobs(run_id)`, and `deployments` and
+  `record_deployment` with `task=dev` ([dev.py](#devpy))
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
 
@@ -332,7 +348,8 @@ build_info.py [--component NAME] [--label debug|dev | --tag TAG] [--env | --fiel
   `X.Y.Z` isn't what its component's `version.txt` holds
 - **With several components** it refuses unless `--component`,
   `BUILD_COMPONENT` or the tag says which. `--env` then ends with
-  `BUILD_COMPONENT=`, so a build step and a Makefile's own call see it
+  `BUILD_SUFFIX=` (`@web-app`, what ends the component's artifact names) and
+  `BUILD_COMPONENT=`, so a build step and a Makefile's own call see them
 - **Always refused**: a shallow clone (the error names `git fetch --unshallow`
   and `fetch-depth: 0`), no `main` to count from, a `version.txt` that isn't
   `X.Y.Z`, a `build-offset.txt` that isn't a whole number
@@ -527,9 +544,12 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 
 ## build.yml
 
-- **Only ever called**, with `ref` (a commit, or a release tag) and `label`
-  (`dev`, `debug`, or empty). With a label, `ref` is built as that; with none,
-  `ref` is the tag and the label comes from it
+- **Only ever called**, with `ref` (a commit, or a release tag), `label`
+  (`dev`, `debug`, or empty) and `component`. With a label, `ref` is built as
+  that; with none, `ref` is the tag and the label comes from it
+- **`component` is for a repo with several**, on a build that isn't a tag's,
+  and reaches `build_info.py` as `BUILD_COMPONENT`, which refuses a name
+  release.json doesn't list. Empty, the tag's prefix says which
 - **It works out the build string once** and puts every part in `$GITHUB_ENV`,
   with `BUILD_LABEL` or `BUILD_TAG`, so a Makefile's own `build_info.py` call
   says the same
@@ -540,15 +560,38 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
   into `dist/`, a folder each, so one name in two of them is refused.
   Everything in them is attached to the Release, so what is only to be pushed
   or uploaded goes in `store-<something>`, but for an Android hotfix's bundle when Play's internal track holds a higher code: it waits on the tag's GitHub Release (versioning-platforms.md)
+- **A component's artifacts end in `@<component>`**, each `/` a `-`
+  (`dist-build@web-app`, `BUILD_SUFFIX`): several components build in one run,
+  and `dev.yml` fetches `dist-*@web-app` for that one alone. No component's
+  name holds `@`. `release.yml`'s `dist-*` takes them as they are
 - **No secrets by default.** A build that signs declares each one under
   `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
   would hand a build every secret the repo has
 
 ## dev.yml and the ci.yml contract
 
-`dev.yml` runs on a merge to `main`: `ci` and `build` side by side, then
-`deploy`, in the `dev` GitHub environment, only when both passed. Concurrency
-group `deploy-dev`, never cancelled.
+`dev.yml` runs on a merge to `main`: `ci` beside `plan`, which asks
+[`dev.py`](#devpy) for the components to build; then a `build` job for each,
+and a `deploy` job for each, in that component's `dev` GitHub environment
+(`dev`, or `<component>-dev`), only when `ci` and its build passed. A repo with
+one component at its root gets one of each, every merge.
+
+- **A run that has nothing to build passes**: `ci` runs on every merge, which
+  is what [`ci(sha)`](#modules) reads, and `build` and `deploy` are skipped
+- **One component's failure is its own.** Neither matrix fails fast. With
+  several, a `deploy` job runs although another's build failed, and asks
+  `dev.py check` about its own: `needs` can't tell a matrix's jobs apart. It
+  finds them by name, so the caller job is named `build <component>`
+- **Concurrency.** The top-level group `deploy-dev`, never cancelled, is one
+  run at a time: a repo with one component keeps it. With several it is
+  deleted ([setup.md](setup.md#several-components)), so one component never
+  waits for another, and each `deploy` job's own group,
+  `deploy-to-<environment>`, takes over. That group has `queue: max`, so no
+  waiting deploy is cancelled by one that got there later. Jobs reach a group
+  in no promised order, which is why `check` won't deploy over a newer merge
+- **`record` is the last step**, so a failed or cancelled deploy writes
+  nothing. The job's `environment:` still makes GitHub record a deployment of
+  its own, task `deploy`, which nothing here reads as deployed
 
 `ci.yml` is the repo's own, so the templates state what they need of it:
 
@@ -560,6 +603,7 @@ group `deploy-dev`, never cancelled.
 | Needs no more than `contents: read` | A called workflow can't ask for more than its caller grants |
 | Cancels a run in progress only for a pull request | Cancelled `ci` jobs on `main` or a tag read as a failed commit |
 | Calls `build.yml` only on a pull request or the merge queue, with `label: debug` | It proves the code builds there; elsewhere the caller builds beside it |
+| With several components, calls it once for each that `dev.py plan --base` names, with `component` | The same, and only for what the pull request touches. The two jobs are at the head of `dev.yml` |
 
 The job that calls it is named `ci`, which is what `ci(sha)` looks for.
 
@@ -569,6 +613,47 @@ as an adopting repo has them. actionlint 1.7.12 doesn't know `client-id` on
 action's `action.yml` has `client-id` and marks `app-id` deprecated. A repo
 that lints its workflows ignores those two messages for the files that mint an
 App token, in `.github/actionlint.yaml`.
+
+## dev.py
+
+```text
+dev.py plan [--base REF]
+dev.py check --component NAME
+dev.py record --component NAME
+```
+
+`plan` prints `matrix=`, a JSON list with each component's `component`,
+`environment` and artifact `suffix`, and `several=`. With one component at its
+root it is that one, and nothing is read from GitHub.
+
+With several, without `--base`, a component with a `dev` stage is in the list
+when its record ([State](#state)) is:
+
+| The recorded commit | The component |
+| --- | --- |
+| None, or it can't be read here | Never deployed: built |
+| Not an ancestor of `HEAD` | The same |
+| An ancestor | Built when a commit after it, along `main`'s first parents, changed a path of the component |
+
+- **Commit by commit, not the two ends compared**: a deploy that failed half
+  way may have left `dev` changed, and a later revert would otherwise hide it
+- **Not from the push's `before`**: a run that failed, or was replaced while it
+  waited, has no record, so the next merge builds it
+- **No `dev` stage**: built by no merge
+- **`--base REF`** lists every component the commits after `REF` touch, stage
+  or no stage, for the build on a pull request
+
+`check` runs in the component's `deploy` job before anything else. It refuses
+unless every `build <component> / …` job of the run passed, and prints
+`deploy=false` when `dev`'s record is a descendant of `HEAD`: an older run that
+got there late. `record` writes the deployment and its `success` for `HEAD`.
+Both refuse a name release.json doesn't list, and a component with no `dev`
+stage.
+
+- **Nothing re-deploys a recorded commit by itself.** "Re-run all jobs" of a
+  run that finished finds nothing changed; "re-run failed jobs" keeps the plan
+- **A path in no component builds nothing**: a root document, and a root
+  lockfile or workflow too
 
 ## release.yml and release.py
 
@@ -734,6 +819,10 @@ A promotion ships what the tag built, unchanged, with one exception a static
 site's `deploy(stage, built)` makes: it writes `build.environment` into
 `health.json` and renders `health.html` from that again, the only two files a
 promotion may rewrite.
+
+`deploy.py dev` sees the repo as the component `--component` or
+`BUILD_COMPONENT` names, which `dev.yml` sets with several, so `dev()` reads
+`self.repo.name`.
 
 The template is the CLI case, and refuses until its `CLI` is set, since a
 deployment records that a stage has the tag. It writes Homebrew formulae and
