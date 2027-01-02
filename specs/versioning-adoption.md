@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 1 item to walk.
+Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 0 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -184,7 +184,7 @@ Note:
 ### C19 Live check: three things only a real GitHub repo can show
 Kind: decision
 Rec: (a) the first repo that adopts this checks them, as the first step of its handoff (b) check them now in a throwaway private repo
-Outcome: pending
+Outcome: decided: the first repo that adopts this checks them, as the first step of its handoff
 Note: A draft Release that names a tag not pushed yet creates no ref; `GITHUB_TOKEN` can publish an older tag's Release after the workflows changed; `gh api` uploads a Release asset.
 
 ## Steps
