@@ -3,9 +3,10 @@
 Set `versioning-orchid`, 5 of 5: ghx, then the passbroker pair, the triage
 pair, the nowline pair and deskhound. This one waits on ghx, the pilot.
 
-**Start when:** all three hold. PR 7 (`feature/m6-adoption-kit`) of
+**Start when:** all three hold. PR 9 (`feature/m7-dev-components`) of
 [versioning-adoption.md](../versioning-adoption.md) has merged here and the
-plugin has synced. ghx's adoption PR has merged. And you want deskhound off
+plugin has synced. ghx's adoption PR has merged, and so has every fix here that
+its report back marks as blocking. And you want deskhound off
 its run-number train: the tradeoffs doc's open decision h recommends doing
 that at 1.0, with "keep the train until after launch" as the alternative.
 Starting this session is that decision.
@@ -25,7 +26,7 @@ Preflight: before anything else, check that `git remote get-url origin` is the p
 
 Plan the move of this repo to the current personal versioning standard (standards/versioning.md and the files it splits into): a labelled build string, a cut, a release built once at its tag, and promotion by stage, for the app, the site and the model packs. This is plan-sized: run personal-plan, topic versioning-adoption. The Owner starting this session is the decision to adopt now, not after launch.
 
-Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m6). Say so in one line and stop. Build none of it here.
+Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md with a "Report back" section, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m7). Say so in one line and stop. Build none of it here. Then read the report back in the description of ghx's merged adoption PR ("Queue: versioning-orchid 1"). If it marks a finding as blocking and the kit you have doesn't carry the fix, name the finding in one line and stop.
 
 Read first: the standard, with its rows for an iOS and macOS app, a web app and a model pack, and its App flavors, Components and Model and data assets sections; migrate.md's sections for a repo whose build number is a CI run number and for an app that uploads on every merge; then run the skill's release_facts.py here.
 
@@ -56,13 +57,20 @@ For the Owner, as the plan's open questions (personal-walk, one per turn):
 
 Gotchas:
 - The signature is checked by prefix and Apple serves one live version of a pack to every installed app. Until pack ids carry the contract, a new model uploaded to the Prod record reaches every installed version and each rebuilds its index. Order the steps so ids change before any new model is uploaded.
+- The standard has a pack that fails in test cut again from main as +2. cut.py refuses that today, because release.json can't say that a component is a pack. This is the first repo with one: report it as soon as the plan reaches it, and plan the packs' second cut on the fix.
+- Live checks 8 and 9 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
 - A TestFlight build expires after 90 days; a tag older than that is cut again.
 - This clone may be shallow, which makes the commit count wrong: fetch full history before computing a build code or the offset.
 
 Rules for this work:
 - Every step proves its workflow with a dry run. No step pushes a tag, cuts, promotes, uploads to TestFlight or App Store Connect, or uploads a pack for real: the first real cut is the Owner's.
 - No step creates secrets, GitHub Apps, GitHub environments, app records or pack ids. The plan lists what the Owner has to create, with exact names.
-- Where the kit is wrong or silent for this repo, the step does the smallest thing that works and the run's report lists it as a fix for GaryRudolph/public.
 
-Done when: the plan is approved and its run has started, as personal-plan says.
+Report back to GaryRudolph/public:
+- Judge the standard, the personal-release skill and the templates as you plan and as the run builds, and end with the report back that migrate.md "Report back" describes: a prompt the Owner starts in GaryRudolph/public to make the changes. Nothing in that repo is changed from here.
+- Where the kit is wrong or silent for this repo, the step does the smallest thing that works here, and the finding goes in the report.
+- The plan's last step writes the report, after the trial candidates. What planning itself shows goes in it too, and a finding that would hit the next repo is reported at once.
+- GaryRudolph/public is public: describe the shape of a problem, and leave this repo's code, names and data out of the report.
+
+Done when: the plan is approved, its last step is the report back, and its run has started, as personal-plan says.
 ```

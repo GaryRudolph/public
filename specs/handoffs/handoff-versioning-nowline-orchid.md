@@ -3,9 +3,10 @@
 Set `versioning-orchid`, 4 of 5: ghx, then the passbroker pair, the triage
 pair, the nowline pair and deskhound. This one waits on ghx, the pilot.
 
-**Start when:** PR 7 (`feature/m6-adoption-kit`) of
-[versioning-adoption.md](../versioning-adoption.md) has merged here, the
-plugin has synced, and ghx's adoption PR has merged. The prompt checks both.
+**Start when:** PR 9 (`feature/m7-dev-components`) of
+[versioning-adoption.md](../versioning-adoption.md) has merged
+here and the plugin has synced, ghx's adoption PR has merged, and so has every
+fix here that ghx's report back marks as blocking. The prompt checks all three.
 
 **Session:** title
 `4 after 1 [deep]: Plan the versioning standard for nowline`, Opus
@@ -28,7 +29,7 @@ Preflight: before anything else, check that `git remote get-url origin` is the p
 
 Plan the move of nowline (open source) and nowline-commercial to the current personal versioning standard (standards/versioning.md and the files it splits into): a labelled build string, a cut, a release built once at its tag, and promotion by stage. This is plan-sized: run personal-plan, topic versioning-adoption, as one run for the repos (an open core and its commercial half). Keep anything about the private repo out of the public repos' PRs and specs.
 
-Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m6). Say so in one line and stop. Build none of it here.
+Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md with a "Report back" section, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m7). Say so in one line and stop. Build none of it here. Then read the report back in the description of ghx's merged adoption PR ("Queue: versioning-orchid 1"). If it marks a finding as blocking and the kit you have doesn't carry the fix, name the finding in one line and stop.
 
 Read first: the standard, with its rows for an npm package, a VS Code extension, a CLI, a GitHub Action, a service, a web app and a Terraform root, and its Components section; migrate.md's sections for a repo on the previous standard and for one that derives a version from tags; then run the skill's release_facts.py in each repo. lolay/ghx made the move first: read its merged PR for what the kit needed.
 
@@ -53,7 +54,7 @@ Decided already, don't reopen:
 - Nothing moves in nowline-commercial: the folders, a version per component and tags that carry the component's path all stay. New web tags are web/free/vX.Y.Z and web/pro/vX.Y.Z. app/v* stays as history.
 - A cut can take several components at once (one commit, one tag each), so an engine bump across api, web/free and web/pro is one dispatch, not three.
 - A shared-code change needs a changelog fragment in every component that links it, checked by CI: a web/shared change needs one in web/free and one in web/pro. The root CHANGELOG.md is an index.
-- nowline's stages are dev, beta and prod. Its beta is an opt-in pointer per artifact: the `beta` dist-tag on npm, the pre-release channel of the VS Code listing (a candidate is published there as X.Y.<build code>, since the Marketplace takes no suffix), the nowline-beta formula, and the `beta` tag on the action. A dev build goes to the dist-tag `dev`. A pre-release never goes to `latest`.
+- nowline's stages are dev, beta and prod. Its beta is an opt-in pointer per artifact: the `beta` dist-tag on npm, the pre-release channel of the VS Code listing (a candidate is published there as X.Y.<build code>, since the Marketplace takes no suffix), the nowline-beta formula, and the `beta` tag on the action. A dev build goes to the dist-tag `dev`. A pre-release never goes to `latest`. On npm and VS Code only the prod promotion publishes X.Y.Z: a release promoted to beta publishes nothing there, and prod moves the `beta` dist-tag up to it.
 - The mirror gets its tags from nowline's promotion: the exact tag, and at prod both v0 and v0.17.
 - nowline-commercial's stages are dev and prod for now. test (.works) and staging (.show) join when their server environments are stood up.
 - A release is built once at its tag and promoted. For a service that is the image digest, from a registry every server environment can read. A static bundle is promotable only if it learns its servers at runtime; otherwise it is built once per server environment, from the tag, in the tag's run. Find which the web apps and the site are.
@@ -70,11 +71,17 @@ Gotchas:
 - The oss-released dispatch to the commercial repo moves from the tag push to nowline's prod promotion.
 - Workflow renames can break cloud identity conditions and GitHub environment rules that name a workflow file or a tag pattern. Find them under infra/ and change them in the same PR as the rename, applied to dev first.
 - The MCP registry is published at the prod promotion only.
+- Live checks 8 and 9 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
 
 Rules for this work:
 - Every step proves its workflow with a dry run. No step pushes a tag, cuts, promotes, deploys to prod or publishes to npm, the Marketplace, Open VSX or the MCP registry for real: the first real cut is the Owner's.
 - No step creates secrets, GitHub Apps, GitHub environments or registry tokens. The plan lists what the Owner has to create, with exact names.
-- Where the kit is wrong or silent for these repos, the step does the smallest thing that works and the run's report lists it as a fix for GaryRudolph/public.
 
-Done when: the plan is approved and its run has started, as personal-plan says.
+Report back to GaryRudolph/public:
+- Judge the standard, the personal-release skill and the templates as you plan and as the run builds, and end with the report back that migrate.md "Report back" describes: a prompt the Owner starts in GaryRudolph/public to make the changes. Nothing in that repo is changed from here.
+- Where the kit is wrong or silent for these repos, the step does the smallest thing that works here, and the finding goes in the report.
+- The plan's last step writes the report, after the trial candidates. What planning itself shows goes in it too, and a finding that would hit the next repo is reported at once.
+- GaryRudolph/public is public: describe the shape of a problem, and leave nowline-commercial's code, names and data out of the report.
+
+Done when: the plan is approved, its last step is the report back, and its run has started, as personal-plan says.
 ```

@@ -3,9 +3,10 @@
 Set `versioning-orchid`, 3 of 5: ghx, then the passbroker pair, the triage
 pair, the nowline pair and deskhound. This one waits on ghx, the pilot.
 
-**Start when:** PR 7 (`feature/m6-adoption-kit`) of
-[versioning-adoption.md](../versioning-adoption.md) has merged here, the
-plugin has synced, and ghx's adoption PR has merged. The prompt checks both.
+**Start when:** PR 9 (`feature/m7-dev-components`) of
+[versioning-adoption.md](../versioning-adoption.md) has merged
+here and the plugin has synced, ghx's adoption PR has merged, and so has every
+fix here that ghx's report back marks as blocking. The prompt checks all three.
 
 **Session:** title
 `3 after 1 [deep]: Plan the versioning standard for triage`, Opus
@@ -23,7 +24,7 @@ Preflight: before anything else, check that `git remote get-url origin` is the p
 
 Plan the move of triage and its action to the current personal versioning standard (standards/versioning.md and the files it splits into): a labelled build string, a cut, a release built once at its tag, and promotion by stage. Two repos and a changed release pipeline make this plan-sized: run personal-plan, topic versioning-adoption, as one run for both repos.
 
-Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m6). Say so in one line and stop. Build none of it here.
+Kit check, before anything is written: find the personal-release skill's folder and confirm it has migrate.md with a "Report back" section, a cut script, a promote script, and workflow templates for cut.yml, release.yml, promote.yml and branch.yml. If any is missing, the kit hasn't reached this session (it lands with GaryRudolph/public's versioning-adoption plan, milestone m7). Say so in one line and stop. Build none of it here. Then read the report back in the description of ghx's merged adoption PR ("Queue: versioning-orchid 1"). If it marks a finding as blocking and the kit you have doesn't carry the fix, name the finding in one line and stop.
 
 Read first: the standard, with its rows and rules for a CLI and for a GitHub Action; migrate.md's section for a repo that derives its version from tags; then run the skill's release_facts.py in each repo. lolay/ghx made the move first: read its merged PR for what the kit needed in a Go CLI.
 
@@ -57,7 +58,11 @@ For the Owner, as the plan's open questions (personal-walk, one per turn):
 Rules for this work:
 - Every step proves its workflow with a dry run. No step pushes a tag, moves a rolling tag, cuts, promotes or publishes for real: the first real cut is the Owner's.
 - No step creates secrets, GitHub Apps or GitHub environments, or pushes to the tap or bucket. The plan lists what the Owner has to create, with exact names.
-- Where the kit is wrong or silent for these repos, the step does the smallest thing that works and the run's report lists it as a fix for GaryRudolph/public.
 
-Done when: the plan is approved and its run has started, as personal-plan says.
+Report back to GaryRudolph/public:
+- Judge the standard, the personal-release skill and the templates as you plan and as the run builds, and end with the report back that migrate.md "Report back" describes: a prompt the Owner starts in GaryRudolph/public to make the changes. Nothing in that repo is changed from here.
+- Where the kit is wrong or silent for these repos, the step does the smallest thing that works here, and the finding goes in the report.
+- The plan's last step writes the report, after the trial candidates. What planning itself shows goes in it too, and a finding that would hit the next repo is reported at once.
+
+Done when: the plan is approved, its last step is the report back, and its run has started, as personal-plan says.
 ```
