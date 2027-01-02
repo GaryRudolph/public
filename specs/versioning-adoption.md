@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 07:15 UTC. PR 1 merged by the root; PR 2 restacking onto `main`; PR 3 merge-ready above it; PR 4 (build, release and promote) starting, stacked on PR 3. Next: the m1 and m2 check-in, once PRs 2 and 3 have taken PR 1 in. Owner: not needed.
+Status: running, 2027-01-02 07:16 UTC. PR 1 merged by the root; PR 2 restacking onto `main`; PR 3 merge-ready above it; PR 4 (build, release and promote) building, stacked on PR 3. Next: the m1 and m2 check-in, once PRs 2 and 3 have taken PR 1 in. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -94,7 +94,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
 | 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | ready, restacking onto `main`, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
-| 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
+| 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
@@ -353,6 +353,7 @@ flows 1 and 3.
 The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
 
 #### ⬜ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract
+State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
 
 `build.yml` as a called workflow with the inputs the others pass (the ref,
 the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
@@ -361,6 +362,7 @@ deploying only when both pass. The template states what a repo's own
 sample.
 
 #### ⬜ s2 - [exec] `release.yml` and the manifest
+State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
 
 On a release tag: check the tag against `version.txt`, call `ci.yml` and
 `build.yml`, attach the artifacts and the manifest to the tag's GitHub
@@ -371,6 +373,7 @@ release download URL, since a Homebrew formula and a Scoop manifest would
 carry one; if it doesn't, log the deviation and keep `+N` to store apps.
 
 #### ⬜ s3 - [exec] `promote.py` and `promote.yml`
+State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
 
 `--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
 `beta`. Earlier stages that are behind are brought along first, and none is
