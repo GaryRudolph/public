@@ -46,7 +46,13 @@ Contents:
    environment allows can read the key, so whoever can make a `release/x` can
    read it. Deletion counts too: "delete head branches" would otherwise drop a
    release branch when its PR merges, and `close` deletes it as the App.
-   Creating the App, the environment, the ruleset and the key are the Owner's.
+   Add a tag ruleset on `v*` (and `**/v*` with several components) too, that
+   restricts creating, updating and deleting tags, with the App and the Owner on
+   its bypass list: anyone with write access can otherwise tag a commit and
+   promote it. A repo whose promotion moves rolling tags such as `v0` (an
+   action) uses `v*.*.*` (and `**/v*.*.*`) instead, which still covers every tag
+   that can be promoted.
+   Creating the App, the environment, the rulesets and the key are the Owner's.
 5. Make sure `ci.yml`, by that name, runs on `main`'s head and on pull requests
    into `release/**`: the cut refuses a commit it didn't pass. Until there is a
    `dev.yml` that calls it, give it a `push: {branches: [main]}` trigger. With
