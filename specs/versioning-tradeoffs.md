@@ -1117,9 +1117,11 @@ Decided by the Owner, 2027-01-01:
   small Mermaid graphs they replace are gone.
 - **Publishing** (was c): at the `prod` promotion.
 
-Proposed in answer to the Owner and not yet confirmed: a shared-code
-change needs a fragment per linking component; the scenario file also
-drives the release tooling's tests.
+- **Shared-code fragments**: a shared-code change needs a changelog
+  fragment in every component that links it, checked by CI.
+
+Proposed in answer to the Owner and not yet confirmed: the scenario file
+also drives the release tooling's tests.
 
 Open. The draft standard assumes the first answer to each.
 
