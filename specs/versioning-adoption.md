@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 10:36 UTC. Check-in 3: PRs 5 (release branches) and 6 (components) are built and wait for the Owner; PR 7 (adoption kit) starting, stacked on them. Next: the walk, then the closing PR. Owner: needed, 6 items to walk.
+Status: check-in, 2027-01-02 10:36 UTC. Check-in 3: PRs 5 (release branches) and 6 (components) are built and wait for the Owner; PR 7 (adoption kit) is being built, stacked on them. Next: the walk, then the closing PR. Owner: needed, 6 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $85 for the run (API-equivalent), raised from $50 at check-in 2 (D30). Spent ~$68 as of check-in 3 (root $16; children $52: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00; PR 6 just started).
+Budget: about $85 for the run (API-equivalent), raised from $50 at check-in 2 (D30). Spent ~$68 as of check-in 3 (root $16; children $52: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00; PR 6 $9.30 since; PR 7 running, so the total is about $80).
 
 ## Goal
 
@@ -97,7 +97,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at eaf2192, waits for the Owner (C22, C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at b330080, stacked on PR 5, waits for the Owner (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
-| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | - | |
+| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | draft | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
@@ -275,6 +275,7 @@ copies.
 Everything a per-repo handoff needs to point at.
 
 #### ⬜ s1 - [exec] `release_facts.py` and `personal-new-project`
+State: running session_01BNKwNXJ4bXJQEtpPSWXtdN, since 2027-01-02 10:37 UTC
 
 The facts script reports the new things: the labelled build string, the
 last published release, a release in flight, an open release branch, what
@@ -286,6 +287,7 @@ puts it, and lists the GitHub environments to create, so a new repo is on
 the standard from its first commit and never needs `migrate.md`.
 
 #### ⬜ s2 - [exec] `migrate.md`
+State: running session_01BNKwNXJ4bXJQEtpPSWXtdN, since 2027-01-02 10:37 UTC
 
 One section per starting point found in the audit (tradeoffs §3): a repo
 on today's standard; a repo that derives versions from tags; a repo whose
@@ -294,6 +296,7 @@ no versions that deploys `main`; an app that uploads every flavor on every
 merge. Each ends in the files to copy and the one-time commands.
 
 #### ⬜ s3 - [fast] Retire the old pieces and close the specs
+State: running session_01BNKwNXJ4bXJQEtpPSWXtdN, since 2027-01-02 10:37 UTC
 
 Remove `bump_version.py`. Shrink `specs/versioning-standard.md` to a
 pointer at the standard. Set the tradeoffs doc's status to decided and
@@ -301,6 +304,7 @@ applied. Update `specs/README.md`, the skill and plugin READMEs, and
 `AGENTS.md`'s docs table for the new standards files and templates.
 
 #### ⬜ s4 - [exec] One `beta` rule for every registry
+State: running session_01BNKwNXJ4bXJQEtpPSWXtdN, since 2027-01-02 10:37 UTC
 
 D28. Run `personal-mvb` on the change first. `versioning-platforms.md`: a
 release promoted to `beta` publishes nothing on npm, PyPI or VS Code, whose
