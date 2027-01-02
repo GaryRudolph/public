@@ -5,12 +5,10 @@
 # versioning standard's flows (test_flows.py), what happens to a tag after its cut
 # and the release branches (test_pipeline.py), the workflow templates (actionlint, where installed), and
 # that the flow pictures match flows.json (scripts/flows.py).
-# templates/bump_version.py keeps its release-line tests until it is removed.
 # Needs only git and python3: no test reaches GitHub.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-bump="$here/../templates/bump_version.py"
 facts="$here/../scripts/release_facts.py"
 changelog="$here/../templates/changelog.py"
 flows="$here/../scripts/flows.py"
@@ -513,23 +511,8 @@ else
     echo "  SKIP: actionlint isn't installed; the workflow templates are not linted"
 fi
 
-printf '\nbump_version.py release lines\n'
+printf '\nrelease_facts.py release lines\n'
 fixture lines
-expect_ok   "--line v2 allows a patch"               python3 "$bump" patch --line v2 --dry-run
-expect_eq   "  ...2.4.1"                             "$(tail -1 "$work/out")" "2.4.1"
-expect_ok   "--line v2 allows a minor"               python3 "$bump" minor --line v2 --dry-run
-expect_eq   "  ...2.5.0"                             "$(tail -1 "$work/out")" "2.5.0"
-expect_fail "--line v2 refuses a major"              python3 "$bump" major --line v2 --dry-run
-expect_grep "  ...says it leaves the line"           "leaves the v2 line"
-expect_ok   "--line v2.4 allows a patch"             python3 "$bump" patch --line v2.4 --dry-run
-expect_fail "--line v2.4 refuses a minor"            python3 "$bump" minor --line v2.4 --dry-run
-expect_fail "--line v3 refuses a 2.x version.txt"    python3 "$bump" patch --line v3 --dry-run
-expect_grep "  ...says version.txt is off the line"  "isn't on the v3 line"
-expect_fail "--line v2.5 refuses 2.4.0"              python3 "$bump" patch --line v2.5 --dry-run
-expect_fail "--line needs vX or vX.Y"                python3 "$bump" patch --line 2.4 --dry-run
-expect_fail "--line needs a value"                   python3 "$bump" patch --line
-expect_eq   "dry runs changed nothing"               "$(git status --porcelain)" ""
-
 git switch -q -c release/v2
 expect_ok   "facts on a major line"                  python3 "$facts"
 expect_grep "  ...names it"                          "release line: v2 (major line: patches and minors)"
@@ -708,7 +691,7 @@ expect_fail "  ...while two CHANGELOG.md appends conflict" git merge -q --no-edi
 git merge --abort 2>/dev/null
 git switch -q main
 
-expect_ok   "bump assembles the fragments"           python3 "$bump" patch --date 2026-10-08
+expect_ok   "release assembles the fragments"        python3 "$changelog" release 2.4.1 --date 2026-10-08
 expect_grep "  ...reports removed fragments"         "removed .changelog/alpha-fix.txt"
 cat > "$work/want" <<'EOF'
 # Changelog
