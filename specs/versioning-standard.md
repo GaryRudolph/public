@@ -397,7 +397,16 @@ without cutting anything.
   So what only the team is trying stays private, what goes to people
   outside it can be downloaded, and only `prod` is what GitHub calls a
   release. A candidate never gets past pre-release, since it never
-  reaches `prod`
+  reaches `prod`.
+
+  "Latest" in that table is GitHub's own marker, not a stage's. A repo has
+  one, GitHub never gives it to a pre-release, and it is what
+  `/releases/latest`, install scripts and update checkers follow, so it
+  has to mean the newest thing in `prod`. Every stage still has a latest
+  of its own: the newest tag promoted to it, which is its GitHub
+  environment's latest deployment, what `promote.yml -f tag=latest`
+  resolves for that stage, and what `foo-beta` or the `beta` dist-tag
+  points at
 - **The promotion to `prod` publishes**, in order: everything that can
   refuse the release (deploy and verify, submit to a store, publish to a
   registry); then the GitHub Release is published, which is what uses up
