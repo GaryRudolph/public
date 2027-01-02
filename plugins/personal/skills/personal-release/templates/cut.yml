@@ -1,0 +1,100 @@
+# Cut workflow: copy to .github/workflows/cut.yml, with cut.py, build_info.py,
+# github.py and changelog.py in scripts/.
+#
+# Names a version: folds the changelog, writes version.txt and the fields that
+# follow it, commits, tags and pushes (or, for type=bump, only raises
+# version.txt). It builds nothing; the tag push starts the repo's own jobs.
+# A dry run, the default, changes nothing and ends with the command that does
+# it for real.
+#
+#   gh workflow run cut.yml -f type=rc -f level=patch
+#
+# Needs a GitHub App installed on the repo with Contents read and write and
+# Actions read, and a `release` GitHub environment holding its client id
+# (variable RELEASE_APP_CLIENT_ID) and key (secret RELEASE_APP_PRIVATE_KEY).
+# A GITHUB_TOKEN push would start no workflow. The App must be allowed to push
+# to main. Limit the environment's deployment branches to main: a workflow on
+# any other branch could otherwise name it and read the key.
+name: Cut
+
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: "rc (a candidate), release, or bump (raise version.txt, no tag)"
+        type: choice
+        options: [rc, release, bump]
+        required: true
+      level:
+        description: "patch, minor or major, counted from the last published release (bump: minor or major)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: "true shows what the cut would do and changes nothing; false does it"
+        type: boolean
+        default: true
+
+# Everything is done with the App's token; GITHUB_TOKEN gets nothing.
+permissions: {}
+
+concurrency:
+  group: cut
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Refuse a run from another branch than main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          printf '%s\n\n' \
+            'Refused to cut: this run was dispatched on another branch than main' \
+            'Why: a cut is made on main, so this run would not cut the branch you picked' \
+            'Did: nothing' \
+            'Next: dispatch it again on main' | tee -a "$GITHUB_STEP_SUMMARY" >&2
+          exit 1
+
+      - name: Get the release App's token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: write
+
+      - name: Check out main with its whole history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0              # the build code counts every commit
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Commit as the release App
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP: ${{ steps.app.outputs.app-slug }}
+        run: |
+          id=$(gh api "users/$APP%5Bbot%5D" --jq .id)
+          git config user.name "$APP[bot]"
+          git config user.email "$id+$APP[bot]@users.noreply.github.com"
+
+      # Two steps for one script, so the run's step list says which happened.
+      - name: Show what the cut would do, and change nothing
+        if: ${{ inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TYPE: ${{ inputs.type }}
+          LEVEL: ${{ inputs.level }}
+        run: python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" --dry-run
+
+      - name: Fold the changelog, commit, tag and push
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TYPE: ${{ inputs.type }}
+          LEVEL: ${{ inputs.level }}
+        run: python3 scripts/cut.py --type "$TYPE" --level "$LEVEL"

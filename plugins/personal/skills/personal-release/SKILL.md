@@ -18,45 +18,58 @@ platform fields in
 and worked flows in
 [`versioning-flows.md`](../personal-standards/standards/versioning-flows.md);
 core.md "Versioning" has the summary. Setting up versioning in a repo, or
-moving its changelog to fragments: read [setup.md](setup.md).
+moving its changelog to fragments: read [setup.md](setup.md). How the release
+scripts read state, what they refuse and what they print:
+[design.md](design.md).
 
 **An agent promotes to `prod`, or cuts, only on the Owner's word for that
 tag.**
 
 ## What runs today
 
-The standard is ahead of the tooling. A flow whose template isn't in
-`templates/` yet runs the way the last column says.
+The standard is ahead of the tooling. In `templates/` now: `cut.yml` with
+`cut.py` (a candidate, a release or a raise of the working version, on `main`,
+for one root component), `build_info.py` and the changelog check. Still waiting:
 
 | Flow | Waits for | Today |
 | --- | --- | --- |
-| Cut a release | `cut.yml`, `cut.py` | "Cut a release" below, on `release.yml` and `bump_version.py` |
-| Cut a candidate, raise the working version | `cut.yml`, `cut.py` | Not available. Never hand-tag a candidate: a publish job on `v*.*.*` would ship it |
-| Build a tag once | `build.yml`, `dev.yml`, the rewritten `release.yml` | The tag push starts the repo's own build and publish jobs |
+| Build a tag once | `build.yml`, `dev.yml`, a new `release.yml` | The tag push starts the repo's own build and publish jobs |
 | Promote | `promote.yml`, `promote.py` | The repo's own deploy and publish steps |
-| Release branches | `branch.yml`, `branch.py` | "Hotfix" below, by hand |
-| Build labels and build code | `build_info.py` | `X.Y.Z+<sha>` and the commit count |
+| Release branches | `branch.yml`, `branch.py`, the cut's `at` | "Hotfix" below, by hand |
+| Several components | component tags in `cut.py` | One root component per repo |
 
-In a repo on today's templates, `version.txt` holds the last released
-version, which is what `bump_version.py` bumps from. Don't move it to the
-next one.
+`templates/release.yml` and `templates/bump_version.py` are the earlier flow,
+there until they are rewritten and removed: don't copy them into a repo.
+
+**A repo with no `scripts/cut.py`** releases with what it has, from `main` or a
+`release/vX.Y` branch, with a clean tree, CI green on HEAD, no tag for HEAD yet
+and every version field matching `version.txt`. There `version.txt` holds the
+last released version, so don't move it by hand. Propose the level as "Cut a
+release" step 1 does, then, on the Owner's go-ahead for the command and version:
+
+- **It has a Release workflow:** `gh workflow run release.yml -f level=<level>`
+  (`--ref release/vX.Y` on a release branch), then watch it
+- **It doesn't:** `python3 scripts/bump_version.py <level>` (`--line vX.Y` on a
+  release branch), review the diff, commit `release vX.Y.Z`,
+  `git tag -a vX.Y.Z -m vX.Y.Z`, and confirm again before pushing the branch and
+  the tag
+
+Moving it to `cut.py` is [setup.md](setup.md).
 
 ## Cut, promote and branch
 
-For a repo that has the workflows (versioning.md "Cut", "Promote",
-"Release branches"). Each is a dry run by default: dispatch it, show the
-Owner the run summary, then run the command it ends with, which carries
-`-f dry_run=false`.
+The standard's three dispatches (versioning.md "Cut", "Promote", "Release
+branches"). Each is a dry run by default: dispatch it, show the Owner the run
+summary, then run the command it ends with, which carries `-f dry_run=false`.
 
-- **Cut**: `gh workflow run cut.yml -f type=rc -f level=patch` (or
-  `type=release`, `type=bump`). Propose the type, level and `at` with
-  evidence: the pending fragment kinds, and the commits at `at` since the
-  last candidate. The Owner picks
-- **Promote**: `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`.
-  `tag=latest` is the default. Rolling back is promoting an earlier release
-- **Branch**: `gh workflow run branch.yml -f action=open -f tag=v0.2.1`, the
-  fix by PR, then `cut.yml -f type=release -f at=release/v0.2`, bring the
-  branch back to `main`, and `branch.yml -f action=close`
+- **Cut**: "Cut a release" below
+- **Promote**, once the repo has the workflow:
+  `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`. `tag=latest`
+  is the default. Rolling back is promoting an earlier release
+- **Branch**, once the repo has the workflow:
+  `gh workflow run branch.yml -f action=open -f tag=v0.2.1`, the fix by PR, then
+  `cut.yml -f type=release -f at=release/v0.2`, bring the branch back to `main`,
+  and `branch.yml -f action=close`
 
 ## Start with the facts
 
@@ -69,39 +82,39 @@ the commit count, the last v-tag and the commits since it, every version field
 and whether it matches `version.txt`, pre-release suffixes, the CHANGELOG's
 Unreleased entries, release tooling and checkout depth, the platform surfaces
 the repo appears to ship, and `/api/vN` contract paths. It makes no
-recommendation. Decide from these facts.
+recommendation. Decide from these facts. With `cut.py`, `version.txt` is the
+version `main` is working toward, so leave `--next` off: the cut's dry run names
+the next version.
 
 ## Cut a release
 
-1. **Preconditions.** On `main`, or a release branch (`release/vX.Y`). Clean
-   tree, CI green on HEAD, not already tagged, every version field matching
-   `version.txt`. Stop and report anything that isn't met.
-2. **Propose the level.** Read the commits and the pending entries since
-   the last tag:
+1. **Propose the type and the level.** `rc` when something should try it first,
+   `release` for the real one, `bump` only to raise the working version. Read
+   the commits and the pending entries since the last release:
    - `major`: a breaking change to the public API, CLI, or schema
    - `minor`: a backward-compatible feature
    - `patch`: bug fixes only
 
    On `0.x`, a breaking change may be a minor, but call it out in the
-   changelog. Give the Owner the level and a sentence of evidence. **The Owner picks**,
-   in a choice dialog where the harness has one (Claude Code's
-   `AskUserQuestion`): `patch`, `minor`, `major`, the proposed one first
-   and marked `(Recommended)`.
-3. **Check the changelog.** Unreleased (or, with fragments,
-   `python3 scripts/changelog.py preview`) should describe what ships.
-   Offer to fill gaps from the commits, but don't invent entries.
-4. **Release.** With the Owner's go-ahead (a dialog naming the exact command and
-   version: `Release vX.Y.Z` or `Not yet`):
-   - If the repo has a Release workflow:
-     `gh workflow run release.yml -f level=<level>` (add
-     `--ref release/vX.Y` on a release branch), then watch it.
-   - Otherwise, locally: `python3 scripts/bump_version.py <level>` (on a
-     release branch add `--line vX.Y`, so the bump can't leave it), review
-     the diff, commit `release vX.Y.Z`, `git tag -a vX.Y.Z -m vX.Y.Z`, and
-     push the branch and the tag. Pushing is outward-facing, so confirm first
-     (`Push` or `Not yet`).
-5. **After.** The tag push starts the per-platform publish jobs. Check they
-   ran. From then on, dev builds read `X.Y.Z+<sha>`.
+   changelog. Give the Owner the type, the level and a sentence of evidence.
+   **The Owner picks both**, in a choice dialog where the harness has one
+   (Claude Code's `AskUserQuestion`): `rc`, `release` or `bump`, and `patch`,
+   `minor` or `major`, the proposed one first and marked `(Recommended)`.
+2. **Check the changelog.** `python3 scripts/changelog.py preview` should
+   describe what ships. Offer to fill gaps from the commits, but don't invent
+   entries.
+3. **Dry run.** `gh workflow run cut.yml -f type=<type> -f level=<level>`, or
+   with no workflow `python3 scripts/cut.py --type <type> --level <level>
+   --dry-run`. A refusal says what to fix, with a prompt where an agent can.
+4. **Cut.** With the Owner's go-ahead (a dialog naming the exact command and
+   the tag the dry run shows, `vX.Y.Z-rc.N` or `vX.Y.Z`: `Cut <tag>` or
+   `Not yet`), run the command the dry run ends with.
+5. **After.** The tag push starts the repo's own build and publish jobs. Check
+   they ran. On GitHub a tag's cut also leaves a draft Release. Until
+   `promote.yml` is there, publish a release's draft once the version has
+   shipped, on the Owner's word:
+   `gh release edit vX.Y.Z --draft=false --latest`. Until then the next cut
+   doesn't count it as the last published release.
 
 Never put `+sha` into a published version field (`package.json`,
 `pyproject.toml`, `Info.plist`, the Play `versionName`).
@@ -116,10 +129,18 @@ The flow is versioning.md "Release branches"; by hand until `branch.yml`:
    `git switch -c release/v2.4 v2.4.1`, then push. Cut nothing from `main`
    while it's open.
 2. PR the fix against the branch.
-3. **Release from it** ("Cut a release" step 4) with `level=patch`.
+3. **Release from it**, as the next patch, on the Owner's word:
+   - With `cut.py`, which cuts only on `main` for now, by hand on the branch:
+     write the version into `version.txt` and the fields that follow it,
+     `python3 scripts/changelog.py release X.Y.Z`, commit `release vX.Y.Z`,
+     `git tag -a vX.Y.Z -m vX.Y.Z`, and push the branch and the tag.
+   - Without it: `release.yml` with `--ref release/vX.Y`, or
+     `bump_version.py patch --line vX.Y`.
 4. **Bring it back**: merge `main` into the branch, open the branch's PR to
    `main`, label it `no-changelog` (the release already folded the fragment)
-   and merge it. `main`'s `version.txt` is never lowered.
+   and merge it. `main`'s `version.txt` is never lowered. With `cut.py` it ends
+   above the release: when `main` isn't already, raise it and the fields that
+   follow it to the next patch in that merge.
 5. **Delete the branch** once the release is in `prod` and that PR has
    merged.
 6. **Android Play**, while the build code is the plain commit count:
@@ -136,7 +157,10 @@ move.
 ## What version is this build
 
 The standard's string is `<version>+<sha>[.dirty] (<buildCode>)`, labelled by
-who built it (versioning.md "Version and build"). `release_facts.py` prints
-what today's templates build: `version.txt`, the short HEAD SHA (`.dirty` if
-the tree has uncommitted changes) and `git rev-list --count HEAD`, with no
-label. A shallow clone undercounts the count; fetch the full history first.
+who built it (versioning.md "Version and build"). A repo with
+`scripts/build_info.py` ([template](templates/build_info.py)) has one answer:
+`python3 scripts/build_info.py` for a local build (`-debug`), with `--label dev`
+or `--tag <tag>` for a pipeline's. Without it, `release_facts.py` prints what
+the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if the
+tree has uncommitted changes) and `git rev-list --count HEAD`, with no label. A
+shallow clone undercounts the count; fetch the full history first.
