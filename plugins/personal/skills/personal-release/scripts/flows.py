@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Draw the worked release flows in specs/versioning-standard.md.
+"""Draw the worked release flows of the versioning standard.
 
-Reads flows.json beside this file and writes one SVG per flow. Each picture
-shows a flow's commits on their branches, the tags on them, what a build
-of each commit reads, which workflow ran with what inputs, and the stage
-the build reached.
+Reads flows.json from personal-standards' standards/versioning-flows/ and
+writes one SVG per flow beside it. Each picture shows a flow's commits on
+their branches, the tags on them, what a build of each commit reads, which
+workflow ran with what inputs, and the stage the build reached.
 
-    python3 specs/versioning-flows/generate.py           # write the SVGs
-    python3 specs/versioning-flows/generate.py --check   # fail if any is stale
+    python3 flows.py           # write the SVGs that changed
+    python3 flows.py --check   # fail if any is stale
 
 Standard library only. The output is deterministic, so a changed scenario
 shows up as a diff in the SVG.
@@ -21,7 +21,7 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+FLOWS = Path(__file__).resolve().parents[2] / "personal-standards/standards/versioning-flows"
 
 GUTTER = 260  # left column that holds the row labels
 COLUMN = 200  # one event
@@ -210,22 +210,23 @@ def draw(flow: dict, stages: list[list[str]]) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--check", action="store_true", help="fail if a committed SVG is stale")
+    parser.add_argument("--check", action="store_true", help="fail if an SVG is stale, writing nothing")
     args = parser.parse_args()
 
-    data = json.loads((HERE / "flows.json").read_text(encoding="utf-8"))
+    data = json.loads((FLOWS / "flows.json").read_text(encoding="utf-8"))
     stale = []
     for flow in data["flows"]:
         svg = draw(flow, data["stages"])
-        target = HERE / flow["file"]
+        target = FLOWS / flow["file"]
+        if target.exists() and target.read_text(encoding="utf-8") == svg:
+            continue
         if args.check:
-            if not target.exists() or target.read_text(encoding="utf-8") != svg:
-                stale.append(flow["file"])
+            stale.append(flow["file"])
         else:
             target.write_text(svg, encoding="utf-8")
-            print(f"wrote {target.relative_to(HERE.parent.parent)}")
+            print(f"wrote {flow['file']}")
     if stale:
-        print("stale: " + ", ".join(stale) + ". Run generate.py and commit the result.", file=sys.stderr)
+        print("stale: " + ", ".join(stale) + ". Run flows.py and commit the result.", file=sys.stderr)
         return 1
     return 0
 

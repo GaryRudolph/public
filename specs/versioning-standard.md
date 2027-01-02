@@ -823,8 +823,8 @@ Say the reason when the branch is opened.
 Made-up commits, in a repo with one component. Each picture shows a flow's
 branches and tags, what a build of each commit reads, what ran, and the
 stage it reached; the table under it says the same in words. The pictures
-are drawn from [versioning-flows/flows.json](versioning-flows/flows.json)
-by the script beside it.
+are drawn from [flows.json](../plugins/personal/skills/personal-standards/standards/versioning-flows/flows.json)
+by `personal-release/scripts/flows.py`.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
@@ -836,7 +836,7 @@ by the script beside it.
 
 ### 1. The happy path
 
-![The happy path: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-1.svg)
+![The happy path: branches, tags, what a build reads, what ran and the stage reached](../plugins/personal/skills/personal-standards/standards/versioning-flows/flow-1.svg)
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
@@ -859,7 +859,7 @@ build too.
 The Prod upload of `v0.2.1` was submitted and rejected, and the fix needs
 a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
-![App Review rejects the release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-2.svg)
+![App Review rejects the release: branches, tags, what a build reads, what ran and the stage reached](../plugins/personal/skills/personal-standards/standards/versioning-flows/flow-2.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -879,7 +879,7 @@ The tag's `+2` and the build's `+4e5f6a7` are separate things.
 `0.2.1` is live and `main` holds nothing else unreleased, so the fix is
 simply the next release. No branch.
 
-![A fix that goes forward from main: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-3.svg)
+![A fix that goes forward from main: branches, tags, what a build reads, what ran and the stage reached](../plugins/personal/skills/personal-standards/standards/versioning-flows/flow-3.svg)
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
@@ -893,7 +893,7 @@ simply the next release. No branch.
 tag is the next patch because people have `0.2.1`. Nothing is cut from
 `main` until the branch is back in.
 
-![A hotfix to a published release: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-4.svg)
+![A hotfix to a published release: branches, tags, what a build reads, what ran and the stage reached](../plugins/personal/skills/personal-standards/standards/versioning-flows/flow-4.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
@@ -914,7 +914,7 @@ it starts from (`146600`) and `main`'s next commit (`146700`).
 `rc.2` passed, and `main` has since taken work meant for later. The cut is
 given the candidate's tag and opens the release branch itself.
 
-![Releasing exactly what a candidate tested: branches, tags, what a build reads, what ran and the stage reached](versioning-flows/flow-5.svg)
+![Releasing exactly what a candidate tested: branches, tags, what a build reads, what ran and the stage reached](../plugins/personal/skills/personal-standards/standards/versioning-flows/flow-5.svg)
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |

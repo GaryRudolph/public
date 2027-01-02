@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Tests for templates/bump_version.py, templates/changelog.py, and
 # scripts/release_facts.py against
-# fixture repos. Needs only git and python3.
+# fixture repos, and that the versioning standard's flow pictures match
+# flows.json (scripts/flows.py). Needs only git and python3.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 bump="$here/../templates/bump_version.py"
 facts="$here/../scripts/release_facts.py"
 changelog="$here/../templates/changelog.py"
+flows="$here/../scripts/flows.py"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # Fixture repos read only their own config: the host's hooks, signing and
@@ -71,7 +73,10 @@ EOF
     printf 'x\n' > work.txt && git add work.txt && git commit -qm "feat: more work"
 }
 
-printf 'bump_version.py\n'
+printf 'flows.py\n'
+expect_ok   "flow pictures match flows.json"         python3 "$flows" --check
+
+printf '\nbump_version.py\n'
 fixture a
 snapshot=$(git status --porcelain)
 expect_ok   "dry run succeeds"                       python3 "$bump" patch --dry-run
