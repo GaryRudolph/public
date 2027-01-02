@@ -249,7 +249,7 @@ Notes:
   | --- | --- | --- | --- |
   | Debug | `com.foo.app.debug` | Xcode, simulator or device | dev |
   | Dev | `com.foo.app.dev` | TestFlight | dev |
-  | Test | `com.foo.app.test` | TestFlight | qa |
+  | Test | `com.foo.app.test` | TestFlight | test |
   | Beta | `com.foo.app.beta` | TestFlight | prod, beside Prod on the same device to compare |
   | Prod | `com.foo.app` | App Store | prod |
 

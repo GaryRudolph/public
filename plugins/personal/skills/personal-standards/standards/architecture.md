@@ -356,7 +356,7 @@ Every surface that runs or is served answers one health document in one shape: a
 | `buildCode` | `git rev-list --count HEAD` at build time |
 | `commit` | The full commit SHA |
 | `ref` | The tag or branch built: `v2.4.1`, `main` |
-| `environment` | `dev`, `qa`, `staging` or `prod` ([Environment Domains](#environment-domains)); `local` for a developer build |
+| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)); `local` for a developer build |
 | `runId` | The CI run that built it; empty outside CI |
 | `<app>Version` | Optional. The release of the product's own open-source engine that the surface bundles, without a leading `v`, named for it (`exampleVersion`): the CLI a service shells out to, the library release an app bundles, the tag a docs site was built from; `dev` when unknown. Left out where there is none |
 
@@ -642,23 +642,23 @@ Optional. Add one only when an application needs that kind of logging; most won'
 
 ## Environment Domains
 
-Every environment (dev, qa, staging, prod) is served from the same host names, and only the domain suffix says which environment you're on. `example` stands for the product's name, as `example.com` does elsewhere in these standards. There are two approaches, and a product picks one:
+Every environment (dev, test, staging, prod) is served from the same host names, and only the domain suffix says which environment you're on. `example` stands for the product's name, as `example.com` does elsewhere in these standards. There are two approaches, and a product picks one:
 
 | Env | TLD per environment (preferred) | Subdomain per environment (one `.dev`) |
 | --- | --- | --- |
 | dev | `cloud.example.dev` | `cloud.dev.example.dev` |
-| qa | `cloud.example.works` | `cloud.qa.example.dev` |
+| test | `cloud.example.works` | `cloud.test.example.dev` |
 | staging | `cloud.example.show` | `cloud.staging.example.dev` |
 | prod | `cloud.example.com` | `cloud.example.com` |
 
 - **TLD per environment (preferred)** — each environment is its own registrable domain, so a cookie, a `Domain=` attribute or an HSTS header from one environment can't reach another ([Shared-Domain Cookies](security.md#shared-domain-cookies)). Each environment also gets its own DNS zone, certificates and registrar access, so a change is promoted by moving the artifact, never by sharing names, and there is no second level of environment labels to manage
-- **The TLDs are candidates, chosen to say what the environment is for** — `.dev` is where developers work, `.works` is QA checking that it works, `.show` is show and tell (staging, shown to customers or the rest of the company) and `.com` is prod. Swap one only when the name isn't available, and keep the meaning
-- **Subdomain per environment** — the fallback when a TLD isn't obtainable: one non-prod domain (`.dev`) with an environment label between the host and the domain. Dev, qa and staging then share a registrable domain, so they're same-site and every [shared-domain cookie rule](security.md#shared-domain-cookies) applies between environments, not only between services
+- **The TLDs are candidates, chosen to say what the environment is for** — `.dev` is where developers work, `.works` is test, where it's checked that it works, `.show` is show and tell (staging, shown to customers or the rest of the company) and `.com` is prod. Swap one only when the name isn't available, and keep the meaning
+- **Subdomain per environment** — the fallback when a TLD isn't obtainable: one non-prod domain (`.dev`) with an environment label between the host and the domain. Dev, test and staging then share a registrable domain, so they're same-site and every [shared-domain cookie rule](security.md#shared-domain-cookies) applies between environments, not only between services
 - **Prod is alone in both** — it's the product's own domain with no environment label, and no other environment is ever hosted under it (no `staging.example.com`), so a cookie set for `example.com` can't be sent by or to a non-prod host
-- **A region is a second prod** — a regional need, such as `.sa`, is another prod on its country-code TLD (`cloud.example.sa`), beside the `.com` prod. It has no dev, qa or staging of its own
+- **A region is a second prod** — a regional need, such as `.sa`, is another prod on its country-code TLD (`cloud.example.sa`), beside the `.com` prod. It has no dev, test or staging of its own
 - **Same host labels everywhere** — `cloud`, `api` and `ops` are identical in every environment, and config derives the full host from the environment's domain: `ops.example.com` in prod, `ops.example.dev` in dev
-- **Buy every domain when the product is named, stand up two** — register all four (both, for the subdomain approach) at the start, so a name can't be taken or squatted before it's needed. Only dev and prod are stood up initially; qa and staging (`.works`, `.show`) follow when the product needs them. If a TLD can't be bought at that point, fall back to the subdomain approach for the product. The cost is one renewal per environment (four rather than two)
-- **Non-prod is gated, coarsely** — dev, qa and staging sit behind one gate for the whole host, such as IAP on GCP ([gcp.md](gcp.md#ops-plane-on-iap)), a shared login or an allowlist, so casual visitors and bots never reach the product. The gate admits whoever the environment is for: the team for dev, QA for `.works`, the customers or company a demo is for on `.show`. It's in addition to the app's own authorization, never instead of it, and prod isn't behind it
+- **Buy every domain when the product is named, stand up two** — register all four (both, for the subdomain approach) at the start, so a name can't be taken or squatted before it's needed. Only dev and prod are stood up initially; test and staging (`.works`, `.show`) follow when the product needs them. If a TLD can't be bought at that point, fall back to the subdomain approach for the product. The cost is one renewal per environment (four rather than two)
+- **Non-prod is gated, coarsely** — dev, test and staging sit behind one gate for the whole host, such as IAP on GCP ([gcp.md](gcp.md#ops-plane-on-iap)), a shared login or an allowlist, so casual visitors and bots never reach the product. The gate admits whoever the environment is for: the team for dev, testers for `.works`, the customers or company a demo is for on `.show`. It's in addition to the app's own authorization, never instead of it, and prod isn't behind it
 - **Keep non-prod out of search indexes** — the gate is the real control. Send `X-Robots-Tag: noindex` on every non-prod response as a backstop for a host whose gate is open (a `.show` demo), and don't rely on a `robots.txt` `Disallow` alone: it's advisory, and a crawler barred from fetching a page never sees its `noindex`
 
 ## Tenancy

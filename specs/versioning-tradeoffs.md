@@ -1068,7 +1068,11 @@ Decided by the Owner, 2027-01-01:
   promoted to `test` automatically; `beta` and `prod` are dispatched.
 - **The release is tagged before it is built.**
 - **Words**: stage, server environment, GitHub environment.
-- **The stage is called `test`** (was g).
+- **The stage is called `test`** (was g). So is its server environment:
+  the standards said `qa` in nine places (`architecture.md` Environment
+  Domains and the health `environment` field, and one row of
+  `versioning.md`), renamed to `test` on 2027-01-02 in the same PR as the
+  plan. No `qa` or `test` environment had been stood up.
 - **The build number** (was l): the commit count at the branch point times
   100, plus commits on the branch. A multiplier of 1,000 was considered on
   2027-01-02 and turned down: 100 is what Signal reserves for the same

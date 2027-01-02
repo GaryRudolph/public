@@ -168,7 +168,7 @@ updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
   the hotfix references now describe short-lived release branches
 - `architecture.md`: the health `build` object (the labelled version, the
   build code formula, `environment` read at deploy time), and Environment
-  Domains, where `qa` becomes `test` and `staging` (`.show`) is an
+  Domains, where `staging` (`.show`) is an
   optional stage between `test` and `beta`, with its own server
   environment (Q1)
 - `documentation.md`: a shared-code change needs a fragment in every
