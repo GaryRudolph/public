@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 08:31 UTC. PR 4 (build, release and promote) merge-ready, waiting for the Owner; PR 8 (check-in 1's answers in the standard) in its review round; PR 5 (release branches) building, stacked on PR 4. Next: check-in 2, once PR 8 is ready. Owner: not needed.
+Status: running, 2027-01-02 08:37 UTC. PR 4 (build, release and promote) merged by the Owner; PR 5 (release branches) building, restacking onto `main`; PR 8 (check-in 1's answers in the standard) finishing its review round. Next: check-in 2, once PR 8 is ready. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -94,8 +94,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
 | 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | merged, d28e65c | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
-| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 7926505, waits for the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
-| 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | session_01BNKwNZD6jqMfSP2DJjBdzs |
+| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
+| 5 | - | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` | - | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | draft | session_01BNKwNXfWgGYQFJ4565KZ5C |
@@ -151,8 +151,8 @@ Check-in 1's items are in [the history](versioning-adoption-history.md#check-in-
 ### C16 Merge PR 4, build, release and promote ([#265](https://github.com/GaryRudolph/public/pull/265), `[study]` `[security]` `[concurrency]`)
 Kind: merge
 Rec: (a) merge (b) change something first
-Outcome: pending
-Note:
+Outcome: decided: merge
+Note: The Owner merged it on GitHub at 08:35 UTC, as 7481434.
 
 ### C17 Is a naming rule enough to keep store files out of a public Release?
 Kind: decision
