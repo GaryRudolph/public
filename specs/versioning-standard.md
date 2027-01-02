@@ -16,7 +16,7 @@ is written into `plugins/`.
 | A tag is a release: the tag push builds and publishes | Two kinds of cut: a candidate, `vX.Y.Z-rc.N`, and the release, `vX.Y.Z`. Each tag is built once and **promoted** through stages |
 | No pre-release suffixes | `-rc.N` on candidates and `-dev` on everything else that isn't a release. Only the real release reads `X.Y.Z` |
 | `version.txt` holds the last release; a dev build is `2.4.0+abc1234` | `version.txt` holds the version `main` is working toward; a dev build is `2.4.1-dev+abc1234` |
-| No stages between the tag and the public | Four stages: `dev`, `test`, `beta`, `prod`. `staging` stays a server environment for demos, outside the stages |
+| No stages between the tag and the public | Up to five stages, in order: `dev`, `test`, `staging`, `beta`, `prod`. Only `dev` and `prod` are required |
 | Every server environment rebuilds | A tag is built once and the same bytes move |
 | Registries, taps and rolling tags move at the tag | They move at the `prod` promotion, and only forward |
 | A failed release costs its number | A version is used up when it is published, not when it is tagged |
@@ -35,15 +35,15 @@ Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](
 
 | Term | Means | Values |
 | --- | --- | --- |
-| Stage | Where a build is in its life | `dev`, `test`, `beta`, `prod` |
-| Server environment | Where servers and data run: a cloud project and a domain | dev, test, prod, and staging for demos |
+| Stage | Where a build is in its life | `dev`, `test`, `staging`, `beta`, `prod` |
+| Server environment | Where servers and data run: a cloud project and a domain | dev, test, staging, prod |
 | GitHub environment | The GitHub Actions settings object that holds a job's secrets and deploy rules | One per component and stage, such as `api-prod` |
 
 `beta` is a stage with no server environment of its own. It uses prod's.
-`staging` is the reverse: a server environment that is no stage. It is the
-`.show` domain, for showing work to customers, planned for and not stood up
-until a product needs it. Nothing is promoted through it; a demo is
-deployed there by hand from whichever tag is being shown.
+`staging` is a stage with a server environment of its own, the `.show`
+domain: the last stop before anything touches prod's servers. It may also
+be used for demos. It is planned for and not stood up until a product
+needs it.
 
 ## Two regimes
 
@@ -143,15 +143,17 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | --- | --- | --- | --- |
 | `dev` | dev | The Owner | Every merge to `main` |
 | `test` | test | The Owner, testers | Every release tag, automatically, where the repo has the stage |
+| `staging` | staging | The Owner, testers, a customer being shown a demo | Promotion |
 | `beta` | prod | Release-candidate testers | Promotion |
 | `prod` | prod | Everyone | Promotion of a release, never of a candidate |
 
 - **Stand up `dev` and `prod` first.** Add `test` when there is something
-  to test that `dev` can't show, and `beta` when there are testers.
-  `staging` is not on this path ([Words](#words))
+  to test that `dev` can't show, `staging` when a pre-release needs
+  servers that aren't prod's, and `beta` when there are testers. A repo
+  skips the stages it doesn't have; the order of the rest doesn't change
 - **A repo says which stages it has, and which one a release tag reaches
-  by itself.** With a `test` stage that is `test`. With neither `test` nor
-  `beta` it can be `prod`: cutting a release then publishes it, with no
+  by itself.** With a `test` stage that is `test`. With no stage between
+  `dev` and `prod` it can be `prod`: cutting a release then publishes it, with no
   promotion to dispatch. That is a supported setup, and what most CLIs and
   libraries will use
 - **`beta` uses prod's servers**, so only a client has one: an app flavor,
@@ -239,8 +241,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
   needed, and the release itself can be cut again as `+N` on its release
   branch. A release that won't ship is withdrawn by deleting its draft
   GitHub Release, which frees the component and leaves the version unused
-- **A release needs no candidate first.** A repo with no `test` or `beta`
-  stage cuts `type=release` directly
+- **A release needs no candidate first.** A repo with no `test`, `staging`
+  or `beta` stage cuts `type=release` directly
 - **A version is used up when somebody receives it, not when it is
   tagged.** A release that a store's review rejected is cut again, on a
   release branch, with `level=build`, as `vX.Y.Z+2`, then `+3`. It is the same version and the
@@ -264,7 +266,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 3. Attaches them to a GitHub Release for the tag, with a manifest of their
    digests: a pre-release for a candidate, a draft for a release.
 4. Dispatches `promote.yml` for the stage the repo reaches by itself:
-   `test` where it has one, `prod` where it has neither `test` nor `beta`.
+   `test` where it has one, `prod` where it has no stage between `dev` and
+   `prod`.
 
 - **The GitHub Release is where the binaries wait**: archives, tarballs,
   bundles and the manifest. What can't be a file waits where it lives: an
@@ -296,12 +299,14 @@ Pick the regime by what is being versioned. The two coexist: a service at
   the bytes are the tag's. It reads the manifest from the tag's GitHub
   Release, moves what the manifest names, and refuses a tag with no
   manifest. It never builds
-- **A candidate goes to `test` and `beta`. Only a release goes to `prod`.**
+- **A candidate goes to `test`, `staging` and `beta`. Only a release goes
+  to `prod`.**
   So nothing in `prod` ever reads `-rc`
-- **A promotion brings the earlier stages along.** Promoting to `beta`
-  first puts the tag in `test` if it isn't there, and promoting to `prod`
-  first puts it in `test` and `beta`. So `prod` never holds something
-  `test` and `beta` don't. It only ever raises a stage: one that already
+- **A promotion brings the earlier stages along**, each one the repo has,
+  in order. Promoting to `beta` first puts the tag in `test` and
+  `staging` if it isn't there, and promoting to `prod` first puts it in
+  `test`, `staging` and `beta`. So `prod` never holds something an earlier
+  stage doesn't. It only ever raises a stage: one that already
   holds a newer tag, as `beta` can during a hotfix, is left alone
 - **A promotion makes no tag and no commit.** It records a deployment for
   the tag in the stage's GitHub environment, so "what is in `beta`" is that

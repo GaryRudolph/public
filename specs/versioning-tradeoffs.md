@@ -1081,8 +1081,10 @@ Decided by the Owner, 2027-01-01:
   received it.
 - **Straight to prod is a supported setup**: a repo with neither `test`
   nor `beta` can have a release tag reach `prod` by itself.
-- **`.show` stays planned**: an optional demo server environment that is
-  not a release stage. None is stood up yet.
+- **`staging` is a stage**: optional, between `test` and `beta`, with its
+  own server environment (`.show`). A pre-release stop that may also be
+  used for demos. None is stood up yet. Where sections 5 to 9 say four
+  stages, this is the fifth.
 - **Nothing on a release branch reaches `dev`.**
 - **`branch.yml` checks and deletes; it doesn't merge.** Bringing the
   branch back to `main` is an agent's work. Closing merges the branch's PR

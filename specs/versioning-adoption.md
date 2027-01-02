@@ -11,8 +11,8 @@ Budget: about $50 for the run (API-equivalent). Spent: none.
 Put the versioning and release flow the Owner walked on 2027-01-01 into
 force in this repo: the standards say it, `personal-release` does it, and a
 repo can adopt it by copying templates. Done means an agent that loads the
-standards cuts a candidate or a release, promotes it through `test`, `beta`
-and `prod`, and opens and closes a release branch the way
+standards cuts a candidate or a release, promotes it through `test`, `staging`,
+`beta` and `prod`, and opens and closes a release branch the way
 [versioning-standard.md](versioning-standard.md) describes, with the cut
 logic tested against the five worked flows. The reasons are in
 [versioning-tradeoffs.md](versioning-tradeoffs.md).
@@ -110,7 +110,7 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - PR 1: read: `standards/versioning.md` and its two split files. Every rule the tradeoffs doc lists under §12 "Decided" is stated once, no sentence still describes the tag-publishes flow, and `grep -rn "versioning.md#" plugins/` finds no link to a heading that no longer exists.
 - PR 2: `make -C agents versioning-flows` rewrites nothing, and after editing one tag in `flows.json` the same target changes exactly that flow's SVG and `make -C agents test-release` fails until it is committed.
 - PR 3: in a scratch git repo with a `v0.2.0` tag and two fragments, `python3 cut.py --type rc --level patch --dry-run` prints tag `v0.2.1-rc.1`, the files it would write and the command to run for real; without `--dry-run` it makes the commit and the tag, and a second run makes `v0.2.1-rc.2` into the same changelog section. `build_info.py` on that commit prints `0.2.1-rc.1+<sha> (<count>00)`.
-- PR 4: against the fake GitHub, `promote.py --tag latest --stage prod --dry-run` names the newest release tag and lists `test`, `beta`, `prod` in that order; the real run records three deployments and moves no pointer for a tag that isn't the newest. `actionlint` passes on all six workflow templates.
+- PR 4: against the fake GitHub, `promote.py --tag latest --stage prod --dry-run` names the newest release tag and lists `test`, `staging`, `beta`, `prod` in that order, leaving out a stage the repo doesn't have; the real run records three deployments and moves no pointer for a tag that isn't the newest. `actionlint` passes on all six workflow templates.
 - PR 5: `test_flows.py` passes for flows 2, 4 and 5: the tags come out `v0.2.1+2`, `v0.2.2` and `v0.2.1`, the build codes `146602`, `146602` and `146501`; a cut on `main` while a release branch is open exits non-zero with a summary that names the branch and prints an agent prompt.
 - PR 6: in a scratch repo with `api/` and `web/app/`, `cut.py --components "api:minor web/app:patch"` makes one commit and the tags `api/v0.3.0-rc.1` and `web/app/v1.4.1-rc.1`; the changelog check fails a change under a shared folder that has a fragment in only one of the two components linking it.
 - PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own.
@@ -166,8 +166,9 @@ updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
   the hotfix references now describe short-lived release branches
 - `architecture.md`: the health `build` object (the labelled version, the
   build code formula, `environment` read at deploy time), and Environment
-  Domains, where `qa` becomes `test` and `staging` (`.show`) stays as an
-  optional demo server environment that is not a release stage (Q1)
+  Domains, where `qa` becomes `test` and `staging` (`.show`) is an
+  optional stage between `test` and `beta`, with its own server
+  environment (Q1)
 - `documentation.md`: a shared-code change needs a fragment in every
   component that links it; the root `CHANGELOG.md` is an index; a generated
   SVG is allowed where Mermaid can't draw the diagram, with its generator
@@ -338,6 +339,6 @@ applied. Update `specs/README.md`, the skill and plugin READMEs, and
 
 ## Open questions
 
-- **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard. Answered: (a), 2027-01-02. Plan for it; none is stood up yet.
+- **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard. Answered: (a), 2027-01-02. Plan for it; none is stood up yet. Changed by the Owner the same day: `staging` is a stage, a pre-release one between `test` and `beta`, with its own server environment. It may also be used for demos. Still optional, and none is stood up yet.
 - **Q2. A shared-code change needs a changelog fragment in every component that links it.** Proposed in the walk and not confirmed. (a) Yes, checked by CI (Recommended): today the other component ships the change with nothing in its changelog. (b) One fragment in any of them, as nowline-commercial does now. Answered: (a), 2027-01-02.
 - **Q3. The scenario file also drives the tooling's tests.** Proposed in the walk and not confirmed. (a) Yes (Recommended): the pictures and the tests can then never disagree about what a flow does. (b) Keep it for the pictures only, and write the tests' cases separately. Answered: (a), 2027-01-02.
