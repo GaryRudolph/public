@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 3 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 2 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -194,8 +194,8 @@ Note: Google's docs (read 2027-01-02) ask for a code never used before and, on a
 ### C4 How the tooling reads the standard, and three contradictions left in it (D5, D6)
 Kind: decision
 Rec: (a) keep the readings, and add one prose PR that writes them and the walk's other answers into the standard and fixes the contradictions (b) keep them in `design.md` only (c) name the one to change
-Outcome: pending
-Note: Takes in C14. The contradictions: a model pack's `+2` against "a build number only on a release branch"; "a pushed tag is never moved" against the moving `vX` and `beta` tags; closing a release branch assumes the repo has a `test` stage.
+Outcome: decided: one prose PR takes the readings, the contradictions and the walk's answers
+Note: As put to the Owner: model packs may use `+N` from `main`; only version tags never move; the close names whatever stages the repo has. Takes in C14. The contradictions: a model pack's `+2` against "a build number only on a release branch"; "a pushed tag is never moved" against the moving `vX` and `beta` tags; closing a release branch assumes the repo has a `test` stage.
 
 ### C1 The small calls already made in PRs 1 to 3 (D1 to D4, D7 to D11)
 Kind: decision
