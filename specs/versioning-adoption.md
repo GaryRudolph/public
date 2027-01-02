@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:47 UTC. Check-in 1 covers m1 and m2: PRs 1 and 2 merged, PR 3 restacking onto `main` and then ready for the Owner, PR 4 (build, release and promote) in its review round. Next: the walk, then PR 5. Owner: needed, 10 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 9 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -93,8 +93,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 |---|---|---|---|---|---|---|---|
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
 | 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | merged, d28e65c | session_01BNKwNb43qaATYMJZSHFteP |
-| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, restacking onto `main`, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
-| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | draft | session_01BNKwNbn1iVGJgh32nxZ26b |
+| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
+| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` | draft | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
@@ -152,12 +152,12 @@ Note: Merged on GitHub at 07:46 UTC, before an answer in chat.
 Kind: merge
 Rec: (a) merge, after PR 2 (b) change something first
 Outcome: decided: merge once the restack is green
-Note: Stands if the restack leaves the diff unchanged; otherwise it comes back to the Owner.
+Note: The restack left the diff unchanged, so the root merged it at b3cd2a2, 07:54 UTC.
 
 ### C7 A store release stays a pre-release until the store approves it (audit R78)
 Kind: decision
 Rec: (a) yes, and the same promotion run again publishes it (b) keep the decided wording, where submission publishes
-Outcome: pending
+Outcome: decided: wait for the store's approval, and the same promotion run again publishes it
 Note: Under (b) a store rejection finds the version already used up, so flow 2's `+2` is refused. The tooling already does (a), D6.
 
 ### C9 An npm release skips `beta` (audit R97)
