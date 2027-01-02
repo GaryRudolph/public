@@ -321,15 +321,26 @@ class Facts:
 
     def since(self, view, published, known, releases):
         """The commits since the last published release, or, where that wasn't
-        checked, since the newest release tag here, said so."""
+        checked, since the newest release tag here, said so. On a release branch
+        only its own line counts: a higher release from main isn't in it."""
+        on_line = re.match(r"^release/(.+/)?v\d+(\.\d+)?$", view.git("branch", "--show-current").strip())
+        where = ""
+        if on_line:
+            releases = [t for t in releases if view.is_ancestor(f"refs/tags/{t.name}", "HEAD")]
+            where = " in this branch's history"
+            if known:
+                published = max((t for t in releases if view.release_state(t, self.releases) == "published"),
+                                default=None)
         base = published if known else max(releases, default=None)
         if not base:
             what = "no release is published yet" if known else "there is no release tag here"
-            return [f"commits since the last published release: {what}"]
+            return [f"commits since the last published release: {what}{where}"]
         span = f"refs/tags/{base.name}..HEAD"
         count = view.count(span)
-        notes = ["the last published release" if known else
-                 "the newest release tag here; whether it is published wasn't checked"]
+        notes = [f"the last published release{where}" if known else
+                 f"the newest release tag{where or ' here'}; whether it is published wasn't checked"]
+        if view.name != ".":
+            notes.append("counting the whole repo's commits")
         if self.shallow:
             notes.append("a shallow clone undercounts")
         elif not view.is_ancestor(f"refs/tags/{base.name}", "HEAD"):
@@ -337,8 +348,9 @@ class Facts:
         out = [f"commits since {base.name} ({'; '.join(notes)}): {count}"]
         log = view.git("log", "--no-merges", "--format=%h %s", f"-{MAX_COMMITS_LISTED}", span)
         out += [f"  {clean(line)}" for line in log.split("\n") if line]
-        if count > MAX_COMMITS_LISTED:
-            out.append(f"  ... {count - MAX_COMMITS_LISTED} more")
+        listed = int(view.git("rev-list", "--count", "--no-merges", span).strip())
+        if listed > MAX_COMMITS_LISTED:
+            out.append(f"  ... {listed - MAX_COMMITS_LISTED} more")
         return out
 
 
@@ -575,7 +587,8 @@ def main(argv):
     print("\n== release tooling")
     rels = [p.relative_to(root).as_posix() for p in files]
     for rel in rels:
-        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/changelog\.py$", rel) or re.match(r"\.github/workflows/.*(release|backport|publish|deploy|changelog).*\.ya?ml$", rel):
+        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/(changelog|cut|release|promote|branch|deploy)\.py$", rel) \
+                or re.match(r"\.github/workflows/(.*(release|backport|publish|deploy|changelog).*|cut|promote|branch|dev|build)\.ya?ml$", rel):
             print(f"  {rel}")
     for rel in rels:
         if rel.startswith(".github/workflows/") and rel.endswith((".yml", ".yaml")):

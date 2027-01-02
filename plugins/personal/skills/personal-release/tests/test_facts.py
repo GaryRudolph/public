@@ -142,6 +142,19 @@ def hotfix(base):
           "v0.2.2 (withdrawn: it has no GitHub Release)")
 
 
+def release_line(base):
+    print("\nrelease_facts.py, on a release branch")
+    world, fake = hotfix_world(base, "line")
+    tagged(world, fake, "v0.3.0", "published")
+    world.git("switch", "-q", "release/v0.2")
+    found = section(lines(world.repo, fake))
+    since = next(line for line in found if line.startswith("commits since"))
+    check("a higher release from main isn't what this line counts from", since,
+          "commits since v0.2.1 (the last published release in this branch's history): 1")
+    check("  ...and its own commit is listed", [line.split(" ", 3)[-1] for line in found[found.index(since) + 1:]],
+          ["another fix"])
+
+
 def unread(base):
     print("\nrelease_facts.py, what it can't read")
     world, fake = hotfix_world(base, "unread")
@@ -286,6 +299,7 @@ def main():
         base = Path(scratch).resolve()  # macOS: /var is a link to /private/var
         print("test_facts.py")
         hotfix(base)
+        release_line(base)
         unread(base)
         components(base)
         command_line(base)

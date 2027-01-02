@@ -50,8 +50,10 @@ Do these before the templates land:
 - **Read what the tags already say.** `vX.Y.Z` and `<folder>/vX.Y.Z` tags are
   releases. One with no Release counts as published. One whose Release is a
   draft or a pre-release reads as a release in flight, which refuses every
-  cut: publish it, or delete the Release if it never went out. Tags of any
-  other shape (`api-v1.0.0`, `v1.0.0-beta.1`, `v0`) are ignored, so set
+  cut: publish it if it went out, and delete the Release if it never did.
+  Either way its version then counts as published, since a pushed tag is never
+  deleted: the next cut goes past it and commits are counted from it, so name
+  the tag when opening a branch at an older one. Tags of any other shape (`api-v1.0.0`, `v1.0.0-beta.1`, `v0`) are ignored, so set
   `version.txt` above them by hand
 - **Close old release branches.** Any `release/vX.Y` or
   `release/<folder>/vX.Y` on `origin` reads as open and stops every cut on
@@ -81,8 +83,9 @@ too; it leaves `dev.yml` out, which has no template for them yet. With no `dev`
 stage, leave `dev.yml` out ([setup.md "Build once and promote"](setup.md#build-once-and-promote)).
 
 Then, once: the release App, the `release` environment, the ruleset on
-`release/**`, a tag ruleset on `v*` (`**/v*` too with several components), and
-a GitHub environment per stage. Without the tag ruleset, anyone with write
+`release/**`, a tag ruleset on `v*` (`**/v*` too with several components; where
+`point()` moves `v0`, `v*.*.*` and `**/v*.*.*` instead), and a GitHub
+environment per stage. Without the tag ruleset, anyone with write
 access can tag a commit and promote it. [setup.md](setup.md#set-up-versioning-in-a-repo)
 has each one's settings. These are the Owner's.
 
