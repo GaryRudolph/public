@@ -1059,9 +1059,10 @@ Decided by the Owner, 2027-01-01:
   Domains in `architecture.md` takes precedence over the versioning
   standard on server environments, domains and anything derived from them.
 - **The tap and bucket carry only `foo-beta` and `foo`.** A CLI tied to a
-  server environment has one unversioned dev snapshot outside the tap,
-  which can be pointed at test or staging. Per-stage formulae were
-  considered and turned down.
+  server environment is downloaded from that environment: dev serves one
+  unversioned snapshot, and test and staging serve the tag last promoted
+  to them, built once at the tag. Per-stage formulae were considered and
+  turned down.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism

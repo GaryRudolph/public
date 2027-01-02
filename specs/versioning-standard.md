@@ -488,15 +488,28 @@ bake-in table in today's `versioning.md` carry over as they are.
 - **The tap and bucket carry `foo-beta` and `foo`, and nothing else.** No
   formula for `dev`, `test` or `staging`, whatever the CLI talks to: they
   would fill the tap with entries almost nobody installs
-- **A CLI tied to a server environment has one dev snapshot** outside the
-  tap: the latest `dev.yml` build, kept in one fixed place and overwritten
-  on every merge. It has no version to track, the way a Maven `SNAPSHOT`
-  doesn't, though the binary still says what it is
-  (`0.2.1-dev+abc1234 (147600)`). It talks to dev by default and to test
-  or staging when told to, by a flag or an environment variable. Where it
-  is kept is the repo's call. A CLI that talks to no servers of ours has
-  no snapshot: a local build is enough. Something that embeds the CLI,
-  such as an MCP server, builds and bundles its own copy
+- **A CLI tied to a server environment is downloaded from that
+  environment.** Each non-prod server environment serves, from its own
+  site, the CLI that matches it. Nothing goes in the tap, and a tester
+  who can reach the environment can get its CLI, behind the same gate as
+  the rest of it.
+
+  | Environment | Serves | Put there by |
+  | --- | --- | --- |
+  | dev | The latest `dev.yml` build: one snapshot, overwritten on every merge, with no version to track | `dev.yml` |
+  | test | The tag last promoted to `test` | `promote.yml` |
+  | staging | The tag last promoted to `staging` | `promote.yml` |
+
+  Nothing is built in an environment. Test and staging get the binaries
+  built once at the tag, copied from its GitHub Release, so what a tester
+  runs is what will ship. The download knows where it came from: the
+  installer records the environment's host, and the CLI talks to those
+  servers, the way a static site talks to its own domain. The binary
+  still says what it is (`0.2.1-rc.1+def5678 (148000)`). Prod needs none
+  of this: `foo` and `foo-beta` come from the tap. A CLI that talks to no
+  servers of ours has none of it either: a local build is enough.
+  Something that embeds the CLI, such as an MCP server, builds and
+  bundles its own copy
 - **`foo-beta` stays on our tap and bucket, wherever `foo` lives.** If `foo`
   moves to the official registries (homebrew-core, Scoop's main bucket),
   the beta doesn't follow: they carry stable releases only, and their
@@ -764,9 +777,9 @@ by the script beside it.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
-| `dev` | dev | Dev flavor | `dev` dist-tag; a CLI's dev snapshot |
-| `test` | test | Test flavor | None |
-| `staging` | staging | Staging flavor | None |
+| `dev` | dev | Dev flavor | `dev` dist-tag; a CLI tied to servers, downloaded from dev |
+| `test` | test | Test flavor | A CLI tied to servers, downloaded from test |
+| `staging` | staging | Staging flavor | A CLI tied to servers, downloaded from staging |
 | `beta` | prod | Beta flavor | `foo-beta`, the `beta` dist-tag |
 | `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
 

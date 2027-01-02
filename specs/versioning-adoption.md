@@ -273,7 +273,8 @@ lowered. Records a deployment per stage. At `prod`: what can refuse, then
 the GitHub Release leaves draft, then pointers, forward only. Each step
 skips what is done. The deploy itself is a hook the repo fills in per
 artifact type; the template ships the CLI case (tap and bucket, with the
-`-beta` formula) as the worked one.
+`-beta` formula) as the worked one, and shows where a CLI tied to a server
+environment copies its binaries to that environment's downloads.
 
 ### ⬜ m4 - Release branches
 
