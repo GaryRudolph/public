@@ -7,7 +7,9 @@ Implements "Promote" of the versioning standard, for a repo's root component.
     promote.py --stage STAGE [--tag TAG] [--only STAGE] [--forward-only] [--dry-run | --plan]
 
 --tag is "latest" by default: the newest tag the stage allows. The earlier
-stages the repo has are brought along first, and none of them is lowered. At
+stages the repo has are brought along first, and none of them is lowered.
+While a release branch is open only the tags cut on it move, or a release goes
+back to a stage it has been in. At
 each: deploy.py deploys, a deployment records it, the tag's GitHub Release
 follows the furthest stage reached (a draft in test, a pre-release in staging
 and beta, published at prod), and deploy.py moves the pointers, forward only.
@@ -39,7 +41,7 @@ sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dir
 
 from build_info import STAGES, Refusal, Repo, Tag, clean  # noqa: E402
 from github import (MANIFEST, RANK, Summary, artifact_problem, connect, has_manifest, promote_command,  # noqa: E402
-                    refused)
+                    promoted, refused)
 
 # action: "deploy", "check" (a store had it: ask again), "done" or "leave" (it holds something newer).
 # holds: the tag the stage held. newer: the higher tag that keeps the pointers where they are, or None.
@@ -207,6 +209,7 @@ class Promote:
             else:
                 action = "deploy"
             steps.append(Step(each, action, holds, self.newer(tag, each, deployments, releases)))
+        self.require_unlocked(tag, steps, name, stage)
         if only and only not in [s.stage for s in steps]:
             raise Refusal(f"{only} isn't on the way to {stage}", "--only picks one stage of the promotion",
                           next="drop --only")
@@ -214,6 +217,35 @@ class Promote:
         if forward_only:
             asked += " forward only"
         return Plan(tag, release, built, steps, stage, only, forward_only, asked)
+
+    def require_unlocked(self, tag, steps, name, stage):
+        """While a release branch is open, only a tag cut on it moves, or a release
+        goes back to a stage it has been in."""
+        repo = self.repo
+        branches = repo.release_branches()
+        if not branches:
+            return
+        cut = set()
+        for branch, head in branches.items():
+            repo.have(head, f"refs/heads/{branch}")
+            cut.update(repo.own_commits(head)[0])
+        if repo.rev(f"refs/tags/{tag.name}") in cut:
+            return
+        fresh = [step.stage for step in steps if step.action == "deploy" and (
+            tag.candidate or not promoted(self.github, self.environment(step.stage), tag.name))]
+        if not fresh:
+            return
+        branch = next(iter(branches))
+        there = [other.name for commit, tags in repo.tags_by_commit().items() if commit in cut for other in tags]
+        close = (f"gh workflow run branch.yml -f action=close -f dry_run=false" if self.actions else
+                 f"python3 {shlex.quote(os.path.join(os.path.dirname(self.script), 'branch.py'))} --action close")
+        theirs = f"One cut on it can go now: {', '.join(sorted(there))}. " if there else ""
+        raise Refusal(f"{branch} is open, and {tag.name} wasn't cut on it",
+                      "while a release branch is open only its tags move, or a release goes back to a stage it has "
+                      "been in", prompt=(
+                          f"In {self.github.name}, {branch} is open, so {tag.name} can't go to {', '.join(fresh)}. "
+                          f"{theirs}Otherwise bring the branch back to main and close it with\n{close}\nthen run\n"
+                          f"{self.command(clean(name), stage)}"))
 
     # the summaries
 

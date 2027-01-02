@@ -203,9 +203,16 @@ def attaching(base):
 
 # The flow up to a built tag: cut it, then attach its build.
 
-def shipped(world, fake, kind="release", level="patch", at=None):
-    """Cut a tag and attach its build, as cut.yml and release.yml do."""
+def shipped(world, fake, kind="release", level="patch", at=None, past=()):
+    """Cut a tag and attach its build, as cut.yml and release.yml do.
+
+    `past` are releases left in flight that the cut gets past, as tags made
+    before the lock can be: what a promotion does with several is tested here.
+    """
+    kept = {tag: fake.states[tag] for tag in past}
+    fake.states.update({tag: "published" for tag in past})
     plan, _ = world.cut(fake, kind, level, at)
+    fake.states.update(kept)
     built(world, plan.tag)
     attach(world, fake, plan.tag)
     world.git("switch", "-q", "main")
@@ -236,7 +243,7 @@ def promoting(base):
     world, fake = pipeline_world(base, "promote")
     tag = shipped(world, fake)
     more(world, "next")
-    candidate = shipped(world, fake, "rc")
+    candidate = shipped(world, fake, "rc", past=(tag,))
     hooks = FakeHooks(fake)
     mover = promoter(world, fake, hooks)
 
@@ -291,7 +298,7 @@ def promoting(base):
     world, fake = pipeline_world(base, "older")
     tag = shipped(world, fake)
     more(world, "next")
-    newer = shipped(world, fake, "release", "minor")
+    newer = shipped(world, fake, "release", "minor", past=(tag,))
     fake.states[newer] = "published"
     fake.record_deployment(newer, "nowhere", "live")
     hooks = FakeHooks(fake)
@@ -525,6 +532,10 @@ def opening(base):
     tag = shipped(world, fake)
     more(world, "next")
     opener = brancher(world, fake)
+    raised = refusal("v0.2.1 isn't in prod yet", lambda: opener.plan("open"))
+    check("  ...a branch behind a release in flight couldn't cut: open it at that release",
+          "--action open --tag v0.2.1" in raised.prompt and opener.plan("open", tag).branch == "release/v0.2")
+    fake.record_deployment(tag, "prod", "submitted")
     plan = opener.plan("open")
     text = opener.preview(plan).text()
     check("latest is the newest published release, not a draft", plan.tag.name, "v0.2.0")
@@ -787,6 +798,65 @@ def branch_command_line(base):
         os.chdir(here)
 
 
+def locked_promotion(base):
+    print("\npromote.py while a release branch is open")
+    world, fake = pipeline_world(base, "lock")
+    old = shipped(world, fake)
+    move(world, fake, old, "prod")
+    more(world, "next")
+    tag = shipped(world, fake)
+    move(world, fake, tag, "prod")
+    more(world, "later")
+    first = shipped(world, fake, "rc")
+    move(world, fake, first, "test")
+    more(world, "latest-work")
+    second = shipped(world, fake, "rc")
+    move(world, fake, second, "test")
+    open_at(world, fake, tag)
+    before = list(fake.recorded)
+
+    mover = promoter(world, fake)
+    raised = refusal(f"release/v0.2 is open, and {second} wasn't cut on it", lambda: mover.plan(second, "beta"))
+    check("  ...says why, with a prompt naming the branch and the commands", all(
+        words in raised.prompt for words in (
+            "release/v0.2 is open", "branch.py --action close", f"promote.py --tag {second} --stage beta")))
+    check("  ...latest, a candidate from main, too", "wasn't cut on it" in refusal(
+        "release/v0.2 is open", lambda: mover.plan("latest", "beta")).what)
+    refusal("wasn't cut on it", lambda: mover.plan(first, "test"))  # a candidate doesn't go back
+    check("a tag holding its stage is run again", [s.action for s in mover.plan(second, "test").steps], ["done"])
+    move(world, fake, old, "prod")
+    check("a release goes back to a stage it has been in", fake.recorded[len(before):][-1], ("prod", old))
+    move(world, fake, tag, "prod")
+    before = list(fake.recorded)
+
+    world.fix("release/v0.2", "hotfix")
+    candidate = shipped(world, fake, "rc", at="release/v0.2")
+    # what release.yml starts for a branch's tag
+    _, _, inputs = fake.dispatched[-1]
+    auto = promoter(world, fake)
+    auto.apply(auto.plan(inputs["tag"], inputs["stage"], forward_only=inputs["forward_only"] == "true"))
+    check("release.yml's own promotion of a branch's tag goes through",
+          fake.recorded[len(before):], [("test", candidate)])
+    move(world, fake, candidate, "beta")
+    check("  ...and on to beta", fake.recorded[-1], ("beta", candidate))
+    refusal(f"{second} wasn't cut on it", lambda: mover.plan(second, "beta"))
+    text = refusal("wasn't cut on it", lambda: mover.plan(second, "beta")).prompt
+    check("  ...offering the tag that can go", f"One cut on it can go now: {candidate}" in " ".join(text.split()))
+    fix = shipped(world, fake, at="release/v0.2")
+    move(world, fake, fix, "prod")
+    check("the branch's release goes to prod", fake.states[fix], "published")
+
+    # where a promote.yml job starts from: main checked out, the branch only on origin
+    world.git("branch", "-q", "-D", "release/v0.2")
+    world.git("update-ref", "-d", "refs/remotes/origin/release/v0.2")
+    check("the lock reads the branch from origin", [s.action for s in mover.plan(fix, "prod").steps],
+          ["done", "done", "done"])
+    refusal("wasn't cut on it", lambda: mover.plan(second, "beta"))
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/v0.2")
+    check("with the branch gone, main's tags move again",
+          [s.action for s in mover.plan(second, "beta").steps][-1], "deploy")
+
+
 def scratch_repo(base, name):
     """A bare tap or bucket with one commit on main."""
     bare, work = base / f"{name}.git", base / f"{name}.work"
@@ -986,6 +1056,7 @@ def main():
         closing_released(base)
         closing_again(base)
         branch_command_line(base)
+        locked_promotion(base)
         deploying(base)
         github_py()
     if fakes.failures:

@@ -61,8 +61,10 @@ The state of a release tag, first row that matches:
 
 - **The last published release** is the newest tag in state Published, and
   `0.0.0` when there is none
-- **A release is in flight** when the newest release tag that isn't withdrawn
-  is in state In flight
+- **A release is in flight** when its tag is in state In flight and no higher
+  release that descends from it is Published or Submitted. So a build that
+  broke and went out as the next patch stops counting, and a hotfix behind a
+  higher release from `main` still counts
 - **Received** is Published. `level=build` is refused then, and always in a
   component with `tag_publishes`
 
@@ -75,8 +77,11 @@ has, fetch and push, must be on disk for the first row:
 | Anything else | Refuse when `gh` is missing, signed out or fails, a dry run too. An unknown host is never taken for a scratch repo: `gh` is asked about that host, and `GH_HOST` overrides it (an ssh alias) |
 
 A token without write access doesn't see drafts, so a withdrawn and an
-in-flight release look alike to it. A real run can't get past that: it makes
-the draft first, which needs the same access.
+in-flight release look alike to it. A real cut can't get past that: it makes
+the draft first, which needs the same access. `branch.py close` makes nothing
+there, so a laptop whose `gh` only reads, while its git can push, would take a
+draft for a withdrawal: run it with a token that can write, as `branch.yml`
+does.
 
 ## Release branches and the build code
 
@@ -115,6 +120,13 @@ from the same branch point.
   release's tag on it. It covers both the branch it was cut on and one opened
   at its tag
 - **One at a time.** Opening a second, by `branch.py` or by a cut, is refused
+- **While one is open** nothing is cut on `main`, and only the tags cut on it
+  move: the ones on its own commits. Any other tag moves only when it already
+  holds the stage, or is a release going back to a stage it has been in
+- **One release in flight.** While one is, nothing is cut, except on a branch
+  whose first-parent history holds it. A branch that wouldn't hold it isn't
+  opened: it couldn't cut, and while open it would stop that release's
+  promotion
 
 ## release.json
 
@@ -209,7 +221,7 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | File | Holds | Imports |
 | --- | --- | --- |
 | `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json` | Nothing |
-| `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, `promoted()`, and `Summary` | `build_info` |
+| `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, `promoted()`, `in_flight()`, and `Summary` | `build_info` |
 | `cut.py` | `Cut` | `build_info`, `github`, `changelog` |
 | `release.py` | `Attach` | `build_info`, `github` |
 | `promote.py` | `Promote` | `build_info`, `github`, `deploy` |
@@ -352,7 +364,7 @@ and files are never touched. The plan reads the target's files there, and
 | There is no `CHANGELOG.md` with a `.changelog/` beside it, or a fragment is malformed | `m2.s3` |
 | On `main`, the target isn't above every release tag | `m2.s3` |
 | On a release branch, the target is already tagged, `level=build` repeats nothing or a used-up version, or the branch has 99 commits | `m4.s1` |
-| A release branch is open, other than the one the cut lands on | `m4.s2` |
+| A release branch is open, other than the one the cut lands on. Looked at again just before the push | `m4.s2` |
 | A release is in flight, unless the cut lands on that release's own branch | `m4.s2` |
 | GitHub already has a Release for the tag, which doesn't exist: the cut makes that Release, and deletes it if the push fails | `m2.s3` |
 | A file the cut would write isn't tracked: a failed cut couldn't put it back | `m2.s3` |
@@ -512,7 +524,9 @@ It has no dry run: a pushed tag starts it, and there is nothing to confirm.
 branch.py --action open|close [--tag TAG] [--dry-run]
 ```
 
-**open** makes `release/vX.Y` on `origin` at the tag's commit. `--tag` is
+**open** refuses while a release branch is open, and while a release is in
+flight that the tag's history doesn't hold. It makes `release/vX.Y` on `origin`
+at the tag's commit. `--tag` is
 `latest` by default, the newest release tag whose GitHub Release is published;
 a candidate's tag works too. The push carries an empty lease, so it only ever
 creates. `Next` is the cut on the branch, with `level=build` when the tag's
@@ -564,7 +578,8 @@ promote.py --stage STAGE [--tag TAG] [--only STAGE] [--dry-run | --plan]
 ```
 
 `--tag` is `latest` by default: the newest tag the stage allows that isn't
-withdrawn. It refuses when that one isn't built, rather than take an older one.
+withdrawn. It refuses when that one isn't built, rather than take an older one,
+and `latest` doesn't pass over a tag an open release branch holds back.
 
 `plan`, which reads only, refuses in this order: a stage the repo doesn't have
 (or `dev`), no GitHub, no such tag, a candidate for `prod`, no Release, and a
@@ -577,6 +592,13 @@ to the one asked for, it picks one action:
 | This tag | `done`, or `check` when a store still had it |
 | A higher tag, and isn't the stage asked for, or `--forward-only` | `leave` |
 | Anything else, or a higher tag on the stage asked for (a roll back) | `deploy` |
+
+Last, **the release-branch lock**: with a branch open on `origin`, a tag that
+isn't on its own commits is refused when a step would `deploy` it to a stage it
+has never been in, or at all for a candidate. `release.yml`'s own promotion of a
+branch's tag passes. A candidate tagged on `main` just before a branch opened is
+refused there until the branch closes. `promote.yml` checks out `main` with
+every branch, and the branch's head is fetched when it is newer than that.
 
 `apply`, stage by stage, skipping `leave`:
 
@@ -717,7 +739,10 @@ Next: gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta -f dry_run=fa
   at `level=patch`
 
 A refusal says which precondition, why it exists, and what ends it. `Prompt`
-is there when an agent can do that, and `Next` when it is the Owner's call.
+is there when an agent can do that, and `Next` when it is the Owner's call or
+there is only a wait. A prompt that has an agent cut or promote past `test`
+says it takes the Owner's word. Its prose is wrapped, and a command to copy is
+kept whole.
 
 ```text
 Refused to cut: release/v0.2 is open
@@ -762,12 +787,13 @@ tag), and `test` on an event.
 4. **Reach the event's `stages`.** A cut's tag goes through `release.py` and
    `promote.py` to the furthest one, and the Release's state and the
    deployments are checked. `rejected` is a `prod` that `deploy()` answers
-   `submitted`, so the Release stays a pre-release. A seeded tag's state is set
-   straight from its `stages`.
-5. **At the end**, check every commit's build code again, with the branch gone.
+   `submitted`, so the Release stays a pre-release. A seeded tag's state and
+   deployments are set straight from its `stages`.
+5. **At the end**, check every commit's build code again, with the branch gone,
+   and that no release branch is left.
 
-`m2` runs flows 1 and 3 and names the others as not run; `m4.s2` runs all five.
-The fake is checked for the same public methods as `GitHub`, and `GitHub` is
+All five flows run. The fake's pull requests squash-merge in the bare repo, as
+GitHub would. The fake is checked for the same public methods as `GitHub`, and `GitHub` is
 tested with a stand-in for `run` that returns saved `gh api` output. The same
 file tests what only a GitHub-side answer reaches: CI not green, a withdrawn
 release, a push that fails after the draft is made.
@@ -790,3 +816,6 @@ without touching a tag already made.
 | Whether `type=bump` needs green CI and no lock | It does, like any cut |
 | "On any other" branch the next patch, where `version.txt` is higher at the commit it was opened at | The next patch: the branch is a line of the release behind it |
 | A branch "with a published or submitted release still needs its merge back", and one with only a candidate | It closes once that candidate is released and in `prod`, or withdrawn |
+| "One release in flight": which release, when an older one never reached `prod` | Any, until a higher release that holds it is in `prod` |
+| `promote.yml` "moves only tags cut on the branch" | Tags on the branch's own commits. "Going back" is a stage the release has a recorded promotion to |
+| Nothing says a branch can't open while a release is in flight elsewhere | It isn't opened: neither could move |

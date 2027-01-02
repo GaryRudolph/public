@@ -219,14 +219,18 @@ class GitHub:
                     item.get("mergeable"), item.get("mergeable_state"))
 
     def pulls(self, base, head=None):
-        """Every pull request into `base`, open or not, and with `head` only that
-        branch's. A fork's is left out: its branch of that name isn't this repo's."""
+        """Every pull request into `base`, open or not. With `head`, only those from
+        that branch of this repo: a fork's branch of the same name isn't it."""
         path = f"pulls?state=all&base={quote(base, safe='')}&per_page=100"
         if head:
             path += f"&head={quote(self.name.split('/')[0] + ':' + head, safe=':')}"
+
+        def ours(item):
+            source = (item["head"].get("repo") or {}).get("full_name") or ""
+            return head is None or (item["head"].get("ref") == head and source.lower() == self.name.lower())
+
         return [self._pull(item) for page in self._api(path) for item in page
-                if ((item["head"].get("repo") or {}).get("full_name") or "").lower() == self.name.lower()
-                and (head is None or item["head"].get("ref") == head) and item["base"]["ref"] == base]
+                if item["base"]["ref"] == base and ours(item)]
 
     def pull(self, number):
         return self._pull(self._api(f"pulls/{int(number)}")[0])
@@ -296,6 +300,24 @@ def promoted(github, environment, tag):
     """Whether a promotion of the tag to the environment ever succeeded, a store submission included."""
     return any(deployment.ref == tag and github.succeeded(deployment.id) is not None
                for deployment in github.deployments(environment) or ())
+
+
+def in_flight(repo, github, releases):
+    """The release tags cut and not yet in prod, the highest first. A store
+    submission is in prod. One stops counting once a higher release that
+    descends from it is there: its fix went out under another number.
+    `releases` is GitHub's {tag: Release}, or None, which counts every one as out."""
+    if releases is None:
+        return []
+    shipped, waiting = [], []
+    for tag in sorted((tag for tag in repo.tags() if not tag.candidate), key=lambda tag: tag.key(), reverse=True):
+        state = repo.release_state(tag, releases)
+        if state == "published" or state == "unpublished" and promoted(github, "prod", tag.name):
+            shipped.append(tag.name)
+        elif state == "unpublished" and not any(
+                repo.is_ancestor(f"refs/tags/{tag.name}", f"refs/tags/{higher}") for higher in shipped):
+            waiting.append(tag)
+    return waiting
 
 
 def _on_disk(url):
@@ -421,9 +443,13 @@ def refused(verb, refusal, asked):
     summary.add("Why", refusal.why)
     summary.add("Did", refusal.did)
     if refusal.prompt:
-        prose, *commands = refusal.prompt.split("\n")
-        wrapped = textwrap.wrap(prose, 78, break_long_words=False, break_on_hyphens=False)
-        summary.add("Prompt", lines=[*map(clean, wrapped), *commands])
+        lines = []
+        for line in refusal.prompt.split("\n"):
+            if line.startswith(("gh ", "git ", "python3 ")):  # a command to copy stays whole
+                lines.append(line)
+            else:
+                lines += map(clean, textwrap.wrap(line, 78, break_long_words=False, break_on_hyphens=False))
+        summary.add("Prompt", lines=lines)
     if refusal.next:
         summary.add("Next", refusal.next)
     return summary

@@ -8,7 +8,8 @@ component.
     branch.py --action open|close [--tag TAG] [--dry-run]
 
 open makes release/vX.Y on origin at a tag, latest by default: the newest
-published release. A second one is refused.
+published release. A second one is refused, and so is one that couldn't cut
+because another release is cut and not yet in prod.
 
 close deletes the branch once it is done with: its newest release is in prod
 and the branch is back in main, or nothing was cut on it, or everything cut on
@@ -30,7 +31,7 @@ import sys
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 from build_info import Refusal, Repo, Tag, clean, release_branch_name  # noqa: E402
-from github import Summary, connect, promoted, refused  # noqa: E402
+from github import Summary, connect, in_flight, promoted, refused  # noqa: E402
 
 SHOWN_COMMITS = 20
 VERBS = {"open": "open a release branch", "close": "close the release branch"}
@@ -133,6 +134,17 @@ class Branch:
                                   f"In {where}, find the tag to fix with git tag --list 'v*', then run\n"
                                   f"{self.command('open', 'vX.Y.Z')}"))
         commit = repo.rev(f"refs/tags/{tag.name}")
+        history = set(repo.first_parents(commit))
+        waiting = [other for other in in_flight(repo, self.github, releases)
+                   if repo.rev(f"refs/tags/{other.name}") not in history]
+        if waiting:
+            other = waiting[0].name
+            raise Refusal(f"{other} isn't in prod yet",
+                          "a branch without it couldn't cut, and while one is open it couldn't be promoted", prompt=(
+                              f"In {where}, {other} is cut and not in prod. With the Owner's word, promote it with\n"
+                              f"{self.promote_command(other, 'prod')}\nor the Owner withdraws it, by deleting its "
+                              f"GitHub Release. Then run\n{again}\nOr, to fix {other} itself, open the branch at "
+                              f"it:\n{self.command('open', other)}"))
         used = config.tag_publishes or any(
             states[other.name] == "published" for other in release_tags if other.version == tag.version)
         level = "patch" if tag.candidate or used else "build"
@@ -314,8 +326,9 @@ class Branch:
     def open(self, plan):
         taken = next(iter(self.repo.release_branches()), None)  # opened since the plan, by a cut or by hand
         if taken:
-            raise Refusal(f"{taken} is already open", "one release branch is open at a time",
-                          next=f"see who opened it, then {self.command('close')}")
+            raise Refusal(f"{taken} is already open", "one release branch is open at a time", prompt=(
+                f"In {self.where()}, {taken} was opened while this run was looking. Find out who opened it and "
+                f"why. Once it is brought back to main, close it with\n{self.command('close')}"))
         ref = f"refs/heads/{plan.branch}"
         # the empty lease: only where there is no such branch yet
         self.push(f"{plan.branch} couldn't be made", f"--force-with-lease={ref}:", f"{plan.commit}:{ref}")
@@ -339,8 +352,9 @@ class Branch:
             if now is None:
                 did.append(f"found {branch} already deleted")
             elif now != tip:
-                raise Refusal(f"{branch} moved while closing", "only the head that was checked is deleted",
-                              next=f"look at what was pushed to it, then {self.command('close')}")
+                raise Refusal(f"{branch} moved while closing", "only the head that was checked is deleted", prompt=(
+                    f"In {self.where()}, something was pushed to {branch} while it was being closed. See what, bring "
+                    f"it to main through a pull request if it is wanted, then run\n{self.command('close')}"))
             else:
                 ref = f"refs/heads/{branch}"
                 self.push(f"{branch} couldn't be deleted", f"--force-with-lease={ref}:{tip}", f":{ref}")

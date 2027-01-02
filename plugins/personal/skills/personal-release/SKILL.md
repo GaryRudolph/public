@@ -103,7 +103,9 @@ the next version.
 2. **Check the changelog.** `python3 scripts/changelog.py preview` should
    describe what ships. Offer to fill gaps from the commits, but don't invent
    entries.
-3. **Dry run.** `gh workflow run cut.yml -f type=<type> -f level=<level>`, or
+3. **Dry run.** One release is in flight at a time: once one is cut, nothing
+   else is until it is in `prod` or withdrawn, and the dry run says so.
+   `gh workflow run cut.yml -f type=<type> -f level=<level>`, or
    with no workflow `python3 scripts/cut.py --type <type> --level <level>
    --dry-run`. A refusal says what to fix, with a prompt where an agent can.
 4. **Cut.** On the Owner's word, run the command the dry run ends with. With
@@ -131,6 +133,9 @@ The flow is versioning.md "Release branches". Each dispatch is a dry run
 first, and a refusal says what is missing, with a prompt where an agent can
 fix it. On a laptop, `scripts/branch.py` and `scripts/cut.py` take the same
 values as flags.
+
+While the branch is open nothing is cut from `main`, and only its tags are
+promoted, or a release back to a stage it has been in.
 
 1. **Open** at the released tag: `gh workflow run branch.yml -f action=open -f
    tag=v0.2.1` (`latest`, the default, is the newest published release). A
