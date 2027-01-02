@@ -739,7 +739,13 @@ Say the reason when the branch is opened.
   and ships as the next release (flow 3)
 - **Not covered: a branch kept alive for months**, such as an old major
   that still gets fixes. It waits until a product has to support two at
-  once
+  once. When one does, it is a second product line, not a longer-lived
+  branch, and it needs its own of most things here: a release pipeline
+  and promotion path that don't share `main`'s, GitHub environments and
+  pointers (a `foo@1` formula, a `v1-latest` dist-tag), for an app its
+  own bundle IDs and store records, and for a service its own server
+  environments. The one-branch-per-component rule and the build code's
+  room for 99 commits both assume it doesn't exist
 
 ## Worked flows
 
