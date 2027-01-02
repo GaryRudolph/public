@@ -512,6 +512,10 @@ The one file a repo edits. `Hooks` has `deploy(stage, built)`,
 version, candidate, revision, commit, build code, artifacts, `files()`,
 `bytes(name)`). Every method skips what is done.
 
+An npm release skips `beta`: there `deploy()` publishes a candidate under the
+`beta` dist-tag and does nothing for a release, and only `prod` publishes
+`X.Y.Z`.
+
 A promotion ships what the tag built, unchanged, with one exception a static
 site's `deploy(stage, built)` makes: it writes `build.environment` into
 `health.json` and renders `health.html` from that again, the only two files a

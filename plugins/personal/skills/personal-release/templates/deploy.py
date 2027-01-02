@@ -25,8 +25,10 @@ non-prod tap, foo-beta and foo in the main one). For anything else, replace
 the methods' bodies: a service shifts traffic and polls /health until it names
 built.commit; a static site writes the stage's build.environment into
 health.json and renders health.html from it again, the only two files a
-promotion may rewrite; an app submits the upload; a package publishes, or moves a
-dist-tag on a version a registry already has, since no registry takes one twice.
+promotion may rewrite; an app submits the upload. An npm release skips beta:
+there deploy() publishes a candidate under the beta dist-tag and does nothing
+for a release, and only prod publishes X.Y.Z, since a registry takes no
+version twice.
 
 TAP_TOKEN is a GitHub App's token with Contents write on the tap and bucket.
 Python 3.9's standard library and git.
