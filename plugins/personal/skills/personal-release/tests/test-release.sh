@@ -487,9 +487,13 @@ EOF
             printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
+            # actionlint 1.7.12 doesn't know concurrency's queue key yet either
+            if [ "$name" = promote ]; then echo "      - 'unexpected key \"queue\" for \"concurrency\" section'"; fi
         done
     } > .github/actionlint.yaml
     expect_ok "every template passes" actionlint
+    # a component's stages share a group: the default queue of one would cancel a waiting promotion
+    expect_ok "  ...and a waiting promotion isn't cancelled" grep -q '^      queue: max ' .github/workflows/promote.yml
     sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"
     cp "$work/dev.yml" .github/workflows/dev.yml
     expect_fail "  ...and a caller's input that build.yml lacks is caught" actionlint

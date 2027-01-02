@@ -771,7 +771,10 @@ keeps one waiting run in a group, so a third cancels the one waiting; a dry run
 has a group of its own. The workflow's group is `promote` for a root tag. A
 component's tag, which has a `/`, gets a group per tag, so the promotions that
 a cut of several starts never cancel each other; each `promote` job then waits
-in `promote-of-<component>-`, one stage of a component at a time.
+in `promote-of-<component>-`, one stage of a component at a time. That group has
+`queue: max`: with GitHub's default of one waiting job, one promotion's next
+stage would cancel another's. Two promotions of one component can then take
+turns by stage.
 
 - **`plan`** runs the dry run, or `--plan`. It needs `contents: write`: only
   someone who can write is listed a draft
