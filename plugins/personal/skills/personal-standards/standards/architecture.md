@@ -62,7 +62,7 @@ Anything else that ships takes the plain name of what it is (`mcp/`, `vscode/`).
 - **A marketplace that needs its own repo gets a mirror** — `<project>-action` for the [GitHub Marketplace][gh-marketplace], which wants a public repo with one `action.yml` at its root. The source stays in `action/`; the release pipeline is the mirror's only writer, and it takes no PRs
 - **A library with one component skips all this** — a narrow OSS library keeps its code at the root, one manifest, no component folders
 
-Each component's version and tags: [versioning.md](versioning.md#one-version-per-deployable).
+Each component's version and tags: [versioning.md](versioning.md#components).
 
 ## Toolchain Floor and Pin
 
@@ -97,7 +97,7 @@ Non-secret values a workflow needs (cloud project ids, workload identity provide
 - **The repo holds a copy, not the source** — Terraform outputs, or whatever created the resource, stay the source of truth. Each repo keeps its own copy and syncs it by hand in a PR; no shared action or Terraform-managed variables for values that change about once per project. A stale value fails at deploy; a valid but wrong one is what the cross-checks are for
 - **A public repo publishes it** — fine for anything already public, and for infrastructure identifiers only when the control behind them doesn't depend on their staying hidden. GCP specifics: [gcp.md](gcp.md#ci-identity)
 
-A GitHub variable is still the right call for a value that must change without a commit (a kill switch, or one set out of band like the Play `versionCode` in [versioning.md](versioning.md#android-play-caveat-for-hotfixes)), one a documented decision keeps out of git, or an org-wide value that sits beside the org secret it pairs with, like the secrets App's client id ([secrets/estate.md](secrets/estate.md#the-consumer-step)). An empty value as an off switch isn't one of them: that's the failure this rule exists to stop, so commit an explicit `true` or `false` key.
+A GitHub variable is still the right call for a value that must change without a commit (a kill switch, or one set out of band), one a documented decision keeps out of git, or an org-wide value that sits beside the org secret it pairs with, like the secrets App's client id ([secrets/estate.md](secrets/estate.md#the-consumer-step)). An empty value as an off switch isn't one of them: that's the failure this rule exists to stop, so commit an explicit `true` or `false` key.
 
 ## Layered Architecture
 
@@ -348,7 +348,7 @@ Every surface that runs or is served answers one health document in one shape: a
 | `build` | yes | yes | The surface's own build, baked in at build time |
 | `checks` | when it has dependencies | no | The last result of each dependency check, keyed by a lowerCamel name |
 
-`build` ([versioning.md](versioning.md#backend-service)):
+`build` ([versioning-platforms.md](versioning-platforms.md#backend-service)):
 
 | Member | Meaning |
 |---|---|
@@ -675,7 +675,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 "Admin" means the customer's admin, as it does at Google Workspace, Slack, Atlassian and Shopify. The vendor's own staff work in a separate **ops** plane. Words that name customer roles elsewhere ("super admin", "staff", "system") are never used to name an ops role, API or UI. The term "ops" is a house convention: vendors call this plane different things, and no standard names it.
 
 - **Tenant admin is a role** — tenant roles ([Tenancy](#tenancy), wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
-- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#one-version-per-deployable))
+- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#components))
 - **One origin** — the console at `/`, the API at `/api/v1/…`. IAP authenticates with a session cookie, so a second host would add a second IAP session, CORS preflights that IAP blocks by default, and `fetch` calls that fail on IAP's sign-in redirect. The product splits `api.` from its app hosts only because its bearer tokens cross origins cleanly
 - **The host names the plane** — ops paths follow the product's convention without repeating the plane (`/api/v1/organizations/{org}`, not `/api/v1/ops/…`). The ops `v1` versions independently of the product API
 - **Roles** — one `OPS` role; split it only when a need appears. An ops role never shares a name with a tenant role

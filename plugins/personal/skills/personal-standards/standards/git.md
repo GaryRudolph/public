@@ -17,7 +17,7 @@ We follow **GitHub Flow** — short-lived feature branches merged frequently to 
 - **Feature**: `feature/feature-name` or `feature/TICKET-123-feature-name`
 - **Bugfix**: `fix/issue-description` or `fix/TICKET-123-description`
 - **Run**: `claude/<handle>/plan`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)), with each PR's beside it as `claude/<handle>/pr<n>`. The first part is the harness's own prefix, or `run` where it has none. The run branch opens no PR until the run's last one
-- **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only); with a version per component, the component's folder comes first (`release/web/app/v2.4`, [versioning.md](versioning.md#one-version-per-deployable)). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#hotfix-flow)
+- **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only); with a version per component, the component's folder comes first (`release/web/app/v2.4`, [versioning.md](versioning.md#components)). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#release-branches)
 
 These naming conventions apply when a branch is intentionally created (by me or on request) — they are not license for an agent to auto-branch. The one exception is a task branch cut off a shared branch, a detached HEAD, or (on a runner) any branch that isn't a task branch (see [AI Agent Behavior](#ai-agent-behavior)).
 
@@ -48,7 +48,7 @@ See **[versioning.md](versioning.md)** for the full standard, including BNF gram
 - **Artifacts** (service binaries, published packages, libraries, distributed apps) → SemVer 2.0 (`MAJOR.MINOR.PATCH`).
 - **Source of truth holds the *last released* version**, not the next planned one. The release pipeline is the only thing that bumps it, at tag time, with the bump level (`patch` / `minor` / `major`) chosen then.
 - **No pre-release suffixes.** We do not ship `-rc.N`/`-beta.N`/`-alpha.N`; every tag is stable. Dev builds iterate as `<release>+<sha>` (e.g. `2.4.0+abc1234`) until the release pipeline cuts a stable tag. Build metadata (`+`) is correct here because dev builds are *post*-release; the pre-release form `<release>-<sha>` would sort *before* the released version per SemVer §11, which is reversed.
-- **Store-bound `versionCode` / `CFBundleVersion`** = `git rev-list --count HEAD` — total commit count reachable from the build's `HEAD`. Content-addressed, monotonic per branch, and uncapped in practice (Play's 2.1B ceiling translates to 2.1B commits). Requires `fetch-depth: 0` in CI. Hotfix uploads to Play override `BUILD_CODE` to clear the current production `versionCode` (see [Android Play caveat](versioning.md#android-play-caveat-for-hotfixes)).
+- **Store-bound `versionCode` / `CFBundleVersion`** = `git rev-list --count HEAD` — total commit count reachable from the build's `HEAD`. Content-addressed, monotonic per branch, and uncapped in practice (Play's 2.1B ceiling translates to 2.1B commits). Requires `fetch-depth: 0` in CI. Hotfix uploads to Play override `BUILD_CODE` to clear the current production `versionCode` (see [Build](versioning.md#build)).
 
 ## AI Agent Behavior
 
