@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 6 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 5 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -181,8 +181,8 @@ Note: The standard mixes "received", "published" and "used up", and a pre-releas
 ### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
 Kind: decision
 Rec: (a) yes: `staging` and `beta` put a build in front of people and make its files public (b) keep it at cuts and `prod`, as the plan says
-Outcome: pending
-Note: After C9 no npm publish happens before `prod`, so the audit's "permanent" reason is gone.
+Outcome: decided: yes, and the word can be given in advance, in a plan or in chat
+Note: The Owner: "a, but allow to put approval in advance in plan or chat". Read as: it holds for cuts and for every promotion past `test`, `prod` included, when the plan or message names the component and the stage. After C9 no npm publish happens before `prod`, so the audit's "permanent" reason is gone.
 
 ### C11 Android hotfix build codes
 Kind: decision
