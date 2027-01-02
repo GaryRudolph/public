@@ -186,9 +186,9 @@ Note: The Owner: "a, but allow to put approval in advance in plan or chat". Read
 
 ### C11 Android hotfix build codes
 Kind: decision
-Rec: (a) bring back a Play-only rule that overrides the build code for a hotfix (b) accept that Play can refuse a hotfix while a newer candidate is live there
+Rec: (a) no override: a hotfix's Play upload goes straight to production when the internal track holds a higher code, and the first Android app to ship checks it live (b) bring back the override, which gives the Play upload a build code of its own
 Outcome: pending
-Note: A release branch's codes sit below `main`'s later builds, and Play takes only a higher one. The old standard had an override; the new one dropped it.
+Note: Google's docs (read 2027-01-02) ask for a code never used before and, on activation, one above the release it replaces. A hotfix's `146501` passes both against production's `146500`. The docs don't say what happens when a lower code follows a higher one on the same track, and the standard stores uploads on the internal track. `personal-release/SKILL.md` still tells an agent to override.
 
 ### C12 Contracts lose their `vN.x` hotfix names (audit R7)
 Kind: decision
