@@ -79,9 +79,12 @@ released and `main` is on `0.2.1`.
   fill it with entries almost nobody installs
 - **A CLI tied to a server environment gets a non-prod tap and bucket.**
   Provisional: penciled in on 2027-01-02, and no CLI uses one yet, so the
-  first to adopt it settles the details. A second pair of repos, apart
-  from the main tap, carries `foo-dev`, `foo-test` and `foo-staging`. A tester installs and upgrades them the way anyone
-  installs `foo`, and the main tap never sees them.
+  first to adopt it settles the details. A second pair of repos,
+  `homebrew-tap-nonprod` and `scoop-bucket-nonprod` beside the main
+  `homebrew-tap` and `scoop-bucket`, carries `foo-dev`, `foo-test` and
+  `foo-staging`. A tester installs and upgrades them the way anyone
+  installs `foo` (`brew install lolay/tap-nonprod/foo-test`), and the main
+  tap never sees them.
 
   | Formula | In | Talks to | Moved by |
   | --- | --- | --- | --- |

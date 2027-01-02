@@ -848,7 +848,7 @@ Scoop manifests and pushes them with git (`TAP_TOKEN`, a GitHub App's token):
 - A `+N` keeps the version and raises the formula's `revision`. A Scoop
   manifest has no revision, so it offers no upgrade from the earlier build
 - The non-prod side is the tap alone: Windows gets no `foo-test` until a CLI
-  needs a non-prod bucket
+  needs a non-prod bucket (`scoop-bucket-nonprod`)
 - `deploy()` moves nothing here, but refuses on archive names `point()` can't
   use, a missing token or a tap it can't reach, before anything is published
 - It writes `github.com` URLs: the CLI case isn't for GitHub Enterprise

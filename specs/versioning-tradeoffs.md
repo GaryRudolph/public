@@ -1067,6 +1067,11 @@ Decided by the Owner, 2027-01-01:
   when it grows past that (pruning after 90 days is the alternative).
   `foo-dev`'s formula version is `X.Y.Z-dev.<buildCode>`. Penciled in: provisional until a CLI adopts it. Per-stage formulae in the main tap, and downloads
   served from each environment, were considered and turned down.
+  The pair is named `homebrew-tap-nonprod` and `scoop-bucket-nonprod`,
+  because none of its formulae talks to prod (decided 2027-01-02). Turned
+  down: `-staging`, already one of its three stages; `-prerelease`, which also
+  describes `foo-beta` in the main tap; `-internal`, which reads as private
+  when its files are public.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism
