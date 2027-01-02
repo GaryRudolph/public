@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 9 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 8 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -163,8 +163,8 @@ Note: Under (b) a store rejection finds the version already used up, so flow 2's
 ### C9 An npm release skips `beta` (audit R97)
 Kind: decision
 Rec: (a) keep the merged wording: `beta` publishes `X.Y.Z` under the `beta` dist-tag, and `prod` moves `latest` to it (b) skip `beta`, so only `prod` publishes `X.Y.Z`
-Outcome: pending
-Note: The audit's reason was that `prod` couldn't publish the same version twice. `versioning-platforms.md` and `deploy.py` already avoid that by moving `latest`. What is left: under (a) a release found broken in `beta` needs a new patch number.
+Outcome: decided: skip `beta` for npm; only `prod` publishes `X.Y.Z`
+Note: The Owner chose (b), for npm. Candidates still publish to the `beta` dist-tag. The audit's reason was that `prod` couldn't publish the same version twice. `versioning-platforms.md` and `deploy.py` already avoid that by moving `latest`. What is left: under (a) a release found broken in `beta` needs a new patch number.
 
 ### C10 A release branch can close with nothing in flight (audit R151)
 Kind: decision
