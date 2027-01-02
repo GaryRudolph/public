@@ -146,6 +146,7 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 - **D46, reversible: `release_facts.py` imports the templates instead of reading tags its own way, and on a release branch counts from that branch's release.** Undo: edit the script. PR 7. Confirmed at check-in 3 (C27).
 - **D47, reversible: the release skill keeps its by-hand flow for a repo that still has its own `bump_version.py`.** Undo: delete the two mentions once none does. PR 7. Confirmed at check-in 3 (C27).
 - **D49, one-way (Owner, 2027-01-02): `dev.yml` is built for a repo with several components, in this run, and the budget goes up to about $105.** New milestone m7, PR 9. From C26.
+- **D50, reversible: a repo whose only component is a folder needs no `--component`, and `changelog.py release` refuses to run where components are folders.** In PR 6's first report and description, but left out of C27. Undo: edit `Repo.pick`, or drop the check in `changelog.main`. PR 6.
 
 ## Deviations
 
@@ -161,7 +162,13 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 
 ## Check-in queue
 
-None open. The items of check-ins 1 to 3 are in [the history](versioning-adoption-history.md#check-in-items).
+The items of check-ins 1 to 3 are in [the history](versioning-adoption-history.md#check-in-items).
+
+### C29 Two more small calls in PR 6 (D50)
+Kind: decision
+Rec: (a) keep them as built (b) name the one to undo
+Outcome: pending
+Note: PR 6 merged on C25 with these in it; C27 listed the rest.
 
 ## Steps
 
