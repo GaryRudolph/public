@@ -322,7 +322,11 @@ Everything a per-repo handoff needs to point at.
 The facts script reports the new things: the labelled build string, the
 last published release, a release in flight, an open release branch, what
 each stage holds. `personal-new-project` scaffolds `version.txt`, the
-workflow templates and, for a monorepo, the changelog index.
+workflow templates and, for a monorepo, the changelog index. It asks
+which stages the project has (the default is `dev` and `prod`) and which
+artifacts it ships, writes the repo's stage list where m2.s1's design note
+puts it, and lists the GitHub environments to create, so a new repo is on
+the standard from its first commit and never needs `migrate.md`.
 
 #### ⬜ s2 - [exec] `migrate.md`
 
