@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 06:16 UTC. PR 1 waits on its last CI check, then the merge gate; PR 2 is ready and waits to restack on PR 1's merge; PR 3 (the cut) building, stacked on PR 2. Next: merge PR 1, then PR 4 once PR 3's review is done. Owner: not needed.
+Status: running, 2027-01-02 07:14 UTC. PR 3 merge-ready, stacked on PR 2; the gate clears PR 1 and the root merges it once its driver reports. Next: merge PR 1, restack PRs 2 and 3, start PR 4, then the m1 and m2 check-in. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -92,8 +92,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | draft | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | ready, restacks when PR 1 merges | session_01BNKwNb43qaATYMJZSHFteP |
-| 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | session_01BNKwNbJ9f1ST2AyBZcQFdr |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | ready, restacks when PR 1 merges, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
+| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
@@ -121,13 +121,44 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - **D2, reversible: the stale-picture check compares with the working tree, not `HEAD`.** A developer sees the failure before committing. Undo: compare with `git show HEAD:` in `flows.py`. PR 2.
 - **D3, reversible: the picture generator writes only the SVGs that changed.** Undo: drop the `continue` in `flows.py`. PR 2.
 - **D4, reversible: `standards/versioning-flows/` has no README of its own.** `versioning-flows.md` beside it says what the folder is. Undo: add one. PR 2.
+- **D5, reversible: the cut makes the empty draft GitHub Release, before it pushes the tag.** The spec has `release.yml` make it. Made by the cut, a cut tag with no Release can only mean withdrawn. Undo: make it in `release.yml` and drop the "withdrawn" state. PR 3.
+- **D6, reversible: how the tooling reads the standard where it is silent or says two things.** `design.md` "Readings of the standard": `prod` is reached at store submission and the Release publishes later; "received" means published; only a cut and a tag's build fail at the 100th branch commit; commits since the branch point are first-parent; a tag from before adoption counts as published; `type=bump` needs green CI. Undo: edit that table and the code it names, before PR 4 builds on it. PR 3.
+- **D7, reversible: a repo's stages, its automatic stage and `tag_publishes` live in `.github/release.json`.** A file the Shape section lacks. Workflow `env` can't be read by a script, and GitHub's environment list has no order. Undo: move the keys. PR 3.
+- **D8, reversible: cut.py's smaller calls.** Without `promote.yml` the summary names only what exists; an undated changelog section is a candidate's only when no release tag has it; `changelog.py` skips nested worktrees and submodules; `cut.yml` reads the App's `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`; `bump_version.py` and the old `release.yml` stay until later PRs, with the docs saying not to copy them. Undo: each is one function or one setup line, named in PR 3's description. PR 3.
 
 ## Deviations
 
 1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
 2. **PR 1 and PR 2 are a plain chain, not a GitHub native stack.** Plan: prs.md "Stacks" item 9 makes any stack native. Reality: PR 1 is minutes from merge, and a native stack would have GitHub rewrite PR 2's branch while PR 3 is being built on it. Did: left the pair plain, so PR 2 restacks with `restack.py`; the root makes the stack native from PR 2 up when PR 3 opens.
+3. **The cut writes to GitHub from m2.** Plan: `github.py` is only what the three scripts share, and m2 pushes a tag. Reality: the cut also makes the draft Release (D5), so `github.py` starts in PR 3. Did: accepted it.
+4. **PR 1's driver went quiet.** Plan: it reports merge-ready. Reality: it ended its turn at 06:13 UTC waiting for CI and no event woke it when CI passed. Did: asked it to check and report.
+5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
 
 ## Check-in queue
+
+### C2 Merge PR 2, the flow pictures ([#263](https://github.com/GaryRudolph/public/pull/263), `[skim]`)
+Kind: merge
+Rec: (a) merge, after PR 1 (b) change something first
+Outcome: pending
+Note:
+
+### C3 Merge PR 3, the cut ([#264](https://github.com/GaryRudolph/public/pull/264), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge, after PR 2 (b) change something first
+Outcome: pending
+Note:
+
+### C4 How the tooling reads the standard (D5, D6)
+Kind: decision
+Rec: (a) keep the readings, and write them into `versioning.md` in PR 7 so the standard says them itself (b) keep them in `design.md` only (c) name the one to change
+Outcome: pending
+Note:
+
+### C5 `.github/release.json` and cut.py's smaller calls (D7, D8)
+Kind: decision
+Rec: (a) keep them as built (b) name the one to undo
+Outcome: pending
+Note:
 
 ### C1 PR 2's small calls on the flow pictures (D1 to D4)
 Kind: decision
@@ -219,8 +250,8 @@ Move `specs/versioning-flows/flows.json` and the SVGs to
 
 A single-component repo can cut a candidate and a release with the new script, and every build reads the new string.
 
-#### ⬜ s1 - [deep] Design note: how the tooling reads state
-State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
+#### ✅ s1 - [deep] Design note: how the tooling reads state (done)
+State: done `3f20a97`, PR 3. `personal-release/design.md`: the state model, the module layout and the summaries; `flows.json` has the test fields.
 
 Write `personal-release/design.md`. It settles, with the options and the
 choice for each: how "published", "the last published release" and "a
@@ -237,8 +268,8 @@ tag, version and build code).
 
 Checkpoint: the state model and module layout, which m2.s3 to m5 build on.
 
-#### ⬜ s2 - [exec] `build_info.py`
-State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
+#### ✅ s2 - [exec] `build_info.py` (done)
+State: done `130e474`, PR 3. The label, SHA, dirty flag and build code, with tests.
 
 The label (`-debug`, `-dev`, `-rc.N`, none) from who is building and which
 tag (`-dev` only when `dev.yml` says so; `-debug` is the default), the
@@ -247,8 +278,8 @@ point times 100, plus commits since, plus `build-offset.txt`. Prints the
 full string and each part, for a Makefile, a CI step or an IDE build phase
 to call. Tests in `test-release.sh`.
 
-#### ⬜ s3 - [exec] `cut.py` and `cut.yml`, on `main`
-State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
+#### ✅ s3 - [exec] `cut.py` and `cut.yml`, on `main` (done)
+State: done `b4ae680`, PR 3. Built in `095a17f`, review fixes in `b4ae680`. Flows 1 and 3 pass.
 
 `--type rc|release|bump`, `--level major|minor|patch` (default `patch`, relative
 to the last published release; `bump` raises `version.txt` with a commit and
