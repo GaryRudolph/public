@@ -12,8 +12,7 @@ Contents: [Choices](#choices) · [State](#state) · [Release branches and the bu
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
 the build and release workflows, the manifest, `release.py` and `deploy.py`.
 `m4`: `branch.py`, the cut's
-`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components). `bump_version.py` stays
-in `templates/` until `m6.s3`; no new code calls it.
+`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components).
 
 ## Choices
 
@@ -66,8 +65,6 @@ The state of a release tag, first row that matches:
   release that descends from it is Published or Submitted. So a build that
   broke and went out as the next patch stops counting, and a hotfix behind a
   higher release from `main` still counts
-- **Received** is Published. `level=build` is refused then, and always in a
-  component with `tag_publishes`
 
 **When GitHub can't be read.** `origin` decides which case it is. Every URL it
 has, fetch and push, must be on disk for the first row:
@@ -470,7 +467,7 @@ back when it landed.
 ## changelog.py
 
 `release(root, version, date, reopen=(), prefix="")` changes in two ways, and
-keeps its return value, so `bump_version.py` is unaffected. `root` is the repo,
+keeps its return value. `root` is the repo,
 or one component's folder with `prefix` its tags' (`api/`).
 
 - **`date=None` writes an undated heading**, `## [v0.2.1]`: a candidate's
@@ -488,7 +485,7 @@ A `.changelog/` inside a nested checkout (a worktree or submodule) isn't this
 repo's, and is skipped.
 
 It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
-`cut.py` can turn it into a refusal and `bump_version.py` needs no change.
+`cut.py` can turn it into a refusal.
 
 **With components** it reads release.json through `build_info.read_config`, and
 imports it only where there is a release.json:
@@ -542,7 +539,7 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 - **What the callers get**: run artifacts named `dist-<something>`, downloaded
   into `dist/`, a folder each, so one name in two of them is refused.
   Everything in them is attached to the Release, so what is only to be pushed
-  or uploaded goes in `store-<something>`
+  or uploaded goes in `store-<something>`, but for an Android hotfix's bundle when Play's internal track holds a higher code: it waits on the tag's GitHub Release (versioning-platforms.md)
 - **No secrets by default.** A build that signs declares each one under
   `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
   would hand a build every secret the repo has
@@ -911,15 +908,8 @@ without touching a tag already made.
 
 | Where | Reading |
 | --- | --- |
-| A Release is made by `release.yml` after the build, yet withdrawing a release means deleting it | The cut makes it, empty; `release.yml` fills it, and makes one only for a tag pushed by hand |
-| `prod` publishes the Release, yet flow 2's submitted release stays a pre-release | `prod` is reached at submission. Publishing waits until the store has released the build |
-| A version is used up when somebody receives it, yet flow 2's rejected release had testers in `beta` | Received means published |
-| "The build fails on its 100th" commit | A cut and a tag's build fail; a `-debug` build doesn't |
-| "Commits on the branch since" | First-parent commits: a merge counts once, which is what flow 4's `146603` needs |
 | "Pointers only move forward", and a hotfix to an older release gets "its own release and nothing else" | A higher published release holds every stage's pointers, `foo-test` included |
 | A store can hold a build before `prod` too, as TestFlight's external review does | It is recorded `submitted` there, and the stage's pointers wait |
-| Tags from before adoption may have no Release | They count as published |
-| Whether `type=bump` needs green CI and no lock | It does, like any cut |
 | "On any other" branch the next patch, where `version.txt` is higher at the commit it was opened at | The next patch: the branch is a line of the release behind it |
 | A branch "with a published or submitted release still needs its merge back", and one with only a candidate | It closes once that candidate is released and in `prod`, or withdrawn |
 | "One release in flight": which release, when an older one never reached `prod` | Any, until a higher release that holds it is in `prod` |

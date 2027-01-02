@@ -41,9 +41,6 @@ stage), `branch.yml` with `branch.py` (a release branch opened and closed),
 | --- | --- | --- |
 | Dev builds per changed component | `dev.yml` reading a path map | `dev.yml` works in a repo with one component |
 
-`templates/bump_version.py` is the earlier flow, there until it is removed:
-don't copy it into a repo.
-
 **A repo with no `scripts/cut.py`** releases with what it has, from `main` or a
 `release/vX.Y` branch, with a clean tree, CI green on HEAD, no tag for HEAD yet
 and every version field matching `version.txt`. There `version.txt` holds the
@@ -52,10 +49,10 @@ release" step 1 does, then, on the Owner's word (above):
 
 - **It has a Release workflow:** `gh workflow run release.yml -f level=<level>`
   (`--ref release/vX.Y` on a release branch), then watch it
-- **It doesn't:** `python3 scripts/bump_version.py <level>` (`--line vX.Y` on a
-  release branch), review the diff, commit `release vX.Y.Z`,
-  `git tag -a vX.Y.Z -m vX.Y.Z`, and confirm again before pushing the branch and
-  the tag
+- **It doesn't:** the repo's own `python3 scripts/bump_version.py <level>`
+  (`--line vX.Y` on a release branch; the plugin no longer ships it), review the
+  diff, commit `release vX.Y.Z`, `git tag -a vX.Y.Z -m vX.Y.Z`, and confirm again
+  before pushing the branch and the tag
 
 Moving it to `cut.py` is [setup.md](setup.md).
 

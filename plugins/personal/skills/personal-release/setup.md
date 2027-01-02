@@ -4,7 +4,6 @@ Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
 These steps install the templates there are: the cut, the release branch, the
 build, the promotion and the changelog check.
-Don't copy `templates/bump_version.py`: it is the earlier flow.
 A repo that ships already reads [migrate.md](migrate.md) first.
 
 Contents:
@@ -74,9 +73,7 @@ Contents:
    publication (a Go module, a Swift package, an action): write
    `.github/release.json` (design.md "release.json").
 
-A repo moving from `bump_version.py` does the same, and in one PR raises
-`version.txt` to the next patch and removes that script and the workflow that
-ran it.
+A repo moving from `bump_version.py`: [migrate.md](migrate.md#a-repo-on-todays-standard).
 
 ## Build once and promote
 
