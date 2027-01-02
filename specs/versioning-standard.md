@@ -670,11 +670,25 @@ hotfix, or a release of a commit `main` has moved past. There is one kind
 of branch for both. It is named for its component and minor:
 `release/v0.2`, or `release/api/v0.2`.
 
+**A release branch is not where a release is stabilized.** Releases are
+cut from `main`: a candidate is cut there, what testing finds is fixed
+there, and the release is cut there. Nobody branches off ahead of a
+release to harden it while `main` moves on. That keeps one line of
+development and makes `main` the thing that is always close to
+shippable. The branch is primarily for a hotfix.
+
+It can still be used to stabilize when there is a reason, and the
+mechanism is the same as the third row below: cut the candidate, let
+`main` take later work, and fix the candidate on a branch opened at its
+tag. A reason looks like `main` having to take a change the release must
+not carry, such as the start of the next major. Convenience isn't one.
+Say the reason when the branch is opened.
+
 | Used for | Opened by | Its release is tagged |
 | --- | --- | --- |
 | A hotfix to a release people have | `branch.yml -f action=open -f tag=v0.2.1`, then the fix by PR | The next patch, `v0.2.2` |
 | A fix to a release nobody received, as when a store's review rejected it | The same | With `level=build`, the same version again: `v0.2.1+2` |
-| Releasing a candidate after `main` has taken later work | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
+| Releasing a candidate after `main` has taken later work, or stabilizing one for a stated reason | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
 
 1. Open it at a tag.
 2. PR any fix to it. `ci.yml` checks each PR.
