@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 08:21 UTC. Check-in 1 closed: PRs 1 to 3 merged, m1 and m2 folded. PR 4 (build, release and promote) in its review round; PR 8 (check-in 1's answers in the standard) building. Next: PR 5 (release branches) once PR 4's review is done. Owner: not needed.
+Status: running, 2027-01-02 08:31 UTC. PR 4 (build, release and promote) merge-ready, waiting for the Owner; PR 8 (check-in 1's answers in the standard) in its review round; PR 5 (release branches) starting, stacked on PR 4. Next: check-in 2, once PR 8 is ready. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -94,7 +94,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
 | 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | merged, d28e65c | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
-| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` | draft | session_01BNKwNbn1iVGJgh32nxZ26b |
+| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 7926505, waits for the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
@@ -129,6 +129,11 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 - **D17, one-way (Owner, 2027-01-02): no build code override for an Android hotfix.** Its Play upload goes straight to production when the internal track holds a higher code. Google's docs don't cover that last case, so the first Android app to ship checks it live. From C11. PRs 4, 8.
 - **D18, one-way (Owner, 2027-01-02): one prose PR writes the readings, the three contradictions and the walk's answers into the standard.** From C4. PR 8.
 - **D19, one-way (Owner, 2027-01-02): `main` is reviewed after this run, in a session of its own with its own budget.** The whole range since `f334cef`, in slices. No later check-in of this run runs a main review. From C15.
+- **D20, reversible: `promote.yml` takes a `forward_only` input, which `release.yml` sets.** A late or re-run release build can't roll a stage back. Undo: drop the input. PR 4.
+- **D21, reversible: a higher published release holds every stage's pointers, `foo-test` included.** Undo: drop the check in `Promote.newer`. PR 4.
+- **D22, reversible: a build a store still has before `prod`, as in TestFlight's external review, is recorded `submitted` and doesn't hold `prod` back.** Undo: refuse it in `Promote.apply`. PR 4.
+- **D23, reversible: one promote job per stage, each in its own GitHub environment, with a tap written by an App token from that environment.** A stage's job sees only its own secrets. Undo: one job and repo secrets. PR 4.
+- **D24, reversible: `actionlint` is pinned in this repo's CI and its `client-id` messages are ignored for `cut.yml`, `dev.yml` and `promote.yml`.** 1.7.12, the newest, doesn't know the input. Undo: drop the ignores when a release does. PR 4.
 
 ## Deviations
 
@@ -136,10 +141,36 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
 6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
 10. **PR 8 and step m3.s4 added.** Plan: seven PRs. Reality: check-in 1 decided changes to the merged standard (D18). Did: a prose PR of its own off `main`, limited to `standards/`, since PR 4 holds `personal-release/`. PR 4 takes the walk's answers that fall in its files.
+11. **`release.py` and `deploy.py` are templates of their own.** Plan: the Shape section lists neither. Reality: `release.yml`'s logic is testable only as a script, and the deploy hook m3.s3 asks for needs a file the repo fills in. Did: accepted both.
+12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
 
 ## Check-in queue
 
-None open. Check-in 1's items are in [the history](versioning-adoption-history.md#check-in-items).
+Check-in 1's items are in [the history](versioning-adoption-history.md#check-in-items).
+
+### C16 Merge PR 4, build, release and promote ([#265](https://github.com/GaryRudolph/public/pull/265), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge (b) change something first
+Outcome: pending
+Note:
+
+### C17 Is a naming rule enough to keep store files out of a public Release?
+Kind: decision
+Rec: (a) yes: a build names such an artifact `store-<something>`, and `release.py` leaves it out (b) make `release.py` refuse the file types that give it away, in PR 5
+Outcome: pending
+Note: `/code-review` found that an image saved in `dist/` would be attached to the Release. It is public only where the repo is public, whose code is public too. `release.py` doesn't check that the rule was followed.
+
+### C18 PR 4's small calls (D20 to D24, `release.py` and `deploy.py`)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: pending
+Note:
+
+### C19 Live check: three things only a real GitHub repo can show
+Kind: decision
+Rec: (a) the first repo that adopts this checks them, as the first step of its handoff (b) check them now in a throwaway private repo
+Outcome: pending
+Note: A draft Release that names a tag not pushed yet creates no ref; `GITHUB_TOKEN` can publish an older tag's Release after the workflows changed; `gh api` uploads a Release asset.
 
 ## Steps
 
@@ -165,8 +196,8 @@ Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
 The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
 
-#### ⬜ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract
-State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
+#### ✅ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract (done)
+State: done `1581c84`, PR 4. `build.yml`, `dev.yml`, and what a repo's `ci.yml` must accept.
 
 `build.yml` as a called workflow with the inputs the others pass (the ref,
 the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
@@ -174,8 +205,8 @@ deploying only when both pass. The template states what a repo's own
 `ci.yml` must accept to be called. Each typed input's description shows a
 sample.
 
-#### ⬜ s2 - [exec] `release.yml` and the manifest
-State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
+#### ✅ s2 - [exec] `release.yml` and the manifest (done)
+State: done `47d111d`, PR 4. `release.yml`, `release.py` and the manifest. A `+` in a tag downloads fine.
 
 On a release tag: check the tag against `version.txt`, call `ci.yml` and
 `build.yml`, attach the artifacts and the manifest to the tag's GitHub
@@ -185,8 +216,8 @@ in a repo with neither `test` nor `beta`, read from one setting. Confirm by test
 release download URL, since a Homebrew formula and a Scoop manifest would
 carry one; if it doesn't, log the deviation and keep `+N` to store apps.
 
-#### ⬜ s3 - [exec] `promote.py` and `promote.yml`
-State: running session_01BNKwNbn1iVGJgh32nxZ26b, since 2027-01-02 07:16 UTC
+#### ✅ s3 - [exec] `promote.py` and `promote.yml` (done)
+State: done `7926505`, PR 4. Built in `8b44a55`, with `deploy.py` as the repo's hook; review fixes in `3f61046`, check-in 1's answers in `7926505`.
 
 `--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
 `beta`. Earlier stages that are behind are brought along first, and none is
