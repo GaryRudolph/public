@@ -22,7 +22,7 @@ is written into `plugins/`.
 | A failed release costs its number | A version is used up when it is published, not when it is tagged |
 | A hotfix line is long-lived | A release branch is short-lived: one per component at a time, merged back and deleted once its release is promoted |
 | Release workflow, plus per-platform publish workflows | `dev.yml`, `cut.yml`, `release.yml`, `promote.yml`, `branch.yml`: one trigger each, the same names in every repo |
-| Build code is the commit count | The commit count times 1,000, plus commits on a line, so a hotfix has room |
+| Build code is the commit count | The commit count times 100, plus commits on a line, so a hotfix has room |
 | Model assets not covered | A pack is an artifact with a contract, a version, a digest and stages |
 | Contract hotfixes named `v2.1` | The name stays `v2`. The contract's document carries `2.1.0` |
 | Unchanged | SemVer, integer-major contracts, one version per component, the Owner picks the level at the cut, `+<sha> (<buildCode>)` |
@@ -69,13 +69,13 @@ Pick the regime by what is being versioned. The two coexist: a service at
 ## Version and build
 
 ```text
-0.2.0+91c3e5a (1460000)              the release v0.2.0
-0.2.1-debug+abc1234 (1476000)        a local build of that commit on main
-0.2.1-debug+abc1234.dirty (1476000)  the same, with uncommitted changes
-0.2.1-dev+abc1234 (1476000)          dev.yml's build of it, in the dev stage
-0.2.1-rc.1+def5678 (1480000)         the candidate v0.2.1-rc.1
-0.2.1-rc.2+0a1b2c3 (1484000)         the candidate v0.2.1-rc.2
-0.2.1+7d8e9f0 (1485000)              the release v0.2.1
+0.2.0+91c3e5a (146000)              the release v0.2.0
+0.2.1-debug+abc1234 (147600)        a local build of that commit on main
+0.2.1-debug+abc1234.dirty (147600)  the same, with uncommitted changes
+0.2.1-dev+abc1234 (147600)          dev.yml's build of it, in the dev stage
+0.2.1-rc.1+def5678 (148000)         the candidate v0.2.1-rc.1
+0.2.1-rc.2+0a1b2c3 (148400)         the candidate v0.2.1-rc.2
+0.2.1+7d8e9f0 (148500)              the release v0.2.1
 ```
 
 ### Version
@@ -127,13 +127,11 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **`.dirty`** is added by the build when `git status --porcelain` isn't
   empty. Nobody types it, and CI never shows it
 - **`<buildCode>`** is the commit count with room for a line: the count at
-  the point the branch left `main`, times 1,000, plus the commits on the
-  branch since. On `main` that is the count times 1,000. A line's builds so
+  the point the branch left `main`, times 100, plus the commits on the
+  branch since. On `main` that is the count times 100. A line's builds so
   sit above the release they fix and below `main`'s next build, and no two
-  commits share a number. A line has room for 999 commits, which is more
-  than a release branch should ever need and costs nothing: at 1,000 per
-  commit, Android's `versionCode` limit of 2,100,000,000 is two million
-  commits on `main` away. The build fails on a line's 1,000th commit
+  commits share a number. A line has room for 99 commits, and the build
+  fails on its 100th
 - **`build-offset.txt`**, when a repo has one, is added to it, so a repo can
   adopt the scheme above a number its store record already holds
 - **Full history in CI**: `fetch-depth: 0` on every checkout that computes
@@ -402,14 +400,14 @@ bake-in table in today's `versioning.md` carry over as they are.
 
 | Artifact | Fields | A `dev` build | A candidate | The release | `prod` promotion |
 | --- | --- | --- | --- | --- | --- |
-| iOS, macOS app | `CFBundleShortVersionString`, `CFBundleVersion`, About | `0.2.1`, `1476000`, `0.2.1-dev+…` | `0.2.1`, `1480000`, `0.2.1-rc.1+…` | `0.2.1`, `1485000`, `0.2.1+…` | The Prod upload is submitted, then released |
-| Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `1476000` | `0.2.1-rc.1`, `1480000` | `0.2.1`, `1485000` | Promote the release to production |
+| iOS, macOS app | `CFBundleShortVersionString`, `CFBundleVersion`, About | `0.2.1`, `147600`, `0.2.1-dev+…` | `0.2.1`, `148000`, `0.2.1-rc.1+…` | `0.2.1`, `148500`, `0.2.1+…` | The Prod upload is submitted, then released |
+| Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `147600` | `0.2.1-rc.1`, `148000` | `0.2.1`, `148500` | Promote the release to production |
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
-| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (1476000)` | `0.2.1-rc.1+def5678 (1480000)`, on a GitHub pre-release. `beta` points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (1485000)` | Publish the GitHub Release, then point `foo` at it |
-| npm package | `package.json`, dist-tag | `0.2.1-dev.1476000` on `dev`, if published | `0.2.1-rc.1`; `beta` publishes it on the `beta` dist-tag | `0.2.1` | Publish, or move `latest` to it if `beta` already published it |
-| PyPI package | The package version | `0.2.1.dev1476000` | `0.2.1rc1`; `beta` publishes it, and `pip install --pre` finds it | `0.2.1` | Publish |
-| VS Code extension | `package.json` | `0.2.1476000`, installed from the file | `0.2.1480000`; `beta` publishes it to the listing's pre-release channel | `0.2.1` | Publish to Marketplace and Open VSX |
+| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
+| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1`; `beta` publishes it on the `beta` dist-tag | `0.2.1` | Publish, or move `latest` to it if `beta` already published it |
+| PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1`; `beta` publishes it, and `pip install --pre` finds it | `0.2.1` | Publish |
+| VS Code extension | `package.json` | `0.2.147600`, installed from the file | `0.2.148000`; `beta` publishes it to the listing's pre-release channel | `0.2.1` | Publish to Marketplace and Open VSX |
 | GitHub Action | Tags | `main` | `v0.2.1-rc.1`; `beta` moves the `beta` tag to it | `v0.2.1` | Move `v0` and `v0.2` |
 | Go module, Swift package | Tags | A pseudo-version or branch | `v0.2.1-rc.1`, installable on request | `v0.2.1`, public at the tag | None |
 | Public image | Tags on a digest | `sha-abc1234`, `dev` | `0.2.1-rc.1`; `beta` moves the `beta` tag to it | `0.2.1` | Move `0.2`, `0`, `latest` |
@@ -672,16 +670,16 @@ by the script beside it.
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
-| `91c3e5a` | `0.2.0` is live | | `0.2.0+91c3e5a (1460000)` | `prod` |
-| `a1f0c22` | The same cut left `version.txt` at `0.2.1` | `dev.yml` | `0.2.1-dev+a1f0c22 (1461000)` | `dev` |
-| `abc1234` | A feature PR merged | `dev.yml` | `0.2.1-dev+abc1234 (1462000)` | `dev` |
-| `def5678` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `promote.yml -f tag=v0.2.1-rc.1 -f stage=test` by itself | `0.2.1-rc.1+def5678 (1463000)` | `test` |
+| `91c3e5a` | `0.2.0` is live | | `0.2.0+91c3e5a (146000)` | `prod` |
+| `a1f0c22` | The same cut left `version.txt` at `0.2.1` | `dev.yml` | `0.2.1-dev+a1f0c22 (146100)` | `dev` |
+| `abc1234` | A feature PR merged | `dev.yml` | `0.2.1-dev+abc1234 (146200)` | `dev` |
+| `def5678` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `promote.yml -f tag=v0.2.1-rc.1 -f stage=test` by itself | `0.2.1-rc.1+def5678 (146300)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.1-rc.1 -f stage=beta` | The same build | `beta` |
-| `0a1b2c3` | A bug found in beta; the fix merged | `dev.yml` | `0.2.1-dev+0a1b2c3 (1464000)` | `dev` |
-| `5c6d7e8` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (1465000)` | `test`, `beta` |
-| `7d8e9f0` | `cut.yml -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (1466000)` | `test` |
+| `0a1b2c3` | A bug found in beta; the fix merged | `dev.yml` | `0.2.1-dev+0a1b2c3 (146400)` | `dev` |
+| `5c6d7e8` | `cut.yml -f type=rc -f level=patch` | `release.yml`, then `test` by itself; the Owner promotes to `beta` | `0.2.1-rc.2+5c6d7e8 (146500)` | `test`, `beta` |
+| `7d8e9f0` | `cut.yml -f type=release -f level=patch` | `release.yml`, then `test` by itself | `0.2.1+7d8e9f0 (146600)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.1 -f stage=prod` | The same build | `beta`, then `prod`: servers, the stores, registries |
-| `b2c3d4e` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (1467000)` | `dev` |
+| `b2c3d4e` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 
 A cut's commit is also a commit on `main`, so `dev.yml` builds it as a dev
 build too.
@@ -695,13 +693,13 @@ a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (1466000)` | `beta`, then `prod`: rejected. Its GitHub Release stays a draft |
-| `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (1467000)` | `dev` |
+| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a draft |
+| `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
-| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. Nobody received `0.2.1`, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (1466002)` | `test` |
-| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `1466002` | `beta`, then `prod`: submitted again |
+| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. Nobody received `0.2.1`, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
+| | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `beta`, then `prod`: submitted again |
 | `f1a2b3c` | `release/v0.2` | Submitted. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (1468000)` | `dev` |
+| `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
 
 The tag's `+2` and the build's `+4e5f6a7` are separate things.
@@ -715,8 +713,8 @@ simply the next release. No branch.
 
 | Commit | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- |
-| `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (1468000)` | `dev` |
-| `f3a4b5c` | `cut.yml -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (1469000)` | `test` |
+| `e1f2a3b` | The fix merged | `dev.yml` | `0.2.2-dev+e1f2a3b (146800)` | `dev` |
+| `f3a4b5c` | `cut.yml -f type=release -f level=patch`, with no candidate first | `release.yml`, then `test` by itself | `0.2.2+f3a4b5c (146900)` | `test` |
 | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `beta`, then `prod` |
 
 ### 4. A hotfix to a published release
@@ -729,17 +727,17 @@ tag is the next patch because people have `0.2.1`. Nothing is cut from
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `11aa22b` | `main` | Later work merged | `dev.yml` | `0.2.2-dev+11aa22b (1468000)` | `dev` |
+| `11aa22b` | `main` | Later work merged | `dev.yml` | `0.2.2-dev+11aa22b (146800)` | `dev` |
 | `9a8b7c6` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch. From here `main` can't cut | `ci.yml` | Built and tested | Nowhere |
-| `6f5e4d3` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (1466002)` | `test` |
+| `6f5e4d3` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2` | `release.yml`, then `test` by itself | `0.2.2+6f5e4d3 (146602)` | `test` |
 | | | The Owner promotes | `promote.yml -f tag=v0.2.2 -f stage=prod` | The same build | `beta`, then `prod` |
 | `a7b6c5d` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3` | `dev.yml` | `0.2.3-dev+5d4c3b2 (1469000)` | `dev` |
+| `5d4c3b2` | `main` | The PR merges: the fix, the `[v0.2.2]` changelog section, and `version.txt` at `0.2.3` | `dev.yml` | `0.2.3-dev+5d4c3b2 (146900)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
-| `33cc44d` | `main` | With the branch gone, `main` can cut again: `cut.yml -f type=rc -f level=minor` | `release.yml`, then `test` by itself | `0.3.0-rc.1+33cc44d (1470000)` | `test`, with the fix in it |
+| `33cc44d` | `main` | With the branch gone, `main` can cut again: `cut.yml -f type=rc -f level=minor` | `release.yml`, then `test` by itself | `0.3.0-rc.1+33cc44d (147000)` | `test`, with the fix in it |
 
-The branch's build codes, `1466001` to `1466003`, sit between the release
-it starts from (`1466000`) and `main`'s next commit (`1467000`).
+The branch's build codes, `146601` to `146603`, sit between the release
+it starts from (`146600`) and `main`'s next commit (`146700`).
 
 ### 5. Releasing exactly what a candidate tested
 
@@ -750,10 +748,10 @@ given the candidate's tag and opens the release branch itself.
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (1467000)` | `dev` |
-| `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (1465001)` | `test`; then `beta` and `prod` on one promotion |
+| `aa11bb2`, `cc33dd4` | `main` | Later work merged | `dev.yml` | `0.2.1-dev+cc33dd4 (146700)` | `dev` |
+| `e7f8a9b` | `release/v0.2` | `cut.yml -f type=release -f at=v0.2.1-rc.2`. `main` has moved past the tag, so the cut opens the branch there | `release.yml`, then `test` by itself | `0.2.1+e7f8a9b (146501)` | `test`; then `beta` and `prod` on one promotion |
 | `b8c9d0e` | `release/v0.2` | Released. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
-| `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+6a5b4c3 (1468000)` | `dev` |
+| `6a5b4c3` | `main` | The PR merges: the dated changelog section, and `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+6a5b4c3 (146800)` | `dev` |
 | | `release/v0.2` | `branch.yml -f action=close` checks it was promoted and merged, then deletes the branch | | | |
 
 ### Where a cut can be pointed
