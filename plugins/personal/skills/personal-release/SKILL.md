@@ -18,7 +18,8 @@ platform fields in
 and worked flows in
 [`versioning-flows.md`](../personal-standards/standards/versioning-flows.md);
 core.md "Versioning" has the summary. Setting up versioning in a repo, or
-moving its changelog to fragments: read [setup.md](setup.md). How the release
+moving its changelog to fragments: read [setup.md](setup.md), and first
+[migrate.md](migrate.md) in a repo that ships already. How the release
 scripts read state, what they refuse and what they print:
 [design.md](design.md).
 

@@ -5,6 +5,7 @@ fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
 These steps install the templates there are: the cut, the release branch, the
 build, the promotion and the changelog check.
 Don't copy `templates/bump_version.py`: it is the earlier flow.
+A repo that ships already reads [migrate.md](migrate.md) first.
 
 Contents:
 

@@ -253,23 +253,10 @@ Facts the design rests on, each with where it comes from.
 | A release download URL works for a tag with `+` in it, written as `+` or as `%2B` | Tried 2027-01-02 on a public release, `k3s-io/k3s` `v1.30.0+k3s1` |
 | Editing a Release whose target commit differs from the default branch under `.github/workflows/` needs the `workflows` permission, which `GITHUB_TOKEN` can't have. A draft made with no `target_commitish` targets the default branch, so `promote.py` can edit it | [REST releases](https://docs.github.com/en/rest/releases/releases#update-a-release) |
 
-**To check live, in the first repo that adopts this:** the docs don't say that
-saving a draft leaves the tag uncreated, which the cut's atomic push needs (a
-ref made for the draft would make that push fail, and the cut undo itself);
-that `GITHUB_TOKEN` can publish a Release an older tag's workflows differ from,
-as the fourth row reads; and `release.py`'s upload through `gh api` has only
-run against a stand-in.
-
-Also to check there, for release branches: whether the App may push a branch at
-an old tag whose workflow files differ from `main`'s, or merge a pull request
-that changes one, without the Workflows permission, which the templates don't
-ask for; what `mergeable_state` reads while `branch.yml`'s own run is on the
-head; and that `refs/pull/N/head` of a squash-merged pull request still
-fetches.
-
-And for components: that `releases/generate-notes` refuses a token with read
-access only (the docs list what it takes for an App's token), and that a
-Release download URL works for a tag with a `/` in it, written `%2F`.
+**To check live.** What the docs above don't settle, and what only ran against a
+stand-in, is listed once, in
+[migrate.md](migrate.md#the-first-repo-check-these-live), which the first repo
+to adopt this works through.
 
 ## Modules
 

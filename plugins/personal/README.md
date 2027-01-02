@@ -44,7 +44,7 @@ Cuts a SemVer release or a hotfix and tags it.
 
 **Example:** `python3 scripts/cut.py --type rc --level patch --dry-run` names the tag, the files it would write and the command to run for real, and `gh workflow run promote.yml -f tag=v0.2.1 -f stage=prod` shows what each stage holds before anything moves. Under the standard a dev build reads `0.2.1-dev+<sha>`, a candidate `0.2.1-rc.1+<sha>`, and only the release `0.2.1+<sha>`.
 
-**More:** [`SKILL.md`](skills/personal-release/SKILL.md), [`design.md`](skills/personal-release/design.md), [`versioning.md`](skills/personal-standards/standards/versioning.md).
+**More:** [`SKILL.md`](skills/personal-release/SKILL.md), [`migrate.md`](skills/personal-release/migrate.md) (a repo that ships already), [`design.md`](skills/personal-release/design.md), [`versioning.md`](skills/personal-standards/standards/versioning.md).
 
 ## personal-plan
 
