@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 06:15 UTC. PR 1's review round is finishing and the root can merge it if the gate clears; PR 2 built, in its draft round; PR 3 (the cut) building, stacked on PR 2. Next: merge PR 1, then PR 4 once PR 3's review is done. Owner: not needed.
+Status: running, 2027-01-02 06:16 UTC. PR 1 waits on its last CI check, then the merge gate; PR 2 is ready and waits to restack on PR 1's merge; PR 3 (the cut) building, stacked on PR 2. Next: merge PR 1, then PR 4 once PR 3's review is done. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -92,7 +92,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | draft | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | draft | session_01BNKwNb43qaATYMJZSHFteP |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | ready, restacks when PR 1 merges | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
@@ -117,7 +117,10 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 
 ## Decision log
 
-None yet.
+- **D1, reversible: PR 2 keeps its own paragraph on the pictures in `versioning-flows.md` at its restack.** PR 1's wording says the pictures are still to come, and PR 2 is the PR that brings them. Undo: edit the paragraph. PR 2.
+- **D2, reversible: the stale-picture check compares with the working tree, not `HEAD`.** A developer sees the failure before committing. Undo: compare with `git show HEAD:` in `flows.py`. PR 2.
+- **D3, reversible: the picture generator writes only the SVGs that changed.** Undo: drop the `continue` in `flows.py`. PR 2.
+- **D4, reversible: `standards/versioning-flows/` has no README of its own.** `versioning-flows.md` beside it says what the folder is. Undo: add one. PR 2.
 
 ## Deviations
 
@@ -126,7 +129,11 @@ None yet.
 
 ## Check-in queue
 
-None yet.
+### C1 PR 2's small calls on the flow pictures (D1 to D4)
+Kind: decision
+Rec: (a) keep all four as built (b) name the one to undo
+Outcome: pending
+Note:
 
 ## Steps
 
