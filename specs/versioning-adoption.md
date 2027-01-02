@@ -99,7 +99,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | ready, at a351148, restacking onto `main`; the Owner said merge (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s2 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s3 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -117,7 +117,7 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - PR 6: in a scratch repo with `api/` and `web/app/`, `cut.py --components "api:minor web/app:patch"` makes one commit and the tags `api/v0.3.0-rc.1` and `web/app/v1.4.1-rc.1`; the changelog check fails a change under a shared folder that has a fragment in only one of the two components linking it.
 - PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own; `versioning-platforms.md` and `deploy.py` say that on npm, PyPI and VS Code only `prod` publishes `X.Y.Z`, and that `prod` moves npm's `beta` tag.
 - PR 8: read: each of D12 to D17 and each reading m3.s4 lists is stated once in `standards/`; `grep -n "receiv" standards/versioning.md` finds no line that decides when a version is used up; `make -C agents versioning-flows` rewrites nothing; no link to a heading in the three files is broken.
-- PR 9: in a scratch repo with `api/`, `web/app/` and a shared folder both link, the commit range of a change in `api/` names `api` alone, one in the shared folder names both, one in a root doc names none, and a component whose last `dev` deploy failed is named again by the next merge; the changelog check fails a change in `api/` whose only fragment is in `web/app/`; `actionlint` passes on every template; the single-component tests are unchanged.
+- PR 9: in a scratch repo with `api/`, `web/app/` and a shared folder both link, the commit range of a change in `api/` names `api` alone, one in the shared folder names both, one in a root doc names none, and a component whose last `dev` deploy failed is named again by the next merge; the changelog check fails a change in `api/` whose only fragment is in `web/app/`; `actionlint` passes on every template; the single-component tests are unchanged. Read: `migrate.md` ends with "Report back", which says when, what counts, the form, what stays private and who acts on it, and no other file repeats it.
 
 ## Decision log
 
@@ -147,6 +147,7 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 - **D47, reversible: the release skill keeps its by-hand flow for a repo that still has its own `bump_version.py`.** Undo: delete the two mentions once none does. PR 7. Confirmed at check-in 3 (C27).
 - **D49, one-way (Owner, 2027-01-02): `dev.yml` is built for a repo with several components, in this run, and the budget goes up to about $105.** New milestone m7, PR 9. From C26.
 - **D50, reversible: a repo whose only component is a folder needs no `--component`, and `changelog.py release` refuses to run where components are folders.** In PR 6's first report and description, but left out of C27. Undo: edit `Repo.pick`, or drop the check in `changelog.main`. PR 6.
+- **D51, one-way (Owner, 2027-01-02): every adoption handoff evaluates this repo's standard, skill and templates, and ends in a report back that can be used to change them.** In their words: "change the handoffs, to evaluate changes to the public repo / standard / skill for this. My recommendation is to provide a handoff / report back that can be used to make changes". The procedure is `migrate.md` "Report back" (m7.s3), and the five handoffs on `claude/charming-galileo-y9bqez` cite it. PR 9.
 
 ## Deviations
 
@@ -159,6 +160,8 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 15. **PR 6 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it changes the tag and `release.json` contracts. Did: PR 7 waited for its review. m6.s1 (PR 7) also gives `branch.py open` the check `close` has for a token that can't see drafts. m6.s2 says that a renamed component's old tags can't be promoted, and adds two live checks: `generate-notes` refuses a read-only token, and a download URL with `%2F` in the tag works. `dev.yml` and `ci.yml`'s call of `build.yml` don't know components yet: C26.
 16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`. The rest goes to m7.s2 (PR 9), which rewrites the same lines: `monorepo.md`, `setup.md` step 9, the `api/contract` line (C25) and the lines that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
 17. **m7 and PR 9 are new.** Plan: six milestones, PRs 1 to 7, and nothing for the standard's line that `dev.yml` builds the components whose paths changed. Reality: the Owner chose to build it in this run (C26, D49). Did: added both, stacked on PR 7, which has had its review.
+
+18. **m7.s3 is new, and the handoffs changed.** Plan: the per-repo handoffs follow this plan and stay out of it. Reality: the Owner asked mid-run for each to report back (D51). Did: added the step to PR 9, since PR 7's diff is approved, and edited the five handoffs on their own branch. They now start on PR 9's merge instead of PR 7's, ghx's has the live checks, and passbroker's has the two that need several components.
 
 ## Check-in queue
 
@@ -300,6 +303,49 @@ both. `setup.md` "Several components" says how to set up `dev.yml` and
 `dev.yml` exists for such a repo. Also from Deviation 16: `monorepo.md` says a
 repo with one shipping unit keeps its `version.txt` at the root, and
 `setup.md` step 9 says when `release.json` is written, as D45 has it.
+
+#### ⬜ s3 - [exec] The report back from an adopting repo
+State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 18:12 UTC
+
+Every handoff that adopts this standard ends by saying what the repo showed
+about the standard, the skill and the templates, in a form a session here can
+act on (D51). `migrate.md` gains a last section, "Report back", and is the
+only place that says how; each handoff cites it. It says:
+
+- The adopting session changes nothing in this repo. It works around what
+  doesn't fit, and reports it.
+- When: once the adoption PR is merge-ready, and finished when the trial
+  candidates have run. For a plan, at the end of its run. A finding that would
+  hit the next repo too is reported as soon as it is found.
+- What counts: a live check that came out wrong, a template changed outside
+  its fill-in places, a rule that didn't fit or that two places state
+  differently, a step in `migrate.md` that was missing, wrong or out of order,
+  and a guess the session had to make.
+- Each finding is one row: the file and section here, what happened and the
+  evidence, its kind (standard, skill, template or guide), the change it
+  proposes, and whether it blocks the next repo.
+- The form: a prompt for a session on this repo, with the header of
+  `session-handover.md` and the rows in it, printed in chat and kept in the
+  adoption PR's description, where the next repo reads what blocks it. With
+  nothing to change it is one line, plus the live checks' answers.
+- This repo is public, so a private repo's code, names and data stay out of
+  the rows. They describe the shape instead ("a repo with two web
+  components").
+- The session that gets the prompt checks each row against `main`, scores a
+  rule change with `personal-mvb`, and asks the Owner which to make. A row that
+  blocks the next repo is merged before that repo starts.
+
+"The first repo" section points to it for a wrong live check, and says that
+checks 8 and 9 fall to the first repo with several components. The same
+section of `migrate.md` on today's standard says a hand-edited `Unreleased`
+moves to fragments, while `setup.md` says to leave it for the next cut to fold
+in: `setup.md` is right, and `migrate.md` says the same.
+
+`personal-mvb`, run on this proposal: keep, goals 1 and 3. Agents don't do it
+unasked: in the retro of 2026-12-11 the Owner had to ask mid-session for a
+prompt to update the standards, and this tooling has only ever run against
+fakes. It costs the Owner one paste per repo, and none when there is nothing to
+change. The public-repo rule is cited from where it lives, not restated.
 
 ## Open questions
 
