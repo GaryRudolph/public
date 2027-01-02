@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 5 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 4 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -187,7 +187,7 @@ Note: The Owner: "a, but allow to put approval in advance in plan or chat". Read
 ### C11 Android hotfix build codes
 Kind: decision
 Rec: (a) no override: a hotfix's Play upload goes straight to production when the internal track holds a higher code, and the first Android app to ship checks it live (b) bring back the override, which gives the Play upload a build code of its own
-Outcome: pending
+Outcome: decided: no override; the upload goes straight to production when the internal track holds a higher code
 Note: Google's docs (read 2027-01-02) ask for a code never used before and, on activation, one above the release it replaces. A hotfix's `146501` passes both against production's `146500`. The docs don't say what happens when a lower code follows a higher one on the same track, and the standard stores uploads on the internal track. `personal-release/SKILL.md` still tells an agent to override.
 
 ### C12 Contracts lose their `vN.x` hotfix names (audit R7)
