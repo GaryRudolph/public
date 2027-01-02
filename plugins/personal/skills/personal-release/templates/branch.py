@@ -216,8 +216,9 @@ class Branch:
         found = [tag for commit in own for tag in tagged.get(commit, ())]
         cut = [tag for tag in found if repo.release_state(tag, releases) != "withdrawn"]
         released = [tag for tag in cut if not tag.candidate]
+        prod = repo.component().environment("prod")
         in_prod = {tag.name for tag in released if repo.release_state(tag, releases) == "published"
-                   or promoted(self.github, "prod", tag.name)}
+                   or promoted(self.github, prod, tag.name)}
 
         def shipped(tag):  # it, or a higher release on the branch
             return any(other.name in in_prod and not other < tag for other in released)

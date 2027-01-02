@@ -303,6 +303,15 @@ def together(base):
             world.git("tag", "-d", "web/app/v1.4.5")
             del fake.states["web/app/v1.4.5"]
 
+    # at= names main's head, where web/app has a branch open: no plan may land on it
+    world.git("push", "-q", "origin", "HEAD:refs/heads/release/web/app/v1.4")
+    for pairs in ("api:minor web/app:patch", "web/app:patch api:minor"):
+        before = state(world, fake)
+        code, text = command_line(world, fake, "--type", "rc", "--components", pairs, "--at", head)
+        check(f"a branch open at main's head refuses the cut, at= its commit ({pairs})",
+              (code, "web/app: release/web/app/v1.4 is open" in text, state(world, fake) == before), (1, True, True))
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/web/app/v1.4")
+
     for args, code, why in (
             (("--components", "api:minor nope:patch"), 1, "there is no component nope"),
             (("--components", "api:minor web/app:build"), 1, "web/app: level=build"),

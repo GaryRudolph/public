@@ -1062,7 +1062,8 @@ def component_pipeline(base):
     built(world, plan.tag)
     attach(world, fake, plan.tag)
     world.git("switch", "-q", "main")
-    move(world, fake, plan.tag, "prod")
+    # a store still holds it: prod is recorded, in api's own environment, and nothing is published
+    fake.record_deployment(plan.tag, "api-prod", "submitted")
     number = fakes.open_pull(fake, world, "release/api/v0.2")
     refusal(f"pull request #{number} isn't ready", lambda: branch_of("api").plan("close"))
     world.on_branch("release/api/v0.2")

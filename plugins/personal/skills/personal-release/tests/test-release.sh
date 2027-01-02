@@ -405,6 +405,10 @@ pr none-of-two && mkdir -p api && printf 'y\n' > api/code.txt
 expect_fail "with none at all"                       checked
 expect_grep "  ...both are named"                    "shared/ changed and api links it"
 expect_grep "  ...both"                              "shared/ changed and web/app links it"
+git switch -q main && git switch -q -c stray && printf 'y\n' > api/code.txt && mkdir -p .changelog && note . stray
+expect_fail "a fragment in no component's folder"    checked
+expect_grep "  ...is said to be read by no cut"      ".changelog/stray.txt is in no component's folder"
+expect_grep "  ...and counts for none"               "add <component>/.changelog/<name>.txt"
 git switch -q main && git switch -q -c own && printf 'y\n' > api/code.txt && note api own-change
 expect_ok   "a component's own change needs only its own" checked
 # a section nobody dated is a candidate's until the component's own tag names it

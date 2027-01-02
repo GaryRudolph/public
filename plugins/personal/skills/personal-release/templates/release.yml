@@ -17,7 +17,8 @@ on:
   push:
     # v0.2.1-rc.1, v0.2.1 and v0.2.1+2, and a component's api/v0.2.1 or
     # web/app/v0.2.1: "*" stops at "/", "**" doesn't. A job that should skip
-    # candidates has to say so itself.
+    # candidates has to say so itself. A repo whose one component is the root,
+    # and that pushes other tags of that shape, drops the second pattern.
     tags: ['v*.*.*', '**/v*.*.*']
 
 permissions: {}

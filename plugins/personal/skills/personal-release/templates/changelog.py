@@ -397,11 +397,16 @@ def check(root, base, require):
                                   f"{p.parent / FRAGMENT_DIR}/<name>.txt fragment instead (only the release step "
                                   "writes new entries; fixing a released entry is fine)")
             elif p.parent.name == FRAGMENT_DIR and p.suffix == ".txt" and status in ("A", "M"):
-                touched.append(path)
+                if folders and not tag_prefix(path, folders):
+                    errors.append(f"{path} is in no component's folder, so no cut reads it; move it into one of "
+                                  + ", ".join(f"{folder}/{FRAGMENT_DIR}/" for folder in folders))
+                else:
+                    touched.append(path)
         for path in touched:
             print(f"fragment: {path}")
         if require and not touched:
-            errors.append(f"no changelog fragment; add {FRAGMENT_DIR}/<name>.txt, or label the PR no-changelog "
+            where = f"<component>/{FRAGMENT_DIR}/<name>.txt" if folders else f"{FRAGMENT_DIR}/<name>.txt"
+            errors.append(f"no changelog fragment; add {where}, or label the PR no-changelog "
                           "if nothing user-visible changed")
         if require:
             errors += missing_shared(shared, [path for _, path in changes], touched)

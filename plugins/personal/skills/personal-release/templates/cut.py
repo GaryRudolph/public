@@ -605,12 +605,16 @@ class Cut:
         command = self.together_command(kind, pairs, at)
         has_origin = self.sync(command)
         here = self.repo.branch()
+        asked_head = None  # main's head, where at= names it
         if at is None:
             other = here if here and RELEASE_BRANCH.fullmatch(here) else None
         else:
             main = self.repo.rev("refs/remotes/origin/main" if has_origin else "refs/heads/main")
             commit = self.at_commit(at)
             other = at if RELEASE_BRANCH.fullmatch(at) or (at != "main" and commit and commit != main) else None
+            if commit and commit == main and not other:
+                # a release branch may be at this commit too, and one plan on it would take the rest with it
+                at, asked_head = "main", commit
         if other:
             where = self.github.name or self.repo.root.name
             raise Refusal(f"{clean(other)} isn't main", "several components are cut together only on main", prompt=(
@@ -626,7 +630,7 @@ class Cut:
                 raise
             plan.command = command
             plans.append(plan)
-        if len({plan.head for plan in plans}) > 1:
+        if len({plan.head for plan in plans} | ({asked_head} if asked_head else set())) > 1:
             raise Refusal("main moved while the cut was being planned", "one commit holds them all", next=command)
         return plans
 
