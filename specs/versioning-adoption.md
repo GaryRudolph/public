@@ -4,7 +4,7 @@ Status: check-in, 2027-01-02 09:30 UTC. Check-in 3: m4 is built and PR 5 (releas
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $85 for the run (API-equivalent), raised from $50 at check-in 2 (D30). Spent ~$54 as of check-in 2 (root $13; children $41: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.00, PR 5 $1.40 so far).
+Budget: about $85 for the run (API-equivalent), raised from $50 at check-in 2 (D30). Spent ~$68 as of check-in 3 (root $16; children $52: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00; PR 6 just started).
 
 ## Goal
 
