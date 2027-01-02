@@ -284,7 +284,7 @@
       "file": "flow-2.svg",
       "title": "App Review rejects the release",
       "number": 2,
-      "subtitle": "Nobody received 0.2.1, so the fix keeps the version: a release branch from the tag, cut as v0.2.1+2, merged back and deleted.",
+      "subtitle": "0.2.1 was never published, so the fix keeps the version: a release branch from the tag, cut as v0.2.1+2, merged back and deleted.",
       "lanes": [
         "main",
         "release/v0.2"
