@@ -356,7 +356,7 @@ Every surface that runs or is served answers one health document in one shape: a
 | `buildCode` | The commit count at the branch point × 100, plus the commits since, plus `build-offset.txt`, at build time ([Build](versioning.md#build)) |
 | `commit` | The full commit SHA |
 | `ref` | The tag or branch built: `v2.4.1`, `main` |
-| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)), read at deploy time and not baked: a service from its configuration, a static site's deploy writing it into `health.json` ([Stages](versioning.md#stages)); `local` for a developer build |
+| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)), read at deploy time and not baked: a service from its configuration, a static site's deploy writing it into `health.json` and re-rendering `health.html` ([Stages](versioning.md#stages)); `local` for a developer build |
 | `runId` | The CI run that built it; empty outside CI |
 | `<app>Version` | Optional. The release of the product's own open-source engine that the surface bundles, without a leading `v`, named for it (`exampleVersion`): the CLI a service shells out to, the library release an app bundles, the tag a docs site was built from; `dev` when unknown. Left out where there is none |
 
