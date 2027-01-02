@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="528" viewBox="0 0 1290 528" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13">
+<rect width="1290" height="528" fill="#ffffff"/>
+<text x="20" y="30" font-size="19" fill="#1f2328" font-weight="600">3. A fix that goes forward from main</text>
+<text x="20" y="52" font-size="13" fill="#57606a">0.2.1 is live and main holds nothing else unreleased, so the fix is simply the next release. No branch.</text>
+<rect x="0" y="166" width="1290" height="48" fill="#f6f8fa"/>
+<rect x="0" y="270" width="1290" height="104" fill="#f6f8fa"/>
+<text x="20" y="139" font-size="13" fill="#0969da" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">main</text>
+<text x="20" y="188" font-size="13" fill="#57606a" font-weight="600">What happened</text>
+<text x="20" y="236" font-size="13" fill="#57606a" font-weight="600">A build reads</text>
+<text x="20" y="290" font-size="13" fill="#57606a" font-weight="600">What ran</text>
+<line x1="360" y1="134" x2="1230" y2="134" stroke="#0969da" stroke-width="5" stroke-linecap="round"/>
+<line x1="360" y1="88" x2="360" y2="510" stroke="#d0d7de" stroke-dasharray="2 4"/>
+<line x1="560" y1="88" x2="560" y2="510" stroke="#d0d7de" stroke-dasharray="2 4"/>
+<line x1="760" y1="88" x2="760" y2="510" stroke="#d0d7de" stroke-dasharray="2 4"/>
+<line x1="960" y1="88" x2="960" y2="510" stroke="#d0d7de" stroke-dasharray="2 4"/>
+<line x1="1160" y1="88" x2="1160" y2="510" stroke="#d0d7de" stroke-dasharray="2 4"/>
+<circle cx="360" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
+<rect x="326" y="147" width="68" height="17" rx="3" fill="#fff"/>
+<text x="360" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">7d8e9f0</text>
+<rect x="328.2" y="66" width="63.6" height="22" rx="11" fill="#fff8c5" stroke="#d4a72c"/>
+<text x="360" y="81" font-size="12" fill="#6f4e00" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">v0.2.1</text>
+<line x1="360" y1="88" x2="360" y2="123" stroke="#d4a72c" stroke-width="1.5"/>
+<text x="360" y="184" font-size="13" fill="#1f2328" text-anchor="middle">0.2.1 is live</text>
+<text x="360" y="234" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.1</text>
+<text x="360" y="252" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+7d8e9f0 (146600)</text>
+<circle cx="560" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
+<rect x="526" y="147" width="68" height="17" rx="3" fill="#fff"/>
+<text x="560" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">b2c3d4e</text>
+<text x="560" y="184" font-size="13" fill="#1f2328" text-anchor="middle">version.txt at 0.2.2</text>
+<text x="560" y="234" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.2-dev</text>
+<text x="560" y="252" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+b2c3d4e (146700)</text>
+<text x="560" y="288" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
+<circle cx="760" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
+<rect x="726" y="147" width="68" height="17" rx="3" fill="#fff"/>
+<text x="760" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">e1f2a3b</text>
+<text x="760" y="184" font-size="13" fill="#1f2328" text-anchor="middle">fix merged</text>
+<text x="760" y="234" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.2-dev</text>
+<text x="760" y="252" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+e1f2a3b (146800)</text>
+<text x="760" y="288" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
+<circle cx="960" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
+<rect x="926" y="147" width="68" height="17" rx="3" fill="#fff"/>
+<text x="960" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">f3a4b5c</text>
+<rect x="928.2" y="66" width="63.6" height="22" rx="11" fill="#fff8c5" stroke="#d4a72c"/>
+<text x="960" y="81" font-size="12" fill="#6f4e00" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">v0.2.2</text>
+<line x1="960" y1="88" x2="960" y2="123" stroke="#d4a72c" stroke-width="1.5"/>
+<text x="960" y="184" font-size="13" fill="#1f2328" text-anchor="middle">cut the release</text>
+<text x="960" y="234" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.2</text>
+<text x="960" y="252" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+f3a4b5c (146900)</text>
+<text x="960" y="288" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">cut.yml type=release</text>
+<text x="960" y="304" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">level=patch</text>
+<text x="960" y="320" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">release.yml (tag)</text>
+<text x="960" y="336" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">promote stage=test</text>
+<text x="960" y="352" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">promote stage=prod</text>
+<circle cx="1160" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
+<rect x="1126" y="147" width="68" height="17" rx="3" fill="#fff"/>
+<text x="1160" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">a9b8c7d</text>
+<text x="1160" y="184" font-size="13" fill="#1f2328" text-anchor="middle">same cut left</text>
+<text x="1160" y="199" font-size="13" fill="#1f2328" text-anchor="middle">version.txt at 0.2.3</text>
+<text x="1160" y="234" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.3-dev</text>
+<text x="1160" y="252" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+a9b8c7d (147000)</text>
+<text x="1160" y="288" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
+<text x="20" y="398" font-size="13" fill="#1f2328" font-weight="700">dev</text>
+<text x="62" y="398" font-size="11" fill="#57606a">dev servers · Dev app</text>
+<line x1="250" y1="410" x2="1270" y2="410" stroke="#eaeef2"/>
+<rect x="514" y="384" width="92" height="22" rx="5" fill="#ddf4ff" stroke="#0969da"/>
+<text x="560" y="399" font-size="12" fill="#0969da" font-weight="600" text-anchor="middle">on merge</text>
+<rect x="714" y="384" width="92" height="22" rx="5" fill="#ddf4ff" stroke="#0969da"/>
+<text x="760" y="399" font-size="12" fill="#0969da" font-weight="600" text-anchor="middle">on merge</text>
+<rect x="1114" y="384" width="92" height="22" rx="5" fill="#ddf4ff" stroke="#0969da"/>
+<text x="1160" y="399" font-size="12" fill="#0969da" font-weight="600" text-anchor="middle">on merge</text>
+<text x="20" y="430" font-size="13" fill="#1f2328" font-weight="700">test</text>
+<text x="62" y="430" font-size="11" fill="#57606a">test servers · Test app</text>
+<line x1="250" y1="442" x2="1270" y2="442" stroke="#eaeef2"/>
+<rect x="914" y="416" width="92" height="22" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+<text x="960" y="431" font-size="12" fill="#1a7f37" font-weight="600" text-anchor="middle">automatic</text>
+<text x="20" y="462" font-size="13" fill="#1f2328" font-weight="700">beta</text>
+<text x="62" y="462" font-size="11" fill="#57606a">prod servers · Beta app</text>
+<line x1="250" y1="474" x2="1270" y2="474" stroke="#eaeef2"/>
+<rect x="914" y="448" width="92" height="22" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+<text x="960" y="463" font-size="12" fill="#9a6700" font-weight="600" text-anchor="middle">promoted</text>
+<text x="20" y="494" font-size="13" fill="#1f2328" font-weight="700">prod</text>
+<text x="62" y="494" font-size="11" fill="#57606a">prod servers · stores · registries</text>
+<line x1="250" y1="506" x2="1270" y2="506" stroke="#eaeef2"/>
+<rect x="314" y="480" width="92" height="22" rx="5" fill="#eaeef2" stroke="#57606a"/>
+<text x="360" y="495" font-size="12" fill="#57606a" font-weight="600" text-anchor="middle">live</text>
+<rect x="914" y="480" width="92" height="22" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+<text x="960" y="495" font-size="12" fill="#9a6700" font-weight="600" text-anchor="middle">promoted</text>
+</svg>
