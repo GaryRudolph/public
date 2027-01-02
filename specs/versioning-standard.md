@@ -815,6 +815,26 @@ flowchart TD
   "`api:minor web/app:patch`: one `component:level` pair per component,
   separated by spaces"; `at` reads "a branch, a tag or a commit; leave
   empty for this branch"
+- **Every run says what it did, to a person.** Each workflow writes a run
+  summary, on success as much as on a refusal, that stands on its own:
+  what was asked (the inputs as resolved, so `latest` shows the tag it
+  became), what happened (the tag, the labelled version and build code,
+  each stage before and after, links to the GitHub Release and the
+  deployments), and what comes next, as the command to run. A step is
+  named for what it does in plain words ("Fold changelog fragments into
+  v0.2.1", "Refuse if a release is in flight"), never for the script it
+  calls, so the run's step list reads as the procedure. The templates are
+  the worked example of this, and a repo that adapts one keeps both
+
+  ```text
+  Cut v0.2.1-rc.2 (api)
+  Asked: type=rc level=patch at=main (0a1b2c3)
+  Did: folded 1 fragment into [v0.2.1], committed 5c6d7e8, tagged v0.2.1-rc.2
+  Build: 0.2.1-rc.2+5c6d7e8 (146500)
+  Now: release.yml is building it, then it goes to test by itself
+  Next: gh workflow run promote.yml -f tag=v0.2.1-rc.2 -f stage=beta -f dry_run=false
+  ```
+
 - **The same names in every repo**, so a handoff reads the same
   everywhere:
   `gh workflow run cut.yml -f type=rc -f level=patch`, then
