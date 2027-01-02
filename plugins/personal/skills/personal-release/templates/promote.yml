@@ -29,14 +29,19 @@ on:
         description: "true shows what the promotion would do and changes nothing; false does it"
         type: boolean
         default: true
+      forward_only:
+        description: "leave false; release.yml sets true, so a late run never rolls a stage back"
+        type: boolean
+        default: false
 
 run-name: "Promote ${{ inputs.tag }} to ${{ inputs.stage }}${{ inputs.dry_run && ' (dry run)' || '' }}"
 
 permissions: {}
 
-# One promotion at a time, never stopped halfway.
+# One promotion at a time, never stopped halfway. A dry run has a group of its
+# own: GitHub keeps one run waiting in a group, and a dry run must not replace it.
 concurrency:
-  group: promote
+  group: promote${{ inputs.dry_run && format('-dry-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -71,7 +76,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           STAGE: ${{ inputs.stage }}
-        run: python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" --dry-run
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --dry-run
 
       - name: Work out which tag, and which stages it goes through
         id: plan
@@ -80,11 +89,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
           STAGE: ${{ inputs.stage }}
-        run: python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" --plan >> "$GITHUB_OUTPUT"
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --plan >> "$GITHUB_OUTPUT"
 
   promote:
     needs: plan
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && needs.plan.outputs.stages != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 1                 # in order; promote.py refuses a stage whose earlier ones aren't done
@@ -123,4 +136,8 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
           STAGE: ${{ inputs.stage }}
           ONLY: ${{ matrix.stage }}
-        run: python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" --only "$ONLY"
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --only "$ONLY"

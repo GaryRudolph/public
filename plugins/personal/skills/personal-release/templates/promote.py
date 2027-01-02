@@ -4,7 +4,7 @@ with build_info.py, github.py and deploy.py; promote.yml runs it.
 
 Implements "Promote" of the versioning standard, for a repo's root component.
 
-    promote.py --stage STAGE [--tag TAG] [--only STAGE] [--dry-run | --plan]
+    promote.py --stage STAGE [--tag TAG] [--only STAGE] [--forward-only] [--dry-run | --plan]
 
 --tag is "latest" by default: the newest tag the stage allows. The earlier
 stages the repo has are brought along first, and none of them is lowered. At
@@ -12,6 +12,9 @@ each: deploy.py deploys, a deployment records it, the tag's GitHub Release
 follows the furthest stage reached (a draft in test, a pre-release in staging
 and beta, published at prod), and deploy.py moves the pointers, forward only.
 What is done is skipped, so a promotion that stopped is run again.
+
+Naming a stage that holds a newer tag rolls it back. With --forward-only, as
+the promotion release.yml starts, that stage is left as it is instead.
 
 --dry-run shows what would happen. --plan prints the tag and the stages to go
 through, for promote.yml, which runs one job a stage with --only. Neither
@@ -31,12 +34,13 @@ from collections import namedtuple
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 from build_info import STAGES, Refusal, Repo, Tag, clean  # noqa: E402
-from github import MANIFEST, RANK, Summary, artifact_problem, connect, promote_command, refused  # noqa: E402
+from github import (MANIFEST, RANK, Summary, artifact_problem, connect, has_manifest, promote_command,  # noqa: E402
+                    refused)
 
 # action: "deploy", "check" (a store had it: ask again), "done" or "leave" (it holds something newer).
 # holds: the tag the stage held. newer: the higher tag that keeps the pointers where they are, or None.
 Step = namedtuple("Step", "stage action holds newer")
-Plan = namedtuple("Plan", "tag release built steps stage only asked")
+Plan = namedtuple("Plan", "tag release built steps stage only forward asked")
 
 # The furthest a tag's Release goes from each stage; a store still holding a prod build keeps it a pre-release.
 STATES = {"test": "draft", "staging": "prerelease", "beta": "prerelease", "prod": "published"}
@@ -101,7 +105,7 @@ class Promote:
         """The tag's manifest, checked against the tag and against the Release's assets."""
         name = tag.name
         asset = next((a for a in release.assets if a.name == MANIFEST), None)
-        if not asset:
+        if not has_manifest(release.assets):
             raise Refusal(f"{name}'s Release has no manifest",
                           "release.yml attaches it last, so the build isn't finished",
                           next=f"wait for release.yml, or re-run its failed jobs for {name}")
@@ -125,7 +129,7 @@ class Promote:
             raise bad("it is another tag's")
         if commit != self.repo.rev(f"refs/tags/{name}"):
             raise bad("it names another commit than the tag, and a pushed tag is never moved")
-        there = {a.name: a.digest for a in release.assets}
+        there = {a.name: a.digest for a in release.assets if a.state == "uploaded"}
         for artifact in listed:
             if artifact["kind"] == "file" and (artifact["name"] not in there
                                                or there[artifact["name"]] not in (None, artifact["digest"])):
@@ -153,7 +157,7 @@ class Promote:
                          if other and tag < other), key=lambda pair: pair[0].key(), reverse=True)
         return next((other.name for other, d in higher if self.github.succeeded(d.id) is not None), None)
 
-    def plan(self, name, stage, only=None):
+    def plan(self, name, stage, only=None, forward_only=False):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
         repo = self.repo
         config = repo.component()
@@ -194,7 +198,7 @@ class Promote:
             other = Tag.parse(holds) if holds else None
             if holds == tag.name:
                 action = "check" if status == "submitted" else "done"
-            elif each != stage and other and tag < other:
+            elif other and tag < other and (each != stage or forward_only):
                 action = "leave"
             else:
                 action = "deploy"
@@ -203,7 +207,9 @@ class Promote:
             raise Refusal(f"{only} isn't on the way to {stage}", "--only picks one stage of the promotion",
                           next="drop --only")
         asked = f"tag={clean(name)}{f' ({tag.name})' if name == 'latest' else ''} stage={stage}"
-        return Plan(tag, release, built, steps, stage, only, asked)
+        if forward_only:
+            asked += " forward only"
+        return Plan(tag, release, built, steps, stage, only, forward_only, asked)
 
     # the summaries
 
@@ -240,7 +246,8 @@ class Promote:
         notes += [f"stay at {s.stage}: {s.newer} is newer" for s in moving if s.newer]
         summary.add("Pointers", "; ".join(notes) or "none")
         summary.add("Now", "nothing has changed")
-        summary.add("Next", self.command(tag, plan.stage), code=True)
+        summary.add("Next", self.command(tag, plan.stage) + (" --forward-only" if plan.forward and
+                                                              not self.actions else ""), code=True)
         return summary
 
     # apply: does it
@@ -318,6 +325,11 @@ class Promote:
         if plan.only and plan.only != plan.stage:
             summary.add("Next", f"this run goes on to {plan.stage}")
             return
+        target = plan.steps[-1]
+        if target.action == "leave":
+            summary.add("Now", f"{plan.stage} keeps {target.holds}, which is newer")
+            summary.add("Next", f"to roll {plan.stage} back: {self.command(tag, plan.stage)}", code=True)
+            return
         if submitted:
             summary.add("Now", f"a store still has it at {', '.join(submitted)}: once it is released there, "
                                "run the same promotion again")
@@ -341,6 +353,7 @@ def main(argv):
     parser.add_argument("--tag", default="latest", help="a candidate or release tag, or latest (the default)")
     parser.add_argument("--stage", required=True, choices=STAGES, help="the stage to reach")
     parser.add_argument("--only", choices=STAGES, help="do just this stage of the way there")
+    parser.add_argument("--forward-only", action="store_true", help="never roll the stage asked for back")
     show = parser.add_mutually_exclusive_group()
     show.add_argument("--dry-run", action="store_true", help="show what would happen, and change nothing")
     show.add_argument("--plan", action="store_true", help="print tag= and stages=, and change nothing")
@@ -365,10 +378,18 @@ def main(argv):
                               next="copy deploy.py to scripts/ and fill it in")
             hooks = deploy.Hooks(repo)
         promote = Promote(repo, connect(repo), hooks, script=sys.argv[0], run_url=run_url)
-        plan = promote.plan(name, args.stage, args.only)
+        plan = promote.plan(name, args.stage, args.only, args.forward_only)
         if args.plan:
+            stages = [s.stage for s in plan.steps if s.action != "leave"]
             print(f"tag={plan.tag.name}")
-            print(f"stages={json.dumps([s.stage for s in plan.steps if s.action != 'leave'])}")
+            print(f"stages={json.dumps(stages)}")
+            if not stages:  # no job follows to say so, and stdout is the workflow's output
+                summary = Summary(f"Nothing to promote: {plan.tag.name} is behind")
+                summary.add("Asked", plan.asked)
+                summary.add("Did", "nothing")
+                summary.add("Now", lines=[promote.line(s, plan.tag.name) for s in plan.steps])
+                summary.add("Next", "nothing")
+                summary.show(sys.stderr)
             return 0
         asked = plan.asked
         summary = promote.preview(plan) if args.dry_run else promote.apply(plan)

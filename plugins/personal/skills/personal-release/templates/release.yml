@@ -19,9 +19,10 @@ on:
 
 permissions: {}
 
-# One run per tag, never stopped halfway.
+# One run per tag, never stopped halfway. Not "release-<ref>": a ci.yml grouped
+# by ${{ github.workflow }} would ask for the same group and be cancelled.
 concurrency:
-  group: release-${{ github.ref }}
+  group: tag-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -52,15 +53,16 @@ jobs:
           ref: refs/tags/${{ github.ref_name }}
           fetch-depth: 0
 
+      # A folder an artifact: two builds' files of one name are refused, not overwritten.
       - name: Fetch what was built
         uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           path: dist
-          merge-multiple: true
 
-      # Store what can't be a file, here, after the tests: push an image by
-      # digest, upload an app to TestFlight or Play's internal track. Give this
+      # Store what can't be a Release file, here, after the tests: push an image by
+      # digest, upload an app to TestFlight or Play's internal track. Download
+      # those from build.yml's store-<something> artifacts into another folder. Give this
       # job the `environment:` that holds those secrets, and have each step add
       # to release-records.json, a JSON list such as
       #   [{"kind": "image", "name": "us-docker.pkg.dev/foo/api/foo-api", "digest": "sha256:41ab..."},

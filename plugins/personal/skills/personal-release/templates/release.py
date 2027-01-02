@@ -27,8 +27,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
-from build_info import Refusal, Repo, Tag, clean  # noqa: E402
-from github import MANIFEST, Summary, artifact_problem, connect, promote_command, refused  # noqa: E402
+from build_info import Refusal, Repo, Tag, clean, flat_files  # noqa: E402
+from github import (MANIFEST, Summary, artifact_problem, connect, has_manifest, promote_command,  # noqa: E402
+                    refused)
 
 # GitHub renames an asset with anything else in its name, and the manifest has to name what is there
 ASSET_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]*(?<!\.)")
@@ -51,19 +52,12 @@ class Attach:
 
     def files(self):
         """{asset name: path} for every file under dist/."""
-        found = {}
-        for path in sorted(self.dist.rglob("*")) if self.dist.is_dir() else []:
-            if not path.is_file():
-                continue
-            name = path.name
+        found = flat_files(self.dist)
+        for name in found:
             if not ASSET_NAME.fullmatch(name) or name == MANIFEST:
                 why = "the manifest's own name" if name == MANIFEST else "GitHub would rename it"
                 raise Refusal(f"dist/ holds {clean(name)}", why,
                               next="name every file in dist/ with letters, digits, '.', '_', '+' and '-'")
-            if name in found:
-                raise Refusal(f"dist/ holds {name} twice", "a Release's assets are one flat list",
-                              next="give each build's files their own names")
-            found[name] = path
         return found
 
     def recorded(self):
@@ -106,11 +100,13 @@ class Attach:
             if entry["kind"] != "file":
                 continue
             if name in there:
-                if there[name].digest == entry["digest"]:
+                if there[name].state == "uploaded" and there[name].digest == entry["digest"]:
                     continue
                 self.github.delete_asset(there[name].id)  # half an upload, or an earlier attempt's
             self.github.upload_asset(release, files[name], name)
             uploaded += 1
+        if MANIFEST in there:  # only a failed upload's: a whole one stops apply() before this
+            self.github.delete_asset(there[MANIFEST].id)
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch) / MANIFEST
             path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -131,7 +127,7 @@ class Attach:
         release, made = self.find(tag)
         did = ["made the draft Release, which the tag didn't have"] if made else []
 
-        if any(asset.name == MANIFEST for asset in release.assets):
+        if has_manifest(release.assets):
             did.append("attached nothing: the Release already has its manifest")
         elif release.state != "draft":
             raise Refusal(f"the Release {name} is already out, with no manifest",
@@ -153,7 +149,9 @@ class Attach:
         pipeline = (repo.root / ".github/workflows/promote.yml").is_file()
         auto = config.auto if pipeline and not (tag.candidate and config.auto == "prod") else None
         if auto:
-            self.github.dispatch("promote.yml", "main", {"tag": name, "stage": auto, "dry_run": "false"})
+            # forward_only: a late or re-run release run must not roll the stage back
+            self.github.dispatch("promote.yml", "main",
+                                 {"tag": name, "stage": auto, "dry_run": "false", "forward_only": "true"})
             did.append(f"started promote.yml for {auto}")
 
         summary = Summary(f"Attached the build of {name}")

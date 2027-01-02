@@ -63,6 +63,7 @@ class FakeGitHub:
         self.drafted = set()
         self.files, self.uploads, self.dispatched = {}, [], []  # files: {tag: {name: (id, bytes)}}
         self.deployed, self.latest = [], None  # deployed: every deployment recorded, oldest first
+        self.starters = set()  # ids of assets a failed upload left half-made
         self._ids = 0
 
     def _id(self):
@@ -72,7 +73,8 @@ class FakeGitHub:
     def releases(self):
         found = {}
         for tag, state in self.states.items():
-            assets = tuple(github.Asset(number, name, f"sha256:{hashlib.sha256(data).hexdigest()}")
+            assets = tuple(github.Asset(number, name, None, "starter") if number in self.starters else
+                           github.Asset(number, name, f"sha256:{hashlib.sha256(data).hexdigest()}")
                            for name, (number, data) in self.files.get(tag, {}).items())
             found[tag] = github.Release(state, f"https://github.com/{self.name}/releases/tag/{tag}", tag, assets,
                                         f"upload:{tag}")

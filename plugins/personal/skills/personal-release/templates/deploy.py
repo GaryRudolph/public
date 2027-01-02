@@ -46,7 +46,7 @@ from urllib.parse import quote, urlsplit
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
-from build_info import Refusal, Repo, clean  # noqa: E402
+from build_info import Refusal, Repo, clean, flat_files  # noqa: E402
 from github import Summary, refused  # noqa: E402
 
 # tap, bucket and nonprod are "owner/repo"; nonprod is only for a CLI tied to a server environment.
@@ -139,6 +139,10 @@ class Tap:
                           next="check that TAP_TOKEN can write to it, then run the same again")
         return result
 
+    def reachable(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            self.git(scratch, "ls-remote", "-q", self.url)
+
     def publish(self, files, message, replace=()):
         """Write {path: str or bytes}, after removing the folders in `replace`.
         Returns False when the repo already reads that way."""
@@ -184,23 +188,31 @@ class Hooks:
                                "and TAP_REPOSITORIES")
         return Tap(url, token, self.run)
 
+    def targets(self, stage):
+        """(the tap, the bucket) a stage's formula and manifest go to; either may be None."""
+        if stage in NONPROD:
+            return self.cli.nonprod, None
+        return self.cli.tap, self.cli.bucket
+
+    def found(self, built_as, names):
+        found = archives(self.cli.name, built_as, names)
+        if not found:
+            raise Refusal("there is no archive to point at",
+                          f"none is named {self.cli.name}-{built_as}-<system>-<arch>.tar.gz or .zip",
+                          next="fix the names build.yml gives its files, and cut again")
+        return found
+
     def move(self, stage, version, revision, built_as, names, read, homepage, url_for):
         """Write the stage's formula and manifest, at `version`, for the archives in
         `names`, which carry `built_as`. `read(name)` gives a file's bytes and
         digest; `url_for(name)` is where a beta or prod download is."""
         cli, name = self.cli, self.cli.name + SUFFIX[stage]
         nonprod = stage in NONPROD
-        repository = cli.nonprod if nonprod else cli.tap
-        bucket = None if nonprod else cli.bucket
+        repository, bucket = self.targets(stage)
         if not repository and not bucket:
             return []
-        found = archives(cli.name, built_as, names)
-        if not found:
-            raise Refusal("there is no archive to point at",
-                          f"none is named {cli.name}-{built_as}-<system>-<arch>.tar.gz or .zip",
-                          next="fix the names build.yml gives its files, and cut again")
         downloads, copies = {}, {}
-        for key, file in found.items():
+        for key, file in self.found(built_as, names).items():
             data, sha = read(file)
             if nonprod:
                 path = f"files/{name}/{version}/{file}"
@@ -226,8 +238,15 @@ class Hooks:
     # what the pipeline asks for
 
     def deploy(self, stage, built):
+        """A CLI's files are on its Release already, so this moves nothing. It
+        checks what point() needs, while a refusal still leaves the Release as it was."""
         self.require()
-        return "live"  # a CLI's files are on its Release already: point() is what moves
+        targets = [repository for repository in self.targets(stage) if repository]
+        if targets:
+            self.found(built.version, [a["name"] for a in built.files()])
+        for repository in targets:
+            self.tap(repository).reachable()
+        return "live"
 
     def point(self, stage, built):
         self.require()
@@ -251,7 +270,7 @@ class Hooks:
         if not self.cli.nonprod:
             return ["nothing to move: only a CLI with a non-prod tap has a dev formula"]
         stamp = self.repo.stamp(label="dev", rev="HEAD")
-        files = {path.name: path for path in Path(self.repo.root, dist).rglob("*") if path.is_file()}
+        files = flat_files(Path(self.repo.root, dist))
 
         def read(file):
             data = files[file].read_bytes()

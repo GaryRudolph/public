@@ -397,8 +397,10 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 - **It uploads nothing outside its run.** Nothing is stored until the tests
   have passed too, so an image or an app build is saved as a file here and
   pushed or uploaded by the caller
-- **What the callers get**: run artifacts named `dist-<something>`, whose files
-  they download into one `dist/`
+- **What the callers get**: run artifacts named `dist-<something>`, downloaded
+  into `dist/`, a folder each, so one name in two of them is refused.
+  Everything in them is attached to the Release, so what is only to be pushed
+  or uploaded goes in `store-<something>`
 - **No secrets by default.** A build that signs declares each one under
   `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
   would hand a build every secret the repo has
@@ -407,7 +409,7 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 
 `dev.yml` runs on a merge to `main`: `ci` and `build` side by side, then
 `deploy`, in the `dev` GitHub environment, only when both passed. Concurrency
-group `dev`, never cancelled.
+group `deploy-dev`, never cancelled.
 
 `ci.yml` is the repo's own, so the templates state what they need of it:
 
@@ -437,7 +439,8 @@ release.py --tag TAG [--dist DIR] [--records FILE]
 `release.yml` runs on a pushed tag matching `v*.*.*`: `ci` and `build` side by
 side, then `release`, which runs `release.py` on a checkout of the tag. The
 build job is where a tag that disagrees with `version.txt` is refused. One run
-per tag, never cancelled. It needs no App: `GITHUB_TOKEN` with `contents:
+per tag, never cancelled, in a group a `ci.yml` grouped by
+`${{ github.workflow }}` can't collide with. It needs no App: `GITHUB_TOKEN` with `contents:
 write` fills the draft, and with `actions: write` starts `promote.yml`, since a
 dispatch is the one event that token may raise.
 
@@ -450,9 +453,12 @@ dispatch is the one event that token may raise.
    withdrawn), else make the draft, for a tag pushed by hand.
 4. With `manifest.json` there, attach nothing. Otherwise refuse unless it is a
    draft, upload each file that isn't there with that digest, then the
-   manifest.
-5. Dispatch `promote.yml` on `main` with the tag and `auto`, unless there is
-   no `auto`, no `promote.yml`, or it is a candidate and `auto` is `prod`.
+   manifest. An asset a failed upload left half-made (state `starter`) counts
+   as not there, and is deleted first.
+5. Dispatch `promote.yml` on `main` with the tag, `auto` and `forward_only`,
+   unless there is no `auto`, no `promote.yml`, or it is a candidate and `auto`
+   is `prod`. `forward_only` is what keeps a run that finishes late, or is run
+   again, from rolling the stage back.
 
 It has no dry run: a pushed tag starts it, and there is nothing to confirm.
 
@@ -474,7 +480,7 @@ to the one asked for, it picks one action:
 | The stage holds | Action |
 | --- | --- |
 | This tag | `done`, or `check` when a store still had it |
-| A higher tag, and isn't the stage asked for | `leave` |
+| A higher tag, and isn't the stage asked for, or `--forward-only` | `leave` |
 | Anything else, or a higher tag on the stage asked for (a roll back) | `deploy` |
 
 `apply`, stage by stage, skipping `leave`:
@@ -520,12 +526,18 @@ Scoop manifests and pushes them with git (`TAP_TOKEN`, a GitHub App's token):
   `darwin`, `linux` or `windows`, and `amd64` or `arm64`
 - A `+N` keeps the version and raises the formula's `revision`. A Scoop
   manifest has no revision, so it offers no upgrade from the earlier build
+- The non-prod side is the tap alone: Windows gets no `foo-test` until a CLI
+  needs a non-prod bucket
+- `deploy()` moves nothing here, but refuses on archive names `point()` can't
+  use, a missing token or a tap it can't reach, before anything is published
+- It writes `github.com` URLs: the CLI case isn't for GitHub Enterprise
 
 ## promote.yml
 
-Inputs `tag` (default `latest`), `stage` and `dry_run` (default `true`).
-Dispatched on `main`, concurrency group `promote`, never cancelled. GitHub
-keeps one waiting run in a group, so a third promotion cancels the one waiting.
+Inputs `tag` (default `latest`), `stage`, `dry_run` (default `true`) and
+`forward_only` (default `false`). Dispatched on `main`, concurrency group
+`promote`, never cancelled. GitHub keeps one waiting run in a group, so a third
+promotion cancels the one waiting; a dry run has a group of its own.
 
 - **`plan`** runs the dry run, or `--plan`. It needs `contents: write`: only
   someone who can write is listed a draft

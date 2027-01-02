@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -91,7 +92,8 @@ def attaching(base):
            "digest": release.digest(world.root / "dist" / "foo-0.2.1-rc.1-darwin-arm64.tar.gz")})
     check("  ...the Release stays a draft", fake.states[plan.tag], "draft")
     check("  ...and test is started, from main", fake.dispatched,
-          [("promote.yml", "main", {"tag": "v0.2.1-rc.1", "stage": "test", "dry_run": "false"})])
+          [("promote.yml", "main", {"tag": "v0.2.1-rc.1", "stage": "test", "dry_run": "false",
+                                    "forward_only": "true"})])
     check("  ...asked, did and next", all(line in text for line in (
         "Asked: tag=v0.2.1-rc.1", "Did: attached 2 of 2 files and the manifest, started promote.yml for test",
         "Next: gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta -f dry_run=false")))
@@ -113,6 +115,18 @@ def attaching(base):
     check("  ...with the manifest matching what is there",
           all(a["digest"] == next(x.digest for x in fake.releases()[plan.tag].assets if x.name == a["name"])
               for a in manifest(fake, plan.tag)["artifacts"]))
+
+    # An upload that failed leaves an empty asset behind: it counts as not there
+    del fake.uploads[:]
+    names = ("manifest.json", "foo-0.2.1-rc.1-linux-amd64.tar.gz")
+    fake.starters.update(fake.files[plan.tag][name][0] for name in names)
+    built(world, plan.tag)
+    world.write("dist/foo-0.2.1-rc.1-linux-amd64.tar.gz", "linux, again")
+    refusal("has no manifest", lambda: promoter(world, fake).plan(plan.tag, "test"))
+    attach(world, fake, plan.tag)
+    check("a half-made asset and manifest are replaced", fake.uploads,
+          ["foo-0.2.1-rc.1-linux-amd64.tar.gz", "manifest.json"])
+    check("  ...and the tag can be promoted", promoter(world, fake).plan(plan.tag, "test").tag.name, plan.tag)
 
     # What isn't a file comes from the records the workflow's own steps write
     del fake.files[plan.tag]
@@ -377,6 +391,41 @@ def promoting(base):
     refusal("deploy.py's answer can't be used", lambda: move(world, fake, tag, "test", hooks))
 
 
+def forward_only(base):
+    print("\npromote.py --forward-only, as release.yml starts it")
+    world, fake = pipeline_world(base, "late")
+    older = shipped(world, fake, "rc")
+    more(world, "next")
+    newer = shipped(world, fake, "rc")
+    move(world, fake, newer, "test")
+    before = list(fake.recorded)
+    hooks = FakeHooks(fake)
+    mover = promoter(world, fake, hooks)
+    plan = mover.plan(older, "test", forward_only=True)
+    summary = mover.apply(plan)
+    check("a late run leaves the newer candidate in test", (fake.recorded, hooks.calls), (before, []))
+    check("  ...and says how to roll it back if that is wanted",
+          f"Now: test keeps {newer}, which is newer" in summary.text()
+          and f"Next: to roll test back: python3 scripts/promote.py --tag {older} --stage test" in summary.text())
+    check("  ...without it, naming the stage rolls it back",
+          [s.action for s in mover.plan(older, "test").steps], ["deploy"])
+    check("  ...and a newer tag still moves forward",
+          [s.action for s in mover.plan(newer, "beta", forward_only=True).steps], ["done", "deploy"])
+    real, here = promote.connect, Path.cwd()
+    promote.connect = lambda repo: fake
+    try:
+        os.chdir(world.root)
+        out, err = (io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True) for _ in range(2))
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = promote.main(["--tag", older, "--stage", "test", "--forward-only", "--plan"])
+    finally:
+        promote.connect = real
+        os.chdir(here)
+    check("--plan with nothing to do: an empty list for the workflow, a summary on stderr",
+          (code, out.buffer.getvalue().decode(), "Nothing to promote" in err.buffer.getvalue().decode()),
+          (0, f"tag={older}\nstages=[]\n", True))
+
+
 def refusing(base):
     print("\npromote.py refusals")
     world, fake = pipeline_world(base, "refuses", ["dev", "test", "prod"])
@@ -518,6 +567,20 @@ def deploying(base):
     check("an asset may end in its +sha", deploy.archives("foo", "0.2.1", ["foo-0.2.1-linux-amd64+abc1234.tar.gz"]),
           {("linux", "amd64"): "foo-0.2.1-linux-amd64+abc1234.tar.gz"})
 
+    # Names point() can't use refuse at deploy(), before anything is published
+    named, names = pipeline_world(base, "badnames", ["dev", "prod"], None)
+    plan, _ = named.cut(names, "release")
+    built(named, plan.tag, {"foo_0.2.1_linux_amd64.tar.gz": "x"})
+    attach(named, names, plan.tag)
+    named.git("switch", "-q", "main")
+    bad = deploy.Hooks(named.repo, cli, remote=lambda name: str(repos[name]), env={})
+    refusal("there is no archive to point at", lambda: move(named, names, plan.tag, "prod", bad))
+    check("  ...the Release is still a draft, nothing recorded", (names.states[plan.tag], names.recorded),
+          ("draft", []))
+    gone = deploy.Hooks(named.repo, cli, remote=lambda name: str(base / "no-such-repo"), env={})
+    built_tag = types.SimpleNamespace(version="0.2.1", files=lambda: [{"name": "foo-0.2.1-linux-amd64.tar.gz"}])
+    refusal("couldn't be written", lambda: gone.deploy("prod", built_tag))
+
     # dev: every merge, from the files the run built
     stamp = world.repo.stamp(label="dev", rev="HEAD")
     for name, data in files(stamp["VERSION"]).items():
@@ -612,6 +675,7 @@ def main():
         print("test_pipeline.py")
         attaching(base)
         promoting(base)
+        forward_only(base)
         refusing(base)
         command_line(base)
         deploying(base)

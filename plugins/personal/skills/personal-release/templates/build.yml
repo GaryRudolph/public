@@ -53,9 +53,11 @@ jobs:
           fi
           python3 scripts/build_info.py "${who[@]}" --env >> "$GITHUB_ENV"
 
-      # The repo's build. Put every file that should be kept in dist/, named
-      # <name>-<version>-<platform>-<arch>, with $VERSION as the version. An
-      # image is saved to a file here and pushed by the caller, after the tests.
+      # The repo's build. Put every file people may download in dist/, named
+      # <name>-<version>-<platform>-<arch>, with $VERSION as the version: all of
+      # it is attached to the tag's Release. An image or an app build, which the
+      # caller pushes or uploads after the tests, is saved elsewhere and kept
+      # by a step of its own as store-<something>.
       - name: Build into dist/
         run: |
           mkdir -p dist

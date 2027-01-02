@@ -31,7 +31,7 @@ permissions:
 
 # One deploy to dev at a time, and never stopped halfway.
 concurrency:
-  group: dev
+  group: deploy-dev               # not "dev": a ci.yml grouped by ${{ github.workflow }} would be "Dev"
   cancel-in-progress: false
 
 jobs:
@@ -60,7 +60,6 @@ jobs:
         with:
           pattern: dist-*
           path: dist
-          merge-multiple: true
 
       # Only for a repo with a tap or bucket: a GitHub App with Contents write on
       # them and on nothing else, its client id and key in this GitHub environment.

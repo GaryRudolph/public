@@ -22,7 +22,8 @@ from build_info import Refusal, clean  # noqa: E402
 
 # state is "draft", "prerelease" or "published"; assets are Asset tuples
 Release = namedtuple("Release", "state url id assets upload", defaults=(None, (), None))
-Asset = namedtuple("Asset", "id name digest", defaults=(None,))
+# state is "uploaded", or "starter" for the empty asset a failed upload can leave
+Asset = namedtuple("Asset", "id name digest state", defaults=(None, "uploaded"))
 Deployment = namedtuple("Deployment", "id ref")
 
 TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
@@ -89,8 +90,9 @@ class GitHub:
         found, best = {}, {}
         for item in self._release_list():
             state = "draft" if item["draft"] else "prerelease" if item["prerelease"] else "published"
-            assets = tuple(Asset(int(a["id"]), a["name"], a.get("digest")) for a in item.get("assets") or ())
-            tag, key = item["tag_name"], (RANK[state], any(a.name == MANIFEST for a in assets))
+            assets = tuple(Asset(int(a["id"]), a["name"], a.get("digest"), a.get("state", "uploaded"))
+                           for a in item.get("assets") or ())
+            tag, key = item["tag_name"], (RANK[state], has_manifest(assets))
             if tag not in found or key > best[tag]:
                 found[tag], best[tag] = Release(state, item["html_url"], item.get("id"), assets,
                                                 item.get("upload_url")), key
@@ -346,6 +348,10 @@ class Summary:
                     out.write(self.markdown())
             except OSError as error:
                 print(f"warning: the run summary wasn't written: {clean(error)}", file=sys.stderr)
+
+
+def has_manifest(assets):
+    return any(asset.name == MANIFEST and asset.state == "uploaded" for asset in assets)
 
 
 def artifact_problem(artifact):

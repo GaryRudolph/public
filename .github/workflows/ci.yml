@@ -142,14 +142,25 @@ jobs:
           tar -xzf "$f" -C "$HOME/.local/bin" triage
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      # test-release.sh lints personal-release's workflow templates with it. The
-      # runners ship Go; the module checksum database verifies the download.
+      # test-release.sh lints personal-release's workflow templates with it.
+      # Pinned, and checked against the release's checksums like triage.
       - name: Install actionlint
         env:
           ACTIONLINT_VERSION: "1.7.12"
         run: |
-          go install "github.com/rhysd/actionlint/cmd/actionlint@v${ACTIONLINT_VERSION}"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            arm64|aarch64) arch=arm64 ;;
+            *) echo "::error::no actionlint build for $(uname -m)"; exit 1 ;;
+          esac
+          f="actionlint_${ACTIONLINT_VERSION}_${os}_${arch}.tar.gz"
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O "$base/$f" -O "$base/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          grep " $f\$" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | shasum -a 256 -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$f" -C "$HOME/.local/bin" actionlint
 
       - name: Tool versions
         # sed -n 1p, not head -1: head exits after one line, and under

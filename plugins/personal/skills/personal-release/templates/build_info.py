@@ -60,6 +60,20 @@ def clean(text):
     return f"{text[:len(text) - len(rest)]}: {rest[2:]}" if rest.startswith("::") else text
 
 
+def flat_files(folder):
+    """{name: path} for every file under a folder, which may hold no name twice:
+    each build's artifact arrives in a folder of its own, and they ship as one list."""
+    found = {}
+    for path in sorted(Path(folder).rglob("*")):
+        if not path.is_file():
+            continue
+        if path.name in found:
+            raise Refusal(f"{Path(folder).name}/ holds {clean(path.name)} twice", "a Release's files are one flat list",
+                          next="give each build's files their own names")
+        found[path.name] = path
+    return found
+
+
 def parse_version(text):
     """(major, minor, patch) for a plain X.Y.Z, else None."""
     match = VERSION.fullmatch(text)
