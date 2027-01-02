@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 18:04 UTC. PRs 1 to 6 and 8 merged. PR 7 (adoption kit) is restacking and merges on the Owner's word (C28). PR 9 (`dev.yml` for several components) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
+Status: running, 2027-01-02 18:16 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20).
+Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $10.52 in all.
 
 ## Goal
 
@@ -97,9 +97,9 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, f52c5cc, on the Owner's word (C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
-| 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | ready, at a351148, restacking onto `main`; the Owner said merge (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
+| 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s3 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 9 | - | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
