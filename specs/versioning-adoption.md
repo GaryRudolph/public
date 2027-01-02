@@ -4,7 +4,7 @@ Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 an
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $50 for the run (API-equivalent). Spent ~$28 as of check-in 1 (root $5; children $23: PR 1 $8.60, PR 2 $2, PR 3 $12.34; PR 4 still running, not counted).
+Budget: about $50 for the run (API-equivalent). Spent ~$29 as of check-in 1 (root $5; children $24: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50; PR 4 still running, not counted).
 
 ## Goal
 
@@ -152,19 +152,19 @@ Note: Merged on GitHub at 07:46 UTC, before an answer in chat.
 Kind: merge
 Rec: (a) merge, after PR 2 (b) change something first
 Outcome: decided: merge once the restack is green
-Note: The restack left the diff unchanged, so the root merged it at b3cd2a2, 07:54 UTC.
+Note: The restack left the diff unchanged, so the root merged it at b3cd2a2, 07:53 UTC.
 
 ### C7 A store release stays a pre-release until the store approves it (audit R78)
 Kind: decision
 Rec: (a) yes, and the same promotion run again publishes it (b) keep the decided wording, where submission publishes
 Outcome: decided: wait for the store's approval, and the same promotion run again publishes it
-Note: Under (b) a store rejection finds the version already used up, so flow 2's `+2` is refused. The tooling already does (a), D6.
+Note: Under (b) a store rejection finds the version already used up, so flow 2's `+2` is refused. The tooling already does (a), D6. The Owner asked whether the second run needs a type of its own: no. `promote.py` asks the store again and publishes only when it says live.
 
 ### C9 An npm release skips `beta` (audit R97)
 Kind: decision
-Rec: (a) yes, only `prod` publishes `X.Y.Z` and `beta` takes candidates only (b) keep the decided wording
+Rec: (a) keep the merged wording: `beta` publishes `X.Y.Z` under the `beta` dist-tag, and `prod` moves `latest` to it (b) skip `beta`, so only `prod` publishes `X.Y.Z`
 Outcome: pending
-Note: npm never accepts the same version twice, so under (b) a release promoted to `beta` can't be published again at `prod`.
+Note: The audit's reason was that `prod` couldn't publish the same version twice. `versioning-platforms.md` and `deploy.py` already avoid that by moving `latest`. What is left: under (a) a release found broken in `beta` needs a new patch number.
 
 ### C10 A release branch can close with nothing in flight (audit R151)
 Kind: decision
