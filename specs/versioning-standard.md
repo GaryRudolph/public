@@ -16,7 +16,7 @@ is written into `plugins/`.
 | A tag is a release: the tag push builds and publishes | Two kinds of cut: a candidate, `vX.Y.Z-rc.N`, and the release, `vX.Y.Z`. Each tag is built once and **promoted** through stages |
 | No pre-release suffixes | `-rc.N` on candidates and `-dev` on everything else that isn't a release. Only the real release reads `X.Y.Z` |
 | `version.txt` holds the last release; a dev build is `2.4.0+abc1234` | `version.txt` holds the version `main` is working toward; a dev build is `2.4.1-dev+abc1234` |
-| No stages between the tag and the public | `dev`, `test`, `beta`, `prod` |
+| No stages between the tag and the public | Four stages: `dev`, `test`, `beta`, `prod`. `staging` stays a server environment for demos, outside the stages |
 | Every server environment rebuilds | A tag is built once and the same bytes move |
 | Registries, taps and rolling tags move at the tag | They move at the `prod` promotion, and only forward |
 | A failed release costs its number | A version is used up when it is published, not when it is tagged |
@@ -36,10 +36,14 @@ Contents: [Words](#words) · [Two regimes](#two-regimes) · [Version and build](
 | Term | Means | Values |
 | --- | --- | --- |
 | Stage | Where a build is in its life | `dev`, `test`, `beta`, `prod` |
-| Server environment | Where servers and data run: a cloud project and a domain | dev, test, prod |
+| Server environment | Where servers and data run: a cloud project and a domain | dev, test, prod, and staging for demos |
 | GitHub environment | The GitHub Actions settings object that holds a job's secrets and deploy rules | One per component and stage, such as `api-prod` |
 
 `beta` is a stage with no server environment of its own. It uses prod's.
+`staging` is the reverse: a server environment that is no stage. It is the
+`.show` domain, for showing work to customers, planned for and not stood up
+until a product needs it. Nothing is promoted through it; a demo is
+deployed there by hand from whichever tag is being shown.
 
 ## Two regimes
 
@@ -143,7 +147,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | `prod` | prod | Everyone | Promotion of a release, never of a candidate |
 
 - **Stand up `dev` and `prod` first.** Add `test` when there is something
-  to test that `dev` can't show, and `beta` when there are testers
+  to test that `dev` can't show, and `beta` when there are testers.
+  `staging` is not on this path ([Words](#words))
 - **A repo says which stages it has, and which one a release tag reaches
   by itself.** With a `test` stage that is `test`. With neither `test` nor
   `beta` it can be `prod`: cutting a release then publishes it, with no
