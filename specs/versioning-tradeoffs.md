@@ -1058,6 +1058,10 @@ Decided by the Owner, 2027-01-01:
   under `com.foo.app.*`, which was never what the apps use. Environment
   Domains in `architecture.md` takes precedence over the versioning
   standard on server environments, domains and anything derived from them.
+- **A CLI tied to a server environment may have a formula per stage**
+  (`foo-test`, `foo-staging`), opt-in so the tap stays lean; every other
+  CLI has only `foo-beta` and `foo`. Whether there is a `foo-dev` is open;
+  the draft says no.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism
