@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 06:07 UTC. PR 1 built, its review round running; PR 2 (the flow pictures) building, stacked on it. Next: PR 3 (the cut) once PR 2 is built. Owner: not needed.
+Status: running, 2027-01-02 06:15 UTC. PR 1's review round is finishing and the root can merge it if the gate clears; PR 2 built, in its draft round; PR 3 (the cut) building, stacked on PR 2. Next: merge PR 1, then PR 4 once PR 3's review is done. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -92,8 +92,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | draft | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | session_01BNKwNb43qaATYMJZSHFteP |
-| 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | draft | session_01BNKwNb43qaATYMJZSHFteP |
+| 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
@@ -122,6 +122,7 @@ None yet.
 ## Deviations
 
 1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
+2. **PR 1 and PR 2 are a plain chain, not a GitHub native stack.** Plan: prs.md "Stacks" item 9 makes any stack native. Reality: PR 1 is minutes from merge, and a native stack would have GitHub rewrite PR 2's branch while PR 3 is being built on it. Did: left the pair plain, so PR 2 restacks with `restack.py`; the root makes the stack native from PR 2 up when PR 3 opens.
 
 ## Check-in queue
 
@@ -197,8 +198,8 @@ State: done `da1ae31`, PR 1. core.md, the Cursor rule, personal-release's prose 
 
 Check: `make -C agents -j4 -O validate test`.
 
-#### ⬜ s5 - [exec] Move the flow pictures into the plugin
-State: running session_01BNKwNb43qaATYMJZSHFteP, since 2027-01-02 06:07 UTC
+#### ✅ s5 - [exec] Move the flow pictures into the plugin (done)
+State: done `79d32bb`, PR 2. Scenarios and SVGs under standards/, the generator in personal-release/scripts/flows.py, checked by test-release.
 
 Move `specs/versioning-flows/flows.json` and the SVGs to
 `standards/versioning-flows/`, and `generate.py` to
@@ -212,6 +213,7 @@ Move `specs/versioning-flows/flows.json` and the SVGs to
 A single-component repo can cut a candidate and a release with the new script, and every build reads the new string.
 
 #### ⬜ s1 - [deep] Design note: how the tooling reads state
+State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
 
 Write `personal-release/design.md`. It settles, with the options and the
 choice for each: how "published", "the last published release" and "a
@@ -229,6 +231,7 @@ tag, version and build code).
 Checkpoint: the state model and module layout, which m2.s3 to m5 build on.
 
 #### ⬜ s2 - [exec] `build_info.py`
+State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
 
 The label (`-debug`, `-dev`, `-rc.N`, none) from who is building and which
 tag (`-dev` only when `dev.yml` says so; `-debug` is the default), the
@@ -238,6 +241,7 @@ full string and each part, for a Makefile, a CI step or an IDE build phase
 to call. Tests in `test-release.sh`.
 
 #### ⬜ s3 - [exec] `cut.py` and `cut.yml`, on `main`
+State: running session_01BNKwNbJ9f1ST2AyBZcQFdr, since 2027-01-02 06:15 UTC
 
 `--type rc|release|bump`, `--level major|minor|patch` (default `patch`, relative
 to the last published release; `bump` raises `version.txt` with a commit and
