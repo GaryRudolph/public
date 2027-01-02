@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: check-in 4, 2027-01-02 19:15 UTC. PRs 1 to 9 merged. Next: the rest of the walk, then the closing PR. Owner: needed, 0 items to walk.
+Status: finished, 2027-01-02 19:21 UTC. m1 to m7 done; PRs 1 to 9 merged (PRs 1 and 8 by the root through the gate, the rest by the Owner or on their word); the closing PR (row 10) lands this file. Spent ~$113 (Budget line). Next, outside the run: the review of `main` (D19), and the five adoption handoffs, ghx first. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $105 for the run (API-equivalent), raised from $85 at check-in 3 (D49). Spent ~$89 as of its close (root ~$20; children $69: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.20, PR 5 $12.00, PR 6 $9.30, PR 7 $8.20). Since: PR 7 $11.10 in all, PR 9 $9.90 in all, root ~$29: ~$110, over the budget (C32).
+Budget: about $120 for the run (API-equivalent), raised from $105 at check-in 4 (D60) and from $85 at check-in 3 (D49). Spent ~$113 before the closing PR: root ~$31; children ~$82 (PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 5 $12.00, PR 6 $9.30, PR 7 $11.10, PR 8 $3.20, PR 9 $10.10). The review of `main` is outside it (D19).
 
 ## Goal
 
@@ -100,6 +100,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 | 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 145d6ba, by the Owner (C30) | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 10 | - | `claude/kestrel/plan` | `main` | - | `[skim]` | -, the closing PR: this file, its history and the plan's row in `specs/README.md` | - |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -121,7 +122,7 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 
 ## Decision log
 
-D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the history](versioning-adoption-history.md#decision-log).
+D1 to D11, D18, D20 to D48 and D50 to D59 are settled and in [the history](versioning-adoption-history.md#decision-log).
 
 - **D12, one-way (Owner, 2027-01-02): a store release stays a pre-release until the store approves it.** The same `prod` promotion, dispatched again, then publishes it. No dispatch type of its own. From C7. PRs 4, 8.
 - **D13, one-way (Owner, 2027-01-02): an npm release skips `beta`.** Only `prod` publishes `X.Y.Z`; candidates still go to the `beta` dist-tag. From C9. PRs 4, 8.
@@ -130,76 +131,19 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 - **D16, one-way (Owner, 2027-01-02): an agent needs the Owner's word to cut and to promote past `test`, and the word can be given in advance.** In a plan or in chat, naming the component and the stage. From C8. PRs 4, 8.
 - **D17, one-way (Owner, 2027-01-02): no build code override for an Android hotfix.** Its Play upload goes straight to production when the internal track holds a higher code. Google's docs don't cover that last case, so the first Android app to ship checks it live. From C11. PRs 4, 8.
 - **D19, one-way (Owner, 2027-01-02): `main` is reviewed after this run, in a session of its own with its own budget.** The whole range since `f334cef`, in slices. No later check-in of this run runs a main review. From C15.
-- **D25, reversible: an Android hotfix's bundle waits on the tag's GitHub Release, and the `prod` promotion uploads it.** D17 didn't say where it waits; the standard already keeps bundles there. Undo: cut the clause from the Android bullet in `versioning-platforms.md`. PR 8. Confirmed at check-in 2 (C18).
-- **D27, one-way (Owner, 2027-01-02): a naming rule keeps store files out of a public Release.** A build names such an artifact `store-<something>`, and `release.py` checks nothing. From C17.
-- **D28, one-way (Owner, 2027-01-02): on every registry only `prod` publishes `X.Y.Z`, and `prod` moves npm's `beta` tag to the release.** PyPI and VS Code follow D13. New step m6.s4, and a clause in PR 7's `Done when`. From C21. PR 7.
-- **D29, one-way (Owner, 2027-01-02): the first repo that adopts this makes the three live checks.** `design.md` lists them, and they are the first step of that repo's handoff. From C19. `migrate.md` says so (m6.s2). PR 7.
-- **D37, reversible: `release.json` maps shared code as `"shared": {folder: [components]}`, and refuses nested components, `.` beside others, and two names that give one environment name.** Undo: rename the key or drop the check in `read_config`. PR 6. Confirmed at check-in 3 (C27).
-- **D38, reversible: the changelog check fails a fragment that sits outside every component, and the `no-changelog` label skips the shared-code check too.** Undo: edit `changelog.check`. PR 6. Confirmed at check-in 3 (C27).
-- **D39, reversible: `promote.yml` queues per component with `queue: max`, so two promotions of one component can take turns stage by stage.** GitHub documents the setting: up to 100 wait. Undo: one `promote` group. PR 6. Confirmed at check-in 3 (C27).
-- **D40, reversible: when a cut of more than three components fails after its first push, nothing is undone and the run prints the commands that finish it.** Undo: edit `Cut.push_rest`. PR 6. Confirmed at check-in 3 (C27).
-- **D41, reversible: GitHub's one "latest" mark goes to whichever component published last.** Undo: none needed; a repo can switch it off. PR 6. Confirmed at check-in 3 (C27).
-- **D42, reversible: `prod` moves npm's `beta` tag up to the release and never down**, so a hotfix on an old line can't pull the beta back. Undo: drop "up" in `versioning-platforms.md`, `deploy.py` and `design.md`. PR 7. Confirmed at check-in 3 (C27).
-- **D43, reversible: the live checks of D29, now nine, are one list in `migrate.md`, and three of them run before anything is copied.** The rest need the templates in place, so they run on trial candidates before the first release. Undo: move the list back to `design.md`. PR 7. Confirmed at check-in 3 (C27).
-- **D44, reversible: the version tag ruleset is part of `setup.md`, so new repos get it too.** A repo with rolling tags uses `v*.*.*`. Undo: move it to `migrate.md`. PR 7. Confirmed at check-in 3 (C27).
-- **D45, reversible: `personal-new-project` always writes `release.json`, and asks for stages and artifacts in the one approval it already has.** Undo: ask separately. PR 7. Confirmed at check-in 3 (C27).
-- **D46, reversible: `release_facts.py` imports the templates instead of reading tags its own way, and on a release branch counts from that branch's release.** Undo: edit the script. PR 7. Confirmed at check-in 3 (C27).
-- **D47, reversible: the release skill keeps its by-hand flow for a repo that still has its own `bump_version.py`.** Undo: delete the two mentions once none does. PR 7. Confirmed at check-in 3 (C27).
 - **D49, one-way (Owner, 2027-01-02): `dev.yml` is built for a repo with several components, in this run, and the budget goes up to about $105.** New milestone m7, PR 9. From C26.
-- **D50, reversible: a repo whose only component is a folder needs no `--component`, and `changelog.py release` refuses to run where components are folders.** In PR 6's first report and description, but left out of C27. Undo: edit `Repo.pick`, or drop the check in `changelog.main`. PR 6.
-- **D51, one-way (Owner, 2027-01-02): every adoption handoff evaluates this repo's standard, skill and templates, and ends in a report back that can be used to change them.** In their words: "change the handoffs, to evaluate changes to the public repo / standard / skill for this. My recommendation is to provide a handoff / report back that can be used to make changes". The procedure is `migrate.md` "Report back" (m7.s3), and the five handoffs on `claude/charming-galileo-y9bqez` cite it. PR 9.
-- **D52, reversible: what a component's `dev` holds is a deployment record that `dev.py` writes after each deploy.** A failed deploy is named again by the next merge, and re-running an old run never lowers `dev`. Undo: drop `check` and `record`. PR 9.
-- **D53, reversible: one component's failed build holds back no other's deploy, and deploys of one component queue with `queue: max`.** Undo: require the whole build, or drop the line. PR 9.
-- **D54, reversible: changes are read commit by commit, so one that was later reverted still builds its component.** Undo: compare the two ends. PR 9.
-- **D55, reversible: a pull request that changes only what a cut writes needs no fragment, in a repo with several components.** Undo: `needs_fragment` returns true. PR 9.
-- **D56, reversible: such a repo requires one `builds` check, and not a check per component.** A component a pull request doesn't touch never reports its own. Undo: drop the job and `setup.md` step 8. PR 9.
-- **D57, reversible: a `shared` key may name a lockfile, such as `uv.lock`.** A path in no component and under no `shared` key builds nothing, so the setup says to list it. Undo: refuse it again. PR 9.
-- **D58, reversible: one `dev.yml` serves both kinds of repo.** One with several components deletes the top-level `concurrency` block, and one with a single component carries two permissions it doesn't use and builds on every merge as today. Undo: two templates. PR 9.
-- **D59, reversible: live check 10 is new, and checks 8 to 10 fall to the first repo with several components.** Undo: edit `migrate.md`. PR 9.
+- **D60, one-way (Owner, 2027-01-02): the budget goes up to about $120, for the closing PR and the run's end.** From C32.
 
 ## Deviations
 
 1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
 5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
-6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
-12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
-13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
-14. **PR 5's follow-ups.** m5.s1 (PR 6) makes the `prod` stage and the branch-name pattern work per component, and has `close` refuse a token that can't see drafts, which it reads as withdrawn. `migrate.md` (m6.s2, PR 7) adds three live checks to D29's: whether the App needs the Workflows permission, what `mergeable_state` reads while `branch.yml` runs on the head, and fetching `refs/pull/N/head`. Not built: `+N` from `main` for a model pack, which D26 allows and `cut.py` refuses, since `release.json` can't say that a repo is one. Trigger: the first model pack repo to adopt this.
-15. **PR 6 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it changes the tag and `release.json` contracts. Did: PR 7 waited for its review. m6.s1 (PR 7) also gives `branch.py open` the check `close` has for a token that can't see drafts. m6.s2 says that a renamed component's old tags can't be promoted, and adds two live checks: `generate-notes` refuses a read-only token, and a download URL with `%2F` in the tag works. `dev.yml` and `ci.yml`'s call of `build.yml` don't know components yet: C26.
 16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`. The rest goes to m7.s2 (PR 9), which rewrites the same lines: `monorepo.md`, `setup.md` step 9, the `api/contract` line (C25) and the lines that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
-17. **m7 and PR 9 are new.** Plan: six milestones, PRs 1 to 7, and nothing for the standard's line that `dev.yml` builds the components whose paths changed. Reality: the Owner chose to build it in this run (C26, D49). Did: added both, stacked on PR 7, which has had its review.
-
-18. **m7.s3 is new, and the handoffs changed.** Plan: the per-repo handoffs follow this plan and stay out of it. Reality: the Owner asked mid-run for each to report back (D51). Did: added the step to PR 9, since PR 7's diff is approved, and edited the five handoffs on their own branch. They now start on PR 9's merge instead of PR 7's, ghx's has the live checks, and passbroker's has the two that need several components.
-
 19. **PR 9's follow-ups.** The check now wants a fragment in every component a change touches, and the standard said so only for shared code: the two bullets that state it are fixed in PR 9, as is live check 10, which also settles two things the driver couldn't test. m7.s3 says to cite the public-repo rule from where it lives, and no standard states it, so `migrate.md` says it in a sentence. Left for the review of `main` (D19): a line in the standard about private names in public repos, and `changelog.py check --base`, which flags a first candidate's own entries where no earlier release section exists.
 
 ## Check-in queue
 
-The items of check-ins 1 to 3 are in [the history](versioning-adoption-history.md#check-in-items).
-
-### C30 Merge PR 9 (#270): `dev.yml` for several components, and the report back
-Kind: merge
-Rec: (a) merge at 9eaa059 (b) rework
-Outcome: decided: merge
-Note: Merged on GitHub from the Owner's account, 145d6ba, 19:12 UTC; neither the root nor the driver merged it. Holds up the closing PR and the five handoffs. The gate leaves it: `[study]`, risk tags, scripts and templates.
-
-### C31 PR 9's smaller calls (D52 to D59)
-Kind: decision
-Rec: (a) keep them as built (b) name the one to undo
-Outcome: decided: keep all eight
-Note:
-
-### C29 Two more small calls in PR 6 (D50)
-Kind: decision
-Rec: (a) keep them as built (b) name the one to undo
-Outcome: decided: keep both
-Note: PR 6 merged on C25 with these in it; C27 listed the rest.
-
-### C32 The budget: ~$110 spent against about $105
-Kind: decision
-Rec: (a) raise it to about $120, for the closing PR and the run's end (b) stop after PR 9, and leave the closing PR out
-Outcome: decided: raise it to about $120 and finish
-Note: The review of `main` is outside this budget (D19).
+None open. The items of check-ins 1 to 4 are in [the history](versioning-adoption-history.md#check-in-items).
 
 ## Steps
 
@@ -239,141 +183,27 @@ Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
 ### ✅ m5 - Components (done)
 
-A repo with several components cuts and promotes each on its own, or several in one cut.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ✅ s1 - [exec] Component tags and a cut of several (done)
-State: done `7f51e77`, PR 6. Also per-component `prod` and branch names, and `close` refusing a token that can't see drafts; review fixes in `b330080`.
-
-`--component`, path-prefixed tags and branch names, `release.yml` reading
-the component from the tag's prefix, and `--components "api:minor
-web/app:patch"`: one commit, one tag each, tags pushed three at a time.
-
-#### ✅ s2 - [exec] Shared-code fragments and the changelog index (done)
-State: done `17a7050`, PR 6. The `shared` map in `release.json`, the check and the index template.
-
-The changelog check reads a map of shared folders to the components that
-link them and fails a shared change that lacks a fragment in any of them.
-`changelog-index.md` is the root `CHANGELOG.md` a multi-component repo
-copies.
+- ✅ s1 - [exec] Component tags and a cut of several: `7f51e77`, PR 6 ([#268](https://github.com/GaryRudolph/public/pull/268))
+- ✅ s2 - [exec] Shared-code fragments and the changelog index: `17a7050`, PR 6 ([#268](https://github.com/GaryRudolph/public/pull/268))
 
 ### ✅ m6 - The adoption kit (done)
 
-Everything a per-repo handoff needs to point at.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ✅ s1 - [exec] `release_facts.py` and `personal-new-project` (done)
-State: done `ba276dd`, PR 7. Also `branch.py open` refusing a token that can't see drafts, and the version tag ruleset in `setup.md`; review fixes in `a351148`.
-
-The facts script reports the new things: the labelled build string, the
-last published release, a release in flight, an open release branch, what
-each stage holds. `personal-new-project` scaffolds `version.txt`, the
-workflow templates and, for a monorepo, the changelog index. It asks
-which stages the project has (the default is `dev` and `prod`) and which
-artifacts it ships, writes the repo's stage list where m2.s1's design note
-puts it, and lists the GitHub environments to create, so a new repo is on
-the standard from its first commit and never needs `migrate.md`.
-
-#### ✅ s2 - [exec] `migrate.md` (done)
-State: done `8b64f70`, PR 7; review fixes in `a351148`.
-
-One section per starting point found in the audit (tradeoffs §3): a repo
-on today's standard; a repo that derives versions from tags; a repo whose
-build number is a CI run number and needs `build-offset.txt`; a repo with
-no versions that deploys `main`; an app that uploads every flavor on every
-merge. Each ends in the files to copy and the one-time commands.
-
-#### ✅ s3 - [fast] Retire the old pieces and close the specs (done)
-State: done `11b7830`, PR 7.
-
-Remove `bump_version.py`. Shrink `specs/versioning-standard.md` to a
-pointer at the standard. Set the tradeoffs doc's status to decided and
-applied. Update `specs/README.md`, the skill and plugin READMEs, and
-`AGENTS.md`'s docs table for the new standards files and templates.
-
-#### ✅ s4 - [exec] One `beta` rule for every registry (done)
-State: done `259d24a`, PR 7.
-
-D28. Run `personal-mvb` on the change first. `versioning-platforms.md`: a
-release promoted to `beta` publishes nothing on npm, PyPI or VS Code, whose
-candidates still go there, and `prod` moves npm's `beta` dist-tag to the
-release, so the beta is never behind it. The comment in `deploy.py` says the
-same.
+- ✅ s1 - [exec] `release_facts.py` and `personal-new-project`: `ba276dd`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s2 - [exec] `migrate.md`: `8b64f70`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s3 - [fast] Retire the old pieces and close the specs: `11b7830`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s4 - [exec] One `beta` rule for every registry: `259d24a`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
 
 ### ✅ m7 - `dev.yml` for several components (done)
 
-A merge to `main` in a repo with several components builds and deploys only
-the ones it touched. Added at check-in 3 (D49).
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ✅ s1 - [exec] Build and deploy the components that changed (done)
-State: done `4494e3e`, PR 9. The new `dev.py`; review fixes in `5aba5f1`.
-
-What a component is made of is already in `release.json`: its own folder, and
-each folder under `shared` that lists it. One function in the scripts reads
-that map and says which components a range of commits touches; `dev.yml`,
-`ci.yml`'s call of `build.yml` and the changelog check all use it, and
-`release.json` gets no new key. `build.yml` takes a component and names its
-artifact for it. `dev.yml` runs the build and the deploy once per touched
-component, each in that component's `dev` GitHub environment (`api-dev`) and
-its own concurrency group. The range starts at the commit that component last
-deployed to `dev`, not at the push's `before`: a run that failed, or that a
-newer one replaced while it waited, must not lose its changes. A component
-never deployed counts as touched, one with no `dev` stage is built by no
-merge, and a merge that touches none deploys nothing and passes. A repo with one
-component at its root behaves exactly as it does now.
-
-#### ✅ s2 - [exec] The changelog check by component, and the setup that describes it (done)
-State: done `3d50c1f`, PR 9; review fixes in `5aba5f1`, text fixes in `9eaa059` (Deviation 19).
-
-A change inside a component's folder needs a fragment in that component, as
-a shared change already does in each that links it; `no-changelog` still skips
-both. `setup.md` "Several components" says how to set up `dev.yml` and
-`ci.yml`, and that `api/contract` goes under `shared` with the clients that use it
-(C25). `migrate.md` and `personal-new-project` lose the lines that say no
-`dev.yml` exists for such a repo. Also from Deviation 16: `monorepo.md` says a
-repo with one shipping unit keeps its `version.txt` at the root, and
-`setup.md` step 9 says when `release.json` is written, as D45 has it.
-
-#### ✅ s3 - [exec] The report back from an adopting repo (done)
-State: done `20dd524`, PR 9.
-
-Every handoff that adopts this standard ends by saying what the repo showed
-about the standard, the skill and the templates, in a form a session here can
-act on (D51). `migrate.md` gains a last section, "Report back", and is the
-only place that says how; each handoff cites it. It says:
-
-- The adopting session changes nothing in this repo. It works around what
-  doesn't fit, and reports it.
-- When: once the adoption PR is merge-ready, and finished when the trial
-  candidates have run. For a plan, at the end of its run. A finding that would
-  hit the next repo too is reported as soon as it is found.
-- What counts: a live check that came out wrong, a template changed outside
-  its fill-in places, a rule that didn't fit or that two places state
-  differently, a step in `migrate.md` that was missing, wrong or out of order,
-  and a guess the session had to make.
-- Each finding is one row: the file and section here, what happened and the
-  evidence, its kind (standard, skill, template or guide), the change it
-  proposes, and whether it blocks the next repo.
-- The form: a prompt for a session on this repo, with the header of
-  `session-handover.md` and the rows in it, printed in chat and kept in the
-  adoption PR's description, where the next repo reads what blocks it. With
-  nothing to change it is one line, plus the live checks' answers.
-- This repo is public, so a private repo's code, names and data stay out of
-  the rows. They describe the shape instead ("a repo with two web
-  components").
-- The session that gets the prompt checks each row against `main`, scores a
-  rule change with `personal-mvb`, and asks the Owner which to make. A row that
-  blocks the next repo is merged before that repo starts.
-
-"The first repo" section points to it for a wrong live check, and says that
-checks 8 and 9 fall to the first repo with several components. The same
-section of `migrate.md` on today's standard says a hand-edited `Unreleased`
-moves to fragments, while `setup.md` says to leave it for the next cut to fold
-in: `setup.md` is right, and `migrate.md` says the same.
-
-`personal-mvb`, run on this proposal: keep, goals 1 and 3. Agents don't do it
-unasked: in the retro of 2026-12-11 the Owner had to ask mid-session for a
-prompt to update the standards, and this tooling has only ever run against
-fakes. It costs the Owner one paste per repo, and none when there is nothing to
-change. The public-repo rule is cited from where it lives, not restated.
+- ✅ s1 - [exec] Build and deploy the components that changed: `4494e3e`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
+- ✅ s2 - [exec] The changelog check by component, and the setup that describes it: `3d50c1f`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
+- ✅ s3 - [exec] The report back from an adopting repo: `20dd524`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
 
 ## Open questions
 
