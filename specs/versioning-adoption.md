@@ -98,7 +98,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
-| 8 | - | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | - | session_01BNKwNXfWgGYQFJ4565KZ5C |
+| 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | draft | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -123,7 +123,7 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 
 - **D12, one-way (Owner, 2027-01-02): a store release stays a pre-release until the store approves it.** The same `prod` promotion, dispatched again, then publishes it. No dispatch type of its own. From C7. PRs 4, 8.
 - **D13, one-way (Owner, 2027-01-02): an npm release skips `beta`.** Only `prod` publishes `X.Y.Z`; candidates still go to the `beta` dist-tag. From C9. PRs 4, 8.
-- **D14, one-way (Owner, 2027-01-02): a release branch can also close when nothing cut on it is in flight.** The dry run lists the commits `main` doesn't have. From C10. PRs 5, 8.
+- **D14, one-way (Owner, 2027-01-02): a release branch can also close when nothing was cut on it, or everything cut on it was withdrawn.** A branch with a published or submitted release still closes only after its merge back. The dry run lists the commits `main` doesn't have. From C10. PRs 5, 8.
 - **D15, one-way (Owner, 2027-01-02): a version is used up when its GitHub Release is published at `prod`.** Testers don't count. An artifact whose tag is its publication stays used up at the cut. From C6. PR 8.
 - **D16, one-way (Owner, 2027-01-02): an agent needs the Owner's word to cut and to promote past `test`, and the word can be given in advance.** In a plan or in chat, naming the component and the stage. From C8. PRs 4, 8.
 - **D17, one-way (Owner, 2027-01-02): no build code override for an Android hotfix.** Its Play upload goes straight to production when the internal track holds a higher code. Google's docs don't cover that last case, so the first Android app to ship checks it live. From C11. PRs 4, 8.
@@ -226,7 +226,7 @@ A hotfix, a store rejection and a release of an earlier candidate all work, on o
 `branch.yml -f action=open|close`, from `main` or from the branch. Open
 creates `release/<component>/vX.Y` at a tag (`latest` by default) and
 refuses a second one. Close checks the release was promoted to `prod` and
-the branch's PR merged, or that nothing cut on the branch is in flight
+the branch's PR merged, or that nothing was cut on the branch or all of it was withdrawn
 (D14; its dry run lists the commits `main` lacks), merges that PR itself only when it is open, up to
 date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
 or a commit, opens the branch itself when `main` has moved past, and on a
