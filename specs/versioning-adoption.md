@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 08:37 UTC. PR 4 (build, release and promote) merged by the Owner; PR 5 (release branches) building, restacking onto `main`; PR 8 (check-in 1's answers in the standard) finishing its review round. Next: check-in 2, once PR 8 is ready. Owner: not needed.
+Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 5 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $50 for the run (API-equivalent). Spent ~$29 as of check-in 1 (root $5; children $24: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50; PR 4 still running, not counted).
+Budget: about $50 for the run (API-equivalent). Spent ~$54 as of check-in 2 (root $13; children $41: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.00, PR 5 $1.40 so far). Over budget: C20.
 
 ## Goal
 
@@ -98,7 +98,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 5 | - | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` | - | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
-| 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | draft | session_01BNKwNXfWgGYQFJ4565KZ5C |
+| 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -134,6 +134,8 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 - **D22, reversible: a build a store still has before `prod`, as in TestFlight's external review, is recorded `submitted` and doesn't hold `prod` back.** Undo: refuse it in `Promote.apply`. PR 4.
 - **D23, reversible: one promote job per stage, each in its own GitHub environment, with a tap written by an App token from that environment.** A stage's job sees only its own secrets. Undo: one job and repo secrets. PR 4.
 - **D24, reversible: `actionlint` is pinned in this repo's CI and its `client-id` messages are ignored for `cut.yml`, `dev.yml` and `promote.yml`.** 1.7.12, the newest, doesn't know the input. Undo: drop the ignores when a release does. PR 4.
+- **D25, reversible: an Android hotfix's bundle waits on the tag's GitHub Release, and the `prod` promotion uploads it.** D17 didn't say where it waits; the standard already keeps bundles there. Undo: cut the clause from the Android bullet in `versioning-platforms.md`. PR 8.
+- **D26, reversible: cut steps 1, 3 and 7 let a model pack be cut again as `+N` from `main`, and never lower `version.txt`.** Undo: revert those sentences with the `build` bullet. PR 8.
 
 ## Deviations
 
@@ -143,6 +145,7 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 10. **PR 8 and step m3.s4 added.** Plan: seven PRs. Reality: check-in 1 decided changes to the merged standard (D18). Did: a prose PR of its own off `main`, limited to `standards/`, since PR 4 holds `personal-release/`. PR 4 takes the walk's answers that fall in its files.
 11. **`release.py` and `deploy.py` are templates of their own.** Plan: the Shape section lists neither. Reality: `release.yml`'s logic is testable only as a script, and the deploy hook m3.s3 asks for needs a file the repo fills in. Did: accepted both.
 12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
+13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
 
 ## Check-in queue
 
@@ -154,13 +157,25 @@ Rec: (a) merge (b) change something first
 Outcome: decided: merge
 Note: The Owner merged it on GitHub at 08:35 UTC, as 7481434.
 
+### C20 The run is over its budget
+Kind: decision
+Rec: (a) raise it to about $85 and finish the plan (b) finish m4, then stop and plan m5 and m6 later (c) stop now and close PR 5
+Outcome: pending
+Note: About $54 of $50 is spent. What is left, by what PRs 1 to 4 cost: PR 5 about $11 more, PRs 6 and 7 about $6 each, the closing PR and the root about $7.
+
 ### C17 Is a naming rule enough to keep store files out of a public Release?
 Kind: decision
 Rec: (a) yes: a build names such an artifact `store-<something>`, and `release.py` leaves it out (b) make `release.py` refuse the file types that give it away, in PR 5
 Outcome: pending
-Note: `/code-review` found that an image saved in `dist/` would be attached to the Release. It is public only where the repo is public, whose code is public too. `release.py` doesn't check that the rule was followed.
+Note: `/code-review` found that an image saved in `dist/` would be attached to the Release. It is public only where the repo is public, whose code is public too. `release.py` doesn't check that the rule was followed. Since PR 8 an Android hotfix's bundle belongs on the Release (D25), so a refusal by file type would need an exception.
 
-### C18 PR 4's small calls (D20 to D24, `release.py` and `deploy.py`)
+### C21 Does the npm rule for `beta` cover PyPI and VS Code too?
+Kind: decision
+Rec: (a) yes: on every registry only `prod` publishes `X.Y.Z`, and `prod` also moves npm's `beta` tag to the release (b) PyPI and VS Code as in (a), and npm's `beta` tag stays on the last candidate (c) npm only, as it is now
+Outcome: pending
+Note: Neither registry takes a version twice, which was the reason for D13. At `prod`, `foo-beta` already moves so that the beta is never behind the release; npm's `beta` tag doesn't. The change would go in PR 7.
+
+### C18 The small calls in PRs 4 and 8 (D20 to D26, `release.py` and `deploy.py`)
 Kind: decision
 Rec: (a) keep them all as built (b) name the one to undo
 Outcome: pending
@@ -192,7 +207,7 @@ Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 - ✅ s2 - [exec] `build_info.py`: `130e474`, PR 3 ([#264](https://github.com/GaryRudolph/public/pull/264))
 - ✅ s3 - [exec] `cut.py` and `cut.yml`, on `main`: `b4ae680`, PR 3 ([#264](https://github.com/GaryRudolph/public/pull/264))
 
-### ⬜ m3 - A tag is built once and promoted
+### ✅ m3 - A tag is built once and promoted (done)
 
 The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
 
@@ -230,8 +245,8 @@ artifact type; the template ships the CLI case (tap and bucket, with the
 `-beta` formula) as the worked one, with the non-prod tap's `foo-test` and
 `foo-staging` for a CLI tied to a server environment.
 
-#### ⬜ s4 - [exec] Write check-in 1's answers into the standard
-State: running session_01BNKwNXfWgGYQFJ4565KZ5C, since 2027-01-02 08:21 UTC
+#### ✅ s4 - [exec] Write check-in 1's answers into the standard (done)
+State: done `3d9278a`, PR 8. D12 to D17, the readings and the three contradictions, in five standards files.
 
 In PR 8, off `main`, in `standards/` only. Run `personal-mvb` on the
 changes first. `versioning.md`, `versioning-platforms.md` and
@@ -263,8 +278,8 @@ the branch's PR merged, or that nothing was cut on the branch or all of it was w
 date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
 or a commit, opens the branch itself when `main` has moved past, and on a
 release branch tags the next patch, or with `--level build` the same
-version again as `+N`, which it refuses once anybody has received that
-version.
+version again as `+N`, which it refuses once that version is used up
+(D15).
 
 #### ⬜ s2 - [exec] The locks and the refusals
 State: running session_01BNKwNZD6jqMfSP2DJjBdzs, since 2027-01-02 08:32 UTC
