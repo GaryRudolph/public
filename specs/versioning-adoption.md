@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 4 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 3 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -188,7 +188,7 @@ Note: The Owner: you can cut `api` without cutting `web/app` if nothing changed 
 ### C28 Merge PR 7, the adoption kit ([#269](https://github.com/GaryRudolph/public/pull/269), `[study]` `[security]` `[hotspot]`)
 Kind: merge
 Rec: (a) merge, after PR 6 and its restack (b) change something first
-Outcome: pending
+Outcome: decided: (a) merge, after PR 6 and its restack
 Note:
 
 ### C26 Build `dev.yml` for a repo with several components, and how far may the budget go?
