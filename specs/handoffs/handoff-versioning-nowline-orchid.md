@@ -71,7 +71,7 @@ Gotchas:
 - The oss-released dispatch to the commercial repo moves from the tag push to nowline's prod promotion.
 - Workflow renames can break cloud identity conditions and GitHub environment rules that name a workflow file or a tag pattern. Find them under infra/ and change them in the same PR as the rename, applied to dev first.
 - The MCP registry is published at the prod promotion only.
-- Live checks 8 and 9 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
+- Live checks 8 to 10 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
 
 Rules for this work:
 - Every step proves its workflow with a dry run. No step pushes a tag, cuts, promotes, deploys to prod or publishes to npm, the Marketplace, Open VSX or the MCP registry for real: the first real cut is the Owner's.

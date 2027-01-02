@@ -58,7 +58,7 @@ For the Owner, as the plan's open questions (personal-walk, one per turn):
 Gotchas:
 - The signature is checked by prefix and Apple serves one live version of a pack to every installed app. Until pack ids carry the contract, a new model uploaded to the Prod record reaches every installed version and each rebuilds its index. Order the steps so ids change before any new model is uploaded.
 - The standard has a pack that fails in test cut again from main as +2. cut.py refuses that today, because release.json can't say that a component is a pack. This is the first repo with one: report it as soon as the plan reaches it, and plan the packs' second cut on the fix.
-- Live checks 8 and 9 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
+- Live checks 8 to 10 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
 - A TestFlight build expires after 90 days; a tag older than that is cut again.
 - This clone may be shallow, which makes the commit count wrong: fetch full history before computing a build code or the offset.
 

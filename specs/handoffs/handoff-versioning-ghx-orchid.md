@@ -63,7 +63,7 @@ Ask the Owner, in chat, before building the promote step:
 Live checks (migrate.md "The first repo"): this is the first repo, so they are yours, in the order that section gives. Write each answer in the PR.
 - Before you copy anything: 1 and 6 yourself (1 makes a draft Release and deletes it, and pushes no tag). 7 needs a read-only token, so hand the Owner its commands.
 - 2 to 5 need the templates on main and a trial candidate. Once the PR has merged, hand the Owner the commands in order, and read the results.
-- 8 and 9 need several components, so a later repo makes them.
+- 8 to 10 need several components, so a later repo makes them.
 
 Rules for this work:
 - Prove each workflow with its dry run. Don't push a tag, cut, promote or publish for real: the first real cut is the Owner's.

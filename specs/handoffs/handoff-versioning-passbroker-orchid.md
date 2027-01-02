@@ -60,7 +60,7 @@ For the Owner, as the plan's open questions (personal-walk, one per turn):
 
 Gotchas:
 - Workflow renames can break cloud identity conditions and GitHub environment rules that name a workflow file or a tag pattern. Find them under infra/ and change them in the same PR as the rename, applied to dev first.
-- Live checks 8 and 9 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
+- Live checks 8 to 10 in migrate.md need a repo with several components, which ghx isn't. They are this run's, unless another repo's report back has answered them.
 - If Android ships first here, its first hotfix checks live what Google's docs leave open (versioning-platforms.md, the bullet on an Android hotfix). Put the answer in the report back.
 - Nothing has been cut here, so there is no release in flight and no tag history to keep.
 
