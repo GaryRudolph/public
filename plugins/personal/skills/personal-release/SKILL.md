@@ -118,7 +118,8 @@ The flow is versioning.md "Release branches"; by hand until `branch.yml`:
 2. PR the fix against the branch.
 3. **Release from it** ("Cut a release" step 4) with `level=patch`.
 4. **Bring it back**: merge `main` into the branch, open the branch's PR to
-   `main` and merge it. `main`'s `version.txt` is never lowered.
+   `main`, label it `no-changelog` (the release already folded the fragment)
+   and merge it. `main`'s `version.txt` is never lowered.
 5. **Delete the branch** once the release is in `prod` and that PR has
    merged.
 6. **Android Play**, while the build code is the plain commit count:
