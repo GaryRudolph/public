@@ -1,0 +1,101 @@
+# Branch workflow: copy to .github/workflows/branch.yml, with branch.py,
+# build_info.py and github.py in scripts/.
+#
+# Opens a release branch, release/vX.Y, at a tag, or closes it: checks it is
+# done with, merges its pull request if that is open, up to date and green, and
+# deletes it. It resolves nothing. A dry run, the default, changes nothing and
+# ends with the command that does it for real. Run it from main or from the
+# release branch.
+#
+#   gh workflow run branch.yml -f action=open -f tag=v0.2.1
+#
+# Needs the release App cut.yml uses, here with Contents and Pull requests read
+# and write, and Actions and Deployments read, in the same `release` GitHub
+# environment. It merges with the App's token, not GITHUB_TOKEN: a
+# GITHUB_TOKEN merge starts no workflow, and main's new commit has to reach
+# dev.yml.
+name: Branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "open a release branch, or close the one that is open"
+        type: choice
+        options: [open, close]
+        required: true
+      tag:
+        description: "open only: latest, or a tag such as v0.2.1 or v0.2.1+2"
+        type: string
+        default: latest
+      dry_run:
+        description: "true shows what it would do and changes nothing; false does it"
+        type: boolean
+        default: true
+
+run-name: "Branch ${{ inputs.action }}${{ inputs.dry_run && ' (dry run)' || '' }}"
+
+# Everything is done with the App's token; GITHUB_TOKEN gets nothing.
+permissions: {}
+
+# cut.yml's group, so a branch is never opened or closed under a cut. A dry run
+# has a group of its own: GitHub keeps one run waiting in a group.
+concurrency:
+  group: cut${{ inputs.dry_run && format('-dry-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  branch:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - name: Refuse a run from another branch than main or a release branch
+        if: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
+        run: |
+          printf '%s\n\n' \
+            'Refused to open or close a release branch: this run was dispatched on another branch' \
+            'Why: it runs from main or from the release branch itself' \
+            'Did: nothing' \
+            'Next: dispatch it again on main' | tee -a "$GITHUB_STEP_SUMMARY" >&2
+          exit 1
+
+      - name: Get the release App's token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-contents: write
+          permission-deployments: read
+          permission-pull-requests: write
+
+      - name: Check out the branch it was dispatched on, with the whole history
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0              # what was cut on the branch is read from it
+          token: ${{ steps.app.outputs.token }}
+
+      # Two steps for one script, so the run's step list says which happened.
+      - name: Show what would happen to the release branch, and change nothing
+        if: ${{ inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ACTION: ${{ inputs.action }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          at=()
+          if [ "$ACTION" = open ]; then at=(--tag "$TAG"); fi
+          python3 scripts/branch.py --action "$ACTION" "${at[@]}" --dry-run
+
+      - name: Open or close the release branch
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ACTION: ${{ inputs.action }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          at=()
+          if [ "$ACTION" = open ]; then at=(--tag "$TAG"); fi
+          python3 scripts/branch.py --action "$ACTION" "${at[@]}"

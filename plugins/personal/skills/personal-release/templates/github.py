@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What GitHub says, and the run summary. Copy to scripts/github.py.
 
-Imported by cut.py, release.py, promote.py and deploy.py, never run. Every call to GitHub goes
+Imported by cut.py, release.py, promote.py, branch.py and deploy.py, never run. Every call to GitHub goes
 through `gh api` here, so the tests can put a fake in its place. Needs
 build_info.py beside it, Python 3.9's standard library, and `gh` for a repo
 whose origin is on GitHub (GH_TOKEN in a workflow, `gh auth login` elsewhere).
@@ -25,6 +25,10 @@ Release = namedtuple("Release", "state url id assets upload", defaults=(None, ()
 # state is "uploaded", or "starter" for the empty asset a failed upload can leave
 Asset = namedtuple("Asset", "id name digest state", defaults=(None, "uploaded"))
 Deployment = namedtuple("Deployment", "id ref")
+# state is "open" or "closed". head and merge_sha are commits. mergeable (True, False, or None while
+# GitHub works it out) and merge_state are only in the answer for one pull request
+Pull = namedtuple("Pull", "number url state merged head merge_sha draft mergeable merge_state",
+                  defaults=(None, False, None, None))
 
 TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
 
@@ -209,6 +213,33 @@ class GitHub:
         if tag in self._drafts:
             self._api(f"releases/{self._drafts.pop(tag)}", method="DELETE")
 
+    def _pull(self, item):
+        return Pull(int(item["number"]), item["html_url"], item["state"], bool(item.get("merged_at")),
+                    item["head"]["sha"], item.get("merge_commit_sha"), bool(item.get("draft")),
+                    item.get("mergeable"), item.get("mergeable_state"))
+
+    def pulls(self, base, head=None):
+        """Every pull request into `base`, open or not. With `head`, only those from
+        that branch of this repo: a fork's branch of the same name isn't it."""
+        path = f"pulls?state=all&base={quote(base, safe='')}&per_page=100"
+        if head:
+            path += f"&head={quote(self.name.split('/')[0] + ':' + head, safe=':')}"
+
+        def ours(item):
+            source = (item["head"].get("repo") or {}).get("full_name") or ""
+            return head is None or (item["head"].get("ref") == head and source.lower() == self.name.lower())
+
+        return [self._pull(item) for page in self._api(path) for item in page
+                if item["base"]["ref"] == base and ours(item)]
+
+    def pull(self, number):
+        return self._pull(self._api(f"pulls/{int(number)}")[0])
+
+    def merge_pull(self, number, sha):
+        """Squash-merge a pull request whose head is still `sha`: GitHub refuses a moved one."""
+        self._api(f"pulls/{int(number)}/merge", method="PUT", body={"sha": sha, "merge_method": "squash"},
+                  what=f"pull request #{int(number)} couldn't be merged")
+
 
 class NoGitHub:
     """For an origin that is a path on disk, or none: a scratch repo or a test.
@@ -254,6 +285,39 @@ class NoGitHub:
 
     def record_deployment(self, ref, environment, description, url=None):
         return None
+
+    def pulls(self, base, head=None):
+        return None
+
+    def pull(self, number):
+        return None
+
+    def merge_pull(self, number, sha):
+        return None
+
+
+def promoted(github, environment, tag):
+    """Whether a promotion of the tag to the environment ever succeeded, a store submission included."""
+    return any(deployment.ref == tag and github.succeeded(deployment.id) is not None
+               for deployment in github.deployments(environment) or ())
+
+
+def in_flight(repo, github, releases):
+    """The release tags cut and not yet in prod, the highest first. A store
+    submission is in prod. One stops counting once a higher release that
+    descends from it is there: its fix went out under another number.
+    `releases` is GitHub's {tag: Release}, or None, which counts every one as out."""
+    if releases is None:
+        return []
+    shipped, waiting = [], []
+    for tag in sorted((tag for tag in repo.tags() if not tag.candidate), key=lambda tag: tag.key(), reverse=True):
+        state = repo.release_state(tag, releases)
+        if state == "published" or state == "unpublished" and promoted(github, "prod", tag.name):
+            shipped.append(tag.name)
+        elif state == "unpublished" and not any(
+                repo.is_ancestor(f"refs/tags/{tag.name}", f"refs/tags/{higher}") for higher in shipped):
+            waiting.append(tag)
+    return waiting
 
 
 def _on_disk(url):
@@ -379,9 +443,13 @@ def refused(verb, refusal, asked):
     summary.add("Why", refusal.why)
     summary.add("Did", refusal.did)
     if refusal.prompt:
-        prose, *commands = refusal.prompt.split("\n")
-        wrapped = textwrap.wrap(prose, 78, break_long_words=False, break_on_hyphens=False)
-        summary.add("Prompt", lines=[*map(clean, wrapped), *commands])
+        lines = []
+        for line in refusal.prompt.split("\n"):
+            if line.startswith(("gh ", "git ", "python3 ")):  # a command to copy stays whole
+                lines.append(line)
+            else:
+                lines += map(clean, textwrap.wrap(line, 78, break_long_words=False, break_on_hyphens=False))
+        summary.add("Prompt", lines=lines)
     if refusal.next:
         summary.add("Next", refusal.next)
     return summary

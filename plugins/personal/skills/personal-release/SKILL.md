@@ -30,14 +30,14 @@ stage.
 
 The standard is ahead of the tooling. In `templates/` now, for one root
 component: `cut.yml` with `cut.py` (a candidate, a release or a raise of the
-working version, on `main`), `build.yml`, `dev.yml`, `release.yml` with
-`release.py` (a tag built once and attached to its Release), `promote.yml` with
-`promote.py` and `deploy.py` (that build moved stage by stage),
+working version, on `main` or a release branch), `build.yml`, `dev.yml`,
+`release.yml` with `release.py` (a tag built once and attached to its Release),
+`promote.yml` with `promote.py` and `deploy.py` (that build moved stage by
+stage), `branch.yml` with `branch.py` (a release branch opened and closed),
 `build_info.py` and the changelog check. Still waiting:
 
 | Flow | Waits for | Today |
 | --- | --- | --- |
-| Release branches | `branch.yml`, `branch.py`, the cut's `at` | "Hotfix" below, by hand |
 | Several components | component tags in `cut.py` | One root component per repo |
 
 `templates/bump_version.py` is the earlier flow, there until it is removed:
@@ -69,10 +69,7 @@ summary, then run the command it ends with, which carries `-f dry_run=false`.
   `gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta`. `tag=latest`
   is the default. Rolling back is promoting an earlier release. Past `test`,
   run it for real only on the Owner's word (above)
-- **Branch**, once the repo has the workflow:
-  `gh workflow run branch.yml -f action=open -f tag=v0.2.1`, the fix by PR, then
-  `cut.yml -f type=release -f at=release/v0.2`, bring the branch back to `main`,
-  and `branch.yml -f action=close`
+- **Branch**, where the repo has the workflow: "Hotfix" below
 
 ## Start with the facts
 
@@ -106,7 +103,9 @@ the next version.
 2. **Check the changelog.** `python3 scripts/changelog.py preview` should
    describe what ships. Offer to fill gaps from the commits, but don't invent
    entries.
-3. **Dry run.** `gh workflow run cut.yml -f type=<type> -f level=<level>`, or
+3. **Dry run.** One release is in flight at a time: once one is cut, nothing
+   else is until it is in `prod` or withdrawn, and the dry run says so.
+   `gh workflow run cut.yml -f type=<type> -f level=<level>`, or
    with no workflow `python3 scripts/cut.py --type <type> --level <level>
    --dry-run`. A refusal says what to fix, with a prompt where an agent can.
 4. **Cut.** On the Owner's word, run the command the dry run ends with. With
@@ -120,8 +119,9 @@ the next version.
      then, on the Owner's word, the command it ends with).
    - Without them: the repo's own jobs build and publish. Publish a release's
      draft once the version has shipped, on the Owner's word:
-     `gh release edit vX.Y.Z --draft=false --latest`. Until then the next cut
-     doesn't count it as the last published release.
+     `gh release edit vX.Y.Z --draft=false --latest` (`--latest=false` for a
+     hotfix older than a published release). Until then the next cut doesn't
+     count it as the last published release.
 
 Never put `+sha` into a published version field (`package.json`,
 `pyproject.toml`, `Info.plist`, the Play `versionName`).
@@ -130,30 +130,40 @@ form.
 
 ## Hotfix
 
-The flow is versioning.md "Release branches"; by hand until `branch.yml`:
+The flow is versioning.md "Release branches". Each dispatch is a dry run
+first, and a refusal says what is missing, with a prompt where an agent can
+fix it. On a laptop, `scripts/branch.py` and `scripts/cut.py` take the same
+values as flags.
 
-1. **Open the branch** at the released tag, one per component at a time:
-   `git switch -c release/v2.4 v2.4.1`, then push. Cut nothing from `main`
-   while it's open.
-2. PR the fix against the branch.
-3. **Release from it**, as the next patch, on the Owner's word (its tag then
-   builds and promotes like any other):
-   - With `cut.py`, which cuts only on `main` for now, by hand on the branch:
-     write the version into `version.txt` and the fields that follow it,
-     `python3 scripts/changelog.py release X.Y.Z`, commit `release vX.Y.Z`,
-     `git tag -a vX.Y.Z -m vX.Y.Z`, and push the branch and the tag.
-   - Without it: `release.yml` with `--ref release/vX.Y`, or
-     `bump_version.py patch --line vX.Y`.
-4. **Bring it back**: merge `main` into the branch, open the branch's PR to
+While the branch is open nothing is cut from `main`, and only its tags are
+promoted, or a release back to a stage it has been in.
+
+1. **Open** at the released tag: `gh workflow run branch.yml -f action=open -f
+   tag=v0.2.1` (`latest`, the default, is the newest published release). A
+   release of a candidate `main` has moved past skips this: its cut opens the
+   branch.
+2. **PR the fix into the branch.**
+3. **Cut on it**, on the Owner's word: `gh workflow run cut.yml -f type=release
+   -f at=release/v0.2`. For a release that isn't published yet, as after a
+   store's rejection, `-f level=build` keeps the version, as `v0.2.1+2`. For
+   the candidate case, `-f at=v0.2.1-rc.2`.
+4. **Promote** it to `prod`, on the Owner's word.
+5. **Bring it back**: merge `main` into the branch, open the branch's PR to
    `main`, label it `no-changelog` (the release already folded the fragment)
-   and merge it. `main`'s `version.txt` is never lowered. With `cut.py` it ends
-   above the release: when `main` isn't already, raise it and the fields that
-   follow it to the next patch in that merge.
-5. **Delete the branch** once the release is in `prod` and that PR has
-   merged.
-6. **Android Play**: never override the build code. The Play upload goes
-   straight to production when the internal track holds a higher code; the
-   first Android app checks it live. iOS needs nothing.
+   and merge it. Leave `version.txt` above the release.
+6. **Close**: `gh workflow run branch.yml -f action=close`. It merges that PR
+   itself when it is up to date and green.
+
+**By hand**, in a repo with no `scripts/cut.py`: `git switch -c release/v2.4
+v2.4.1` and push, one branch at a time, and cut nothing from `main` while it is
+open. PR the fix into it, release from it as the next patch on the Owner's word
+(`release.yml` with `--ref release/vX.Y`, or `bump_version.py patch --line
+vX.Y`), bring it back as in step 5, and delete it once the release is in `prod`
+and that PR has merged.
+
+**Android Play**: never override the build code. The Play upload goes straight
+to production when the internal track holds a higher code; the first Android
+app checks it live. iOS needs nothing.
 
 ## Contract versions (Regime 1)
 

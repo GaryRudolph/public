@@ -30,6 +30,8 @@ NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"({NUMBER})\.({NUMBER})\.({NUMBER})")
 STAGES = ("dev", "test", "staging", "beta", "prod")
 BRANCH_ROOM = 99  # commits above the branch point that the build code has room for
+# a release branch of the root component: release/v0.2. m5.s1 puts a component's path before the vX.Y
+RELEASE_BRANCH = re.compile(rf"release/v{NUMBER}\.{NUMBER}")
 FIELDS = ("VERSION", "SHA", "BUILD_CODE", "BUILD_VERSION", "RELEASE", "COMMIT", "DIRTY")
 
 
@@ -82,6 +84,10 @@ def parse_version(text):
 
 def version_text(version):
     return ".".join(str(part) for part in version)
+
+
+def release_branch_name(version):
+    return f"release/v{version[0]}.{version[1]}"
 
 
 class Tag:
@@ -189,11 +195,83 @@ class Repo:
         """`git status --porcelain`, one line per change."""
         return self.git("status", "--porcelain", "--untracked-files=normal").splitlines()
 
+    # origin and its release branches
+
+    def has_origin(self):
+        return self.try_git("remote", "get-url", "origin") is not None
+
+    def release_branches(self):
+        """{name: head} of the release branches on origin, which is what "open" means."""
+        if not self.has_origin():
+            return {}
+        result = self.result("ls-remote", "--heads", "origin", "refs/heads/release/*")
+        if result.returncode != 0:
+            error = result.stderr.strip().splitlines()
+            raise Refusal("origin can't be read", clean(" / ".join(error[-3:])),
+                          next="fix the access to origin, then run it again")
+        heads = (line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
+        found = {ref[len("refs/heads/"):]: sha for sha, ref in heads}
+        return {name: sha for name, sha in sorted(found.items()) if RELEASE_BRANCH.fullmatch(name)}
+
+    def have(self, commit, ref):
+        """Make sure `commit` is here, fetching `ref` from origin when it isn't."""
+        if self.rev(commit):
+            return
+        self.result("fetch", "-q", "--no-tags", "origin", ref)
+        if not self.rev(commit):
+            raise Refusal(f"{clean(ref)} can't be fetched", f"its commit {commit[:7]} isn't here",
+                          next="run git fetch origin, then run it again")
+
+    def is_ancestor(self, commit, of):
+        result = self.result("merge-base", "--is-ancestor", commit, of)
+        if result.returncode not in (0, 1):
+            raise Refusal("git merge-base failed", clean(result.stderr.strip()))
+        return result.returncode == 0
+
+    def first_parents(self, rev):
+        """`rev` and its first-parent history, newest first."""
+        return self.git("rev-list", "--first-parent", rev).split()
+
+    def own_commits(self, tip, line=None):
+        """(commits, branch point): the first-parent commits above where `tip`
+        left main, newest first, and that commit. On main: ([], tip)."""
+        line = line or self.main_line()
+        above = []
+        for sha in self.first_parents(tip):
+            if sha in line:
+                return above, sha
+            above.append(sha)
+        raise Refusal("this commit doesn't come from main", "the build code counts from where a branch left main")
+
+    def branch_of(self, tag):
+        """The open release branch the tag was cut on, or None. None too when it
+        can't be told: it only shapes a command a summary suggests."""
+        commit = self.rev(f"refs/tags/{tag}")
+        try:
+            for name, head in self.release_branches().items():
+                self.have(head, f"refs/heads/{name}")
+                if commit in self.own_commits(head)[0]:
+                    return name
+        except Refusal:
+            pass
+        return None
+
     # tags
 
     def tags(self):
         names = self.git("tag", "--list", "v*").splitlines()
         return sorted(tag for tag in map(Tag.parse, names) if tag)
+
+    def tags_by_commit(self):
+        """{commit: [Tag, ...]}, the highest first."""
+        listed = self.git("for-each-ref", "--format=%(refname:lstrip=2) %(objectname) %(*objectname)", "refs/tags/v*")
+        found = {}
+        for line in listed.splitlines():
+            name, *shas = line.split()
+            tag = Tag.parse(name)
+            if tag:
+                found.setdefault(shas[-1], []).append(tag)  # an annotated tag lists its commit last
+        return {commit: sorted(tags, key=Tag.key, reverse=True) for commit, tags in found.items()}
 
     def tag_message(self, name):
         return self.git("for-each-ref", "--format=%(contents)", f"refs/tags/{name}")
@@ -286,16 +364,12 @@ class Repo:
     def build_code(self, rev="HEAD", capped=True):
         """The count at the branch point x 100, plus the commits above it, plus the offset."""
         self.require_full_history()
-        line = self.main_line()
-        for above, sha in enumerate(self.git("rev-list", "--first-parent", rev).split()):
-            if sha in line:
-                break
-        else:
-            raise Refusal("this commit doesn't come from main", "the build code counts from where a branch left main")
+        own, point = self.own_commits(rev)
+        above = len(own)
         if capped and above > BRANCH_ROOM:
             raise Refusal(f"this branch has {above} commits of its own", f"the build code has room for {BRANCH_ROOM}",
                           next="bring the branch back to main and cut from main")
-        return self.count(sha) * 100 + above + self.offset()
+        return self.count(point) * 100 + above + self.offset()
 
     def stamp(self, label=None, rev=None):
         """Every part of the build string, for HEAD and its tree, or for a commit.

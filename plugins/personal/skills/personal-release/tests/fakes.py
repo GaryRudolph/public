@@ -64,6 +64,7 @@ class FakeGitHub:
         self.files, self.uploads, self.dispatched = {}, [], []  # files: {tag: {name: (id, bytes)}}
         self.deployed, self.latest = [], None  # deployed: every deployment recorded, oldest first
         self.starters = set()  # ids of assets a failed upload left half-made
+        self.prs = {}  # {number: dict}, made by open_pull(); a merge writes to its bare origin
         self._ids = 0
 
     def _id(self):
@@ -130,10 +131,47 @@ class FakeGitHub:
     def record_deployment(self, ref, environment, description, url=None):
         self.deployed.append((self._id(), ref, environment, description))
 
+    def pulls(self, base, head=None):
+        return [self.pull(number) for number, found in self.prs.items()
+                if found["base"] == base and head in (None, found["head_ref"])]
+
+    def pull(self, number):
+        found = self.prs[number]
+        head = found["head"]
+        if found["state"] == "open":  # a push to the branch moves the pull request's head
+            head = World.git_in(found["origin"], "rev-parse", f"refs/heads/{found['head_ref']}").strip()
+        return github.Pull(number, f"https://github.com/{self.name}/pull/{number}", found["state"], found["merged"],
+                           head, found["merge_sha"], found["draft"], found["mergeable"], found["merge_state"])
+
+    def merge_pull(self, number, sha):
+        """A squash merge in the bare origin, refused as GitHub refuses a moved head."""
+        found, head = self.prs[number], self.pull(number).head
+        if head != sha or found["state"] != "open":
+            raise build_info.Refusal(f"pull request #{number} couldn't be merged", "Head branch was modified")
+        origin, base = found["origin"], f"refs/heads/{found['base']}"
+        World.git_in(origin, "merge-base", "--is-ancestor", base, head)  # the tests merge only what is up to date
+        commit = World.git_in(origin, "-c", "user.name=GitHub", "-c", "user.email=noreply@example.com",
+                              "commit-tree", f"{head}^{{tree}}", "-p", base, "-m",
+                              f"{found['head_ref']} (#{number})").strip()
+        World.git_in(origin, "update-ref", base, commit)
+        World.git_in(origin, "update-ref", f"refs/pull/{number}/head", head)
+        found.update(state="closed", merged=True, head=head, merge_sha=commit)
+
     @property
     def recorded(self):
         """(environment, ref) of every deployment, in the order made."""
         return [(where, ref) for _, ref, where, _ in self.deployed]
+
+
+def open_pull(fake, world, branch, base="main", **fields):
+    """A pull request from a branch on the world's origin. Returns its number."""
+    number = len(fake.prs) + 1
+    head = world.git_in(world.origin, "rev-parse", f"refs/heads/{branch}").strip()
+    world.git_in(world.origin, "update-ref", f"refs/pull/{number}/head", head)
+    fake.prs[number] = dict(head_ref=branch, base=base, head=head, origin=world.origin, state="open", merged=False,
+                            merge_sha=None, draft=False, mergeable=True, merge_state="clean")
+    fake.prs[number].update(fields)
+    return number
 
 
 class FakeHooks:
@@ -215,11 +253,51 @@ class World:
         self.git("tag", "-a", *message, name)
         self.git("push", "-q", "origin", name)
 
-    def cut(self, fake, kind, level="patch"):
+    def cut(self, fake, kind, level="patch", at=None):
         self.tick()
         cutter = cut.Cut(self.repo, fake, "2026-02-01")
-        plan = cutter.plan(kind, level)
+        plan = cutter.plan(kind, level, at)
         return plan, cutter.apply(plan)
+
+    def branches(self):
+        """{name: head} of origin's release branches."""
+        return self.repo.release_branches()
+
+    def on_branch(self, branch):
+        """Check out a release branch as origin has it."""
+        self.git("fetch", "-q", "origin")
+        self.git("switch", "-q", "-C", branch, f"origin/{branch}")
+
+    def push_branch(self, branch):
+        self.git("push", "-q", "origin", branch)
+        self.git("switch", "-q", "main")
+
+    def fix(self, branch, name, kind="fixed"):
+        """A fix PR, squash-merged into a release branch."""
+        self.on_branch(branch)
+        self.fragment(name, kind)
+        self.commit(name, push=False)
+        self.push_branch(branch)
+
+    def merge_main(self, branch, version):
+        """main into the branch, with version.txt left above the release. A
+        conflict is settled for the branch, as whoever merges it would."""
+        self.on_branch(branch)
+        self.tick()
+        self.git("merge", "-q", "--no-ff", "--no-commit", "-X", "ours", "origin/main")
+        self.write("version.txt", version + "\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", f"merge main into {branch}")
+        self.push_branch(branch)
+
+    def merge_back(self, fake, branch):
+        """The branch's PR to main, squash-merged. Returns its number."""
+        number = open_pull(fake, self, branch)
+        self.tick()
+        fake.merge_pull(number, fake.pull(number).head)
+        self.git("fetch", "-q", "origin")
+        self.git("merge", "-q", "--ff-only", "origin/main")
+        return number
 
     def heads(self, where):
         return self.git_in(where, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/main",

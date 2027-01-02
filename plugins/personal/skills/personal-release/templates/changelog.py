@@ -178,20 +178,25 @@ def legacy_entries(text):
     return section_entries(text[span[1]:span[2]]) if span else {}
 
 
+def sections(text):
+    """The release sections in the file, top first."""
+    for m in HEADING.finditer(text):
+        nxt = re.compile(r"^## ", re.M).search(text, m.end())
+        yield Section(m.start(), m.end(), nxt.start() if nxt else len(text), m.group(1), bool(m.group(2).strip()))
+
+
 def newest_section(text):
     """The first release section in the file, or None."""
-    m = HEADING.search(text)
-    if not m:
-        return None
-    nxt = re.compile(r"^## ", re.M).search(text, m.end())
-    return Section(m.start(), m.end(), nxt.start() if nxt else len(text), m.group(1), bool(m.group(2).strip()))
+    return next(sections(text), None)
 
 
 def pending_section(text, root, reopen=()):
     """The newest section when the next release takes its place, else None.
 
     That is one whose version `reopen` names, or a candidate's: no date, and no
-    release tag. A released version's section stays, dated or not.
+    release tag. A released version's section stays, dated or not, unless the
+    release has a dated section of its own below: then the undated one is main's
+    candidate, whose number a hotfix took.
     """
     newest = newest_section(text)
     if not newest:
@@ -199,6 +204,8 @@ def pending_section(text, root, reopen=()):
     if newest.version in reopen:
         return newest
     version = newest.version
+    if not newest.dated and any(s.dated and s.version == version for s in sections(text)):
+        return newest
     released = git(root, "tag", "--list", version, f"v{version}", f"v{version}+*")
     return None if newest.dated or (released or "").strip() else newest
 
@@ -259,19 +266,25 @@ def release(root, version, date, reopen=()):
         text = changelog.read_text(encoding="utf-8")
         label = release_label(text, version)
         earlier = pending_section(text, root, reopen)
-        if any(not earlier or m.start() != earlier.start
+        own = None  # a release cut again keeps its section, and a trial candidate's on top of it joins it
+        if earlier and version in reopen:
+            own = next((s for s in sections(text)
+                        if s.start != earlier.start and text.startswith(label, s.start)), None)
+        replaced = [s for s in (own, earlier) if s]
+        if any(m.start() not in {s.start for s in replaced}
                for m in re.finditer(rf"^{re.escape(label)}", text, re.M)):
             errors.append(f"{changelog.relative_to(root)} already has {label}")
             continue
         body, used, problems = render(
-            changelog, root, section_entries(text[earlier.body:earlier.end]) if earlier else None)
+            changelog, root,
+            section_entries("\n".join(text[s.body:s.end] for s in replaced)) if replaced else None)
         errors += problems
         section = label + (f" - {date}" if date else "") + "\n" + (f"\n{body}\n" if body else "")
         if not body:
             notes.append(f"{changelog.relative_to(root)}: no fragments or Unreleased entries; the release heading is empty")
         # The Unreleased heading and a section this one replaces come out; the new one goes where they were
         span = unreleased_span(text)
-        spans = sorted(([(span[0], span[2])] if span else []) + ([(earlier.start, earlier.end)] if earlier else []))
+        spans = sorted(([(span[0], span[2])] if span else []) + [(s.start, s.end) for s in replaced])
         if spans:
             start = spans[0][0]
         else:
