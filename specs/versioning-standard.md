@@ -86,6 +86,11 @@ Pick the regime by what is being versioned. The two coexist: a service at
   `X.Y.Z`. A release cut leaves it at the next patch, and a cut at a higher
   level raises it. Only the cut rewrites it; a repo adopting this sets it
   once by hand
+- **That version is a working target, not a promise.** The next patch is
+  the default because most releases are one. What has merged decides the
+  real number at the cut: `level=minor` or `level=major` raises it then,
+  so builds that read `0.2.1-dev` can be followed by `0.3.0-rc.1`. Nothing
+  sorts wrong, since `0.2.1-dev` is below every `0.3.0`
 - **The label comes from who built it**, never from `version.txt`:
 
   | Built by | Label | Reads |
