@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 4 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 3 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -139,6 +139,7 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
 7. **No main review at check-in 1.** Plan: checkin.md runs an incremental review of `main` first. Reality: the last logged review ends at `f334cef`, so the range is 51 commits and about 17,000 changed lines, one commit of it this run's, and the review skill splits a range that size only on the Owner's yes. Did: queued it as C15. PR 1 had its own `/code-review`.
 8. **PRs 2 and 3 stay a plain chain for now.** Plan: Deviation 2 made the stack native once PR 3 opened. Reality: PR 4 is being built on PR 3's branch, and a native stack would rewrite that branch when PR 2 merges. Did: restack with `restack.py` instead.
+9. **C12 withdrawn from the check-in queue.** Plan: ask whether contracts get their `vN.x` hotfix names back, since PR 1's audit found no decision behind dropping them. Reality: the draft the Owner approved in #261 lists the change ("The name stays `v2`. The contract's document carries `2.1.0`", `specs/versioning-standard.md`). Did: kept the merged wording and asked nothing. C5, C13 and C14 were folded into C1 and C4 before the walk.
 
 ## Check-in queue
 
@@ -189,12 +190,6 @@ Kind: decision
 Rec: (a) no override: a hotfix's Play upload goes straight to production when the internal track holds a higher code, and the first Android app to ship checks it live (b) bring back the override, which gives the Play upload a build code of its own
 Outcome: decided: no override; the upload goes straight to production when the internal track holds a higher code
 Note: Google's docs (read 2027-01-02) ask for a code never used before and, on activation, one above the release it replaces. A hotfix's `146501` passes both against production's `146500`. The docs don't say what happens when a lower code follows a higher one on the same track, and the standard stores uploads on the internal track. `personal-release/SKILL.md` still tells an agent to override.
-
-### C12 Contracts lose their `vN.x` hotfix names (audit R7)
-Kind: decision
-Rec: (a) bring `vN.x` for hotfixes back, since no recorded decision removed it (b) whole numbers only
-Outcome: pending
-Note:
 
 ### C4 How the tooling reads the standard, and three contradictions left in it (D5, D6)
 Kind: decision
