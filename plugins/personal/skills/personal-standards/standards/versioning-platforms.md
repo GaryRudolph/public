@@ -21,7 +21,7 @@ released and `main` is on `0.2.1`.
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
 | CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)` | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
-| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` | `0.2.1` | Publish, or move `latest` to it if `beta` already published it |
+| npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1` | `0.2.1` | Publish |
 | PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1` | `0.2.1` | Publish |
 | VS Code extension | `package.json` | `0.2.147600`, installed from the file | `0.2.148000` | `0.2.1` | Publish to Marketplace and Open VSX |
 | GitHub Action | Tags | `main` | `v0.2.1-rc.1` | `v0.2.1` | Move `v0` and `v0.2` |
@@ -33,6 +33,10 @@ released and `main` is on `0.2.1`.
 - **Apple's version fields take dotted integers only**, so every build of a
   version is `0.2.1` there and the build number tells them apart. Play shows
   `versionName`, so it carries the label, never the `+<sha>`
+- **An Android hotfix takes no build code override.** When the internal
+  track holds a higher code, its Play upload goes straight to production, at
+  the `prod` promotion. Google's docs don't cover a lower code following a
+  higher one there, so the first Android app to ship checks it live
 - **`beta` is an opt-in pointer on the production path, named `beta`
   wherever the platform lets us name it.** A tester asks for it; nobody
   gets it by default:
@@ -57,7 +61,8 @@ released and `main` is on `0.2.1`.
   on the pre-release channel moves to a release when it is the higher
   version, which the next minor always is
 - **A pre-release on a registry always has an explicit dist-tag**, `beta`
-  for a candidate and `dev` for a dev build, never `latest`
+  for a candidate and `dev` for a dev build, never `latest`. An npm release
+  skips `beta`: only `prod` publishes `X.Y.Z`
 - **A CLI's `beta` is a second formula and manifest, `foo-beta`**, the way
   an app's is the Beta flavor. Promoting any tag to `beta`, candidate or
   release, points `foo-beta` at that tag's binaries; promoting a release to
@@ -117,8 +122,7 @@ released and `main` is on `0.2.1`.
   maintainers decide when a version lands, not `promote.yml`. So a
   promotion to `beta` works as before, on our tap. A promotion to `prod`
   publishes the GitHub Release and opens or triggers the registry's
-  update, and the registry's own merge is outside the pipeline, the way a
-  store's review is
+  update, and the registry's own merge is outside the pipeline
 - **A static bundle is promotable only if it learns its servers at
   runtime**: it derives the API host from its own
   ([Environment Domains](architecture.md#environment-domains)).
@@ -239,7 +243,7 @@ The forms we **produce**. What each surface accepts is in
 
 ; Android
 <version-name-play> ::= <version>     ; never "+sha"
-<version-code>    ::= <numeric-id>    ; 1..2_100_000_000; strictly increasing per upload
+<version-code>    ::= <numeric-id>    ; 1..2_100_000_000; rises per upload, a hotfix's apart
 <android-about>   ::= <build-version> " (" <build-code> ")"
 
 ; Web app and service
