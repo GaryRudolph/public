@@ -14,8 +14,8 @@ Create only the directories the product has today. An empty `web/` or
 ## Layout
 
 The folder names, nesting, `shared/`, ops and the open-core split are
-architecture.md "Repo Layout"; versions and tags are versioning.md "One
-version per deployable". A product with an API, a web app and ops planned:
+architecture.md "Repo Layout"; versions and tags are versioning.md
+"Components". A product with an API, a web app and ops planned:
 
 ```
 <product>/

@@ -6,7 +6,7 @@ Contents:
 - [Doc Audience](#doc-audience): each doc is for a person or an agent; [README Ladder](#readme-ladder): gist first, one rung at a time; [Docs Map in AGENTS.md](#docs-map-in-agentsmd): which change updates which doc
 - [Product and Technical Specs](#product-and-technical-specs): the `specs/` layout; [Runbooks](#runbooks); [Shell Snippets](#shell-snippets): fish
 - [Implementation Milestones](#implementation-milestones): `m{N}` / `s{N}` naming, launchable bars, ⬜/✅ markers and a trailing (done), milestone handoffs
-- [Diagrams](#diagrams): Mermaid; durable ones in docs and specs, a PR's in its description
+- [Diagrams](#diagrams): Mermaid, or a generated SVG where it can't draw one; durable ones in docs and specs, a PR's in its description
 - [Architecture Decision Records](#architecture-decision-records)
 - [Changelog](#changelog): entries ship as `.changelog/` fragments, not edits to `CHANGELOG.md`
 - [Documentation Review Checklist](#documentation-review-checklist)
@@ -159,7 +159,7 @@ gh workflow run drift.yml --repo lolay/infrastructure --ref main -f stack=stacks
 gh run watch --repo lolay/infrastructure (gh run list --repo lolay/infrastructure --workflow drift.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-- `--repo <owner>/<repo>` always, so it runs from any directory without the right clone. `--ref` is the branch the workflow file runs from (the "Use workflow from" box): name it even when it's `main`, and use the line branch for a hotfix release.
+- `--repo <owner>/<repo>` always, so it runs from any directory without the right clone. `--ref` is the branch the workflow file runs from (the "Use workflow from" box): name it even when it's `main`, and use the release branch for a cut on it.
 - Fill in every input. Read the file's `on.workflow_dispatch.inputs` and take the required ones from the conversation or the repo; don't guess a value, and say so if one is missing instead of leaving a `<placeholder>`.
 - After the block, one or two sentences on what to read when it finishes (a run summary, an artifact, a plan section) and anything the result line will mislead about. Not a recap of why the workflow exists.
 - If the agent may dispatch it (`mcp__github__actions_run_trigger` or `gh workflow run` works from its session and no rule reserves it to me), it does that itself and reports the run link; the block is for the case it can't.
@@ -222,6 +222,8 @@ This rule supersedes the general-purpose `.scratch/handoff-{topic}-{word}.md` co
 
 Draw diagrams in Mermaid, in the Markdown they explain, so they diff and render on GitHub without an image pipeline. A diagram that should outlive a change (a system's architecture, a protocol, a lifecycle) lives in the repo's docs or `specs/`, next to the prose it illustrates, and is updated in the same PR as the code it describes. A diagram that explains one change (before and after) lives in that PR's description; [review.md](review.md) "Diagrams" covers which kind to draw and how to keep it readable on a phone.
 
+A generated SVG is allowed where Mermaid can't draw the diagram, with its generator and data committed, so a change is a regeneration, never a hand edit.
+
 ## Architecture Decision Records
 
 ```markdown
@@ -247,14 +249,14 @@ What was decided.
 
 Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`
 
-**Entries ship as fragments, not edits to `CHANGELOG.md`.** Every PR that appends to `## [Unreleased]` edits the same lines, so open PRs conflict with each other and each merge forces the rest to be fixed up (a merge queue just ejects them). Instead, as HashiCorp does, each PR adds its own file to `.changelog/` beside the `CHANGELOG.md` it feeds, and the release step assembles the files into the new `## [vX.Y.Z] - YYYY-MM-DD` section and deletes them:
+**Entries ship as fragments, not edits to `CHANGELOG.md`.** Every PR that appends to `## [Unreleased]` edits the same lines, so open PRs conflict with each other and each merge forces the rest to be fixed up (a merge queue just ejects them). Instead, as HashiCorp does, each PR adds its own file to `.changelog/` beside the `CHANGELOG.md` it feeds, and the cut assembles the files into the `## [vX.Y.Z]` section and deletes them; a release cut dates it ([versioning.md](versioning.md#cut)):
 
 - **File**: `.changelog/<name>.txt`, any unique name: the branch slug (`serve-grayscale-theme.txt`) or the PR number. An agent usually commits before the PR exists, so the slug is the default.
 - **Body**: one fenced block per entry, ` ```release-note:<kind> `, where the kind is a Keep a Changelog section in lowercase (`added`, `changed`, `deprecated`, `removed`, `fixed`, `security`). Write the entry as it should read in the changelog; one file can hold several blocks.
-- **No user-visible change, no fragment**: label the PR `no-changelog`. A CI check fails a PR with neither, and a PR that adds an entry or heading to `CHANGELOG.md` above its latest release; only the release step writes new entries.
+- **No user-visible change, no fragment**: label the PR `no-changelog`. A CI check fails a PR with neither, and a PR that adds an entry or heading to `CHANGELOG.md` above its latest release; only the cut writes new entries.
 - **Order** is merge order: when each file landed on the branch, not its name.
-- **Released entries live only in `CHANGELOG.md`.** The release deletes the fragments it used, so `.changelog/` holds exactly what's pending. HashiCorp keeps every file and diffs git refs to find each release's set; that buys nothing here once the entry is in `CHANGELOG.md` and git history, and costs a directory that grows forever. To fix a released entry, edit `CHANGELOG.md`; the check allows it.
-- **More than one changelog** (a monorepo package that ships its own): each gets its own `.changelog/` beside it.
+- **Released entries live only in `CHANGELOG.md`.** The cut deletes the fragments it used, so `.changelog/` holds exactly what's pending. HashiCorp keeps every file and diffs git refs to find each release's set; that buys nothing here once the entry is in `CHANGELOG.md` and git history, and costs a directory that grows forever. To fix a released entry, edit `CHANGELOG.md`; the check allows it.
+- **More than one changelog** (a repo with several components): each gets its own `.changelog/` beside it. A change to shared code needs a fragment in every component that links it, and the root `CHANGELOG.md` is an index of the others ([versioning.md](versioning.md#components)).
 - `.changelog/README.md` documents the format for contributors and keeps the directory in git between releases.
 
 The `personal-release` skill ships the tooling (`changelog.py`, the CI check, the README) and the steps to adopt it in an existing repo. Repos that haven't adopted it keep appending to `## [Unreleased]`.

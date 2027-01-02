@@ -1,7 +1,10 @@
 # personal-release setup
 
 Read when setting up versioning in a repo or moving its changelog to
-fragments. The release flow itself is in [SKILL.md](SKILL.md).
+fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
+These steps install today's templates. The standard's `cut.yml`,
+`promote.yml`, `branch.yml`, `build.yml` and `dev.yml` aren't in
+`templates/` yet (SKILL.md "What runs today").
 
 Contents:
 
@@ -13,21 +16,23 @@ Contents:
 ## Set up versioning in a repo
 
 1. Create `version.txt` with the last released version, or `0.1.0` if none
-   has shipped, and make every package version field match it.
+   has shipped, and make every package version field match it. That is what
+   `bump_version.py` reads; the standard's working version waits for
+   `cut.py`.
 2. Copy [`templates/bump_version.py`](templates/bump_version.py) to
    `scripts/bump_version.py`. It bumps `version.txt`, every `package.json`
    outside `node_modules`, `pyproject.toml` `[project]`, and `Cargo.toml`
    `[package]` in lock-step, moves the changelog entries, and refuses if the
    fields already disagree. Other surfaces (Info.plist, Gradle, Maven,
    Docker tags, Windows resources) should read `version.txt` at build time;
-   versioning.md "Per-platform surfaces" gives each projection.
+   versioning-platforms.md "Per-platform surfaces" gives each projection.
 3. Copy [`templates/release.yml`](templates/release.yml) to
    `.github/workflows/release.yml`, and add a `RELEASE_TOKEN` secret that can
    push. `GITHUB_TOKEN` pushes don't trigger the tag workflows.
 4. Set `fetch-depth: 0` on every checkout that computes a build code.
-5. Bake `<release>`, `<sha>`, and `<buildCode>` into the binary or app at
+5. Bake `<version>`, `<sha>`, and `<buildCode>` into the binary or app at
    build time, so `--version` and About screens show the full string.
-   versioning.md "Homebrew tap + GitHub Releases" lists the mechanism per
+   versioning-platforms.md "Baked-in values" lists the mechanism per
    language.
 6. Add `CHANGELOG.md` and set up changelog fragments (next section). A new
    repo starts on fragments; its `CHANGELOG.md` is just the title, the

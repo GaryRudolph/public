@@ -63,7 +63,7 @@ Coverage targets, test structure, and mocking rules.
 
 Branching, worktrees, commit and PR format, and how an agent behaves with git.
 
-- An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release line, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
+- An agent commits and pushes freely on a task branch and only when asked on a shared one (`main`, a release branch, a branch with an open PR) ([Task branches and shared branches](git.md#task-branches-and-shared-branches)).
 - A cloud runner pushes after every commit, because unpushed work is lost when the VM is reclaimed ([Rules](git.md#rules)).
 - A change that needs another open PR's code stacks on it only when the code truly depends on it, waiting would cost, and the stack stays small. Outside a run the lower PR's shape must also be settled; inside one, the root stacks past a PR the Owner hasn't approved yet ([Stacked PRs](git.md#stacked-prs), [solo.md](solo.md#prs-and-merges)). A needed stack is a GitHub native stack where the repo allows one and a plain chain otherwise, squash-merged either way. Stacks merge bottom first, and merging a layer merges everything below it.
 
@@ -87,12 +87,24 @@ Reviewing `main` after integration: what drifts across many merged changes and a
 
 ### [Versioning](versioning.md)
 
-Which scheme applies to what you're versioning, and the release and hotfix flows.
+Which scheme applies to what you're versioning, and how a build is cut, built once and promoted.
 
-- Contracts (URL paths, wire and file formats) use an integer major (`v1`, `v2`); artifacts use SemVer. They bump independently ([Design principles](versioning.md#design-principles)).
-- Each thing released on its own has its own version and tags prefixed with its folder: `site/v1.1.0`, `web/ops/v0.5.0` ([One version per deployable](versioning.md#one-version-per-deployable)).
-- `version.txt` holds the last released version, and dev builds show `2.4.0+abc1234`, so nobody guesses the next bump weeks early ([Source of truth](versioning.md#source-of-truth-last-released-lazy-bump)). Store build numbers are the commit count.
-- No `-rc` or `-beta` tags: every tag is a stable release ([Regime 2](versioning.md#regime-2-semver-20)).
+- Contracts (URL paths, wire and file formats) use an integer major (`v1`, `v2`); artifacts use SemVer. They bump independently ([Two regimes](versioning.md#two-regimes)).
+- A candidate `vX.Y.Z-rc.N` or the release `vX.Y.Z` is cut, the tag is built once, and those bytes are promoted through up to five stages; only `dev` and `prod` are required ([Stages](versioning.md#stages), [Promote](versioning.md#promote)).
+- `version.txt` holds the version `main` is working toward, and a build's label says who built it: `2.4.1-dev+abc1234` from `dev.yml`, no label only on the real release ([Version](versioning.md#version)). Store build numbers are the commit count times 100.
+- A hotfix goes on a short-lived release branch, one per component at a time ([Release branches](versioning.md#release-branches)).
+- Each thing released on its own has its own version and tags prefixed with its folder: `site/v1.1.0`, `web/ops/v0.5.0` ([Components](versioning.md#components)).
+
+### [Versioning by platform](versioning-platforms.md)
+
+What each platform's version fields carry, app flavors, the version string grammars and model packs.
+
+- Each app flavor's bundle ID is its server environment's domain reversed, so the ID says which servers a build talks to ([App flavors](versioning-platforms.md#app-flavors)).
+- Every artifact's `beta` is an opt-in pointer named `beta` where the platform allows a name ([Per-platform surfaces](versioning-platforms.md#per-platform-surfaces)).
+
+### [Versioning worked flows](versioning-flows.md)
+
+Five flows as commit-by-commit tables: a normal release, a store rejection, a fix from `main`, a hotfix, and releasing what a candidate tested.
 
 ### [Makefile](makefile.md)
 
