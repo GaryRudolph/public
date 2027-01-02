@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""What happens to a tag after its cut: release.py, against a fake GitHub.
+"""What happens to a tag after its cut: release.py, promote.py and deploy.py,
+against a fake GitHub and scratch taps.
 
 Each case is a scratch repo whose origin is a local bare repo, cut by cut.py.
 test-release.sh runs this; needs only git and python3.
 """
 
+import contextlib
+import hashlib
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -18,10 +23,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import fakes  # noqa: E402  (puts templates/ on the path)
-from fakes import FakeGitHub, World, check, refusal  # noqa: E402
+from fakes import FakeGitHub, FakeHooks, World, check, refusal  # noqa: E402
 
 import build_info  # noqa: E402
+import deploy  # noqa: E402
 import github  # noqa: E402
+import promote  # noqa: E402
 import release  # noqa: E402
 
 STAGES = ["dev", "test", "beta", "prod"]
@@ -179,6 +186,362 @@ def attaching(base):
           refusal("origin isn't on GitHub", lambda: attach(world, github.NoGitHub(), plan.tag)).did, "nothing")
 
 
+# The flow up to a built tag: cut it, then attach its build.
+
+def shipped(world, fake, kind="release", level="patch"):
+    """Cut a tag and attach its build, as cut.yml and release.yml do."""
+    plan, _ = world.cut(fake, kind, level)
+    built(world, plan.tag)
+    attach(world, fake, plan.tag)
+    world.git("switch", "-q", "main")
+    shutil.rmtree(world.root / "dist")
+    return plan.tag
+
+
+def more(world, name):
+    world.fragment(name, "fixed")
+    world.commit(name)
+
+
+def promoter(world, fake, hooks=None):
+    return promote.Promote(world.repo, fake, hooks or FakeHooks(fake))
+
+
+def move(world, fake, name, stage, hooks=None, only=None):
+    mover = promoter(world, fake, hooks)
+    return mover.apply(mover.plan(name, stage, only))
+
+
+def lines(summary, label):
+    return next(entry for entry in summary.rows if entry[0] == label)[2]
+
+
+def promoting(base):
+    print("\npromote.py")
+    world, fake = pipeline_world(base, "promote")
+    tag = shipped(world, fake)
+    more(world, "next")
+    candidate = shipped(world, fake, "rc")
+    hooks = FakeHooks(fake)
+    mover = promoter(world, fake, hooks)
+
+    plan = mover.plan("latest", "prod")
+    text = mover.preview(plan).text()
+    check("latest for prod is the newest release, not a newer candidate", plan.tag.name, "v0.2.1")
+    check("  ...the dry run names it", "Would promote v0.2.1 to prod" in text and "tag=latest (v0.2.1)" in text)
+    check("  ...lists the stages in order, leaving out staging", lines(mover.preview(plan), "Would"),
+          ["test: nothing → v0.2.1", "beta: nothing → v0.2.1", "prod: nothing → v0.2.1"])
+    check("  ...says what the Release becomes", "Release: draft → published v0.2.1" in text)
+    check("  ...and the command names the tag", "Next: python3 scripts/promote.py --tag v0.2.1 --stage prod" in text)
+    check("  ...changing nothing", (fake.recorded, fake.states[tag], hooks.calls), ([], "draft", []))
+    check("latest for beta is the newest of all", mover.plan("latest", "beta").tag.name, candidate)
+    refusal("is a candidate", lambda: mover.plan(candidate, "prod"))
+
+    summary = mover.apply(mover.plan("latest", "prod"))
+    check("the run records three deployments, in order", fake.recorded,
+          [("test", tag), ("beta", tag), ("prod", tag)])
+    check("  ...publishes the Release and marks it latest", (fake.states[tag], fake.latest), ("published", tag))
+    check("  ...deploys and points stage by stage, the Release changing before the pointer", hooks.calls,
+          [("deploy", "test", tag), ("point", "test", tag, "draft"), ("deploy", "beta", tag),
+           ("point", "beta", tag, "prerelease"), ("deploy", "prod", tag), ("point", "prod", tag, "published")])
+    text = summary.text()
+    check("  ...asked, did and next", all(line in text for line in (
+        "Asked: tag=latest (v0.2.1) stage=prod", "  prod: nothing → v0.2.1",
+        "Release: draft → published v0.2.1, marked latest", "Now: prod has v0.2.1", "Next: nothing")))
+    check("  ...and links each stage's deployments",
+          "[beta](https://github.com/example/flows/deployments/beta)" in summary.markdown())
+
+    del hooks.calls[:]
+    summary = mover.apply(mover.plan(tag, "prod"))
+    check("run again: nothing is deployed or recorded",
+          ([c[0] for c in hooks.calls], len(fake.recorded)), (["point"] * 3, 3))
+    check("  ...and it says so", lines(summary, "Did"),
+          [f"{stage}: already holds {tag}" for stage in ("test", "beta", "prod")])
+
+    # A newer release is published: the older one moves no pointer, and lowers nothing
+    newer = shipped(world, fake, "release", "minor")
+    move(world, fake, newer, "prod")
+    more(world, "later")
+    old_recorded = list(fake.recorded)
+    hooks = FakeHooks(fake)
+    summary = move(world, fake, tag, "prod", hooks)
+    check("a promotion to prod leaves newer earlier stages alone", lines(summary, "Did"),
+          [f"test: keeps {newer}, which is newer", f"beta: keeps {newer}, which is newer",
+           f"prod: {newer} → {tag} (a roll back)"])
+    check("  ...records only the roll back", fake.recorded[len(old_recorded):], [("prod", tag)])
+    check("  ...and moves no pointer", ([c for c in hooks.calls if c[0] == "point"], fake.latest), ([], newer))
+    check("  ...saying why", f"prod: none moved, {newer} is newer" in summary.text())
+
+    # An older tag that was never promoted: three deployments, no pointer
+    world, fake = pipeline_world(base, "older")
+    tag = shipped(world, fake)
+    more(world, "next")
+    newer = shipped(world, fake, "release", "minor")
+    fake.states[newer] = "published"
+    fake.record_deployment(newer, "nowhere", "live")
+    hooks = FakeHooks(fake)
+    summary = move(world, fake, tag, "prod", hooks)
+    check("an older tag: a deployment in each stage", [w for w, ref in fake.recorded if ref == tag],
+          ["test", "beta", "prod"])
+    check("  ...and no pointer moves, even where the newer one never was",
+          [c for c in hooks.calls if c[0] == "point"], [])
+    check("  ...published, not marked latest", (fake.states[tag], fake.latest), ("published", None))
+
+    # Four stages, and a candidate
+    world, fake = pipeline_world(base, "four", ["dev", "test", "staging", "beta", "prod"])
+    tag = shipped(world, fake, "rc")
+    mover = promoter(world, fake)
+    check("latest before any release is the candidate", mover.plan("latest", "beta").tag.name, tag)
+    refusal("v0.2.0's Release has no manifest", lambda: mover.plan("latest", "prod"))  # from before the pipeline
+    move(world, fake, tag, "staging")
+    check("staging brings test along, and the Release is a pre-release",
+          (fake.recorded, fake.states[tag]), ([("test", tag), ("staging", tag)], "prerelease"))
+    release_tag = shipped(world, fake)
+    plan = mover.plan("latest", "prod")
+    check("  ...prod lists all four in order",
+          [s.stage for s in plan.steps], ["test", "staging", "beta", "prod"])
+    move(world, fake, candidate_of := tag, "beta")
+    check("  ...a candidate stops at beta", fake.states[candidate_of], "prerelease")
+    check("  ...with the cut of the release next",
+          "Next: python3 scripts/cut.py --type release" in move(world, fake, tag, "beta").text())
+
+    # One job a stage, as promote.yml runs it
+    hooks = FakeHooks(fake)
+    refusal("test doesn't hold v0.2.1 yet", lambda: move(world, fake, release_tag, "prod", hooks, only="prod"))
+    check("  ...having done nothing", hooks.calls, [])
+    for stage in ("test", "staging", "beta"):
+        summary = move(world, fake, release_tag, "prod", hooks, only=stage)
+        check(f"--only {stage} does that stage alone", [c[1] for c in hooks.calls if c[0] == "deploy"][-1], stage)
+        check("  ...and says the run goes on", "Next: this run goes on to prod" in summary.text())
+    move(world, fake, release_tag, "prod", hooks, only="prod")
+    check("  ...then prod publishes", fake.states[release_tag], "published")
+    refusal("isn't on the way", lambda: mover.plan(release_tag, "beta", only="prod"))
+
+    # A store has it: submitted, then released
+    world, fake = pipeline_world(base, "store")
+    tag = shipped(world, fake)
+    hooks = FakeHooks(fake)
+    hooks.answers["prod"] = "submitted"
+    summary = move(world, fake, tag, "prod", hooks)
+    check("submitted: the Release stays a pre-release", fake.states[tag], "prerelease")
+    check("  ...prod is recorded as submitted", fake.deployed[-1][1:], (tag, "prod", "submitted"))
+    check("  ...prod's pointer waits", [c[1] for c in hooks.calls if c[0] == "point"], ["test", "beta"])
+    check("  ...and the next step is the same command",
+          f"Next: python3 scripts/promote.py --tag {tag} --stage prod" in summary.text())
+    count = len(fake.deployed)
+    move(world, fake, tag, "prod", hooks)
+    check("still submitted: nothing new is recorded", len(fake.deployed), count)
+    hooks.answers["prod"] = "live"
+    summary = move(world, fake, tag, "prod", hooks)
+    check("released by the store: published, recorded and pointed",
+          (fake.states[tag], fake.deployed[-1][3], hooks.calls[-1][:2]), ("published", "live", ("point", "prod")))
+
+    # A store can hold a build at beta too (Apple reviews an external TestFlight build)
+    world, fake = pipeline_world(base, "review")
+    tag = shipped(world, fake)
+    hooks = FakeHooks(fake)
+    hooks.answers["test"] = "submitted"
+    move(world, fake, tag, "test", hooks)
+    check("submitted at test: the Release stays a draft, not public", fake.states[tag], "draft")
+    hooks.answers.update(test="live", beta="submitted")
+    move(world, fake, tag, "beta", hooks)
+    check("submitted at beta: a pre-release, its pointer waiting",
+          (fake.states[tag], [c[1] for c in hooks.calls if c[0] == "point"]), ("prerelease", ["test"]))
+    move(world, fake, tag, "prod", hooks, only="prod")
+    check("  ...which doesn't hold prod back", fake.states[tag], "published")
+
+    # It stops partway
+    world, fake = pipeline_world(base, "partway")
+    tag = shipped(world, fake)
+    hooks = FakeHooks(fake)
+    hooks.fails.add("beta")
+    raised = refusal("beta couldn't be deployed", lambda: move(world, fake, tag, "prod", hooks))
+    check("  ...says what was done", raised.did.startswith("test: nothing → v0.2.1. What is done is skipped"))
+    check("  ...and the command to run again", raised.next, f"python3 scripts/promote.py --tag {tag} --stage prod")
+    check("  ...prod untouched", (fake.recorded, fake.states[tag]), ([("test", tag)], "draft"))
+    hooks.fails.clear()
+    move(world, fake, tag, "prod", hooks)
+    check("  ...and the next run finishes", [w for w, _ in fake.recorded], ["test", "beta", "prod"])
+
+    def crash(stage, built):
+        raise KeyError("boom")
+
+    world, fake = pipeline_world(base, "crash")
+    tag = shipped(world, fake)
+    hooks = FakeHooks(fake)
+    hooks.deploy = crash
+    with contextlib.redirect_stderr(io.StringIO()) as quiet:
+        refusal("a step failed", lambda: move(world, fake, tag, "test", hooks))
+    check("  ...with the traceback in the log", "KeyError" in quiet.getvalue())
+    hooks.deploy = lambda stage, built: None
+    refusal("deploy.py's answer can't be used", lambda: move(world, fake, tag, "test", hooks))
+
+
+def refusing(base):
+    print("\npromote.py refusals")
+    world, fake = pipeline_world(base, "refuses", ["dev", "test", "prod"])
+    tag = shipped(world, fake)
+    mover = promoter(world, fake)
+    refusal("dev isn't a stage to promote to", lambda: mover.plan(tag, "dev"))
+    refusal("beta isn't a stage to promote to", lambda: mover.plan(tag, "beta"))
+    empty = World(base, "empty")
+    empty.start("0.1.0")
+    empty.commit("start")
+    refusal("nothing can go to prod yet", lambda: promoter(empty, FakeGitHub()).plan("latest", "prod"))
+    refusal("no release or candidate tag v9.9.9", lambda: mover.plan("v9.9.9", "test"))
+    refusal("no release or candidate tag nonsense", lambda: mover.plan("nonsense", "test"))
+    world.tag("v0.1.0", built=False)
+    refusal("v0.1.0 has no GitHub Release", lambda: promoter(world, fake).plan("v0.1.0", "test"))
+    refusal("origin isn't on GitHub", lambda: promoter(world, github.NoGitHub()).plan(tag, "test"))
+
+    good = manifest(fake, tag)
+    number = fake.files[tag]["manifest.json"][0]
+    for why, change in (("manifest 'v2' isn't one", {"manifest": "v2"}),
+                        ("kind 'ftp' isn't one", {"artifacts": [{"kind": "ftp", "name": "x"}]}),
+                        ("it is another tag's", {"tag": "v0.2.2"}),
+                        ("names another commit", {"commit": "0" * 40}),
+                        ("isn't on the Release", {"artifacts": [{"kind": "file", "name": "x", "digest": "sha256:1"}]}),
+                        ("isn't the shape", {"buildCode": "many"})):
+        fake.files[tag]["manifest.json"] = (number, json.dumps(dict(good, **change)).encode())
+        raised = refusal("manifest can't be used", lambda: mover.plan(tag, "test"))
+        check(f"  ...{why}", why in raised.why)
+    del fake.files[tag]["manifest.json"]
+    refusal("has no manifest", lambda: mover.plan(tag, "test"))
+
+    del fake.states[tag]
+    refusal("v0.2.1 was withdrawn", lambda: mover.plan(tag, "test"))
+    check("latest passes over a withdrawn tag", mover.resolve("latest", "prod", fake.releases()).name, "v0.2.0")
+
+
+def command_line(base):
+    print("\npromote.py, from the command line")
+    world, fake = pipeline_world(base, "cli")
+    tag = shipped(world, fake)
+    real, here = promote.connect, Path.cwd()
+    promote.connect = lambda repo: fake
+    try:
+        os.chdir(world.root)
+        for args, code, wanted in (
+                (["--stage", "prod", "--plan"], 0, f'tag={tag}\nstages=["test", "beta", "prod"]\n'),
+                (["--tag", "", "--stage", "prod", "--dry-run"], 0, "Would promote v0.2.1 to prod"),
+                (["--tag", tag, "--stage", "staging", "--dry-run"], 1, "Refused to promote: staging isn't")):
+            out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                got = promote.main(args)
+            check(f"{' '.join(args)}", (got, wanted in out.buffer.getvalue().decode()), (code, True))
+    finally:
+        promote.connect = real
+        os.chdir(here)
+    check("  ...none of which changed anything", (fake.recorded, fake.states[tag]), ([], "draft"))
+
+
+def scratch_repo(base, name):
+    """A bare tap or bucket with one commit on main."""
+    bare, work = base / f"{name}.git", base / f"{name}.work"
+    World.git_in(base, "init", "-q", "--bare", str(bare))
+    World.git_in(bare, "symbolic-ref", "HEAD", "refs/heads/main")
+    World.git_in(base, "init", "-q", str(work))
+    World.git_in(work, "symbolic-ref", "HEAD", "refs/heads/main")
+    World.git_in(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty",
+                 "-m", "start")
+    World.git_in(work, "push", "-q", str(bare), "main")
+    return bare
+
+
+def show(bare, path):
+    return World.git_in(bare, "show", f"main:{path}")
+
+
+def tree(bare):
+    return World.git_in(bare, "ls-tree", "-r", "--name-only", "main").split()
+
+
+def deploying(base):
+    print("\ndeploy.py, the CLI case")
+    world, fake = pipeline_world(base, "deploying", ["dev", "test", "staging", "beta", "prod"])
+    repos = {f"o/{name}": scratch_repo(base, name) for name in ("tap", "bucket", "nonprod")}
+    cli = deploy.Cli("foo", 'Says "foo" #{not ruby}', "o/tap", "o/bucket", "o/nonprod")
+    hooks = deploy.Hooks(world.repo, cli, remote=lambda name: str(repos[name]), env={})
+
+    def files(version):
+        return {f"foo-{version}-{system}": f"{system} {version}" for system in
+                ("darwin-arm64.tar.gz", "darwin-amd64.tar.gz", "linux-amd64.tar.gz", "windows-amd64.zip")}
+
+    def release_of(kind):
+        plan, _ = world.cut(fake, kind)
+        built(world, plan.tag, files(plan.tag[1:]))
+        attach(world, fake, plan.tag)
+        world.git("switch", "-q", "main")
+        shutil.rmtree(world.root / "dist")
+        return plan.tag
+
+    tag = release_of("release")
+    summary = move(world, fake, tag, "prod", hooks)
+    check("the non-prod tap gets foo-test and foo-staging, each with its own copy of the files",
+          [p for p in tree(repos["o/nonprod"]) if "linux" in p],
+          ["files/foo-staging/0.2.1/foo-0.2.1-linux-amd64.tar.gz",
+           "files/foo-test/0.2.1/foo-0.2.1-linux-amd64.tar.gz"])
+    check("  ...the main tap only foo-beta and foo", tree(repos["o/tap"]), ["Formula/foo-beta.rb", "Formula/foo.rb"])
+    check("  ...and so the bucket", tree(repos["o/bucket"]), ["bucket/foo-beta.json", "bucket/foo.json"])
+    text = show(repos["o/tap"], "Formula/foo-beta.rb")
+    sha = hashlib.sha256(b"linux-amd64.tar.gz 0.2.1").hexdigest()
+    check("foo-beta downloads the tag's own asset, pinned", all(line in text for line in (
+        'class FooBeta < Formula', 'version "0.2.1"',
+        'url "https://github.com/example/flows/releases/download/v0.2.1/foo-0.2.1-linux-amd64.tar.gz"',
+        f'sha256 "{sha}"', 'bin.install "foo" => "foo-beta"', r'desc "Says \"foo\" \#{not ruby}"')))
+    check("  ...an Intel Mac and an Arm Mac each theirs", text.count("on_arm do") + text.count("on_intel do"), 3)
+    check("  ...foo installs under its own name", 'bin.install "foo"\n' in show(repos["o/tap"], "Formula/foo.rb"))
+    text = show(repos["o/nonprod"], "Formula/foo-test.rb")
+    check("foo-test downloads the tap's copy",
+          'url "https://raw.githubusercontent.com/o/nonprod/HEAD/files/foo-test/0.2.1/'
+          'foo-0.2.1-linux-amd64.tar.gz"' in text)
+    found = json.loads(show(repos["o/bucket"], "bucket/foo-beta.json"))
+    check("the Scoop manifest", (found["version"], found["bin"], sorted(found["architecture"])),
+          ("0.2.1", [["foo.exe", "foo-beta"]], ["64bit"]))
+    check("  ...and the summary says what moved", "prod: foo → 0.2.1 in o/tap" in summary.text())
+
+    heads = [World.git_in(bare, "rev-parse", "main") for bare in repos.values()]
+    summary = move(world, fake, tag, "prod", hooks)
+    check("run again: no commit, and it says so", ([World.git_in(b, "rev-parse", "main") for b in repos.values()],
+                                                  "prod: foo already reads 0.2.1 in o/tap" in summary.text()),
+          (heads, True))
+
+    more(world, "candidate")
+    candidate = release_of("rc")
+    move(world, fake, candidate, "test", hooks)
+    check("a new candidate in test replaces foo-test's copies",
+          [p for p in tree(repos["o/nonprod"]) if p.startswith("files/foo-test/") and "linux" in p],
+          ["files/foo-test/0.2.2-rc.1/foo-0.2.2-rc.1-linux-amd64.tar.gz"])
+
+    text = deploy.formula(cli, "foo", "0.2.1", 1, {("linux", "amd64"): ("u", "s")}, "h")
+    check("v0.2.1+2 keeps the version and raises the revision", '  version "0.2.1"\n  revision 1\n' in text)
+    check("an asset may end in its +sha", deploy.archives("foo", "0.2.1", ["foo-0.2.1-linux-amd64+abc1234.tar.gz"]),
+          {("linux", "amd64"): "foo-0.2.1-linux-amd64+abc1234.tar.gz"})
+
+    # dev: every merge, from the files the run built
+    stamp = world.repo.stamp(label="dev", rev="HEAD")
+    for name, data in files(stamp["VERSION"]).items():
+        world.write(f"dist/{name}", data)
+    did = hooks.dev("dist")
+    version = f"{stamp['RELEASE']}-dev.{stamp['BUILD_CODE']}"
+    check("dev moves foo-dev in the non-prod tap", did, [f"foo-dev → {version} in o/nonprod"])
+    check("  ...its version rising with the build code",
+          f'version "{version}"' in show(repos["o/nonprod"], "Formula/foo-dev.rb"))
+
+    without = deploy.Hooks(world.repo, cli._replace(nonprod=None), remote=lambda name: str(repos[name]), env={})
+    check("no non-prod tap: dev has nothing to move", "nothing to move" in without.dev("dist")[0])
+    refusal("deploy.py isn't filled in", lambda: deploy.Hooks(world.repo, None).deploy("test", None))
+    refusal("TAP_TOKEN isn't set", lambda: deploy.Hooks(world.repo, cli, env={}).tap("o/tap"))
+    tap = deploy.Hooks(world.repo, cli, env={"TAP_TOKEN": "secret"}).tap("o/tap")
+    check("the token is in the environment, never in the URL",
+          ("secret" in tap.url, tap.env["GIT_CONFIG_KEY_0"]), (False, "http.https://github.com/.extraheader"))
+
+    done = subprocess.run([sys.executable, str(fakes.TEMPLATES / "deploy.py"), "dev"], cwd=str(world.root),
+                          capture_output=True, encoding="utf-8")
+    check("the template's own deploy.py refuses until it is filled in",
+          (done.returncode, "Refused to deploy to dev: deploy.py isn't filled in" in done.stderr), (1, True))
+
+
 def github_py():
     print("\ngithub.py, assets and dispatch")
     calls = []
@@ -211,6 +574,36 @@ def github_py():
     check("dispatch() sends the ref and the inputs", (calls[0][0][-3], json.loads(calls[0][1])),
           ("repos/o/r/actions/workflows/promote.yml/dispatches", {"ref": "main", "inputs": {"tag": "v1.0.0"}}))
 
+    del calls[:]
+    client = github.GitHub("o/r", run("{}"))
+    client.set_release(found, "v1.0.0", "prerelease", latest=True)
+    client.set_release(found, "v1.0.0", "published", latest=False)
+    check("set_release: a pre-release, then published, never latest unless asked",
+          [(c[-3], json.loads(body)) for c, body in calls],
+          [("repos/o/r/releases/5", {"tag_name": "v1.0.0", "draft": False, "prerelease": True,
+                                     "make_latest": "false"}),
+           ("repos/o/r/releases/5", {"tag_name": "v1.0.0", "draft": False, "prerelease": False,
+                                     "make_latest": "false"})])
+    del calls[:]
+    two = '[{"id": 3, "ref": "v1.0.0"}, {"id": 4, "ref": "v1.1.0"}]'
+    listed = github.GitHub("o/r", run(two)).deployments("api-prod")
+    check("deployments() asks for promotions only, and puts the newest first", (listed, calls[0][0][-1]),
+          ([github.Deployment(4, "v1.1.0"), github.Deployment(3, "v1.0.0")],
+           "repos/o/r/deployments?environment=api-prod&task=promote&per_page=100"))
+    statuses = '[{"state": "inactive"}, {"state": "success", "description": "submitted"}]'
+    check("succeeded() counts a success that was later marked inactive",
+          (github.GitHub("o/r", run(statuses)).succeeded(3),
+           github.GitHub("o/r", run('[{"state": "failure"}]')).succeeded(3)), ("submitted", None))
+    del calls[:]
+    github.GitHub("o/r", run('{"id": 8}')).record_deployment("v1.0.0", "prod", "live", "https://run")
+    (made, body), (status, status_body) = calls
+    check("record_deployment records the deployment, then its success",
+          (json.loads(body), status[-3], json.loads(status_body)),
+          ({"ref": "v1.0.0", "environment": "prod", "task": "promote", "auto_merge": False, "required_contexts": [],
+            "description": "live", "production_environment": True},
+           "repos/o/r/deployments/8/statuses", {"state": "success", "description": "live",
+                                                "log_url": "https://run"}))
+
 
 def main():
     fakes.isolate()
@@ -218,6 +611,10 @@ def main():
         base = Path(scratch).resolve()  # macOS: /var is a link to /private/var
         print("test_pipeline.py")
         attaching(base)
+        promoting(base)
+        refusing(base)
+        command_line(base)
+        deploying(base)
         github_py()
     if fakes.failures:
         print(f"test_pipeline: {fakes.failures} failure(s)", file=sys.stderr)

@@ -2,14 +2,14 @@
 
 Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
-These steps install the templates there are: the cut, the build string and the
-changelog check. `promote.yml` and `branch.yml` aren't ready (SKILL.md "What
-runs today"), so the repo keeps its own deploy and publish jobs. Don't copy
-`templates/bump_version.py`: it is the earlier flow.
+These steps install the templates there are: the cut, the build, the promotion
+and the changelog check. `branch.yml` isn't ready (SKILL.md "What runs today").
+Don't copy `templates/bump_version.py`: it is the earlier flow.
 
 Contents:
 
 - Set up versioning in a repo
+- Build once and promote
 - Changelog fragments
   - Set it up
   - Adopt it in an existing repo
@@ -60,6 +60,36 @@ Contents:
 A repo moving from `bump_version.py` does the same, and in one PR raises
 `version.txt` to the next patch and removes that script and the workflow that
 ran it.
+
+## Build once and promote
+
+After the steps above. It replaces the repo's own tag-triggered build, publish
+and deploy jobs, so move what they do first.
+
+1. Copy [`templates/build.yml`](templates/build.yml) to
+   `.github/workflows/`, and fill its "Build into dist/" step.
+2. Make `ci.yml` callable, as the head of
+   [`templates/dev.yml`](templates/dev.yml) lists: `workflow_call`, no `push`
+   trigger on `main` (step 5 above was for a repo with no `dev.yml`), and a
+   call to `build.yml` on pull requests.
+3. Copy [`templates/dev.yml`](templates/dev.yml),
+   [`templates/release.yml`](templates/release.yml) and
+   [`templates/promote.yml`](templates/promote.yml) to `.github/workflows/`,
+   and [`templates/release.py`](templates/release.py),
+   [`templates/promote.py`](templates/promote.py) and
+   [`templates/deploy.py`](templates/deploy.py) to `scripts/`. Delete `dev.yml`
+   in a repo with no `dev` stage.
+4. Fill in `scripts/deploy.py`. A CLI sets `CLI`; anything else writes
+   `deploy`, `point` and `dev` (design.md "deploy.py"). It refuses until then.
+5. Write `.github/release.json` if the repo has more than `dev` and `prod`.
+6. Create a GitHub environment for each stage, with its secrets, deployment
+   branches limited to `main`. A tap or bucket needs a second GitHub App
+   (Contents read and write on those repos only) whose client id, key and repo
+   names are that environment's `TAP_APP_CLIENT_ID`, `TAP_APP_PRIVATE_KEY` and
+   `TAP_REPOSITORIES`. Creating the App, the environments and the keys are the
+   Owner's.
+7. A repo that lints its workflows with actionlint ignores the two messages
+   design.md "dev.yml and the ci.yml contract" names.
 
 ## Changelog fragments
 

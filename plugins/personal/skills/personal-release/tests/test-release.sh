@@ -274,13 +274,6 @@ expect_ok   "with promote.yml, a release dry run"    on_github env GITHUB_ACTION
 expect_ok   "  ...and the cut"                       on_github env GITHUB_ACTIONS=true python3 "$cut" --type rc
 expect_grep "  ...says release.yml builds it"        "Now: release.yml is building it"
 unset FAKE_GH
-if python3 - "$here/../templates/cut.yml" <<'EOF'
-import re, sys
-text = open(sys.argv[1]).read()
-blocks = re.findall(r"^( +)(?:- )?run: (\|\n(?:\1 .*\n|\n)+|.*\n)", text, re.M)
-sys.exit(0 if blocks and not any("${{" in body for _, body in blocks) else 1)
-EOF
-then pass "cut.yml interpolates nothing into a run: script"; else fail "cut.yml puts an expression inside run:"; fi
 
 # PR 3's "Done when" line, as written
 printf '\ncut.py, candidates and a bump from a v0.2.0 repo\n'
@@ -330,6 +323,22 @@ git -C "$work/copy.git" tag -f v0 main >/dev/null
 expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
 expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
 
+printf '\nworkflow templates\n'
+if python3 - "$here"/../templates/*.yml <<'EOF'
+import re, sys
+found = []
+for path in sys.argv[1:]:
+    text = open(path).read()
+    blocks = re.findall(r"^( +)(?:- )?run: (\|\n(?:\1 .*\n|\n)+|.*\n)", text, re.M)
+    found += [f"{path}: an expression inside run:" for _, body in blocks if "${{" in body]
+    found += [f"{path}: a step named for a script: {name}" for name in re.findall(r"^\s+(?:- )?name: (.*)$", text, re.M)
+              if re.search(r"\.(py|sh)\b", name)]
+print("\n".join(found))
+sys.exit(1 if found else 0)
+EOF
+then pass "no template interpolates into a run: script, or names a step for a script"
+else fail "a template puts an expression inside run:, or names a step for a script"; fi
+
 printf '\nworkflow templates, actionlint\n'
 # Linted where an adopting repo has them: .github/workflows/, beside a ci.yml
 # that keeps the contract dev.yml states, which the callers' inputs are checked
@@ -370,7 +379,7 @@ EOF
     # this when a release knows the input.
     {
         echo 'paths:'
-        for name in cut dev; do
+        for name in cut dev promote; do
             printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"

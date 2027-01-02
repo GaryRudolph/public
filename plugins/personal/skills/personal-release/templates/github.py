@@ -23,6 +23,9 @@ from build_info import Refusal, clean  # noqa: E402
 # state is "draft", "prerelease" or "published"; assets are Asset tuples
 Release = namedtuple("Release", "state url id assets upload", defaults=(None, (), None))
 Asset = namedtuple("Asset", "id name digest", defaults=(None,))
+Deployment = namedtuple("Deployment", "id ref")
+
+TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
 
 MANIFEST = "manifest.json"  # the asset that says a tag's build is attached, uploaded last
 # what a manifest lists, and the key that pins each: a file is an asset of the same Release
@@ -150,13 +153,54 @@ class GitHub:
         return ("failed", failed) if failed else ("missing", None)
 
     def create_draft(self, tag, notes):
-        """An empty draft Release for a tag about to be pushed. Returns its URL."""
+        """An empty draft Release for a tag about to be pushed. Returns its URL.
+
+        It names no target_commitish, so its target is the default branch. Editing
+        a Release whose target differs from that branch under .github/workflows/
+        takes a permission GITHUB_TOKEN can't have, and promote.py edits these.
+        """
         body = {"tag_name": tag, "name": tag, "body": notes[:NOTES_LIMIT], "draft": True}
         made = self._api("releases", method="POST", body=body, what="the draft Release couldn't be made")
         if not made:
             return None
         self._drafts[tag] = int(made[0]["id"])
         return made[0]["html_url"]
+
+    def set_release(self, release, tag, state, latest):
+        """Make a Release a pre-release, or publish it (marked latest or not)."""
+        body = {"tag_name": tag, "draft": False, "prerelease": state == "prerelease",
+                "make_latest": "true" if latest and state == "published" else "false"}
+        self._api(f"releases/{int(release.id)}", method="PATCH", body=body,
+                  what=f"the Release {tag} couldn't be changed")
+
+    def deployments(self, environment):
+        """Every promotion recorded in a GitHub environment, newest first."""
+        path = f"deployments?environment={quote(environment, safe='')}&task={TASK}&per_page=100"
+        found = [Deployment(int(item["id"]), item["ref"]) for page in self._api(path) for item in page]
+        return sorted(found, reverse=True)  # by id: the API doesn't promise an order
+
+    def succeeded(self, deployment_id):
+        """The description of a deployment's success, or None when it never had one.
+
+        A later success in the same environment marks it inactive; it still counts.
+        """
+        for page in self._api(f"deployments/{int(deployment_id)}/statuses?per_page=100"):
+            for status in page:  # newest first
+                if status.get("state") == "success":
+                    return status.get("description") or ""
+        return None
+
+    def record_deployment(self, ref, environment, description, url=None):
+        """A promotion of `ref` to an environment, with its success."""
+        body = {"ref": ref, "environment": environment, "task": TASK, "auto_merge": False,
+                "required_contexts": [], "description": description,
+                "production_environment": environment.split("-")[-1] == "prod"}
+        what = f"the deployment of {ref} to {environment} couldn't be recorded"
+        made = self._api("deployments", method="POST", body=body, what=what)
+        status = {"state": "success", "description": description}
+        if url:
+            status["log_url"] = url
+        self._api(f"deployments/{int(made[0]['id'])}/statuses", method="POST", body=status, what=what)
 
     def delete_draft(self, tag):
         """Delete the draft this run made for the tag, never another cut's."""
@@ -195,6 +239,18 @@ class NoGitHub:
         return None
 
     def dispatch(self, workflow, ref, inputs):
+        return None
+
+    def set_release(self, release, tag, state, latest):
+        return None
+
+    def deployments(self, environment):
+        return None
+
+    def succeeded(self, deployment_id):
+        return None
+
+    def record_deployment(self, ref, environment, description, url=None):
         return None
 
 

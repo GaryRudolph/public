@@ -62,6 +62,7 @@ class FakeGitHub:
         self.states, self.notes, self.checks, self.deleted = {}, {}, {}, []
         self.drafted = set()
         self.files, self.uploads, self.dispatched = {}, [], []  # files: {tag: {name: (id, bytes)}}
+        self.deployed, self.latest = [], None  # deployed: every deployment recorded, oldest first
         self._ids = 0
 
     def _id(self):
@@ -111,6 +112,43 @@ class FakeGitHub:
 
     def dispatch(self, workflow, ref, inputs):
         self.dispatched.append((workflow, ref, inputs))
+
+    def set_release(self, release, tag, state, latest):
+        self.states[tag] = state
+        if latest and state == "published":
+            self.latest = tag
+
+    def deployments(self, environment):
+        return [github.Deployment(number, ref) for number, ref, where, _ in reversed(self.deployed)
+                if where == environment]
+
+    def succeeded(self, deployment_id):
+        return next(description for number, _, _, description in self.deployed if number == deployment_id)
+
+    def record_deployment(self, ref, environment, description, url=None):
+        self.deployed.append((self._id(), ref, environment, description))
+
+    @property
+    def recorded(self):
+        """(environment, ref) of every deployment, in the order made."""
+        return [(where, ref) for _, ref, where, _ in self.deployed]
+
+
+class FakeHooks:
+    """deploy.py's Hooks: says what it was asked, and the Release's state when it was."""
+
+    def __init__(self, github):
+        self.github, self.calls, self.answers, self.fails = github, [], {}, set()
+
+    def deploy(self, stage, built):
+        if stage in self.fails:
+            raise build_info.Refusal(f"{stage} couldn't be deployed", "the verify failed")
+        self.calls.append(("deploy", stage, built.tag))
+        return self.answers.get(stage, "live")
+
+    def point(self, stage, built):
+        self.calls.append(("point", stage, built.tag, self.github.states[built.tag]))
+        return [f"foo-{stage} moved"]
 
 
 class World:
@@ -162,6 +200,7 @@ class World:
 
     def start(self, version, count=1):
         self.fill(count - 1) if count > 1 else None
+        self.write(".gitignore", "dist/\nrelease-records.json\n")
         self.write("version.txt", version + "\n")
         self.write("CHANGELOG.md", "# Changelog\n")
         self.write(".changelog/README.md", "fragments\n")

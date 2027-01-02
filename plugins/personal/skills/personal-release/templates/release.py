@@ -86,7 +86,7 @@ class Attach:
         release = self.github.releases().get(tag.name)
         if release:
             return release, False
-        if any(line.startswith("Build: ") for line in self.repo.tag_message(tag.name).splitlines()):
+        if self.repo.cut_here(tag.name):
             raise Refusal(f"{tag.name} was withdrawn",
                           "the cut made its draft Release before it pushed the tag, and that Release is gone",
                           next="nothing; cut the next version when there is one to ship")

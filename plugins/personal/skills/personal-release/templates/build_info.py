@@ -184,6 +184,20 @@ class Repo:
     def tag_message(self, name):
         return self.git("for-each-ref", "--format=%(contents)", f"refs/tags/{name}")
 
+    def cut_here(self, name):
+        """Whether cut.py made the tag: its message carries the build. Fetch
+        tags first: a checkout can leave one without its message."""
+        return any(line.startswith("Build: ") for line in self.tag_message(name).splitlines())
+
+    def release_state(self, tag, releases):
+        """"published", "unpublished" (its Release is a draft or pre-release) or
+        "withdrawn". `releases` is GitHub's {tag: Release}, or None when unread."""
+        if releases is None:
+            return "published"
+        if tag.name in releases:
+            return "published" if releases[tag.name].state == "published" else "unpublished"
+        return "withdrawn" if self.cut_here(tag.name) else "published"  # else tagged before cut.py
+
     # files
 
     def read(self, name):

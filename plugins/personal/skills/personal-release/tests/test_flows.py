@@ -24,12 +24,14 @@ FLOWS = HERE.parents[1] / "personal-standards" / "standards" / "versioning-flows
 sys.path.insert(0, str(HERE))
 
 import fakes  # noqa: E402  (puts templates/ on the path)
-from fakes import FakeGitHub, World, check, refusal  # noqa: E402
+from fakes import FakeGitHub, FakeHooks, World, check, refusal  # noqa: E402
 
 import build_info  # noqa: E402
 import changelog  # noqa: E402
 import cut  # noqa: E402
 import github  # noqa: E402
+import promote  # noqa: E402
+import release  # noqa: E402
 
 RUNS = (1, 3)
 NOT_RUN = "needs the release branches branch.py and cut.py's `at` bring (m4)"
@@ -42,10 +44,28 @@ def release_state(stages):
     return "prerelease" if {"prod", "beta", "staging"} & set(stages) else "draft"
 
 
+def ship(world, fake, tag, stages):
+    """What happens to a cut tag: release.py attaches its build, then promote.py
+    takes it to the furthest stage the flow says it reached."""
+    world.git("switch", "-q", "--detach", tag)
+    world.write(f"dist/foo-{tag[1:].split('+')[0]}-linux-amd64.tar.gz", tag)
+    release.Attach(world.repo, fake).apply(tag)
+    world.git("switch", "-q", "main")
+    (world.root / "dist" / f"foo-{tag[1:].split('+')[0]}-linux-amd64.tar.gz").unlink()
+    reached = [stage for stage in ("test", "staging", "beta", "prod") if stage in stages]
+    hooks = FakeHooks(fake)
+    hooks.answers["prod"] = "submitted" if stages.get("prod") == "rejected" else "live"
+    promoter = promote.Promote(world.repo, fake, hooks)
+    promoter.apply(promoter.plan(tag, reached[-1]))
+
+
 def run_flow(base, flow):
     number, events = flow["number"], flow["events"]
     world, fake = World(base, f"flow{number}"), FakeGitHub()
     world.start(events[0]["test"]["version"], events[0]["test"]["build_code"] // 100)
+    world.write(".github/release.json", json.dumps({"components": {".": {"stages": ["dev", "test", "beta", "prod"],
+                                                                        "auto": "test"}}}))
+    world.write(".github/workflows/promote.yml", "name: Promote\n")
     shas, built = {}, []
 
     for event in events:
@@ -98,7 +118,14 @@ def run_flow(base, flow):
             check(f"{label}: changelog section",
                   {"version": "v" + newest.version, "dated": newest.dated, "entries": entries}, test["section"])
 
-        if tag:
+        if tag and how == "cut":
+            stages = event["stages"]
+            ship(world, fake, tag, stages)
+            check(f"{label}: the Release follows the furthest stage", fake.states[tag], release_state(stages))
+            check(f"{label}: a deployment in each stage it reached",
+                  [where for where, ref in fake.recorded if ref == tag],
+                  [stage for stage in ("test", "staging", "beta", "prod") if stage in stages])
+        elif tag:
             fake.states[tag] = release_state(event.get("stages", {}))
 
     for label, commit, code in built:

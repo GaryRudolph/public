@@ -168,15 +168,6 @@ class Cut:
 
     # plan: reads only
 
-    def state(self, tag, releases):
-        """"published", "unpublished" (its Release is a draft or pre-release) or "withdrawn"."""
-        if releases is None:
-            return "published"
-        if tag.name in releases:
-            return "published" if releases[tag.name].state == "published" else "unpublished"
-        built = any(line.startswith("Build: ") for line in self.repo.tag_message(tag.name).splitlines())
-        return "withdrawn" if built else "published"  # no Build line: tagged before cut.py
-
     def plan(self, kind, level):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
         repo, again = self.repo, self.command(kind, level)
@@ -228,7 +219,7 @@ class Cut:
 
         tags = repo.tags()
         release_tags = [tag for tag in tags if not tag.candidate]
-        states = {tag.name: self.state(tag, releases) for tag in release_tags}
+        states = {tag.name: repo.release_state(tag, releases) for tag in release_tags}
         published = max((tag for tag in release_tags if states[tag.name] == "published"), default=None)
         bumped = bump(published.version if published else (0, 0, 0), level)
         if kind == "bump":
