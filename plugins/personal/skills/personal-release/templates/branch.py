@@ -2,10 +2,14 @@
 """Opens and closes a release branch. Copy to scripts/branch.py, with
 build_info.py and github.py; branch.yml runs it.
 
-Implements "Release branches" of the versioning standard, for a repo's root
-component.
+Implements "Release branches" of the versioning standard, a component at a time.
 
-    branch.py --action open|close [--tag TAG] [--dry-run]
+    branch.py --action open|close [--component NAME] [--tag TAG] [--dry-run]
+
+A repo with several components has a branch apiece, release/api/vX.Y:
+--component names it, and open can take it from --tag instead (api/v0.2.1,
+api/latest). What is open or in flight in one component holds nothing back in
+another.
 
 open makes release/vX.Y on origin at a tag, latest by default: the newest
 published release. A second one is refused, and so is one that couldn't cut
@@ -15,7 +19,8 @@ close deletes the branch once it is done with: its newest release is in prod
 and the branch is back in main, or nothing was cut on it, or everything cut on
 it was withdrawn. It merges the branch's pull request itself only when that is
 open, up to date and green, and it resolves nothing. It deletes the head it
-checked and no other, and prints that commit so the branch can be restored.
+checked and no other, and prints that commit so the branch can be restored. It
+refuses a token that may not see draft Releases: one reads as withdrawn.
 
 --dry-run shows what would happen and changes nothing. Exits 0, 1 when it
 refuses, 2 on a bad command line.
@@ -50,7 +55,8 @@ class Plan:
 class Branch:
     def __init__(self, repo, github, script="scripts/branch.py"):
         """`script` shapes the commands a laptop's summary prints."""
-        self.repo, self.github, self.script = repo, github, script
+        self.start = self.repo = repo  # an open may take the component from its tag
+        self.github, self.script = github, script
         self.actions = os.environ.get("GITHUB_ACTIONS") == "true"
 
     # the commands a summary hands back
@@ -58,19 +64,25 @@ class Branch:
     def sibling(self, name):
         return shlex.quote(os.path.join(os.path.dirname(self.script), name))
 
+    def which(self):
+        """How a command names the component: not at all for the root."""
+        if self.repo.name == ".":
+            return ""
+        return f" -f component={self.repo.name}" if self.actions else f" --component {self.repo.name}"
+
     def command(self, action, tag=None):
         if self.actions:
             at = f" -f tag={tag}" if tag else ""
-            return f"gh workflow run branch.yml -f action={action}{at} -f dry_run=false"
+            return f"gh workflow run branch.yml -f action={action}{self.which()}{at} -f dry_run=false"
         at = f" --tag {tag}" if tag else ""
-        return f"python3 {shlex.quote(self.script)} --action {action}{at}"
+        return f"python3 {shlex.quote(self.script)} --action {action}{self.which()}{at}"
 
     def cut_command(self, kind, level, at=None):
         if self.actions:
             ref = f" -f at={at}" if at else ""
-            return f"gh workflow run cut.yml -f type={kind} -f level={level}{ref} -f dry_run=false"
+            return f"gh workflow run cut.yml -f type={kind} -f level={level}{self.which()}{ref} -f dry_run=false"
         ref = f" --at {at}" if at else ""
-        return f"python3 {self.sibling('cut.py')} --type {kind} --level {level}{ref}"
+        return f"python3 {self.sibling('cut.py')} --type {kind} --level {level}{self.which()}{ref}"
 
     def promote_command(self, tag, stage):
         if self.actions:
@@ -91,6 +103,10 @@ class Branch:
 
     def plan(self, action, tag="latest"):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
+        if action == "open":
+            self.repo, tag = self.start.for_tag(tag)
+        else:
+            self.repo = self.start.pick(None if self.start.name == "." else self.start.name)
         repo = self.repo
         # a dispatch input, printed on a line of its own
         again = self.command(action, None if action == "close" or tag == "latest" else shlex.quote(clean(tag)))
@@ -125,15 +141,15 @@ class Branch:
                 raise Refusal("there is no published release to open at",
                               "tag=latest is the newest release people can download", prompt=(
                                   f"In {where}, no release is published yet. Open the branch at the tag to fix "
-                                  f"with\n{self.command('open', 'vX.Y.Z')}"))
+                                  f"with\n{self.command('open', repo.prefix + 'vX.Y.Z')}"))
             tag = max(published)
         else:
             tag = Tag.parse(name)
-            if not tag or not repo.rev(f"refs/tags/{name}"):
+            if not tag or tag.component != repo.name or not repo.rev(f"refs/tags/{name}"):
                 raise Refusal(f"there is no release or candidate tag {clean(name)}",
                               "a release branch is opened at a tag", prompt=(
-                                  f"In {where}, find the tag to fix with git tag --list 'v*', then run\n"
-                                  f"{self.command('open', 'vX.Y.Z')}"))
+                                  f"In {where}, find the tag to fix with git tag --list '{repo.prefix}v*', then run\n"
+                                  f"{self.command('open', repo.prefix + 'vX.Y.Z')}"))
         commit = repo.rev(f"refs/tags/{tag.name}")
         history = set(repo.first_parents(commit))
         waiting = [other for other in in_flight(repo, self.github, releases)
@@ -149,9 +165,10 @@ class Branch:
         used = config.tag_publishes or any(
             states[other.name] == "published" for other in release_tags if other.version == tag.version)
         level = "patch" if tag.candidate or used else "build"
-        asked = f"action=open tag={clean(name)}{f' ({tag.name})' if name == 'latest' else ''}"
-        return Plan(action="open", tag=tag, commit=commit, branch=release_branch_name(tag.version), level=level,
-                    asked=asked, checked=releases is not None)
+        shown = f"{repo.prefix}latest" if name == "latest" else name
+        asked = f"action=open tag={clean(shown)}{f' ({tag.name})' if name == 'latest' else ''}"
+        return Plan(action="open", tag=tag, commit=commit, branch=release_branch_name(tag.version, repo.prefix),
+                    level=level, asked=asked, checked=releases is not None)
 
     def plan_close(self, releases, open_branches, again):
         repo, where = self.repo, self.where()
@@ -169,6 +186,8 @@ class Branch:
         main = repo.rev("refs/remotes/origin/main")
         if not main:
             raise Refusal("origin has no main", "a release branch is brought back there", next="push main")
+        # before anything reads a missing Release as a withdrawal
+        self.github.require_drafts(f"{repo.prefix}v0.0.0")
         pulls = self.github.pulls(base="main", head=branch)
         merged = [pull for pull in pulls or () if pull.merged]
         for pull in merged:  # a squash merge leaves its commits in no branch: GitHub keeps them under the PR
@@ -197,8 +216,9 @@ class Branch:
         found = [tag for commit in own for tag in tagged.get(commit, ())]
         cut = [tag for tag in found if repo.release_state(tag, releases) != "withdrawn"]
         released = [tag for tag in cut if not tag.candidate]
+        prod = repo.component().environment("prod")
         in_prod = {tag.name for tag in released if repo.release_state(tag, releases) == "published"
-                   or promoted(self.github, "prod", tag.name)}
+                   or promoted(self.github, prod, tag.name)}
 
         def shipped(tag):  # it, or a higher release on the branch
             return any(other.name in in_prod and not other < tag for other in released)
@@ -248,16 +268,18 @@ class Branch:
             missing.append("and more")
         # a submitted store release: a rejection opens the next branch at it
         waiting = top.name if top and repo.release_state(top, releases) != "published" else None
+        which = "" if repo.name == "." else f" component={repo.name}"
         return Plan(action="close", branch=branch, tip=tip, merge=merge, why=why, missing=missing, waiting=waiting,
                     back=tip_is_back or merge is not None,
-                    asked="action=close", checked=releases is not None)
+                    asked=f"action=close{which}", checked=releases is not None)
 
     def not_back(self, branch, again):
         where = self.where()
         next_step = None if self.github.name else f"merge {branch} into main, push it, then {again}"
+        prefix = self.repo.prefix
         prompt = (f"In {where}, bring {branch} back to main: merge main into it, resolve the conflicts, keep main's "
-                  "version.txt above the release and an undated section at the top of CHANGELOG.md, open its pull "
-                  f"request into main labelled no-changelog and merge it once green. Then run\n{again}")
+                  f"{prefix}version.txt above the release and an undated section at the top of {prefix}CHANGELOG.md, "
+                  f"open its pull request into main labelled no-changelog and merge it once green. Then run\n{again}")
         return Refusal(f"{branch} isn't back in main", "its release's fix and changelog would be lost with the branch",
                        prompt=prompt, next=next_step)
 
@@ -387,7 +409,8 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="branch.py", allow_abbrev=False,
                                      description="Open or close a release branch.")
     parser.add_argument("--action", required=True, choices=tuple(VERBS))
-    parser.add_argument("--tag", help="open: the tag to open at, or latest (the default)")
+    parser.add_argument("--component", help="the component whose branch it is, in a repo with several")
+    parser.add_argument("--tag", help="open: the tag to open at, or latest (the default); api/latest names api")
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, and change nothing")
     args = parser.parse_args(argv)
     if args.action == "close" and args.tag:
@@ -396,9 +419,13 @@ def main(argv):
         stream.reconfigure(errors="replace")
 
     tag = args.tag or "latest"
-    asked = f"action={args.action}" + (f" tag={clean(tag)}" if args.action == "open" else "")
+    component = args.component or None
+    asked = f"action={args.action}" + (f" component={clean(component)}" if component else "") \
+        + (f" tag={clean(tag)}" if args.action == "open" else "")
     try:
         repo = Repo.here()
+        if component:
+            repo = repo.pick(component)
         branch = Branch(repo, connect(repo), script=sys.argv[0])
         plan = branch.plan(args.action, tag)
         asked = plan.asked

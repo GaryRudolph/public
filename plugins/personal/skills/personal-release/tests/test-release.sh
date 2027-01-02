@@ -25,7 +25,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 export GIT_ALLOW_PROTOCOL=file:ssh
 # The host's build label, CI summary and gh settings are not the tests'.
-unset BUILD_LABEL BUILD_TAG GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
+unset BUILD_LABEL BUILD_TAG BUILD_COMPONENT GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
 failures=0
 pass() { printf '  ok    %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1" >&2; failures=$((failures + 1)); }
@@ -328,6 +328,109 @@ git -C "$work/copy.git" tag -f v0 main >/dev/null
 expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
 expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
 
+# PR 6's "Done when" line, the cut's half, with the scripts as a repo copies them
+printf '\ncut.py --components, in a repo with api/ and web/app/\n'
+rm -rf "$work/parts" "$work/parts.git"
+git init -q --bare "$work/parts.git" && git init -q "$work/parts" && cd "$work/parts" || exit 1
+git symbolic-ref HEAD refs/heads/main
+git config user.email t@example.com && git config user.name test
+mkdir -p scripts .github
+cp "$cut" "$build" "$changelog" "$here/../templates/github.py" scripts/
+cat > .github/release.json <<'EOF'
+{"components": {"api": {"stages": ["dev", "test", "prod"], "auto": "test"},
+                "web/app": {"stages": ["dev", "prod"], "auto": null}},
+ "shared": {"shared": ["api", "web/app"]}}
+EOF
+for part in api:0.2.0 web/app:1.4.0; do
+    dir=${part%:*}
+    mkdir -p "$dir/.changelog" && printf 'fragments\n' > "$dir/.changelog/README.md"
+    printf '%s\n' "${part#*:}" > "$dir/version.txt"
+    printf '# Changelog\n' > "$dir/CHANGELOG.md"
+done
+git add -A && git commit -qm "the releases"
+git tag -a api/v0.2.0 -m api/v0.2.0 && git tag -a web/app/v1.4.0 -m web/app/v1.4.0
+printf '0.2.1\n' > api/version.txt && printf '1.4.1\n' > web/app/version.txt
+printf '```release-note:added\nAn endpoint\n```\n' > api/.changelog/endpoint.txt
+printf '```release-note:fixed\nA page\n```\n' > web/app/.changelog/page.txt
+git add -A && git commit -qm "bumps and fixes"
+git remote add origin "$work/parts.git" && git push -q origin main api/v0.2.0 web/app/v1.4.0
+before=$(git rev-parse HEAD)
+snapshot=$(unchanged)
+both='api:minor web/app:patch'
+expect_ok   "dry run"                                python3 scripts/cut.py --type rc --components "$both" --dry-run
+expect_grep "  ...names both tags"                   "Would cut api/v0.3.0-rc.1, web/app/v1.4.1-rc.1"
+expect_eq   "  ...changes nothing"                   "$(unchanged)" "$snapshot"
+expect_ok   "the cut"                                python3 scripts/cut.py --type rc --components "$both"
+expect_eq   "  ...one commit"                        "$(git rev-parse HEAD~1)" "$before"
+tags='api/v0.3.0-rc.1 web/app/v1.4.1-rc.1 '
+expect_eq   "  ...both tags on it"                   "$(git tag --points-at HEAD | tr '\n' ' ')" "$tags"
+expect_eq   "  ...and on origin"                     "$(git -C "$work/parts.git" tag --list '*-rc.1' | tr '\n' ' ')" "$tags"
+expect_eq   "  ...each component's changelog"        "$(grep -c '^## \[v0.3.0\]$' api/CHANGELOG.md) $(grep -c '^## \[v1.4.1\]$' web/app/CHANGELOG.md)" "1 1"
+
+short=$(git rev-parse --short=7 HEAD)
+code=$(( $(git rev-list --count HEAD) * 100 ))
+expect_eq   "build_info.py --tag names the component" "$(python3 scripts/build_info.py --tag api/v0.3.0-rc.1)" "0.3.0-rc.1+$short ($code)"
+expect_eq   "  ...--component too"                   "$(python3 scripts/build_info.py --component web/app)" "1.4.1-debug+$short ($code)"
+expect_eq   "  ...or BUILD_COMPONENT"                "$(BUILD_COMPONENT=api python3 scripts/build_info.py --label dev)" "0.3.0-dev+$short ($code)"
+expect_eq   "--env passes the component on"          "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -1)" "BUILD_COMPONENT=web/app"
+expect_eq   "  ...and --field reads its version"     "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --field RELEASE)" "1.4.1"
+expect_fail "with no component named, refuses"       python3 scripts/build_info.py
+expect_grep "  ...listing them"                      "name one of api, web/app"
+expect_fail "  ...and an unlisted one"               python3 scripts/build_info.py --component ../api
+expect_grep "  ...by name"                           "there is no component ../api"
+expect_fail "a tag of another component than asked"  python3 scripts/build_info.py --component api --tag web/app/v1.4.1-rc.1
+expect_grep "  ...says whose it is"                  "web/app/v1.4.1-rc.1 is web/app's, not api's"
+expect_fail "--components with --level"              python3 scripts/cut.py --type rc --components api:minor --level minor
+python3 scripts/cut.py --type rc --components api >/dev/null 2>&1
+expect_eq   "  ...and a pair with no level is a bad command line" "$?" "2"
+
+# ...and the changelog check's half
+printf '\nchangelog.py check, in that repo, whose shared/ both components link\n'
+note() {  # note <component> <words>
+    printf '```release-note:changed\n%s\n```\n' "$2" > "$1/.changelog/$2.txt"
+}
+pr() {  # pr <branch>: a change under shared/, whose name git would quote
+    git switch -q main && git switch -q -c "$1" && mkdir -p shared && printf 'x\n' > "shared/café.txt"
+}
+checked() { git add -A && git commit -qm change && python3 scripts/changelog.py check --base main --require; }
+pr one-of-two && note api only-api
+expect_fail "a shared change with a fragment in only one component" checked
+expect_grep "  ...names the other"                   "shared/ changed and web/app links it"
+expect_grep "  ...and where its fragment goes"       "add web/app/.changelog/<name>.txt"
+if grep -qF "api links it" "$work/out"; then fail "api was named too"; else pass "  ...and only that one"; fi
+expect_ok   "  ...which no-changelog skips"          python3 scripts/changelog.py check --base main
+note web/app and-web
+expect_ok   "with one in each, it passes"            checked
+pr none-of-two && mkdir -p api && printf 'y\n' > api/code.txt
+expect_fail "with none at all"                       checked
+expect_grep "  ...both are named"                    "shared/ changed and api links it"
+expect_grep "  ...both"                              "shared/ changed and web/app links it"
+git switch -q main && git switch -q -c stray && printf 'y\n' > api/code.txt && mkdir -p .changelog && note . stray
+expect_fail "a fragment in no component's folder"    checked
+expect_grep "  ...is said to be read by no cut"      ".changelog/stray.txt is in no component's folder"
+expect_grep "  ...and counts for none"               "add <component>/.changelog/<name>.txt"
+git switch -q main && git switch -q -c own && printf 'y\n' > api/code.txt && note api own-change
+expect_ok   "a component's own change needs only its own" checked
+# a section nobody dated is a candidate's until the component's own tag names it
+by_hand() {
+    printf '# Changelog\n\n## [v0.3.0]\n\n### Added\n\n- An endpoint\n- By hand\n' > api/CHANGELOG.md
+    git commit -qam by-hand && python3 scripts/changelog.py check --base main
+}
+git switch -q main && git switch -q -c by-hand
+expect_fail "a hand-written entry in a component's candidate section" by_hand
+expect_grep "  ...is turned down"                    "api/CHANGELOG.md gains '- By hand'"
+git tag -a api/v0.3.0 -m api/v0.3.0 main
+expect_ok   "  ...and once api/v0.3.0 is released, is a fix to it" python3 scripts/changelog.py check --base main
+git switch -q main && git tag -d api/v0.3.0 >/dev/null
+expect_ok   "preview covers each component"          python3 scripts/changelog.py preview
+expect_grep "  ...api"                               "== api/CHANGELOG.md"
+expect_grep "  ...web/app"                           "== web/app/CHANGELOG.md"
+expect_fail "release leaves components to cut.py"    python3 scripts/changelog.py release 9.9.9
+expect_grep "  ...says so"                           "cut.py writes their changelogs"
+cp "$here/../templates/changelog-index.md" CHANGELOG.md
+git add CHANGELOG.md && git commit -qm "the index"
+expect_ok   "the index template is not a changelog to the check" python3 scripts/changelog.py check --base HEAD~1
+
 printf '\nworkflow templates\n'
 if python3 - "$here"/../templates/*.yml <<'EOF'
 import re, sys
@@ -388,9 +491,13 @@ EOF
             printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
+            # actionlint 1.7.12 doesn't know concurrency's queue key yet either
+            if [ "$name" = promote ]; then echo "      - 'unexpected key \"queue\" for \"concurrency\" section'"; fi
         done
     } > .github/actionlint.yaml
     expect_ok "every template passes" actionlint
+    # a component's stages share a group: the default queue of one would cancel a waiting promotion
+    expect_ok "  ...and a waiting promotion isn't cancelled" grep -q '^      queue: max ' .github/workflows/promote.yml
     sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"
     cp "$work/dev.yml" .github/workflows/dev.yml
     expect_fail "  ...and a caller's input that build.yml lacks is caught" actionlint

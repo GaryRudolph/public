@@ -2,14 +2,16 @@
 """Moves what a tag's release built to a stage. Copy to scripts/promote.py,
 with build_info.py, github.py and deploy.py; promote.yml runs it.
 
-Implements "Promote" of the versioning standard, for a repo's root component.
+Implements "Promote" of the versioning standard, a component at a time.
 
     promote.py --stage STAGE [--tag TAG] [--only STAGE] [--forward-only] [--dry-run | --plan]
 
---tag is "latest" by default: the newest tag the stage allows. The earlier
-stages the repo has are brought along first, and none of them is lowered.
-While a release branch is open only the tags cut on it move, or a release goes
-back to a stage it has been in. At
+--tag is "latest" by default: the newest tag the stage allows. In a repo with
+several components the tag names the component, api/v0.2.1 or api/latest, and
+its stages, deployments and GitHub environments (<component>-<stage>, each "/"
+a "-") are that component's. The earlier stages the repo has are brought along
+first, and none of them is lowered. While a release branch is open only the
+tags cut on it move, or a release goes back to a stage it has been in. At
 each: deploy.py deploys, a deployment records it, the tag's GitHub Release
 follows the furthest stage reached (a draft in test, a pre-release in staging
 and beta, published at prod), and deploy.py moves the pointers, forward only.
@@ -22,9 +24,10 @@ again, where deploy.py writes the stage's build.environment.
 Naming a stage that holds a newer tag rolls it back. With --forward-only, as
 the promotion release.yml starts, that stage is left as it is instead.
 
---dry-run shows what would happen. --plan prints the tag and the stages to go
-through, for promote.yml, which runs one job a stage with --only. Neither
-changes anything. Exits 0, 1 when it refuses, 2 on a bad command line.
+--dry-run shows what would happen. --plan prints the tag, the stages to go
+through and, for a component that isn't the root, what goes before a stage in
+its GitHub environment, for promote.yml, which runs one job a stage with --only.
+Neither changes anything. Exits 0, 1 when it refuses, 2 on a bad command line.
 
 Python 3.9's standard library, git, and gh.
 """
@@ -59,6 +62,7 @@ class Built:
 
     def __init__(self, tag, manifest, release, github):
         self.tag, self.candidate, self.revision = tag.name, tag.candidate, tag.build  # revision: N of +N, or None
+        self.component = tag.component  # "." or the component's folder
         self.version, self.commit, self.build_code = manifest["version"], manifest["commit"], manifest["buildCode"]
         self.artifacts = manifest["artifacts"]
         self.repository = github.name
@@ -76,7 +80,8 @@ class Built:
 class Promote:
     def __init__(self, repo, github, hooks, script="scripts/promote.py", run_url=None):
         """`hooks` is deploy.py's Hooks; `script` shapes the command a laptop's summary prints."""
-        self.repo, self.github, self.hooks = repo, github, hooks
+        self.start = self.repo = repo  # plan() sees the repo as the tag's component
+        self.github, self.hooks = github, hooks
         self.script, self.run_url = script, run_url
         self.actions = os.environ.get("GITHUB_ACTIONS") == "true"
 
@@ -86,15 +91,15 @@ class Promote:
         return f"python3 {shlex.quote(self.script)} --tag {tag} --stage {stage}"
 
     def environment(self, stage):
-        """The GitHub environment of a stage: its name, for the root component."""
-        return stage
+        """The GitHub environment of the component's stage: prod, or api-prod."""
+        return self.repo.component().environment(stage)
 
     # plan: reads only
 
     def resolve(self, name, stage, releases):
         if name != "latest":
             tag = Tag.parse(name)
-            if not tag or not self.repo.rev(f"refs/tags/{name}"):
+            if not tag or tag.component != self.repo.name or not self.repo.rev(f"refs/tags/{name}"):
                 raise Refusal(f"there is no release or candidate tag {clean(name)}",
                               "a promotion moves what a tag's release built",
                               next="give a tag such as v0.2.1-rc.1, or latest")
@@ -131,7 +136,7 @@ class Promote:
             raise bad(f"manifest '{clean(schema)}' isn't one this promote.py knows")
         if problems:
             raise bad("; ".join(problems))
-        if found.get("tag") != name or found.get("version") != name[1:].split("+")[0]:
+        if (found.get("tag"), found.get("version"), found.get("component", ".")) != (name, tag.semver, tag.component):
             raise bad("it is another tag's")
         if commit != self.repo.rev(f"refs/tags/{name}"):
             raise bad("it names another commit than the tag, and a pushed tag is never moved")
@@ -165,7 +170,12 @@ class Promote:
 
     def plan(self, name, stage, only=None, forward_only=False):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
+        self.repo, name = self.start.for_tag(name)
         repo = self.repo
+        if name == "latest" and repo.name != ".":
+            asked_as = f"{repo.name}/latest"
+        else:
+            asked_as = name
         config = repo.component()
         having = [s for s in config.stages if s != "dev"]
         if stage not in having:
@@ -209,11 +219,11 @@ class Promote:
             else:
                 action = "deploy"
             steps.append(Step(each, action, holds, self.newer(tag, each, deployments, releases)))
-        self.require_unlocked(tag, steps, name, stage, releases)
+        self.require_unlocked(tag, steps, asked_as, stage, releases)
         if only and only not in [s.stage for s in steps]:
             raise Refusal(f"{only} isn't on the way to {stage}", "--only picks one stage of the promotion",
                           next="drop --only")
-        asked = f"tag={clean(name)}{f' ({tag.name})' if name == 'latest' else ''} stage={stage}"
+        asked = f"tag={clean(asked_as)}{f' ({tag.name})' if name == 'latest' else ''} stage={stage}"
         if forward_only:
             asked += " forward only"
         return Plan(tag, release, built, steps, stage, only, forward_only, asked)
@@ -238,8 +248,10 @@ class Promote:
         branch = next(iter(branches))
         there = [other.name for commit, tags in repo.tags_by_commit().items() if commit in cut for other in tags
                  if repo.release_state(other, releases) != "withdrawn"]
-        close = (f"gh workflow run branch.yml -f action=close -f dry_run=false" if self.actions else
-                 f"python3 {shlex.quote(os.path.join(os.path.dirname(self.script), 'branch.py'))} --action close")
+        which = "" if repo.name == "." else f" -f component={repo.name}" if self.actions else \
+            f" --component {repo.name}"
+        close = (f"gh workflow run branch.yml -f action=close{which} -f dry_run=false" if self.actions else
+                 f"python3 {shlex.quote(os.path.join(os.path.dirname(self.script), 'branch.py'))} --action close{which}")
         theirs = f"One cut on it can go now: {', '.join(sorted(there))}. " if there else ""
         raise Refusal(f"{branch} is open, and {tag.name} wasn't cut on it",
                       "while a release branch is open only its tags move, or a release goes back to a stage it has "
@@ -377,9 +389,11 @@ class Promote:
         if following == "release":
             cut = os.path.join(os.path.dirname(self.script), "cut.py")
             branch = self.repo.branch_of(tag)
-            summary.add("Next", "gh workflow run cut.yml -f type=release -f level=patch"
+            name = self.repo.name
+            which = "" if name == "." else f" -f component={name}" if self.actions else f" --component {name}"
+            summary.add("Next", f"gh workflow run cut.yml -f type=release -f level=patch{which}"
                         f"{f' -f at={branch}' if branch else ''} -f dry_run=false" if self.actions else
-                        f"python3 {shlex.quote(cut)} --type release --level patch"
+                        f"python3 {shlex.quote(cut)} --type release --level patch{which}"
                         f"{f' --at {branch}' if branch else ''}", code=True)
         elif following:
             summary.add("Next", self.command(tag, following), code=True)
@@ -390,7 +404,8 @@ class Promote:
 def main(argv):
     parser = argparse.ArgumentParser(prog="promote.py", allow_abbrev=False,
                                      description="Move what a tag's release built to a stage.")
-    parser.add_argument("--tag", default="latest", help="a candidate or release tag, or latest (the default)")
+    parser.add_argument("--tag", default="latest", help="a candidate or release tag, or latest (the default); "
+                        "with several components, api/v0.2.1 or api/latest")
     parser.add_argument("--stage", required=True, choices=STAGES, help="the stage to reach")
     parser.add_argument("--only", choices=STAGES, help="do just this stage of the way there")
     parser.add_argument("--forward-only", action="store_true", help="never roll the stage asked for back")
@@ -423,6 +438,9 @@ def main(argv):
             stages = [s.stage for s in plan.steps if s.action != "leave"]
             print(f"tag={plan.tag.name}")
             print(f"stages={json.dumps(stages)}")
+            prefix = promote.repo.component().environment_prefix
+            if prefix:  # nothing for the root, whose GitHub environments are the stages' names
+                print(f"prefix={prefix}")
             if not stages:  # no job follows to say so, and stdout is the workflow's output
                 summary = Summary(f"Nothing to promote: {plan.tag.name} is behind")
                 summary.add("Asked", plan.asked)

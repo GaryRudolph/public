@@ -28,6 +28,7 @@ from fakes import FakeGitHub, FakeHooks, World, check, refusal  # noqa: E402
 
 import branch  # noqa: E402
 import build_info  # noqa: E402
+import cut  # noqa: E402
 import deploy  # noqa: E402
 import github  # noqa: E402
 import promote  # noqa: E402
@@ -978,6 +979,130 @@ def deploying(base):
           (done.returncode, "Refused to deploy to dev: deploy.py isn't filled in" in done.stderr), (1, True))
 
 
+# Several components (m5): each one's tags, stages, environments, locks and branch.
+
+def component_world(base, name):
+    """api and web/app, each with a release built and waiting."""
+    world, fake = World(base, name), FakeGitHub()
+    world.start_empty()
+    world.several(fake, {"api": "0.2.0", "web/app": "1.4.0"})
+    tags = []
+    for component in ("api", "web/app"):
+        plan, _ = world.cut(fake, "release", component=component)
+        built(world, plan.tag)
+        attach(world, fake, plan.tag)
+        world.git("switch", "-q", "main")
+        shutil.rmtree(world.root / "dist")
+        tags.append(plan.tag)
+    return world, fake, tags
+
+
+def component_pipeline(base):
+    print("\nrelease.py and promote.py, with several components")
+    world, fake, (api, web) = component_world(base, "components-pipeline")
+    check("the manifest names its component",
+          {key: manifest(fake, web)[key] for key in ("tag", "component", "version")},
+          {"tag": "web/app/v1.4.1", "component": "web/app", "version": "1.4.1"})
+    check("  ...and release.yml's promotion carries the tag", [d[2]["tag"] for d in fake.dispatched], [api, web])
+
+    mover = promoter(world, fake)
+    refusal("latest doesn't say which component", lambda: mover.plan("latest", "prod"))
+    refusal("v0.2.1 names no component", lambda: mover.plan("v0.2.1", "prod"))
+    refusal("no release or candidate tag nonsense", lambda: mover.plan("nonsense", "prod"))
+    plan = mover.plan("api/latest", "prod")
+    text = mover.preview(plan).text()
+    check("<component>/latest is that component's newest", plan.tag.name, api)
+    check("  ...named in the dry run", f"tag=api/latest ({api})" in text)
+    check("  ...and one mover reads the next tag's component", mover.plan("web/app/latest", "beta").tag.name, web)
+    move(world, fake, "api/latest", "prod")
+    check("each component has its own GitHub environments", fake.recorded,
+          [("api-test", api), ("api-beta", api), ("api-prod", api)])
+    move(world, fake, web, "test")
+    check("  ...a slash a dash", fake.recorded[-1], ("web-app-test", web))
+    check("api in prod frees only api",
+          ([t.name for t in github.in_flight(world.repo.pick("api"), fake, fake.releases())],
+           [t.name for t in github.in_flight(world.repo.pick("web/app"), fake, fake.releases())]), ([], [web]))
+
+    branch_of = lambda name: branch.Branch(world.repo.pick(name), fake)
+    plan = branch.Branch(world.repo, fake).plan("open", "api/latest")
+    check("open takes the component from the tag", (plan.branch, plan.tag.name), ("release/api/v0.2", api))
+    refusal("latest doesn't say which component", lambda: branch.Branch(world.repo, fake).plan("open"))
+    refusal("the component isn't named", lambda: branch.Branch(world.repo, fake).plan("close"))
+    refusal("is web/app's, not api's", lambda: branch_of("api").plan("open", web))
+    opener = branch_of("api")
+    plan = opener.plan("open")
+    summary = opener.apply(plan)
+    check("its branch carries the component's path", list(world.branches("api")), ["release/api/v0.2"])
+    check("  ...with the cut's component in what is next", "--component api --at release/api/v0.2" in summary.text())
+
+    # a branch open in api holds nothing back in web/app, and the other way round
+    move(world, fake, web, "prod")
+    check("web/app is promoted while api's branch is open", fake.recorded[-1], ("web-app-prod", web))
+    plan, _ = world.cut(fake, "rc", component="web/app")
+    built(world, plan.tag)
+    attach(world, fake, plan.tag)
+    world.git("switch", "-q", "main")
+    move(world, fake, plan.tag, "beta")
+    check("  ...and a new candidate of it too", fake.recorded[-1], ("web-app-beta", plan.tag))
+
+    refusal("no release branch is open", lambda: branch_of("web/app").plan("close"))
+
+    # a token that can't see drafts would read api's hotfix as withdrawn, and delete the branch
+    world.on_branch("release/api/v0.2")
+    world.fragment("hotfix", "fixed", "api")
+    world.commit("hotfix", push=False)
+    world.push_branch("release/api/v0.2")
+    plan, _ = world.cut(fake, "release", at="release/api/v0.2", component="api")
+    head = world.branches("api")["release/api/v0.2"]
+    fake.reads_only = True
+    refusal("this token may not see draft Releases", lambda: branch_of("api").plan("close"))
+    check("  ...the branch stays", world.branches("api"), {"release/api/v0.2": head})
+    fake.reads_only = False
+    refusal(f"{plan.tag} isn't in prod", lambda: branch_of("api").plan("close"))
+    built(world, plan.tag)
+    attach(world, fake, plan.tag)
+    world.git("switch", "-q", "main")
+    # a store still holds it: prod is recorded, in api's own environment, and nothing is published
+    fake.record_deployment(plan.tag, "api-prod", "submitted")
+    number = fakes.open_pull(fake, world, "release/api/v0.2")
+    refusal(f"pull request #{number} isn't ready", lambda: branch_of("api").plan("close"))
+    world.on_branch("release/api/v0.2")
+    world.tick()
+    world.git("merge", "-q", "--no-ff", "--no-commit", "-X", "ours", "origin/main")
+    world.write("api/version.txt", "0.2.3\n")
+    world.git("add", "-A")
+    world.git("commit", "-q", "-m", "merge main")
+    world.push_branch("release/api/v0.2")
+    closer = branch_of("api")
+    closer.apply(closer.plan("close"))
+    check("close merges api's pull request and deletes only its branch", (world.branches("api"),
+          fake.prs[number]["merged"]), ({}, True))
+
+    # a release.yml run, and one promotion each, for tags cut together
+    world, fake = World(base, "components-plan"), FakeGitHub()
+    world.start_empty()
+    world.several(fake, {"api": "0.2.0", "web/app": "1.4.0"})
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    cutter.apply(*cutter.plan_together("rc", [("api", "minor"), ("web/app", "patch")]))
+    for tag in ("api/v0.3.0-rc.1", "web/app/v1.4.1-rc.1"):
+        built(world, tag)
+        attach(world, fake, tag)
+        world.git("switch", "-q", "main")
+    real, here = promote.connect, Path.cwd()
+    promote.connect = lambda repo: fake
+    try:
+        os.chdir(world.root)
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = promote.main(["--tag", "web/app/latest", "--stage", "beta", "--plan"])
+        check("--plan says what goes before a stage in the GitHub environment",
+              (code, out.buffer.getvalue().decode()),
+              (0, 'tag=web/app/v1.4.1-rc.1\nstages=["test", "beta"]\nprefix=web-app-\n'))
+    finally:
+        promote.connect = real
+        os.chdir(here)
+
+
 def github_py():
     print("\ngithub.py, assets and dispatch")
     calls = []
@@ -1009,6 +1134,27 @@ def github_py():
     github.GitHub("o/r", run("")).dispatch("promote.yml", "main", {"tag": "v1.0.0"})
     check("dispatch() sends the ref and the inputs", (calls[0][0][-3], json.loads(calls[0][1])),
           ("repos/o/r/actions/workflows/promote.yml/dispatches", {"ref": "main", "inputs": {"tag": "v1.0.0"}}))
+
+    del calls[:]
+    github.GitHub("o/r", run('{"name": "v0.0.0", "body": "notes"}')).require_drafts("api/v0.0.0")
+    check("require_drafts() asks for release notes, which takes Contents write and saves nothing",
+          (calls[0][0][4:7], json.loads(calls[0][1])),
+          (["--method", "POST", "repos/o/r/releases/generate-notes"],
+           {"tag_name": "api/v0.0.0", "target_commitish": "main"}))
+
+    def failing(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 1, "", "HTTP 403: Resource not accessible by integration\n")
+
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("gh")
+
+    for what, stand_in, said in (("a 403", failing, "HTTP 403"), ("no gh", missing, "gh isn't installed"),
+                                 ("an answer that isn't notes", run("{}"), "wasn't release notes"),
+                                 ("no answer", run(""), "wasn't release notes"),
+                                 ("not JSON", run("oops"), "isn't JSON")):
+        raised = refusal("this token may not see draft Releases",
+                         lambda: github.GitHub("o/r", stand_in).require_drafts("v0.0.0"))
+        check(f"  ...{what} refuses", said in raised.why)
 
     del calls[:]
     client = github.GitHub("o/r", run("{}"))
@@ -1057,6 +1203,7 @@ def main():
         closing_again(base)
         branch_command_line(base)
         locked_promotion(base)
+        component_pipeline(base)
         deploying(base)
         github_py()
     if fakes.failures:

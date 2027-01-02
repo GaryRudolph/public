@@ -22,12 +22,19 @@ already starts with "- " is kept as written. Name the file anything
 unique: the branch slug (serve-grayscale-theme.txt) or the PR number
 (123.txt). Other files in .changelog/ (its README.md) are ignored.
 
+In a repo with several components (.github/release.json, read with
+build_info.py beside this file) each component's folder has its own, and the
+root CHANGELOG.md is their index. Its "shared" map names the components that
+link each shared folder.
+
 Commands:
     changelog.py check [--base REF] [--require]
         Validates every fragment. With --base, also fails if the branch
         adds an entry or heading above the latest release in a CHANGELOG.md
         that has a .changelog/ beside it (fixing a released entry is fine),
-        and with --require, if the branch adds or edits no fragment.
+        and with --require, if the branch adds or edits no fragment, or
+        changes a shared folder and adds or edits none in one of the
+        components that link it.
     changelog.py preview
         Prints the section each CHANGELOG.md would gain at the next release.
     changelog.py release X.Y.Z [--date YYYY-MM-DD | --undated] [--reopen A.B.C] [--dry-run]
@@ -38,7 +45,7 @@ Commands:
         The newest section becomes this one, keeping its entries, when it is
         a candidate's (no date and no release tag) or --reopen names its
         version (one that was withdrawn, or is being cut again). cut.py does
-        this itself.
+        this itself, and is the only way with components in folders.
 """
 
 import datetime
@@ -48,6 +55,8 @@ import subprocess
 import sys
 from collections import namedtuple
 from pathlib import Path
+
+sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 KINDS = ("added", "changed", "deprecated", "removed", "fixed", "security")
 FRAGMENT_DIR = ".changelog"
@@ -74,7 +83,7 @@ def fail(message):
 
 
 def git(root, *args):
-    result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    result = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, errors="surrogateescape")
     return result.stdout if result.returncode == 0 else None
 
 
@@ -99,6 +108,34 @@ def fragment_dirs(root):
 def targets(root):
     """CHANGELOG.md files fed by a .changelog/ beside them."""
     return [d.parent / "CHANGELOG.md" for d in fragment_dirs(root) if (d.parent / "CHANGELOG.md").exists()]
+
+
+def components(root):
+    """(the folders of the components, {shared folder: [components]}) from
+    .github/release.json: neither for a repo without one, or with the root alone."""
+    path = root / ".github" / "release.json"
+    if not path.is_file():
+        return [], {}
+    try:
+        from build_info import Refusal, read_config
+    except ImportError:
+        fail("copy build_info.py beside changelog.py: .github/release.json is read with it")
+    try:
+        found, shared = read_config(path.read_text(encoding="utf-8"))
+    except Refusal as refusal:
+        fail(f"{refusal.what}: {refusal.why}")
+    return [name for name in found if name != "."], shared
+
+
+def all_fragment_dirs(root, folders):
+    """fragment_dirs(), and those of each component: a walk from the root skips
+    a folder named build, dist or the like, which a component may be."""
+    return sorted({d for top in (root, *(root / folder for folder in folders)) for d in fragment_dirs(top)})
+
+
+def tag_prefix(path, folders):
+    """What the tags of the component holding `path` start with, "" for the root."""
+    return next((f"{folder}/" for folder in folders if path.startswith(f"{folder}/")), "")
 
 
 def parse_fragment(path):
@@ -126,7 +163,9 @@ def fragments(directory):
 
 def added_at(root, directory):
     """Commit time each fragment was added, so entries list in merge order."""
-    out = git(root, "log", "--first-parent", "--diff-filter=A", "--name-only", "--format=@%ct", "--", str(directory.relative_to(root))) or ""
+    # --relative: the names come back as they are under `root`, which may be a component's folder
+    out = git(root, "log", "--first-parent", "--diff-filter=A", "--relative", "--name-only", "--format=@%ct", "--",
+              str(directory.relative_to(root))) or ""
     times, stamp = {}, None
     for line in out.splitlines():
         if line.startswith("@"):
@@ -190,11 +229,12 @@ def newest_section(text):
     return next(sections(text), None)
 
 
-def pending_section(text, root, reopen=()):
+def pending_section(text, root, reopen=(), prefix=""):
     """The newest section when the next release takes its place, else None.
 
     That is one whose version `reopen` names, or a candidate's: no date, and no
-    release tag. A released version's section stays, dated or not, unless the
+    release tag, which in a component's changelog starts with `prefix`, its
+    folder. A released version's section stays, dated or not, unless the
     release has a dated section of its own below: then the undated one is main's
     candidate, whose number a hotfix took.
     """
@@ -206,7 +246,7 @@ def pending_section(text, root, reopen=()):
     version = newest.version
     if not newest.dated and any(s.dated and s.version == version for s in sections(text)):
         return newest
-    released = git(root, "tag", "--list", version, f"v{version}", f"v{version}+*")
+    released = git(root, "tag", "--list", f"{prefix}{version}", f"{prefix}v{version}", f"{prefix}v{version}+*")
     return None if newest.dated or (released or "").strip() else newest
 
 
@@ -253,8 +293,9 @@ def release_label(text, version):
     return f"## [{prefix}{version}]"
 
 
-def release(root, version, date, reopen=()):
-    """Return (writes {path: text}, deletes [path], notes [str]) for every target.
+def release(root, version, date, reopen=(), prefix=""):
+    """Return (writes {path: text}, deletes [path], notes [str]) for every target
+    under `root`: the repo, or one component's folder with `prefix` its tags'.
 
     date=None writes an undated heading, a candidate's. The newest section
     becomes this one, renamed and redated, when pending_section() says so. Raises Problem, having written nothing.
@@ -265,7 +306,7 @@ def release(root, version, date, reopen=()):
     for changelog in targets(root):
         text = changelog.read_text(encoding="utf-8")
         label = release_label(text, version)
-        earlier = pending_section(text, root, reopen)
+        earlier = pending_section(text, root, reopen, prefix)
         own = None  # a release cut again keeps its section, and a trial candidate's on top of it joins it
         if earlier and version in reopen:
             own = next((s for s in sections(text)
@@ -304,7 +345,7 @@ def release(root, version, date, reopen=()):
     return writes, deletes, notes
 
 
-def unreleased_additions(root, base, path):
+def unreleased_additions(root, base, path, prefix=""):
     """Entry and heading lines a branch adds to CHANGELOG.md above its latest release.
 
     That is where the conflicts come from. Fixing a released entry, or the
@@ -312,7 +353,7 @@ def unreleased_additions(root, base, path):
     """
     text = (root / path).read_text().splitlines()
     releases = [i + 1 for i, line in enumerate(text) if re.match(r"^## \[v?\d", line)]
-    if releases and pending_section((root / path).read_text(), root):
+    if releases and pending_section((root / path).read_text(), root, prefix=prefix):
         releases = releases[1:]  # a candidate's section isn't a release yet
     first_release = releases[0] if releases else len(text) + 1
     diff = git(root, "diff", "-U0", f"{base}...HEAD", "--", path) or ""
@@ -329,7 +370,8 @@ def unreleased_additions(root, base, path):
 
 
 def check(root, base, require):
-    dirs = fragment_dirs(root)
+    folders, shared = components(root)
+    dirs = all_fragment_dirs(root, folders)
     if not dirs:
         fail(f"no {FRAGMENT_DIR}/ directory in this repo")
     errors = []
@@ -339,29 +381,54 @@ def check(root, base, require):
         for path in fragments(d):
             errors += [f"{path.relative_to(root)}: {e}" for e in parse_fragment(path)[1]]
     if base:
-        diff = git(root, "diff", "--name-status", "--no-renames", f"{base}...HEAD")
+        # -z: a path is as it is, never quoted, so a shared folder's can't slip past
+        diff = git(root, "diff", "--name-status", "--no-renames", "-z", f"{base}...HEAD")
         if diff is None:
             fail(f"can't diff against {base}; fetch it (actions/checkout needs fetch-depth: 0)")
         managed = {(d.parent / "CHANGELOG.md").relative_to(root).as_posix() for d in dirs}
+        listed = diff.split("\0")
+        changes = list(zip(listed[::2], listed[1::2]))
         touched = []
-        for line in diff.splitlines():
-            status, path = line.split("\t", 1)
+        for status, path in changes:
             p = Path(path)
             if path in managed:
-                for added in unreleased_additions(root, base, path):
+                for added in unreleased_additions(root, base, path, tag_prefix(path, folders)):
                     errors.append(f"{path} gains {added!r} above the latest release; add a "
                                   f"{p.parent / FRAGMENT_DIR}/<name>.txt fragment instead (only the release step "
                                   "writes new entries; fixing a released entry is fine)")
             elif p.parent.name == FRAGMENT_DIR and p.suffix == ".txt" and status in ("A", "M"):
-                touched.append(path)
+                if folders and not tag_prefix(path, folders):
+                    errors.append(f"{path} is in no component's folder, so no cut reads it; move it into one of "
+                                  + ", ".join(f"{folder}/{FRAGMENT_DIR}/" for folder in folders))
+                else:
+                    touched.append(path)
         for path in touched:
             print(f"fragment: {path}")
         if require and not touched:
-            errors.append(f"no changelog fragment; add {FRAGMENT_DIR}/<name>.txt, or label the PR no-changelog "
+            where = f"<component>/{FRAGMENT_DIR}/<name>.txt" if folders else f"{FRAGMENT_DIR}/<name>.txt"
+            errors.append(f"no changelog fragment; add {where}, or label the PR no-changelog "
                           "if nothing user-visible changed")
+        if require:
+            errors += missing_shared(shared, [path for _, path in changes], touched)
     for e in errors:
         print(f"error: {e}", file=sys.stderr)
     return 1 if errors else 0
+
+
+def missing_shared(shared, changed, touched):
+    """A change to shared code ships in every component that links it, so each
+    says so: an error for each that has no fragment among `touched`."""
+    errors = []
+    for folder, linked in shared.items():
+        if not any(path == folder or path.startswith(f"{folder}/") for path in changed):
+            continue
+        for name in linked:
+            prefix = "" if name == "." else f"{name}/"
+            if not any(path.startswith(prefix) for path in touched):
+                errors.append(f"{folder}/ changed and {name} links it, with no fragment of its own; add "
+                              f"{prefix}{FRAGMENT_DIR}/<name>.txt, or label the PR no-changelog if nothing "
+                              "user-visible changed")
+    return errors
 
 
 def main(argv):
@@ -382,10 +449,14 @@ def main(argv):
     if command == "check":
         return check(root, option("--base"), "--require" in args)
 
+    folders = components(root)[0]
     if command == "preview":
-        for changelog in targets(root):
+        for directory in all_fragment_dirs(root, folders):
+            changelog = directory.parent / "CHANGELOG.md"
+            if not changelog.exists():
+                continue
             text = changelog.read_text(encoding="utf-8")
-            pending = pending_section(text, root)
+            pending = pending_section(text, root, prefix=tag_prefix(changelog.relative_to(root).as_posix(), folders))
             body, _, errors = render(
                 changelog, root, section_entries(text[pending.body:pending.end]) if pending else None)
             for e in errors:
@@ -404,6 +475,8 @@ def main(argv):
     positional = [a for a in args if not a.startswith("--")]
     if len(positional) != 1:
         fail(f"usage: {usage}")
+    if folders:
+        fail("this repo's components each have a version of their own: cut.py writes their changelogs")
     if not targets(root):
         fail(f"no CHANGELOG.md with a {FRAGMENT_DIR}/ beside it")
     dry_run = "--dry-run" in args

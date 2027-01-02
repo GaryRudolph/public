@@ -9,6 +9,10 @@
 #
 #   gh workflow run branch.yml -f action=open -f tag=v0.2.1
 #
+# A repo with several components has a branch apiece, release/api/v0.2: name
+# the component with -f component=api, or to open one, in the tag
+# (api/v0.2.1, api/latest).
+#
 # Needs the release App cut.yml uses, here with Contents and Pull requests read
 # and write, and Actions and Deployments read, in the same `release` GitHub
 # environment. It merges with the App's token, not GITHUB_TOKEN: a
@@ -24,8 +28,12 @@ on:
         type: choice
         options: [open, close]
         required: true
+      component:
+        description: "with several components, whose branch, such as api; leave empty in a repo with one"
+        type: string
+        default: ""
       tag:
-        description: "open only: latest, or a tag such as v0.2.1 or v0.2.1+2"
+        description: "open only: latest (api/latest with several components), or a tag such as v0.2.1 or api/v0.2.1+2"
         type: string
         default: latest
       dry_run:
@@ -84,9 +92,11 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           ACTION: ${{ inputs.action }}
           TAG: ${{ inputs.tag }}
+          COMPONENT: ${{ inputs.component }}
         run: |
           at=()
           if [ "$ACTION" = open ]; then at=(--tag "$TAG"); fi
+          if [ -n "$COMPONENT" ]; then at+=(--component "$COMPONENT"); fi
           python3 scripts/branch.py --action "$ACTION" "${at[@]}" --dry-run
 
       - name: Open or close the release branch
@@ -95,7 +105,9 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           ACTION: ${{ inputs.action }}
           TAG: ${{ inputs.tag }}
+          COMPONENT: ${{ inputs.component }}
         run: |
           at=()
           if [ "$ACTION" = open ]; then at=(--tag "$TAG"); fi
+          if [ -n "$COMPONENT" ]; then at+=(--component "$COMPONENT"); fi
           python3 scripts/branch.py --action "$ACTION" "${at[@]}"

@@ -6,6 +6,10 @@
 #
 #   gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta
 #
+# In a repo with several components the tag says which one (api/v0.2.1,
+# api/latest), and each stage's GitHub environment is <component>-<stage>,
+# with each "/" a "-": api-prod, web-app-prod.
+#
 # That is a dry run, the default: it ends with the command that does it. The
 # dispatch is the approval, so no environment needs reviewers. One job a stage,
 # in order, each in the stage's GitHub environment (test, staging, beta, prod),
@@ -17,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "latest, or a tag such as v0.2.1-rc.2"
+        description: "latest (api/latest with several components), or a tag such as v0.2.1-rc.2 or api/v0.2.1-rc.2"
         type: string
         default: latest
       stage:
@@ -39,9 +43,15 @@ run-name: "Promote ${{ inputs.tag }} to ${{ inputs.stage }}${{ inputs.dry_run &&
 permissions: {}
 
 # One promotion at a time, never stopped halfway. A dry run has a group of its
-# own: GitHub keeps one run waiting in a group, and a dry run must not replace it.
+# own: GitHub keeps one run waiting in a group, and a dry run must not replace
+# it. A component's tag (with a "/") has a group to itself, so that one
+# component's promotion never holds back or replaces another's; the promote
+# job's group below keeps each component to one stage at a time, and queues:
+# GitHub otherwise cancels the job already waiting in a group.
 concurrency:
-  group: promote${{ inputs.dry_run && format('-dry-{0}', github.run_id) || '' }}
+  group: >-
+    promote${{ inputs.dry_run && format('-dry-{0}', github.run_id)
+    || contains(inputs.tag, '/') && format('-{0}', inputs.tag) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -53,6 +63,7 @@ jobs:
     outputs:
       tag: ${{ steps.plan.outputs.tag }}
       stages: ${{ steps.plan.outputs.stages }}
+      prefix: ${{ steps.plan.outputs.prefix }}   # empty for the root component
     steps:
       - name: Refuse a run from another branch than main
         if: ${{ github.ref != 'refs/heads/main' }}
@@ -104,7 +115,11 @@ jobs:
       fail-fast: true
       matrix:
         stage: ${{ fromJSON(needs.plan.outputs.stages) }}
-    environment: ${{ matrix.stage }}
+    environment: ${{ format('{0}{1}', needs.plan.outputs.prefix, matrix.stage) }}
+    concurrency:
+      group: promote-of-${{ needs.plan.outputs.prefix }}
+      cancel-in-progress: false
+      queue: max                      # one promotion's next stage never cancels another's
     permissions:
       contents: write                 # the tag's Release
       deployments: write              # what each stage holds
