@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 0 items to walk.
+Status: running, 2027-01-02 08:44 UTC. Check-in 2 closed: PRs 1 to 4 and 8 merged, m1 to m3 folded. PR 5 (release branches) building. Next: PR 6 (components) once PR 5 is merge-ready. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $50 for the run (API-equivalent). Spent ~$54 as of check-in 2 (root $13; children $41: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.00, PR 5 $1.40 so far). Over budget: C20.
+Budget: about $85 for the run (API-equivalent), raised from $50 at check-in 2 (D30). Spent ~$54 as of check-in 2 (root $13; children $41: PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 8 $3.00, PR 5 $1.40 so far).
 
 ## Goal
 
@@ -97,7 +97,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | - | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` | - | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
-| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
+| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | - | |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
@@ -114,12 +114,12 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - PR 4: against the fake GitHub, `promote.py --tag latest --stage prod --dry-run` names the newest release tag and lists `test`, `staging`, `beta`, `prod` in that order, leaving out a stage the repo doesn't have; the real run records three deployments and moves no pointer for a tag that isn't the newest. `actionlint` passes on all six workflow templates. A real run of each script writes a summary with its asked, did and next lines, and no template step is named for a script file.
 - PR 5: `test_flows.py` passes for flows 2, 4 and 5: the tags come out `v0.2.1+2`, `v0.2.2` and `v0.2.1`, the build codes `146602`, `146602` and `146501`; a cut on `main` while a release branch is open exits non-zero with a summary that names the branch and prints an agent prompt.
 - PR 6: in a scratch repo with `api/` and `web/app/`, `cut.py --components "api:minor web/app:patch"` makes one commit and the tags `api/v0.3.0-rc.1` and `web/app/v1.4.1-rc.1`; the changelog check fails a change under a shared folder that has a fragment in only one of the two components linking it.
-- PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own.
+- PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own; `versioning-platforms.md` and `deploy.py` say that on npm, PyPI and VS Code only `prod` publishes `X.Y.Z`, and that `prod` moves npm's `beta` tag.
 - PR 8: read: each of D12 to D17 and each reading m3.s4 lists is stated once in `standards/`; `grep -n "receiv" standards/versioning.md` finds no line that decides when a version is used up; `make -C agents versioning-flows` rewrites nothing; no link to a heading in the three files is broken.
 
 ## Decision log
 
-D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adoption-history.md#decision-log).
+D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-adoption-history.md#decision-log).
 
 - **D12, one-way (Owner, 2027-01-02): a store release stays a pre-release until the store approves it.** The same `prod` promotion, dispatched again, then publishes it. No dispatch type of its own. From C7. PRs 4, 8.
 - **D13, one-way (Owner, 2027-01-02): an npm release skips `beta`.** Only `prod` publishes `X.Y.Z`; candidates still go to the `beta` dist-tag. From C9. PRs 4, 8.
@@ -127,65 +127,24 @@ D1 to D11 were confirmed at check-in 1 and are in [the history](versioning-adopt
 - **D15, one-way (Owner, 2027-01-02): a version is used up when its GitHub Release is published at `prod`.** Testers don't count. An artifact whose tag is its publication stays used up at the cut. From C6. PR 8.
 - **D16, one-way (Owner, 2027-01-02): an agent needs the Owner's word to cut and to promote past `test`, and the word can be given in advance.** In a plan or in chat, naming the component and the stage. From C8. PRs 4, 8.
 - **D17, one-way (Owner, 2027-01-02): no build code override for an Android hotfix.** Its Play upload goes straight to production when the internal track holds a higher code. Google's docs don't cover that last case, so the first Android app to ship checks it live. From C11. PRs 4, 8.
-- **D18, one-way (Owner, 2027-01-02): one prose PR writes the readings, the three contradictions and the walk's answers into the standard.** From C4. PR 8.
 - **D19, one-way (Owner, 2027-01-02): `main` is reviewed after this run, in a session of its own with its own budget.** The whole range since `f334cef`, in slices. No later check-in of this run runs a main review. From C15.
-- **D20, reversible: `promote.yml` takes a `forward_only` input, which `release.yml` sets.** A late or re-run release build can't roll a stage back. Undo: drop the input. PR 4.
-- **D21, reversible: a higher published release holds every stage's pointers, `foo-test` included.** Undo: drop the check in `Promote.newer`. PR 4.
-- **D22, reversible: a build a store still has before `prod`, as in TestFlight's external review, is recorded `submitted` and doesn't hold `prod` back.** Undo: refuse it in `Promote.apply`. PR 4.
-- **D23, reversible: one promote job per stage, each in its own GitHub environment, with a tap written by an App token from that environment.** A stage's job sees only its own secrets. Undo: one job and repo secrets. PR 4.
-- **D24, reversible: `actionlint` is pinned in this repo's CI and its `client-id` messages are ignored for `cut.yml`, `dev.yml` and `promote.yml`.** 1.7.12, the newest, doesn't know the input. Undo: drop the ignores when a release does. PR 4.
-- **D25, reversible: an Android hotfix's bundle waits on the tag's GitHub Release, and the `prod` promotion uploads it.** D17 didn't say where it waits; the standard already keeps bundles there. Undo: cut the clause from the Android bullet in `versioning-platforms.md`. PR 8.
-- **D26, reversible: cut steps 1, 3 and 7 let a model pack be cut again as `+N` from `main`, and never lower `version.txt`.** Undo: revert those sentences with the `build` bullet. PR 8.
+- **D25, reversible: an Android hotfix's bundle waits on the tag's GitHub Release, and the `prod` promotion uploads it.** D17 didn't say where it waits; the standard already keeps bundles there. Undo: cut the clause from the Android bullet in `versioning-platforms.md`. PR 8. Confirmed at check-in 2 (C18).
+- **D27, one-way (Owner, 2027-01-02): a naming rule keeps store files out of a public Release.** A build names such an artifact `store-<something>`, and `release.py` checks nothing. From C17.
+- **D28, one-way (Owner, 2027-01-02): on every registry only `prod` publishes `X.Y.Z`, and `prod` moves npm's `beta` tag to the release.** PyPI and VS Code follow D13. New step m6.s4, and a clause in PR 7's `Done when`. From C21. PR 7.
+- **D29, one-way (Owner, 2027-01-02): the first repo that adopts this makes the three live checks.** `design.md` lists them, and they are the first step of that repo's handoff. From C19. `migrate.md` says so (m6.s2). PR 7.
+- **D30, one-way (Owner, 2027-01-02): the budget goes up to about $85, and the run finishes the plan.** From C20.
 
 ## Deviations
 
 1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
 5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
 6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
-10. **PR 8 and step m3.s4 added.** Plan: seven PRs. Reality: check-in 1 decided changes to the merged standard (D18). Did: a prose PR of its own off `main`, limited to `standards/`, since PR 4 holds `personal-release/`. PR 4 takes the walk's answers that fall in its files.
-11. **`release.py` and `deploy.py` are templates of their own.** Plan: the Shape section lists neither. Reality: `release.yml`'s logic is testable only as a script, and the deploy hook m3.s3 asks for needs a file the repo fills in. Did: accepted both.
 12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
 13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
 
 ## Check-in queue
 
-Check-in 1's items are in [the history](versioning-adoption-history.md#check-in-items).
-
-### C16 Merge PR 4, build, release and promote ([#265](https://github.com/GaryRudolph/public/pull/265), `[study]` `[security]` `[concurrency]`)
-Kind: merge
-Rec: (a) merge (b) change something first
-Outcome: decided: merge
-Note: The Owner merged it on GitHub at 08:35 UTC, as 7481434.
-
-### C20 The run is over its budget
-Kind: decision
-Rec: (a) raise it to about $85 and finish the plan (b) finish m4, then stop and plan m5 and m6 later (c) stop now and close PR 5
-Outcome: decided: raise the budget to about $85 and finish the plan
-Note: About $54 of $50 is spent. What is left, by what PRs 1 to 4 cost: PR 5 about $11 more, PRs 6 and 7 about $6 each, the closing PR and the root about $7.
-
-### C17 Is a naming rule enough to keep store files out of a public Release?
-Kind: decision
-Rec: (a) yes: a build names such an artifact `store-<something>`, and `release.py` leaves it out (b) make `release.py` refuse the file types that give it away, in PR 5
-Outcome: decided: keep the naming rule; release.py checks nothing
-Note: `/code-review` found that an image saved in `dist/` would be attached to the Release. It is public only where the repo is public, whose code is public too. `release.py` doesn't check that the rule was followed. Since PR 8 an Android hotfix's bundle belongs on the Release (D25), so a refusal by file type would need an exception.
-
-### C21 Does the npm rule for `beta` cover PyPI and VS Code too?
-Kind: decision
-Rec: (a) yes: on every registry only `prod` publishes `X.Y.Z`, and `prod` also moves npm's `beta` tag to the release (b) PyPI and VS Code as in (a), and npm's `beta` tag stays on the last candidate (c) npm only, as it is now
-Outcome: decided: both; on every registry only prod publishes X.Y.Z, and prod moves npm's beta tag to the release
-Note: Neither registry takes a version twice, which was the reason for D13. At `prod`, `foo-beta` already moves so that the beta is never behind the release; npm's `beta` tag doesn't. The change would go in PR 7.
-
-### C18 The small calls in PRs 4 and 8 (D20 to D26, `release.py` and `deploy.py`)
-Kind: decision
-Rec: (a) keep them all as built (b) name the one to undo
-Outcome: decided: keep them all
-Note:
-
-### C19 Live check: three things only a real GitHub repo can show
-Kind: decision
-Rec: (a) the first repo that adopts this checks them, as the first step of its handoff (b) check them now in a throwaway private repo
-Outcome: decided: the first repo that adopts this checks them, as the first step of its handoff
-Note: A draft Release that names a tag not pushed yet creates no ref; `GITHUB_TOKEN` can publish an older tag's Release after the workflows changed; `gh api` uploads a Release asset.
+None open. The items of check-ins 1 and 2 are in [the history](versioning-adoption-history.md#check-in-items).
 
 ## Steps
 
@@ -209,59 +168,12 @@ Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
 ### ✅ m3 - A tag is built once and promoted (done)
 
-The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ✅ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract (done)
-State: done `1581c84`, PR 4. `build.yml`, `dev.yml`, and what a repo's `ci.yml` must accept.
-
-`build.yml` as a called workflow with the inputs the others pass (the ref,
-the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
-deploying only when both pass. The template states what a repo's own
-`ci.yml` must accept to be called. Each typed input's description shows a
-sample.
-
-#### ✅ s2 - [exec] `release.yml` and the manifest (done)
-State: done `47d111d`, PR 4. `release.yml`, `release.py` and the manifest. A `+` in a tag downloads fine.
-
-On a release tag: check the tag against `version.txt`, call `ci.yml` and
-`build.yml`, attach the artifacts and the manifest to the tag's GitHub
-Release (a draft, for a candidate and a release alike), dispatch
-`promote.yml` for the stage the repo reaches by itself: `test`, or `prod`
-in a repo with neither `test` nor `beta`, read from one setting. Confirm by test that a `+` in a tag survives in a
-release download URL, since a Homebrew formula and a Scoop manifest would
-carry one; if it doesn't, log the deviation and keep `+N` to store apps.
-
-#### ✅ s3 - [exec] `promote.py` and `promote.yml` (done)
-State: done `7926505`, PR 4. Built in `8b44a55`, with `deploy.py` as the repo's hook; review fixes in `3f61046`, check-in 1's answers in `7926505`.
-
-`--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
-`beta`. Earlier stages that are behind are brought along first, and none is
-lowered. Records a deployment per stage. At `prod`: what can refuse, then
-the GitHub Release is published, then pointers, forward only. A promotion
-also sets the Release's state from the furthest stage reached: a draft in
-`test`, a pre-release in `staging` and `beta`, published at `prod` (Q4). Each step
-skips what is done. The deploy itself is a hook the repo fills in per
-artifact type; the template ships the CLI case (tap and bucket, with the
-`-beta` formula) as the worked one, with the non-prod tap's `foo-test` and
-`foo-staging` for a CLI tied to a server environment.
-
-#### ✅ s4 - [exec] Write check-in 1's answers into the standard (done)
-State: done `3d9278a`, PR 8. D12 to D17, the readings and the three contradictions, in five standards files.
-
-In PR 8, off `main`, in `standards/` only. Run `personal-mvb` on the
-changes first. `versioning.md`, `versioning-platforms.md` and
-`versioning-flows.md` take:
-
-- D12 to D17, each stated once, where the rule it changes is now. "Used
-  up" means published at `prod` everywhere, in place of "received"
-- the readings in `design.md` "Readings of the standard" that D12 and D15
-  don't already cover: the cut makes the empty draft Release before it
-  pushes the tag; only a cut and a tag's build fail at a branch's 100th
-  commit; commits since the branch point are first-parent; a tag from
-  before adoption counts as published; `type=bump` needs green CI
-- the three contradictions: a model pack may be cut again as `+N` from
-  `main`; only version tags never move (`vX`, `vX.Y` and `beta` do); the
-  steps for closing a release branch name whatever stages the repo has
+- ✅ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract: `1581c84`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s2 - [exec] `release.yml` and the manifest: `47d111d`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s3 - [exec] `promote.py` and `promote.yml`: `7926505`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s4 - [exec] Write check-in 1's answers into the standard: `3d9278a`, PR 8 ([#266](https://github.com/GaryRudolph/public/pull/266))
 
 ### ⬜ m4 - Release branches
 
@@ -336,6 +248,14 @@ Remove `bump_version.py`. Shrink `specs/versioning-standard.md` to a
 pointer at the standard. Set the tradeoffs doc's status to decided and
 applied. Update `specs/README.md`, the skill and plugin READMEs, and
 `AGENTS.md`'s docs table for the new standards files and templates.
+
+#### ⬜ s4 - [exec] One `beta` rule for every registry
+
+D28. Run `personal-mvb` on the change first. `versioning-platforms.md`: a
+release promoted to `beta` publishes nothing on npm, PyPI or VS Code, whose
+candidates still go there, and `prod` moves npm's `beta` dist-tag to the
+release, so the beta is never behind it. The comment in `deploy.py` says the
+same.
 
 ## Open questions
 

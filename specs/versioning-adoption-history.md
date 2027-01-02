@@ -126,6 +126,62 @@ commits, tags, bumps to the next patch after a release, pushes atomically.
 Replaces `bump_version.py`; its tests move over. `test_flows.py` passes
 flows 1 and 3.
 
+### ✅ m3 - A tag is built once and promoted (done)
+
+The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
+
+#### ✅ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract (done)
+State: done `1581c84`, PR 4. `build.yml`, `dev.yml`, and what a repo's `ci.yml` must accept.
+
+`build.yml` as a called workflow with the inputs the others pass (the ref,
+the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
+deploying only when both pass. The template states what a repo's own
+`ci.yml` must accept to be called. Each typed input's description shows a
+sample.
+
+#### ✅ s2 - [exec] `release.yml` and the manifest (done)
+State: done `47d111d`, PR 4. `release.yml`, `release.py` and the manifest. A `+` in a tag downloads fine.
+
+On a release tag: check the tag against `version.txt`, call `ci.yml` and
+`build.yml`, attach the artifacts and the manifest to the tag's GitHub
+Release (a draft, for a candidate and a release alike), dispatch
+`promote.yml` for the stage the repo reaches by itself: `test`, or `prod`
+in a repo with neither `test` nor `beta`, read from one setting. Confirm by test that a `+` in a tag survives in a
+release download URL, since a Homebrew formula and a Scoop manifest would
+carry one; if it doesn't, log the deviation and keep `+N` to store apps.
+
+#### ✅ s3 - [exec] `promote.py` and `promote.yml` (done)
+State: done `7926505`, PR 4. Built in `8b44a55`, with `deploy.py` as the repo's hook; review fixes in `3f61046`, check-in 1's answers in `7926505`.
+
+`--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
+`beta`. Earlier stages that are behind are brought along first, and none is
+lowered. Records a deployment per stage. At `prod`: what can refuse, then
+the GitHub Release is published, then pointers, forward only. A promotion
+also sets the Release's state from the furthest stage reached: a draft in
+`test`, a pre-release in `staging` and `beta`, published at `prod` (Q4). Each step
+skips what is done. The deploy itself is a hook the repo fills in per
+artifact type; the template ships the CLI case (tap and bucket, with the
+`-beta` formula) as the worked one, with the non-prod tap's `foo-test` and
+`foo-staging` for a CLI tied to a server environment.
+
+#### ✅ s4 - [exec] Write check-in 1's answers into the standard (done)
+State: done `3d9278a`, PR 8. D12 to D17, the readings and the three contradictions, in five standards files.
+
+In PR 8, off `main`, in `standards/` only. Run `personal-mvb` on the
+changes first. `versioning.md`, `versioning-platforms.md` and
+`versioning-flows.md` take:
+
+- D12 to D17, each stated once, where the rule it changes is now. "Used
+  up" means published at `prod` everywhere, in place of "received"
+- the readings in `design.md` "Readings of the standard" that D12 and D15
+  don't already cover: the cut makes the empty draft Release before it
+  pushes the tag; only a cut and a tag's build fail at a branch's 100th
+  commit; commits since the branch point are first-parent; a tag from
+  before adoption counts as published; `type=bump` needs green CI
+- the three contradictions: a model pack may be cut again as `+N` from
+  `main`; only version tags never move (`vX`, `vX.Y` and `beta` do); the
+  steps for closing a release branch name whatever stages the repo has
+
 ## Decision log
 
 - **D1, reversible: PR 2 keeps its own paragraph on the pictures in `versioning-flows.md` at its restack.** PR 1's wording says the pictures are still to come, and PR 2 is the PR that brings them. Undo: edit the paragraph. PR 2. Confirmed at check-in 1.
@@ -139,6 +195,13 @@ flows 1 and 3.
 - **D9, reversible: the standard is three files.** `versioning.md`, `versioning-platforms.md` and `versioning-flows.md`, as m1.s2 proposed. Undo: concatenate them and retarget the links. PR 1. Confirmed at check-in 1.
 - **D10, reversible: wording edits on rules the Owner decided.** Deduplication only, but for one: a release branch can cut while its own release isn't in `prod`, which flow 2's `+2` needs and the draft's lock forbade. Undo: revert that sentence. PR 1. Confirmed at check-in 1.
 - **D11, reversible: what the rewrite kept and dropped from the old file.** Kept though the draft left them out: the crates, Maven, Linux and Windows tables, ops two versions, universal links per flavor, crash reporter fields, the build header, the health surface, and that a consumer pins the contract tag. Dropped: the Gradle and TypeScript sketches, the CI run-number fallback, GitLab `GIT_DEPTH`, the design-principles prose, and a `prod`-only-on-my-word line in `core.md` that the standard and the skill already carry. Undo: restore from `b8c7bfd`. PR 1. Confirmed at check-in 1.
+- **D18, one-way (Owner, 2027-01-02): one prose PR writes the readings, the three contradictions and the walk's answers into the standard.** From C4. PR 8.
+- **D20, reversible: `promote.yml` takes a `forward_only` input, which `release.yml` sets.** A late or re-run release build can't roll a stage back. Undo: drop the input. PR 4. Confirmed at check-in 2 (C18).
+- **D21, reversible: a higher published release holds every stage's pointers, `foo-test` included.** Undo: drop the check in `Promote.newer`. PR 4. Confirmed at check-in 2 (C18).
+- **D22, reversible: a build a store still has before `prod`, as in TestFlight's external review, is recorded `submitted` and doesn't hold `prod` back.** Undo: refuse it in `Promote.apply`. PR 4. Confirmed at check-in 2 (C18).
+- **D23, reversible: one promote job per stage, each in its own GitHub environment, with a tap written by an App token from that environment.** A stage's job sees only its own secrets. Undo: one job and repo secrets. PR 4. Confirmed at check-in 2 (C18).
+- **D24, reversible: `actionlint` is pinned in this repo's CI and its `client-id` messages are ignored for `cut.yml`, `dev.yml` and `promote.yml`.** 1.7.12, the newest, doesn't know the input. Undo: drop the ignores when a release does. PR 4. Confirmed at check-in 2 (C18).
+- **D26, reversible: cut steps 1, 3 and 7 let a model pack be cut again as `+N` from `main`, and never lower `version.txt`.** Undo: revert those sentences with the `build` bullet. PR 8. Confirmed at check-in 2 (C18).
 
 ## Deviations
 
@@ -148,6 +211,8 @@ flows 1 and 3.
 7. **No main review at check-in 1.** Plan: checkin.md runs an incremental review of `main` first. Reality: the last logged review ends at `f334cef`, so the range is 51 commits and about 17,000 changed lines, one commit of it this run's, and the review skill splits a range that size only on the Owner's yes. Did: queued it as C15. PR 1 had its own `/code-review`.
 8. **PRs 2 and 3 stay a plain chain for now.** Plan: Deviation 2 made the stack native once PR 3 opened. Reality: PR 4 is being built on PR 3's branch, and a native stack would rewrite that branch when PR 2 merges. Did: restack with `restack.py` instead.
 9. **C12 withdrawn from the check-in queue.** Plan: ask whether contracts get their `vN.x` hotfix names back, since PR 1's audit found no decision behind dropping them. Reality: the draft the Owner approved in #261 lists the change ("The name stays `v2`. The contract's document carries `2.1.0`", `specs/versioning-standard.md`). Did: kept the merged wording and asked nothing. C5, C13 and C14 were folded into C1 and C4 before the walk.
+10. **PR 8 and step m3.s4 added.** Plan: seven PRs. Reality: check-in 1 decided changes to the merged standard (D18). Did: a prose PR of its own off `main`, limited to `standards/`, since PR 4 holds `personal-release/`. PR 4 takes the walk's answers that fall in its files.
+11. **`release.py` and `deploy.py` are templates of their own.** Plan: the Shape section lists neither. Reality: `release.yml`'s logic is testable only as a script, and the deploy hook m3.s3 asks for needs a file the repo fills in. Did: accepted both.
 
 ## Check-in items
 
@@ -216,3 +281,39 @@ Kind: decision
 Rec: (a) at the end of the run, in a session of its own, the whole range since r4 in slices (b) now, in slices (c) only this run's commits, leaving the other 50 unreviewed in the log
 Outcome: decided: after this run, in a session of its own, the whole range in slices
 Note: The range is `f334cef..e49d1ea`, 51 commits, 50 of them from before this run.
+
+### C16 Merge PR 4, build, release and promote ([#265](https://github.com/GaryRudolph/public/pull/265), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge (b) change something first
+Outcome: decided: merge
+Note: The Owner merged it on GitHub at 08:35 UTC, as 7481434.
+
+### C20 The run is over its budget
+Kind: decision
+Rec: (a) raise it to about $85 and finish the plan (b) finish m4, then stop and plan m5 and m6 later (c) stop now and close PR 5
+Outcome: decided: raise the budget to about $85 and finish the plan
+Note: About $54 of $50 is spent. What is left, by what PRs 1 to 4 cost: PR 5 about $11 more, PRs 6 and 7 about $6 each, the closing PR and the root about $7.
+
+### C17 Is a naming rule enough to keep store files out of a public Release?
+Kind: decision
+Rec: (a) yes: a build names such an artifact `store-<something>`, and `release.py` leaves it out (b) make `release.py` refuse the file types that give it away, in PR 5
+Outcome: decided: keep the naming rule; release.py checks nothing
+Note: `/code-review` found that an image saved in `dist/` would be attached to the Release. It is public only where the repo is public, whose code is public too. `release.py` doesn't check that the rule was followed. Since PR 8 an Android hotfix's bundle belongs on the Release (D25), so a refusal by file type would need an exception.
+
+### C21 Does the npm rule for `beta` cover PyPI and VS Code too?
+Kind: decision
+Rec: (a) yes: on every registry only `prod` publishes `X.Y.Z`, and `prod` also moves npm's `beta` tag to the release (b) PyPI and VS Code as in (a), and npm's `beta` tag stays on the last candidate (c) npm only, as it is now
+Outcome: decided: both; on every registry only prod publishes X.Y.Z, and prod moves npm's beta tag to the release
+Note: Neither registry takes a version twice, which was the reason for D13. At `prod`, `foo-beta` already moves so that the beta is never behind the release; npm's `beta` tag doesn't. The change would go in PR 7.
+
+### C18 The small calls in PRs 4 and 8 (D20 to D26, `release.py` and `deploy.py`)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: decided: keep them all
+Note:
+
+### C19 Live check: three things only a real GitHub repo can show
+Kind: decision
+Rec: (a) the first repo that adopts this checks them, as the first step of its handoff (b) check them now in a throwaway private repo
+Outcome: decided: the first repo that adopts this checks them, as the first step of its handoff
+Note: A draft Release that names a tag not pushed yet creates no ref; `GITHUB_TOKEN` can publish an older tag's Release after the workflows changed; `gh api` uploads a Release asset.
