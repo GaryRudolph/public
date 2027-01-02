@@ -1046,6 +1046,10 @@ Decided by the Owner, 2027-01-01:
   what `dev.yml` builds for the `dev` stage; a local, IDE or pull-request
   build is `-debug`. `.dirty` stays the suffix for uncommitted changes.
 - **`main` after a release**: `version.txt` goes to the next patch.
+- **App flavor bundle IDs follow the server environment's domain**:
+  `dev.foo.app.debug`, `dev.foo.app`, `works.foo.app`, `show.foo.app`,
+  `com.foo.app.beta`, `com.foo.app`. Today's `versioning.md` has them all
+  under `com.foo.app.*`, which was never what the apps use.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism

@@ -514,11 +514,20 @@ install side by side and a dev build can't touch prod data on the device.
 
 | Flavor | Bundle ID | Built from | Delivered by | Talks to |
 | --- | --- | --- | --- | --- |
-| Debug | `com.foo.app.debug` | A local or IDE build | Xcode | dev |
-| Dev | `com.foo.app.dev` | Every merge, by `dev.yml` | TestFlight | dev |
-| Test | `com.foo.app.test` | Every release tag | TestFlight | test |
+| Debug | `dev.foo.app.debug` | A local or IDE build | Xcode | dev |
+| Dev | `dev.foo.app` | Every merge, by `dev.yml` | TestFlight | dev |
+| Test | `works.foo.app` | Every release tag | TestFlight | test |
+| Staging | `show.foo.app` | Every release tag | TestFlight | staging |
 | Beta | `com.foo.app.beta` | Every release tag | TestFlight | prod |
 | Prod | `com.foo.app` | A release tag only, never a candidate | TestFlight, then the App Store | prod |
+
+- **The bundle ID is the server environment's domain, reversed**
+  ([Environment Domains](../plugins/personal/skills/personal-standards/standards/architecture.md#environment-domains)):
+  `foo.dev` gives `dev.foo.app`, `foo.works` gives `works.foo.app`,
+  `foo.show` gives `show.foo.app`, and `foo.com` gives `com.foo.app`. So
+  the ID says which servers a build talks to. Two flavors that share a
+  server environment are told apart by a suffix: `.debug` beside Dev, and
+  `.beta` beside Prod
 
 - **A merge uploads Dev and nothing else.** Beta and Prod talk to prod's
   servers, which move only at a release, so a build of `main` can call what
@@ -526,7 +535,7 @@ install side by side and a dev build can't touch prod data on the device.
 - **A tag's flavors share one version and one build code.** They differ
   only in flavor config
 - **Promotion is distribution.** `test` releases the Test upload to its
-  group, `beta` the Beta upload, and `prod` submits the Prod upload that
+  group, `staging` the Staging upload, `beta` the Beta upload, and `prod` submits the Prod upload that
   has been on TestFlight since the release was built. Nothing is rebuilt
   for review
 - **A rejected binary is a hotfix that keeps its version**
@@ -706,6 +715,7 @@ by the script beside it.
 | --- | --- | --- | --- |
 | `dev` | dev | Dev flavor | `dev` dist-tag |
 | `test` | test | Test flavor | None |
+| `staging` | staging | Staging flavor | None |
 | `beta` | prod | Beta flavor | `foo-beta`, the `beta` dist-tag |
 | `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
 
