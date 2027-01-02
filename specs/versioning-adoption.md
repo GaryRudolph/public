@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 07:16 UTC. PR 1 merged by the root; PR 2 restacking onto `main`; PR 3 merge-ready above it; PR 4 (build, release and promote) building, stacked on PR 3. Next: the m1 and m2 check-in, once PRs 2 and 3 have taken PR 1 in. Owner: not needed.
+Status: check-in, 2027-01-02 07:22 UTC. Check-in 1 covers m1 and m2: PR 1 merged, PRs 2 and 3 ready for the Owner, PR 4 (build, release and promote) building meanwhile. Next: the walk, then PR 5. Owner: needed, 12 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $50 for the run (API-equivalent). Spent: none.
+Budget: about $50 for the run (API-equivalent). Spent ~$28 as of check-in 1 (root $5; children $23: PR 1 $8.60, PR 2 $2, PR 3 $12.34; PR 4 still running, not counted).
 
 ## Goal
 
@@ -92,8 +92,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
 | 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | ready, restacking onto `main`, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
-| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | ready at 10360c1, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
+| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready at b4ae680, taking PR 2 in, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
@@ -137,6 +137,8 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 4. **PR 1's driver went quiet.** Plan: it reports merge-ready. Reality: it ended its turn at 06:13 UTC waiting for CI and no event woke it when CI passed. Did: asked it to check and report.
 5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
 6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
+7. **No main review at check-in 1.** Plan: checkin.md runs an incremental review of `main` first. Reality: the last logged review ends at `f334cef`, so the range is 51 commits and about 17,000 changed lines, one commit of it this run's, and the review skill splits a range that size only on the Owner's yes. Did: queued it as C15. PR 1 had its own `/code-review`.
+8. **PRs 2 and 3 stay a plain chain for now.** Plan: Deviation 2 made the stack native once PR 3 opened. Reality: PR 4 is being built on PR 3's branch, and a native stack would rewrite that branch when PR 2 merges. Did: restack with `restack.py` instead.
 
 ## Check-in queue
 
@@ -152,35 +154,11 @@ Rec: (a) merge, after PR 2 (b) change something first
 Outcome: pending
 Note:
 
-### C4 How the tooling reads the standard (D5, D6)
-Kind: decision
-Rec: (a) keep the readings, and write them into `versioning.md` in PR 7 so the standard says them itself (b) keep them in `design.md` only (c) name the one to change
-Outcome: pending
-Note:
-
-### C5 `.github/release.json` and cut.py's smaller calls (D7, D8)
-Kind: decision
-Rec: (a) keep them as built (b) name the one to undo
-Outcome: pending
-Note:
-
-### C6 When is a version used up? (audit R44)
-Kind: decision
-Rec: (a) when its GitHub Release is published at `prod`, or a registry publish at `beta`; testers don't count (b) keep the wording as decided: "when somebody receives it"
-Outcome: pending
-Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6.
-
 ### C7 A store release stays a pre-release until the store approves it (audit R78)
 Kind: decision
 Rec: (a) yes, and the same promotion run again publishes it (b) keep the decided wording, where submission publishes
 Outcome: pending
 Note: Under (b) a store rejection finds the version already used up, so flow 2's `+2` is refused. The tooling already does (a), D6.
-
-### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
-Kind: decision
-Rec: (a) yes, since `staging` and `beta` now make binaries public and an npm publish is permanent (b) keep it at `prod` only, as the plan says
-Outcome: pending
-Note:
 
 ### C9 An npm release skips `beta` (audit R97)
 Kind: decision
@@ -194,6 +172,18 @@ Rec: (a) also allow the close when nothing cut on the branch is in flight (b) ke
 Outcome: pending
 Note: Under (b) a branch whose release was withdrawn or abandoned can never close, and it blocks every cut on `main`. PR 5 builds the close.
 
+### C6 When is a version used up? (audit R44)
+Kind: decision
+Rec: (a) when its GitHub Release is published at `prod`, or a registry publish at `beta`; testers don't count (b) keep the wording as decided: "when somebody receives it"
+Outcome: pending
+Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6.
+
+### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
+Kind: decision
+Rec: (a) yes, since `staging` and `beta` now make binaries public and an npm publish is permanent (b) keep it at `prod` only, as the plan says
+Outcome: pending
+Note:
+
 ### C11 Android hotfix build codes
 Kind: decision
 Rec: (a) bring back a Play-only rule that overrides the build code for a hotfix (b) accept that Play can refuse a hotfix while a newer candidate is live there
@@ -206,23 +196,23 @@ Rec: (a) bring `vN.x` for hotfixes back, since no recorded decision removed it (
 Outcome: pending
 Note:
 
-### C13 How the standard was split and trimmed (D9 to D11)
+### C4 How the tooling reads the standard, and three contradictions left in it (D5, D6)
 Kind: decision
-Rec: (a) keep it as merged (b) name what to restore
+Rec: (a) keep the readings, and add one prose PR that writes them and the walk's other answers into the standard and fixes the contradictions (b) keep them in `design.md` only (c) name the one to change
 Outcome: pending
-Note:
+Note: Takes in C14. The contradictions: a model pack's `+2` against "a build number only on a release branch"; "a pushed tag is never moved" against the moving `vX` and `beta` tags; closing a release branch assumes the repo has a `test` stage.
 
-### C14 Three contradictions the draft left in the standard
-Kind: fix
-Rec: (a) fix them in the PR that applies C4 and C6 to C12 (b) leave them
-Outcome: pending
-Note: A model pack's `+2` against "a build number only on a release branch"; "a pushed tag is never moved" against the moving `vX` and `beta` tags; closing a release branch assumes the repo has a `test` stage.
-
-### C1 PR 2's small calls on the flow pictures (D1 to D4)
+### C1 The small calls already made in PRs 1 to 3 (D1 to D4, D7 to D11)
 Kind: decision
-Rec: (a) keep all four as built (b) name the one to undo
+Rec: (a) keep them all as built (b) name the one to undo
 Outcome: pending
-Note:
+Note: Takes in C5 and C13.
+
+### C15 When to review `main`
+Kind: decision
+Rec: (a) at the end of the run, in a session of its own, the whole range since r4 in slices (b) now, in slices (c) only this run's commits, leaving the other 50 unreviewed in the log
+Outcome: pending
+Note: The range is `f334cef..e49d1ea`, 51 commits, 50 of them from before this run.
 
 ## Steps
 
@@ -295,7 +285,7 @@ State: done `da1ae31`, PR 1. core.md, the Cursor rule, personal-release's prose 
 Check: `make -C agents -j4 -O validate test`.
 
 #### ✅ s5 - [exec] Move the flow pictures into the plugin (done)
-State: done `79d32bb`, PR 2. Scenarios and SVGs under standards/, the generator in personal-release/scripts/flows.py, checked by test-release.
+State: done `10360c1`, PR 2, the restack on `79d32bb`. Scenarios and SVGs under standards/, the generator in personal-release/scripts/flows.py, checked by test-release.
 
 Move `specs/versioning-flows/flows.json` and the SVGs to
 `standards/versioning-flows/`, and `generate.py` to
