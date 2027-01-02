@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 09:30 UTC. Check-in 3: m4 is built and PR 5 (release branches) waits for the Owner. PR 6 (components) building, stacked on it. Next: PR 7 (adoption kit) once PR 6, now `[study]`, is merge-ready. Owner: needed, 3 items to walk.
+Status: check-in, 2027-01-02 10:36 UTC. Check-in 3: PRs 5 (release branches) and 6 (components) are built and wait for the Owner; PR 7 (adoption kit) starting, stacked on them. Next: the walk, then the closing PR. Owner: needed, 6 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -96,7 +96,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at eaf2192, waits for the Owner (C22, C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
-| 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | draft | session_01BNKwNYMqq2acXE6q1LXHL3 |
+| 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at b330080, stacked on PR 5, waits for the Owner (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | - | |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
@@ -139,6 +139,11 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 - **D34, reversible: a cut on a release branch is the next patch even where `version.txt` is higher, skips a withdrawn number, and `+N` takes in the notes of a candidate cut on the branch.** A branch opened again at an earlier branch's tag doesn't count that tag as its own. Undo: edit `Cut.plan_in`, `Cut.nearest`. PR 5.
 - **D35, reversible: `close` squash-merges a PR that passed `ci.yml` and that GitHub doesn't call blocked, conflicted, draft or unknown.** Undo: edit `Branch.ready`. PR 5.
 - **D36, reversible: a candidate cut on `main` just before a branch opens doesn't reach `test` by itself.** The standard's wording. Undo: relax `Promote.require_unlocked`. PR 5.
+- **D37, reversible: `release.json` maps shared code as `"shared": {folder: [components]}`, and refuses nested components, `.` beside others, and two names that give one environment name.** Undo: rename the key or drop the check in `read_config`. PR 6.
+- **D38, reversible: the changelog check fails a fragment that sits outside every component, and the `no-changelog` label skips the shared-code check too.** Undo: edit `changelog.check`. PR 6.
+- **D39, reversible: `promote.yml` queues per component with `queue: max`, so two promotions of one component can take turns stage by stage.** GitHub documents the setting: up to 100 wait. Undo: one `promote` group. PR 6.
+- **D40, reversible: when a cut of more than three components fails after its first push, nothing is undone and the run prints the commands that finish it.** Undo: edit `Cut.push_rest`. PR 6.
+- **D41, reversible: GitHub's one "latest" mark goes to whichever component published last.** Undo: none needed; a repo can switch it off. PR 6.
 
 ## Deviations
 
@@ -148,6 +153,7 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
 13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
 14. **PR 5's follow-ups.** m5.s1 (PR 6) makes the `prod` stage and the branch-name pattern work per component, and has `close` refuse a token that can't see drafts, which it reads as withdrawn. `migrate.md` (m6.s2, PR 7) adds three live checks to D29's: whether the App needs the Workflows permission, what `mergeable_state` reads while `branch.yml` runs on the head, and fetching `refs/pull/N/head`. Not built: `+N` from `main` for a model pack, which D26 allows and `cut.py` refuses, since `release.json` can't say that a repo is one. Trigger: the first model pack repo to adopt this.
+15. **PR 6 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it changes the tag and `release.json` contracts. Did: PR 7 waited for its review. m6.s1 (PR 7) also gives `branch.py open` the check `close` has for a token that can't see drafts. m6.s2 says that a renamed component's old tags can't be promoted, and adds two live checks: `generate-notes` refuses a read-only token, and a download URL with `%2F` in the tag works. `dev.yml` and `ci.yml`'s call of `build.yml` don't know components yet: C26.
 
 ## Check-in queue
 
@@ -165,7 +171,25 @@ Rec: (a) merge, once C22's answer is in it (b) change something else first
 Outcome: pending
 Note:
 
+### C25 Merge PR 6, components ([#268](https://github.com/GaryRudolph/public/pull/268), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge, after PR 5 and its restack (b) change something first
+Outcome: pending
+Note:
+
+### C26 Build `dev.yml` for a repo with several components?
+Kind: decision
+Rec: (a) yes, in a PR of its own, and raise the budget to about $100 (b) leave it to the first repo with several components that adopts this
+Outcome: pending
+Note: The standard says `dev.yml` builds the components whose paths changed, from one path map that `ci.yml` reads too. The plan left that out. Until it exists, such a repo can cut, build and promote, but has no template for what a merge to `main` deploys. The same map would let the changelog check catch a change in `api/` whose only fragment is in `web/app/`, which passes today.
+
 ### C24 PR 5's small calls (D31 to D36)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: pending
+Note:
+
+### C27 PR 6's small calls (D37 to D41)
 Kind: decision
 Rec: (a) keep them all as built (b) name the one to undo
 Outcome: pending
@@ -227,19 +251,19 @@ only the branch's tags while one is open. Every refusal's summary names the
 precondition and prints a prompt to hand an agent. `test_flows.py` passes
 flows 2, 4 and 5.
 
-### ⬜ m5 - Components
+### ✅ m5 - Components (done)
 
 A repo with several components cuts and promotes each on its own, or several in one cut.
 
-#### ⬜ s1 - [exec] Component tags and a cut of several
-State: running session_01BNKwNYMqq2acXE6q1LXHL3, since 2027-01-02 09:31 UTC
+#### ✅ s1 - [exec] Component tags and a cut of several (done)
+State: done `7f51e77`, PR 6. Also per-component `prod` and branch names, and `close` refusing a token that can't see drafts; review fixes in `b330080`.
 
 `--component`, path-prefixed tags and branch names, `release.yml` reading
 the component from the tag's prefix, and `--components "api:minor
 web/app:patch"`: one commit, one tag each, tags pushed three at a time.
 
-#### ⬜ s2 - [exec] Shared-code fragments and the changelog index
-State: running session_01BNKwNYMqq2acXE6q1LXHL3, since 2027-01-02 09:31 UTC
+#### ✅ s2 - [exec] Shared-code fragments and the changelog index (done)
+State: done `17a7050`, PR 6. The `shared` map in `release.json`, the check and the index template.
 
 The changelog check reads a map of shared folders to the components that
 link them and fails a shared change that lacks a fragment in any of them.
