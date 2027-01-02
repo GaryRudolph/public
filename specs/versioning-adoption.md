@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 18:16 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
+Status: running, 2027-01-02 18:50 UTC. PRs 1 to 8 merged. PR 9 (`dev.yml` for several components, and the report back from adopting repos) is built and reviewed, and is getting two small text fixes. Next: check-in 4, with PR 9's merge, then the closing PR. Owner: not needed yet.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -99,7 +99,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | - | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, at 5aba5f1, two text fixes coming (Deviation 19) | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -148,6 +148,14 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 - **D49, one-way (Owner, 2027-01-02): `dev.yml` is built for a repo with several components, in this run, and the budget goes up to about $105.** New milestone m7, PR 9. From C26.
 - **D50, reversible: a repo whose only component is a folder needs no `--component`, and `changelog.py release` refuses to run where components are folders.** In PR 6's first report and description, but left out of C27. Undo: edit `Repo.pick`, or drop the check in `changelog.main`. PR 6.
 - **D51, one-way (Owner, 2027-01-02): every adoption handoff evaluates this repo's standard, skill and templates, and ends in a report back that can be used to change them.** In their words: "change the handoffs, to evaluate changes to the public repo / standard / skill for this. My recommendation is to provide a handoff / report back that can be used to make changes". The procedure is `migrate.md` "Report back" (m7.s3), and the five handoffs on `claude/charming-galileo-y9bqez` cite it. PR 9.
+- **D52, reversible: what a component's `dev` holds is a deployment record that `dev.py` writes after each deploy.** A failed deploy is named again by the next merge, and re-running an old run never lowers `dev`. Undo: drop `check` and `record`. PR 9.
+- **D53, reversible: one component's failed build holds back no other's deploy, and deploys of one component queue with `queue: max`.** Undo: require the whole build, or drop the line. PR 9.
+- **D54, reversible: changes are read commit by commit, so one that was later reverted still builds its component.** Undo: compare the two ends. PR 9.
+- **D55, reversible: a pull request that changes only what a cut writes needs no fragment, in a repo with several components.** Undo: `needs_fragment` returns true. PR 9.
+- **D56, reversible: such a repo requires one `builds` check, and not a check per component.** A component a pull request doesn't touch never reports its own. Undo: drop the job and `setup.md` step 8. PR 9.
+- **D57, reversible: a `shared` key may name a lockfile, such as `uv.lock`.** A path in no component and under no `shared` key builds nothing, so the setup says to list it. Undo: refuse it again. PR 9.
+- **D58, reversible: one `dev.yml` serves both kinds of repo.** One with several components deletes the top-level `concurrency` block, and one with a single component carries two permissions it doesn't use and builds on every merge as today. Undo: two templates. PR 9.
+- **D59, reversible: live check 10 is new, and checks 8 to 10 fall to the first repo with several components.** Undo: edit `migrate.md`. PR 9.
 
 ## Deviations
 
@@ -162,6 +170,8 @@ D1 to D11, D18, D20 to D24, D26, D30 to D36 and D48 are settled and in [the hist
 17. **m7 and PR 9 are new.** Plan: six milestones, PRs 1 to 7, and nothing for the standard's line that `dev.yml` builds the components whose paths changed. Reality: the Owner chose to build it in this run (C26, D49). Did: added both, stacked on PR 7, which has had its review.
 
 18. **m7.s3 is new, and the handoffs changed.** Plan: the per-repo handoffs follow this plan and stay out of it. Reality: the Owner asked mid-run for each to report back (D51). Did: added the step to PR 9, since PR 7's diff is approved, and edited the five handoffs on their own branch. They now start on PR 9's merge instead of PR 7's, ghx's has the live checks, and passbroker's has the two that need several components.
+
+19. **PR 9's follow-ups.** The check now wants a fragment in every component a change touches, and the standard said so only for shared code: the two bullets that state it are fixed in PR 9, as is live check 10, which also settles two things the driver couldn't test. m7.s3 says to cite the public-repo rule from where it lives, and no standard states it, so `migrate.md` says it in a sentence. Left for the review of `main` (D19): a line in the standard about private names in public repos, and `changelog.py check --base`, which flags a first candidate's own entries where no earlier release section exists.
 
 ## Check-in queue
 
@@ -275,8 +285,8 @@ same.
 A merge to `main` in a repo with several components builds and deploys only
 the ones it touched. Added at check-in 3 (D49).
 
-#### ⬜ s1 - [exec] Build and deploy the components that changed
-State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 17:58 UTC
+#### ✅ s1 - [exec] Build and deploy the components that changed (done)
+State: done `4494e3e`, PR 9. The new `dev.py`; review fixes in `5aba5f1`.
 
 What a component is made of is already in `release.json`: its own folder, and
 each folder under `shared` that lists it. One function in the scripts reads
@@ -292,8 +302,8 @@ never deployed counts as touched, one with no `dev` stage is built by no
 merge, and a merge that touches none deploys nothing and passes. A repo with one
 component at its root behaves exactly as it does now.
 
-#### ⬜ s2 - [exec] The changelog check by component, and the setup that describes it
-State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 17:58 UTC
+#### ✅ s2 - [exec] The changelog check by component, and the setup that describes it (done)
+State: done `3d50c1f`, PR 9; review fixes in `5aba5f1`. Two text fixes follow (Deviation 19).
 
 A change inside a component's folder needs a fragment in that component, as
 a shared change already does in each that links it; `no-changelog` still skips
@@ -304,8 +314,8 @@ both. `setup.md` "Several components" says how to set up `dev.yml` and
 repo with one shipping unit keeps its `version.txt` at the root, and
 `setup.md` step 9 says when `release.json` is written, as D45 has it.
 
-#### ⬜ s3 - [exec] The report back from an adopting repo
-State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 18:12 UTC
+#### ✅ s3 - [exec] The report back from an adopting repo (done)
+State: done `20dd524`, PR 9.
 
 Every handoff that adopts this standard ends by saying what the repo showed
 about the standard, the skill and the templates, in a form a session here can
