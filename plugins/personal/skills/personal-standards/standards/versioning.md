@@ -162,7 +162,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
   doesn't change when it moves. A service reads `build.environment` from
   its deploy-time configuration, and a static site's deploy writes it into
   `health.json` and renders `health.html` from that again, the only two files
-  a promotion may rewrite. The exception is an app flavor, whose bundle ID and server are signed in
+  a promotion may rewrite. The exception is an app flavor, whose bundle ID
+  and server are signed in
 - **`dev` may float, a tagged build may not.** A dev build can track an
   unreleased dependency (`@next`). A candidate or a release builds from
   the lockfile
@@ -572,7 +573,7 @@ flowchart TD
   WHO --> PROMOTE["promote.yml<br/>moves a tag's build to a stage"]
   WHO --> BRANCH["branch.yml<br/>opens or closes a release branch"]
   CUT -- "pushes a candidate or release tag" --> REL["release.yml<br/>builds the tag once"]
-  REL -- "starts, for the first stage" --> PROMOTE
+  REL -- "starts, if the tag reaches a stage by itself" --> PROMOTE
   DEV -- calls --> CI
   REL -- calls --> CI
   CI -- "calls, on a PR" --> BUILD["build.yml<br/>the build"]

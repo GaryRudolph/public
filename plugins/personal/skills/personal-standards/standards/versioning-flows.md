@@ -8,8 +8,9 @@ Commands leave out `-f dry_run=false`. Each table shows a flow's commits, what
 ran, what a build of each commit reads and the stage it reached.
 
 The pictures of these flows are generated, not drawn by hand, from one
-scenario file that the release tooling's tests also assert against. They join
-this file with their generator; until then the tables are the whole record.
+scenario file, which the release tooling's tests are to assert against too.
+They join this file with their generator; until then the tables are the whole
+record.
 
 Contents: [The happy path](#1-the-happy-path) · [App Review rejects the release](#2-app-review-rejects-the-release) · [A fix that goes forward from main](#3-a-fix-that-goes-forward-from-main) · [A hotfix to a published release](#4-a-hotfix-to-a-published-release) · [Releasing exactly what a candidate tested](#5-releasing-exactly-what-a-candidate-tested)
 
