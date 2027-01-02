@@ -512,6 +512,11 @@ The one file a repo edits. `Hooks` has `deploy(stage, built)`,
 version, candidate, revision, commit, build code, artifacts, `files()`,
 `bytes(name)`). Every method skips what is done.
 
+A promotion ships what the tag built, unchanged, with one exception a static
+site's `deploy(stage, built)` makes: it writes `build.environment` into
+`health.json` and renders `health.html` from that again, the only two files a
+promotion may rewrite.
+
 The template is the CLI case, and refuses until its `CLI` is set, since a
 deployment records that a stage has the tag. It writes Homebrew formulae and
 Scoop manifests and pushes them with git (`TAP_TOKEN`, a GitHub App's token):

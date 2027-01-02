@@ -23,7 +23,9 @@ What is written here is the CLI case. Set CLI: its formulae and manifests are
 then pushed to the tap and bucket (foo-dev, foo-test and foo-staging in the
 non-prod tap, foo-beta and foo in the main one). For anything else, replace
 the methods' bodies: a service shifts traffic and polls /health until it names
-built.commit; an app submits the upload; a package publishes, or moves a
+built.commit; a static site writes the stage's build.environment into
+health.json and renders health.html from it again, the only two files a
+promotion may rewrite; an app submits the upload; a package publishes, or moves a
 dist-tag on a version a registry already has, since no registry takes one twice.
 
 TAP_TOKEN is a GitHub App's token with Contents write on the tap and bucket.

@@ -13,6 +13,10 @@ follows the furthest stage reached (a draft in test, a pre-release in staging
 and beta, published at prod), and deploy.py moves the pointers, forward only.
 What is done is skipped, so a promotion that stopped is run again.
 
+It never builds, and what a tag built isn't changed on the way. The one
+exception is a static site's health.json, and health.html rendered from it
+again, where deploy.py writes the stage's build.environment.
+
 Naming a stage that holds a newer tag rolls it back. With --forward-only, as
 the promotion release.yml starts, that stage is left as it is instead.
 
