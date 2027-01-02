@@ -232,6 +232,15 @@ Pick the regime by what is being versioned. The two coexist: a service at
   `+3`. It is accepted only on a release branch, and only while nobody has
   received that version. On a release branch the level is `patch`, the
   default, or `build`
+- **`build` is allowed, never required.** Nothing says a fix to an
+  unreceived release must keep its version: cutting the next patch is
+  always valid, and is what a tag-published artifact does every time
+  ([Release branches](#release-branches)). `build` is for when the number
+  is worth keeping. The usual case: App Review rejects `0.2.1`. Nobody has
+  it, the release notes and the store listing already say `0.2.1`, so the
+  fix goes out as `v0.2.1+2` and users never see a skipped `0.2.1`. Had
+  the same fix gone out as `v0.2.2`, nothing would be wrong, only a number
+  would be missing from the store's history
 - **Several components can be cut together**: one commit, one tag each, the
   same SHA and build code, each at its own level. Only on `main`. Each tag
   then starts its own `release.yml` run, so every component is built and
