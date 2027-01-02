@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests for templates/build_info.py, templates/cut.py, templates/changelog.py
 # and scripts/release_facts.py against fixture repos, the cut against the
-# versioning standard's flows (test_flows.py), and that the flow pictures match
-# flows.json (scripts/flows.py). templates/bump_version.py keeps its release-line
-# tests until it is removed. Needs only git and python3: no test reaches GitHub.
+# versioning standard's flows (test_flows.py), what happens to a tag after its cut
+# (test_pipeline.py), the workflow templates (actionlint, where installed), and
+# that the flow pictures match flows.json (scripts/flows.py).
+# templates/bump_version.py keeps its release-line tests until it is removed.
+# Needs only git and python3: no test reaches GitHub.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -86,6 +88,8 @@ printf 'flows.py\n'
 expect_ok   "flow pictures match flows.json"         python3 "$flows" --check
 printf '\n'
 python3 "$here/test_flows.py" || fail "test_flows.py"
+printf '\n'
+python3 "$here/test_pipeline.py" || fail "test_pipeline.py"
 
 printf '\ncut.py\n'
 cut_fixture() {  # cut_fixture <name>: fixture on main, on changelog fragments
@@ -398,39 +402,6 @@ expect_fail "--line v2.5 refuses 2.4.0"              python3 "$bump" patch --lin
 expect_fail "--line needs vX or vX.Y"                python3 "$bump" patch --line 2.4 --dry-run
 expect_fail "--line needs a value"                   python3 "$bump" patch --line
 expect_eq   "dry runs changed nothing"               "$(git status --porcelain)" ""
-
-# The Release workflow's own branch check, extracted from release.yml.
-branch_check="$work/branch-check.sh"
-python3 - "$here/../templates/release.yml" > "$branch_check" <<'EOF'
-import sys
-lines = open(sys.argv[1]).read().splitlines()
-start = next(i for i, l in enumerate(lines) if l.strip() == "id: branch")
-run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
-indent = len(lines[run + 1]) - len(lines[run + 1].lstrip())
-body = []
-for l in lines[run + 1:]:
-    if l.strip() and len(l) - len(l.lstrip()) < indent:
-        break
-    body.append(l[indent:])
-print("\n".join(body))
-EOF
-for case in "main=" "release/v2=v2" "release/v2.4=v2.4" "release/v10.12=v10.12"; do
-    ref=${case%%=*}
-    want=${case#*=}
-    : > "$work/gh-output"
-    if GITHUB_REF_NAME="$ref" GITHUB_OUTPUT="$work/gh-output" bash "$branch_check" >/dev/null 2>&1; then
-        expect_eq "workflow accepts $ref"            "$(sed -n 's/^line=//p' "$work/gh-output")" "$want"
-    else
-        fail "workflow refused $ref"
-    fi
-done
-for ref in feature/x release/2.4 release/v2.4.1 release/vx release/v2.; do
-    if GITHUB_REF_NAME="$ref" GITHUB_OUTPUT=/dev/null bash "$branch_check" >/dev/null 2>&1; then
-        fail "workflow accepted $ref"
-    else
-        pass "workflow refuses $ref"
-    fi
-done
 
 git switch -q -c release/v2
 expect_ok   "facts on a major line"                  python3 "$facts"

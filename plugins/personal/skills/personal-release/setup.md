@@ -3,10 +3,9 @@
 Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
 These steps install the templates there are: the cut, the build string and the
-changelog check. `build.yml`, `dev.yml`, `release.yml`, `promote.yml` and
-`branch.yml` aren't ready (SKILL.md "What runs today"), so the repo keeps its
-own build and publish jobs. Don't copy `templates/release.yml` or
-`templates/bump_version.py`: they are the earlier flow.
+changelog check. `promote.yml` and `branch.yml` aren't ready (SKILL.md "What
+runs today"), so the repo keeps its own deploy and publish jobs. Don't copy
+`templates/bump_version.py`: it is the earlier flow.
 
 Contents:
 

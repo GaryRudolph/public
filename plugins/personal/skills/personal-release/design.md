@@ -6,7 +6,7 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
@@ -127,7 +127,7 @@ With no file, the repo is one root component with `dev` and `prod` and
 
 ## The manifest
 
-`manifest.json`, an asset of the tag's GitHub Release. `release.yml` attaches
+`manifest.json`, an asset of the tag's GitHub Release. `release.py` attaches
 it last, so a Release that has one is complete, and `promote.py` refuses a tag
 without it.
 
@@ -153,6 +153,29 @@ Every artifact has `kind` and `name`, and `digest` or `build`. A `file` is an
 asset of the same Release. `promote.py` refuses a `manifest` or a `kind` it
 doesn't know.
 
+- **`file` entries are what is in `dist/`**; the others come from a JSON list
+  the workflow's own steps write (`--records`)
+- **A name has letters, digits, `.`, `_`, `+` and `-` only.** GitHub renames
+  an asset with anything else, and the manifest would name a file that isn't
+  there
+- **Nothing to list is refused**, except in a component with `tag_publishes`
+
+## What GitHub does
+
+Facts the design rests on, each with where it comes from.
+
+| Fact | From |
+| --- | --- |
+| A draft can name a tag that doesn't exist yet: the API takes a `target_commitish` to create the tag from, "unused if the Git tag already exists", and the web form saves a draft on a new tag | [REST releases](https://docs.github.com/en/rest/releases/releases), [Managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) |
+| An immutable release locks its assets and its tag. Whether it is a pre-release or the latest can still be changed, so a pre-release can be published | [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) |
+| A draft or a pre-release is never the latest release | [REST releases](https://docs.github.com/en/rest/releases/releases) |
+| A release download URL works for a tag with `+` in it, written as `+` or as `%2B` | Tried 2027-01-02 on a public release, `k3s-io/k3s` `v1.30.0+k3s1` |
+
+**To check live, in the first repo that adopts this:** the docs don't say that
+saving a draft leaves the tag uncreated, which the cut's atomic push needs (a
+ref made for the draft would make that push fail, and the cut undo itself);
+and `release.py`'s upload through `gh api` has only run against a stand-in.
+
 ## Modules
 
 They land in the adopting repo's `scripts/`, beside `changelog.py`, and import
@@ -164,6 +187,7 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json` | Nothing |
 | `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, and `Summary` | `build_info` |
 | `cut.py` | `Cut` | `build_info`, `github`, `changelog` |
+| `release.py` | `Attach` | `build_info`, `github` |
 | `promote.py` | `Promote` | `build_info`, `github` |
 | `branch.py` | `Branch` | `build_info`, `github` |
 
@@ -186,8 +210,8 @@ class Cut:                        # Promote and Branch have the same shape
 - **`github.py` by milestone.** `m2.s3`: `releases()` (tag to state and URL),
   `ci(sha)` (`passed`, `failed`, `running` or `missing`, and a URL),
   `create_draft(tag, notes)`, `delete_draft(tag)` (only the draft that run
-  made). `m3`: assets, the manifest,
-  deployments, a Release's state, dispatching a workflow. `m4`: pull requests
+  made). `m3`: `upload_asset`, `delete_asset`, `asset` (its bytes),
+  `dispatch`, deployments and a Release's state. `m4`: pull requests
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
 
@@ -398,6 +422,34 @@ as an adopting repo has them. actionlint 1.7.12 doesn't know `client-id` on
 action's `action.yml` has `client-id` and marks `app-id` deprecated. A repo
 that lints its workflows ignores those two messages for the files that mint an
 App token, in `.github/actionlint.yaml`.
+
+## release.yml and release.py
+
+```text
+release.py --tag TAG [--dist DIR] [--records FILE]
+```
+
+`release.yml` runs on a pushed tag matching `v*.*.*`: `ci` and `build` side by
+side, then `release`, which runs `release.py` on a checkout of the tag. The
+build job is where a tag that disagrees with `version.txt` is refused. One run
+per tag, never cancelled. It needs no App: `GITHUB_TOKEN` with `contents:
+write` fills the draft, and with `actions: write` starts `promote.yml`, since a
+dispatch is the one event that token may raise.
+
+`apply`, in order:
+
+1. `git fetch --tags --force origin`: a checkout of a tag can leave it without
+   its message.
+2. The tag is at `HEAD` and matches `version.txt`.
+3. Its Release. With none: refuse when the tag has a `Build:` line (it was
+   withdrawn), else make the draft, for a tag pushed by hand.
+4. With `manifest.json` there, attach nothing. Otherwise refuse unless it is a
+   draft, upload each file that isn't there with that digest, then the
+   manifest.
+5. Dispatch `promote.yml` on `main` with the tag and `auto`, unless there is
+   no `auto`, no `promote.yml`, or it is a candidate and `auto` is `prod`.
+
+It has no dry run: a pushed tag starts it, and there is nothing to confirm.
 
 ## Summaries
 

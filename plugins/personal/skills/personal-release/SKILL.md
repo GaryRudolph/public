@@ -38,8 +38,8 @@ for one root component), `build_info.py` and the changelog check. Still waiting:
 | Release branches | `branch.yml`, `branch.py`, the cut's `at` | "Hotfix" below, by hand |
 | Several components | component tags in `cut.py` | One root component per repo |
 
-`templates/release.yml` and `templates/bump_version.py` are the earlier flow,
-there until they are rewritten and removed: don't copy them into a repo.
+`templates/bump_version.py` is the earlier flow, there until it is removed:
+don't copy it into a repo.
 
 **A repo with no `scripts/cut.py`** releases with what it has, from `main` or a
 `release/vX.Y` branch, with a clean tree, CI green on HEAD, no tag for HEAD yet

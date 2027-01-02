@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What GitHub says, and the run summary. Copy to scripts/github.py.
 
-Imported by cut.py and its siblings, never run. Every call to GitHub goes
+Imported by cut.py, release.py, promote.py and deploy.py, never run. Every call to GitHub goes
 through `gh api` here, so the tests can put a fake in its place. Needs
 build_info.py beside it, Python 3.9's standard library, and `gh` for a repo
 whose origin is on GitHub (GH_TOKEN in a workflow, `gh auth login` elsewhere).
@@ -12,16 +12,22 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from collections import namedtuple
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 from build_info import Refusal, clean  # noqa: E402
 
-# state is "draft", "prerelease" or "published"
-Release = namedtuple("Release", "state url")
+# state is "draft", "prerelease" or "published"; assets are Asset tuples
+Release = namedtuple("Release", "state url id assets upload", defaults=(None, (), None))
+Asset = namedtuple("Asset", "id name digest", defaults=(None,))
 
+MANIFEST = "manifest.json"  # the asset that says a tag's build is attached, uploaded last
+# what a manifest lists, and the key that pins each: a file is an asset of the same Release
+KINDS = {"file": "digest", "image": "digest", "testflight": "build", "play": "build"}
+RANK = {"draft": 0, "prerelease": 1, "published": 2}
 WORKFLOWS = ".github/workflows/"
 NOTES_LIMIT = 125000  # GitHub's limit on a Release body
 
@@ -33,31 +39,39 @@ class GitHub:
         self.name, self.run, self.host = name, run, host
         self._drafts = {}  # {tag: id} of the drafts this run made
 
+    WHY = "the release tooling reads releases and CI there, and never guesses"
+    FIX = "sign in with gh auth login (in a workflow, give the step GH_TOKEN)"
+
+    def _gh(self, args, what, input=None, binary=False):
+        """What one `gh api` call prints, as text or as bytes."""
+        command = ["gh", "api", "--hostname", self.host, *args]
+        text = {} if binary else {"encoding": "utf-8", "errors": "replace"}
+        try:
+            result = self.run(command, capture_output=True, input=input, **text)
+        except OSError:
+            raise Refusal(what, f"gh isn't installed or won't start; {self.WHY}", next=f"install gh, then {self.FIX}")
+        if result.returncode != 0:
+            said = result.stderr or result.stdout
+            error = (said.decode("utf-8", "replace") if binary else said).strip().splitlines()
+            raise Refusal(what, f"gh said '{clean(error[-1] if error else 'nothing')}'; {self.WHY}",
+                          next=f"{self.FIX}; if origin's host isn't {self.host}, set GH_HOST")
+        return result.stdout
+
     def _api(self, path, method="GET", body=None, what="GitHub can't be read"):
         """Every JSON document the call prints: --paginate prints one per page."""
-        command = ["gh", "api", "--hostname", self.host, "--method", method]
+        args = ["--method", method]
         if method == "GET":
-            command.append("--paginate")
-        command.append(f"repos/{self.name}/{path}")
+            args.append("--paginate")
+        args.append(f"repos/{self.name}/{path}")
         if body is not None:
-            command += ["--input", "-"]
-        why = "the release tooling reads releases and CI there, and never guesses"
-        fix = "sign in with gh auth login (in a workflow, give the step GH_TOKEN)"
-        try:
-            result = self.run(command, capture_output=True, encoding="utf-8", errors="replace",
-                              input=None if body is None else json.dumps(body))
-        except OSError:
-            raise Refusal(what, f"gh isn't installed or won't start; {why}", next=f"install gh, then {fix}")
-        if result.returncode != 0:
-            error = (result.stderr or result.stdout).strip().splitlines()
-            raise Refusal(what, f"gh said '{clean(error[-1] if error else 'nothing')}'; {why}",
-                          next=f"{fix}; if origin's host isn't {self.host}, set GH_HOST")
-        documents, text, decoder = [], result.stdout.strip(), json.JSONDecoder()
+            args += ["--input", "-"]
+        documents, decoder = [], json.JSONDecoder()
+        text = self._gh(args, what, input=None if body is None else json.dumps(body)).strip()
         while text:
             try:
                 document, end = decoder.raw_decode(text)
             except ValueError:
-                raise Refusal(what, f"gh printed something that isn't JSON; {why}", next=fix)
+                raise Refusal(what, f"gh printed something that isn't JSON; {self.WHY}", next=self.FIX)
             documents.append(document)
             text = text[end:].strip()
         return documents
@@ -67,15 +81,38 @@ class GitHub:
         return [item for page in self._api("releases?per_page=100") for item in page]
 
     def releases(self):
-        """{tag: Release}. The furthest state wins when a tag has more than one."""
-        rank = {"draft": 0, "prerelease": 1, "published": 2}
-        found = {}
+        """{tag: Release}. The furthest state wins when a tag has more than one,
+        and among equals the one that has its manifest."""
+        found, best = {}, {}
         for item in self._release_list():
             state = "draft" if item["draft"] else "prerelease" if item["prerelease"] else "published"
-            tag = item["tag_name"]
-            if tag not in found or rank[state] > rank[found[tag].state]:
-                found[tag] = Release(state, item["html_url"])
+            assets = tuple(Asset(int(a["id"]), a["name"], a.get("digest")) for a in item.get("assets") or ())
+            tag, key = item["tag_name"], (RANK[state], any(a.name == MANIFEST for a in assets))
+            if tag not in found or key > best[tag]:
+                found[tag], best[tag] = Release(state, item["html_url"], item.get("id"), assets,
+                                                item.get("upload_url")), key
         return found
+
+    def upload_asset(self, release, path, name):
+        """Attach a file to a Release, under `name`."""
+        url = f"{release.upload.split('{')[0]}?name={quote(name, safe='')}"
+        out = self._gh(["--method", "POST", "-H", "Content-Type: application/octet-stream", url,
+                        "--input", str(path)], f"{name} couldn't be uploaded")
+        made = json.loads(out)
+        return Asset(int(made["id"]), made["name"], made.get("digest"))
+
+    def delete_asset(self, asset_id):
+        self._api(f"releases/assets/{int(asset_id)}", method="DELETE", what="an asset couldn't be deleted")
+
+    def asset(self, asset_id):
+        """An asset's bytes, a draft's too."""
+        return self._gh(["-H", "Accept: application/octet-stream",
+                         f"repos/{self.name}/releases/assets/{int(asset_id)}"], "an asset can't be read", binary=True)
+
+    def dispatch(self, workflow, ref, inputs):
+        """Start a workflow. A GITHUB_TOKEN with actions: write may: dispatch is its exception."""
+        self._api(f"actions/workflows/{workflow}/dispatches", method="POST",
+                  body={"ref": ref, "inputs": inputs}, what=f"{workflow} couldn't be started")
 
     def ci(self, sha):
         """("passed" | "failed" | "running" | "missing", URL or None) for a commit.
@@ -146,6 +183,18 @@ class NoGitHub:
         return None
 
     def delete_draft(self, tag):
+        return None
+
+    def upload_asset(self, release, path, name):
+        return None
+
+    def delete_asset(self, asset_id):
+        return None
+
+    def asset(self, asset_id):
+        return None
+
+    def dispatch(self, workflow, ref, inputs):
         return None
 
 
@@ -241,3 +290,36 @@ class Summary:
                     out.write(self.markdown())
             except OSError as error:
                 print(f"warning: the run summary wasn't written: {clean(error)}", file=sys.stderr)
+
+
+def artifact_problem(artifact):
+    """What is wrong with a manifest's artifact, or None."""
+    if not isinstance(artifact, dict):
+        return "it isn't an object"
+    kind, name = artifact.get("kind"), artifact.get("name")
+    if kind not in KINDS:
+        return f"kind '{clean(kind)}' isn't one of {', '.join(KINDS)}"
+    if not isinstance(name, str) or not name:
+        return f"a {kind} needs a name"
+    if not isinstance(artifact.get(KINDS[kind]), str) or not artifact[KINDS[kind]]:
+        return f"{clean(name)} needs a {KINDS[kind]}"
+    return None
+
+
+def promote_command(tag, stage):
+    return f"gh workflow run promote.yml -f tag={tag} -f stage={stage} -f dry_run=false"
+
+
+def refused(verb, refusal, asked):
+    """The summary of a run that stopped: "Refused to <verb>: <what>"."""
+    summary = Summary(f"Refused to {verb}: {refusal.what}")
+    summary.add("Asked", asked)
+    summary.add("Why", refusal.why)
+    summary.add("Did", refusal.did)
+    if refusal.prompt:
+        prose, *commands = refusal.prompt.split("\n")
+        wrapped = textwrap.wrap(prose, 78, break_long_words=False, break_on_hyphens=False)
+        summary.add("Prompt", lines=[*map(clean, wrapped), *commands])
+    if refusal.next:
+        summary.add("Next", refusal.next)
+    return summary

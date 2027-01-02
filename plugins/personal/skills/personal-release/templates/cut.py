@@ -32,14 +32,13 @@ import posixpath
 import re
 import shlex
 import sys
-import textwrap
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 import changelog  # noqa: E402
 from build_info import Refusal, Repo, Tag, clean, version_text  # noqa: E402
-from github import Summary, connect  # noqa: E402
+from github import Summary, connect, refused  # noqa: E402
 
 LEVELS = ("patch", "minor", "major")
 SHOWN_COMMITS = 20
@@ -556,20 +555,6 @@ class Cut:
         return summary
 
 
-def refused(refusal, asked):
-    summary = Summary(f"Refused to cut: {refusal.what}")
-    summary.add("Asked", asked)
-    summary.add("Why", refusal.why)
-    summary.add("Did", refusal.did)
-    if refusal.prompt:
-        prose, *commands = refusal.prompt.split("\n")
-        wrapped = textwrap.wrap(prose, 78, break_long_words=False, break_on_hyphens=False)
-        summary.add("Prompt", lines=[*map(clean, wrapped), *commands])
-    if refusal.next:
-        summary.add("Next", refusal.next)
-    return summary
-
-
 def main(argv):
     parser = argparse.ArgumentParser(prog="cut.py", allow_abbrev=False,
                                      description="Cut a candidate or a release, or raise version.txt.")
@@ -592,7 +577,7 @@ def main(argv):
         plan = cut.plan(args.type, args.level)
         summary = cut.preview(plan) if args.dry_run else cut.apply(plan)
     except Refusal as refusal:
-        refused(refusal, asked).show(sys.stderr)
+        refused("cut", refusal, asked).show(sys.stderr)
         return 1
     summary.show()
     return 0

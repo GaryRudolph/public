@@ -106,6 +106,16 @@ class Component:
     def __init__(self, stages=("dev", "prod"), auto=None, tag_publishes=False):
         self.stages, self.auto, self.tag_publishes = tuple(stages), auto, tag_publishes
 
+    def after(self, reached, candidate):
+        """What follows a tag that has reached `reached` (a stage, or None): the
+        stage to promote it to next, "release" to cut one, or None. A candidate
+        never goes to prod, and a release goes there in one promotion."""
+        if not candidate:
+            return None if reached == "prod" else "prod"
+        done = STAGES.index(reached) if reached else 0
+        later = [s for s in self.stages if STAGES.index(s) > done and s != "prod"]
+        return later[0] if later else "release"
+
 
 class Repo:
     """What git and the repo's files say."""
