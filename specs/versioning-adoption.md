@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 8 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 7 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -169,14 +169,14 @@ Note: The Owner chose (b), for npm. Candidates still publish to the `beta` dist-
 ### C10 A release branch can close with nothing in flight (audit R151)
 Kind: decision
 Rec: (a) also allow the close when nothing cut on the branch is in flight (b) keep it at "only after `prod` and the merge back"
-Outcome: pending
+Outcome: decided: also allow the close when nothing cut on the branch is in flight; the dry run lists unmerged commits
 Note: Under (b) a branch whose release was withdrawn or abandoned can never close, and it blocks every cut on `main`. PR 5 builds the close.
 
 ### C6 When is a version used up? (audit R44)
 Kind: decision
-Rec: (a) when its GitHub Release is published at `prod`, or a registry publish at `beta`; testers don't count (b) keep the wording as decided: "when somebody receives it"
+Rec: (a) when its GitHub Release is published at `prod`; testers don't count (b) keep the wording as decided: "when somebody receives it"
 Outcome: pending
-Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6.
+Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6. After C9 no registry takes `X.Y.Z` before `prod`, so the audit's registry clause is gone.
 
 ### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
 Kind: decision
