@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 3 items to walk.
+Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 2 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -172,7 +172,7 @@ Note: `/code-review` found that an image saved in `dist/` would be attached to t
 ### C21 Does the npm rule for `beta` cover PyPI and VS Code too?
 Kind: decision
 Rec: (a) yes: on every registry only `prod` publishes `X.Y.Z`, and `prod` also moves npm's `beta` tag to the release (b) PyPI and VS Code as in (a), and npm's `beta` tag stays on the last candidate (c) npm only, as it is now
-Outcome: pending
+Outcome: decided: both; on every registry only prod publishes X.Y.Z, and prod moves npm's beta tag to the release
 Note: Neither registry takes a version twice, which was the reason for D13. At `prod`, `foo-beta` already moves so that the beta is never behind the release; npm's `beta` tag doesn't. The change would go in PR 7.
 
 ### C18 The small calls in PRs 4 and 8 (D20 to D26, `release.py` and `deploy.py`)
