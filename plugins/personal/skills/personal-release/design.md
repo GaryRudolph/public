@@ -379,7 +379,8 @@ printed through `clean`: one line, no control characters, no credentials in a
 URL, and nothing the Actions runner reads as a command.
 
 Exit codes, for every script: `0` done, or a dry run that resolved; `1`
-refused, with nothing changed; `2` a bad command line.
+refused, with nothing changed (but for a later batch of tags that a cut of
+several couldn't push, which says what is out); `2` a bad command line.
 
 ## cut.py
 
@@ -444,6 +445,8 @@ and files are never touched. The plan reads the target's files there, and
 | A release is in flight, unless the cut lands on that release's own branch | `m4.s2` |
 | GitHub already has a Release for the tag, which doesn't exist: the cut makes that Release, and deletes it if the push fails | `m2.s3` |
 | A file the cut would write isn't tracked: a failed cut couldn't put it back | `m2.s3` |
+| The component isn't named where there are several, or release.json doesn't list it, or `at` is another component's release branch | `m5.s1` |
+| `--components` anywhere but `main` | `m5.s1` |
 
 `apply`, in order:
 

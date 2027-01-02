@@ -1055,7 +1055,7 @@ def component_pipeline(base):
     plan, _ = world.cut(fake, "release", at="release/api/v0.2", component="api")
     head = world.branches("api")["release/api/v0.2"]
     fake.reads_only = True
-    raised = refusal("this token may not see draft Releases", lambda: branch_of("api").plan("close"))
+    refusal("this token may not see draft Releases", lambda: branch_of("api").plan("close"))
     check("  ...the branch stays", world.branches("api"), {"release/api/v0.2": head})
     fake.reads_only = False
     refusal(f"{plan.tag} isn't in prod", lambda: branch_of("api").plan("close"))
@@ -1064,7 +1064,7 @@ def component_pipeline(base):
     world.git("switch", "-q", "main")
     move(world, fake, plan.tag, "prod")
     number = fakes.open_pull(fake, world, "release/api/v0.2")
-    raised = refusal(f"pull request #{number} isn't ready", lambda: branch_of("api").plan("close"))
+    refusal(f"pull request #{number} isn't ready", lambda: branch_of("api").plan("close"))
     world.on_branch("release/api/v0.2")
     world.tick()
     world.git("merge", "-q", "--no-ff", "--no-commit", "-X", "ours", "origin/main")

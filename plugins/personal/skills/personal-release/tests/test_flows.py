@@ -215,6 +215,7 @@ def components(base):
     check("  ...with its own commands", plan.command,
           "python3 scripts/cut.py --type rc --level patch --component web/app")
     check("  ...a level from its own last release", plan_of("api", level="minor").tag, "api/v0.3.0-rc.1")
+    check("  ...and what was asked names it", "type=rc level=patch component=web/app at=main" in plan.asked)
 
     for args, why in (((), "the component isn't named"), (("--component", "nope"), "there is no component nope"),
                       (("--component", "../.."), "there is no component ../.."),

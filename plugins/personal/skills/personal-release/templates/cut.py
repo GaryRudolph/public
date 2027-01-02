@@ -587,7 +587,8 @@ class Cut:
                     command=self.command(kind, level, used),
                     writes=writes, deletes=deletes, bump_writes=bump_writes, next_version=next_version, notes=notes,
                     section=section, published=published, releases=releases, config=config, has_origin=has_origin,
-                    asked=f"type={kind} level={level} at={clean(shown)} ({repo.short(head)})", unit=unit,
+                    asked=f"type={kind} level={level}{'' if repo.name == '.' else f' component={repo.name}'} "
+                          f"at={clean(shown)} ({repo.short(head)})", unit=unit,
                     commits=commits,
                     total=f"{total} since {since.name if since else 'the start (no release yet)'}",
                     # without promote.yml the repo's own jobs build a tag, and nothing promotes it

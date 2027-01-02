@@ -9,10 +9,9 @@ Implements "Promote" of the versioning standard, a component at a time.
 --tag is "latest" by default: the newest tag the stage allows. In a repo with
 several components the tag names the component, api/v0.2.1 or api/latest, and
 its stages, deployments and GitHub environments (<component>-<stage>, each "/"
-a "-") are that component's. The earlier
-stages the repo has are brought along first, and none of them is lowered.
-While a release branch is open only the tags cut on it move, or a release goes
-back to a stage it has been in. At
+a "-") are that component's. The earlier stages the repo has are brought along
+first, and none of them is lowered. While a release branch is open only the
+tags cut on it move, or a release goes back to a stage it has been in. At
 each: deploy.py deploys, a deployment records it, the tag's GitHub Release
 follows the furthest stage reached (a draft in test, a pre-release in staging
 and beta, published at prod), and deploy.py moves the pointers, forward only.
@@ -27,8 +26,8 @@ the promotion release.yml starts, that stage is left as it is instead.
 
 --dry-run shows what would happen. --plan prints the tag, the stages to go
 through and, for a component that isn't the root, what goes before a stage in
-its GitHub environment, for promote.yml, which runs one job a stage with --only. Neither
-changes anything. Exits 0, 1 when it refuses, 2 on a bad command line.
+its GitHub environment, for promote.yml, which runs one job a stage with --only.
+Neither changes anything. Exits 0, 1 when it refuses, 2 on a bad command line.
 
 Python 3.9's standard library, git, and gh.
 """
