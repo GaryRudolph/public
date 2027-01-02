@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 7 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 6 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -150,6 +150,7 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 - **D45, reversible: `personal-new-project` always writes `release.json`, and asks for stages and artifacts in the one approval it already has.** Undo: ask separately. PR 7.
 - **D46, reversible: `release_facts.py` imports the templates instead of reading tags its own way, and on a release branch counts from that branch's release.** Undo: edit the script. PR 7.
 - **D47, reversible: the release skill keeps its by-hand flow for a repo that still has its own `bump_version.py`.** Undo: delete the two mentions once none does. PR 7.
+- **D48, one-way (Owner, 2027-01-02): `cut.yml` and `branch.yml` run from `main` and from `release/**`.** Whoever can create such a branch can read the release App's key; the ruleset on `release/**` is what limits that. From C22. PR 5 stays as built.
 
 ## Deviations
 
@@ -160,7 +161,7 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
 14. **PR 5's follow-ups.** m5.s1 (PR 6) makes the `prod` stage and the branch-name pattern work per component, and has `close` refuse a token that can't see drafts, which it reads as withdrawn. `migrate.md` (m6.s2, PR 7) adds three live checks to D29's: whether the App needs the Workflows permission, what `mergeable_state` reads while `branch.yml` runs on the head, and fetching `refs/pull/N/head`. Not built: `+N` from `main` for a model pack, which D26 allows and `cut.py` refuses, since `release.json` can't say that a repo is one. Trigger: the first model pack repo to adopt this.
 15. **PR 6 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it changes the tag and `release.json` contracts. Did: PR 7 waited for its review. m6.s1 (PR 7) also gives `branch.py open` the check `close` has for a token that can't see drafts. m6.s2 says that a renamed component's old tags can't be promoted, and adds two live checks: `generate-notes` refuses a read-only token, and a download URL with `%2F` in the tag works. `dev.yml` and `ci.yml`'s call of `build.yml` don't know components yet: C26.
-16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`, `monorepo.md` (a repo with one shipping unit keeps its `version.txt` at the root, as `versioning.md` says) and `setup.md` step 9 (when `release.json` is written, as D45). C22 (a) drops live check 5 in `migrate.md`; C26 (a) rewords the lines there and in `personal-new-project` that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
+16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`, `monorepo.md` (a repo with one shipping unit keeps its `version.txt` at the root, as `versioning.md` says) and `setup.md` step 9 (when `release.json` is written, as D45). C26 (a) rewords the lines there and in `personal-new-project` that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
 
 ## Check-in queue
 
@@ -169,7 +170,7 @@ The items of check-ins 1 and 2 are in [the history](versioning-adoption-history.
 ### C22 Which branches may run the workflows that hold the release App's key?
 Kind: decision
 Rec: (a) `main` only: dispatch from `main` and name the branch with `at` (b) `main` and `release/**`, as built and as the standard says, with a ruleset on who may create such a branch
-Outcome: pending
+Outcome: decided: (b) `main` and `release/**`, as built and as the standard says
 Note: Under (b) whoever can create a `release/x` branch can put their own workflow on it and read the key. A ruleset doesn't stop an agent that pushes as the Owner, who is on its bypass list. `cut.py --at` already cuts on a branch from `main`, and `branch.yml` runs from `main` too. (a) is rework in PR 5 before it merges: both workflows, `setup.md`, `design.md` and a line or two in `versioning.md`.
 
 ### C23 Merge PR 5, release branches ([#267](https://github.com/GaryRudolph/public/pull/267), `[study]` `[security]` `[concurrency]`)
