@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 17:58 UTC. Check-in 3 closed: PRs 1 to 5 and 8 merged, m1 to m4 folded. PR 6 (components) is restacking; PR 7 (adoption kit) merges after it, both on the Owner's word. PR 9 (`dev.yml` for several components) starting. Next: PR 9's review, then the closing PR. Owner: not needed.
+Status: running, 2027-01-02 17:58 UTC. Check-in 3 closed: PRs 1 to 5 and 8 merged, m1 to m4 folded. PR 6 (components) is restacking; PR 7 (adoption kit) merges after it, both on the Owner's word. PR 9 (`dev.yml` for several components) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -99,7 +99,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at b330080, restacking onto `main`; the Owner said merge (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | ready, at a351148, stacked on PR 6; the Owner said merge (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
-| 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s2 | `[study]` | - | |
+| 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s2 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -266,6 +266,7 @@ A merge to `main` in a repo with several components builds and deploys only
 the ones it touched. Added at check-in 3 (D49).
 
 #### ⬜ s1 - [exec] Build and deploy the components that changed
+State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 17:58 UTC
 
 What a component is made of is already in `release.json`: its own folder, and
 each folder under `shared` that lists it. One function in the scripts reads
@@ -282,6 +283,7 @@ merge, and a merge that touches none deploys nothing and passes. A repo with one
 component at its root behaves exactly as it does now.
 
 #### ⬜ s2 - [exec] The changelog check by component, and the setup that describes it
+State: running session_01BNKwNZRHia1WQbPwFPaDdG, since 2027-01-02 17:58 UTC
 
 A change inside a component's folder needs a fragment in that component, as
 a shared change already does in each that links it; `no-changelog` still skips
