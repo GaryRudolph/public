@@ -64,12 +64,13 @@ The state of a release tag, first row that matches:
 - **Received** is Published. `level=build` is refused then, and always in a
   component with `tag_publishes`
 
-**When GitHub can't be read.** `origin` decides which case it is:
+**When GitHub can't be read.** `origin` decides which case it is. Every URL it
+has, fetch and push, must be on disk for the first row:
 
 | `origin` | The scripts |
 | --- | --- |
 | None, or a path on disk or `file://` (a scratch repo, a test) | Run on git alone. Every release tag counts as published, CI isn't checked, no draft is made, and the summary's `Not checked` line says so. With no `origin` nothing is pushed |
-| Anything else | Refuse when `gh` is missing, signed out or fails, a dry run too. An unknown host is never taken for a scratch repo |
+| Anything else | Refuse when `gh` is missing, signed out or fails, a dry run too. An unknown host is never taken for a scratch repo: `gh` is asked about that host, and `GH_HOST` overrides it (an ssh alias) |
 
 A token without write access doesn't see drafts, so a withdrawn and an
 in-flight release look alike to it. A real run can't get past that: it makes
@@ -170,11 +171,12 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 class Repo:
     def __init__(self, root, run=subprocess.run): ...
 class GitHub:                     # NoGitHub and the tests' fake have the same methods
-    def __init__(self, name, run=subprocess.run): ...   # name: the last two parts of origin's URL
+    def __init__(self, name, run=subprocess.run, host="github.com"): ...   # name: owner/repo from origin
 class Cut:                        # Promote and Branch have the same shape
-    def __init__(self, repo, github, today): ...
+    def __init__(self, repo, github, today, script="scripts/cut.py", dated=False): ...
     def plan(self, kind, level): ...   # reads only; returns a Plan or raises Refusal
-    def apply(self, plan): ...         # does it
+    def preview(self, plan): ...       # the dry run's Summary
+    def apply(self, plan): ...         # does it, and returns the run's Summary
 ```
 
 - **A dry run is `plan` without `apply`**, so it can't say one thing and the
@@ -185,12 +187,15 @@ class Cut:                        # Promote and Branch have the same shape
   `ci(sha)` (`passed`, `failed`, `running` or `missing`, and a URL),
   `create_draft(tag, notes)`, `delete_draft(tag)`. `m3`: assets, the manifest,
   deployments, a Release's state, dispatching a workflow. `m4`: pull requests
+- **`NoGitHub` answers `None`**, which a script reads as "not checked". A
+  `GitHub` that can't answer raises `Refusal`
 
 **`ci(sha)`** reads `GET /repos/{r}/actions/runs?head_sha={sha}`. It is
 `passed` when one completed run is a green `ci.yml`, or a `dev.yml` or
 `release.yml` whose `ci` jobs are all green. So those two name the job that
 calls `ci.yml` `ci`, which GitHub lists as `ci / <job>`. A failed deploy in
-the same run doesn't count against it.
+the same run doesn't count against it, and a skipped `ci` job is neither
+green nor red, so one of them has to succeed.
 
 ## build_info.py
 
@@ -265,12 +270,13 @@ an error until the step that builds it.
 2. Refuse, by the first row of the table below that holds.
 3. The target: the last published release bumped by the level, or
    `version.txt` if that is higher. `bump` never takes `version.txt`: it
-   refuses a target that isn't above it.
+   refuses a target that isn't above it. A patch bump is refused outright.
 4. The tag: `vX.Y.Z-rc.N`, with `N` one above the highest there is for
    `X.Y.Z`; or `vX.Y.Z`; or none for `bump`.
 5. The files: `version.txt`, the fields that follow it (`package.json`,
-   `pyproject.toml`, `Cargo.toml`, found the way `bump_version.py` finds
-   them), and the changelog's. `bump` leaves the changelog alone.
+   `pyproject.toml`, `Cargo.toml`, every tracked one outside vendored and
+   built folders), and the changelog's. `bump` leaves the changelog alone, and doesn't
+   need one. A file that wouldn't change isn't listed.
 
 | Refuses when | Built in |
 | --- | --- |
@@ -284,20 +290,30 @@ an error until the step that builds it.
 | The target isn't above every release tag | `m2.s3` |
 | A release branch is open, other than the one the cut lands on | `m4.s2` |
 | A release is in flight, unless the cut lands on that release's own branch | `m4.s2` |
+| GitHub already has a Release for the tag, which doesn't exist: the cut makes that Release, and deletes it if the push fails | `m2.s3` |
+| A changelog's newest section has no date but its version is tagged: the cut would take a released section for a candidate's | `m2.s3` |
+| A file the cut would write isn't tracked: a failed cut couldn't put it back | `m2.s3` |
 
 `apply`, in order:
 
 1. Write the files. Commit them by name: `cut vX.Y.Z-rc.N`, `release vX.Y.Z`
-   or `bump to vX.Y.Z`.
+   or `bump to vX.Y.Z`. The commit is made even when nothing changed, as for a
+   second candidate with no new fragment: each candidate has its own commit and
+   build code.
 2. Tag it, annotated. The message is the tag, a blank line, and
    `Build: 0.2.1-rc.1+def5678 (146300)`.
 3. For a release, commit `bump to vX.Y.(Z+1)`.
 4. Make the draft Release, named for the tag, with the changelog section as
    its notes.
-5. `git push --atomic origin main <tag>`.
+5. `git push --atomic origin main <tag>`, with `--no-follow-tags` so no other
+   local tag goes along.
 
-If 4 or 5 fails, it deletes the draft and the tag and resets `main` to where
-it started. That is safe because the tree was clean. It then exits 1.
+If any step fails, it deletes the draft and the tag and resets `main` to where
+it started. That is safe because the tree was clean. It then exits 1. A push
+that reports failure is checked with `git ls-remote` first: if origin has the
+tag (for a bump, the commit), it landed. If origin can't be asked, the local
+work is undone and the draft stays, since a pushed tag without one reads as
+withdrawn.
 
 ## changelog.py
 
@@ -314,6 +330,12 @@ return value, so `bump_version.py` is unaffected.
 `level=build`, the version being cut again. On the command line they are
 `--undated` and `--reopen X.Y.Z`.
 
+A `.changelog/` inside a nested checkout (a worktree or submodule) isn't this
+repo's, and is skipped.
+
+It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
+`cut.py` can turn it into a refusal and `bump_version.py` needs no change.
+
 ## cut.yml
 
 - **Inputs at `m2`**: `type`, `level` and `dry_run` (a boolean, `true`)
@@ -324,6 +346,12 @@ return value, so `bump_version.py` is unaffected.
   `secrets.RELEASE_APP_PRIVATE_KEY`. It needs Contents write and Actions read;
   `m4` adds Deployments read and Pull requests read
 - **Inputs reach the script through `env:`**, never inside `run:`
+- **Dispatched on another branch, it refuses**: it checks out `main`, which
+  isn't what was picked
+- **It commits as the App's bot user**, whose id it reads from `gh api`
+- **actionlint 1.7.12 doesn't know `client-id`** on
+  `create-github-app-token@v3` and reports it, and `app-id` as missing. The
+  action's `action.yml` has `client-id` and marks `app-id` deprecated
 
 A step is named for what it does, never for the script it runs. So the dry run
 and the real one are two steps, and one is always skipped: "Show what the cut
@@ -334,7 +362,10 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 `Summary` is an ordered list of labels and values. It prints as plain text,
 and where `GITHUB_STEP_SUMMARY` is set it writes the same as Markdown, with
 links. A refusal prints on stderr, the rest on stdout. The commands it prints
-are `gh workflow run` under Actions and `python3 scripts/<name>.py` elsewhere.
+are `gh workflow run` under Actions and `python3 <path>` elsewhere, the path
+being the one the script was run as (`scripts/cut.py` in a repo), with
+`--date` when it was given. In Markdown, values are escaped, and lines under a
+label and commands to copy are fenced.
 
 A dry run, of every script: the title starts `Would`, `Would:` replaces
 `Did:`, and `Next:` is the command that does it.
@@ -359,7 +390,9 @@ Next: python3 scripts/cut.py --type rc --level patch
 - **`Would` for a release** is `fold 0 fragments into [v0.2.1], commit "release
   v0.2.1", tag v0.2.1, commit "bump to v0.2.2", push all`; for a bump, `commit
   "bump to v0.3.0", push it`. With no `origin` it ends `push nothing`
-- **`Not checked`** is there only when something wasn't
+- **`Not checked`** is there only when something wasn't. With nothing ever
+  published it reads `ci.yml. …`
+- **`Commits`** shows 20 lines, then how many more
 
 The real run:
 
@@ -373,12 +406,16 @@ Next: gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta -f dry_run=fa
 ```
 
 - **`Now`** takes the stage from `auto`. With `null` it ends at "is building
-  it". With no `origin` it reads "nothing was pushed, so nothing is building it"
+  it", as for a candidate where `auto` is `prod`. With no `origin` it reads
+  "nothing was pushed, so nothing is building it", and with one on disk
+  "origin isn't on GitHub, so nothing is building it". A bump's says
+  `release.yml` doesn't run
 - **`Next`** promotes a candidate to the first stage it can reach past `auto`,
   or cuts the release when there is none, and promotes a release to `prod`,
   which brings the stages before it along
 - **A bump** is titled `Bumped to v0.3.0`, and its `Build` is what `dev.yml`
-  makes of the commit: `0.3.0-dev+abc1234 (146300)`
+  makes of the commit: `0.3.0-dev+abc1234 (146300)`. Its `Next` is a candidate
+  at `level=patch`
 
 A refusal says which precondition, why it exists, and what ends it. `Prompt`
 is there when an agent can do that, and `Next` when it is the Owner's call.
@@ -430,7 +467,9 @@ tag), and `test` on an event.
 
 `m2` runs flows 1 and 3 and names the others as not run; `m4.s2` runs all five.
 The fake is checked for the same public methods as `GitHub`, and `GitHub` is
-tested with a stand-in for `run` that returns saved `gh api` output.
+tested with a stand-in for `run` that returns saved `gh api` output. The same
+file tests what only a GitHub-side answer reaches: CI not green, a withdrawn
+release, a push that fails after the draft is made.
 
 ## Readings of the standard
 

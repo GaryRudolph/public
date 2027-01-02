@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Changelog fragments: one file per change, assembled at release time.
-Copy to scripts/changelog.py, next to scripts/bump_version.py.
+Copy to scripts/changelog.py; cut.py imports it.
 
 A PR that appends to CHANGELOG.md edits the same lines as every other open
 PR, so they conflict with each other and a merge queue ejects all but the
@@ -30,11 +30,14 @@ Commands:
         and with --require, if the branch adds or edits no fragment.
     changelog.py preview
         Prints the section each CHANGELOG.md would gain at the next release.
-    changelog.py release X.Y.Z [--date YYYY-MM-DD] [--dry-run]
+    changelog.py release X.Y.Z [--date YYYY-MM-DD | --undated] [--reopen A.B.C] [--dry-run]
         Writes the release section into each CHANGELOG.md and deletes the
         fragments it used. Entries still under "## [Unreleased]" (from
         before the repo adopted fragments) are folded in and the heading
-        is dropped. bump_version.py calls this when it sits beside it.
+        is dropped. --undated writes a candidate's heading, with no date.
+        The newest section becomes this one, keeping its entries, when it
+        has no date or --reopen names its version (one that was withdrawn,
+        or is being cut again). cut.py does this itself.
 """
 
 import datetime
@@ -42,6 +45,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import namedtuple
 from pathlib import Path
 
 KINDS = ("added", "changed", "deprecated", "removed", "fixed", "security")
@@ -49,6 +53,18 @@ FRAGMENT_DIR = ".changelog"
 BLOCK = re.compile(r"^```release-note:([A-Za-z-]*)[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 RELEASE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SKIP_DIRS = {"node_modules", ".git", "vendor", "target", "build", "dist", ".venv", "venv"}
+HEADING = re.compile(r"^## \[v?(\d+\.\d+\.\d+)\]([^\n]*)(\n|\Z)", re.M)
+
+# The newest release section: its span, the start of its body, and what its heading says
+Section = namedtuple("Section", "start body end version dated")
+
+
+class Problem(SystemExit):
+    """Why release() refuses. Uncaught, it prints its lines and exits 1."""
+
+    def __init__(self, errors):
+        super().__init__("\n".join(f"error: {e}" for e in errors))
+        self.errors = list(errors)
 
 
 def fail(message):
@@ -67,10 +83,12 @@ def repo_root():
 
 
 def fragment_dirs(root):
-    """Every .changelog/ directory in the repo, outside vendored trees."""
+    """Every .changelog/ directory in the repo, outside vendored trees and nested checkouts."""
     found = []
     for dirpath, dirnames, _ in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        # a worktree or submodule inside the repo has its own changelogs, not this repo's
+        dirnames[:] = [d for d in dirnames
+                       if d not in SKIP_DIRS and not os.path.exists(os.path.join(dirpath, d, ".git"))]
         if FRAGMENT_DIR in dirnames:
             found.append(Path(dirpath) / FRAGMENT_DIR)
             dirnames.remove(FRAGMENT_DIR)
@@ -133,25 +151,47 @@ def unreleased_span(text):
     return m.start(), m.end(), nxt.start() if nxt else len(text)
 
 
-def legacy_entries(text):
-    """Split the old Unreleased body into {heading-or-None: chunk} in order."""
-    span = unreleased_span(text)
-    if not span:
-        return {}
+def section_entries(body):
+    """Split a section's body into {heading-or-None: chunk} in order."""
     chunks, heading, lines = {}, None, []
-    for line in text[span[1]:span[2]].splitlines():
+
+    def close():
+        chunk = "\n".join(lines).strip("\n")
+        if chunk.strip():
+            chunks[heading] = f"{chunks[heading]}\n{chunk}" if heading in chunks else chunk
+
+    for line in body.splitlines():
         m = re.match(r"^### (.+?)\s*$", line)
         if m:
-            chunks[heading] = "\n".join(lines).strip("\n")
+            close()
             heading, lines = m.group(1), []
         else:
             lines.append(line)
-    chunks[heading] = "\n".join(lines).strip("\n")
-    return {h: c for h, c in chunks.items() if c.strip()}
+    close()
+    return chunks
 
 
-def render(changelog, root):
-    """Return (body, used_fragments, errors) for the next release section."""
+def legacy_entries(text):
+    """section_entries() of the old Unreleased body."""
+    span = unreleased_span(text)
+    return section_entries(text[span[1]:span[2]]) if span else {}
+
+
+def newest_section(text):
+    """The first release section in the file, or None."""
+    m = HEADING.search(text)
+    if not m:
+        return None
+    nxt = re.compile(r"^## ", re.M).search(text, m.end())
+    return Section(m.start(), m.end(), nxt.start() if nxt else len(text), m.group(1), bool(m.group(2).strip()))
+
+
+def render(changelog, root, earlier=None):
+    """Return (body, used_fragments, errors) for the next release section.
+
+    `earlier` is section_entries() of a section this one replaces: its entries
+    come first under each heading.
+    """
     directory = changelog.parent / FRAGMENT_DIR
     times = added_at(root, directory)
     by_kind = {k: [] for k in KINDS}
@@ -165,18 +205,20 @@ def render(changelog, root):
             by_kind[kind].append(bullet(body))
         used.append(path)
 
-    legacy = legacy_entries(changelog.read_text())
+    groups = [earlier or {}, legacy_entries(changelog.read_text())]
     titles = {k.title(): k for k in KINDS}
-    parts = []
-    if None in legacy:
-        parts.append(legacy.pop(None))
+    parts = [g[None] for g in groups if None in g]
     for kind in KINDS:
-        items = [c for h, c in legacy.items() if titles.get(h.strip().title()) == kind] + by_kind[kind]
+        items = [c for g in groups for h, c in g.items() if h and titles.get(h.strip().title()) == kind]
+        items += by_kind[kind]
         if items:
             parts.append(f"### {kind.title()}\n\n" + "\n".join(items))
-    for heading, chunk in legacy.items():
-        if heading.strip().title() not in titles:
-            parts.append(f"### {heading}\n\n{chunk}")
+    others = {}
+    for group in groups:
+        for heading, chunk in group.items():
+            if heading and heading.strip().title() not in titles:
+                others.setdefault(heading, []).append(chunk)
+    parts += [f"### {heading}\n\n" + "\n".join(chunks) for heading, chunks in others.items()]
     return "\n\n".join(parts), used, errors
 
 
@@ -187,37 +229,50 @@ def release_label(text, version):
     return f"## [{prefix}{version}]"
 
 
-def release(root, version, date):
-    """Return (writes {path: text}, deletes [path], notes [str]) for every target."""
+def release(root, version, date, reopen=()):
+    """Return (writes {path: text}, deletes [path], notes [str]) for every target.
+
+    date=None writes an undated heading, a candidate's. The newest section
+    becomes this one, renamed and redated, when it has no date or its version
+    is in `reopen`. Raises Problem, having written nothing.
+    """
     if not RELEASE.match(version):
-        fail(f"version {version!r} must be MAJOR.MINOR.PATCH")
+        raise Problem([f"version {version!r} must be MAJOR.MINOR.PATCH"])
     writes, deletes, notes, errors = {}, [], [], []
     for changelog in targets(root):
-        text = changelog.read_text()
+        text = changelog.read_text(encoding="utf-8")
         label = release_label(text, version)
-        if re.search(rf"^{re.escape(label)}", text, re.M):
+        newest = newest_section(text)
+        earlier = newest if newest and (not newest.dated or newest.version in reopen) else None
+        if any(not earlier or m.start() != earlier.start
+               for m in re.finditer(rf"^{re.escape(label)}", text, re.M)):
             errors.append(f"{changelog.relative_to(root)} already has {label}")
             continue
-        body, used, problems = render(changelog, root)
+        body, used, problems = render(
+            changelog, root, section_entries(text[earlier.body:earlier.end]) if earlier else None)
         errors += problems
-        section = f"{label} - {date}\n" + (f"\n{body}\n" if body else "")
+        section = label + (f" - {date}" if date else "") + "\n" + (f"\n{body}\n" if body else "")
         if not body:
             notes.append(f"{changelog.relative_to(root)}: no fragments or Unreleased entries; the release heading is empty")
+        # The Unreleased heading and a section this one replaces come out; the new one goes where they were
         span = unreleased_span(text)
-        if span:
-            start, end = span[0], span[2]
+        spans = sorted(([(span[0], span[2])] if span else []) + ([(earlier.start, earlier.end)] if earlier else []))
+        if spans:
+            start = spans[0][0]
         else:
             nxt = re.compile(r"^## ", re.M).search(text)
-            start = end = nxt.start() if nxt else len(text)
-        before, after = text[:start], text[end:]
+            start = nxt.start() if nxt else len(text)
+        before, after, at = text[:start], "", start
+        for span_start, span_end in spans:
+            after += text[at:span_start]
+            at = span_end
+        after += text[at:]
         if before and not before.endswith("\n\n"):
             before = before.rstrip("\n") + "\n\n"
         writes[changelog] = before + section + ("\n" + after if after else "")
         deletes += used
     if errors:
-        for e in errors:
-            print(f"error: {e}", file=sys.stderr)
-        fail("fix the changelog problems above, then rerun")
+        raise Problem(errors + ["fix the changelog problems above, then rerun"])
     return writes, deletes, notes
 
 
@@ -279,8 +334,9 @@ def check(root, base, require):
 
 
 def main(argv):
+    usage = "changelog.py release X.Y.Z [--date YYYY-MM-DD | --undated] [--reopen A.B.C] [--dry-run]"
     if not argv or argv[0] not in ("check", "preview", "release"):
-        fail("usage: changelog.py check [--base REF] [--require] | preview | release X.Y.Z [--date YYYY-MM-DD] [--dry-run]")
+        fail(f"usage: changelog.py check [--base REF] [--require] | preview | {usage[len('changelog.py '):]}")
     command, args = argv[0], argv[1:]
 
     def option(flag):
@@ -303,14 +359,21 @@ def main(argv):
             print(f"== {changelog.relative_to(root)}\n## [Unreleased]\n\n{body or '(no entries)'}\n")
         return 0
 
-    date = option("--date") or datetime.date.today().isoformat()
+    date, reopen = option("--date"), []
+    while "--reopen" in args:
+        reopen.append(option("--reopen"))
+        args.remove("--reopen")
+    if "--undated" in args and date:
+        fail("--undated and --date can't both be given")
+    if "--undated" not in args:
+        date = date or datetime.date.today().isoformat()
     positional = [a for a in args if not a.startswith("--")]
     if len(positional) != 1:
-        fail("usage: changelog.py release X.Y.Z [--date YYYY-MM-DD] [--dry-run]")
+        fail(f"usage: {usage}")
     if not targets(root):
         fail(f"no CHANGELOG.md with a {FRAGMENT_DIR}/ beside it")
     dry_run = "--dry-run" in args
-    writes, deletes, notes = release(root, positional[0], date)
+    writes, deletes, notes = release(root, positional[0], date, reopen)
     for path in writes:
         print(f"{'would update' if dry_run else 'updated'} {path.relative_to(root)}")
     for path in deletes:

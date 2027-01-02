@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests for templates/build_info.py, templates/changelog.py,
-# templates/bump_version.py and scripts/release_facts.py against
-# fixture repos, and that the versioning standard's flow pictures match
-# flows.json (scripts/flows.py). Needs only git and python3.
+# Tests for templates/build_info.py, templates/cut.py, templates/changelog.py
+# and scripts/release_facts.py against fixture repos, the cut against the
+# versioning standard's flows (test_flows.py), and that the flow pictures match
+# flows.json (scripts/flows.py). templates/bump_version.py keeps its release-line
+# tests until it is removed. Needs only git and python3: no test reaches GitHub.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,11 +12,16 @@ facts="$here/../scripts/release_facts.py"
 changelog="$here/../templates/changelog.py"
 flows="$here/../scripts/flows.py"
 build="$here/../templates/build_info.py"
+cut="$here/../templates/cut.py"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # Fixture repos read only their own config: the host's hooks, signing and
 # includes (a runner sets core.hooksPath) would change the commits under test.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# Nor config passed in the environment (a runner rewrites URLs that way). No
+# test may reach the network, so git gets the local and stand-in transports only.
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+export GIT_ALLOW_PROTOCOL=file:ssh
 # The host's build label, CI summary and gh settings are not the tests'.
 unset BUILD_LABEL BUILD_TAG GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
 failures=0
@@ -78,53 +84,238 @@ EOF
 
 printf 'flows.py\n'
 expect_ok   "flow pictures match flows.json"         python3 "$flows" --check
+printf '\n'
+python3 "$here/test_flows.py" || fail "test_flows.py"
 
-printf '\nbump_version.py\n'
-fixture a
-snapshot=$(git status --porcelain)
-expect_ok   "dry run succeeds"                       python3 "$bump" patch --dry-run
-expect_eq   "dry run changes nothing"                "$(git status --porcelain)" "$snapshot"
-expect_ok   "patch"                                  python3 "$bump" patch --date 2026-09-27
-expect_eq   "last line is the new version"           "$(tail -1 "$work/out")" "2.4.1"
-expect_eq   "version.txt"                            "$(cat version.txt)" "2.4.1"
-expect_eq   "root package.json top-level version"   "$(python3 -c 'import json;print(json.load(open("package.json"))["version"])')" "2.4.1"
+printf '\ncut.py\n'
+cut_fixture() {  # cut_fixture <name>: fixture on main, on changelog fragments
+    fixture "$1"
+    git branch -M main
+    mkdir .changelog && printf 'fragments\n' > .changelog/README.md
+    printf '```release-note:added\nFrom a fragment\n```\n' > .changelog/one.txt
+    git add -A && git commit -qm "a fragment"
+}
+unchanged() { printf '%s|%s|%s' "$(git rev-parse HEAD)" "$(git tag | tr '\n' ' ')" "$(git status --porcelain; git diff)"; }
+at() { git show "$1:$2"; }
+json_version() { python3 -c 'import json,sys;print(json.load(sys.stdin)["version"])'; }
+cut_fixture c
+snapshot=$(unchanged)
+expect_ok   "dry run succeeds"                       python3 "$cut" --type release --dry-run
+expect_grep "  ...names the tag"                     "Would cut v2.4.1"
+expect_grep "  ...with no origin, pushes nothing"    'commit "bump to v2.4.2", push nothing'
+expect_grep "  ...and says what it didn't check"     "Not checked: ci.yml, or whether v2.4.0 was published. there is no origin"
+expect_eq   "  ...changes nothing"                   "$(unchanged)" "$snapshot"
+expect_ok   "minor"                                  python3 "$cut" --type rc --level minor --dry-run
+expect_grep "  ...v2.5.0-rc.1"                       "Would cut v2.5.0-rc.1"
+expect_ok   "major"                                  python3 "$cut" --type rc --level major --dry-run
+expect_grep "  ...v3.0.0-rc.1"                       "Would cut v3.0.0-rc.1"
+expect_ok   "a release"                              python3 "$cut" --type release --date 2026-09-27
+expect_grep "  ...says nothing was pushed"           "nothing was pushed, so nothing is building it"
+expect_eq   "  ...an annotated tag with its build"   "$(git cat-file tag v2.4.1 | tail -1)" \
+    "Build: 2.4.1+$(git rev-parse --short=7 'v2.4.1^{commit}') (400)"
+expect_eq   "  ...committed by name"                 "$(git log -1 --format=%s 'v2.4.1^{commit}')" "release v2.4.1"
+expect_eq   "  ...then the next patch"               "$(git log -1 --format=%s)" "bump to v2.4.2"
+expect_eq   "  ...a clean tree"                      "$(git status --porcelain)" ""
+expect_eq   "version.txt at the tag"                 "$(at v2.4.1 version.txt)" "2.4.1"
+expect_eq   "  ...and after it"                      "$(cat version.txt)" "2.4.2"
+expect_eq   "root package.json top-level version"    "$(at v2.4.1 package.json | json_version)" "2.4.1"
 expect_eq   "  ...nested config.version untouched"   "$(python3 -c 'import json;print(json.load(open("package.json"))["config"]["version"])')" "9.9.9"
-expect_eq   "workspace package.json"                 "$(python3 -c 'import json;print(json.load(open("packages/a/package.json"))["version"])')" "2.4.1"
-expect_eq   "node_modules untouched"                 "$(python3 -c 'import json;print(json.load(open("node_modules/dep/package.json"))["version"])')" "0.1.0"
-expect_eq   "pyproject [project] version"            "$(grep -A3 '^\[project\]' pyproject.toml | sed -n 's/^version = "\(.*\)"/\1/p')" "2.4.1"
+expect_eq   "workspace package.json"                 "$(at v2.4.1 packages/a/package.json | json_version)" "2.4.1"
+expect_eq   "  ...and after it"                      "$(json_version < packages/a/package.json)" "2.4.2"
+expect_eq   "node_modules untouched"                 "$(json_version < node_modules/dep/package.json)" "0.1.0"
+expect_eq   "pyproject [project] version"            "$(grep -A3 '^\[project\]' pyproject.toml | sed -n 's/^version = "\(.*\)"/\1/p')" "2.4.2"
 expect_eq   "  ...[tool.other] untouched"            "$(sed -n '2p' pyproject.toml)" 'version = "7"'
-expect_eq   "Cargo [package] version"                "$(sed -n '3p' Cargo.toml)" 'version = "2.4.1"'
+expect_eq   "Cargo [package] version"                "$(sed -n '3p' Cargo.toml)" 'version = "2.4.2"'
 expect_eq   "  ...dependency version untouched"      "$(grep serde Cargo.toml)" 'serde = { version = "1.0.200" }'
-expect_eq   "only version lines changed"             "$(git diff --numstat -- package.json packages pyproject.toml Cargo.toml version.txt | awk '{a+=$1; d+=$2} END {print a"/"d}')" "5/5"
-expect_eq   "changelog: new heading under Unreleased" "$(sed -n '3,7p' CHANGELOG.md | tr '\n' '|')" "## [Unreleased]||## [v2.4.1] - 2026-09-27||- Add the thing|"
-expect_eq   "  ...older release intact"              "$(grep -c '## \[v2.4.0\] - 2026-01-01' CHANGELOG.md)" "1"
-expect_eq   "  ...and its entries"                   "$(grep -c '^- Earlier work' CHANGELOG.md)" "1"
-expect_eq   "  ...blank line before the old heading" "$(grep -B1 '## \[v2.4.0\]' CHANGELOG.md | head -1)" ""
-expect_eq   "  ...blank line after the new heading" "$(grep -A1 '## \[v2.4.1\]' CHANGELOG.md | tail -1)" ""
-git commit -qam "release v2.4.1"
-
-expect_ok   "minor"                                  python3 "$bump" minor --date 2026-09-28
-expect_eq   "  ...2.5.0"                             "$(cat version.txt)" "2.5.0"
-expect_grep "  ...notes the empty Unreleased"        "was empty"
-git commit -qam "release v2.5.0"
-expect_ok   "major"                                  python3 "$bump" major --date 2026-09-29
-expect_eq   "  ...3.0.0"                             "$(cat version.txt)" "3.0.0"
-git checkout -q -- .
+expect_eq   "only version lines changed"             "$(git diff --numstat v2.4.0 v2.4.1 -- package.json packages pyproject.toml Cargo.toml version.txt | awk '{a+=$1; d+=$2} END {print a"/"d}')" "5/5"
+expect_eq   "changelog: dated section, Unreleased folded in" "$(sed -n '3,9p' CHANGELOG.md | tr '\n' '|')" \
+    "## [v2.4.1] - 2026-09-27||- Add the thing|- Fix the other thing||### Added||"
+expect_grep_file() { if grep -qF -- "$3" "$2"; then pass "$1"; else fail "$1: no '$3' in $2"; fi; }
+expect_grep_file "  ...the fragment's entry"         CHANGELOG.md "- From a fragment"
+expect_grep_file "  ...older release intact"         CHANGELOG.md "## [v2.4.0] - 2026-01-01"
+expect_eq   "  ...and the fragment deleted"          "$(ls -A .changelog)" "README.md"
 
 printf '{\n  "name": "@example/a",\n  "version": "2.4.9"\n}\n' > packages/a/package.json
-snapshot=$(git status --porcelain; git diff)
-expect_fail "refuses out-of-step fields"             python3 "$bump" patch
+git commit -qam "out of step"
+snapshot=$(unchanged)
+expect_fail "refuses out-of-step fields"             python3 "$cut" --type rc
 expect_grep "  ...names the file"                    "packages/a/package.json version is 2.4.9"
-expect_eq   "  ...and changes nothing"               "$(git status --porcelain; git diff)" "$snapshot"
-git checkout -q -- .
+expect_grep "  ...as a refusal with a prompt"        "Prompt:"
+expect_eq   "  ...and changes nothing"               "$(unchanged)" "$snapshot"
+git reset -q --hard HEAD~1
 for bad in v2.5.0 2.5.0-rc.1 2.5; do
-    printf '%s\n' "$bad" > version.txt
-    expect_fail "refuses version.txt '$bad'"          python3 "$bump" patch
+    printf '%s\n' "$bad" > version.txt && git commit -qam bad
+    expect_fail "refuses version.txt '$bad'"          python3 "$cut" --type rc
+    git reset -q --hard HEAD~1
 done
-git checkout -q -- .
-expect_fail "refuses an unknown level"               python3 "$bump" huge
+python3 "$cut" --type rc --level build >/dev/null 2>&1
+expect_eq   "an unknown level is a bad command line" "$?" "2"
+python3 "$cut" --type rc --at main >/dev/null 2>&1
+expect_eq   "  ...and so is --at, for now"           "$?" "2"
+python3 "$cut" --type release --date 2026-13-01 >/dev/null 2>&1
+expect_eq   "  ...and a date that isn't one"         "$?" "2"
+expect_fail "a bump refuses patch"                   python3 "$cut" --type bump
+expect_grep "  ...says what it takes"                "a bump takes minor or major"
+expect_ok   "a bump"                                 python3 "$cut" --type bump --level minor
+expect_eq   "  ...raises version.txt and the fields" "$(cat version.txt) $(json_version < package.json)" "2.5.0 2.5.0"
+expect_eq   "  ...with no tag"                       "$(git tag --points-at HEAD)" ""
+expect_grep "  ...titled for it"                     "Bumped to v2.5.0"
+expect_fail "a bump only raises"                     python3 "$cut" --type bump --level minor
+expect_grep "  ...says so"                           "version.txt already holds 2.5.0"
 
-printf '\nrelease lines\n'
+printf '\ncut.py refusals\n'
+cut_fixture nested
+printf 'inner/\n' > .gitignore && git add .gitignore && git commit -qm ignore
+git worktree add -q --detach inner HEAD
+expect_ok   "a checkout inside the repo isn't a changelog of it" python3 "$cut" --type rc --dry-run
+expect_grep "  ...only the repo's own files"         "Files: version.txt, package.json, packages/a/package.json, pyproject.toml, Cargo.toml, CHANGELOG.md, .changelog/one.txt (removed)"
+cut_fixture r
+printf 'stray\n' > stray.txt
+snapshot=$(unchanged)
+expect_fail "refuses a dirty tree"                   python3 "$cut" --type rc
+expect_grep "  ...naming what is in it"              "commit or remove stray.txt"
+expect_fail "  ...a dry run too"                     python3 "$cut" --type rc --dry-run
+expect_eq   "  ...and changes nothing"               "$(unchanged)" "$snapshot"
+rm stray.txt
+git switch -q -c topic
+expect_fail "refuses off main"                       python3 "$cut" --type rc
+expect_grep "  ...naming the branch"                 "Refused to cut: HEAD is on topic, not main"
+git switch -q main
+git clone -q --depth 1 "file://$work/r" "$work/r-shallow" && cd "$work/r-shallow" || exit 1
+expect_fail "refuses a shallow clone"                python3 "$cut" --type rc
+expect_grep "  ...says so"                           "Refused to cut: the clone is shallow"
+cd "$work/r" || exit 1
+printf '```release-note:bugfix\nWrong kind\n```\n' > .changelog/bad.txt
+git add -A && git commit -qm bad
+snapshot=$(unchanged)
+expect_fail "refuses a malformed fragment"           python3 "$cut" --type rc
+expect_grep "  ...naming it"                         ".changelog/bad.txt: unknown kind 'bugfix'"
+expect_eq   "  ...and changes nothing"               "$(unchanged)" "$snapshot"
+git rm -q .changelog/bad.txt && git commit -qm good
+git rm -qr .changelog && git commit -qm "no fragments"
+expect_fail "refuses with no .changelog/"            python3 "$cut" --type rc
+expect_grep "  ...says what is missing"              "no CHANGELOG.md with a .changelog/ beside it"
+git reset -q --hard HEAD~1
+
+git init -q --bare "$work/r.git" && git remote add origin "$work/r.git" && git push -q origin main v2.4.0
+git commit -qm "not pushed" --allow-empty
+expect_fail "refuses when main isn't origin/main"    python3 "$cut" --type rc
+expect_grep "  ...says so"                           "Refused to cut: main isn't origin/main"
+git push -q origin main
+printf '#!/bin/sh\necho no pushes today >&2\nexit 1\n' > "$work/r.git/hooks/pre-receive"
+chmod +x "$work/r.git/hooks/pre-receive"
+for kind in rc release; do
+    snapshot=$(unchanged)
+    expect_fail "a failed push refuses ($kind)"      python3 "$cut" --type "$kind"
+    expect_grep "  ...says why"                      "no pushes today"
+    expect_grep "  ...and that it was undone"        "what the cut made here was undone"
+    expect_eq   "  ...main, the tags and the tree as before" "$(unchanged)" "$snapshot"
+done
+rm "$work/r.git/hooks/pre-receive"
+
+# An origin that isn't on disk, reached through a stand-in ssh, and a stand-in gh
+mkdir -p "$work/bin"
+cat > "$work/bin/fake-ssh" <<'EOF'
+#!/usr/bin/env bash
+for command; do :; done
+verb=${command%% *}
+exec git "${verb#git-}" "$FAKE_ORIGIN"
+EOF
+cat > "$work/bin/gh" <<'EOF'
+#!/usr/bin/env python3
+import os, re, sys
+if os.environ.get("FAKE_GH") != "up":
+    sys.exit("gh: To get started with GitHub CLI, please run: gh auth login")
+path = next(word for word in sys.argv if word.startswith("repos/"))
+with open(os.environ["FAKE_GH_LOG"], "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\n")
+    if "--input" in sys.argv:
+        log.write(sys.stdin.read() + "\n")
+sha = re.search(r"head_sha=([0-9a-f]+)", path)
+if sha:
+    print('{"workflow_runs": [{"id": 1, "path": ".github/workflows/ci.yml", "status": "completed", '
+          '"conclusion": "success", "head_sha": "%s", "html_url": "https://github.com/o/r/actions/runs/1"}]}'
+          % sha.group(1))
+elif "POST" in sys.argv:
+    print('{"id": 1, "html_url": "https://github.com/o/r/releases/tag/untagged-1"}')
+else:
+    print("[]")
+EOF
+chmod +x "$work/bin/fake-ssh" "$work/bin/gh"
+on_github() { PATH="$work/bin:$PATH" GIT_SSH_COMMAND="$work/bin/fake-ssh" GIT_SSH_VARIANT=simple \
+    FAKE_ORIGIN="$work/r.git" FAKE_GH_LOG="$work/gh.log" "$@"; }
+git remote set-url origin git@github.com:owner/repo.git
+snapshot=$(unchanged)
+expect_fail "an unreadable GitHub origin refuses"    on_github python3 "$cut" --type rc
+expect_grep "  ...says so"                           "Refused to cut: GitHub can't be read"
+expect_grep "  ...with the fix"                      "gh auth login"
+expect_fail "  ...a dry run too"                     on_github python3 "$cut" --type rc --dry-run
+expect_eq   "  ...and changes nothing"               "$(unchanged)" "$snapshot"
+git remote set-url origin git@git.example.com:owner/repo.git
+expect_fail "  ...and an unknown host isn't a scratch repo" on_github python3 "$cut" --type rc --dry-run
+git remote set-url origin git@github.com:owner/repo.git
+export FAKE_GH=up
+: > "$work/summary.md"
+expect_ok   "a cut in a workflow, on GitHub"         on_github env GITHUB_ACTIONS=true \
+    GITHUB_STEP_SUMMARY="$work/summary.md" python3 "$cut" --type rc
+expect_grep "  ...hands back a workflow command"     "Next: gh workflow run cut.yml -f type=release -f level=patch -f dry_run=false"
+expect_grep "  ...says what builds it"               "Now: release.yml is building it"
+expect_grep_file "  ...writes the run summary"       "$work/summary.md" "### Cut v2.4.1-rc.1"
+expect_grep_file "  ...made a draft first"           "$work/gh.log" '"tag_name": "v2.4.1-rc.1"'
+expect_eq   "  ...and pushed the tag"                "$(git -C "$work/r.git" tag --list 'v2.4.1*')" "v2.4.1-rc.1"
+unset FAKE_GH
+if python3 - "$here/../templates/cut.yml" <<'EOF'
+import re, sys
+text = open(sys.argv[1]).read()
+blocks = re.findall(r"^( +)(?:- )?run: (\|\n(?:\1 .*\n|\n)+|.*\n)", text, re.M)
+sys.exit(0 if blocks and not any("${{" in body for _, body in blocks) else 1)
+EOF
+then pass "cut.yml interpolates nothing into a run: script"; else fail "cut.yml puts an expression inside run:"; fi
+
+# PR 3's "Done when" line, as written
+printf '\ncut.py, candidates and a bump from a v0.2.0 repo\n'
+rm -rf "$work/when" "$work/when.git" "$work/copy" "$work/copy.git"
+git init -q --bare "$work/when.git" && git init -q "$work/when" && cd "$work/when" || exit 1
+git symbolic-ref HEAD refs/heads/main
+git config user.email t@example.com && git config user.name test
+cp "$here/../templates/cut.py" "$here/../templates/build_info.py" "$here/../templates/github.py" "$changelog" .
+printf '0.2.0\n' > version.txt
+printf '# Changelog\n\n## [v0.2.0] - 2026-01-01\n\n- Earlier work\n' > CHANGELOG.md
+mkdir .changelog && printf 'fragments\n' > .changelog/README.md
+git add -A && git commit -qm "release v0.2.0" && git tag -a v0.2.0 -m v0.2.0
+for name in one two; do
+    printf '```release-note:added\nThe %s thing\n```\n' "$name" > ".changelog/$name.txt"
+    git add -A && git commit -qm "$name"
+done
+git remote add origin "$work/when.git" && git push -q origin main v0.2.0
+cp -R "$work/when" "$work/copy"
+git init -q --bare "$work/copy.git"
+git -C "$work/copy" remote set-url origin "$work/copy.git" && git -C "$work/copy" push -q origin main v0.2.0
+snapshot=$(unchanged)
+expect_ok   "rc dry run"                             python3 cut.py --type rc --level patch --dry-run
+expect_grep "  ...prints tag v0.2.1-rc.1"            "Would cut v0.2.1-rc.1"
+expect_grep "  ...the files it would write"          "Files: version.txt, CHANGELOG.md, .changelog/one.txt (removed), .changelog/two.txt (removed)"
+expect_grep "  ...and the command for real"          "Next: python3 cut.py --type rc --level patch"
+expect_eq   "  ...changes nothing"                   "$(unchanged)" "$snapshot"
+expect_eq   "  ...and leaves no bytecode behind"     "$(ls -d __pycache__ 2>/dev/null)" ""
+expect_ok   "rc"                                     python3 cut.py --type rc --level patch
+expect_eq   "  ...a commit"                          "$(git log -1 --format=%s)" "cut v0.2.1-rc.1"
+expect_eq   "  ...and the tag, on origin too"        "$(git tag --points-at HEAD) $(git -C "$work/when.git" tag --list '*rc*')" "v0.2.1-rc.1 v0.2.1-rc.1"
+short=$(git rev-parse --short=7 HEAD)
+count=$(git rev-list --count HEAD)
+expect_eq   "build_info.py on that commit"           "$(python3 build_info.py --tag v0.2.1-rc.1)" "0.2.1-rc.1+$short (${count}00)"
+expect_ok   "a second run"                           python3 cut.py --type rc --level patch
+expect_eq   "  ...makes rc.2"                        "$(git tag --points-at HEAD)" "v0.2.1-rc.2"
+expect_eq   "  ...into the same section"             "$(grep -c '^## \[v0.2.1\]$' CHANGELOG.md)" "1"
+expect_eq   "  ...which keeps its entries"           "$(grep -c '^- The .* thing$' CHANGELOG.md)" "2"
+cd "$work/copy" || exit 1
+expect_ok   "in a fresh copy, bump minor"            python3 cut.py --type bump --level minor
+expect_eq   "  ...commits version.txt at 0.3.0"      "$(git show HEAD:version.txt)" "0.3.0"
+expect_eq   "  ...with no tag"                       "$(git tag --points-at HEAD)" ""
+expect_ok   "  ...and the next rc patch"             python3 cut.py --type rc --level patch
+expect_eq   "  ...is v0.3.0-rc.1"                    "$(git tag --points-at HEAD)" "v0.3.0-rc.1"
+
+printf '\nbump_version.py release lines\n'
 fixture lines
 expect_ok   "--line v2 allows a patch"               python3 "$bump" patch --line v2 --dry-run
 expect_eq   "  ...2.4.1"                             "$(tail -1 "$work/out")" "2.4.1"
@@ -377,6 +568,29 @@ expect_ok   "an empty release still works"           python3 "$changelog" releas
 expect_grep "  ...and says it's empty"               "the release heading is empty"
 expect_fail "refuses a version already released"     python3 "$changelog" release 2.4.1 --dry-run
 expect_grep "  ...naming the heading"                "already has ## [v2.4.1]"
+
+fragment .changelog/first.txt added 'First candidate entry'
+git add -A && git commit -qm first
+expect_ok   "undated: a candidate's heading"         python3 "$changelog" release 2.4.2 --undated
+expect_eq   "  ...has no date"                       "$(grep -c '^## \[v2.4.2\]$' CHANGELOG.md)" "1"
+git add -A && git commit -qm "first candidate"
+fragment .changelog/second.txt added 'Second candidate entry'
+printf '```release-note:security\nA security entry\n```\n' > .changelog/third.txt
+git add -A && git commit -qm more
+expect_ok   "the undated section becomes the next"   python3 "$changelog" release 2.5.0 --undated
+expect_eq   "  ...renamed"                           "$(grep -c '2\.4\.2' CHANGELOG.md)" "0"
+expect_eq   "  ...its entries kept"                  "$(sed -n '3,8p' CHANGELOG.md | tr '\n' '|')" "## [v2.5.0]||### Added||- First candidate entry|- Second candidate entry|"
+git add -A && git commit -qm candidate
+expect_ok   "then the release dates it"              python3 "$changelog" release 2.5.0 --date 2026-10-11
+expect_eq   "  ...once"                              "$(grep -c '^## \[v2.5.0\]' CHANGELOG.md) $(grep -c '^## \[v2.5.0\] - 2026-10-11$' CHANGELOG.md)" "1 1"
+git add -A && git commit -qm released
+fragment .changelog/fix.txt fixed 'The fix'
+expect_fail "a dated section isn't merged"           python3 "$changelog" release 2.5.0
+expect_ok   "  ...unless it is reopened"             python3 "$changelog" release 2.5.1 --reopen 2.5.0 --date 2026-10-12
+expect_eq   "  ...renamed and redated"               "$(grep '^## ' CHANGELOG.md | head -2 | tr '\n' '|')" "## [v2.5.1] - 2026-10-12|## [v2.4.1] - 2026-10-08|"
+expect_eq   "  ...old and new entries together"      "$(grep -c -e '- First candidate entry' -e '- Second candidate entry' -e '- The fix' -e '- A security entry' CHANGELOG.md)" "4"
+expect_fail "--undated with --date"                  python3 "$changelog" release 2.6.0 --undated --date 2026-10-12
+git checkout -q -- . && git clean -qfd
 
 printf '\nchangelog.py check\n'
 git switch -q -c pr-good

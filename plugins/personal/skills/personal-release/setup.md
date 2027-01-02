@@ -2,9 +2,11 @@
 
 Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
-These steps install today's templates. The standard's `cut.yml`,
-`promote.yml`, `branch.yml`, `build.yml` and `dev.yml` aren't in
-`templates/` yet (SKILL.md "What runs today").
+These steps install the templates there are: the cut, the build string and the
+changelog check. `build.yml`, `dev.yml`, `release.yml`, `promote.yml` and
+`branch.yml` aren't ready (SKILL.md "What runs today"), so the repo keeps its
+own build and publish jobs. Don't copy `templates/release.yml` or
+`templates/bump_version.py`: they are the earlier flow.
 
 Contents:
 
@@ -15,28 +17,45 @@ Contents:
 
 ## Set up versioning in a repo
 
-1. Create `version.txt` with the last released version, or `0.1.0` if none
-   has shipped, and make every package version field match it. That is what
-   `bump_version.py` reads; the standard's working version waits for
-   `cut.py`.
-2. Copy [`templates/bump_version.py`](templates/bump_version.py) to
-   `scripts/bump_version.py`. It bumps `version.txt`, every `package.json`
-   outside `node_modules`, `pyproject.toml` `[project]`, and `Cargo.toml`
-   `[package]` in lock-step, moves the changelog entries, and refuses if the
-   fields already disagree. Other surfaces (Info.plist, Gradle, Maven,
-   Docker tags, Windows resources) should read `version.txt` at build time;
-   versioning-platforms.md "Per-platform surfaces" gives each projection.
-3. Copy [`templates/release.yml`](templates/release.yml) to
-   `.github/workflows/release.yml`, and add a `RELEASE_TOKEN` secret that can
-   push. `GITHUB_TOKEN` pushes don't trigger the tag workflows.
-4. Set `fetch-depth: 0` on every checkout that computes a build code.
-5. Bake `<version>`, `<sha>`, and `<buildCode>` into the binary or app at
-   build time, so `--version` and About screens show the full string.
-   versioning-platforms.md "Baked-in values" lists the mechanism per
+1. Create `version.txt` with the version `main` is working toward, as `X.Y.Z`:
+   the next patch after the last release, or `0.1.0` if none has shipped. Make
+   every `package.json`, `pyproject.toml` `[project]` and `Cargo.toml`
+   `[package]` version match it: the cut writes them together and refuses if
+   they differ. Other surfaces (Info.plist, Gradle, Maven, Docker tags, Windows
+   resources) read `version.txt` at build time; versioning-platforms.md
+   "Per-platform surfaces" gives each projection.
+2. Copy [`templates/cut.py`](templates/cut.py),
+   [`templates/build_info.py`](templates/build_info.py),
+   [`templates/github.py`](templates/github.py) and
+   [`templates/changelog.py`](templates/changelog.py) to `scripts/`.
+3. Add `CHANGELOG.md` and set up changelog fragments (next section); `cut.py`
+   refuses without them. A new repo starts on fragments: its `CHANGELOG.md` is
+   just the title, the preamble, and no `## [Unreleased]` heading.
+4. Copy [`templates/cut.yml`](templates/cut.yml) to
+   `.github/workflows/cut.yml`. It needs a GitHub App installed on the repo
+   (Contents read and write, Actions read, allowed to push to `main`) and a
+   `release` GitHub environment with the variable `RELEASE_APP_CLIENT_ID` and
+   the secret `RELEASE_APP_PRIVATE_KEY`. Creating the App, the environment and
+   the key are the Owner's.
+5. Make sure `ci.yml`, by that name, runs on `main`'s head: the cut refuses a
+   commit it didn't pass. Until there is a `dev.yml` that calls it, give it a
+   `push: {branches: [main]}` trigger.
+6. Check every workflow a tag push starts. `v*` and `v*.*.*` match
+   `v0.2.1-rc.1` too, so a publish job excludes candidates
+   (`tags: ['v*.*.*', '!v*-rc.*']`), and a job that makes the tag's GitHub
+   Release uploads to the draft the cut made instead.
+7. Set `fetch-depth: 0` on every checkout that computes a build code.
+8. Bake the build string into the binary or app at build time, from
+   `python3 scripts/build_info.py --env`, so `--version` and About screens show
+   it. versioning-platforms.md "Baked-in values" lists the mechanism per
    language.
-6. Add `CHANGELOG.md` and set up changelog fragments (next section). A new
-   repo starts on fragments; its `CHANGELOG.md` is just the title, the
-   preamble, and no `## [Unreleased]` heading.
+9. Only for a repo with stages besides `dev` and `prod`, or whose tag is its
+   publication (a Go module, a Swift package, an action): write
+   `.github/release.json` (design.md "release.json").
+
+A repo moving from `bump_version.py` does the same, and in one PR raises
+`version.txt` to the next patch and removes that script and the workflow that
+ran it.
 
 ## Changelog fragments
 
@@ -49,9 +68,8 @@ can't have one (Team plan private repos) or don't need one.
 ### Set it up
 
 1. Copy [`templates/changelog.py`](templates/changelog.py) to
-   `scripts/changelog.py`, beside `scripts/bump_version.py`, which then
-   assembles the fragments on its own. A repo with its own release script
-   calls `python3 scripts/changelog.py release X.Y.Z` in place of its
+   `scripts/changelog.py`. `cut.py` imports it. A repo with its own release
+   script calls `python3 scripts/changelog.py release X.Y.Z` in place of its
    changelog step.
 2. Create `.changelog/` beside each `CHANGELOG.md` that ships (a monorepo
    package with its own changelog gets its own), each with
