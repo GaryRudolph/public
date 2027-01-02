@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 08:44 UTC. Check-in 2 closed: PRs 1 to 4 and 8 merged, m1 to m3 folded. PR 5 (release branches) building. Next: PR 6 (components) once PR 5 is merge-ready. Owner: not needed.
+Status: check-in, 2027-01-02 09:30 UTC. Check-in 3: m4 is built and PR 5 (release branches) waits for the Owner. PR 6 (components) starting, stacked on it. Next: PR 7 (adoption kit) once PR 6 is built. Owner: needed, 3 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -95,7 +95,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | merged, d28e65c | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
-| 5 | - | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` | - | session_01BNKwNZD6jqMfSP2DJjBdzs |
+| 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at eaf2192, waits for the Owner (C22, C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | - | |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
@@ -133,6 +133,12 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 - **D28, one-way (Owner, 2027-01-02): on every registry only `prod` publishes `X.Y.Z`, and `prod` moves npm's `beta` tag to the release.** PyPI and VS Code follow D13. New step m6.s4, and a clause in PR 7's `Done when`. From C21. PR 7.
 - **D29, one-way (Owner, 2027-01-02): the first repo that adopts this makes the three live checks.** `design.md` lists them, and they are the first step of that repo's handoff. From C19. `migrate.md` says so (m6.s2). PR 7.
 - **D30, one-way (Owner, 2027-01-02): the budget goes up to about $85, and the run finishes the plan.** From C20.
+- **D31, reversible: `cut.yml` and `branch.yml` share one concurrency group.** Neither runs under the other, and a third queued run replaces the one waiting. Undo: give `branch.yml` its own group. PR 5.
+- **D32, reversible: any release not in `prod` is in flight, not only the newest, and a branch can't open while one the tag doesn't hold is.** Undo: narrow `github.in_flight`, drop the check in `Branch.plan_open`. PR 5.
+- **D33, reversible: `close` refuses when the branch has commits past its merged PR's head, and when nothing was cut but its PR is open.** Undo: edit `Branch.plan_close`. PR 5.
+- **D34, reversible: a cut on a release branch is the next patch even where `version.txt` is higher, skips a withdrawn number, and `+N` takes in the notes of a candidate cut on the branch.** A branch opened again at an earlier branch's tag doesn't count that tag as its own. Undo: edit `Cut.plan_in`, `Cut.nearest`. PR 5.
+- **D35, reversible: `close` squash-merges a PR that passed `ci.yml` and that GitHub doesn't call blocked, conflicted, draft or unknown.** Undo: edit `Branch.ready`. PR 5.
+- **D36, reversible: a candidate cut on `main` just before a branch opens doesn't reach `test` by itself.** The standard's wording. Undo: relax `Promote.require_unlocked`. PR 5.
 
 ## Deviations
 
@@ -141,10 +147,29 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 6. **Follow-ups from PRs 1 and 3 fold into later steps.** m3.s2 also confirms, from GitHub's docs, that a draft Release can name a tag not pushed yet and that an immutable pre-release can still become published. m3 settles `actionlint`'s complaint about `client-id` in `cut.yml`. m6.s1 also fixes `release_facts.py`, which finds the last tag by ancestry and counts candidates, and `personal-new-project`, which names only the Release and Changelog workflows. Did: each goes in its PR's prompt.
 12. **PR 4's follow-ups.** `cut.yml` shares one concurrency group between dry runs and real cuts, so a dry run can replace a queued cut: PR 5 fixes it. `migrate.md` (m6.s2) tells an adopting repo to add a tag ruleset on `v*`, since anyone with write access can tag a commit and promote it. Cutting back the non-prod tap's history is dropped until a CLI uses that tap.
 13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
+14. **PR 5's follow-ups.** m5.s1 (PR 6) makes the `prod` stage and the branch-name pattern work per component, and has `close` refuse a token that can't see drafts, which it reads as withdrawn. `migrate.md` (m6.s2, PR 7) adds three live checks to D29's: whether the App needs the Workflows permission, what `mergeable_state` reads while `branch.yml` runs on the head, and fetching `refs/pull/N/head`. Not built: `+N` from `main` for a model pack, which D26 allows and `cut.py` refuses, since `release.json` can't say that a repo is one. Trigger: the first model pack repo to adopt this.
 
 ## Check-in queue
 
-None open. The items of check-ins 1 and 2 are in [the history](versioning-adoption-history.md#check-in-items).
+The items of check-ins 1 and 2 are in [the history](versioning-adoption-history.md#check-in-items).
+
+### C22 Which branches may run the workflows that hold the release App's key?
+Kind: decision
+Rec: (a) `main` only: dispatch from `main` and name the branch with `at` (b) `main` and `release/**`, as built and as the standard says, with a ruleset on who may create such a branch
+Outcome: pending
+Note: Under (b) whoever can create a `release/x` branch can put their own workflow on it and read the key. A ruleset doesn't stop an agent that pushes as the Owner, who is on its bypass list. `cut.py --at` already cuts on a branch from `main`, and `branch.yml` runs from `main` too. (a) is rework in PR 5 before it merges: both workflows, `setup.md`, `design.md` and a line or two in `versioning.md`.
+
+### C23 Merge PR 5, release branches ([#267](https://github.com/GaryRudolph/public/pull/267), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge, once C22's answer is in it (b) change something else first
+Outcome: pending
+Note:
+
+### C24 PR 5's small calls (D31 to D36)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: pending
+Note:
 
 ## Steps
 
@@ -175,12 +200,12 @@ Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 - ✅ s3 - [exec] `promote.py` and `promote.yml`: `7926505`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
 - ✅ s4 - [exec] Write check-in 1's answers into the standard: `3d9278a`, PR 8 ([#266](https://github.com/GaryRudolph/public/pull/266))
 
-### ⬜ m4 - Release branches
+### ✅ m4 - Release branches (done)
 
 A hotfix, a store rejection and a release of an earlier candidate all work, on one kind of branch.
 
-#### ⬜ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at`
-State: running session_01BNKwNZD6jqMfSP2DJjBdzs, since 2027-01-02 08:32 UTC
+#### ✅ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at` (done)
+State: done `21c3de5`, PR 5. Open, close and `at`, with `+N`; review fixes in `eaf2192`.
 
 `branch.yml -f action=open|close`, from `main` or from the branch. Open
 creates `release/<component>/vX.Y` at a tag (`latest` by default) and
@@ -193,8 +218,8 @@ release branch tags the next patch, or with `--level build` the same
 version again as `+N`, which it refuses once that version is used up
 (D15).
 
-#### ⬜ s2 - [exec] The locks and the refusals
-State: running session_01BNKwNZD6jqMfSP2DJjBdzs, since 2027-01-02 08:32 UTC
+#### ✅ s2 - [exec] The locks and the refusals (done)
+State: done `2bff11a`, PR 5. The locks in `cut.py` and `promote.py`; flows 2, 4 and 5 pass.
 
 `cut.py` refuses on `main` while the component has a release branch open,
 and while its last release isn't promoted to `prod`; `promote.py` moves
