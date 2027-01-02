@@ -29,17 +29,14 @@ stage.
 
 ## What runs today
 
-The standard is ahead of the tooling. In `templates/` now, for one component or
-several: `cut.yml` with `cut.py` (a candidate, a release or a raise of the
-working version, on `main` or a release branch), `build.yml`, `dev.yml`,
-`release.yml` with `release.py` (a tag built once and attached to its Release),
-`promote.yml` with `promote.py` and `deploy.py` (that build moved stage by
-stage), `branch.yml` with `branch.py` (a release branch opened and closed),
-`build_info.py` and the changelog check. Still waiting:
-
-| Flow | Waits for | Today |
-| --- | --- | --- |
-| Dev builds per changed component | `dev.yml` reading a path map | `dev.yml` works in a repo with one component |
+In `templates/` now, for one component or several: `cut.yml` with `cut.py` (a
+candidate, a release or a raise of the working version, on `main` or a release
+branch), `build.yml`, `dev.yml` with `dev.py` (a merge to `main` deployed to
+dev, with several components only the ones it touched), `release.yml` with
+`release.py` (a tag built once and attached to its Release), `promote.yml` with
+`promote.py` and `deploy.py` (that build moved stage by stage), `branch.yml`
+with `branch.py` (a release branch opened and closed), `build_info.py` and the
+changelog check.
 
 **A repo with no `scripts/cut.py`** releases with what it has, from `main` or a
 `release/vX.Y` branch, with a clean tree, CI green on HEAD, no tag for HEAD yet

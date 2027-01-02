@@ -113,9 +113,8 @@ Then load only what the stack needs from `../personal-standards/standards/`:
   (`version.txt`), "Changelog fragments", "Build once and promote", and for a
   monorepo with more than one component "Several components" (which has the
   changelog index). Workflows: `build`, `cut`, `release`, `promote`, `branch`
-  and `changelog`, plus `dev` where there is a `dev` stage (with several
-  components, see "Several components"). Write `.github/release.json` with the
-  approved stages ([`design.md`](../personal-release/design.md) "release.json")
+  and `changelog`, plus `dev` where a component has a `dev` stage. Write
+  `.github/release.json` with the approved stages ([`design.md`](../personal-release/design.md) "release.json")
 - `makefile.md`: a self-documenting `Makefile` with the standard target
   vocabulary (the `personal-makefile` skill can audit it afterwards), and
   the `triage.yaml` its `doctor` runs, listing every tool `make ci` needs

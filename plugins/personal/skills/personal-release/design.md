@@ -509,11 +509,17 @@ imports it only where there is a release.json:
 
 - **A changelog is its component's**: whether an undated section is a
   candidate's is asked of that component's tags
-- **`check --require` fails a shared change that lacks a fragment in any
-  component that links it.** A shared change is a changed, added or removed
-  path under a key of `shared`; a component's fragment is one added or edited
-  anywhere under its folder. Without `--require`, as on a PR labelled
-  `no-changelog`, neither this nor the plain requirement applies
+- **`check --require` fails a change that lacks a fragment in any component it
+  touches**: its own folder's, and each that links a changed `shared` folder
+  ([what a component is made of](#releasejson)). A change is a path changed,
+  added or removed; a component's fragment is one added or edited anywhere
+  under its folder
+- **What a cut writes needs none**: a `.changelog/` file, a `CHANGELOG.md`, a
+  component's `version.txt`, and a `package.json`, `pyproject.toml` or
+  `Cargo.toml` in it where the version alone moved, with `version.txt`. A
+  branch that changes nothing else needs no fragment at all
+- Without `--require`, as on a PR labelled `no-changelog`, neither this nor
+  the plain requirement applies
 - **`release` refuses** where components are in folders: one version for all
   of their changelogs is never right, and `cut.py` writes each
 
@@ -610,9 +616,10 @@ The job that calls it is named `ci`, which is what `ci(sha)` looks for.
 **Linting.** `test-release.sh` runs `actionlint` over every template, laid out
 as an adopting repo has them. actionlint 1.7.12 doesn't know `client-id` on
 `create-github-app-token@v3` and reports it, and `app-id` as missing; the
-action's `action.yml` has `client-id` and marks `app-id` deprecated. A repo
-that lints its workflows ignores those two messages for the files that mint an
-App token, in `.github/actionlint.yaml`.
+action's `action.yml` has `client-id` and marks `app-id` deprecated. Nor does it
+know concurrency's `queue` key, in `dev.yml` and `promote.yml`. A repo that
+lints its workflows ignores those two messages for the files that mint an App
+token, and the third for those two, in `.github/actionlint.yaml`.
 
 ## dev.py
 
@@ -1005,5 +1012,5 @@ without touching a tag already made.
 | `promote.yml` "moves only tags cut on the branch" | Tags on the branch's own commits. "Going back" is a stage the release has a recorded promotion to |
 | Nothing says a branch can't open while a release is in flight elsewhere | It isn't opened: neither could move |
 | Whether a repo with several components has one at its root too | It doesn't: the root `CHANGELOG.md` is the index |
-| A shared change needs a fragment in every component that links it, and a PR with no user-visible change needs none | The `no-changelog` label skips both |
+| A shared change needs a fragment in every component that links it, and a PR with no user-visible change needs none | A change in a component's own folder needs one there too. The `no-changelog` label skips both |
 | A promotion marks the newest release latest, and a repo has one "latest" | Newest among its own: the last component published holds GitHub's marker |

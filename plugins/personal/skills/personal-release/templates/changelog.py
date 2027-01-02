@@ -32,9 +32,12 @@ Commands:
         Validates every fragment. With --base, also fails if the branch
         adds an entry or heading above the latest release in a CHANGELOG.md
         that has a .changelog/ beside it (fixing a released entry is fine),
-        and with --require, if the branch adds or edits no fragment, or
-        changes a shared folder and adds or edits none in one of the
-        components that link it.
+        and with --require, if the branch adds or edits no fragment. With
+        several components it fails too for each one the branch touches, in
+        its folder or a shared one it links, that gets no fragment of its own;
+        there a branch that only changes what a cut writes (fragments,
+        CHANGELOG.md, a component's version.txt and the version fields that
+        follow it) needs no fragment at all.
     changelog.py preview
         Prints the section each CHANGELOG.md would gain at the next release.
     changelog.py release X.Y.Z [--date YYYY-MM-DD | --undated] [--reopen A.B.C] [--dry-run]
@@ -62,6 +65,7 @@ KINDS = ("added", "changed", "deprecated", "removed", "fixed", "security")
 FRAGMENT_DIR = ".changelog"
 BLOCK = re.compile(r"^```release-note:([A-Za-z-]*)[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
 RELEASE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+MANIFESTS = ("package.json", "pyproject.toml", "Cargo.toml")  # their version follows version.txt
 SKIP_DIRS = {"node_modules", ".git", "vendor", "target", "build", "dist", ".venv", "venv"}
 HEADING = re.compile(r"^## \[v?(\d+\.\d+\.\d+)\]([^\n]*)(\n|\Z)", re.M)
 
@@ -404,30 +408,65 @@ def check(root, base, require):
                     touched.append(path)
         for path in touched:
             print(f"fragment: {path}")
-        if require and not touched:
+        # with components, what needs a fragment; a cut's own writes don't
+        changed = [path for _, path in changes if needs_fragment(root, base, path, folders, managed)] \
+            if require and folders else []
+        if require and not touched and (changed or not folders):
             where = f"<component>/{FRAGMENT_DIR}/<name>.txt" if folders else f"{FRAGMENT_DIR}/<name>.txt"
             errors.append(f"no changelog fragment; add {where}, or label the PR no-changelog "
                           "if nothing user-visible changed")
-        if require:
-            errors += missing_shared(shared, [path for _, path in changes], touched)
+        if require and folders:
+            errors += missing_fragments(folders, shared, changed, touched)
     for e in errors:
         print(f"error: {e}", file=sys.stderr)
     return 1 if errors else 0
 
 
-def missing_shared(shared, changed, touched):
-    """A change to shared code ships in every component that links it, so each
-    says so: an error for each that has no fragment among `touched`."""
+def needs_fragment(root, base, path, folders, managed):
+    """Whether a changed path is one a fragment has to speak for. The changelog's
+    own files aren't, nor is what else a cut writes: a component's version.txt,
+    and a manifest in it where only the version moved, and moved with it."""
+    if FRAGMENT_DIR in Path(path).parts or path in managed:
+        return False
+    folder = tag_prefix(path, folders)  # "api/", or "" outside every component
+    if not folder:
+        return True
+    version_file = f"{folder}version.txt"
+    return path != version_file and (Path(path).name not in MANIFESTS
+                                     or not follows_version(root, base, path, version_file))
+
+
+def follows_version(root, base, path, version_file):
+    """Whether all that `path` changed is its version field, from what
+    `version_file` held where the branch started to what it holds now."""
+    start = (git(root, "merge-base", base, "HEAD") or "").strip()
+    old, new = ((git(root, "show", f"{rev}:{version_file}") or "").strip() for rev in (start, "HEAD"))
+    if old == new or not RELEASE.match(old) or not RELEASE.match(new):
+        return False
+    before, after = (git(root, "show", f"{rev}:{path}") for rev in (start, "HEAD"))
+    if before is None or after is None:
+        return False
+    before, after = before.split("\n"), after.split("\n")
+    field = re.compile(rf'("?version"?\s*[:=]\s*"){re.escape(old)}(?=")')
+    return len(before) == len(after) and all(
+        was == now or field.sub(lambda m: m.group(1) + new, was) == now for was, now in zip(before, after))
+
+
+def missing_fragments(names, shared, changed, touched):
+    """A change ships in every component it touches, its own folder's and each
+    that links a shared one, so each says so: an error for each component that
+    has no fragment among `touched`."""
+    from build_info import components_touched  # there: components() read release.json with it
+
     errors = []
-    for folder, linked in shared.items():
-        if not any(path == folder or path.startswith(f"{folder}/") for path in changed):
+    for name, folders in components_touched(changed, names, shared).items():
+        if any(path.startswith(f"{name}/") for path in touched):
             continue
-        for name in linked:
-            prefix = "" if name == "." else f"{name}/"
-            if not any(path.startswith(prefix) for path in touched):
-                errors.append(f"{folder}/ changed and {name} links it, with no fragment of its own; add "
-                              f"{prefix}{FRAGMENT_DIR}/<name>.txt, or label the PR no-changelog if nothing "
-                              "user-visible changed")
+        add = f"add {name}/{FRAGMENT_DIR}/<name>.txt, or label the PR no-changelog if nothing user-visible changed"
+        linked = [folder for folder in folders if folder != name]
+        errors += [f"{folder}/ changed and {name} links it, with no fragment of its own; {add}" for folder in linked]
+        if not linked:
+            errors.append(f"{name}/ changed with no fragment of its own; {add}")
     return errors
 
 

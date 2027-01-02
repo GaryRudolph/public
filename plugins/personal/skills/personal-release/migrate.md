@@ -26,6 +26,7 @@ fix to the templates here, before a second repo copies them.
 | 7 | `releases/generate-notes` refuses a token with read access only, which is how `branch.py` knows it can't see drafts | Commands below | HTTP 403 |
 | 8 | Components only: a download URL works with the tag's `/` written `%2F` | `curl -fsIL https://github.com/OWNER/REPO/releases/download/api%2Fv0.2.1/NAME` on a published release | HTTP 200 |
 | 9 | A job-level `concurrency` with `queue: max` queues more than one waiting run (GitHub's example is at workflow level) | Components only: dispatch three promotions of one component back to back | All three finish; none is cancelled |
+| 10 | Components only: a `dev` deploy finds its own build's jobs by name (`build <component> / …`), and one component's failed build holds back no other | Merge a change to two components, one of whose builds fails | The other is deployed and recorded; the broken one is refused for its build |
 
 Check 1. The tag name matches no workflow trigger:
 
@@ -72,15 +73,15 @@ The **base set** of files, which each section below adds to or trims.
 [setup.md](setup.md) says how each is filled in:
 
 - `scripts/`: `build_info.py`, `github.py`, `cut.py`, `changelog.py`,
-  `branch.py`, `release.py`, `promote.py`, `deploy.py`
+  `branch.py`, `release.py`, `promote.py`, `deploy.py`, `dev.py`
 - `.github/workflows/`: `cut.yml`, `branch.yml`, `build.yml`, `dev.yml`,
   `release.yml`, `promote.yml`, `changelog.yml`
 - `version.txt`, `CHANGELOG.md`, `.changelog/README.md`,
   `.github/release.json`
 
 With several components, follow [setup.md "Several components"](setup.md#several-components)
-too; it leaves `dev.yml` out, which has no template for them yet. With no `dev`
-stage, leave `dev.yml` out ([setup.md "Build once and promote"](setup.md#build-once-and-promote)).
+too. With no `dev` stage, leave `dev.yml` out, and with one component `dev.py`
+too ([setup.md "Build once and promote"](setup.md#build-once-and-promote)).
 
 Then, once: the release App, the `release` environment, the ruleset on
 `release/**`, a tag ruleset on `v*` (`**/v*` too with several components; where

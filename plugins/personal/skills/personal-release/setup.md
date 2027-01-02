@@ -69,9 +69,10 @@ Contents:
    a merge to `main` passes `--label dev`: with neither it reads `-debug`.
    versioning-platforms.md "Baked-in values" lists the mechanism per
    language.
-9. Only for a repo with stages besides `dev` and `prod`, or whose tag is its
-   publication (a Go module, a Swift package, an action): write
-   `.github/release.json` (design.md "release.json").
+9. Write `.github/release.json` (design.md "release.json");
+   `personal-new-project` always does. By hand, only a repo with one component
+   at its root, just `dev` and `prod`, no automatic stage and a tag that isn't
+   its publication can leave it out: that is what no file means.
 
 A repo moving from `bump_version.py`: [migrate.md](migrate.md#a-repo-on-todays-standard).
 
@@ -91,19 +92,20 @@ and deploy jobs, so move what they do first.
    [`templates/release.yml`](templates/release.yml) and
    [`templates/promote.yml`](templates/promote.yml) to `.github/workflows/`,
    and [`templates/release.py`](templates/release.py),
-   [`templates/promote.py`](templates/promote.py) and
-   [`templates/deploy.py`](templates/deploy.py) to `scripts/`. Leave `dev.yml`
-   out of a repo with no `dev` stage.
+   [`templates/promote.py`](templates/promote.py),
+   [`templates/deploy.py`](templates/deploy.py) and
+   [`templates/dev.py`](templates/dev.py) to `scripts/`. Leave `dev.yml` and
+   `dev.py` out of a repo with no `dev` stage.
 4. Fill in `scripts/deploy.py`. A CLI sets `CLI`; anything else writes
    `deploy`, `point` and `dev` (design.md "deploy.py"). It refuses until then.
-5. Write `.github/release.json` if the repo has more than `dev` and `prod`.
+5. List the repo's stages in `.github/release.json` (step 9 above).
 6. Create a GitHub environment for each stage, with its secrets, deployment
    branches limited to `main`. A tap or bucket needs a second GitHub App
    (Contents read and write on those repos only) whose client id, key and repo
    names are that environment's `TAP_APP_CLIENT_ID`, `TAP_APP_PRIVATE_KEY` and
    `TAP_REPOSITORIES`. Creating the App, the environments and the keys are the
    Owner's.
-7. A repo that lints its workflows with actionlint ignores the two messages
+7. A repo that lints its workflows with actionlint ignores the messages
    design.md "dev.yml and the ci.yml contract" names.
 
 ## Several components
@@ -118,16 +120,28 @@ above and the fragments below, with these differences.
    [`templates/changelog-index.md`](templates/changelog-index.md), with a link
    per component and no `.changelog/` beside it.
 3. List each shared folder under `shared` in release.json with the components
-   that link it. The changelog check reads it, so `build_info.py` is copied
-   beside `changelog.py`.
+   that link it; `api/contract` goes there with the clients that use it
+   (`"shared": {"api/contract": ["web"]}`). The changelog check and the dev
+   build read it, so `build_info.py` is copied beside `changelog.py`. A path
+   outside every component and shared folder, a root lockfile say, builds
+   nothing.
 4. Create each stage's GitHub environment for each component,
    `<component>-<stage>` with each `/` a `-` (`api-prod`, `web-app-prod`).
    `release` stays one.
 5. A tag pattern of the repo's own needs `**/` before it (`**/v*.*.*`).
 6. Make build.yml's "Build into dist/" step build only `$BUILD_COMPONENT`, which
-   a tag's build sets. A local build passes `build_info.py --component api`.
-7. `dev.yml` and the `build.yml` call in `ci.yml` don't yet say which component:
-   leave both out, and give `ci.yml` its `push` trigger on `main`.
+   every workflow's build sets. A local build passes
+   `build_info.py --component api`.
+7. Copy [`templates/dev.py`](templates/dev.py) to `scripts/` whether or not
+   any component has a `dev` stage: `ci.yml` runs it too. In `dev.yml`, delete
+   the top-level `concurrency` block; each component's deploy has a group of
+   its own. With no `dev` stage in any component, leave `dev.yml` out and keep
+   `ci.yml`'s `push` trigger on `main`.
+8. Give `ci.yml` the two jobs the head of
+   [`templates/dev.yml`](templates/dev.yml) lists, so a pull request builds
+   each component it touches. Of `ci.yml`'s jobs, require only those that
+   always run, never a `build <component>` one: a pull request that doesn't
+   touch the component never reports it.
 
 ## Changelog fragments
 
