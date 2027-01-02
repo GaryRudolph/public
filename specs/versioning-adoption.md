@@ -1,8 +1,8 @@
 # Versioning adoption
 
-Status: approved 2027-01-02, not started. Owner: not needed.
+Status: running, 2027-01-02 05:43 UTC. Starting PR 1's driver (the standard, m1.s1-s4). Next: PR 2 stacks on it once it is built. Owner: not needed.
 Run branch: `claude/kestrel/plan`
-Root: none yet
+Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
 Budget: about $50 for the run (API-equivalent). Spent: none.
 
@@ -121,7 +121,7 @@ None yet.
 
 ## Deviations
 
-None yet.
+1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
 
 ## Check-in queue
 
