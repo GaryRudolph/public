@@ -1059,10 +1059,10 @@ Decided by the Owner, 2027-01-01:
   Domains in `architecture.md` takes precedence over the versioning
   standard on server environments, domains and anything derived from them.
 - **The tap and bucket carry only `foo-beta` and `foo`.** A CLI tied to a
-  server environment also gets a non-prod tap and bucket for `foo-test`
-  and `foo-staging`: disposable, and cut back to its last 100 commits
-  when it grows past that (pruning after 90 days is the alternative). No
-  `foo-dev`. Penciled in: provisional until a CLI adopts it. Per-stage formulae in the main tap, and downloads
+  server environment also gets a non-prod tap and bucket for `foo-dev`,
+  `foo-test` and `foo-staging`: disposable, and cut back to its last 100 commits
+  when it grows past that (pruning after 90 days is the alternative).
+  `foo-dev`'s formula version is `X.Y.Z-dev.<buildCode>`. Penciled in: provisional until a CLI adopts it. Per-stage formulae in the main tap, and downloads
   served from each environment, were considered and turned down.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.

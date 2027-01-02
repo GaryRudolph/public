@@ -490,12 +490,13 @@ bake-in table in today's `versioning.md` carry over as they are.
   fill it with entries almost nobody installs
 - **A CLI tied to a server environment gets a non-prod tap and bucket.**
   Provisional: penciled in on 2027-01-02, and no CLI uses one yet, so the
-  first to adopt it settles the details. A second pair of repos, apart from the main tap, carries `foo-test` and
-  `foo-staging`. A tester installs and upgrades them the way anyone
+  first to adopt it settles the details. A second pair of repos, apart
+  from the main tap, carries `foo-dev`, `foo-test` and `foo-staging`. A tester installs and upgrades them the way anyone
   installs `foo`, and the main tap never sees them.
 
   | Formula | In | Talks to | Moved by |
   | --- | --- | --- | --- |
+  | `foo-dev` | The non-prod tap | dev | `dev.yml`, on every merge |
   | `foo-test` | The non-prod tap | test | A promotion to `test` |
   | `foo-staging` | The non-prod tap | staging | A promotion to `staging` |
   | `foo-beta` | The main tap | prod | A promotion to `beta` |
@@ -513,8 +514,23 @@ bake-in table in today's `versioning.md` carry over as they are.
     than an age check; pruning after 90 days, the way TestFlight expires
     a build, is the alternative. It can also be private, which limits it
     to whoever can read the repo
-  - There is no `foo-dev`. A dev build has no tag and so no GitHub Release
-    to download from; a local build installed as `foo-dev` covers it
+  - A formula's version is what the package manager compares, so it has
+    to rise with every build it should offer. The binary's own string
+    doesn't change: `foo-dev --version` still prints
+    `0.2.1-dev+abc1234 (147600)`.
+
+    | Formula | Its version field | Why it rises |
+    | --- | --- | --- |
+    | `foo-dev` | `0.2.1-dev.147600`: the working version, the label, the build code | The build code rises on every merge, and the version after a release |
+    | `foo-test`, `foo-staging`, `foo-beta` | The tag's: `0.2.1-rc.1`, `0.2.1-rc.2`, `0.2.1` | Candidates sort below their release |
+    | `foo` | The tag's: `0.2.1` | |
+
+    `foo-dev`'s is the form a dev package already takes on npm. No SHA:
+    a package manager takes no `+`. A dev build makes no tag and uses up
+    no version, so it needs somewhere other than a GitHub Release to keep
+    its binaries, which the first CLI to adopt this settles. A release cut
+    again as `v0.2.1+2` keeps `0.2.1` and raises the formula's revision,
+    so an install of the first build upgrades to the second
   - A CLI that talks to no servers of ours has no non-prod tap: `foo-beta`
     and `foo` are all it needs. Something that embeds the CLI, such as an
     MCP server, builds and bundles its own copy
