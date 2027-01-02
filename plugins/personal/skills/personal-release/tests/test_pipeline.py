@@ -536,6 +536,10 @@ def opening(base):
     raised = refusal("v0.2.1 isn't in prod yet", lambda: opener.plan("open"))
     check("  ...a branch behind a release in flight couldn't cut: open it at that release",
           "--action open --tag v0.2.1" in raised.prompt and opener.plan("open", tag).branch == "release/v0.2")
+    fake.reads_only = True  # the draft in flight isn't listed, so it would read as withdrawn and be opened past
+    refusal("this token may not see draft Releases", lambda: opener.plan("open"))
+    check("  ...no branch is made", world.branches(), {})
+    fake.reads_only = False
     fake.record_deployment(tag, "prod", "submitted")
     plan = opener.plan("open")
     text = opener.preview(plan).text()

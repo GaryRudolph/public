@@ -13,7 +13,9 @@ another.
 
 open makes release/vX.Y on origin at a tag, latest by default: the newest
 published release. A second one is refused, and so is one that couldn't cut
-because another release is cut and not yet in prod.
+because another release is cut and not yet in prod. Like close, it refuses a
+token that may not see draft Releases: a release in flight would read as
+withdrawn.
 
 close deletes the branch once it is done with: its newest release is in prod
 and the branch is back in main, or nothing was cut on it, or everything cut on
@@ -132,6 +134,8 @@ class Branch:
                 f"In {where}, {first} is open. Cut the fix on it with\n"
                 f"{self.cut_command('release', 'patch', first)}\n"
                 f"or bring it back to main and close it with\n{self.command('close')}\nthen run\n{again}"))
+        # before anything reads a missing Release as a withdrawal: a release in flight would go unseen
+        self.github.require_drafts(f"{repo.prefix}v0.0.0")
         config = repo.component()
         release_tags = [tag for tag in repo.tags() if not tag.candidate]
         states = {tag.name: repo.release_state(tag, releases) for tag in release_tags}

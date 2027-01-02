@@ -79,9 +79,10 @@ has, fetch and push, must be on disk for the first row:
 
 A token without write access doesn't see drafts, so a withdrawn and an
 in-flight release look alike to it. A real cut can't get past that: it makes
-the draft first, which needs the same access. `branch.py close` makes nothing
-there, so a laptop whose `gh` only reads, while its git can push, would take a
-draft for a withdrawal: it [refuses that token](#branchpy).
+the draft first, which needs the same access. `branch.py` makes nothing there,
+so a laptop whose `gh` only reads, while its git can push, would take a draft
+for a withdrawal, and open a branch past a release in flight or delete one that
+holds it: it [refuses that token](#branchpy).
 
 ## Release branches and the build code
 
@@ -627,16 +628,18 @@ branch.py --action open|close [--component NAME] [--tag TAG] [--dry-run]
 With several components, `open` takes the component from `--component` or from
 the tag (`api/v0.2.1`, `api/latest`), and `close` from `--component`.
 
-**open** refuses while a release branch is open, and while a release is in
-flight that the tag's history doesn't hold. It makes `release/vX.Y` on `origin`
+**open** refuses while a release branch is open, then **a token that may not see
+draft Releases** (below), and then while a release is in flight that the tag's
+history doesn't hold. It makes `release/vX.Y` on `origin`
 at the tag's commit. `--tag` is
 `latest` by default, the newest release tag whose GitHub Release is published;
 a candidate's tag works too. The push carries an empty lease, so it only ever
 creates. `Next` is the cut on the branch, with `level=build` when the tag's
 version isn't used up.
 
-**close** takes the component's one open release branch. It first refuses **a
-token that may not see draft Releases**, to which a draft reads as withdrawn:
+**close** takes the component's one open release branch. Like `open`, it refuses
+**a token that may not see draft Releases**, to which a draft reads as
+withdrawn, before it reads any Release:
 `require_drafts` asks for a release's generated notes, which GitHub lists under
 Contents write and which saves nothing. The repo endpoint's `permissions` field
 isn't reliable for an App's token. A failure for any reason refuses. Then it
