@@ -799,7 +799,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 ```
 
-- **The build** — `-ldflags "-X"` values ([versioning-platforms.md](../versioning-platforms.md#baked-in-values)) into package variables, gathered into one `Build` struct with `json:",omitempty"` on `<app>Version`
+- **The build** — `-ldflags "-X"` values ([versioning-platforms.md](../versioning-platforms.md#baked-in-values)) into package variables, gathered into one `Build` struct with `json:",omitempty"` on `<app>Version`; `environment` is the exception, read from configuration
 - **Test it with a fake clock** — the interval, breaker cooldown and `checkedAt` all read an injected `Clock`, so a test drives them without sleeping; a probe whose `Check` blocks on a channel proves the round runs probes concurrently and doesn't wait past the timeout
 - **`wantsHTML`** — the most specific matching `Accept` range sets each type's quality; `text/html` must beat both JSON types strictly, so `*/*`, an empty header and a tie stay JSON
 

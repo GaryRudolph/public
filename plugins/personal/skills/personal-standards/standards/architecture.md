@@ -327,7 +327,7 @@ Every surface that runs or is served answers one health document in one shape: a
   "checkedAt": "2026-11-29T19:52:07Z",
   "build": {
     "version": "2.4.1+def5678",
-    "buildCode": 1470,
+    "buildCode": 147000,
     "commit": "def5678c9d2f41a7b0e3c58d1f6a2b9e7c4d0a13",
     "ref": "v2.4.1",
     "environment": "prod",
@@ -345,18 +345,18 @@ Every surface that runs or is served answers one health document in one shape: a
 | `status` | yes | always `pass` | `pass`; `warn` when any dependency check isn't `pass`; `fail` only when a self check fails, meaning this instance is broken ([HTTP status](#http-status-up-not-operating)) |
 | `service` | yes | yes | The surface's name, `<product>-<surface>` (`example-api`, `example-site`) |
 | `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so the file depends only on the build's inputs, never the clock |
-| `build` | yes | yes | The surface's own build, baked in at build time |
+| `build` | yes | yes | The surface's own build, baked in at build time, except `environment` |
 | `checks` | when it has dependencies | no | The last result of each dependency check, keyed by a lowerCamel name |
 
 `build` ([versioning-platforms.md](versioning-platforms.md#backend-service)):
 
 | Member | Meaning |
 |---|---|
-| `version` | `<release>+<short sha>` |
-| `buildCode` | `git rev-list --count HEAD` at build time |
+| `version` | The labelled version and short SHA: `2.4.1+def5678` for a release, `2.4.2-rc.1+…` for a candidate, `2.4.2-dev+…` from `dev.yml`, `-debug` otherwise ([Version](versioning.md#version)) |
+| `buildCode` | The commit count at the branch point × 100, plus the commits since, plus `build-offset.txt`, at build time ([Build](versioning.md#build)) |
 | `commit` | The full commit SHA |
 | `ref` | The tag or branch built: `v2.4.1`, `main` |
-| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)); `local` for a developer build |
+| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)), read at deploy time and not baked: a service from its configuration, a static site's deploy writing it into `health.json` ([Stages](versioning.md#stages)); `local` for a developer build |
 | `runId` | The CI run that built it; empty outside CI |
 | `<app>Version` | Optional. The release of the product's own open-source engine that the surface bundles, without a leading `v`, named for it (`exampleVersion`): the CLI a service shells out to, the library release an app bundles, the tag a docs site was built from; `dev` when unknown. Left out where there is none |
 
@@ -445,8 +445,8 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
-- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
-- **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
+- **Service** — the live `/health.json`'s `build.commit` is the commit the deploy ships (the promoted tag's, or the merge `dev.yml` built), and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
+- **Static site** — the live `/health.json` and HTML equal the files the deploy shipped; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
 
@@ -655,6 +655,7 @@ Every environment (dev, test, staging, prod) is served from the same host names,
 - **The TLDs are candidates, chosen to say what the environment is for** — `.dev` is where developers work, `.works` is test, where it's checked that it works, `.show` is show and tell (staging, shown to customers or the rest of the company) and `.com` is prod. Swap one only when the name isn't available, and keep the meaning
 - **Subdomain per environment** — the fallback when a TLD isn't obtainable: one non-prod domain (`.dev`) with an environment label between the host and the domain. Dev, test and staging then share a registrable domain, so they're same-site and every [shared-domain cookie rule](security.md#shared-domain-cookies) applies between environments, not only between services
 - **Prod is alone in both** — it's the product's own domain with no environment label, and no other environment is ever hosted under it (no `staging.example.com`), so a cookie set for `example.com` can't be sent by or to a non-prod host
+- **`staging` is also a release stage**, optional, between `test` and `beta`, with its own server environment (`.show`), which may be used for demos too. `beta` has none of its own: it uses prod's ([versioning.md](versioning.md#stages))
 - **A region is a second prod** — a regional need, such as `.sa`, is another prod on its country-code TLD (`cloud.example.sa`), beside the `.com` prod. It has no dev, test or staging of its own
 - **Same host labels everywhere** — `cloud`, `api` and `ops` are identical in every environment, and config derives the full host from the environment's domain: `ops.example.com` in prod, `ops.example.dev` in dev
 - **Buy every domain when the product is named, stand up two** — register all four (both, for the subdomain approach) at the start, so a name can't be taken or squatted before it's needed. Only dev and prod are stood up initially; test and staging (`.works`, `.show`) follow when the product needs them. If a TLD can't be bought at that point, fall back to the subdomain approach for the product. The cost is one renewal per environment (four rather than two)
