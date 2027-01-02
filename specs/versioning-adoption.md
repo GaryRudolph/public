@@ -155,7 +155,9 @@ surfaces, app flavors, the grammars and bake-in table carried from today's
 file, model and data assets) and `versioning-flows.md` (the worked flows;
 its pictures arrive in s5, so it links the tables only until then). Links
 stay inside `standards/`. The split is the root's call to reverse if the
-core file reads better whole: log it either way.
+core file reads better whole: log it either way. Every mechanism keeps its
+**Why:** line from the draft, first under its heading: a rule whose intent
+can't be stated in a sentence or two is one s1 should have cut.
 
 Check: no heading another file links to disappears without its link being
 updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).

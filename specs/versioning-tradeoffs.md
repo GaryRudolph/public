@@ -1046,6 +1046,9 @@ Decided by the Owner, 2027-01-01:
   what `dev.yml` builds for the `dev` stage; a local, IDE or pull-request
   build is `-debug`. `.dirty` stays the suffix for uncommitted changes.
 - **`main` after a release**: `version.txt` goes to the next patch.
+- **Each mechanism states its intent**: in the standard every mechanism
+  opens with a **Why:** line (why there is a bump, a candidate, a release
+  branch), so a reader can judge a case the rules don't cover.
 - **A hand bump goes through the workflow**: `cut.yml` with `type=bump`
   and `level=minor` or `major` raises `version.txt` on `main` with a commit
   and no tag, so dev builds read the higher number before the cut. The

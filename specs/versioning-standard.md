@@ -47,6 +47,8 @@ needs it.
 
 ## Two regimes
 
+**Why:** a contract's consumers care about one thing, whether it broke, and a shipped artifact's users need to know which of two builds is newer. One number can't serve both, so each gets the scheme that answers its question.
+
 Pick the regime by what is being versioned. The two coexist: a service at
 `2.4.1` serves `/api/v1` and writes `example v3` files.
 
@@ -79,6 +81,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 ```
 
 ### Version
+
+**Why:** anyone holding a build (a tester, a support thread, the Owner at 1am) should be able to tell what it is from the string alone: which release it is or is heading for, and whether it came from a laptop, from `main`, from a candidate or from the real release.
 
 - **`MAJOR`** breaks the public API, CLI or schema. **`MINOR`** adds,
   compatibly. **`PATCH`** fixes. On `0.x` a minor may break: say so in the
@@ -121,6 +125,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ### Build
 
+**Why:** the stores want an integer that only rises, and a person wants to find the exact commit. The build code is the first, the SHA the second, and the code leaves gaps so a hotfix fits between a release and `main`'s next build.
+
 - **`+<sha>`** is the short commit, as SemVer build metadata. It appears
   where a person reads the version, never in a registry or store identity
   field
@@ -158,6 +164,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ## Stages
 
+**Why:** a build should meet a widening audience before it meets everyone, and each stop should cost something only when it is used. So the stages are a fixed order a repo takes a subset of, not a pipeline every repo must stand up.
+
 | Stage | Server environment | Who reaches it | A build arrives by |
 | --- | --- | --- | --- |
 | `dev` | dev | The Owner | Every merge to `main` |
@@ -187,6 +195,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
   the lockfile
 
 ## Cut
+
+**Why:** deciding that something is a release is a person's call and should happen once, on the record. The cut is that act and nothing else: it names the version, writes the changelog and makes the tag. Building and shipping follow from the tag mechanically. Candidates exist so that what testers hold is visibly not the release, and a failed one costs a number nobody was attached to.
 
 `cut.yml`, dispatched from `main` or from a release branch.
 
@@ -287,9 +297,14 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 ### Raising the working version
 
+**Why:** once it is known that the next release is a minor or a major,
+there is no reason for dev builds to keep posing as a patch until the
+cut. Raising the number then tells everyone holding a dev build what is
+coming, and doing it through the workflow keeps `version.txt` a file
+nobody edits by hand.
+
 `cut.yml -f type=bump -f level=minor` (or `major`) raises `version.txt`
-without cutting anything. It is for the day a change lands that makes the
-next release more than a patch, and dev builds should say so.
+without cutting anything.
 
 - It writes the last published release bumped by the level into
   `version.txt` and the fields that follow it, commits `bump to vX.Y.Z`,
@@ -305,6 +320,8 @@ next release more than a patch, and dev builds should say so.
 - `dry_run` is the default, as for any cut
 
 ## Release
+
+**Why:** a tag is built once, in one place, by the pipeline, after its tests pass. Everything a later stage gets is those bytes, so what was tested is what ships and nobody rebuilds under pressure.
 
 `release.yml`, when a release tag is pushed: `vX.Y.Z-rc.N`, `vX.Y.Z` or
 `vX.Y.Z+N`.
@@ -333,6 +350,8 @@ next release more than a patch, and dev builds should say so.
   files and the changelog
 
 ## Promote
+
+**Why:** building something and giving it to people are separate decisions, often days apart and sometimes reversed. Keeping them apart means a rollback is another promotion, and "what is in prod" has one answer.
 
 `promote.yml`, dispatched with a `tag` and a `stage`:
 `gh workflow run promote.yml -f tag=v0.2.1 -f stage=prod -f dry_run=false`.
@@ -511,6 +530,8 @@ install side by side and a dev build can't touch prod data on the device.
 
 ## Components
 
+**Why:** a change to one part should release that part alone, and the rule shouldn't depend on how the code happens to be split across repos.
+
 One rule whether the code is a monorepo, one repo or many: every
 releasable component has its own version.
 
@@ -553,6 +574,8 @@ releasable component has its own version.
   component's version alone
 
 ## Model and data assets
+
+**Why:** a pack changes on its own schedule, is expensive to produce, and breaks its consumer silently when the shape changes. Versioning it like any component gives it a changelog and a promotion path; putting the contract in its name lets the consumer refuse a pack it can't read.
 
 A model pack is a component like any other: its own folder
 (`models/embedding-example-768d/`), `version.txt`, changelog and tags
@@ -598,6 +621,8 @@ same workflows. Three things are particular to it.
   integers with migrations, unrelated to the app's version
 
 ## Release branches
+
+**Why:** `main` keeps moving, and a fix to what shipped can't wait for, or drag along, whatever has merged since. The branch is the one place such a fix is cut, and it is short-lived so there is never a second line of development to maintain.
 
 A release branch is where a cut happens when it can't happen on `main`: a
 hotfix, or a release of a commit `main` has moved past. There is one kind
@@ -779,6 +804,8 @@ The cut refuses if the component already has a release branch open
 somewhere else.
 
 ## Workflows
+
+**Why:** a person or an agent should be able to operate any repo without learning it first. The same few files with the same names and inputs everywhere make that true, and one trigger per file means a run's name says why it ran.
 
 | File | Trigger | Does |
 | --- | --- | --- |
