@@ -5,15 +5,17 @@ per-repo handoff cites one section of this file. A new repo never needs it
 (`personal-new-project`). [setup.md](setup.md) is the install; this file adds
 what an existing repo does first, and what it retires.
 
-Contents: [The first repo](#the-first-repo-check-these-live) · [Every repo](#every-repo) · [Today's standard](#a-repo-on-todays-standard) · [Versions from tags](#versions-from-tags) · [Run-number build codes](#run-number-build-codes) · [No versions](#no-versions-deploys-main) · [Every flavor on every merge](#every-flavor-on-every-merge)
+Contents: [The first repo](#the-first-repo-check-these-live) · [Every repo](#every-repo) · [Today's standard](#a-repo-on-todays-standard) · [Versions from tags](#versions-from-tags) · [Run-number build codes](#run-number-build-codes) · [No versions](#no-versions-deploys-main) · [Every flavor on every merge](#every-flavor-on-every-merge) · [Report back](#report-back)
 
 ## The first repo: check these live
 
 The tooling rests on these, and GitHub's docs settle none of them. The first
 repo to adopt it makes them as the first step of its handoff: 1, 6 and 7
 before anything is copied, the rest on trial candidates once the templates are
-in, before a release. Write each answer in that repo's PR. A wrong one is a
-fix to the templates here, before a second repo copies them.
+in, before a release. Write each answer in that repo's PR. A wrong one goes in
+its [report back](#report-back), to be fixed here before a second repo copies
+the templates. Checks 8 to 10 need several components, so they fall to the
+first repo that has them.
 
 | # | Check | How | Right when |
 | --- | --- | --- | --- |
@@ -100,7 +102,7 @@ publish job rebuilds at the tag.
    publish and deploy into `deploy.py`.
 3. Delete the publish job's workflow, the old `release.yml` (the template
    takes its name) and `scripts/bump_version.py`.
-4. A hand-edited `## [Unreleased]` moves to fragments
+4. Leave a hand-edited `## [Unreleased]` where it is: the next cut folds it in
    ([setup.md "Adopt it in an existing repo"](setup.md#adopt-it-in-an-existing-repo)).
 
 **Copy:** the base set.
@@ -220,3 +222,35 @@ old build number is above what the new scheme makes:
 ```fish
 python3 scripts/build_info.py --field BUILD_CODE
 ```
+
+## Report back
+
+Every handoff that adopts the standard ends by saying what the repo showed about
+the standard, this skill and its templates. The adopting session changes
+nothing in the repo this guide lives in: it works around what doesn't fit, and
+reports it.
+
+**When:** once the adoption PR is merge-ready, and finished when the trial
+candidates have run; for a plan, at the end of its run. A finding that would
+hit the next repo too is reported as soon as it is found.
+
+**What counts:** a live check that came out wrong, a template changed outside
+its fill-in places, a rule that didn't fit or that two places state
+differently, a step in this guide that was missing, wrong or out of order, and
+a guess the session had to make.
+
+**The form:** a prompt for a session on this guide's repo, opening with the header of
+[session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model),
+printed in chat and kept in the adoption PR's description, where the next repo
+reads what blocks it. It holds the live checks' answers and one row a finding.
+With nothing to change, it is one line and those answers.
+
+| File and section here | What happened, and the evidence | Kind: standard, skill, template or guide | Proposed change | Blocks the next repo? |
+| --- | --- | --- | --- | --- |
+
+This guide's repo is public, so a private repo's code, names and data stay out of the
+rows. Describe the shape ("a repo with two web components").
+
+**Who acts:** the session that gets the prompt checks each row against `main`,
+scores a rule change with `personal-mvb`, and asks the Owner which to make. A
+row that blocks the next repo is merged before that repo starts.
