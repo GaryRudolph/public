@@ -1046,6 +1046,9 @@ Decided by the Owner, 2027-01-01:
   what `dev.yml` builds for the `dev` stage; a local, IDE or pull-request
   build is `-debug`. `.dirty` stays the suffix for uncommitted changes.
 - **`main` after a release**: `version.txt` goes to the next patch.
+- **Component folders**: a kind with one member isn't nested (`api/`); a
+  kind with several is, each named for who it serves (`api/public/`,
+  `api/ops/`). `rest`, `main` and `app` were considered and turned down.
 - **App flavor bundle IDs follow the server environment's domain**:
   `dev.foo.app.debug`, `dev.foo.app`, `works.foo.app`, `show.foo.app`,
   `com.foo.app.beta`, `com.foo.app`. Today's `versioning.md` has them all

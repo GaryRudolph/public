@@ -564,18 +564,21 @@ releasable component has its own version.
   root
 - **A kind with one member isn't nested; a kind with several is.** A
   project with one API keeps it in `api/`. A project with more than one
-  gives each its own folder under the kind: `api/app/` and `api/ops/`,
+  gives each its own folder under the kind: `api/public/` and `api/ops/`,
   `web/app/` and `web/ops/`. So the examples here show both, and which a
   project has depends on what it ships, not on a choice of style. When a
   second member arrives, the first moves down a level (`api/` becomes
-  `api/app/`): its version and changelog move with the folder, its old
+  `api/public/`): its version and changelog move with the folder, its old
   tags keep their names, and its next tag carries the new path
-- **A member is named for what it is, not for its protocol or its
-  branch.** `api/app/`, not `api/rest/` (the ops API is REST too) and not
-  `api/main/` (its tags and release branch would read `api/main/v0.2.1`
-  and `release/api/main/v0.2`, which look like the `main` branch). The
-  shared word implies no pairing: an API is a product of its own, with
-  its own version and release, whatever calls it
+- **A member is named for who it serves.** `api/public/` is the API
+  customers and clients call, and `api/ops/` the one operators do. Not
+  `api/rest/`, which names a protocol the ops API shares. Not `api/main/`,
+  whose tags and release branch would read `api/main/v0.2.1` and
+  `release/api/main/v0.2` and look like the `main` branch. Not `api/app/`,
+  which makes the API sound like one app's backend: an API is a product
+  of its own, with its own version and release, whatever calls it.
+  `public` says who may call it, not that it is open: it still
+  authenticates
 - **Everything about its version lives in its folder**: `version.txt`,
   `CHANGELOG.md` and `.changelog/`. Lift the folder into a repo of its own
   and nothing about its versioning changes. There is no root file listing
