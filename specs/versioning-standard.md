@@ -174,7 +174,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 1. Refuse unless CI is green at `at`; unless the component has no open
    release branch other than the one named; and unless the component's
-   last release has been promoted to `prod`.
+   last release has been promoted to `prod`, or this cut is that release
+   again (`level=build`).
 2. Work out where the commit goes. The head of `main`: on `main`. An open
    release branch: on it. A tag or a commit that `main` has moved past:
    open a release branch there and use it

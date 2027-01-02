@@ -1044,8 +1044,8 @@ Decided by the Owner, 2027-01-01:
 - **The label is in the artifact**: `-dev`, `-rc.N`, or nothing for the
   real release, so a person can tell them apart.
 - **`main` after a release**: `version.txt` goes to the next patch.
-- **Workflows**: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml`, one
-  trigger each. No `candidate.yml`, no separate hotfix workflow.
+- **Workflows**: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` and
+  `branch.yml`, one trigger each. No `candidate.yml`.
 - **The cut**: a type (`rc` or `release`) and a level, on the ref it is
   pointed at. A release tag is built, attached to its GitHub Release and
   promoted to `test` automatically; `beta` and `prod` are dispatched.
