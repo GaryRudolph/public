@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What GitHub says, and the run summary. Copy to scripts/github.py.
 
-Imported by cut.py and its siblings, never run. Every call to GitHub goes
+Imported by cut.py, release.py, promote.py and deploy.py, never run. Every call to GitHub goes
 through `gh api` here, so the tests can put a fake in its place. Needs
 build_info.py beside it, Python 3.9's standard library, and `gh` for a repo
 whose origin is on GitHub (GH_TOKEN in a workflow, `gh auth login` elsewhere).
@@ -12,16 +12,26 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 from collections import namedtuple
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 from build_info import Refusal, clean  # noqa: E402
 
-# state is "draft", "prerelease" or "published"
-Release = namedtuple("Release", "state url")
+# state is "draft", "prerelease" or "published"; assets are Asset tuples
+Release = namedtuple("Release", "state url id assets upload", defaults=(None, (), None))
+# state is "uploaded", or "starter" for the empty asset a failed upload can leave
+Asset = namedtuple("Asset", "id name digest state", defaults=(None, "uploaded"))
+Deployment = namedtuple("Deployment", "id ref")
 
+TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
+
+MANIFEST = "manifest.json"  # the asset that says a tag's build is attached, uploaded last
+# what a manifest lists, and the key that pins each: a file is an asset of the same Release
+KINDS = {"file": "digest", "image": "digest", "testflight": "build", "play": "build"}
+RANK = {"draft": 0, "prerelease": 1, "published": 2}
 WORKFLOWS = ".github/workflows/"
 NOTES_LIMIT = 125000  # GitHub's limit on a Release body
 
@@ -33,31 +43,39 @@ class GitHub:
         self.name, self.run, self.host = name, run, host
         self._drafts = {}  # {tag: id} of the drafts this run made
 
+    WHY = "the release tooling reads releases and CI there, and never guesses"
+    FIX = "sign in with gh auth login (in a workflow, give the step GH_TOKEN)"
+
+    def _gh(self, args, what, input=None, binary=False):
+        """What one `gh api` call prints, as text or as bytes."""
+        command = ["gh", "api", "--hostname", self.host, *args]
+        text = {} if binary else {"encoding": "utf-8", "errors": "replace"}
+        try:
+            result = self.run(command, capture_output=True, input=input, **text)
+        except OSError:
+            raise Refusal(what, f"gh isn't installed or won't start; {self.WHY}", next=f"install gh, then {self.FIX}")
+        if result.returncode != 0:
+            said = result.stderr or result.stdout
+            error = (said.decode("utf-8", "replace") if binary else said).strip().splitlines()
+            raise Refusal(what, f"gh said '{clean(error[-1] if error else 'nothing')}'; {self.WHY}",
+                          next=f"{self.FIX}; if origin's host isn't {self.host}, set GH_HOST")
+        return result.stdout
+
     def _api(self, path, method="GET", body=None, what="GitHub can't be read"):
         """Every JSON document the call prints: --paginate prints one per page."""
-        command = ["gh", "api", "--hostname", self.host, "--method", method]
+        args = ["--method", method]
         if method == "GET":
-            command.append("--paginate")
-        command.append(f"repos/{self.name}/{path}")
+            args.append("--paginate")
+        args.append(f"repos/{self.name}/{path}")
         if body is not None:
-            command += ["--input", "-"]
-        why = "the release tooling reads releases and CI there, and never guesses"
-        fix = "sign in with gh auth login (in a workflow, give the step GH_TOKEN)"
-        try:
-            result = self.run(command, capture_output=True, encoding="utf-8", errors="replace",
-                              input=None if body is None else json.dumps(body))
-        except OSError:
-            raise Refusal(what, f"gh isn't installed or won't start; {why}", next=f"install gh, then {fix}")
-        if result.returncode != 0:
-            error = (result.stderr or result.stdout).strip().splitlines()
-            raise Refusal(what, f"gh said '{clean(error[-1] if error else 'nothing')}'; {why}",
-                          next=f"{fix}; if origin's host isn't {self.host}, set GH_HOST")
-        documents, text, decoder = [], result.stdout.strip(), json.JSONDecoder()
+            args += ["--input", "-"]
+        documents, decoder = [], json.JSONDecoder()
+        text = self._gh(args, what, input=None if body is None else json.dumps(body)).strip()
         while text:
             try:
                 document, end = decoder.raw_decode(text)
             except ValueError:
-                raise Refusal(what, f"gh printed something that isn't JSON; {why}", next=fix)
+                raise Refusal(what, f"gh printed something that isn't JSON; {self.WHY}", next=self.FIX)
             documents.append(document)
             text = text[end:].strip()
         return documents
@@ -67,15 +85,39 @@ class GitHub:
         return [item for page in self._api("releases?per_page=100") for item in page]
 
     def releases(self):
-        """{tag: Release}. The furthest state wins when a tag has more than one."""
-        rank = {"draft": 0, "prerelease": 1, "published": 2}
-        found = {}
+        """{tag: Release}. The furthest state wins when a tag has more than one,
+        and among equals the one that has its manifest."""
+        found, best = {}, {}
         for item in self._release_list():
             state = "draft" if item["draft"] else "prerelease" if item["prerelease"] else "published"
-            tag = item["tag_name"]
-            if tag not in found or rank[state] > rank[found[tag].state]:
-                found[tag] = Release(state, item["html_url"])
+            assets = tuple(Asset(int(a["id"]), a["name"], a.get("digest"), a.get("state", "uploaded"))
+                           for a in item.get("assets") or ())
+            tag, key = item["tag_name"], (RANK[state], has_manifest(assets))
+            if tag not in found or key > best[tag]:
+                found[tag], best[tag] = Release(state, item["html_url"], item.get("id"), assets,
+                                                item.get("upload_url")), key
         return found
+
+    def upload_asset(self, release, path, name):
+        """Attach a file to a Release, under `name`."""
+        url = f"{release.upload.split('{')[0]}?name={quote(name, safe='')}"
+        out = self._gh(["--method", "POST", "-H", "Content-Type: application/octet-stream", url,
+                        "--input", str(path)], f"{name} couldn't be uploaded")
+        made = json.loads(out)
+        return Asset(int(made["id"]), made["name"], made.get("digest"))
+
+    def delete_asset(self, asset_id):
+        self._api(f"releases/assets/{int(asset_id)}", method="DELETE", what="an asset couldn't be deleted")
+
+    def asset(self, asset_id):
+        """An asset's bytes, a draft's too."""
+        return self._gh(["-H", "Accept: application/octet-stream",
+                         f"repos/{self.name}/releases/assets/{int(asset_id)}"], "an asset can't be read", binary=True)
+
+    def dispatch(self, workflow, ref, inputs):
+        """Start a workflow. A GITHUB_TOKEN with actions: write may: dispatch is its exception."""
+        self._api(f"actions/workflows/{workflow}/dispatches", method="POST",
+                  body={"ref": ref, "inputs": inputs}, what=f"{workflow} couldn't be started")
 
     def ci(self, sha):
         """("passed" | "failed" | "running" | "missing", URL or None) for a commit.
@@ -113,13 +155,54 @@ class GitHub:
         return ("failed", failed) if failed else ("missing", None)
 
     def create_draft(self, tag, notes):
-        """An empty draft Release for a tag about to be pushed. Returns its URL."""
+        """An empty draft Release for a tag about to be pushed. Returns its URL.
+
+        It names no target_commitish, so its target is the default branch. Editing
+        a Release whose target differs from that branch under .github/workflows/
+        takes a permission GITHUB_TOKEN can't have, and promote.py edits these.
+        """
         body = {"tag_name": tag, "name": tag, "body": notes[:NOTES_LIMIT], "draft": True}
         made = self._api("releases", method="POST", body=body, what="the draft Release couldn't be made")
         if not made:
             return None
         self._drafts[tag] = int(made[0]["id"])
         return made[0]["html_url"]
+
+    def set_release(self, release, tag, state, latest):
+        """Make a Release a pre-release, or publish it (marked latest or not)."""
+        body = {"tag_name": tag, "draft": False, "prerelease": state == "prerelease",
+                "make_latest": "true" if latest and state == "published" else "false"}
+        self._api(f"releases/{int(release.id)}", method="PATCH", body=body,
+                  what=f"the Release {tag} couldn't be changed")
+
+    def deployments(self, environment):
+        """Every promotion recorded in a GitHub environment, newest first."""
+        path = f"deployments?environment={quote(environment, safe='')}&task={TASK}&per_page=100"
+        found = [Deployment(int(item["id"]), item["ref"]) for page in self._api(path) for item in page]
+        return sorted(found, reverse=True)  # by id: the API doesn't promise an order
+
+    def succeeded(self, deployment_id):
+        """The description of a deployment's success, or None when it never had one.
+
+        A later success in the same environment marks it inactive; it still counts.
+        """
+        for page in self._api(f"deployments/{int(deployment_id)}/statuses?per_page=100"):
+            for status in page:  # newest first
+                if status.get("state") == "success":
+                    return status.get("description") or ""
+        return None
+
+    def record_deployment(self, ref, environment, description, url=None):
+        """A promotion of `ref` to an environment, with its success."""
+        body = {"ref": ref, "environment": environment, "task": TASK, "auto_merge": False,
+                "required_contexts": [], "description": description,
+                "production_environment": environment.split("-")[-1] == "prod"}
+        what = f"the deployment of {ref} to {environment} couldn't be recorded"
+        made = self._api("deployments", method="POST", body=body, what=what)
+        status = {"state": "success", "description": description}
+        if url:
+            status["log_url"] = url
+        self._api(f"deployments/{int(made[0]['id'])}/statuses", method="POST", body=status, what=what)
 
     def delete_draft(self, tag):
         """Delete the draft this run made for the tag, never another cut's."""
@@ -146,6 +229,30 @@ class NoGitHub:
         return None
 
     def delete_draft(self, tag):
+        return None
+
+    def upload_asset(self, release, path, name):
+        return None
+
+    def delete_asset(self, asset_id):
+        return None
+
+    def asset(self, asset_id):
+        return None
+
+    def dispatch(self, workflow, ref, inputs):
+        return None
+
+    def set_release(self, release, tag, state, latest):
+        return None
+
+    def deployments(self, environment):
+        return None
+
+    def succeeded(self, deployment_id):
+        return None
+
+    def record_deployment(self, ref, environment, description, url=None):
         return None
 
 
@@ -241,3 +348,40 @@ class Summary:
                     out.write(self.markdown())
             except OSError as error:
                 print(f"warning: the run summary wasn't written: {clean(error)}", file=sys.stderr)
+
+
+def has_manifest(assets):
+    return any(asset.name == MANIFEST and asset.state == "uploaded" for asset in assets)
+
+
+def artifact_problem(artifact):
+    """What is wrong with a manifest's artifact, or None."""
+    if not isinstance(artifact, dict):
+        return "it isn't an object"
+    kind, name = artifact.get("kind"), artifact.get("name")
+    if kind not in KINDS:
+        return f"kind '{clean(kind)}' isn't one of {', '.join(KINDS)}"
+    if not isinstance(name, str) or not name:
+        return f"a {kind} needs a name"
+    if not isinstance(artifact.get(KINDS[kind]), str) or not artifact[KINDS[kind]]:
+        return f"{clean(name)} needs a {KINDS[kind]}"
+    return None
+
+
+def promote_command(tag, stage):
+    return f"gh workflow run promote.yml -f tag={tag} -f stage={stage} -f dry_run=false"
+
+
+def refused(verb, refusal, asked):
+    """The summary of a run that stopped: "Refused to <verb>: <what>"."""
+    summary = Summary(f"Refused to {verb}: {refusal.what}")
+    summary.add("Asked", asked)
+    summary.add("Why", refusal.why)
+    summary.add("Did", refusal.did)
+    if refusal.prompt:
+        prose, *commands = refusal.prompt.split("\n")
+        wrapped = textwrap.wrap(prose, 78, break_long_words=False, break_on_hyphens=False)
+        summary.add("Prompt", lines=[*map(clean, wrapped), *commands])
+    if refusal.next:
+        summary.add("Next", refusal.next)
+    return summary

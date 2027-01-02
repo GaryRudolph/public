@@ -6,11 +6,12 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
-the build and release workflows, the manifest. `m4`: `branch.py`, the cut's
+the build and release workflows, the manifest, `release.py` and `deploy.py`.
+`m4`: `branch.py`, the cut's
 `at`, the locks (flows 2, 4 and 5). `m5`: components. `bump_version.py` stays
 in `templates/` until `m6.s3`; no new code calls it.
 
@@ -127,7 +128,7 @@ With no file, the repo is one root component with `dev` and `prod` and
 
 ## The manifest
 
-`manifest.json`, an asset of the tag's GitHub Release. `release.yml` attaches
+`manifest.json`, an asset of the tag's GitHub Release. `release.py` attaches
 it last, so a Release that has one is complete, and `promote.py` refuses a tag
 without it.
 
@@ -153,6 +154,32 @@ Every artifact has `kind` and `name`, and `digest` or `build`. A `file` is an
 asset of the same Release. `promote.py` refuses a `manifest` or a `kind` it
 doesn't know.
 
+- **`file` entries are what is in `dist/`**; the others come from a JSON list
+  the workflow's own steps write (`--records`)
+- **A name has letters, digits, `.`, `_`, `+` and `-` only.** GitHub renames
+  an asset with anything else, and the manifest would name a file that isn't
+  there
+- **Nothing to list is refused**, except in a component with `tag_publishes`
+
+## What GitHub does
+
+Facts the design rests on, each with where it comes from.
+
+| Fact | From |
+| --- | --- |
+| A draft can name a tag that doesn't exist yet: the API takes a `target_commitish` to create the tag from, "unused if the Git tag already exists", and the web form saves a draft on a new tag | [REST releases](https://docs.github.com/en/rest/releases/releases), [Managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) |
+| An immutable release locks its assets and its tag. Whether it is a pre-release or the latest can still be changed, so a pre-release can be published | [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) |
+| A draft or a pre-release is never the latest release | [REST releases](https://docs.github.com/en/rest/releases/releases) |
+| A release download URL works for a tag with `+` in it, written as `+` or as `%2B` | Tried 2027-01-02 on a public release, `k3s-io/k3s` `v1.30.0+k3s1` |
+| Editing a Release whose target commit differs from the default branch under `.github/workflows/` needs the `workflows` permission, which `GITHUB_TOKEN` can't have. A draft made with no `target_commitish` targets the default branch, so `promote.py` can edit it | [REST releases](https://docs.github.com/en/rest/releases/releases#update-a-release) |
+
+**To check live, in the first repo that adopts this:** the docs don't say that
+saving a draft leaves the tag uncreated, which the cut's atomic push needs (a
+ref made for the draft would make that push fail, and the cut undo itself);
+that `GITHUB_TOKEN` can publish a Release an older tag's workflows differ from,
+as the fourth row reads; and `release.py`'s upload through `gh api` has only
+run against a stand-in.
+
 ## Modules
 
 They land in the adopting repo's `scripts/`, beside `changelog.py`, and import
@@ -164,7 +191,9 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json` | Nothing |
 | `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, and `Summary` | `build_info` |
 | `cut.py` | `Cut` | `build_info`, `github`, `changelog` |
-| `promote.py` | `Promote` | `build_info`, `github` |
+| `release.py` | `Attach` | `build_info`, `github` |
+| `promote.py` | `Promote` | `build_info`, `github`, `deploy` |
+| `deploy.py` | `Hooks`, the repo's own | `build_info`, `github` |
 | `branch.py` | `Branch` | `build_info`, `github` |
 
 ```python
@@ -186,8 +215,8 @@ class Cut:                        # Promote and Branch have the same shape
 - **`github.py` by milestone.** `m2.s3`: `releases()` (tag to state and URL),
   `ci(sha)` (`passed`, `failed`, `running` or `missing`, and a URL),
   `create_draft(tag, notes)`, `delete_draft(tag)` (only the draft that run
-  made). `m3`: assets, the manifest,
-  deployments, a Release's state, dispatching a workflow. `m4`: pull requests
+  made). `m3`: `upload_asset`, `delete_asset`, `asset` (its bytes),
+  `dispatch`, deployments and a Release's state. `m4`: pull requests
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
 
@@ -352,13 +381,181 @@ It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
 - **Dispatched on another branch, it refuses**: it checks out `main`, which
   isn't what was picked
 - **It commits as the App's bot user**, whose id it reads from `gh api`
-- **actionlint 1.7.12 doesn't know `client-id`** on
-  `create-github-app-token@v3` and reports it, and `app-id` as missing. The
-  action's `action.yml` has `client-id` and marks `app-id` deprecated
 
 A step is named for what it does, never for the script it runs. So the dry run
 and the real one are two steps, and one is always skipped: "Show what the cut
 would do, and change nothing" and "Fold the changelog, commit, tag and push".
+
+## build.yml
+
+- **Only ever called**, with `ref` (a commit, or a release tag) and `label`
+  (`dev`, `debug`, or empty). With a label, `ref` is built as that; with none,
+  `ref` is the tag and the label comes from it
+- **It works out the build string once** and puts every part in `$GITHUB_ENV`,
+  with `BUILD_LABEL` or `BUILD_TAG`, so a Makefile's own `build_info.py` call
+  says the same
+- **It uploads nothing outside its run.** Nothing is stored until the tests
+  have passed too, so an image or an app build is saved as a file here and
+  pushed or uploaded by the caller
+- **What the callers get**: run artifacts named `dist-<something>`, downloaded
+  into `dist/`, a folder each, so one name in two of them is refused.
+  Everything in them is attached to the Release, so what is only to be pushed
+  or uploaded goes in `store-<something>`
+- **No secrets by default.** A build that signs declares each one under
+  `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
+  would hand a build every secret the repo has
+
+## dev.yml and the ci.yml contract
+
+`dev.yml` runs on a merge to `main`: `ci` and `build` side by side, then
+`deploy`, in the `dev` GitHub environment, only when both passed. Concurrency
+group `deploy-dev`, never cancelled.
+
+`ci.yml` is the repo's own, so the templates state what they need of it:
+
+| `ci.yml` | Because |
+| --- | --- |
+| Has `workflow_call:`, with no required input or secret | `dev.yml` and `release.yml` call it as their `ci` job |
+| Has no `push` trigger on `main` | `dev.yml` already runs it there |
+| Needs no more than `contents: read` | A called workflow can't ask for more than its caller grants |
+| Cancels a run in progress only for a pull request | Cancelled `ci` jobs on `main` or a tag read as a failed commit |
+| Calls `build.yml` only on a pull request or the merge queue, with `label: debug` | It proves the code builds there; elsewhere the caller builds beside it |
+
+The job that calls it is named `ci`, which is what `ci(sha)` looks for.
+
+**Linting.** `test-release.sh` runs `actionlint` over every template, laid out
+as an adopting repo has them. actionlint 1.7.12 doesn't know `client-id` on
+`create-github-app-token@v3` and reports it, and `app-id` as missing; the
+action's `action.yml` has `client-id` and marks `app-id` deprecated. A repo
+that lints its workflows ignores those two messages for the files that mint an
+App token, in `.github/actionlint.yaml`.
+
+## release.yml and release.py
+
+```text
+release.py --tag TAG [--dist DIR] [--records FILE]
+```
+
+`release.yml` runs on a pushed tag matching `v*.*.*`: `ci` and `build` side by
+side, then `release`, which runs `release.py` on a checkout of the tag. The
+build job is where a tag that disagrees with `version.txt` is refused. One run
+per tag, never cancelled, in a group a `ci.yml` grouped by
+`${{ github.workflow }}` can't collide with. It needs no App: `GITHUB_TOKEN` with `contents:
+write` fills the draft, and with `actions: write` starts `promote.yml`, since a
+dispatch is the one event that token may raise.
+
+`apply`, in order:
+
+1. `git fetch --tags --force origin`: a checkout of a tag can leave it without
+   its message.
+2. The tag is at `HEAD` and matches `version.txt`.
+3. Its Release. With none: refuse when the tag has a `Build:` line (it was
+   withdrawn), else make the draft, for a tag pushed by hand.
+4. With `manifest.json` there, attach nothing. Otherwise refuse unless it is a
+   draft, upload each file that isn't there with that digest, then the
+   manifest. An asset a failed upload left half-made (state `starter`) counts
+   as not there, and is deleted first.
+5. Dispatch `promote.yml` on `main` with the tag, `auto` and `forward_only`,
+   unless there is no `auto`, no `promote.yml`, or it is a candidate and `auto`
+   is `prod`. `forward_only` is what keeps a run that finishes late, or is run
+   again, from rolling the stage back.
+
+It has no dry run: a pushed tag starts it, and there is nothing to confirm.
+
+## promote.py
+
+```text
+promote.py --stage STAGE [--tag TAG] [--only STAGE] [--dry-run | --plan]
+```
+
+`--tag` is `latest` by default: the newest tag the stage allows that isn't
+withdrawn. It refuses when that one isn't built, rather than take an older one.
+
+`plan`, which reads only, refuses in this order: a stage the repo doesn't have
+(or `dev`), no GitHub, no such tag, a candidate for `prod`, no Release, and a
+manifest that is missing, unknown, another tag's or commit's, or that lists a
+file the Release doesn't hold. Then, for each stage from the first after `dev`
+to the one asked for, it picks one action:
+
+| The stage holds | Action |
+| --- | --- |
+| This tag | `done`, or `check` when a store still had it |
+| A higher tag, and isn't the stage asked for, or `--forward-only` | `leave` |
+| Anything else, or a higher tag on the stage asked for (a roll back) | `deploy` |
+
+`apply`, stage by stage, skipping `leave`:
+
+1. `deploy.py`'s `deploy(stage, built)`, unless `done`: everything that can
+   refuse. It returns `live` or `submitted`.
+2. Record the deployment. A `check` that is still `submitted` records nothing.
+3. Move the Release forward to the stage's state: a pre-release at `staging`,
+   `beta` and a `prod` a store still has, published at `prod`, marked latest
+   when nothing higher is published.
+4. `point(stage, built)`, unless the store has it or a higher tag holds the
+   pointers.
+
+**Who holds the pointers.** A higher published release, at every stage, so a
+hotfix to an older release moves nothing. Before `prod`, also a higher tag ever
+promoted to that stage, so a roll back moves nothing back.
+
+A step that fails stops the run with a refusal whose `Did:` says what was done.
+Every step skips what is done, so the same promotion is run again.
+
+`--only` does one stage's part, and refuses while an earlier one it would bring
+along isn't done: `promote.yml` runs a job a stage. `--plan` prints `tag=` and
+`stages=` (a JSON list) for that workflow's matrix.
+
+## deploy.py
+
+The one file a repo edits. `Hooks` has `deploy(stage, built)`,
+`point(stage, built)` and `dev(dist)`; `built` is `promote.py`'s `Built` (tag,
+version, candidate, revision, commit, build code, artifacts, `files()`,
+`bytes(name)`). Every method skips what is done.
+
+An npm release skips `beta`: there `deploy()` publishes a candidate under the
+`beta` dist-tag and does nothing for a release, and only `prod` publishes
+`X.Y.Z`.
+
+A promotion ships what the tag built, unchanged, with one exception a static
+site's `deploy(stage, built)` makes: it writes `build.environment` into
+`health.json` and renders `health.html` from that again, the only two files a
+promotion may rewrite.
+
+The template is the CLI case, and refuses until its `CLI` is set, since a
+deployment records that a stage has the tag. It writes Homebrew formulae and
+Scoop manifests and pushes them with git (`TAP_TOKEN`, a GitHub App's token):
+
+- `foo-beta` and `foo` in the main tap and bucket, downloading the Release's
+  own assets
+- `foo-dev`, `foo-test` and `foo-staging` in the non-prod tap, downloading
+  copies under `files/<formula>/<version>/`, since a draft's assets can't be
+  downloaded. Only the newest copy stays in the tree. Cutting the tap's
+  history back is the adopting repo's, and isn't built
+- Archives are named `<name>-<version>-<system>-<arch>.tar.gz` or `.zip`, with
+  `darwin`, `linux` or `windows`, and `amd64` or `arm64`
+- A `+N` keeps the version and raises the formula's `revision`. A Scoop
+  manifest has no revision, so it offers no upgrade from the earlier build
+- The non-prod side is the tap alone: Windows gets no `foo-test` until a CLI
+  needs a non-prod bucket
+- `deploy()` moves nothing here, but refuses on archive names `point()` can't
+  use, a missing token or a tap it can't reach, before anything is published
+- It writes `github.com` URLs: the CLI case isn't for GitHub Enterprise
+
+## promote.yml
+
+Inputs `tag` (default `latest`), `stage`, `dry_run` (default `true`) and
+`forward_only` (default `false`). Dispatched on `main`, concurrency group
+`promote`, never cancelled. GitHub keeps one waiting run in a group, so a third
+promotion cancels the one waiting; a dry run has a group of its own.
+
+- **`plan`** runs the dry run, or `--plan`. It needs `contents: write`: only
+  someone who can write is listed a draft
+- **`promote`** is one job a stage, `max-parallel: 1`, each in the stage's
+  GitHub environment, which holds that stage's secrets. It needs `contents:
+  write` and `deployments: write`, and runs `--only` its stage
+
+An `environment:` on a job records a deployment of its own, task `deploy`,
+which the `task=promote` filter passes over.
 
 ## Summaries
 
@@ -467,9 +664,11 @@ tag), and `test` on an event.
    map from each to the real one, and swap it into `reads` before comparing.
 3. **Check** the event's `tag`, `reads`, `version`, `build_code` and `section`.
    The expected tag and string are the picture's own, so the two can't drift.
-4. **Set the fake GitHub from `stages`**: each stage reached is a deployment,
-   and the furthest sets the Release's state. `rejected` is a deployment to
-   `prod` whose Release stays a pre-release. From `m3.s3`, `promote.py` does it.
+4. **Reach the event's `stages`.** A cut's tag goes through `release.py` and
+   `promote.py` to the furthest one, and the Release's state and the
+   deployments are checked. `rejected` is a `prod` that `deploy()` answers
+   `submitted`, so the Release stays a pre-release. A seeded tag's state is set
+   straight from its `stages`.
 5. **At the end**, check every commit's build code again, with the branch gone.
 
 `m2` runs flows 1 and 3 and names the others as not run; `m4.s2` runs all five.
@@ -490,5 +689,7 @@ without touching a tag already made.
 | A version is used up when somebody receives it, yet flow 2's rejected release had testers in `beta` | Received means published |
 | "The build fails on its 100th" commit | A cut and a tag's build fail; a `-debug` build doesn't |
 | "Commits on the branch since" | First-parent commits: a merge counts once, which is what flow 4's `146603` needs |
+| "Pointers only move forward", and a hotfix to an older release gets "its own release and nothing else" | A higher published release holds every stage's pointers, `foo-test` included |
+| A store can hold a build before `prod` too, as TestFlight's external review does | It is recorded `submitted` there, and the stage's pointers wait |
 | Tags from before adoption may have no Release | They count as published |
 | Whether `type=bump` needs green CI and no lock | It does, like any cut |

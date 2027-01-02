@@ -60,6 +60,20 @@ def clean(text):
     return f"{text[:len(text) - len(rest)]}: {rest[2:]}" if rest.startswith("::") else text
 
 
+def flat_files(folder):
+    """{name: path} for every file under a folder, which may hold no name twice:
+    each build's artifact arrives in a folder of its own, and they ship as one list."""
+    found = {}
+    for path in sorted(Path(folder).rglob("*")):
+        if not path.is_file():
+            continue
+        if path.name in found:
+            raise Refusal(f"{Path(folder).name}/ holds {clean(path.name)} twice", "a Release's files are one flat list",
+                          next="give each build's files their own names")
+        found[path.name] = path
+    return found
+
+
 def parse_version(text):
     """(major, minor, patch) for a plain X.Y.Z, else None."""
     match = VERSION.fullmatch(text)
@@ -105,6 +119,16 @@ class Component:
 
     def __init__(self, stages=("dev", "prod"), auto=None, tag_publishes=False):
         self.stages, self.auto, self.tag_publishes = tuple(stages), auto, tag_publishes
+
+    def after(self, reached, candidate):
+        """What follows a tag that has reached `reached` (a stage, or None): the
+        stage to promote it to next, "release" to cut one, or None. A candidate
+        never goes to prod, and a release goes there in one promotion."""
+        if not candidate:
+            return None if reached == "prod" else "prod"
+        done = STAGES.index(reached) if reached else 0
+        later = [s for s in self.stages if STAGES.index(s) > done and s != "prod"]
+        return later[0] if later else "release"
 
 
 class Repo:
@@ -173,6 +197,20 @@ class Repo:
 
     def tag_message(self, name):
         return self.git("for-each-ref", "--format=%(contents)", f"refs/tags/{name}")
+
+    def cut_here(self, name):
+        """Whether cut.py made the tag: its message carries the build. Fetch
+        tags first: a checkout can leave one without its message."""
+        return any(line.startswith("Build: ") for line in self.tag_message(name).splitlines())
+
+    def release_state(self, tag, releases):
+        """"published", "unpublished" (its Release is a draft or pre-release) or
+        "withdrawn". `releases` is GitHub's {tag: Release}, or None when unread."""
+        if releases is None:
+            return "published"
+        if tag.name in releases:
+            return "published" if releases[tag.name].state == "published" else "unpublished"
+        return "withdrawn" if self.cut_here(tag.name) else "published"  # else tagged before cut.py
 
     # files
 

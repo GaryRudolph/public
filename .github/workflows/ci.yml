@@ -142,6 +142,26 @@ jobs:
           tar -xzf "$f" -C "$HOME/.local/bin" triage
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # test-release.sh lints personal-release's workflow templates with it.
+      # Pinned, and checked against the release's checksums like triage.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          os=$(uname -s | tr '[:upper:]' '[:lower:]')
+          case "$(uname -m)" in
+            x86_64) arch=amd64 ;;
+            arm64|aarch64) arch=arm64 ;;
+            *) echo "::error::no actionlint build for $(uname -m)"; exit 1 ;;
+          esac
+          f="actionlint_${ACTIONLINT_VERSION}_${os}_${arch}.tar.gz"
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O "$base/$f" -O "$base/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          grep " $f\$" "actionlint_${ACTIONLINT_VERSION}_checksums.txt" | shasum -a 256 -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$f" -C "$HOME/.local/bin" actionlint
+
       - name: Tool versions
         # sed -n 1p, not head -1: head exits after one line, and under
         # pipefail the writer's broken pipe (make 3.81 on macOS) fails the step.
@@ -159,6 +179,7 @@ jobs:
           { command -v magick >/dev/null && magick -version || convert -version; } | sed -n 1p
           npm ls --global gltfpack | grep gltfpack
           triage --version
+          actionlint -version | sed -n 1p
 
       # The test targets run side by side, one per core. macOS's make 3.81 has
       # no --output-sync, so there the targets' lines interleave; make's

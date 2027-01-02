@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tests for templates/build_info.py, templates/cut.py, templates/changelog.py
 # and scripts/release_facts.py against fixture repos, the cut against the
-# versioning standard's flows (test_flows.py), and that the flow pictures match
-# flows.json (scripts/flows.py). templates/bump_version.py keeps its release-line
-# tests until it is removed. Needs only git and python3: no test reaches GitHub.
+# versioning standard's flows (test_flows.py), what happens to a tag after its cut
+# (test_pipeline.py), the workflow templates (actionlint, where installed), and
+# that the flow pictures match flows.json (scripts/flows.py).
+# templates/bump_version.py keeps its release-line tests until it is removed.
+# Needs only git and python3: no test reaches GitHub.
 set -uo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -86,6 +88,8 @@ printf 'flows.py\n'
 expect_ok   "flow pictures match flows.json"         python3 "$flows" --check
 printf '\n'
 python3 "$here/test_flows.py" || fail "test_flows.py"
+printf '\n'
+python3 "$here/test_pipeline.py" || fail "test_pipeline.py"
 
 printf '\ncut.py\n'
 cut_fixture() {  # cut_fixture <name>: fixture on main, on changelog fragments
@@ -270,13 +274,6 @@ expect_ok   "with promote.yml, a release dry run"    on_github env GITHUB_ACTION
 expect_ok   "  ...and the cut"                       on_github env GITHUB_ACTIONS=true python3 "$cut" --type rc
 expect_grep "  ...says release.yml builds it"        "Now: release.yml is building it"
 unset FAKE_GH
-if python3 - "$here/../templates/cut.yml" <<'EOF'
-import re, sys
-text = open(sys.argv[1]).read()
-blocks = re.findall(r"^( +)(?:- )?run: (\|\n(?:\1 .*\n|\n)+|.*\n)", text, re.M)
-sys.exit(0 if blocks and not any("${{" in body for _, body in blocks) else 1)
-EOF
-then pass "cut.yml interpolates nothing into a run: script"; else fail "cut.yml puts an expression inside run:"; fi
 
 # PR 3's "Done when" line, as written
 printf '\ncut.py, candidates and a bump from a v0.2.0 repo\n'
@@ -326,6 +323,78 @@ git -C "$work/copy.git" tag -f v0 main >/dev/null
 expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
 expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
 
+printf '\nworkflow templates\n'
+if python3 - "$here"/../templates/*.yml <<'EOF'
+import re, sys
+found = []
+for path in sys.argv[1:]:
+    text = open(path).read()
+    blocks = re.findall(r"^( +)(?:- )?run: (\|\n(?:\1 .*\n|\n)+|.*\n)", text, re.M)
+    found += [f"{path}: an expression inside run:" for _, body in blocks if "${{" in body]
+    found += [f"{path}: a step named for a script: {name}" for name in re.findall(r"^\s+(?:- )?name: (.*)$", text, re.M)
+              if re.search(r"\.(py|sh)\b", name)]
+print("\n".join(found))
+sys.exit(1 if found else 0)
+EOF
+then pass "no template interpolates into a run: script, or names a step for a script"
+else fail "a template puts an expression inside run:, or names a step for a script"; fi
+
+printf '\nworkflow templates, actionlint\n'
+# Linted where an adopting repo has them: .github/workflows/, beside a ci.yml
+# that keeps the contract dev.yml states, which the callers' inputs are checked
+# against.
+if command -v actionlint >/dev/null 2>&1; then
+    lint="$work/lint"
+    mkdir -p "$lint/.github/workflows" && cd "$lint" || exit 1
+    git init -q
+    cp "$here"/../templates/*.yml .github/workflows/
+    cat > .github/workflows/ci.yml <<'EOF'
+name: CI
+on:
+  pull_request:
+  merge_group:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+  build:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.sha }}
+      label: debug
+EOF
+    # actionlint 1.7.12, the newest release, carries an action.yml of
+    # create-github-app-token@v3 from before its client-id input: it reports
+    # client-id as unknown and the deprecated app-id as missing. The action has
+    # client-id. Ignored in the files that mint an App token and no others; drop
+    # this when a release knows the input.
+    {
+        echo 'paths:'
+        for name in cut dev promote; do
+            printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
+            echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
+            echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
+        done
+    } > .github/actionlint.yaml
+    expect_ok "every template passes" actionlint
+    sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"
+    cp "$work/dev.yml" .github/workflows/dev.yml
+    expect_fail "  ...and a caller's input that build.yml lacks is caught" actionlint
+    expect_grep "  ...by name"                       "flavor"
+    cd "$work" || exit 1
+else
+    echo "  SKIP: actionlint isn't installed; the workflow templates are not linted"
+fi
+
 printf '\nbump_version.py release lines\n'
 fixture lines
 expect_ok   "--line v2 allows a patch"               python3 "$bump" patch --line v2 --dry-run
@@ -342,39 +411,6 @@ expect_fail "--line v2.5 refuses 2.4.0"              python3 "$bump" patch --lin
 expect_fail "--line needs vX or vX.Y"                python3 "$bump" patch --line 2.4 --dry-run
 expect_fail "--line needs a value"                   python3 "$bump" patch --line
 expect_eq   "dry runs changed nothing"               "$(git status --porcelain)" ""
-
-# The Release workflow's own branch check, extracted from release.yml.
-branch_check="$work/branch-check.sh"
-python3 - "$here/../templates/release.yml" > "$branch_check" <<'EOF'
-import sys
-lines = open(sys.argv[1]).read().splitlines()
-start = next(i for i, l in enumerate(lines) if l.strip() == "id: branch")
-run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
-indent = len(lines[run + 1]) - len(lines[run + 1].lstrip())
-body = []
-for l in lines[run + 1:]:
-    if l.strip() and len(l) - len(l.lstrip()) < indent:
-        break
-    body.append(l[indent:])
-print("\n".join(body))
-EOF
-for case in "main=" "release/v2=v2" "release/v2.4=v2.4" "release/v10.12=v10.12"; do
-    ref=${case%%=*}
-    want=${case#*=}
-    : > "$work/gh-output"
-    if GITHUB_REF_NAME="$ref" GITHUB_OUTPUT="$work/gh-output" bash "$branch_check" >/dev/null 2>&1; then
-        expect_eq "workflow accepts $ref"            "$(sed -n 's/^line=//p' "$work/gh-output")" "$want"
-    else
-        fail "workflow refused $ref"
-    fi
-done
-for ref in feature/x release/2.4 release/v2.4.1 release/vx release/v2.; do
-    if GITHUB_REF_NAME="$ref" GITHUB_OUTPUT=/dev/null bash "$branch_check" >/dev/null 2>&1; then
-        fail "workflow accepted $ref"
-    else
-        pass "workflow refuses $ref"
-    fi
-done
 
 git switch -q -c release/v2
 expect_ok   "facts on a major line"                  python3 "$facts"

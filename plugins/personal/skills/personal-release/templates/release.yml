@@ -1,80 +1,92 @@
-# Release workflow: copy to .github/workflows/release.yml.
+# Release workflow: copy to .github/workflows/release.yml, with ci.yml (yours;
+# dev.yml says what it must accept) and build.yml beside it, and release.py,
+# build_info.py and github.py in scripts/.
 #
-# Dispatch from main for a normal release, or from a release line branch for
-# a hotfix ("Use workflow from"): release/vX for a major line (patch or minor
-# bumps within X.*), or release/vX.Y for a minor line (patch bumps within
-# X.Y.*). The bump refuses a level that would leave the branch's line.
+# A candidate or release tag, pushed by cut.yml: tests and builds side by side,
+# and only when both pass attaches the build to the tag's GitHub Release, with
+# a manifest of its digests, and starts promote.yml for the stage the tag
+# reaches by itself. The Release stays a draft, and nothing public moves here.
 #
-# Bumps version.txt and the managed version fields in lock-step, moves
-# CHANGELOG.md's Unreleased entries, commits "release vX.Y.Z", tags vX.Y.Z,
-# and pushes both. The tag push starts the
-# per-platform build and publish workflows.
-#
-# Needs secrets.RELEASE_TOKEN: a token that can push to this branch. The
-# default GITHUB_TOKEN can't trigger the downstream tag workflows.
+# A failed run that was a flake or an outage: re-run the failed jobs. Anything
+# else is a commit, and a commit is a new tag.
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      level:
-        description: Bump level
-        type: choice
-        options: [patch, minor, major]
-        required: true
+  push:
+    # v0.2.1-rc.1, v0.2.1 and v0.2.1+2. A job that should skip candidates has
+    # to say so itself.
+    tags: ['v*.*.*']
 
-permissions:
-  contents: write
+permissions: {}
 
+# One run per tag, never stopped halfway. Not "release-<ref>": a ci.yml grouped
+# by ${{ github.workflow }} would ask for the same group and be cancelled.
 concurrency:
-  group: release
+  group: tag-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # Named ci: cut.py reads this run's `ci / <job>` jobs as the commit's test result.
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # Refuses a tag whose version isn't what version.txt holds.
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ github.ref_name }}
+
   release:
+    needs: [ci, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # the tag's Release and its assets
+      actions: write                  # starting promote.yml
+    steps:
+      - name: Check out the tag with its whole history
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ github.ref_name }}
+          fetch-depth: 0
+
+      # A folder an artifact: two builds' files of one name are refused, not overwritten.
+      - name: Fetch what was built
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+
+      # Store what can't be a Release file, here, after the tests: push an image by
+      # digest, upload an app to TestFlight or Play's internal track. Download
+      # those from build.yml's store-<something> artifacts into another folder. Give this
+      # job the `environment:` that holds those secrets, and have each step add
+      # to release-records.json, a JSON list such as
+      #   [{"kind": "image", "name": "us-docker.pkg.dev/foo/api/foo-api", "digest": "sha256:41ab..."},
+      #    {"kind": "testflight", "name": "com.foo.app.beta", "build": "146500"}]
+      # A step skips what is already stored, so a re-run is safe.
+
+      - name: Attach the build to the tag's Release, and start its first promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: python3 scripts/release.py --tag "$TAG" --dist dist --records release-records.json
+
+  failed:
+    needs: [ci, build, release]
+    if: ${{ failure() }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0              # full history: buildCode = git rev-list --count HEAD
-          token: ${{ secrets.RELEASE_TOKEN }}
-
-      - name: Refuse unless on main or a release line branch
-        id: branch
-        run: |
-          if [ "$GITHUB_REF_NAME" = main ]; then
-            echo "line=" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_REF_NAME" =~ ^release/(v[0-9]+(\.[0-9]+)?)$ ]]; then
-            echo "line=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
-          else
-            echo "Releases run from main, release/vX, or release/vX.Y, not $GITHUB_REF_NAME" >&2
-            exit 1
-          fi
-
-      - name: Bump
-        id: bump
+      - name: Say what failed and what to do
         env:
-          LEVEL: ${{ inputs.level }}
-          LINE: ${{ steps.branch.outputs.line }}
+          TAG: ${{ github.ref_name }}
         run: |
-          version=$(python3 scripts/bump_version.py "$LEVEL" ${LINE:+--line "$LINE"} | tail -1)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Refuse an existing tag
-        env:
-          VERSION: ${{ steps.bump.outputs.version }}
-        run: |
-          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
-            echo "v$VERSION already exists" >&2
-            exit 1
-          fi
-
-      - name: Commit, tag, push
-        env:
-          VERSION: ${{ steps.bump.outputs.version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "release v$VERSION"
-          git tag -a "v$VERSION" -m "v$VERSION"
-          git push origin "HEAD:$GITHUB_REF_NAME" "v$VERSION"
+          printf '%s\n\n' \
+            "The release of $TAG didn't finish" \
+            'Why: a job above failed, and its log says which step' \
+            'Did: nothing public moved; a job that finished keeps what it stored' \
+            'Next: on a flake or an outage, re-run the failed jobs. Otherwise merge the fix and cut again' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
