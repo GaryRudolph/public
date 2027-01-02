@@ -562,6 +562,14 @@ releasable component has its own version.
 - **A component is a folder that is released on its own**: `api/`,
   `web/app/`, `apple/`, `infra/`. In a repo with one component it is the
   root
+- **A kind with one member isn't nested; a kind with several is.** A
+  project with one API keeps it in `api/`. A project with more than one
+  gives each its own folder under the kind: `api/main/` and `api/ops/`,
+  `web/app/` and `web/ops/`. So the examples here show both, and which a
+  project has depends on what it ships, not on a choice of style. When a
+  second member arrives, the first moves down a level (`api/` becomes
+  `api/main/`): its version and changelog move with the folder, its old
+  tags keep their names, and its next tag carries the new path
 - **Everything about its version lives in its folder**: `version.txt`,
   `CHANGELOG.md` and `.changelog/`. Lift the folder into a repo of its own
   and nothing about its versioning changes. There is no root file listing
