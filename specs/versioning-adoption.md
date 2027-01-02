@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 05:43 UTC. PR 1 building (the standard, m1.s1-s4). Next: PR 2 (the flow pictures) stacks on it once it is built; PRs 3-7 follow in order. Owner: not needed.
+Status: running, 2027-01-02 06:07 UTC. PR 1 built, its review round running; PR 2 (the flow pictures) building, stacked on it. Next: PR 3 (the cut) once PR 2 is built. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -91,8 +91,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | - | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | |
+| 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | draft | session_01BNKwNY7DkGJ2arfavYFhJG |
+| 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
@@ -133,8 +133,8 @@ None yet.
 
 The standards describe the new flow, and nothing in them still describes the old one.
 
-#### ⬜ s1 - [deep] Audit the draft's rules
-State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
+#### ✅ s1 - [deep] Audit the draft's rules (done)
+State: done `5b7f115`, PR 1. The audit's verdicts (181 directives) are in PR 1's review guide; `5b7f115` is the first commit that applies them.
 
 Run `personal-mvb` (read its `SKILL.md` and `reference.md`; it is
 user-invoked) over every directive in `specs/versioning-standard.md`. Give
@@ -146,8 +146,8 @@ guide under `MVB`.
 
 Checkpoint: the verdict list, since s2 writes only what survives it.
 
-#### ⬜ s2 - [exec] Write the standard
-State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
+#### ✅ s2 - [exec] Write the standard (done)
+State: done `118531c`, PR 1. The standard, split in three files.
 
 Replace `standards/versioning.md` with the draft, applying s1's verdicts,
 and split it in three so each is one load: `versioning.md` (words, regimes,
@@ -164,8 +164,8 @@ can't be stated in a sentence or two is one s1 should have cut.
 Check: no heading another file links to disappears without its link being
 updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
 
-#### ⬜ s3 - [exec] Bring the citing standards into line
-State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
+#### ✅ s3 - [exec] Bring the citing standards into line (done)
+State: done `35392c9`, PR 1. git, architecture, documentation, gcp, infrastructure, go and the standards index.
 
 - `git.md`: the Versioning headlines, the release branch naming line and
   the hotfix references now describe short-lived release branches
@@ -182,8 +182,8 @@ State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 - `standards/README.md`: the Versioning entry, and entries for the two new
   files (the docs map requires them)
 
-#### ⬜ s4 - [exec] core.md, the skill's prose and the READMEs
-State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
+#### ✅ s4 - [exec] core.md, the skill's prose and the READMEs (done)
+State: done `da1ae31`, PR 1. core.md, the Cursor rule, personal-release's prose and the plugin README.
 
 - `core.md`: the Branching and Versioning bullets, inside the 14,500
   character cap, then `make -C agents cursor-core-rule`
@@ -198,6 +198,7 @@ State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 Check: `make -C agents -j4 -O validate test`.
 
 #### ⬜ s5 - [exec] Move the flow pictures into the plugin
+State: running session_01BNKwNb43qaATYMJZSHFteP, since 2027-01-02 06:07 UTC
 
 Move `specs/versioning-flows/flows.json` and the SVGs to
 `standards/versioning-flows/`, and `generate.py` to
