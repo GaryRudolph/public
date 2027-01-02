@@ -1075,9 +1075,12 @@ Decided by the Owner, 2027-01-01:
   its own level, beside the single-component dispatch.
 - **The root `CHANGELOG.md` is an index** pointing at each component's
   changelog.
-- **No "none" level**: the level is relative to the last published
-  release, defaults to `patch`, and can only be `patch` on a release
-  branch.
+- **No "none" level, and a fourth one, `build`**: the level is relative to
+  the last published release and defaults to `patch`. `build` cuts the
+  same version again as `+N`, on a release branch, while nobody has
+  received it.
+- **`.show` stays planned**: an optional demo server environment that is
+  not a release stage. None is stood up yet.
 - **Nothing on a release branch reaches `dev`.**
 - **`branch.yml` checks and deletes; it doesn't merge.** Bringing the
   branch back to `main` is an agent's work. Closing merges the branch's PR

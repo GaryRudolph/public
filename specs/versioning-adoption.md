@@ -165,7 +165,8 @@ updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
   the hotfix references now describe short-lived release branches
 - `architecture.md`: the health `build` object (the labelled version, the
   build code formula, `environment` read at deploy time), and Environment
-  Domains, where `qa` becomes `test` (Open question Q1 decides `staging`)
+  Domains, where `qa` becomes `test` and `staging` (`.show`) stays as an
+  optional demo server environment that is not a release stage (Q1)
 - `documentation.md`: a shared-code change needs a fragment in every
   component that links it; the root `CHANGELOG.md` is an index; a generated
   SVG is allowed where Mermaid can't draw the diagram, with its generator
@@ -227,8 +228,8 @@ to call. Tests in `test-release.sh`.
 
 #### ⬜ s3 - [exec] `cut.py` and `cut.yml`, on `main`
 
-`--type rc|release`, `--level` (default `patch`, relative to the last
-published release), `--dry-run` (the default in the workflow). Writes
+`--type rc|release`, `--level major|minor|patch` (default `patch`, relative
+to the last published release), `--dry-run` (the default in the workflow). Writes
 `version.txt` and the fields that follow it, folds fragments into the
 version's section (extending `changelog.py` to add to an existing section),
 commits, tags, bumps to the next patch after a release, pushes atomically.
@@ -278,8 +279,9 @@ refuses a second one. Close checks the release was promoted to `prod` and
 the branch's PR merged, merges that PR itself only when it is open, up to
 date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
 or a commit, opens the branch itself when `main` has moved past, and on a
-release branch tags the next patch, or `+N` when nobody received the
-release.
+release branch tags the next patch, or with `--level build` the same
+version again as `+N`, which it refuses once anybody has received that
+version.
 
 #### ⬜ s2 - [exec] The locks and the refusals
 
@@ -334,6 +336,6 @@ applied. Update `specs/README.md`, the skill and plugin READMEs, and
 
 ## Open questions
 
-- **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard.
+- **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard. Answered: (a), 2027-01-02. Plan for it; none is stood up yet.
 - **Q2. A shared-code change needs a changelog fragment in every component that links it.** Proposed in the walk and not confirmed. (a) Yes, checked by CI (Recommended): today the other component ships the change with nothing in its changelog. (b) One fragment in any of them, as nowline-commercial does now.
 - **Q3. The scenario file also drives the tooling's tests.** Proposed in the walk and not confirmed. (a) Yes (Recommended): the pictures and the tests can then never disagree about what a flow does. (b) Keep it for the pictures only, and write the tests' cases separately.

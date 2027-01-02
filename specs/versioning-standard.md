@@ -161,7 +161,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 
 | Input | Values | Means |
 | --- | --- | --- |
-| `component`, `level` | A component's folder, and `patch` (the default), `minor` or `major` | The usual cut: one component |
+| `component`, `level` | A component's folder, and `patch` (the default), `minor`, `major` or `build` | The usual cut: one component |
 | `components` | `api:minor web/app:patch` | Several components on one commit, each with its own level. Given in place of the two above |
 | `type` | `rc`, `release` | A candidate, or the real release |
 | `at` | A branch, a tag or a commit. The default is the branch the workflow was dispatched on | Where to cut |
@@ -176,7 +176,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
    ([Release branches](#release-branches)).
 3. Work out the target, `X.Y.Z`. On `main`: the component's last published
    release, bumped by the level. On a release branch: the version it was
-   opened at if nobody received that version, else its next patch.
+   opened at for a candidate's release or for `level=build`, else its next
+   patch.
 4. Write the target into `version.txt` and the fields that follow it, if it
    isn't there. Fold the pending `.changelog/` fragments into
    `## [vX.Y.Z]`, adding to that section if an earlier candidate started
@@ -184,7 +185,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 5. Commit: `cut vX.Y.Z-rc.N` or `release vX.Y.Z`. The commit may touch only
    version files, `CHANGELOG.md` and `.changelog/`.
 6. Tag it, annotated: `vX.Y.Z-rc.N` with the next free `N`; or `vX.Y.Z`; or
-   `vX.Y.Z+N` when that release tag exists and nobody received it.
+   for `level=build`, `vX.Y.Z+N` with the next free `N`.
 7. For a release on `main`, commit once more: `version.txt` to the next
    patch.
 8. Push the branch and the tags in one `git push --atomic`.
@@ -192,8 +193,12 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **The level is relative to the last published release**, not to
   `version.txt`. After `0.2.0`, `patch` means `0.2.1` however many times it
   is cut, so a second candidate is the same dispatch as the first. There is
-  no "none". On a release branch the level can only be `patch`, its
-  default
+  no "none"
+- **`build` is the fourth level**, named for SemVer's own fourth part:
+  `MAJOR.MINOR.PATCH+BUILD`. It cuts the same version again, as `+2`, then
+  `+3`. It is accepted only on a release branch, and only while nobody has
+  received that version. On a release branch the level is `patch`, the
+  default, or `build`
 - **Several components can be cut together**: one commit, one tag each, the
   same SHA and build code, each at its own level. Only on `main`. Each tag
   then starts its own `release.yml` run, so every component is built and
@@ -227,7 +232,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
   stage cuts `type=release` directly
 - **A version is used up when somebody receives it, not when it is
   tagged.** A release that a store's review rejected is cut again, on a
-  release branch, as `vX.Y.Z+2`, then `+3`. It is the same version and the
+  release branch, with `level=build`, as `vX.Y.Z+2`, then `+3`. It is the same version and the
   same changelog section, and its artifacts read `X.Y.Z`. The tag's `+2`
   and an artifact's `+<sha>` are separate: neither appears in the other
 - **The cut builds nothing and uploads nothing.** The tag push starts
@@ -318,7 +323,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | A candidate's build, or the candidate in testing | Fix it, cut `type=rc` again | `rc.N+1`: the same version, the same changelog section |
 | A promotion, on a flake or an outage | Re-run it | The same tag |
 | A promotion, on a bug in the pipeline | Fix it on `main`, dispatch again | The same tag |
-| A release, before it is published: its build breaks, or a store's review rejects the binary | A hotfix on a branch from its tag | `vX.Y.Z+2`: the same version, the same changelog section |
+| A release, before it is published: its build breaks, or a store's review rejects the binary | A hotfix on a branch from its tag, cut with `level=build` | `vX.Y.Z+2`: the same version, the same changelog section |
 | A release, after it is published | A hotfix on a branch from its tag, or the next release from `main` | `vX.Y.(Z+1)` |
 | A release of something whose tag is its publication (a Go module, a Swift package, an action) | The same, and always a new version: the tag was public the moment it was pushed | `vX.Y.(Z+1)` |
 
@@ -516,7 +521,7 @@ of branch for both. It is named for its component and minor:
 | Used for | Opened by | Its release is tagged |
 | --- | --- | --- |
 | A hotfix to a release people have | `branch.yml -f action=open -f tag=v0.2.1`, then the fix by PR | The next patch, `v0.2.2` |
-| A fix to a release nobody received, as when a store's review rejected it | The same | The same version again, `v0.2.1+2` |
+| A fix to a release nobody received, as when a store's review rejected it | The same | With `level=build`, the same version again: `v0.2.1+2` |
 | Releasing a candidate after `main` has taken later work | `cut.yml -f at=v0.2.1-rc.2`, which opens it | The candidate's version, `v0.2.1` |
 
 1. Open it at a tag.
@@ -617,7 +622,7 @@ a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 | `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a draft |
 | `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
-| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f at=release/v0.2`. Nobody received `0.2.1`, so the tag is `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
+| `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. Nobody received `0.2.1`, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |
 | | | The Owner promotes | `promote.yml -f tag=v0.2.1+2 -f stage=prod` | The same build. The store sees `0.2.1`, build `146602` | `beta`, then `prod`: submitted again |
 | `f1a2b3c` | `release/v0.2` | Submitted. An agent merges `main` into the branch and opens its PR | `ci.yml` | Built and tested | Nowhere |
 | `d6e7f80` | `main` | The PR merges: the fix and the changelog. `main` stays at `0.2.2` | `dev.yml` | `0.2.2-dev+d6e7f80 (146800)` | `dev` |
