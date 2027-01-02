@@ -259,10 +259,9 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **A release needs no candidate first.** A repo with no `test`, `staging`
   or `beta` stage cuts `type=release` directly
 - **A version is used up when somebody receives it, not when it is
-  tagged.** A release that a store's review rejected is cut again, on a
-  release branch, with `level=build`, as `vX.Y.Z+2`, then `+3`. It is the same version and the
-  same changelog section, and its artifacts read `X.Y.Z`. The tag's `+2`
-  and an artifact's `+<sha>` are separate: neither appears in the other
+  tagged.** A release cut again as `+N` is the same version and the same
+  changelog section, and its artifacts read `X.Y.Z`. The tag's `+2` and an
+  artifact's `+<sha>` are separate: neither appears in the other
 - **The cut builds nothing and uploads nothing.** The tag push starts
   `release.yml`
 - **Pushed by a GitHub App token** held in the `release` GitHub
