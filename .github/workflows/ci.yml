@@ -142,6 +142,15 @@ jobs:
           tar -xzf "$f" -C "$HOME/.local/bin" triage
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # test-release.sh lints personal-release's workflow templates with it. The
+      # runners ship Go; the module checksum database verifies the download.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          go install "github.com/rhysd/actionlint/cmd/actionlint@v${ACTIONLINT_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: Tool versions
         # sed -n 1p, not head -1: head exits after one line, and under
         # pipefail the writer's broken pipe (make 3.81 on macOS) fails the step.
@@ -159,6 +168,7 @@ jobs:
           { command -v magick >/dev/null && magick -version || convert -version; } | sed -n 1p
           npm ls --global gltfpack | grep gltfpack
           triage --version
+          actionlint -version | sed -n 1p
 
       # The test targets run side by side, one per core. macOS's make 3.81 has
       # no --output-sync, so there the targets' lines interleave; make's

@@ -6,7 +6,7 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
@@ -352,13 +352,52 @@ It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
 - **Dispatched on another branch, it refuses**: it checks out `main`, which
   isn't what was picked
 - **It commits as the App's bot user**, whose id it reads from `gh api`
-- **actionlint 1.7.12 doesn't know `client-id`** on
-  `create-github-app-token@v3` and reports it, and `app-id` as missing. The
-  action's `action.yml` has `client-id` and marks `app-id` deprecated
 
 A step is named for what it does, never for the script it runs. So the dry run
 and the real one are two steps, and one is always skipped: "Show what the cut
 would do, and change nothing" and "Fold the changelog, commit, tag and push".
+
+## build.yml
+
+- **Only ever called**, with `ref` (a commit, or a release tag) and `label`
+  (`dev`, `debug`, or empty). With a label, `ref` is built as that; with none,
+  `ref` is the tag and the label comes from it
+- **It works out the build string once** and puts every part in `$GITHUB_ENV`,
+  with `BUILD_LABEL` or `BUILD_TAG`, so a Makefile's own `build_info.py` call
+  says the same
+- **It uploads nothing outside its run.** Nothing is stored until the tests
+  have passed too, so an image or an app build is saved as a file here and
+  pushed or uploaded by the caller
+- **What the callers get**: run artifacts named `dist-<something>`, whose files
+  they download into one `dist/`
+- **No secrets by default.** A build that signs declares each one under
+  `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
+  would hand a build every secret the repo has
+
+## dev.yml and the ci.yml contract
+
+`dev.yml` runs on a merge to `main`: `ci` and `build` side by side, then
+`deploy`, in the `dev` GitHub environment, only when both passed. Concurrency
+group `dev`, never cancelled.
+
+`ci.yml` is the repo's own, so the templates state what they need of it:
+
+| `ci.yml` | Because |
+| --- | --- |
+| Has `workflow_call:`, with no required input or secret | `dev.yml` and `release.yml` call it as their `ci` job |
+| Has no `push` trigger on `main` | `dev.yml` already runs it there |
+| Needs no more than `contents: read` | A called workflow can't ask for more than its caller grants |
+| Cancels a run in progress only for a pull request | Cancelled `ci` jobs on `main` or a tag read as a failed commit |
+| Calls `build.yml` only on a pull request or the merge queue, with `label: debug` | It proves the code builds there; elsewhere the caller builds beside it |
+
+The job that calls it is named `ci`, which is what `ci(sha)` looks for.
+
+**Linting.** `test-release.sh` runs `actionlint` over every template, laid out
+as an adopting repo has them. actionlint 1.7.12 doesn't know `client-id` on
+`create-github-app-token@v3` and reports it, and `app-id` as missing; the
+action's `action.yml` has `client-id` and marks `app-id` deprecated. A repo
+that lints its workflows ignores those two messages for the files that mint an
+App token, in `.github/actionlint.yaml`.
 
 ## Summaries
 

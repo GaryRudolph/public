@@ -78,9 +78,9 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP: ${{ steps.app.outputs.app-slug }}
         run: |
-          id=$(gh api "users/$APP%5Bbot%5D" --jq .id)
-          git config user.name "$APP[bot]"
-          git config user.email "$id+$APP[bot]@users.noreply.github.com"
+          id=$(gh api "users/${APP}%5Bbot%5D" --jq .id)
+          git config user.name "${APP}[bot]"
+          git config user.email "$id+${APP}[bot]@users.noreply.github.com"
 
       # Two steps for one script, so the run's step list says which happened.
       - name: Show what the cut would do, and change nothing

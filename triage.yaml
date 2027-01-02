@@ -49,3 +49,8 @@ default:
       - tool: node
         severity: warn
         hint: brew install node
+      # test-release lints personal-release's workflow templates with it. CI
+      # installs the version .github/workflows/ci.yml pins.
+      - tool: actionlint
+        severity: warn
+        hint: brew install actionlint

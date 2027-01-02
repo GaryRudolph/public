@@ -326,6 +326,62 @@ git -C "$work/copy.git" tag -f v0 main >/dev/null
 expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
 expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
 
+printf '\nworkflow templates, actionlint\n'
+# Linted where an adopting repo has them: .github/workflows/, beside a ci.yml
+# that keeps the contract dev.yml states, which the callers' inputs are checked
+# against.
+if command -v actionlint >/dev/null 2>&1; then
+    lint="$work/lint"
+    mkdir -p "$lint/.github/workflows" && cd "$lint" || exit 1
+    git init -q
+    cp "$here"/../templates/*.yml .github/workflows/
+    cat > .github/workflows/ci.yml <<'EOF'
+name: CI
+on:
+  pull_request:
+  merge_group:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+  build:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.sha }}
+      label: debug
+EOF
+    # actionlint 1.7.12, the newest release, carries an action.yml of
+    # create-github-app-token@v3 from before its client-id input: it reports
+    # client-id as unknown and the deprecated app-id as missing. The action has
+    # client-id. Ignored in the files that mint an App token and no others; drop
+    # this when a release knows the input.
+    {
+        echo 'paths:'
+        for name in cut dev; do
+            printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
+            echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
+            echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
+        done
+    } > .github/actionlint.yaml
+    expect_ok "every template passes" actionlint
+    sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"
+    cp "$work/dev.yml" .github/workflows/dev.yml
+    expect_fail "  ...and a caller's input that build.yml lacks is caught" actionlint
+    expect_grep "  ...by name"                       "flavor"
+    cd "$work" || exit 1
+else
+    echo "  SKIP: actionlint isn't installed; the workflow templates are not linted"
+fi
+
 printf '\nbump_version.py release lines\n'
 fixture lines
 expect_ok   "--line v2 allows a patch"               python3 "$bump" patch --line v2 --dry-run

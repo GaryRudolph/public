@@ -1,0 +1,86 @@
+# Dev workflow: copy to .github/workflows/dev.yml, with build.yml beside it and
+# build_info.py and deploy.py (with build_info.py's sibling github.py) in scripts/.
+#
+# Every merge to main: tests and builds side by side, and only when both pass,
+# deploys the dev stage. No tag, no promotion. Dev has one slot and it is
+# main's, so nothing here runs for another branch.
+#
+# What your own .github/workflows/ci.yml must accept to be called from here and
+# from release.yml:
+#   - the name ci.yml, and `workflow_call:` under `on:`, beside pull_request,
+#     with no required input or secret
+#   - no push trigger on main: this file already runs it there
+#   - it needs no more than `contents: read`
+#   - a concurrency group, if it has one, cancels only a pull request's runs:
+#         cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+#   - it calls build.yml only on a pull request, to prove the code builds:
+#         build:
+#           if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+#           uses: ./.github/workflows/build.yml
+#           with:
+#             ref: ${{ github.sha }}
+#             label: debug
+name: Dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One deploy to dev at a time, and never stopped halfway.
+concurrency:
+  group: dev
+  cancel-in-progress: false
+
+jobs:
+  # Named ci: cut.py reads this run's `ci / <job>` jobs as main's test result.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.sha }}
+      label: dev
+
+  deploy:
+    needs: [ci, build]
+    runs-on: ubuntu-latest
+    environment: dev                  # the dev stage's secrets
+    steps:
+      - name: Check out the commit being deployed
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fetch what was built
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      # Only for a repo with a tap or bucket: a GitHub App with Contents write on
+      # them and on nothing else, its client id and key in this GitHub environment.
+      - name: Get a token for the tap and bucket
+        id: tap
+        if: ${{ vars.TAP_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.TAP_REPOSITORIES }}
+          permission-contents: write
+
+      # The CLI case in deploy.py moves foo-dev in the non-prod tap, for a CLI
+      # tied to a server environment. A service deploys its image to dev's
+      # servers there, an app uploads its Dev flavor, a package publishes with
+      # the dev dist-tag. Each verifies what it deployed.
+      - name: Deploy the dev stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ steps.tap.outputs.token }}
+        run: python3 scripts/deploy.py dev --dist dist
