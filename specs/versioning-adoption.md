@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 05:43 UTC. Starting PR 1's driver (the standard, m1.s1-s4). Next: PR 2 stacks on it once it is built. Owner: not needed.
+Status: running, 2027-01-02 05:43 UTC. PR 1 building (the standard, m1.s1-s4). Next: PR 2 (the flow pictures) stacks on it once it is built; PRs 3-7 follow in order. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -91,7 +91,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | - | |
+| 1 | - | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | - | session_01BNKwNY7DkGJ2arfavYFhJG |
 | 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | |
 | 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
@@ -134,6 +134,7 @@ None yet.
 The standards describe the new flow, and nothing in them still describes the old one.
 
 #### ⬜ s1 - [deep] Audit the draft's rules
+State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 
 Run `personal-mvb` (read its `SKILL.md` and `reference.md`; it is
 user-invoked) over every directive in `specs/versioning-standard.md`. Give
@@ -146,6 +147,7 @@ guide under `MVB`.
 Checkpoint: the verdict list, since s2 writes only what survives it.
 
 #### ⬜ s2 - [exec] Write the standard
+State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 
 Replace `standards/versioning.md` with the draft, applying s1's verdicts,
 and split it in three so each is one load: `versioning.md` (words, regimes,
@@ -163,6 +165,7 @@ Check: no heading another file links to disappears without its link being
 updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
 
 #### ⬜ s3 - [exec] Bring the citing standards into line
+State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 
 - `git.md`: the Versioning headlines, the release branch naming line and
   the hotfix references now describe short-lived release branches
@@ -180,6 +183,7 @@ updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
   files (the docs map requires them)
 
 #### ⬜ s4 - [exec] core.md, the skill's prose and the READMEs
+State: running session_01BNKwNY7DkGJ2arfavYFhJG, since 2027-01-02 05:43 UTC
 
 - `core.md`: the Branching and Versioning bullets, inside the 14,500
   character cap, then `make -C agents cursor-core-rule`
