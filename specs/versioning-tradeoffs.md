@@ -40,7 +40,7 @@ The flow the Owner walked on 2027-01-01, Variant F in §7. Keep SemVer and
 | What `main` is called | `version.txt` holds the next patch after a release; a dev build reads `0.2.1-dev+<sha> (<buildCode>)` | The last release's number, which ties with it |
 | Candidate | `vX.Y.Z-rc.N`, shown in the artifact | Abandoning a failed candidate's number; an `rc` a person can't see |
 | A failed release | Cut again as `vX.Y.Z+N` while it is unpublished | The next patch |
-| Build number | The commit count times 100, plus commits on a line, so a hotfix has room | Plain commit count, CI run number, commit time |
+| Build number | The commit count times 1,000, plus commits on a line, so a hotfix has room | Plain commit count, CI run number, commit time |
 | Promotion | A tag is built once and the same bytes move between stages | Rebuild per server environment |
 | Workflows | One trigger each: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` | One workflow that tags and publishes |
 | App flavors | Dev gets every merge. Test, Beta and Prod are built from release tags | One app record for everything |
@@ -337,7 +337,7 @@ differ, and the strictest one decides:
 | Source | Hotfix to the live release | Hotfix when a newer candidate is already uploaded | Same commit, same number | Looks like |
 | --- | --- | --- | --- | --- |
 | Commit count (today) | Works only while `main` has more commits since the tag than the line does, and only if `main`'s builds never went to the Prod record. Otherwise an override by hand | Override on Mac | Yes | `1505` |
-| Commit count with room: count at the branch point times 100, plus commits on the line | Always: the line's numbers sit between the release and `main`'s next build | Override on Mac, or cut from `main` | Yes | `150500`, hotfix `150502` |
+| Commit count with room: count at the branch point times 1,000, plus commits on the line | Always: the line's numbers sit between the release and `main`'s next build | Override on Mac, or cut from `main` | Yes | `1505000`, hotfix `1505002` |
 | Commit time: seconds since a fixed date | Always | Always: a later commit is a higher number on any branch | Yes | `63072000` |
 | CI run number (deskhound) | Always | Always | No: a re-run changes it, and local builds have none | `96` |
 
@@ -687,27 +687,27 @@ release is cut as `v2.5.0` and built on its own. `main` reads
 
 ```mermaid
 flowchart TD
-  M["merge to main<br/>2.5.0-dev+abc1234 (146900)"] --> D["dev<br/>dev.yml"]
+  M["merge to main<br/>2.5.0-dev+abc1234 (1469000)"] --> D["dev<br/>dev.yml"]
   M --> C["cut.yml<br/>type=rc"]
-  C --> T["tag v2.5.0-rc.1<br/>release.yml builds<br/>2.5.0-rc.1+def5678 (147000)"]
+  C --> T["tag v2.5.0-rc.1<br/>release.yml builds<br/>2.5.0-rc.1+def5678 (1470000)"]
   T --> TE["test<br/>auto"]
   TE --> BE["beta<br/>promote.yml"]
-  BE -. "fails" .-> R2["fix, cut type=rc<br/>v2.5.0-rc.2 (147300)"]
+  BE -. "fails" .-> R2["fix, cut type=rc<br/>v2.5.0-rc.2 (1473000)"]
   R2 --> TE
   BE --> RC["cut.yml<br/>type=release"]
-  RC --> RT["tag v2.5.0<br/>release.yml builds<br/>2.5.0+7d8e9f0 (147400)"]
+  RC --> RT["tag v2.5.0<br/>release.yml builds<br/>2.5.0+7d8e9f0 (1474000)"]
   RT --> TE2["test<br/>auto"]
   TE2 --> PR["prod<br/>promote.yml"]
 ```
 
 | Step | Tag | Version string | Where |
 | --- | --- | --- | --- |
-| Merge | none | `2.5.0-dev+abc1234 (146900)` | dev |
-| Cut a candidate | `v2.5.0-rc.1` | `2.5.0-rc.1+def5678 (147000)` | test, automatically; beta on a promotion |
-| It fails; fix merged; cut again | `v2.5.0-rc.2` | `2.5.0-rc.2+0a1b2c3 (147300)` | test, then beta |
-| Cut the release | `v2.5.0` | `2.5.0+7d8e9f0 (147400)` | test, automatically; then beta and prod on a promotion |
-| App Review rejects it; fix; cut the release again | `v2.5.0+2` | `2.5.0+4e5f6a7 (147700)` | test, then prod |
-| Merge after the release | none | `2.5.1-dev+9f8e7d6 (147900)` | dev |
+| Merge | none | `2.5.0-dev+abc1234 (1469000)` | dev |
+| Cut a candidate | `v2.5.0-rc.1` | `2.5.0-rc.1+def5678 (1470000)` | test, automatically; beta on a promotion |
+| It fails; fix merged; cut again | `v2.5.0-rc.2` | `2.5.0-rc.2+0a1b2c3 (1473000)` | test, then beta |
+| Cut the release | `v2.5.0` | `2.5.0+7d8e9f0 (1474000)` | test, automatically; then beta and prod on a promotion |
+| App Review rejects it; fix; cut the release again | `v2.5.0+2` | `2.5.0+4e5f6a7 (1477000)` | test, then prod |
+| Merge after the release | none | `2.5.1-dev+9f8e7d6 (1479000)` | dev |
 
 What it costs: the release isn't the bytes the candidates' testers ran. It
 is their source plus a commit that changes only version files and the
@@ -1059,7 +1059,9 @@ Decided by the Owner, 2027-01-01:
 - **Words**: stage, server environment, GitHub environment.
 - **The stage is called `test`** (was g).
 - **The build number** (was l): the commit count at the branch point times
-  100, plus commits on the branch.
+  1,000, plus commits on the branch. First settled at 100; raised to 1,000
+  on 2027-01-02 so a release branch has room for 999 commits, since the
+  larger number costs nothing.
 - **Components** (was d and e): every releasable component has its own
   version, in its own folder, with its own tags. Nothing moves in
   nowline-commercial.

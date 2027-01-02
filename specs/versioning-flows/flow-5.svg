@@ -31,20 +31,20 @@
 <line x1="360" y1="88" x2="360" y2="123" stroke="#d4a72c" stroke-width="1.5"/>
 <text x="360" y="244" font-size="13" fill="#1f2328" text-anchor="middle">rc.2 passed in beta</text>
 <text x="360" y="294" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.1-rc.2</text>
-<text x="360" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+5c6d7e8 (146500)</text>
+<text x="360" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+5c6d7e8 (1465000)</text>
 <circle cx="560" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
 <rect x="526" y="147" width="68" height="17" rx="3" fill="#fff"/>
 <text x="560" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">aa11bb2</text>
 <text x="560" y="244" font-size="13" fill="#1f2328" text-anchor="middle">later work merged</text>
 <text x="560" y="294" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.1-dev</text>
-<text x="560" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+aa11bb2 (146600)</text>
+<text x="560" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+aa11bb2 (1466000)</text>
 <text x="560" y="348" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
 <circle cx="760" cy="134" r="10" fill="#0969da" stroke="#fff" stroke-width="2.5"/>
 <rect x="726" y="147" width="68" height="17" rx="3" fill="#fff"/>
 <text x="760" y="160" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">cc33dd4</text>
 <text x="760" y="244" font-size="13" fill="#1f2328" text-anchor="middle">later work merged</text>
 <text x="760" y="294" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.1-dev</text>
-<text x="760" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+cc33dd4 (146700)</text>
+<text x="760" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+cc33dd4 (1467000)</text>
 <text x="760" y="348" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
 <circle cx="960" cy="194" r="10" fill="#8250df" stroke="#fff" stroke-width="2.5"/>
 <rect x="926" y="207" width="68" height="17" rx="3" fill="#fff"/>
@@ -55,7 +55,7 @@
 <text x="960" y="244" font-size="13" fill="#1f2328" text-anchor="middle">cut the release at the tag;</text>
 <text x="960" y="259" font-size="13" fill="#1f2328" text-anchor="middle">the cut opens the branch</text>
 <text x="960" y="294" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.1</text>
-<text x="960" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+e7f8a9b (146501)</text>
+<text x="960" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+e7f8a9b (1465001)</text>
 <text x="960" y="348" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">cut.yml type=release</text>
 <text x="960" y="364" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">at=v0.2.1-rc.2</text>
 <text x="960" y="380" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">release.yml (tag)</text>
@@ -75,7 +75,7 @@
 <text x="1360" y="244" font-size="13" fill="#1f2328" text-anchor="middle">the branch&#x27;s PR merges;</text>
 <text x="1360" y="259" font-size="13" fill="#1f2328" text-anchor="middle">version.txt to 0.2.2</text>
 <text x="1360" y="294" font-size="13.5" fill="#1f2328" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">0.2.2-dev</text>
-<text x="1360" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+6a5b4c3 (146800)</text>
+<text x="1360" y="312" font-size="11.5" fill="#57606a" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">+6a5b4c3 (1468000)</text>
 <text x="1360" y="348" font-size="11" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="middle">dev.yml</text>
 <text x="1560" y="244" font-size="13" fill="#1f2328" text-anchor="middle">checks it was promoted</text>
 <text x="1560" y="259" font-size="13" fill="#1f2328" text-anchor="middle">and merged, then deletes it</text>
