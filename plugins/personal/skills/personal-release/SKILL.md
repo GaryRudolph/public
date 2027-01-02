@@ -164,9 +164,9 @@ promoted, or a release back to a stage it has been in.
 **By hand**, in a repo with no `scripts/cut.py`: `git switch -c release/v2.4
 v2.4.1` and push, one branch at a time, and cut nothing from `main` while it is
 open. PR the fix into it, release from it as the next patch on the Owner's word
-(`release.yml` with `--ref release/vX.Y`, or `bump_version.py patch --line
-vX.Y`), bring it back as in step 5, and delete it once the release is in `prod`
-and that PR has merged.
+(`release.yml` with `--ref release/vX.Y`, or the repo's own
+`scripts/bump_version.py patch --line vX.Y`), bring it back as in step 5,
+and delete it once the release is in `prod` and that PR has merged.
 
 **Android Play**: never override the build code. The Play upload goes straight
 to production when the internal track holds a higher code; the first Android
