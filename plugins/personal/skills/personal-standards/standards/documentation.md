@@ -256,7 +256,7 @@ Follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format: `Added`,
 - **No user-visible change, no fragment**: label the PR `no-changelog`. A CI check fails a PR with neither, and a PR that adds an entry or heading to `CHANGELOG.md` above its latest release; only the cut writes new entries.
 - **Order** is merge order: when each file landed on the branch, not its name.
 - **Released entries live only in `CHANGELOG.md`.** The cut deletes the fragments it used, so `.changelog/` holds exactly what's pending. HashiCorp keeps every file and diffs git refs to find each release's set; that buys nothing here once the entry is in `CHANGELOG.md` and git history, and costs a directory that grows forever. To fix a released entry, edit `CHANGELOG.md`; the check allows it.
-- **More than one changelog** (a repo with several components): each gets its own `.changelog/` beside it. A change to shared code needs a fragment in every component that links it, and the root `CHANGELOG.md` is an index of the others ([versioning.md](versioning.md#components)).
+- **More than one changelog** (a repo with several components): each gets its own `.changelog/` beside it. A change needs a fragment in every component it touches, shared code counted for every component that links it (a change that is only what a cut writes needs none), and the root `CHANGELOG.md` is an index of the others ([versioning.md](versioning.md#components)).
 - `.changelog/README.md` documents the format for contributors and keeps the directory in git between releases.
 
 The `personal-release` skill ships the tooling (`changelog.py`, the CI check, the README) and the steps to adopt it in an existing repo. Repos that haven't adopted it keep appending to `## [Unreleased]`.

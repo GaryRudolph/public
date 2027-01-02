@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What GitHub says, and the run summary. Copy to scripts/github.py.
 
-Imported by cut.py, release.py, promote.py, branch.py and deploy.py, never run. Every call to GitHub goes
+Imported by cut.py, dev.py, release.py, promote.py, branch.py and deploy.py, never run. Every call to GitHub goes
 through `gh api` here, so the tests can put a fake in its place. Needs
 build_info.py beside it, Python 3.9's standard library, and `gh` for a repo
 whose origin is on GitHub (GH_TOKEN in a workflow, `gh auth login` elsewhere).
@@ -31,6 +31,7 @@ Pull = namedtuple("Pull", "number url state merged head merge_sha draft mergeabl
                   defaults=(None, False, None, None))
 
 TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
+DEV_TASK = "dev"  # marks dev.py's: what a component's dev holds, written only after its deploy
 
 MANIFEST = "manifest.json"  # the asset that says a tag's build is attached, uploaded last
 # what a manifest lists, and the key that pins each: a file is an asset of the same Release
@@ -176,6 +177,12 @@ class GitHub:
             return "running", running
         return ("failed", failed) if failed else ("missing", None)
 
+    def jobs(self, run_id):
+        """(name, conclusion, attempt) of every job of a workflow run, every attempt's."""
+        path = f"actions/runs/{int(run_id)}/jobs?per_page=100&filter=all"
+        return [(job.get("name", ""), job.get("conclusion"), job.get("run_attempt") or 1)
+                for page in self._api(path) for job in page["jobs"]]
+
     def create_draft(self, tag, notes):
         """An empty draft Release for a tag about to be pushed. Returns its URL.
 
@@ -197,9 +204,10 @@ class GitHub:
         self._api(f"releases/{int(release.id)}", method="PATCH", body=body,
                   what=f"the Release {tag} couldn't be changed")
 
-    def deployments(self, environment):
-        """Every promotion recorded in a GitHub environment, newest first."""
-        path = f"deployments?environment={quote(environment, safe='')}&task={TASK}&per_page=100"
+    def deployments(self, environment, task=TASK):
+        """Every promotion recorded in a GitHub environment, newest first; with
+        DEV_TASK, what dev.py recorded there."""
+        path = f"deployments?environment={quote(environment, safe='')}&task={task}&per_page=100"
         found = [Deployment(int(item["id"]), item["ref"]) for page in self._api(path) for item in page]
         return sorted(found, reverse=True)  # by id: the API doesn't promise an order
 
@@ -214,9 +222,10 @@ class GitHub:
                     return status.get("description") or ""
         return None
 
-    def record_deployment(self, ref, environment, description, url=None):
-        """A promotion of `ref` to an environment, with its success."""
-        body = {"ref": ref, "environment": environment, "task": TASK, "auto_merge": False,
+    def record_deployment(self, ref, environment, description, url=None, task=TASK):
+        """A promotion of `ref` to an environment, or with DEV_TASK a merge's deploy
+        to dev, with its success."""
+        body = {"ref": ref, "environment": environment, "task": task, "auto_merge": False,
                 "required_contexts": [], "description": description,
                 "production_environment": environment.split("-")[-1] == "prod"}
         what = f"the deployment of {ref} to {environment} couldn't be recorded"
@@ -298,13 +307,16 @@ class NoGitHub:
     def set_release(self, release, tag, state, latest):
         return None
 
-    def deployments(self, environment):
+    def jobs(self, run_id):
+        return None
+
+    def deployments(self, environment, task=TASK):
         return None
 
     def succeeded(self, deployment_id):
         return None
 
-    def record_deployment(self, ref, environment, description, url=None):
+    def record_deployment(self, ref, environment, description, url=None, task=TASK):
         return None
 
     def pulls(self, base, head=None):

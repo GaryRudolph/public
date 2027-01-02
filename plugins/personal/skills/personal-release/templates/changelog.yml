@@ -7,9 +7,10 @@
 # a released one is fine), or when the PR adds no fragment and isn't
 # labelled no-changelog. Adding or removing the label re-runs it.
 #
-# In a repo with several components, a PR that changes a shared folder needs a
-# fragment in every component that links it, by the "shared" map in
-# .github/release.json. Copy build_info.py beside changelog.py: it reads the map.
+# In a repo with several components, a PR needs a fragment in every component it
+# touches: the one whose folder it changes, and each that links a shared folder
+# it changes, by the "shared" map in .github/release.json. Copy build_info.py
+# beside changelog.py: it reads the map.
 #
 # It also runs on merge_group, because a required check that never reports
 # there stalls the merge queue. In the queue it only validates: the PR run

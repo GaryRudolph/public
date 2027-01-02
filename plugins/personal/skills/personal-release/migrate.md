@@ -5,15 +5,17 @@ per-repo handoff cites one section of this file. A new repo never needs it
 (`personal-new-project`). [setup.md](setup.md) is the install; this file adds
 what an existing repo does first, and what it retires.
 
-Contents: [The first repo](#the-first-repo-check-these-live) · [Every repo](#every-repo) · [Today's standard](#a-repo-on-todays-standard) · [Versions from tags](#versions-from-tags) · [Run-number build codes](#run-number-build-codes) · [No versions](#no-versions-deploys-main) · [Every flavor on every merge](#every-flavor-on-every-merge)
+Contents: [The first repo](#the-first-repo-check-these-live) · [Every repo](#every-repo) · [Today's standard](#a-repo-on-todays-standard) · [Versions from tags](#versions-from-tags) · [Run-number build codes](#run-number-build-codes) · [No versions](#no-versions-deploys-main) · [Every flavor on every merge](#every-flavor-on-every-merge) · [Report back](#report-back)
 
 ## The first repo: check these live
 
 The tooling rests on these, and GitHub's docs settle none of them. The first
 repo to adopt it makes them as the first step of its handoff: 1, 6 and 7
 before anything is copied, the rest on trial candidates once the templates are
-in, before a release. Write each answer in that repo's PR. A wrong one is a
-fix to the templates here, before a second repo copies them.
+in, before a release. Write each answer in that repo's PR. A wrong one goes in
+its [report back](#report-back), to be fixed here before a second repo copies
+the templates. Checks 8 to 10 need several components, so they fall to the
+first repo that has them.
 
 | # | Check | How | Right when |
 | --- | --- | --- | --- |
@@ -26,6 +28,7 @@ fix to the templates here, before a second repo copies them.
 | 7 | `releases/generate-notes` refuses a token with read access only, which is how `branch.py` knows it can't see drafts | Commands below | HTTP 403 |
 | 8 | Components only: a download URL works with the tag's `/` written `%2F` | `curl -fsIL https://github.com/OWNER/REPO/releases/download/api%2Fv0.2.1/NAME` on a published release | HTTP 200 |
 | 9 | A job-level `concurrency` with `queue: max` queues more than one waiting run (GitHub's example is at workflow level) | Components only: dispatch three promotions of one component back to back | All three finish; none is cancelled |
+| 10 | Components only: a `dev` deploy finds its own build's jobs by name (`build <component> / …`), and one component's failed build holds back no other; the healthy one deploying also settles that an artifact name may hold `@` and that `GITHUB_TOKEN` can write the `task=dev` deployment | Merge a change to two components, one of whose builds fails | The other is deployed and recorded; the broken one is refused for its build |
 
 Check 1. The tag name matches no workflow trigger:
 
@@ -72,15 +75,15 @@ The **base set** of files, which each section below adds to or trims.
 [setup.md](setup.md) says how each is filled in:
 
 - `scripts/`: `build_info.py`, `github.py`, `cut.py`, `changelog.py`,
-  `branch.py`, `release.py`, `promote.py`, `deploy.py`
+  `branch.py`, `release.py`, `promote.py`, `deploy.py`, `dev.py`
 - `.github/workflows/`: `cut.yml`, `branch.yml`, `build.yml`, `dev.yml`,
   `release.yml`, `promote.yml`, `changelog.yml`
 - `version.txt`, `CHANGELOG.md`, `.changelog/README.md`,
   `.github/release.json`
 
 With several components, follow [setup.md "Several components"](setup.md#several-components)
-too; it leaves `dev.yml` out, which has no template for them yet. With no `dev`
-stage, leave `dev.yml` out ([setup.md "Build once and promote"](setup.md#build-once-and-promote)).
+too. With no `dev` stage, leave `dev.yml` out, and with one component `dev.py`
+too ([setup.md "Build once and promote"](setup.md#build-once-and-promote)).
 
 Then, once: the release App, the `release` environment, the ruleset on
 `release/**`, a tag ruleset on `v*` (`**/v*` too with several components; where
@@ -99,7 +102,7 @@ publish job rebuilds at the tag.
    publish and deploy into `deploy.py`.
 3. Delete the publish job's workflow, the old `release.yml` (the template
    takes its name) and `scripts/bump_version.py`.
-4. A hand-edited `## [Unreleased]` moves to fragments
+4. Leave a hand-edited `## [Unreleased]` where it is: the next cut folds it in
    ([setup.md "Adopt it in an existing repo"](setup.md#adopt-it-in-an-existing-repo)).
 
 **Copy:** the base set.
@@ -219,3 +222,35 @@ old build number is above what the new scheme makes:
 ```fish
 python3 scripts/build_info.py --field BUILD_CODE
 ```
+
+## Report back
+
+Every handoff that adopts the standard ends by saying what the repo showed about
+the standard, this skill and its templates. The adopting session changes
+nothing in the repo this guide lives in: it works around what doesn't fit, and
+reports it.
+
+**When:** once the adoption PR is merge-ready, and finished when the trial
+candidates have run; for a plan, at the end of its run. A finding that would
+hit the next repo too is reported as soon as it is found.
+
+**What counts:** a live check that came out wrong, a template changed outside
+its fill-in places, a rule that didn't fit or that two places state
+differently, a step in this guide that was missing, wrong or out of order, and
+a guess the session had to make.
+
+**The form:** a prompt for a session on this guide's repo, opening with the header of
+[session-handover.md](../personal-standards/standards/session-handover.md#header-preflight-and-model),
+printed in chat and kept in the adoption PR's description, where the next repo
+reads what blocks it. It holds the live checks' answers and one row a finding.
+With nothing to change, it is one line and those answers.
+
+| File and section here | What happened, and the evidence | Kind: standard, skill, template or guide | Proposed change | Blocks the next repo? |
+| --- | --- | --- | --- | --- |
+
+This guide's repo is public, so a private repo's code, names and data stay out of the
+rows. Describe the shape ("a repo with two web components").
+
+**Who acts:** the session that gets the prompt checks each row against `main`,
+scores a rule change with `personal-mvb`, and asks the Owner which to make. A
+row that blocks the next repo is merged before that repo starts.

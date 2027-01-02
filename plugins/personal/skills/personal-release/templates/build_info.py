@@ -15,7 +15,11 @@ and a flag wins over both. --env prints every part as NAME=value lines that
 can be appended to $GITHUB_ENV or $GITHUB_OUTPUT; --field prints one of them.
 
 A repo with several components (.github/release.json) names the one being
-built: --component, BUILD_COMPONENT, or the prefix of --tag.
+built: --component, BUILD_COMPONENT, or the prefix of --tag. --env then ends
+with BUILD_SUFFIX, what ends its run artifacts' names, and BUILD_COMPONENT.
+
+components_touched() reads release.json's map, and says which components a
+change touches: dev.py and changelog.py import it.
 
 Exits 0, 1 when it refuses (nothing is printed on stdout), 2 on a bad
 command line.
@@ -152,6 +156,12 @@ class Component:
         """What goes before a stage in this component's GitHub environment: "web-app-", or ""."""
         return "" if self.name == "." else self.name.replace("/", "-") + "-"
 
+    @property
+    def artifact_suffix(self):
+        """What ends the name of this component's run artifacts: "@web-app", or "".
+        No component's name holds "@", so dist-*@app never matches web-app's."""
+        return "" if self.name == "." else "@" + self.name.replace("/", "-")
+
     def environment(self, stage):
         return self.environment_prefix + stage
 
@@ -223,7 +233,8 @@ def read_config(text):
 
     folders = {}
     for folder, linked in shared:
-        if not plain(folder, SHARED_PATH):
+        # no ref is made of it, so unlike a component it may end in ".lock": a root uv.lock
+        if not isinstance(folder, str) or not re.fullmatch(SHARED_PATH, folder):
             raise bad(f"shared folder '{clean(folder)}' isn't a plain folder path: no leading '/' or '-', "
                       "no '..', no trailing '/'")
         if not isinstance(linked, list) or not linked or any(
@@ -231,6 +242,27 @@ def read_config(text):
             raise bad(f"shared folder {folder} lists the components that link it, each one in \"components\"")
         folders[folder] = linked
     return components, folders
+
+
+def components_touched(paths, components, shared):
+    """Which components `paths` touch, by release.json: {name: [folders]}, in its order.
+
+    A component is its own folder and each "shared" folder that lists it; the
+    folders given are those of them that a path is in, its own first. The root
+    component holds every path. `components` is the names, as read_config()'s.
+    """
+    def holds(folder):
+        if folder == ".":
+            return bool(paths)
+        return any(path == folder or path.startswith(f"{folder}/") for path in paths)
+
+    found = {}
+    for name in components:
+        folders = [name] if holds(name) else []
+        folders += [folder for folder, linked in shared.items() if name in linked and holds(folder)]
+        if folders:
+            found[name] = folders
+    return found
 
 
 class Repo:
@@ -350,6 +382,18 @@ class Repo:
     def changes(self):
         """`git status --porcelain`, one line per change."""
         return self.git("status", "--porcelain", "--untracked-files=normal").splitlines()
+
+    def changed_paths(self, since, until="HEAD"):
+        """Every path the commits after `since` up to `until` changed, a commit at a
+        time along main's line, so a change a later commit undid is still there."""
+        listed = self.git("log", "-z", "--first-parent", "--diff-merges=first-parent", "--no-renames",
+                          "--no-show-signature", "--name-only", "--format=", f"{since}..{until}")
+        return sorted({path for path in listed.split("\0") if path})
+
+    def touched(self, since, until="HEAD"):
+        """components_touched() for the commits after `since` up to `until`."""
+        components, shared = self.config()
+        return components_touched(self.changed_paths(since, until), components, shared)
 
     # origin and its release branches
 
@@ -594,6 +638,7 @@ def main(argv):
     if args.env:
         print("\n".join(f"{name}={parts[name]}" for name in FIELDS))
         if repo.name != ".":  # so a Makefile's own call, in the same build, says the same
+            print(f"BUILD_SUFFIX={repo.component().artifact_suffix}")  # build.yml names its artifacts with it
             print(f"BUILD_COMPONENT={repo.name}")
     elif args.field:
         print(parts[args.field])

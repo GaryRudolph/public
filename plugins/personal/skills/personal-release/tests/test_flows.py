@@ -437,6 +437,9 @@ def names_in_release_json(base):
         raised = refusal(".github/release.json can't be used",
                          lambda: build_info.read_config(config(["api"], shared=shared)))
         check(f"  ...shared {shared}: {why}", why in raised.why)
+    locks = build_info.read_config(config(["api"], shared={"uv.lock": ["api"]}))[1]
+    check("a shared path may be a lockfile", build_info.components_touched(["uv.lock"], ["api"], locks),
+          {"api": ["uv.lock"]})
     found, shared = build_info.read_config(config(["api", "web/app"], shared={"internal/go": ["api"]}))
     check("a good one reads", ([c.environment("prod") for c in found.values()], shared),
           (["api-prod", "web-app-prod"], {"internal/go": ["api"]}))
@@ -958,6 +961,14 @@ def github_py():
     check("ci: dev.yml with green ci jobs, its deploy failed",
           ci(workflow("dev.yml", conclusion="failure"),
              jobs=[("ci / test", "success"), ("ci / build", "skipped"), ("deploy", "failure")]), "passed")
+    check("ci: dev.yml with no component to build or deploy",
+          ci(workflow("dev.yml"), jobs=[("ci / test", "success"), ("ci / changed", "skipped"),
+                                        ("ci / build", "skipped"), ("plan", "success"), ("build", "skipped"),
+                                        ("deploy", "skipped")]), "passed")
+    check("ci: dev.yml with one component's build and deploy failed",
+          ci(workflow("dev.yml", conclusion="failure"),
+             jobs=[("ci / test", "success"), ("build api / build", "failure"), ("deploy api", "failure"),
+                   ("deploy web/app", "success")]), "passed")
     check("ci: release.yml with a red ci job",
           ci(workflow("release.yml", conclusion="failure"), jobs=[("ci / test", "failure")]), "failed")
     check("ci: a skipped ci job proves nothing",

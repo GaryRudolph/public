@@ -466,9 +466,10 @@ releasable component has its own version.
 - **`dev.yml` builds the components whose paths changed**, shared code
   counted for every component that links it. One path map says what each
   component is made of, and `ci.yml` and `dev.yml` both read it
-- **A change to shared code needs a fragment in every component that links
-  it**, and CI checks for each. Every one of them ships the change at its
-  own next cut, and says so in its own changelog
+- **A change needs a fragment in every component it touches**, shared code
+  counted for every component that links it, and CI checks for each. Every
+  one of them ships the change at its own next cut, and says so in its own
+  changelog. A change that is only what a cut writes needs none
 - **What isn't released has no version**: `shared/`, `internal/`, `tests/`
 - **The root `CHANGELOG.md` is an index**, not a changelog: a line saying
   each component keeps its own changelog and fragments, and a link to each

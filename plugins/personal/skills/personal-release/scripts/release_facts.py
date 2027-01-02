@@ -67,7 +67,7 @@ class FactsGitHub(github.GitHub):
 
     def dev_deployments(self, environment):
         """The latest deployments of any task, newest first, as (id, ref, commit). dev.yml's
-        aren't a promotion's, so deployments() passes over them."""
+        jobs make ones that aren't a promotion's, so deployments() passes over them."""
         path = f"repos/{self.name}/deployments?environment={quote(environment, safe='')}&per_page=30"
         listed = json.loads(self._gh([path], "GitHub can't be read"))
         return sorted(((int(d["id"]), d["ref"], d["sha"]) for d in listed), reverse=True)
@@ -300,15 +300,19 @@ class Facts:
         out = []
         for stage in config.stages:
             try:
-                holds = self.holds(config.environment(stage), stage == "dev")
+                holds = self.holds(config.environment(stage), stage == "dev", view.name != ".")
             except UNREAD as error:
                 holds = f"not checked: {said(error)}"
             out.append(f"stage {stage}: {holds}")
         return out
 
-    def holds(self, environment, dev):
+    def holds(self, environment, dev, component):
         """What a stage's GitHub environment last had deployed with success."""
         if dev:
+            if component:  # dev.py's record: a job's own says success when it deployed nothing
+                for deployment in self.github.deployments(environment, github.DEV_TASK) or ():
+                    if self.github.succeeded(deployment.id) is not None:
+                        return f"{clean(deployment.ref[:7])} (recorded by dev.yml)"
             for number, ref, commit in self.github.dev_deployments(environment):
                 if self.github.succeeded(number) is not None:
                     return f"{clean(commit[:7])} (deployed from {clean(ref)})"
@@ -587,7 +591,7 @@ def main(argv):
     print("\n== release tooling")
     rels = [p.relative_to(root).as_posix() for p in files]
     for rel in rels:
-        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/(changelog|cut|release|promote|branch|deploy)\.py$", rel) \
+        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/(changelog|cut|release|promote|branch|deploy|dev)\.py$", rel) \
                 or re.match(r"\.github/workflows/(.*(release|backport|publish|deploy|changelog).*|cut|promote|branch|dev|build)\.ya?ml$", rel):
             print(f"  {rel}")
     for rel in rels:

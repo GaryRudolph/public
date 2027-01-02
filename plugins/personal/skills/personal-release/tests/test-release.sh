@@ -377,6 +377,7 @@ expect_eq   "build_info.py --tag names the component" "$(python3 scripts/build_i
 expect_eq   "  ...--component too"                   "$(python3 scripts/build_info.py --component web/app)" "1.4.1-debug+$short ($code)"
 expect_eq   "  ...or BUILD_COMPONENT"                "$(BUILD_COMPONENT=api python3 scripts/build_info.py --label dev)" "0.3.0-dev+$short ($code)"
 expect_eq   "--env passes the component on"          "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -1)" "BUILD_COMPONENT=web/app"
+expect_eq   "  ...and what ends its artifacts' names" "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -2 | head -1)" "BUILD_SUFFIX=@web-app"
 expect_eq   "  ...and --field reads its version"     "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --field RELEASE)" "1.4.1"
 expect_fail "with no component named, refuses"       python3 scripts/build_info.py
 expect_grep "  ...listing them"                      "name one of api, web/app"
@@ -390,6 +391,29 @@ expect_eq   "  ...and a pair with no level is a bad command line" "$?" "2"
 
 # ...and the changelog check's half
 printf '\nchangelog.py check, in that repo, whose shared/ both components link\n'
+# a release's own commits, made in a copy so this repo stays at its candidates
+cp -R "$work/parts" "$work/released" && git init -q --bare "$work/released.git" && cd "$work/released" || exit 1
+git remote set-url origin "$work/released.git"
+manifest() {  # manifest <version> [<more JSON>]: api's, on one line
+    printf '{ "name": "x", "version": "%s"%s }\n' "$1" "${2:-}" > api/package.json
+}
+before=$(cat api/version.txt)
+schema=", \"schema_version\": \"$before\""  # the version's own text, under a key that only ends in it
+manifest "$before" "$schema" && git add -A && git commit -qm "a manifest" && git push -q origin main --tags
+cut_from=$(git rev-parse HEAD)
+expect_ok   "a release of both"                      python3 scripts/cut.py --type release --components "api:minor web/app:patch"
+expect_ok   "  ...whose commits need no fragment"    python3 scripts/changelog.py check --base "$cut_from" --require
+expect_eq   "  ...though they moved a manifest"      "$(git diff --name-only "$cut_from" -- api/package.json)" "api/package.json"
+after=$(cat api/version.txt)
+manifest "$after" ", \"schema_version\": \"$after\"" && git commit -qam "a schema version by hand"
+expect_fail "a key that only ends in version isn't it" python3 scripts/changelog.py check --base "$cut_from" --require
+git reset -q --hard HEAD~1
+manifest "$after" "$schema"', "dependencies": { "left-pad": "1.3.0" }' && git commit -qam "a dependency"
+expect_fail "a manifest changed past its version"    python3 scripts/changelog.py check --base "$cut_from" --require
+expect_grep "  ...needs a fragment"                  "api/ changed with no fragment of its own"
+manifest 9.0.0 && git commit -qam "a version by hand"
+expect_fail "  ...as does a version version.txt didn't move with" python3 scripts/changelog.py check --base HEAD~1 --require
+cd "$work/parts" || exit 1
 note() {  # note <component> <words>
     printf '```release-note:changed\n%s\n```\n' "$2" > "$1/.changelog/$2.txt"
 }
@@ -415,6 +439,17 @@ expect_grep "  ...is said to be read by no cut"      ".changelog/stray.txt is in
 expect_grep "  ...and counts for none"               "add <component>/.changelog/<name>.txt"
 git switch -q main && git switch -q -c own && printf 'y\n' > api/code.txt && note api own-change
 expect_ok   "a component's own change needs only its own" checked
+# PR 9's "Done when" line, the check's half
+git switch -q main && git switch -q -c wrong-one && mkdir -p api && printf 'y\n' > api/code.txt && note web/app elsewhere
+expect_fail "a change in api/ whose only fragment is in web/app/" checked
+expect_grep "  ...names api"                         "api/ changed with no fragment of its own; add api/.changelog/<name>.txt"
+if grep -qF "web/app links" "$work/out"; then fail "web/app was named too"; else pass "  ...and only api"; fi
+expect_ok   "  ...which no-changelog skips"          python3 scripts/changelog.py check --base main
+note api here
+expect_ok   "  ...and with one in api/, it passes"   checked
+git switch -q main && git switch -q -c notes-only && printf 'more\n' >> api/.changelog/README.md
+printf '# Changelog\n\nBy release.\n' > web/app/CHANGELOG.md.new && tail -n +2 web/app/CHANGELOG.md >> web/app/CHANGELOG.md.new && mv web/app/CHANGELOG.md.new web/app/CHANGELOG.md
+expect_ok   "only changelog files changed: none needed" checked
 # a section nobody dated is a candidate's until the component's own tag names it
 by_hand() {
     printf '# Changelog\n\n## [v0.3.0]\n\n### Added\n\n- An endpoint\n- By hand\n' > api/CHANGELOG.md
@@ -496,10 +531,22 @@ EOF
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"
             # actionlint 1.7.12 doesn't know concurrency's queue key yet either
-            if [ "$name" = promote ]; then echo "      - 'unexpected key \"queue\" for \"concurrency\" section'"; fi
+            case "$name" in dev|promote) echo "      - 'unexpected key \"queue\" for \"concurrency\" section'" ;; esac
         done
     } > .github/actionlint.yaml
     expect_ok "every template passes" actionlint
+    # Several components: ci.yml's jobs exactly as dev.yml's note gives them, and dev.yml
+    # without its top-level group, which setup.md has such a repo delete
+    cp .github/workflows/ci.yml "$work/ci.yml" && cp .github/workflows/dev.yml "$work/dev.yml"
+    sed '/^  build:$/,$d' "$work/ci.yml" > .github/workflows/ci.yml
+    sed -n '/^#     With several components it builds/,/^name:/p' "$work/dev.yml" | sed -n 's/^#       //p' >> .github/workflows/ci.yml
+    sed '/^concurrency:$/,/^  cancel-in-progress: false$/d' "$work/dev.yml" > .github/workflows/dev.yml
+    expect_eq "  ...dev.yml loses one block" "$(grep -c '^concurrency:' .github/workflows/dev.yml)" "0"
+    expect_eq "  ...and ci.yml's note is three jobs" "$(grep -cE '^  (changed|build|builds):$' .github/workflows/ci.yml)" "3"
+    expect_ok "every template passes, with several components" actionlint
+    cp "$work/ci.yml" .github/workflows/ci.yml && cp "$work/dev.yml" .github/workflows/dev.yml
+    # a job can't wait for a group its own run holds
+    expect_fail "  ...and no job of dev.yml's asks for the run's own group" grep -q '^      group: deploy-dev\b' .github/workflows/dev.yml
     # a component's stages share a group: the default queue of one would cancel a waiting promotion
     expect_ok "  ...and a waiting promotion isn't cancelled" grep -q '^      queue: max ' .github/workflows/promote.yml
     sed 's/^      label: dev$/      flavor: dev/' .github/workflows/dev.yml > "$work/dev.yml"
