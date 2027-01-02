@@ -591,7 +591,7 @@ def main(argv):
     print("\n== release tooling")
     rels = [p.relative_to(root).as_posix() for p in files]
     for rel in rels:
-        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/(changelog|cut|release|promote|branch|deploy)\.py$", rel) \
+        if re.search(r"(^|/)bump[-_]version\.|(^|/)scripts/(changelog|cut|release|promote|branch|deploy|dev)\.py$", rel) \
                 or re.match(r"\.github/workflows/(.*(release|backport|publish|deploy|changelog).*|cut|promote|branch|dev|build)\.ya?ml$", rel):
             print(f"  {rel}")
     for rel in rels:

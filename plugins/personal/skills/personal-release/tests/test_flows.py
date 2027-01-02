@@ -437,6 +437,9 @@ def names_in_release_json(base):
         raised = refusal(".github/release.json can't be used",
                          lambda: build_info.read_config(config(["api"], shared=shared)))
         check(f"  ...shared {shared}: {why}", why in raised.why)
+    locks = build_info.read_config(config(["api"], shared={"uv.lock": ["api"]}))[1]
+    check("a shared path may be a lockfile", build_info.components_touched(["uv.lock"], ["api"], locks),
+          {"api": ["uv.lock"]})
     found, shared = build_info.read_config(config(["api", "web/app"], shared={"internal/go": ["api"]}))
     check("a good one reads", ([c.environment("prod") for c in found.values()], shared),
           (["api-prod", "web-app-prod"], {"internal/go": ["api"]}))

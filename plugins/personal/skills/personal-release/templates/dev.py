@@ -146,7 +146,10 @@ class Dev:
         last = self.held(view.component().environment("dev"))
         if last and last != head:
             if not view.rev(last):  # deployed after this job's checkout
-                view.result("fetch", "-q", "--no-tags", "origin", "refs/heads/main")
+                if view.result("fetch", "-q", "--no-tags", "origin", "refs/heads/main").returncode != 0:
+                    raise Refusal("origin's main couldn't be fetched",
+                                  f"dev holds {last[:7]}, which may be newer than this run",
+                                  next="re-run the failed jobs")
             if view.rev(last) and view.is_ancestor(head, last):
                 return view, last
         return view, None

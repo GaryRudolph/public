@@ -11,7 +11,8 @@
 # shared one it links, since the commit it last deployed to dev, so a run that
 # failed or was replaced loses nothing. A merge that touches none still runs ci
 # and passes. Such a repo deletes the top-level `concurrency` block below, so
-# that one component never waits for another: each deploy has a group of its own.
+# that no component's deploy waits for another run's: each has a group of its
+# own. Within a run, every deploy still starts after the last build ends.
 #
 # What your own .github/workflows/ci.yml must accept to be called from here and
 # from release.yml:
@@ -58,6 +59,16 @@
 #             ref: ${{ github.sha }}
 #             label: debug
 #             component: ${{ matrix.part.component != '.' && matrix.part.component || '' }}
+#     and one job to require, since a `build <component>` check exists only on a
+#     pull request that touches the component:
+#         builds:
+#           needs: [changed, build]
+#           if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+#           runs-on: ubuntu-latest
+#           steps:
+#             - name: Fail unless every component this changes built
+#               if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+#               run: exit 1
 name: Dev
 
 on:
@@ -153,6 +164,8 @@ jobs:
           COMPONENT: ${{ matrix.part.component }}
         run: python3 scripts/dev.py check --component "$COMPONENT" >> "$GITHUB_OUTPUT"
 
+      # A component's store-<something> artifacts end the same way: fetch them as
+      # store-*${{ matrix.part.suffix }}, or another component's come too.
       - name: Fetch what was built
         if: steps.dev.outputs.deploy != 'false'
         uses: actions/download-artifact@v8

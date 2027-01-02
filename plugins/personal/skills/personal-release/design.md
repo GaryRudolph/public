@@ -167,7 +167,8 @@ A repo whose components share code adds the map of which links what, beside
 "shared": {"shared": ["api", "web/app"], "internal/auth": ["api"]}
 ```
 
-Each key is a plain folder path (a leading `.` is allowed, as for
+Each key is a plain folder path, or one file's such as a root `uv.lock` (a
+leading `.` is allowed, as for
 `.github/actions`), and each name in its list is a component. A key may be
 inside a component, as `api/contract` is, listing the clients that use it.
 
@@ -590,8 +591,9 @@ one component at its root gets one of each, every merge.
   finds them by name, so the caller job is named `build <component>`
 - **Concurrency.** The top-level group `deploy-dev`, never cancelled, is one
   run at a time: a repo with one component keeps it. With several it is
-  deleted ([setup.md](setup.md#several-components)), so one component never
-  waits for another, and each `deploy` job's own group,
+  deleted ([setup.md](setup.md#several-components)), so no component waits for
+  another run's deploy (within a run, each waits for every build), and each
+  `deploy` job's own group,
   `deploy-to-<environment>`, takes over. That group has `queue: max`, so no
   waiting deploy is cancelled by one that got there later. Jobs reach a group
   in no promised order, which is why `check` won't deploy over a newer merge
@@ -609,7 +611,7 @@ one component at its root gets one of each, every merge.
 | Needs no more than `contents: read` | A called workflow can't ask for more than its caller grants |
 | Cancels a run in progress only for a pull request | Cancelled `ci` jobs on `main` or a tag read as a failed commit |
 | Calls `build.yml` only on a pull request or the merge queue, with `label: debug` | It proves the code builds there; elsewhere the caller builds beside it |
-| With several components, calls it once for each that `dev.py plan --base` names, with `component` | The same, and only for what the pull request touches. The two jobs are at the head of `dev.yml` |
+| With several components, calls it once for each that `dev.py plan --base` names, with `component` | The same, and only for what the pull request touches. The three jobs are at the head of `dev.yml` |
 
 The job that calls it is named `ci`, which is what `ci(sha)` looks for.
 

@@ -233,7 +233,8 @@ def read_config(text):
 
     folders = {}
     for folder, linked in shared:
-        if not plain(folder, SHARED_PATH):
+        # no ref is made of it, so unlike a component it may end in ".lock": a root uv.lock
+        if not isinstance(folder, str) or not re.fullmatch(SHARED_PATH, folder):
             raise bad(f"shared folder '{clean(folder)}' isn't a plain folder path: no leading '/' or '-', "
                       "no '..', no trailing '/'")
         if not isinstance(linked, list) or not linked or any(

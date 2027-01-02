@@ -1239,6 +1239,14 @@ def dev_deploys(base):
     part.record("api")
     late = dev.Dev(build_info.Repo(clone), fake, run_id="7")
     check("a newer merge this job never checked out is still seen", late.check("api")[1], latest)
+    unfetched = base / "dev-unfetched"
+    World.git_in(base, "clone", "-q", str(world.origin), str(unfetched))
+    World.git_in(unfetched, "reset", "-q", "--hard", older)
+    newest = merge(world, "api/code.txt")
+    part.record("api")
+    World.git_in(unfetched, "remote", "set-url", "origin", str(base / "gone"))
+    stuck = dev.Dev(build_info.Repo(unfetched), fake, run_id="7")
+    refusal("origin's main couldn't be fetched", lambda: stuck.check("api"))
 
     print("\ndev.py, as dev.yml and ci.yml run it")
     real, here, real_env = dev.connect, Path.cwd(), os.environ.get("GITHUB_RUN_ID")

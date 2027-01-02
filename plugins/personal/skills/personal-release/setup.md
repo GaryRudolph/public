@@ -123,8 +123,8 @@ above and the fragments below, with these differences.
    that link it; `api/contract` goes there with the clients that use it
    (`"shared": {"api/contract": ["web"]}`). The changelog check and the dev
    build read it, so `build_info.py` is copied beside `changelog.py`. A path
-   outside every component and shared folder, a root lockfile say, builds
-   nothing.
+   outside every component and `shared` key builds nothing, so list a root
+   lockfile there too, with the components it locks (`"uv.lock": ["api"]`).
 4. Create each stage's GitHub environment for each component,
    `<component>-<stage>` with each `/` a `-` (`api-prod`, `web-app-prod`).
    `release` stays one.
@@ -137,11 +137,11 @@ above and the fragments below, with these differences.
    the top-level `concurrency` block; each component's deploy has a group of
    its own. With no `dev` stage in any component, leave `dev.yml` out and keep
    `ci.yml`'s `push` trigger on `main`.
-8. Give `ci.yml` the two jobs the head of
+8. Give `ci.yml` the three jobs the head of
    [`templates/dev.yml`](templates/dev.yml) lists, so a pull request builds
-   each component it touches. Of `ci.yml`'s jobs, require only those that
-   always run, never a `build <component>` one: a pull request that doesn't
-   touch the component never reports it.
+   each component it touches. Require `builds`, which fails when any of those
+   builds did, and never a `build <component>` check: a pull request that
+   doesn't touch the component never reports it.
 
 ## Changelog fragments
 

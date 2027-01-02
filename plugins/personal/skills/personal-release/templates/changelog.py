@@ -447,7 +447,7 @@ def follows_version(root, base, path, version_file):
     if before is None or after is None:
         return False
     before, after = before.split("\n"), after.split("\n")
-    field = re.compile(rf'("?version"?\s*[:=]\s*"){re.escape(old)}(?=")')
+    field = re.compile(rf'(?<![\w-])("?version"?\s*[:=]\s*"){re.escape(old)}(?=")')
     return len(before) == len(after) and all(
         was == now or field.sub(lambda m: m.group(1) + new, was) == now for was, now in zip(before, after))
 

@@ -397,12 +397,18 @@ git remote set-url origin "$work/released.git"
 manifest() {  # manifest <version> [<more JSON>]: api's, on one line
     printf '{ "name": "x", "version": "%s"%s }\n' "$1" "${2:-}" > api/package.json
 }
-manifest "$(cat api/version.txt)" && git add -A && git commit -qm "a manifest" && git push -q origin main --tags
+before=$(cat api/version.txt)
+schema=", \"schema_version\": \"$before\""  # the version's own text, under a key that only ends in it
+manifest "$before" "$schema" && git add -A && git commit -qm "a manifest" && git push -q origin main --tags
 cut_from=$(git rev-parse HEAD)
 expect_ok   "a release of both"                      python3 scripts/cut.py --type release --components "api:minor web/app:patch"
 expect_ok   "  ...whose commits need no fragment"    python3 scripts/changelog.py check --base "$cut_from" --require
 expect_eq   "  ...though they moved a manifest"      "$(git diff --name-only "$cut_from" -- api/package.json)" "api/package.json"
-manifest "$(cat api/version.txt)" ', "dependencies": { "left-pad": "1.3.0" }' && git commit -qam "a dependency"
+after=$(cat api/version.txt)
+manifest "$after" ", \"schema_version\": \"$after\"" && git commit -qam "a schema version by hand"
+expect_fail "a key that only ends in version isn't it" python3 scripts/changelog.py check --base "$cut_from" --require
+git reset -q --hard HEAD~1
+manifest "$after" "$schema"', "dependencies": { "left-pad": "1.3.0" }' && git commit -qam "a dependency"
 expect_fail "a manifest changed past its version"    python3 scripts/changelog.py check --base "$cut_from" --require
 expect_grep "  ...needs a fragment"                  "api/ changed with no fragment of its own"
 manifest 9.0.0 && git commit -qam "a version by hand"
@@ -536,7 +542,7 @@ EOF
     sed -n '/^#     With several components it builds/,/^name:/p' "$work/dev.yml" | sed -n 's/^#       //p' >> .github/workflows/ci.yml
     sed '/^concurrency:$/,/^  cancel-in-progress: false$/d' "$work/dev.yml" > .github/workflows/dev.yml
     expect_eq "  ...dev.yml loses one block" "$(grep -c '^concurrency:' .github/workflows/dev.yml)" "0"
-    expect_eq "  ...and ci.yml's note is two jobs" "$(grep -cE '^  (changed|build):$' .github/workflows/ci.yml)" "2"
+    expect_eq "  ...and ci.yml's note is three jobs" "$(grep -cE '^  (changed|build|builds):$' .github/workflows/ci.yml)" "3"
     expect_ok "every template passes, with several components" actionlint
     cp "$work/ci.yml" .github/workflows/ci.yml && cp "$work/dev.yml" .github/workflows/dev.yml
     # a job can't wait for a group its own run holds

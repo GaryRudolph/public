@@ -66,7 +66,8 @@ jobs:
 
       # Store what can't be a Release file, here, after the tests: push an image by
       # digest, upload an app to TestFlight or Play's internal track. Download
-      # those from build.yml's store-<something> artifacts into another folder. Give this
+      # those from build.yml's store-<something> artifacts into another folder (with
+      # several components their names end in @<component>: match store-*). Give this
       # job the `environment:` that holds those secrets, and have each step add
       # to release-records.json, a JSON list such as
       #   [{"kind": "image", "name": "us-docker.pkg.dev/foo/api/foo-api", "digest": "sha256:41ab..."},
