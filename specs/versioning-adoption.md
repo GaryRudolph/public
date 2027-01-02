@@ -1,10 +1,10 @@
 # Versioning adoption
 
-Status: approved 2027-01-02, not started. Owner: not needed.
+Status: finished, 2027-01-02 19:21 UTC. m1 to m7 done; PRs 1 to 9 merged (PRs 1 and 8 by the root through the gate, the rest by the Owner or on their word); the closing PR (row 10) lands this file. Spent ~$113 (Budget line). Next, outside the run: the review of `main` (D19), and the five adoption handoffs, ghx first. Owner: not needed.
 Run branch: `claude/kestrel/plan`
-Root: none yet
+Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
-Budget: about $50 for the run (API-equivalent). Spent: none.
+Budget: about $120 for the run (API-equivalent), raised from $105 at check-in 4 (D60) and from $85 at check-in 3 (D49). Spent ~$113 before the closing PR: root ~$31; children ~$82 (PR 1 $8.60, PR 2 $2.30, PR 3 $13.50, PR 4 $11.80, PR 5 $12.00, PR 6 $9.30, PR 7 $11.10, PR 8 $3.20, PR 9 $10.10). The review of `main` is outside it (D19).
 
 ## Goal
 
@@ -91,16 +91,19 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | - | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | - | |
-| 2 | - | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | - | |
-| 3 | - | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` | - | |
-| 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
-| 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
-| 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
-| 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
+| 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | merged, d28e65c | session_01BNKwNb43qaATYMJZSHFteP |
+| 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
+| 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
+| 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, f52c5cc, on the Owner's word (C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
+| 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
+| 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | merged, 1ef593d, on the Owner's word (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
+| 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
+| 9 | [#270](https://github.com/GaryRudolph/public/pull/270) | `feature/m7-dev-components` | `main` | m7.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 145d6ba, by the Owner (C30) | session_01BNKwNZRHia1WQbPwFPaDdG |
+| 10 | - | `claude/kestrel/plan` | `main` | - | `[skim]` | -, the closing PR: this file, its history and the plan's row in `specs/README.md` | - |
 
-PR 1 is Markdown and the generated Cursor rule, which this repo's
-`Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
+PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
+repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
 touches scripts, templates, tests or `agents/`, which stay with the Owner.
 
 ## Done when
@@ -113,241 +116,94 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - PR 4: against the fake GitHub, `promote.py --tag latest --stage prod --dry-run` names the newest release tag and lists `test`, `staging`, `beta`, `prod` in that order, leaving out a stage the repo doesn't have; the real run records three deployments and moves no pointer for a tag that isn't the newest. `actionlint` passes on all six workflow templates. A real run of each script writes a summary with its asked, did and next lines, and no template step is named for a script file.
 - PR 5: `test_flows.py` passes for flows 2, 4 and 5: the tags come out `v0.2.1+2`, `v0.2.2` and `v0.2.1`, the build codes `146602`, `146602` and `146501`; a cut on `main` while a release branch is open exits non-zero with a summary that names the branch and prints an agent prompt.
 - PR 6: in a scratch repo with `api/` and `web/app/`, `cut.py --components "api:minor web/app:patch"` makes one commit and the tags `api/v0.3.0-rc.1` and `web/app/v1.4.1-rc.1`; the changelog check fails a change under a shared folder that has a fragment in only one of the two components linking it.
-- PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own.
+- PR 7: read: `migrate.md` has a section for each starting point (today's standard, tag-derived, run-number build codes, no versions at all), each ending in the files to copy and the one-time commands; `personal-release/templates/` no longer has `bump_version.py`; `specs/versioning-standard.md` points at the standard and keeps no rule of its own; `versioning-platforms.md` and `deploy.py` say that on npm, PyPI and VS Code only `prod` publishes `X.Y.Z`, and that `prod` moves npm's `beta` tag.
+- PR 8: read: each of D12 to D17 and each reading m3.s4 lists is stated once in `standards/`; `grep -n "receiv" standards/versioning.md` finds no line that decides when a version is used up; `make -C agents versioning-flows` rewrites nothing; no link to a heading in the three files is broken.
+- PR 9: in a scratch repo with `api/`, `web/app/` and a shared folder both link, the commit range of a change in `api/` names `api` alone, one in the shared folder names both, one in a root doc names none, and a component whose last `dev` deploy failed is named again by the next merge; the changelog check fails a change in `api/` whose only fragment is in `web/app/`; `actionlint` passes on every template; the single-component tests are unchanged. Read: `migrate.md` ends with "Report back", which says when, what counts, the form, what stays private and who acts on it, and no other file repeats it.
 
 ## Decision log
 
-None yet.
+D1 to D11, D18, D20 to D48 and D50 to D59 are settled and in [the history](versioning-adoption-history.md#decision-log).
+
+- **D12, one-way (Owner, 2027-01-02): a store release stays a pre-release until the store approves it.** The same `prod` promotion, dispatched again, then publishes it. No dispatch type of its own. From C7. PRs 4, 8.
+- **D13, one-way (Owner, 2027-01-02): an npm release skips `beta`.** Only `prod` publishes `X.Y.Z`; candidates still go to the `beta` dist-tag. From C9. PRs 4, 8.
+- **D14, one-way (Owner, 2027-01-02): a release branch can also close when nothing was cut on it, or everything cut on it was withdrawn.** A branch with a published or submitted release still closes only after its merge back. The dry run lists the commits `main` doesn't have. From C10. PRs 5, 8.
+- **D15, one-way (Owner, 2027-01-02): a version is used up when its GitHub Release is published at `prod`.** Testers don't count. An artifact whose tag is its publication stays used up at the cut. From C6. PR 8.
+- **D16, one-way (Owner, 2027-01-02): an agent needs the Owner's word to cut and to promote past `test`, and the word can be given in advance.** In a plan or in chat, naming the component and the stage. From C8. PRs 4, 8.
+- **D17, one-way (Owner, 2027-01-02): no build code override for an Android hotfix.** Its Play upload goes straight to production when the internal track holds a higher code. Google's docs don't cover that last case, so the first Android app to ship checks it live. From C11. PRs 4, 8.
+- **D19, one-way (Owner, 2027-01-02): `main` is reviewed after this run, in a session of its own with its own budget.** The whole range since `f334cef`, in slices. No later check-in of this run runs a main review. From C15.
+- **D49, one-way (Owner, 2027-01-02): `dev.yml` is built for a repo with several components, in this run, and the budget goes up to about $105.** New milestone m7, PR 9. From C26.
+- **D60, one-way (Owner, 2027-01-02): the budget goes up to about $120, for the closing PR and the run's end.** From C32.
 
 ## Deviations
 
-None yet.
+1. **PR branches keep the plan's names.** Plan: the PRs table names `feature/m1-versioning-standard` and so on. Reality: the orchestrator's file.md would name them `claude/kestrel/pr<n>`. Did: kept the table's names, since those are the branches the Owner approved.
+5. **env: the worker guard denies `make -C agents test-release`.** It matches on the target's name. Did: workers run `make -C agents -j4 -O validate test`, which covers it.
+16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`. The rest goes to m7.s2 (PR 9), which rewrites the same lines: `monorepo.md`, `setup.md` step 9, the `api/contract` line (C25) and the lines that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
+19. **PR 9's follow-ups.** The check now wants a fragment in every component a change touches, and the standard said so only for shared code: the two bullets that state it are fixed in PR 9, as is live check 10, which also settles two things the driver couldn't test. m7.s3 says to cite the public-repo rule from where it lives, and no standard states it, so `migrate.md` says it in a sentence. Left for the review of `main` (D19): a line in the standard about private names in public repos, and `changelog.py check --base`, which flags a first candidate's own entries where no earlier release section exists.
 
 ## Check-in queue
 
-None yet.
+None open. The items of check-ins 1 to 4 are in [the history](versioning-adoption-history.md#check-in-items).
 
 ## Steps
 
-### ⬜ m1 - The standard, in force
+### ✅ m1 - The standard, in force (done)
 
-The standards describe the new flow, and nothing in them still describes the old one.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ⬜ s1 - [deep] Audit the draft's rules
+- ✅ s1 - [deep] Audit the draft's rules: `5b7f115`, PR 1 ([#262](https://github.com/GaryRudolph/public/pull/262))
+- ✅ s2 - [exec] Write the standard: `ae111fe`, PR 1 ([#262](https://github.com/GaryRudolph/public/pull/262))
+- ✅ s3 - [exec] Bring the citing standards into line: `35392c9`, PR 1 ([#262](https://github.com/GaryRudolph/public/pull/262))
+- ✅ s4 - [exec] core.md, the skill's prose and the READMEs: `da1ae31`, PR 1 ([#262](https://github.com/GaryRudolph/public/pull/262))
+- ✅ s5 - [exec] Move the flow pictures into the plugin: `10360c1`, PR 2 ([#263](https://github.com/GaryRudolph/public/pull/263))
 
-Run `personal-mvb` (read its `SKILL.md` and `reference.md`; it is
-user-invoked) over every directive in `specs/versioning-standard.md`. Give
-each one verdict. A rule the Owner decided in the walk (tradeoffs §12
-"Decided") that comes out `change` or `cut` is not applied: it goes to the
-check-in queue as a decision with the verdict as its recommendation. Every
-other verdict is applied in s2. The one-line list goes in PR 1's review
-guide under `MVB`.
+### ✅ m2 - A cut, for one component on `main` (done)
 
-Checkpoint: the verdict list, since s2 writes only what survives it.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ⬜ s2 - [exec] Write the standard
+- ✅ s1 - [deep] Design note: how the tooling reads state: `3f20a97`, PR 3 ([#264](https://github.com/GaryRudolph/public/pull/264))
+- ✅ s2 - [exec] `build_info.py`: `130e474`, PR 3 ([#264](https://github.com/GaryRudolph/public/pull/264))
+- ✅ s3 - [exec] `cut.py` and `cut.yml`, on `main`: `b4ae680`, PR 3 ([#264](https://github.com/GaryRudolph/public/pull/264))
 
-Replace `standards/versioning.md` with the draft, applying s1's verdicts,
-and split it in three so each is one load: `versioning.md` (words, regimes,
-version and build, stages, cut, release, promote, failures, components,
-release branches, workflows), `versioning-platforms.md` (per-platform
-surfaces, app flavors, the grammars and bake-in table carried from today's
-file, model and data assets) and `versioning-flows.md` (the worked flows;
-its pictures arrive in s5, so it links the tables only until then). Links
-stay inside `standards/`. The split is the root's call to reverse if the
-core file reads better whole: log it either way. Every mechanism keeps its
-**Why:** line from the draft, first under its heading: a rule whose intent
-can't be stated in a sentence or two is one s1 should have cut.
+### ✅ m3 - A tag is built once and promoted (done)
 
-Check: no heading another file links to disappears without its link being
-updated (`grep -rn "versioning.md#" plugins/ agents/ README.md`).
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ⬜ s3 - [exec] Bring the citing standards into line
+- ✅ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract: `1581c84`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s2 - [exec] `release.yml` and the manifest: `47d111d`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s3 - [exec] `promote.py` and `promote.yml`: `7926505`, PR 4 ([#265](https://github.com/GaryRudolph/public/pull/265))
+- ✅ s4 - [exec] Write check-in 1's answers into the standard: `3d9278a`, PR 8 ([#266](https://github.com/GaryRudolph/public/pull/266))
 
-- `git.md`: the Versioning headlines, the release branch naming line and
-  the hotfix references now describe short-lived release branches
-- `architecture.md`: the health `build` object (the labelled version, the
-  build code formula, `environment` read at deploy time), and Environment
-  Domains, where `staging` (`.show`) is an
-  optional stage between `test` and `beta`, with its own server
-  environment (Q1)
-- `documentation.md`: a shared-code change needs a fragment in every
-  component that links it; the root `CHANGELOG.md` is an index; a generated
-  SVG is allowed where Mermaid can't draw the diagram, with its generator
-  and data committed
-- `gcp.md`, `infrastructure.md`, `go/architecture.md`: the one mention each
-- `standards/README.md`: the Versioning entry, and entries for the two new
-  files (the docs map requires them)
+### ✅ m4 - Release branches (done)
 
-#### ⬜ s4 - [exec] core.md, the skill's prose and the READMEs
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-- `core.md`: the Branching and Versioning bullets, inside the 14,500
-  character cap, then `make -C agents cursor-core-rule`
-- `personal-release/SKILL.md` and `setup.md`: the cut, promote and branch
-  flows, the dry run, and the rule that an agent cuts or promotes to `prod`
-  only on the Owner's word. Until m2 to m5 land, the skill says which
-  template each flow waits for. No frontmatter change
-- `plugins/personal/README.md`'s `personal-release` section, and any
-  example in `plugins/README.md` or the root `README.md` that shows a
-  version string or the release flow
+- ✅ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at`: `21c3de5`, PR 5 ([#267](https://github.com/GaryRudolph/public/pull/267))
+- ✅ s2 - [exec] The locks and the refusals: `2bff11a`, PR 5 ([#267](https://github.com/GaryRudolph/public/pull/267))
 
-Check: `make -C agents -j4 -O validate test`.
+### ✅ m5 - Components (done)
 
-#### ⬜ s5 - [exec] Move the flow pictures into the plugin
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-Move `specs/versioning-flows/flows.json` and the SVGs to
-`standards/versioning-flows/`, and `generate.py` to
-`personal-release/scripts/flows.py` reading that folder. Add
-`make -C agents versioning-flows` and run its `--check` from
-`test-release`. Link the pictures from `versioning-flows.md`. Remove
-`specs/versioning-flows/`.
+- ✅ s1 - [exec] Component tags and a cut of several: `7f51e77`, PR 6 ([#268](https://github.com/GaryRudolph/public/pull/268))
+- ✅ s2 - [exec] Shared-code fragments and the changelog index: `17a7050`, PR 6 ([#268](https://github.com/GaryRudolph/public/pull/268))
 
-### ⬜ m2 - A cut, for one component on `main`
+### ✅ m6 - The adoption kit (done)
 
-A single-component repo can cut a candidate and a release with the new script, and every build reads the new string.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ⬜ s1 - [deep] Design note: how the tooling reads state
+- ✅ s1 - [exec] `release_facts.py` and `personal-new-project`: `ba276dd`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s2 - [exec] `migrate.md`: `8b64f70`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s3 - [fast] Retire the old pieces and close the specs: `11b7830`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
+- ✅ s4 - [exec] One `beta` rule for every registry: `259d24a`, PR 7 ([#269](https://github.com/GaryRudolph/public/pull/269))
 
-Write `personal-release/design.md`. It settles, with the options and the
-choice for each: how "published", "the last published release" and "a
-release in flight" are read (tags, GitHub Releases, deployments); how a
-release branch and its branch point are found for the build code; the
-manifest a tag's GitHub Release carries; the module layout (`cut.py`,
-`promote.py`, `branch.py`, `build_info.py`, `github.py`) with constructor
-injection so tests fake GitHub; the run summary format for a dry run, for
-a real run (asked, did, build, now, next) and for a refusal with its agent
-prompt, and the rule that a workflow step is named for what it does; and how `test_flows.py` turns a flow
-in `flows.json` into a scratch repo and expected outputs. Add to
-`flows.json` whatever fields the tests need (each cut's inputs and expected
-tag, version and build code).
+### ✅ m7 - `dev.yml` for several components (done)
 
-Checkpoint: the state model and module layout, which m2.s3 to m5 build on.
+Folded into [`versioning-adoption-history.md`](versioning-adoption-history.md).
 
-#### ⬜ s2 - [exec] `build_info.py`
-
-The label (`-debug`, `-dev`, `-rc.N`, none) from who is building and which
-tag (`-dev` only when `dev.yml` says so; `-debug` is the default), the
-short SHA, `.dirty`, and the build code: the commit count at the branch
-point times 100, plus commits since, plus `build-offset.txt`. Prints the
-full string and each part, for a Makefile, a CI step or an IDE build phase
-to call. Tests in `test-release.sh`.
-
-#### ⬜ s3 - [exec] `cut.py` and `cut.yml`, on `main`
-
-`--type rc|release|bump`, `--level major|minor|patch` (default `patch`, relative
-to the last published release; `bump` raises `version.txt` with a commit and
-no tag, and a later cut never goes below it), `--dry-run` (the default in the workflow). Writes
-`version.txt` and the fields that follow it, folds fragments into the
-version's section (extending `changelog.py` to add to an existing section),
-commits, tags, bumps to the next patch after a release, pushes atomically.
-Replaces `bump_version.py`; its tests move over. `test_flows.py` passes
-flows 1 and 3.
-
-### ⬜ m3 - A tag is built once and promoted
-
-The tag a cut pushes is built, shelved and promoted by templates a repo can copy.
-
-#### ⬜ s1 - [exec] `build.yml`, `dev.yml` and the `ci.yml` contract
-
-`build.yml` as a called workflow with the inputs the others pass (the ref,
-the label). `dev.yml` calling `ci.yml` and `build.yml` side by side and
-deploying only when both pass. The template states what a repo's own
-`ci.yml` must accept to be called. Each typed input's description shows a
-sample.
-
-#### ⬜ s2 - [exec] `release.yml` and the manifest
-
-On a release tag: check the tag against `version.txt`, call `ci.yml` and
-`build.yml`, attach the artifacts and the manifest to the tag's GitHub
-Release (a draft, for a candidate and a release alike), dispatch
-`promote.yml` for the stage the repo reaches by itself: `test`, or `prod`
-in a repo with neither `test` nor `beta`, read from one setting. Confirm by test that a `+` in a tag survives in a
-release download URL, since a Homebrew formula and a Scoop manifest would
-carry one; if it doesn't, log the deviation and keep `+N` to store apps.
-
-#### ⬜ s3 - [exec] `promote.py` and `promote.yml`
-
-`--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
-`beta`. Earlier stages that are behind are brought along first, and none is
-lowered. Records a deployment per stage. At `prod`: what can refuse, then
-the GitHub Release is published, then pointers, forward only. A promotion
-also sets the Release's state from the furthest stage reached: a draft in
-`test`, a pre-release in `staging` and `beta`, published at `prod` (Q4). Each step
-skips what is done. The deploy itself is a hook the repo fills in per
-artifact type; the template ships the CLI case (tap and bucket, with the
-`-beta` formula) as the worked one, with the non-prod tap's `foo-test` and
-`foo-staging` for a CLI tied to a server environment.
-
-### ⬜ m4 - Release branches
-
-A hotfix, a store rejection and a release of an earlier candidate all work, on one kind of branch.
-
-#### ⬜ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at`
-
-`branch.yml -f action=open|close`, from `main` or from the branch. Open
-creates `release/<component>/vX.Y` at a tag (`latest` by default) and
-refuses a second one. Close checks the release was promoted to `prod` and
-the branch's PR merged, merges that PR itself only when it is open, up to
-date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
-or a commit, opens the branch itself when `main` has moved past, and on a
-release branch tags the next patch, or with `--level build` the same
-version again as `+N`, which it refuses once anybody has received that
-version.
-
-#### ⬜ s2 - [exec] The locks and the refusals
-
-`cut.py` refuses on `main` while the component has a release branch open,
-and while its last release isn't promoted to `prod`; `promote.py` moves
-only the branch's tags while one is open. Every refusal's summary names the
-precondition and prints a prompt to hand an agent. `test_flows.py` passes
-flows 2, 4 and 5.
-
-### ⬜ m5 - Components
-
-A repo with several components cuts and promotes each on its own, or several in one cut.
-
-#### ⬜ s1 - [exec] Component tags and a cut of several
-
-`--component`, path-prefixed tags and branch names, `release.yml` reading
-the component from the tag's prefix, and `--components "api:minor
-web/app:patch"`: one commit, one tag each, tags pushed three at a time.
-
-#### ⬜ s2 - [exec] Shared-code fragments and the changelog index
-
-The changelog check reads a map of shared folders to the components that
-link them and fails a shared change that lacks a fragment in any of them.
-`changelog-index.md` is the root `CHANGELOG.md` a multi-component repo
-copies.
-
-### ⬜ m6 - The adoption kit
-
-Everything a per-repo handoff needs to point at.
-
-#### ⬜ s1 - [exec] `release_facts.py` and `personal-new-project`
-
-The facts script reports the new things: the labelled build string, the
-last published release, a release in flight, an open release branch, what
-each stage holds. `personal-new-project` scaffolds `version.txt`, the
-workflow templates and, for a monorepo, the changelog index. It asks
-which stages the project has (the default is `dev` and `prod`) and which
-artifacts it ships, writes the repo's stage list where m2.s1's design note
-puts it, and lists the GitHub environments to create, so a new repo is on
-the standard from its first commit and never needs `migrate.md`.
-
-#### ⬜ s2 - [exec] `migrate.md`
-
-One section per starting point found in the audit (tradeoffs §3): a repo
-on today's standard; a repo that derives versions from tags; a repo whose
-build number is a CI run number and needs `build-offset.txt`; a repo with
-no versions that deploys `main`; an app that uploads every flavor on every
-merge. Each ends in the files to copy and the one-time commands.
-
-#### ⬜ s3 - [fast] Retire the old pieces and close the specs
-
-Remove `bump_version.py`. Shrink `specs/versioning-standard.md` to a
-pointer at the standard. Set the tradeoffs doc's status to decided and
-applied. Update `specs/README.md`, the skill and plugin READMEs, and
-`AGENTS.md`'s docs table for the new standards files and templates.
+- ✅ s1 - [exec] Build and deploy the components that changed: `4494e3e`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
+- ✅ s2 - [exec] The changelog check by component, and the setup that describes it: `3d50c1f`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
+- ✅ s3 - [exec] The report back from an adopting repo: `20dd524`, PR 9 ([#270](https://github.com/GaryRudolph/public/pull/270))
 
 ## Open questions
 
