@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for templates/bump_version.py, templates/changelog.py, and
-# scripts/release_facts.py against
+# Tests for templates/build_info.py, templates/changelog.py,
+# templates/bump_version.py and scripts/release_facts.py against
 # fixture repos, and that the versioning standard's flow pictures match
 # flows.json (scripts/flows.py). Needs only git and python3.
 set -uo pipefail
@@ -10,11 +10,14 @@ bump="$here/../templates/bump_version.py"
 facts="$here/../scripts/release_facts.py"
 changelog="$here/../templates/changelog.py"
 flows="$here/../scripts/flows.py"
+build="$here/../templates/build_info.py"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # Fixture repos read only their own config: the host's hooks, signing and
 # includes (a runner sets core.hooksPath) would change the commits under test.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+# The host's build label, CI summary and gh settings are not the tests'.
+unset BUILD_LABEL BUILD_TAG GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
 failures=0
 pass() { printf '  ok    %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1" >&2; failures=$((failures + 1)); }
@@ -213,6 +216,87 @@ printf 'y\n' >> work.txt
 expect_ok   "facts on a dirty tree"                  python3 "$facts"
 expect_grep "  ...dirty build-version"               "2.4.0+$sha.dirty ($count)"
 if grep -qiE 'recommend|should (bump|release)' "$work/out"; then fail "facts made a recommendation"; else pass "facts make no recommendation"; fi
+
+printf '\nbuild_info.py\n'
+fresh() {  # fresh <name> <version>: a repo on main with two commits and version.txt
+    local repo="$work/$1"
+    rm -rf "$repo"
+    mkdir -p "$repo"
+    cd "$repo" || exit 1
+    git init -q && git symbolic-ref HEAD refs/heads/main
+    git config user.email t@example.com && git config user.name test
+    printf '%s\n' "$2" > version.txt
+    git add version.txt && git commit -qm "start" && git commit -qm "second" --allow-empty
+}
+fresh build 0.2.1
+s=$(git rev-parse --short=7 HEAD)
+expect_ok   "no flag is a debug build"               python3 "$build"
+expect_eq   "  ...count x 100"                       "$(cat "$work/out")" "0.2.1-debug+$s (200)"
+expect_eq   "--label dev"                            "$(python3 "$build" --label dev)" "0.2.1-dev+$s (200)"
+expect_eq   "BUILD_LABEL does the same"              "$(BUILD_LABEL=dev python3 "$build")" "0.2.1-dev+$s (200)"
+expect_eq   "  ...a flag wins"                       "$(BUILD_LABEL=dev python3 "$build" --label debug)" "0.2.1-debug+$s (200)"
+expect_eq   "  ...empty counts as unset"             "$(BUILD_LABEL='' BUILD_TAG='' python3 "$build")" "0.2.1-debug+$s (200)"
+full=$(git rev-parse HEAD)
+expect_eq   "--env prints every part"                "$(python3 "$build" --env | tr '\n' '|')" \
+    "VERSION=0.2.1-debug|SHA=$s|BUILD_CODE=200|BUILD_VERSION=0.2.1-debug+$s|RELEASE=0.2.1|COMMIT=$full|DIRTY=false|"
+expect_eq   "--field prints one"                     "$(python3 "$build" --field BUILD_CODE)" "200"
+git tag -a v0.2.1-rc.1 -m v0.2.1-rc.1
+expect_eq   "a tagged commit with no flag is debug"  "$(python3 "$build")" "0.2.1-debug+$s (200)"
+expect_eq   "--tag of a candidate"                   "$(python3 "$build" --tag v0.2.1-rc.1)" "0.2.1-rc.1+$s (200)"
+expect_eq   "BUILD_TAG does the same"                "$(BUILD_TAG=v0.2.1-rc.1 python3 "$build")" "0.2.1-rc.1+$s (200)"
+git tag v0.2.1 && git tag v0.2.1+2
+expect_eq   "--tag of a release has no label"        "$(python3 "$build" --tag v0.2.1)" "0.2.1+$s (200)"
+expect_eq   "  ...nor does a +N"                     "$(python3 "$build" --tag v0.2.1+2)" "0.2.1+$s (200)"
+expect_fail "--tag refuses a tag that isn't there"   python3 "$build" --tag v0.2.1-rc.9
+expect_grep "  ...says so"                           "Refused to stamp the build: there is no tag v0.2.1-rc.9"
+expect_grep "  ...and that nothing happened"         "Did: nothing"
+expect_fail "--tag refuses what isn't a tag name"    python3 "$build" --tag=--help
+git tag v0.3.0
+expect_fail "--tag refuses another version's tag"    python3 "$build" --tag v0.3.0
+expect_grep "  ...naming version.txt"                "version.txt holds 0.2.1"
+printf 'x\n' > untracked.txt
+expect_eq   "a dirty tree says so"                   "$(python3 "$build")" "0.2.1-debug+$s.dirty (200)"
+expect_eq   "  ...in DIRTY too"                      "$(python3 "$build" --field DIRTY)" "true"
+rm untracked.txt
+git commit -qm third --allow-empty
+expect_fail "--tag refuses a tag that isn't at HEAD" python3 "$build" --tag v0.2.1
+expect_grep "  ...says so"                           "v0.2.1 isn't at HEAD"
+printf '1000\n' > build-offset.txt && git add build-offset.txt && git commit -qm offset
+expect_eq   "build-offset.txt is added"              "$(python3 "$build" --field BUILD_CODE)" "1400"
+printf '1e3\n' > build-offset.txt
+expect_fail "refuses a build-offset.txt that isn't a number" python3 "$build"
+git checkout -q -- build-offset.txt
+git rm -q build-offset.txt && git commit -qm "drop the offset"      # 5 commits on main
+printf 'v0.2.1\n' > version.txt
+expect_fail "refuses a version.txt that isn't X.Y.Z" python3 "$build"
+git checkout -q -- version.txt
+
+git switch -q -c topic && git commit -qm one --allow-empty && git commit -qm two --allow-empty
+expect_eq   "a branch counts from where it left main" "$(python3 "$build" --field BUILD_CODE)" "502"
+git switch -q main && git commit -qm later --allow-empty && git switch -q topic
+expect_eq   "  ...not from where main is now"        "$(python3 "$build" --field BUILD_CODE)" "502"
+git merge -q --no-ff --no-edit main
+expect_eq   "  ...and merging main in counts once"   "$(python3 "$build" --field BUILD_CODE)" "503"
+git tag v0.2.1+3
+git switch -q main && git branch -qD topic && git switch -q --detach v0.2.1+3
+expect_eq   "  ...the tag keeps it, branch gone"     "$(python3 "$build" --tag v0.2.1+3 --field BUILD_CODE)" "503"
+git switch -q main && git switch -q -c long
+n=0; while [ "$n" -lt 100 ]; do git commit -qm c --allow-empty; n=$((n + 1)); done
+git tag v0.2.1+4
+expect_eq   "a debug build goes past 99 commits"     "$(python3 "$build" --field BUILD_CODE)" "700"
+expect_fail "a tag's build refuses past 99"          python3 "$build" --tag v0.2.1+4
+expect_grep "  ...says to bring it back"             "bring the branch back to main and cut from main"
+
+git clone -q --depth 1 "file://$work/build" "$work/shallow" && cd "$work/shallow" || exit 1
+expect_fail "refuses a shallow clone"                python3 "$build"
+expect_grep "  ...naming the fixes"                  "git fetch --unshallow (in a workflow, checkout with fetch-depth: 0)"
+fresh nomain 0.1.0
+git branch -m trunk
+expect_fail "refuses with no main to count from"     python3 "$build"
+expect_grep "  ...says so"                           "there is no main to count from"
+expect_fail "--label with --tag is a bad command line" python3 "$build" --label dev --tag v0.1.0
+python3 "$build" --label beta >/dev/null 2>&1
+expect_eq   "  ...exit 2, as for an unknown label"   "$?" "2"
 
 printf '\nchangelog.py\n'
 fragment() {  # fragment <path> <kind> <body>

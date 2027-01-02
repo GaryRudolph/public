@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""What build is this? Copy to scripts/build_info.py.
+
+The one place a build's label, SHA, dirty flag and build code are computed,
+to the versioning standard's "Version and build". A Makefile, a CI step or an
+IDE build phase calls it; cut.py and its siblings import it. Python 3.9's
+standard library and git, nothing else.
+
+    build_info.py [--label debug|dev | --tag TAG] [--env | --field NAME]
+
+Prints 0.2.1-debug+def5678 (146300). The label is "debug" unless the caller
+says otherwise: dev.yml passes --label dev, release.yml passes --tag with the
+tag it runs for. BUILD_LABEL and BUILD_TAG in the environment mean the same,
+and a flag wins over both. --env prints every part as NAME=value lines that
+can be appended to $GITHUB_ENV or $GITHUB_OUTPUT; --field prints one of them.
+
+Exits 0, 1 when it refuses (nothing is printed on stdout), 2 on a bad
+command line.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+NUMBER = r"(?:0|[1-9][0-9]*)"
+VERSION = re.compile(rf"({NUMBER})\.({NUMBER})\.({NUMBER})")
+STAGES = ("dev", "test", "staging", "beta", "prod")
+BRANCH_ROOM = 99  # commits above the branch point that the build code has room for
+FIELDS = ("VERSION", "SHA", "BUILD_CODE", "BUILD_VERSION", "RELEASE", "COMMIT", "DIRTY")
+
+
+class Refusal(Exception):
+    """A precondition that doesn't hold. Nothing has been changed, unless `did` says.
+
+    `what` finishes "Refused to ...:", `why` says why the precondition exists.
+    `prompt` is for an agent, when one can fix it; `next` for the Owner.
+    """
+
+    def __init__(self, what, why, prompt=None, next=None, did="nothing"):
+        super().__init__(what)
+        self.what, self.why, self.prompt, self.next, self.did = what, why, prompt, next, did
+
+
+def clean(text):
+    """One safe line out of text this script didn't write (subjects, paths, errors).
+
+    Drops control characters and newlines, hides credentials in URLs, and
+    breaks the two forms the GitHub Actions runner reads as commands.
+    """
+    text = str(text).encode("utf-8", "replace").decode("utf-8")
+    text = "".join(" " if c in "\r\n\t" else c for c in text)
+    text = "".join(c for c in text if c.isprintable())
+    text = re.sub(r"(://)[^/@\s]+@", r"\1***@", text)
+    text = text.replace("##[", "## [")
+    return ": " + text[2:] if text.startswith("::") else text
+
+
+def parse_version(text):
+    """(major, minor, patch) for a plain X.Y.Z, else None."""
+    match = VERSION.fullmatch(text)
+    return tuple(int(part) for part in match.groups()) if match else None
+
+
+def version_text(version):
+    return ".".join(str(part) for part in version)
+
+
+class Tag:
+    """A release (vX.Y.Z, vX.Y.Z+N) or candidate (vX.Y.Z-rc.N) tag of the root component.
+
+    Ordered by version, never by date: -rc.N below its release, +N above it.
+    """
+
+    PATTERN = re.compile(rf"v({NUMBER}\.{NUMBER}\.{NUMBER})(?:-rc\.([1-9][0-9]*)|\+([1-9][0-9]*))?")
+
+    def __init__(self, name, version, rc, build):
+        self.name, self.version, self.rc, self.build = name, version, rc, build
+
+    @classmethod
+    def parse(cls, name):
+        match = cls.PATTERN.fullmatch(name)
+        if not match:
+            return None
+        version, rc, build = match.groups()
+        return cls(name, parse_version(version), int(rc) if rc else None, int(build) if build else None)
+
+    @property
+    def candidate(self):
+        return self.rc is not None
+
+    def key(self):
+        return (self.version, 0, self.rc) if self.candidate else (self.version, 1, self.build or 0)
+
+    def __lt__(self, other):
+        return self.key() < other.key()
+
+
+class Component:
+    """What .github/release.json says about the root component."""
+
+    def __init__(self, stages=("dev", "prod"), auto=None, tag_publishes=False):
+        self.stages, self.auto, self.tag_publishes = tuple(stages), auto, tag_publishes
+
+
+class Repo:
+    """What git and the repo's files say."""
+
+    def __init__(self, root, run=subprocess.run):
+        self.root, self.run = Path(root), run
+
+    @classmethod
+    def here(cls, run=subprocess.run):
+        repo = cls(Path.cwd(), run)
+        top = repo.try_git("rev-parse", "--show-toplevel")
+        if not top:
+            raise Refusal("this isn't a git checkout", "versions and build codes come from git's history",
+                          next="run it inside the repo")
+        return cls(top.rstrip("\n"), run)
+
+    # git
+
+    def result(self, *args):
+        return self.run(["git", *args], cwd=str(self.root), capture_output=True, encoding="utf-8",
+                        errors="surrogateescape")
+
+    def git(self, *args):
+        result = self.result(*args)
+        if result.returncode != 0:
+            words = [a for a in args if not a.startswith("-")]
+            error = (result.stderr or result.stdout).strip().splitlines()
+            raise Refusal(f"git {words[0] if words else args[0]} failed", clean(" / ".join(error[-3:])))
+        return result.stdout
+
+    def try_git(self, *args):
+        result = self.result(*args)
+        return result.stdout if result.returncode == 0 else None
+
+    def branch(self):
+        """The branch HEAD is on, or None when detached."""
+        out = self.try_git("symbolic-ref", "-q", "--short", "HEAD")
+        return out.strip() if out else None
+
+    def rev(self, name):
+        """The commit `name` points at, or None."""
+        out = self.try_git("rev-parse", "-q", "--verify", f"{name}^{{commit}}")
+        return out.strip() if out else None
+
+    def short(self, rev):
+        return self.git("rev-parse", "--short=7", rev).strip()
+
+    def shallow(self):
+        return self.git("rev-parse", "--is-shallow-repository").strip() == "true"
+
+    def require_full_history(self, why="the build code counts every commit"):
+        if self.shallow():
+            raise Refusal("the clone is shallow", why,
+                          next="run git fetch --unshallow (in a workflow, checkout with fetch-depth: 0)")
+
+    def changes(self):
+        """`git status --porcelain`, one line per change."""
+        return self.git("status", "--porcelain", "--untracked-files=normal").splitlines()
+
+    # tags
+
+    def tags(self):
+        names = self.git("tag", "--list", "v*").splitlines()
+        return sorted(tag for tag in map(Tag.parse, names) if tag)
+
+    def tag_message(self, name):
+        return self.git("for-each-ref", "--format=%(contents)", f"refs/tags/{name}")
+
+    # files
+
+    def read(self, name):
+        """A file at the root, newlines as they are, or None when it isn't there."""
+        path = self.root / name
+        try:
+            return path.read_bytes().decode("utf-8") if path.is_file() else None
+        except UnicodeDecodeError:
+            raise Refusal(f"{name} isn't UTF-8", "the release tooling reads and rewrites it")
+
+    def version(self):
+        """What version.txt holds, as (major, minor, patch)."""
+        text = self.read("version.txt")
+        if text is None:
+            raise Refusal("there is no version.txt", "it holds the version main is working toward",
+                          next="create it at the repo root with that version, such as 0.1.0, and merge it")
+        version = parse_version(text.strip())
+        if version is None:
+            raise Refusal(f"version.txt holds '{clean(text.strip())}'", "it must be plain X.Y.Z: no v, no suffix",
+                          prompt="Set version.txt to the version main is working toward, as X.Y.Z, and merge it.")
+        return version
+
+    def offset(self):
+        text = self.read("build-offset.txt")
+        if text is None:
+            return 0
+        if not re.fullmatch(r"[0-9]+", text.strip()):
+            raise Refusal(f"build-offset.txt holds '{clean(text.strip())}'", "it must be a whole number",
+                          next="fix build-offset.txt")
+        return int(text.strip())
+
+    def component(self):
+        """The root component's entry in .github/release.json."""
+        text = self.read(".github/release.json")
+        if text is None:
+            return Component()
+
+        def bad(why):
+            return Refusal(".github/release.json can't be used", why,
+                           prompt="Fix .github/release.json to the shape personal-release's design.md gives, "
+                                  "and merge it.")
+
+        try:
+            entry = json.loads(text)["components"]["."]
+            stages, auto = entry["stages"], entry.get("auto")
+            publishes = entry.get("tag_publishes", False)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise bad('it needs {"components": {".": {"stages": [...], "auto": ...}}}; other components '
+                      "aren't supported yet")
+        if not isinstance(stages, list) or not stages or stages != [s for s in STAGES if s in stages]:
+            raise bad(f"stages must be a list from {', '.join(STAGES)}, in that order")
+        allowed = ["test"] if "test" in stages else [None, "prod"] if stages == ["dev", "prod"] else [None]
+        if auto not in allowed:
+            raise bad("auto is test where stages has it, otherwise null (or prod when stages is just dev and prod)")
+        if not isinstance(publishes, bool):
+            raise bad("tag_publishes is true or false")
+        return Component(stages, auto, publishes)
+
+    # the build
+
+    def main_line(self):
+        """Every commit on main's first-parent history, the local main and origin's together."""
+        refs = [ref for ref in ("refs/heads/main", "refs/remotes/origin/main") if self.rev(ref)]
+        if not refs:
+            raise Refusal("there is no main to count from", "the build code counts from where a branch left main",
+                          next="run git fetch origin main (in a workflow, checkout with fetch-depth: 0)")
+        return set(self.git("rev-list", "--first-parent", *refs).split())
+
+    def count(self, rev):
+        return int(self.git("rev-list", "--count", rev).strip())
+
+    def build_code(self, rev="HEAD", capped=True):
+        """The count at the branch point x 100, plus the commits above it, plus the offset."""
+        self.require_full_history()
+        line = self.main_line()
+        for above, sha in enumerate(self.git("rev-list", "--first-parent", rev).split()):
+            if sha in line:
+                break
+        else:
+            raise Refusal("this commit doesn't come from main", "the build code counts from where a branch left main")
+        if capped and above > BRANCH_ROOM:
+            raise Refusal(f"this branch has {above} commits of its own", f"the build code has room for {BRANCH_ROOM}",
+                          next="bring the branch back to main and cut from main")
+        return self.count(sha) * 100 + above + self.offset()
+
+    def stamp(self, label=None, rev=None):
+        """Every part of the build string, for HEAD and its tree, or for a commit.
+
+        A labelled or final build that goes somewhere is held to the branch's
+        room; a debug build isn't, since a long feature branch has to build.
+        """
+        commit = self.rev(rev or "HEAD")
+        if not commit:
+            raise Refusal("there is no commit yet", "the build string names one")
+        dirty = rev is None and bool(self.changes())
+        code = self.build_code(commit, capped=label not in ("debug", "dev"))
+        release = version_text(self.version())
+        version = f"{release}-{label}" if label else release
+        sha = self.short(commit) + (".dirty" if dirty else "")
+        return {"VERSION": version, "SHA": sha, "BUILD_CODE": str(code), "BUILD_VERSION": f"{version}+{sha}",
+                "RELEASE": release, "COMMIT": commit, "DIRTY": "true" if dirty else "false"}
+
+    def stamp_tag(self, name):
+        """stamp() for a tag's own build: the tag must be at HEAD and match version.txt."""
+        tag = Tag.parse(name)
+        commit = self.rev(f"refs/tags/{name}") if tag else None
+        if not commit:
+            raise Refusal(f"there is no tag {clean(name)}", "--tag names the release or candidate tag being built",
+                          next="run git fetch --tags, then check the tag's name")
+        if commit != self.rev("HEAD"):
+            raise Refusal(f"{name} isn't at HEAD", "a tag's build is of the tag's commit",
+                          next=f"check out {name}")
+        if tag.version != self.version():
+            raise Refusal(f"version.txt holds {version_text(self.version())}, not {name}'s",
+                          "a tag's build reads its version from version.txt", next="cut the tag again with cut.py")
+        return self.stamp(label=f"rc.{tag.rc}" if tag.candidate else None)
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="build_info.py", allow_abbrev=False,
+                                     description="Print this build's version, SHA and build code.")
+    who = parser.add_mutually_exclusive_group()
+    who.add_argument("--label", choices=("debug", "dev"), help="debug is the default")
+    who.add_argument("--tag", help="the release or candidate tag being built")
+    show = parser.add_mutually_exclusive_group()
+    show.add_argument("--env", action="store_true", help="every part, as NAME=value lines")
+    show.add_argument("--field", choices=FIELDS, metavar="NAME", help="one part: " + ", ".join(FIELDS))
+    args = parser.parse_args(argv)
+
+    label, tag = args.label, args.tag
+    if label is None and tag is None:
+        label, tag = os.environ.get("BUILD_LABEL") or None, os.environ.get("BUILD_TAG") or None
+        if label and tag:
+            parser.error("BUILD_LABEL and BUILD_TAG are both set; set one, or pass --label or --tag")
+        if label not in (None, "debug", "dev"):
+            parser.error("BUILD_LABEL must be debug or dev")
+
+    try:
+        repo = Repo.here()
+        parts = repo.stamp_tag(tag) if tag else repo.stamp(label=label or "debug")
+    except Refusal as refusal:
+        print(f"Refused to stamp the build: {refusal.what}", file=sys.stderr)
+        print(f"Why: {refusal.why}", file=sys.stderr)
+        print(f"Did: {refusal.did}", file=sys.stderr)
+        for name, value in (("Prompt", refusal.prompt), ("Next", refusal.next)):
+            if value:
+                print(f"{name}: {value}", file=sys.stderr)
+        return 1
+
+    if args.env:
+        print("\n".join(f"{name}={parts[name]}" for name in FIELDS))
+    elif args.field:
+        print(parts[args.field])
+    else:
+        print(f"{parts['BUILD_VERSION']} ({parts['BUILD_CODE']})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

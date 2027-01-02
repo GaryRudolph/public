@@ -35,7 +35,6 @@ The standard is ahead of the tooling. A flow whose template isn't in
 | Build a tag once | `build.yml`, `dev.yml`, the rewritten `release.yml` | The tag push starts the repo's own build and publish jobs |
 | Promote | `promote.yml`, `promote.py` | The repo's own deploy and publish steps |
 | Release branches | `branch.yml`, `branch.py` | "Hotfix" below, by hand |
-| Build labels and build code | `build_info.py` | `X.Y.Z+<sha>` and the commit count |
 
 In a repo on today's templates, `version.txt` holds the last released
 version, which is what `bump_version.py` bumps from. Don't move it to the
@@ -135,7 +134,10 @@ move.
 ## What version is this build
 
 The standard's string is `<version>+<sha>[.dirty] (<buildCode>)`, labelled by
-who built it (versioning.md "Version and build"). `release_facts.py` prints
-what today's templates build: `version.txt`, the short HEAD SHA (`.dirty` if
-the tree has uncommitted changes) and `git rev-list --count HEAD`, with no
-label. A shallow clone undercounts the count; fetch the full history first.
+who built it (versioning.md "Version and build"). A repo with
+`scripts/build_info.py` ([template](templates/build_info.py)) has one answer:
+`python3 scripts/build_info.py` for a local build (`-debug`), with `--label dev`
+or `--tag <tag>` for a pipeline's. Without it, `release_facts.py` prints what
+the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if the
+tree has uncommitted changes) and `git rev-list --count HEAD`, with no label. A
+shallow clone undercounts the count; fetch the full history first.

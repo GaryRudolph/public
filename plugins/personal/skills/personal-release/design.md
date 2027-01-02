@@ -235,7 +235,16 @@ DIRTY=false
 ```
 
 `SHA` is `git rev-parse --short=7`, with `.dirty` on the end when the tree is.
-`--env` appends to `$GITHUB_ENV` or `$GITHUB_OUTPUT` as it is.
+`--env` appends to `$GITHUB_ENV` or `$GITHUB_OUTPUT` as it is. `--label` with
+`--tag`, both variables set with no flag, and a `BUILD_LABEL` that isn't
+`debug` or `dev` are bad command lines.
+
+It imports nothing, so it has no `Summary`: a refusal is the same lines as
+plain text on stderr, titled `Refused to stamp the build: …`.
+
+Text a script didn't write (commit subjects, paths, `git` and `gh` errors) is
+printed through `clean`: one line, no control characters, no credentials in a
+URL, and nothing the Actions runner reads as a command.
 
 Exit codes, for every script: `0` done, or a dry run that resolved; `1`
 refused, with nothing changed; `2` a bad command line.
