@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 7 items to walk.
+Status: check-in, 2027-01-02 07:53 UTC. Check-in 1 covers m1 and m2: PRs 1, 2 and 3 merged, PR 4 (build, release and promote) in its review round and restacking onto `main`. Next: the walk, then PR 5. Owner: needed, 6 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -175,14 +175,14 @@ Note: Under (b) a branch whose release was withdrawn or abandoned can never clos
 ### C6 When is a version used up? (audit R44)
 Kind: decision
 Rec: (a) when its GitHub Release is published at `prod`; testers don't count (b) keep the wording as decided: "when somebody receives it"
-Outcome: pending
+Outcome: decided: when its GitHub Release is published at `prod`; testers don't count
 Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6. After C9 no registry takes `X.Y.Z` before `prod`, so the audit's registry clause is gone.
 
 ### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
 Kind: decision
-Rec: (a) yes, since `staging` and `beta` now make binaries public and an npm publish is permanent (b) keep it at `prod` only, as the plan says
+Rec: (a) yes: `staging` and `beta` put a build in front of people and make its files public (b) keep it at cuts and `prod`, as the plan says
 Outcome: pending
-Note:
+Note: After C9 no npm publish happens before `prod`, so the audit's "permanent" reason is gone.
 
 ### C11 Android hotfix build codes
 Kind: decision
