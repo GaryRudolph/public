@@ -28,7 +28,7 @@ first repo that has them.
 | 7 | `releases/generate-notes` refuses a token with read access only, which is how `branch.py` knows it can't see drafts | Commands below | HTTP 403 |
 | 8 | Components only: a download URL works with the tag's `/` written `%2F` | `curl -fsIL https://github.com/OWNER/REPO/releases/download/api%2Fv0.2.1/NAME` on a published release | HTTP 200 |
 | 9 | A job-level `concurrency` with `queue: max` queues more than one waiting run (GitHub's example is at workflow level) | Components only: dispatch three promotions of one component back to back | All three finish; none is cancelled |
-| 10 | Components only: a `dev` deploy finds its own build's jobs by name (`build <component> / …`), and one component's failed build holds back no other | Merge a change to two components, one of whose builds fails | The other is deployed and recorded; the broken one is refused for its build |
+| 10 | Components only: a `dev` deploy finds its own build's jobs by name (`build <component> / …`), and one component's failed build holds back no other; the healthy one deploying also settles that an artifact name may hold `@` and that `GITHUB_TOKEN` can write the `task=dev` deployment | Merge a change to two components, one of whose builds fails | The other is deployed and recorded; the broken one is refused for its build |
 
 Check 1. The tag name matches no workflow trigger:
 
