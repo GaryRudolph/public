@@ -3,20 +3,25 @@
 Copy to scripts/cut.py, with build_info.py, github.py and changelog.py.
 
 Implements "Cut" and "Raising the working version" of the versioning
-standard, on main and for a repo's root component; cut.yml runs it.
+standard, for a repo's root component; cut.yml runs it.
 
-    cut.py --type rc|release|bump [--level patch|minor|major]
-           [--date YYYY-MM-DD] [--dry-run]
+    cut.py --type rc|release|bump [--level patch|minor|major|build]
+           [--at REF] [--date YYYY-MM-DD] [--dry-run]
 
-rc tags a candidate, vX.Y.Z-rc.N. release tags vX.Y.Z and then commits the
-next patch into version.txt. bump only raises version.txt. The level counts
-from the last published release, and version.txt wins when it is higher.
+rc tags a candidate, vX.Y.Z-rc.N. release tags vX.Y.Z. bump only raises
+version.txt. --at is a branch, a tag or a commit, and the branch HEAD is on by
+default. On main the level counts from the last published release,
+version.txt wins when it is higher, and a release then commits the next patch
+into version.txt. A tag or a commit main has moved past gets a release branch,
+release/vX.Y, opened by the same push. On a release branch a cut is the next
+patch, or with --level build the same version again, as vX.Y.Z+N. A cut on a
+branch that isn't checked out is made in a throwaway worktree.
 
 It writes version.txt and the version fields that follow it (package.json,
 pyproject.toml [project], Cargo.toml [package]), folds the .changelog/
 fragments into the version's section, commits, tags, makes an empty draft
-Release on GitHub and pushes main and the tag atomically. When that fails it
-undoes what it made. It builds nothing and uploads nothing.
+Release on GitHub and pushes the branch and the tag atomically. When that
+fails it undoes what it made. It builds nothing and uploads nothing.
 
 --dry-run shows what would happen and changes nothing. Exits 0, 1 when it
 refuses, 2 on a bad command line.
@@ -25,6 +30,7 @@ Python 3.9's standard library, git, and gh for a repo on GitHub.
 """
 
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -32,15 +38,17 @@ import posixpath
 import re
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # a scripts/__pycache__/ would make the tree dirty
 
 import changelog  # noqa: E402
-from build_info import Refusal, Repo, Tag, clean, version_text  # noqa: E402
+from build_info import (BRANCH_ROOM, RELEASE_BRANCH, Refusal, Repo, Tag, clean, release_branch_name,  # noqa: E402
+                        version_text)
 from github import Summary, connect, refused  # noqa: E402
 
-LEVELS = ("patch", "minor", "major")
+LEVELS = ("patch", "minor", "major", "build")
 SHOWN_COMMITS = 20
 
 
@@ -149,11 +157,15 @@ class Cut:
 
     # the commands a summary hands back
 
-    def command(self, kind, level):
+    def command(self, kind, level, at=None):
+        at = clean(at) if at else None  # a dispatch input, printed on a line of its own
         if self.actions:
-            return f"gh workflow run cut.yml -f type={kind} -f level={level} -f dry_run=false"
+            # a dispatch is on main unless told otherwise
+            ref = f" -f {shlex.quote(f'at={at}')}" if at and at != "main" else ""
+            return f"gh workflow run cut.yml -f type={kind} -f level={level}{ref} -f dry_run=false"
+        ref = f" --at {shlex.quote(at)}" if at else ""
         date = f" --date {self.today}" if self.dated else ""
-        return f"python3 {shlex.quote(self.script)} --type {kind} --level {level}{date}"
+        return f"python3 {shlex.quote(self.script)} --type {kind} --level {level}{ref}{date}"
 
     def promote_command(self, tag, stage):
         if self.actions:
@@ -161,21 +173,34 @@ class Cut:
         script = posixpath.join(posixpath.dirname(self.script), "promote.py")
         return f"python3 {shlex.quote(script)} --tag {tag} --stage {stage}"
 
-    def asked(self, kind, level):
-        head = self.repo.rev("HEAD")
-        at = f"{clean(self.repo.branch() or 'HEAD')} ({self.repo.short(head)})" if head else "a repo with no commit"
-        return f"type={kind} level={level} at={at}"
+    def branch_command(self, action):
+        if self.actions:
+            return f"gh workflow run branch.yml -f action={action} -f dry_run=false"
+        script = posixpath.join(posixpath.dirname(self.script), "branch.py")
+        return f"python3 {shlex.quote(script)} --action {action}"
+
+    def asked(self, kind, level, at=None):
+        repo = self.repo
+        name, commit = at or repo.branch() or "HEAD", None
+        refs = (f"refs/tags/{at}", f"refs/remotes/origin/{at}", at) if at else ("HEAD",)
+        for ref in refs:
+            commit = commit or (None if ref.startswith("-") else repo.rev(ref))
+        where = f"{clean(name)} ({repo.short(commit)})" if commit else clean(name) if at else "a repo with no commit"
+        return f"type={kind} level={level} at={where}"
 
     # plan: reads only
 
-    def plan(self, kind, level):
+    def plan(self, kind, level, at=None):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
-        repo, again = self.repo, self.command(kind, level)
+        repo, again = self.repo, self.command(kind, level, at)
         where = self.github.name or repo.root.name
-        if kind == "bump" and level == "patch":
+        if kind == "bump" and level not in ("minor", "major"):
             raise Refusal("a bump takes minor or major", "patch is where version.txt already is",
-                          next=f"{self.command('bump', 'minor')} (or level major)")
-        has_origin = repo.try_git("remote", "get-url", "origin") is not None
+                          next=f"{self.command('bump', 'minor', at)} (or level major)")
+        if level == "build" and kind != "release":
+            raise Refusal("level=build cuts a release again", "a candidate that failed is cut again as the next rc.N",
+                          next=self.command(kind, "patch", at))
+        has_origin = repo.has_origin()
         if has_origin:
             # --force: a rolling tag such as v1 moves on origin, and a release tag never does
             fetched = repo.result("fetch", "--tags", "--force", "origin")
@@ -183,57 +208,208 @@ class Cut:
                 error = fetched.stderr.strip().splitlines()
                 raise Refusal("origin can't be fetched", clean(" / ".join(error[-3:])),
                               next=f"fix the access to origin, then {again}")
-
-        branch = repo.branch()
-        if branch != "main":
-            on = f"on {clean(branch)}" if branch else "detached"
-            raise Refusal(f"HEAD is {on}, not main", "a cut is made on main, so every later build and cut sees it",
-                          next=f"git switch main, then {again}")
         changes = repo.changes()
         if changes:
             listed = ", ".join(clean(line[3:]) for line in changes[:5]) + (", …" if len(changes) > 5 else "")
             raise Refusal("the tree has uncommitted changes",
-                          "a cut commits only what it writes, and undoing a failed one resets main",
+                          "a cut commits only what it writes, and undoing a failed one resets the branch",
                           next=f"commit or remove {listed}, then {again}")
         repo.require_full_history()
-        head = repo.rev("HEAD")
-        if has_origin and repo.rev("refs/remotes/origin/main") != head:
-            raise Refusal("main isn't origin/main", "the cut pushes main, so it starts from what is there",
-                          next=f"bring main level with origin/main (pull, or PR what is only local), then {again}")
+
+        open_branches = repo.release_branches()
+        branch, head = self.where_to_cut(at, open_branches, has_origin, where, again)
+        if branch and repo.branch() == branch and repo.rev("HEAD") != head:
+            raise Refusal(f"{branch} isn't origin/{branch}", "the cut pushes it, so it starts from what is there",
+                          next=f"bring {branch} level with origin/{branch} (pull, or PR what is only local), "
+                               f"then {again}")
+        if branch == "main" and level == "build":
+            raise Refusal("level=build repeats a release on its release branch", "on main every cut is a new version",
+                          prompt=f"In {where}, open a release branch at the release to cut again, with "
+                                 f"{self.branch_command('open')}, PR the fix into it, then run\n"
+                                 f"{self.command(kind, level, 'release/vX.Y')}")
+        if branch != "main":
+            if kind == "bump":
+                raise Refusal("a bump is made on main", "a release branch's version comes from what is cut on it",
+                              next=self.command(kind, level, "main"))
+            if level in ("minor", "major"):
+                raise Refusal(f"level={level} isn't cut on a release branch",
+                              "it is the next patch there, or with level=build the same version again",
+                              next=f"{self.command(kind, 'patch', at or branch)}, or cut the {level} from main")
+            self.require_no_main(head, branch, where, again)
+        self.require_unlocked(branch, open_branches, where, again)
 
         releases = self.github.releases()
-        config = repo.component()
         if releases is not None:
-            self.require_ci(head, where, again)
+            self.require_ci(head, branch, where, again)
+        with self.checkout(branch, head) as tree:
+            return self.plan_in(tree, kind, level, at, branch, head, releases, has_origin, where, again)
 
-        version = repo.version()
+    def where_to_cut(self, at, open_branches, has_origin, where, again):
+        """(branch, commit) that `at` names. The branch is None when the cut has to open one."""
+        repo = self.repo
+        here = repo.branch()
+        main = repo.rev("refs/remotes/origin/main" if has_origin else "refs/heads/main")
+        if at is None:
+            if here != "main" and not (here and RELEASE_BRANCH.fullmatch(here)):
+                on = f"on {clean(here)}" if here else "detached"
+                raise Refusal(f"HEAD is {on}, not main or a release branch",
+                              "a cut is made there, so every later build and cut sees it",
+                              next=f"git switch main, then {again}")
+            at = here
+        named = clean(at)
+        if at == "main":
+            branch, commit = "main", main
+        elif RELEASE_BRANCH.fullmatch(at):
+            if at not in open_branches:
+                raise Refusal(f"there is no branch {named} on origin", "a release branch is open only while it is there",
+                              prompt=f"In {where}, there is no {named} on origin. Open one at the release to fix with\n"
+                                     f"{self.branch_command('open')}")
+            branch, commit = at, open_branches[at]
+        else:
+            commit = None
+            for ref in (f"refs/tags/{at}", f"refs/remotes/origin/{at}", at):
+                commit = commit or (None if ref.startswith("-") else repo.rev(ref))
+            if not commit:
+                raise Refusal(f"there is no branch, tag or commit {named}", "at= names where to cut",
+                              next="give main, a release branch, a version tag or a commit")
+            branch = next((name for name, head in open_branches.items() if head == commit), None)
+            if not branch and commit == main:
+                branch = "main"
+            if not branch:
+                on_main = main and commit in repo.first_parents(main)
+                if not on_main and commit not in repo.tags_by_commit():
+                    raise Refusal(f"{named} isn't a commit of main or of a version tag",
+                                  "a release branch is opened where main has been, or where something was cut",
+                                  next="give main, a release branch, a version tag or a commit of main")
+        if not has_origin and (branch != "main" or here != "main"):
+            raise Refusal("there is no origin", "a release branch lives there, and a cut elsewhere than here is pushed",
+                          next="add the origin, or cut on main from a checkout of main")
+        return branch, commit
+
+    def require_no_main(self, head, branch, where, again):
+        """main is merged into a release branch last: nothing is cut after that."""
+        repo = self.repo
+        line = repo.main_line()
+        point = repo.own_commits(head, line)[1]
+        if line & set(repo.git("rev-list", head, f"^{point}").split()):
+            name = clean(branch or "the commit")
+            raise Refusal(f"main was merged into {name}",
+                          "that merge comes last, or a tag on the branch would hold main's later work",
+                          prompt=f"In {where}, main was merged into {name}, so nothing more is cut on it. Merge its "
+                                 f"pull request into main, then run\n{self.branch_command('close')}\n"
+                                 "For another fix, open a new release branch at the newest tag and PR it there.")
+
+    def require_unlocked(self, branch, open_branches, where, again):
+        """One release branch at a time."""
+        others = [name for name in open_branches if name != branch]
+        if branch is None and others:
+            raise Refusal(f"{others[0]} is open", "one release branch is open at a time",
+                          prompt=f"In {where}, {others[0]} is open. Cut on it with\n"
+                                 f"{self.command('release', 'patch', others[0])}\n"
+                                 f"or bring it back to main and close it, then run\n{again}")
+
+    def require_ci(self, head, branch, where, again):
+        state, url = self.github.ci(head)
+        released = branch not in (None, "main")
+        if state == "missing" and released:
+            # a squash merge has no run of its own there: read the one on the pull request it merged
+            for pull in self.github.pulls(base=branch):
+                if pull.merged and pull.merge_sha == head:
+                    state, url = self.github.ci(pull.head)
+                    break
+        if state == "passed":
+            return
+        short = self.repo.short(head)
+        on = f"{branch} at {short}" if released else f"main at {short}" if branch else short
+        why = "only a commit that passed ci.yml is cut"
+        at = f" ({clean(url)})" if url else ""
+        if state == "running":
+            raise Refusal(f"ci.yml is still running on {short}", why, next=f"wait for it{at}, then {again}")
+        if state == "failed":
+            fix = f"a PR into {branch}" if released else "a PR"
+            raise Refusal(f"ci.yml failed on {short}", why, prompt=(
+                f"In {where}, ci.yml failed on {on}{at}. Fix it in {fix} and merge it once green. "
+                f"Then run\n{again}"))
+        how = (f"A release branch's commit is read through the pull request that merged it into {branch}, so put the "
+               "change through one, and have ci.yml run on pull requests into release branches."
+               if released else
+               "It runs on main's head when dev.yml or release.yml calls it as their ci job, or when ci.yml has a "
+               "push trigger on main. Find out why it didn't, fix that or re-run it, and wait for it to pass.")
+        raise Refusal(f"ci.yml hasn't run on {short}", why, prompt=(
+            f"In {where}, no run of ci.yml covers {on}. {how} Then run\n{again}"))
+
+    @contextlib.contextmanager
+    def checkout(self, branch, head):
+        """The files a cut reads and writes: this checkout when it is the branch
+        being cut, else a worktree of `head` that is removed afterwards."""
+        if branch and self.repo.branch() == branch:
+            yield self.repo
+            return
+        with tempfile.TemporaryDirectory() as scratch:
+            path = Path(scratch).resolve() / "cut"  # macOS: /var is a link to /private/var
+            self.repo.git("worktree", "add", "-q", "--detach", str(path), head)
+            try:
+                yield Repo(path, self.repo.run)
+            finally:
+                self.repo.try_git("worktree", "remove", "--force", str(path))
+
+    def nearest(self, head, releases):
+        """The candidate or release tag a release branch's cut counts from: the
+        first on `head`'s first-parent history. A withdrawn candidate is passed over."""
+        tagged = self.repo.tags_by_commit()
+        for commit in self.repo.first_parents(head):
+            for tag in tagged.get(commit, ()):
+                if not (tag.candidate and self.repo.release_state(tag, releases) == "withdrawn"):
+                    return tag
+        return None
+
+    def plan_in(self, tree, kind, level, at, branch, head, releases, has_origin, where, again):
+        """The rest of the plan, read from the files at `head`."""
+        repo = self.repo
+        config = tree.component()
+        version = tree.version()
         current = version_text(version)
-        fields = version_fields(repo)
+        fields = version_fields(tree)
         differ = [f"{clean(f.path)} {f.label} is {clean(f.value)}" for f in fields if f.value != current]
         if differ:
             raise Refusal("the version fields are out of step with version.txt", "one cut writes them all",
                           prompt=f"In {where}, version.txt holds {current} but {'; '.join(differ)}. Make them match "
                                  f"version.txt, open a PR and merge it once green. Then run\n{again}")
         if kind != "bump":
-            self.require_changelog(where, again)
+            self.require_changelog(tree, where, again)
 
         tags = repo.tags()
         release_tags = [tag for tag in tags if not tag.candidate]
         states = {tag.name: repo.release_state(tag, releases) for tag in release_tags}
         published = max((tag for tag in release_tags if states[tag.name] == "published"), default=None)
-        bumped = bump(published.version if published else (0, 0, 0), level)
-        if kind == "bump":
-            target = bumped
-            if target <= version:
-                raise Refusal(f"version.txt already holds {current}", "a bump only raises it",
-                              next=f"nothing, unless a higher level is meant: {self.command(kind, 'major')}")
+        nearest, build = None, None
+        if branch == "main":
+            bumped = bump(published.version if published else (0, 0, 0), level)
+            if kind == "bump":
+                target = bumped
+                if target <= version:
+                    raise Refusal(f"version.txt already holds {current}", "a bump only raises it",
+                                  next=f"nothing, unless a higher level is meant: {self.command(kind, 'major')}")
+            else:
+                target = max(bumped, version)
+            highest = max(release_tags, default=None)
+            if highest and target <= highest.version:
+                raise Refusal(f"{version_text(target)} isn't above {highest.name}",
+                              "a version that has a release tag is never cut again from main",
+                              next=f"choose a higher level, or raise version.txt: {self.command('bump', 'minor')}")
         else:
-            target = max(bumped, version)
-        highest = max(release_tags, default=None)
-        if highest and target <= highest.version:
-            raise Refusal(f"{version_text(target)} isn't above {highest.name}",
-                          "a version that has a release tag is never cut again from main",
-                          next=f"choose a higher level, or raise version.txt: {self.command('bump', 'minor')}")
+            nearest = self.nearest(head, releases)
+            if level == "build":
+                target, build = self.again(nearest, release_tags, states, config, where, again)
+            else:
+                target = version if not nearest else nearest.version if nearest.candidate else \
+                    bump(nearest.version, "patch")
+                taken = max((t for t in release_tags if t.version == target), default=None)
+                if taken:
+                    raise Refusal(f"{taken.name} is already tagged", "a version tag is never moved or made twice",
+                                  prompt=f"In {where}, {taken.name} is tagged and isn't in this branch's history. "
+                                         f"Close the branch, open one at {taken.name}, PR the fix into it, "
+                                         f"then run\n{again}")
 
         text = version_text(target)
         tag = None
@@ -241,52 +417,68 @@ class Cut:
             number = 1 + max((t.rc for t in tags if t.candidate and t.version == target), default=0)
             tag = f"v{text}-rc.{number}"
         elif kind == "release":
-            tag = f"v{text}"
+            tag = f"v{text}+{build}" if build else f"v{text}"
         if tag and releases and tag in releases:
             raise Refusal(f"GitHub already has a Release for {tag}, which isn't tagged",
                           "the cut makes that Release itself, and would delete it if the push failed",
                           next=f"delete the Release {tag} on GitHub, then {again}")
 
-        version_txt = repo.read("version.txt")
+        opens = branch is None
+        if opens:
+            branch = release_branch_name(target)
+        own, point = ([], head) if branch == "main" else repo.own_commits(head)
+        if len(own) >= BRANCH_ROOM:
+            raise Refusal(f"{branch} has no room for another commit", f"the build code has room for {BRANCH_ROOM}",
+                          prompt=f"In {where}, {branch} has {len(own)} commits of its own. Merge its pull request into "
+                                 f"main, close it, and cut from main.")
+        # the new commit is one above HEAD: the next on main, or the next on the branch
+        count = (repo.count(head) + 1) * 100 if branch == "main" else repo.count(point) * 100 + len(own) + 1
+
+        version_txt = tree.read("version.txt")
         writes = {"version.txt": version_txt.replace(current, text, 1)}
         writes.update({field.path: field.rewritten(text) for field in fields})
         deletes, notes, section = [], "", None
         if kind != "bump":
             withdrawn = {t.version for t in release_tags if states[t.name] == "withdrawn"}
             withdrawn -= {t.version for t in release_tags if states[t.name] != "withdrawn"}
+            if build:
+                withdrawn.add(target)  # cut again, it keeps its section
             try:
                 changed, removed, _ = changelog.release(
-                    repo.root, text, self.today if kind == "release" else None,
+                    tree.root, text, self.today if kind == "release" else None,
                     [version_text(v) for v in withdrawn])
             except changelog.Problem as problem:
                 raise self.bad_changelog([clean(e) for e in problem.errors[:-1]], where, again)
             for path, content in changed.items():
-                writes[path.relative_to(repo.root).as_posix()] = content
-            deletes = [path.relative_to(repo.root).as_posix() for path in removed]
+                writes[path.relative_to(tree.root).as_posix()] = content
+            deletes = [path.relative_to(tree.root).as_posix() for path in removed]
             # the root's changelog names the section and fills the draft Release
-            first = repo.root / "CHANGELOG.md"
-            first = first if first in changed else changelog.targets(repo.root)[0]
+            first = tree.root / "CHANGELOG.md"
+            first = first if first in changed else changelog.targets(tree.root)[0]
             label = changelog.release_label(first.read_text(encoding="utf-8"), text)
             section = label[3:]
             heading = re.search(rf"^{re.escape(label)}[^\n]*$", changed[first], re.M)
             notes = re.split(r"^## ", changed[first][heading.end():], flags=re.M)[0].strip()
 
         writes = {path: content for path, content in writes.items()
-                  if content.encode("utf-8") != (repo.root / path).read_bytes()}
+                  if content.encode("utf-8") != (tree.root / path).read_bytes()}
         next_version, bump_writes = None, {}
-        if kind == "release":
+        if kind == "release" and branch == "main":
             next_version = version_text(bump(target, "patch"))
             bump_writes = {"version.txt": version_txt.replace(current, next_version, 1)}
             bump_writes.update({field.path: field.rewritten(next_version) for field in fields})
         for path in [*writes, *deletes, *bump_writes]:
-            if repo.try_git("--literal-pathspecs", "ls-files", "--error-unmatch", "--", path) is None:
+            if tree.try_git("--literal-pathspecs", "ls-files", "--error-unmatch", "--", path) is None:
                 raise Refusal(f"{clean(path)} isn't tracked by git", "a failed cut couldn't put it back",
                               next=f"commit it or remove it, then {again}")
 
-        since, unit = published, "Commits"
+        since, unit = published if branch == "main" else nearest, "Commits"
         if kind == "release":
-            unit = "Untested"
-            since = max((t for t in tags if t.candidate and t.version == target), default=published)
+            candidate = max((t for t in tags if t.candidate and t.version == target), default=None)
+            if branch == "main":
+                unit, since = "Untested", candidate or published
+            elif not nearest or nearest.candidate:
+                unit = "Untested"
         span = f"refs/tags/{since.name}..{head}" if since else head
         log = repo.git("log", f"-n{SHOWN_COMMITS}", "--abbrev=7", "--format=%h %s", span)
         commits = [clean(line) for line in log.split("\n") if line]
@@ -294,31 +486,35 @@ class Cut:
         if total > len(commits):
             commits.append(f"and {total - len(commits)} more")
 
-        return Plan(kind=kind, level=level, head=head, text=text, tag=tag, writes=writes, deletes=deletes,
-                    bump_writes=bump_writes, next_version=next_version, notes=notes, section=section,
-                    published=published, releases=releases, config=config, has_origin=has_origin,
-                    asked=self.asked(kind, level), unit=unit, commits=commits,
+        used = at or (branch if branch != "main" else None)  # what the command that does it names
+        shown = at or (branch if not opens else None) or repo.branch()
+        return Plan(kind=kind, level=level, at=used, branch=branch, opens=opens, head=head, text=text, tag=tag,
+                    writes=writes, deletes=deletes, bump_writes=bump_writes, next_version=next_version, notes=notes,
+                    section=section, published=published, releases=releases, config=config, has_origin=has_origin,
+                    asked=f"type={kind} level={level} at={clean(shown)} ({repo.short(head)})", unit=unit,
+                    commits=commits,
                     total=f"{total} since {since.name if since else 'the start (no release yet)'}",
-                    # the new commit is on main, one above HEAD
-                    code=(repo.count(head) + 1) * 100 + repo.offset())
+                    # without promote.yml the repo's own jobs build a tag, and nothing promotes it
+                    pipeline=(tree.root / ".github/workflows/promote.yml").is_file(),
+                    code=count + tree.offset())
 
-    def require_ci(self, head, where, again):
-        state, url = self.github.ci(head)
-        if state == "passed":
-            return
-        short = self.repo.short(head)
-        why = "only a commit that passed ci.yml is cut"
-        at = f" ({clean(url)})" if url else ""
-        if state == "running":
-            raise Refusal(f"ci.yml is still running on {short}", why, next=f"wait for it{at}, then {again}")
-        if state == "failed":
-            raise Refusal(f"ci.yml failed on {short}", why, prompt=(
-                f"In {where}, ci.yml failed on main at {short}{at}. Fix it in a PR and merge it once green. "
-                f"Then run\n{again}"))
-        raise Refusal(f"ci.yml hasn't run on {short}", why, prompt=(
-            f"In {where}, no run of ci.yml covers main at {short}. It runs on main's head when dev.yml or "
-            "release.yml calls it as their ci job, or when ci.yml has a push trigger on main. Find out why it "
-            f"didn't, fix that or re-run it, and wait for it to pass. Then run\n{again}"))
+    def again(self, nearest, release_tags, states, config, where, again):
+        """(version, N) of a release cut again as vX.Y.Z+N, refused once it is used up."""
+        if not nearest or nearest.candidate:
+            last = f"{nearest.name} was the last cut here" if nearest else "nothing was cut here"
+            raise Refusal("there is no release to cut again", f"level=build repeats a release, and {last}",
+                          prompt=f"In {where}, level=build repeats the last release on this branch, and {last}. "
+                                 f"Cut the next one with\n{again.replace('level=build', 'level=patch')}")
+        text = version_text(nearest.version)
+        same = [t for t in release_tags if t.version == nearest.version]
+        used = next((t.name for t in same if states[t.name] == "published"), None)
+        if config.tag_publishes or used:
+            why = ("this repo's tag is its publication, so the version was used up at the cut" if config.tag_publishes
+                   else f"{used}'s GitHub Release is published, so {text} is used up")
+            raise Refusal(f"v{text} can't be cut again", why,
+                          prompt=f"In {where}, {why}. Cut the next patch with\n"
+                                 f"{again.replace('level=build', 'level=patch')}")
+        return nearest.version, max(max(t.build or 1 for t in same), 1) + 1
 
     def bad_changelog(self, errors, where, again):
         listed = "; ".join(errors)
@@ -326,15 +522,15 @@ class Cut:
             f"In {where}, the cut can't write the changelog: {listed}. Fix that in a PR and merge it once green. "
             f"Then run\n{again}"))
 
-    def require_changelog(self, where, again):
+    def require_changelog(self, tree, where, again):
         try:
-            targets = changelog.targets(self.repo.root)
+            targets = changelog.targets(tree.root)
             if not targets:
                 raise Refusal("there is no CHANGELOG.md with a .changelog/ beside it",
                               "the cut writes the section from the fragments there", prompt=(
                                   f"In {where}, set up changelog fragments as personal-release's setup.md says, "
                                   f"open a PR and merge it once green. Then run\n{again}"))
-            errors = [f"{clean(path.relative_to(self.repo.root))}: {clean(problem)}"
+            errors = [f"{clean(path.relative_to(tree.root))}: {clean(problem)}"
                       for target in targets for path in changelog.fragments(target.parent / changelog.FRAGMENT_DIR)
                       for problem in changelog.parse_fragment(path)[1]]
             for target in targets:
@@ -367,7 +563,9 @@ class Cut:
             verb = "cut" if plan.kind == "rc" else "release"
             steps = [f"fold {plural(len(plan.deletes), 'fragment')} into {plan.section}",
                      f'commit "{verb} {plan.tag}"', f"tag {plan.tag}"]
-            if plan.kind == "release":
+            if plan.opens:
+                steps.insert(0, f"open {plan.branch} at {self.repo.short(plan.head)}")
+            if plan.next_version:
                 steps += [f'commit "bump to v{plan.next_version}"', "push all"]
             else:
                 steps.append("push both")
@@ -378,19 +576,20 @@ class Cut:
         label = self.label(plan)
         summary = Summary(title)
         summary.add("Asked", plan.asked)
+        if plan.branch != "main":
+            summary.add("On", f"{plan.branch}{', which this cut would open' if plan.opens else ''}")
         summary.add("Would", ", ".join(steps))
         summary.add("Files", ", ".join(files) or "none; the commit is empty")
         summary.add(plan.unit, plan.total, plan.commits)
         summary.add("Build", f"{plan.text}{f'-{label}' if label else ''}+(the new commit) ({plan.code})")
         self.not_checked(plan, summary)
         summary.add("Now", "nothing has changed")
-        summary.add("Next", self.command(plan.kind, plan.level), code=True)
+        summary.add("Next", self.command(plan.kind, plan.level, plan.at), code=True)
         return summary
 
     def whats_next(self, plan, summary):
-        auto, candidate = plan.config.auto, plan.kind == "rc"
-        # without promote.yml the repo's own jobs build a tag, and nothing promotes it
-        pipeline = (self.repo.root / ".github/workflows/promote.yml").is_file()
+        auto, candidate, pipeline = plan.config.auto, plan.kind == "rc", plan.pipeline
+        branch = None if plan.branch == "main" else plan.branch
         if not plan.has_origin:
             now = "nothing was pushed, so nothing is building it"
         elif plan.releases is None:
@@ -406,11 +605,14 @@ class Cut:
         else:
             now = "release.yml is building it"
         summary.add("Now", now)
+        if branch and not candidate:
+            summary.add("Then", f"once it is in prod, merge main into {branch}, merge its pull request into main, "
+                                f"then {self.branch_command('close')}")
 
         if plan.kind == "bump":
             summary.add("Next", self.command("rc", "patch"), code=True)
         elif not pipeline and candidate:
-            summary.add("Next", self.command("release", plan.level), code=True)
+            summary.add("Next", self.command("release", plan.level, branch), code=True)
         elif not pipeline:
             if plan.releases is None:
                 summary.add("Next", "nothing to run")
@@ -421,7 +623,7 @@ class Cut:
             if auto in stages:
                 stages = stages[stages.index(auto) + 1:]
             summary.add("Next", self.promote_command(plan.tag, stages[0]) if stages
-                        else self.command("release", plan.level), code=True)
+                        else self.command("release", plan.level, branch), code=True)
         elif auto == "prod":
             summary.add("Next", "nothing; it goes to prod by itself")
         else:
@@ -429,40 +631,47 @@ class Cut:
 
     # apply: does it
 
-    def write(self, writes, deletes=()):
+    def write(self, tree, writes, deletes=()):
         for path, content in writes.items():
-            (self.repo.root / path).write_bytes(content.encode("utf-8"))
+            (tree.root / path).write_bytes(content.encode("utf-8"))
         for path in deletes:
-            (self.repo.root / path).unlink()
+            (tree.root / path).unlink()
 
-    def commit(self, paths, message):
+    def commit(self, tree, paths, message):
         if paths:
-            self.repo.git("--literal-pathspecs", "add", "-A", "--", *paths)
+            tree.git("--literal-pathspecs", "add", "-A", "--", *paths)
         # a second candidate with nothing new to write still gets its own commit and build code
-        self.repo.git("commit", "-q", "--allow-empty", "-m", message)
-        return self.repo.rev("HEAD")
+        tree.git("commit", "-q", "--allow-empty", "-m", message)
+        return tree.rev("HEAD")
 
-    def on_origin(self, ref):
-        """Whether origin has `ref` at what it is here: True, False, or None when it can't be asked."""
+    def on_origin(self, ref, sha):
+        """Whether origin has `ref` at `sha`: True, False, or None when it can't be asked."""
         listed = self.repo.try_git("ls-remote", "origin", ref)
         if listed is None:
             return None
-        return f"{self.repo.git('rev-parse', ref).strip()}\t{ref}" in listed.splitlines()
+        return f"{sha}\t{ref}" in listed.splitlines()
 
-    def push(self, plan):
-        """main and the tag, atomically. Returns None, or what origin said when it didn't land."""
-        tags = [f"refs/tags/{plan.tag}"] if plan.tag else []
-        refs = ["refs/heads/main", *tags]
-        result = self.repo.result("push", "--atomic", "--no-follow-tags", "origin", *(f"{r}:{r}" for r in refs))
+    def push(self, plan, commit, marker):
+        """The branch and the tag, atomically. Returns None, or what origin said when it didn't land.
+
+        A release branch is pushed with a lease on what the plan read (nothing,
+        for one this cut opens), so a branch deleted or moved meanwhile is
+        neither made again nor pushed over. `marker` is the (ref, sha) that
+        says whether the push landed.
+        """
+        ref = f"refs/heads/{plan.branch}"
+        lease = [] if plan.branch == "main" else [f"--force-with-lease={ref}:{'' if plan.opens else plan.head}"]
+        refs = [f"{commit}:{ref}", *([f"refs/tags/{plan.tag}:refs/tags/{plan.tag}"] if plan.tag else [])]
+        result = self.repo.result("push", "--atomic", "--no-follow-tags", *lease, "origin", *refs)
         if result.returncode == 0:
             return None
-        if self.on_origin(refs[-1]):  # the connection dropped after origin took it
+        if self.on_origin(*marker):  # the connection dropped after origin took it
             return None
         lines = [line.strip() for line in result.stderr.splitlines()]
         told = [line for line in lines if line.startswith(("remote:", "!", "error:", "fatal:"))]
         return clean(" / ".join((told or lines)[-4:]))
 
-    def undo(self, plan, tagged, drafted):
+    def undo(self, tree, plan, tagged, drafted):
         """Take back what apply() made. Returns what it couldn't."""
         left = []
         if drafted:
@@ -472,52 +681,61 @@ class Cut:
                 left.append(f"a draft Release {plan.tag} on GitHub, to delete")
         if tagged and self.repo.try_git("tag", "-d", plan.tag) is None:
             left.append(f"the tag {plan.tag}")
-        if self.repo.try_git("reset", "-q", "--hard", plan.head) is None:
-            left.append(f"main, to reset to {plan.head}")
+        if tree.try_git("reset", "-q", "--hard", plan.head) is None:
+            left.append(f"{plan.branch}, to reset to {plan.head}")
         return left
 
     def apply(self, plan):
         """Do what the plan says, and return the run's summary. Undone if any of it fails."""
+        here = None if plan.opens else plan.branch
+        with self.checkout(here, plan.head) as tree:
+            return self.apply_in(tree, plan)
+
+    def apply_in(self, tree, plan):
         repo = self.repo
         failing, tagged, drafted, url, detail = "the files couldn't be written", False, False, None, None
-        pushing = None  # the ref that says whether the push landed, once it has started
+        marker = None  # the (ref, sha) that says whether the push landed, once it has started
         verb = {"rc": f"cut {plan.tag}", "release": f"release {plan.tag}", "bump": f"bump to v{plan.text}"}
         try:
-            self.write(plan.writes, plan.deletes)
+            self.write(tree, plan.writes, plan.deletes)
             failing = "the commit failed"
-            commit = self.commit([*plan.writes, *plan.deletes], verb[plan.kind])
-            stamp = repo.stamp(label=self.label(plan), rev=commit)
-            build = f"{stamp['BUILD_VERSION']} ({stamp['BUILD_CODE']})"
+            commit = self.commit(tree, [*plan.writes, *plan.deletes], verb[plan.kind])
+            label = self.label(plan)
+            # the plan's code: a commit made in a worktree isn't on a branch yet for build_info to count
+            build = f"{plan.text}{f'-{label}' if label else ''}+{repo.short(commit)} ({plan.code})"
             if plan.tag:
                 failing = "the tag couldn't be made"
-                repo.git("tag", "-a", "-m", plan.tag, "-m", f"Build: {build}", plan.tag, commit)
+                tree.git("tag", "-a", "-m", plan.tag, "-m", f"Build: {build}", plan.tag, commit)
                 tagged = True
             after = None
             if plan.next_version:
                 failing = "the commit failed"
-                self.write(plan.bump_writes)
-                after = self.commit(list(plan.bump_writes), f"bump to v{plan.next_version}")
+                self.write(tree, plan.bump_writes)
+                after = self.commit(tree, list(plan.bump_writes), f"bump to v{plan.next_version}")
             if plan.has_origin:
                 if plan.tag:
                     failing, drafted = "the draft Release couldn't be made", True
                     url = self.github.create_draft(plan.tag, plan.notes)
                 failing = "the push failed"
-                pushing = f"refs/tags/{plan.tag}" if plan.tag else "refs/heads/main"
-                detail = self.push(plan)
+                ref = f"refs/tags/{plan.tag}" if plan.tag else f"refs/heads/{plan.branch}"
+                marker = (ref, repo.git("rev-parse", ref).strip() if plan.tag else commit)
+                detail = self.push(plan, after or commit, marker)
                 if detail is not None:
+                    if "stale info" in detail:  # the lease: someone else was there first
+                        detail = f"{plan.branch} was moved, made or deleted on origin meanwhile: {detail}"
                     # if origin can't be asked, the draft stays: a pushed tag without one reads as withdrawn
-                    unsure = self.on_origin(pushing) is None
+                    unsure = self.on_origin(*marker) is None
                     if unsure and drafted:
                         drafted = False
                         detail += f". origin can't be asked whether it landed, so the draft Release {plan.tag} stays"
                     raise Refusal(failing, detail)
         except BaseException as error:
-            if pushing and not isinstance(error, Refusal):  # cut off mid-push: ask before undoing
-                landed = self.on_origin(pushing)
+            if marker and not isinstance(error, Refusal):  # cut off mid-push: ask before undoing
+                landed = self.on_origin(*marker)
                 if landed:
                     raise  # it is out, so nothing here is taken back
                 drafted = drafted and landed is not None
-            left = self.undo(plan, tagged, drafted)
+            left = self.undo(tree, plan, tagged, drafted)
             if not isinstance(error, Exception):
                 raise
             why = f"{error.what}: {error.why}" if isinstance(error, Refusal) and error.what != failing else (
@@ -525,9 +743,10 @@ class Cut:
             undone = "nothing: what the cut made here was undone"
             if left:
                 undone = "not all of it was undone; left: " + "; ".join(left)
-            raise Refusal(failing, why, did=undone, next=f"fix that, then {self.command(plan.kind, plan.level)}")
+            raise Refusal(failing, why, did=undone, next=f"fix that, then {self.command(plan.kind, plan.level, plan.at)}")
 
-        pushed = {"bump": "it", "rc": "both", "release": "all"}[plan.kind] if plan.has_origin else "nothing"
+        pushed = {"bump": "it", "rc": "both", "release": "all" if plan.next_version else "both"}[plan.kind] \
+            if plan.has_origin else "nothing"
         if plan.kind == "bump":
             title = f"Bumped to v{plan.text}"
             did = [f'committed {repo.short(commit)} "bump to v{plan.text}"']
@@ -535,10 +754,14 @@ class Cut:
             title = f"Cut {plan.tag}"
             did = [f"folded {plural(len(plan.deletes), 'fragment')} into {plan.section}",
                    f"committed {repo.short(commit)}", f"tagged {plan.tag}"]
+            if plan.opens:
+                did.insert(0, f"opened {plan.branch} at {repo.short(plan.head)}")
             if after:
                 did.append(f'committed {repo.short(after)} "bump to v{plan.next_version}"')
         summary = Summary(title)
         summary.add("Asked", plan.asked)
+        if plan.branch != "main":
+            summary.add("On", plan.branch)
         summary.add("Did", ", ".join([*did, f"pushed {pushed}"]), links={plan.tag: url} if plan.tag else None)
         summary.add("Build", build)
         self.not_checked(plan, summary)
@@ -550,7 +773,9 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="cut.py", allow_abbrev=False,
                                      description="Cut a candidate or a release, or raise version.txt.")
     parser.add_argument("--type", required=True, choices=("rc", "release", "bump"))
-    parser.add_argument("--level", default="patch", choices=LEVELS)
+    parser.add_argument("--level", default="patch", choices=LEVELS,
+                        help="build cuts a release branch's last release again, as +N")
+    parser.add_argument("--at", help="a branch, a tag or a commit to cut at; the branch HEAD is on by default")
     parser.add_argument("--date", help="a release section's date, YYYY-MM-DD; today by default")
     parser.add_argument("--dry-run", action="store_true", help="show what would happen, and change nothing")
     args = parser.parse_args(argv)
@@ -559,13 +784,14 @@ def main(argv):
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="replace")
 
+    at = args.at or None
     asked = f"type={args.type} level={args.level}"
     try:
         repo = Repo.here()
         cut = Cut(repo, connect(repo), args.date or datetime.date.today().isoformat(),
                   script=sys.argv[0], dated=bool(args.date))
-        asked = cut.asked(args.type, args.level)
-        plan = cut.plan(args.type, args.level)
+        asked = cut.asked(args.type, args.level, at)
+        plan = cut.plan(args.type, args.level, at)
         summary = cut.preview(plan) if args.dry_run else cut.apply(plan)
     except Refusal as refusal:
         refused("cut", refusal, asked).show(sys.stderr)

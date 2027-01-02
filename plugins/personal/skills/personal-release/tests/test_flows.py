@@ -246,9 +246,9 @@ def cut_against_github(base):
         plan, before = cutter.plan("release", "patch"), world.heads(world.root)
         push = cutter.push
 
-        def interrupted(plan, push=push, landed=landed):
+        def interrupted(*args, push=push, landed=landed):
             if landed:
-                push(plan)
+                push(*args)
             raise KeyboardInterrupt
 
         cutter.push = interrupted
@@ -263,6 +263,192 @@ def cut_against_github(base):
         else:
             check("interrupted before it landed: undone", world.heads(world.root), before)
             check("  ...the draft too", "v0.2.1" not in fake.states)
+
+
+def checkout_of(world):
+    """What a cut must leave alone in the caller's checkout."""
+    return (world.git("rev-parse", "HEAD"), world.git("symbolic-ref", "HEAD"), world.git("status", "--porcelain"),
+            world.git("worktree", "list", "--porcelain").count("worktree "),
+            world.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags"))
+
+
+def on_origin(world):
+    return world.git_in(world.origin, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads",
+                        "refs/tags")
+
+
+def moved_past(base, name):
+    """v0.2.1-rc.1 in test, then more work on main."""
+    world, fake = World(base, name), FakeGitHub()
+    released(world, fake)
+    world.cut(fake, "rc")
+    world.fragment("later")
+    world.commit("later")
+    return world, fake
+
+
+def refuse_pushes(world, said="no pushes today"):
+    hook = world.origin / "hooks" / "pre-receive"
+    hook.write_text(f"#!/bin/sh\necho {said} >&2\nexit 1\n")
+    hook.chmod(0o755)
+    return hook
+
+
+def cut_at(base):
+    print("\ncut.py --at")
+    world, fake = moved_past(base, "at")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    rc = world.git("rev-parse", "v0.2.1-rc.1^{commit}")
+
+    before, there = checkout_of(world), on_origin(world)
+    plan = cutter.plan("release", "patch", "v0.2.1-rc.1")
+    text = cutter.preview(plan).text()
+    check("a tag main has moved past: the cut would open the branch",
+          (plan.branch, plan.opens, plan.tag, plan.head), ("release/v0.2", True, "v0.2.1", rc))
+    check("  ...and says so", f"Would: open release/v0.2 at {rc[:7]}, fold" in text and
+          "On: release/v0.2, which this cut would open" in text and "--at v0.2.1-rc.1" in text)
+    check("  ...with no bump commit", "bump to" not in text and "push both" in text)
+    check("  ...changing nothing", (checkout_of(world), on_origin(world)), (before, there))
+
+    hook = refuse_pushes(world)
+    raised = refusal("the push failed", lambda: cutter.apply(plan))
+    check("a failed cut --at says what origin said", "no pushes today" in raised.why)
+    check("  ...leaves origin as it was, with no branch", on_origin(world), there)
+    check("  ...and the caller's checkout, with no tag or worktree", checkout_of(world), before)
+    check("  ...and no draft", "v0.2.1" not in fake.states)
+    hook.unlink()
+
+    summary = cutter.apply(cutter.plan("release", "patch", "v0.2.1-rc.1"))
+    head = world.branches()["release/v0.2"]
+    check("the cut opens the branch and tags it, in one push",
+          (world.git("rev-parse", "v0.2.1^{commit}"), world.git("rev-parse", f"{head}~1")), (head, rc))
+    check("  ...leaving the caller on main, with no local branch",
+          (world.git("symbolic-ref", "--short", "HEAD"), world.git("branch", "--list", "release/*")), ("main", ""))
+    check("  ...version.txt on the branch is the candidate's",
+          world.git("show", f"{head}:version.txt"), "0.2.1")
+    check("  ...the summary says what it opened", f"opened release/v0.2 at {rc[:7]}" in summary.text()
+          and "Then: once it is in prod, merge main into release/v0.2" in summary.text())
+
+    # the branch moves, or goes, between the plan and the push
+    world.fix("release/v0.2", "hotfix")
+    fake.states["v0.2.1"] = "published"
+    fake.record_deployment("v0.2.1", "prod", "live")
+    plan = cutter.plan("release", "patch", "release/v0.2")
+    world.fix("release/v0.2", "meanwhile")
+    there = on_origin(world)
+    raised = refusal("the push failed", lambda: cutter.apply(plan))
+    check("a moved release branch isn't pushed over", (on_origin(world), "moved, made or deleted" in raised.why),
+          (there, True))
+    plan = cutter.plan("release", "patch", "release/v0.2")
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/v0.2")
+    refusal("the push failed", lambda: cutter.apply(plan))
+    check("a deleted release branch isn't made again", world.branches(), {})
+    check("  ...and the tag isn't left behind", world.git("tag", "--list", "v0.2.2"), "")
+
+    world, fake = moved_past(base, "raced")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    plan = cutter.plan("release", "patch", "v0.2.1-rc.1")
+    world.git_in(world.origin, "update-ref", "refs/heads/release/v0.2", "refs/heads/main")
+    there = on_origin(world)
+    refusal("the push failed", lambda: cutter.apply(plan))
+    check("a branch opened meanwhile isn't pushed over", on_origin(world), there)
+
+    # what at= refuses
+    world, fake = moved_past(base, "bad-at")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    refusal("there is no branch, tag or commit nonsense", lambda: cutter.plan("rc", "patch", "nonsense"))
+    refusal("there is no branch, tag or commit --help", lambda: cutter.plan("rc", "patch", "--help"))
+    refusal("there is no branch release/v0.9 on origin", lambda: cutter.plan("rc", "patch", "release/v0.9"))
+    world.git("switch", "-q", "-c", "topic")
+    world.commit("topic", push=False)
+    world.git("push", "-q", "origin", "topic")
+    refusal("topic isn't a commit of main or of a version tag", lambda: cutter.plan("rc", "patch", "topic"))
+    refusal("HEAD is on topic, not main", lambda: cutter.plan("rc", "patch"))
+    check("at= reaches main from any checkout", cutter.plan("rc", "patch", "main").branch, "main")
+    world.git("switch", "-q", "main")
+    check("at= a commit that is main's head cuts on main", cutter.plan("rc", "patch", "HEAD").branch, "main")
+    refusal("level=build repeats a release on its release branch",
+            lambda: cutter.plan("release", "build"))
+    refusal("level=build cuts a release again", lambda: cutter.plan("rc", "build"))
+
+
+def cut_on_branch(base):
+    print("\ncut.py on a release branch")
+    world, fake = moved_past(base, "branch")
+    world.cut(fake, "release")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    world.git("push", "-q", "origin", "v0.2.1^{commit}:refs/heads/release/v0.2")
+    refusal("level=minor isn't cut on a release branch",
+            lambda: cutter.plan("release", "minor", "release/v0.2"))
+    refusal("a bump is made on main", lambda: cutter.plan("bump", "minor", "release/v0.2"))
+
+    # D15: the same version again, until its GitHub Release is published
+    plan = cutter.plan("release", "build", "release/v0.2")
+    check("level=build on an unpublished release is +2", plan.tag, "v0.2.1+2")
+    fake.states["v0.2.1"] = "prerelease"
+    check("  ...a pre-release isn't used up", cutter.plan("release", "build", "release/v0.2").tag, "v0.2.1+2")
+    fake.states["v0.2.1"] = "published"
+    raised = refusal("v0.2.1 can't be cut again", lambda: cutter.plan("release", "build", "release/v0.2"))
+    check("  ...because it is published", "v0.2.1's GitHub Release is published" in raised.why and bool(raised.prompt))
+    fake.states["v0.2.1"] = "draft"
+    world.on_branch("release/v0.2")
+    world.write(".github/release.json", json.dumps({"components": {".": {"stages": ["dev", "prod"],
+                                                                        "tag_publishes": True}}}))
+    world.commit("a library", push=False)
+    world.push_branch("release/v0.2")
+    raised = refusal("v0.2.1 can't be cut again", lambda: cutter.plan("release", "build", "release/v0.2"))
+    check("  ...and never where the tag is the publication", "tag is its publication" in raised.why)
+
+    # cut from a checkout of the branch: in place
+    world.on_branch("release/v0.2")
+    world.git("reset", "-q", "--hard", "HEAD~1")
+    world.git("push", "-q", "--force", "origin", "release/v0.2")
+    world.fix("release/v0.2", "hotfix")
+    world.on_branch("release/v0.2")
+    plan, summary = world.cut(fake, "release")
+    check("on a checkout of the branch, no at= is needed",
+          (plan.branch, plan.tag, plan.opens), ("release/v0.2", "v0.2.2", False))
+    check("  ...the local branch moves with origin's",
+          world.git("rev-parse", "HEAD"), world.branches()["release/v0.2"])
+    world.commit("not pushed", push=False)
+    refusal("release/v0.2 isn't origin/release/v0.2", lambda: cutter.plan("rc", "patch"))
+    world.git("reset", "-q", "--hard", "origin/release/v0.2")
+    world.git("switch", "-q", "main")
+    refusal("v0.2.2 is already tagged",
+            lambda: (world.git("push", "-q", "--force", "origin", "v0.2.1^{commit}:refs/heads/release/v0.2"),
+                     cutter.plan("release", "patch", "release/v0.2")))
+    world.git("push", "-q", "--force", "origin", "v0.2.2^{commit}:refs/heads/release/v0.2")
+
+    # a squash-merged fix has no run of its own: its pull request's is read
+    world.fix("release/v0.2", "squashed")
+    head = world.branches()["release/v0.2"]
+    fake.checks[head] = "missing"
+    raised = refusal("ci.yml hasn't run", lambda: cutter.plan("rc", "patch", "release/v0.2"))
+    check("  ...says how a branch's commit is read", "pull request that merged it into release/v0.2" in raised.prompt)
+    number = fakes.open_pull(fake, world, "release/v0.2", base="release/v0.2")
+    tested = world.git("rev-parse", "HEAD")
+    fake.prs[number].update(state="closed", merged=True, head=tested, merge_sha=head)
+    check("with it, the pull request's run counts", cutter.plan("rc", "patch", "release/v0.2").tag, "v0.2.3-rc.1")
+    fake.checks[tested] = "failed"
+    refusal("ci.yml failed", lambda: cutter.plan("rc", "patch", "release/v0.2"))
+    del fake.checks[head]
+
+    # main goes into the branch last
+    world.fragment("on-main")
+    world.commit("on main")
+    world.merge_main("release/v0.2", "0.2.3")
+    raised = refusal("main was merged into release/v0.2", lambda: cutter.plan("rc", "patch", "release/v0.2"))
+    check("  ...with a prompt", bool(raised.prompt))
+
+    # the build code has room for 99 commits on a branch
+    world, fake = moved_past(base, "full")
+    world.git("push", "-q", "origin", "v0.2.1-rc.1^{commit}:refs/heads/release/v0.2")
+    world.on_branch("release/v0.2")
+    for number in range(99):
+        world.git("commit", "-q", "--allow-empty", "-m", f"fix {number}")
+    world.push_branch("release/v0.2")
+    refusal("release/v0.2 has no room", lambda: cut.Cut(world.repo, fake, "2026-02-01").plan("rc", "patch",
+                                                                                            "release/v0.2"))
 
 
 class Answers:
@@ -414,6 +600,8 @@ def main():
                 print(f"  not run: flow {flow['number']} ({flow['title']}): {NOT_RUN}")
         check("flows run", ran, list(RUNS))
         cut_against_github(base)
+        cut_at(base)
+        cut_on_branch(base)
         github_py()
         connecting(base)
     if fakes.failures:

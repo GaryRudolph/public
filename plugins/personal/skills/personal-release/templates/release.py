@@ -166,7 +166,10 @@ class Attach:
         summary.add("Now", f"promote.yml is taking it to {auto}" if auto else "it waits for a promotion")
         following = config.after(auto, tag.candidate)
         if following == "release":
-            summary.add("Next", "gh workflow run cut.yml -f type=release -f level=patch -f dry_run=false", code=True)
+            branch = repo.branch_of(name)
+            at = f" -f at={branch}" if branch else ""
+            summary.add("Next", f"gh workflow run cut.yml -f type=release -f level=patch{at} -f dry_run=false",
+                        code=True)
         elif following:
             summary.add("Next", promote_command(name, following), code=True)
         else:

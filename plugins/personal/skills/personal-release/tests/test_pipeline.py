@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""What happens to a tag after its cut: release.py, promote.py and deploy.py,
-against a fake GitHub and scratch taps.
+"""What happens to a tag after its cut: release.py, promote.py, deploy.py and the
+release branches of branch.py, against a fake GitHub and scratch taps.
 
 Each case is a scratch repo whose origin is a local bare repo, cut by cut.py.
 test-release.sh runs this; needs only git and python3.
@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE))
 import fakes  # noqa: E402  (puts templates/ on the path)
 from fakes import FakeGitHub, FakeHooks, World, check, refusal  # noqa: E402
 
+import branch  # noqa: E402
 import build_info  # noqa: E402
 import deploy  # noqa: E402
 import github  # noqa: E402
@@ -202,9 +203,9 @@ def attaching(base):
 
 # The flow up to a built tag: cut it, then attach its build.
 
-def shipped(world, fake, kind="release", level="patch"):
+def shipped(world, fake, kind="release", level="patch", at=None):
     """Cut a tag and attach its build, as cut.yml and release.yml do."""
-    plan, _ = world.cut(fake, kind, level)
+    plan, _ = world.cut(fake, kind, level, at)
     built(world, plan.tag)
     attach(world, fake, plan.tag)
     world.git("switch", "-q", "main")
@@ -484,6 +485,308 @@ def command_line(base):
     check("  ...none of which changed anything", (fake.recorded, fake.states[tag]), ([], "draft"))
 
 
+def brancher(world, fake):
+    return branch.Branch(world.repo, fake)
+
+
+def open_at(world, fake, tag="latest"):
+    opener = brancher(world, fake)
+    return opener.apply(opener.plan("open", tag))
+
+
+def close(world, fake):
+    closer = brancher(world, fake)
+    return closer.apply(closer.plan("close"))
+
+
+def closing(world, fake):
+    return lambda: brancher(world, fake).plan("close")
+
+
+def released_and_in_prod(base, name):
+    """v0.2.1 published, with release/v0.2 open at it."""
+    world, fake = pipeline_world(base, name)
+    tag = shipped(world, fake)
+    move(world, fake, tag, "prod")
+    open_at(world, fake)
+    return world, fake
+
+
+def hotfixed(base, name):
+    """...and v0.2.2 cut on the branch, not yet promoted."""
+    world, fake = released_and_in_prod(base, name)
+    world.fix("release/v0.2", "hotfix")
+    return world, fake, shipped(world, fake, at="release/v0.2")
+
+
+def opening(base):
+    print("\nbranch.py --action open")
+    world, fake = pipeline_world(base, "open")
+    tag = shipped(world, fake)
+    more(world, "next")
+    opener = brancher(world, fake)
+    plan = opener.plan("open")
+    text = opener.preview(plan).text()
+    check("latest is the newest published release, not a draft", plan.tag.name, "v0.2.0")
+    check("  ...the dry run names it",
+          "Would open release/v0.2 at v0.2.0" in text and "tag=latest (v0.2.0)" in text and
+          "Next: python3 scripts/branch.py --action open --tag v0.2.0" in text)
+    check("  ...changing nothing", world.branches(), {})
+    summary = open_at(world, fake, tag)
+    head = world.git("rev-parse", "v0.2.1^{commit}")
+    check("open makes the branch at the tag", world.branches(), {"release/v0.2": head})
+    check("  ...asked, did and next, with level=build for an unpublished release", all(
+        line in summary.text() for line in (
+            "Asked: action=open tag=v0.2.1", f"Did: made release/v0.2 on origin at {head[:7]}",
+            "Next: python3 scripts/cut.py --type release --level build --at release/v0.2")))
+    raised = refusal("release/v0.2 is already open", lambda: opener.plan("open", "v0.2.0"))
+    check("  ...a second one is refused, with a prompt", "--at release/v0.2" in raised.prompt)
+
+    world, fake = pipeline_world(base, "open-none")
+    del fake.states["v0.2.0"]
+    refusal("there is no published release", lambda: brancher(world, fake).plan("open"))
+    refusal("there is no release or candidate tag v9.9.9", lambda: brancher(world, fake).plan("open", "v9.9.9"))
+    refusal("no release branch is open", closing(world, fake))
+    fake.states["v0.2.0"] = "published"
+    opener = brancher(world, fake)
+    plan = opener.plan("open")
+    world.git_in(world.origin, "update-ref", "refs/heads/release/v0.2", "refs/heads/main")
+    taken = world.branches()
+    refusal("release/v0.2 is already open", lambda: opener.apply(plan))
+    # made between that look and the push: the empty lease turns it down
+    look, world.repo.release_branches = world.repo.release_branches, lambda: {}
+    refusal("release/v0.2 couldn't be made", lambda: opener.apply(plan))
+    world.repo.release_branches = look
+    check("  ...one made meanwhile is left where it is", world.branches(), taken)
+    world.git_in(world.origin, "update-ref", "refs/heads/release/v0.3", "refs/heads/main")
+    refusal("more than one release branch is open", closing(world, fake))
+
+
+def closing_unused(base):
+    print("\nbranch.py --action close: nothing cut, or all of it withdrawn")
+    world, fake = released_and_in_prod(base, "unused")
+    head = world.branches()["release/v0.2"]
+    closer = brancher(world, fake)
+    plan = closer.plan("close")
+    text = closer.preview(plan).text()
+    check("nothing cut: it may go", "Why: nothing new was cut on it since" in text or "Why: nothing was cut on it" in text)
+    check("  ...changing nothing on a dry run", world.branches(), {"release/v0.2": head})
+    summary = close(world, fake)
+    check("  ...deleted, with the head and how to restore it", (world.branches(), all(
+        line in summary.text() for line in (
+            "Did: deleted release/v0.2", f"Deleted: release/v0.2 at {head}",
+            f"Restore: gh api repos/example/flows/git/refs -f ref=refs/heads/release/v0.2 -f sha={head}",
+            "Next: python3 scripts/cut.py --type rc --level patch"))), ({}, True))
+
+    world, fake = released_and_in_prod(base, "uncut")
+    world.fix("release/v0.2", "unshipped")
+    closer = brancher(world, fake)
+    text = closer.preview(closer.plan("close")).text()
+    check("a fix never cut: the dry run lists what main doesn't have",
+          "Why: nothing was cut on it" in text and "Not on main:\n  " in text and " unshipped" in text)
+    head = world.branches()["release/v0.2"]
+    summary = close(world, fake)
+    check("  ...and the close prints the head", (world.branches(), f"at {head}" in summary.text()), ({}, True))
+
+    world, fake, tag = hotfixed(base, "withdrawn")
+    refusal("v0.2.2 isn't in prod", closing(world, fake))
+    del fake.states[tag]
+    summary = close(world, fake)
+    check("everything cut on it withdrawn: it closes without a merge",
+          (world.branches(), "Why: everything cut on it was withdrawn" in summary.text()), ({}, True))
+
+    world, fake = released_and_in_prod(base, "candidate")
+    world.fix("release/v0.2", "hotfix")
+    candidate = shipped(world, fake, "rc", at="release/v0.2")
+    raised = refusal(f"{candidate} was cut and never released", closing(world, fake))
+    check("  ...says how to finish or withdraw it", "--type release" in raised.prompt and "withdraws" in raised.prompt)
+    del fake.states[candidate]
+    close(world, fake)
+    check("  ...and once it is withdrawn, closes", world.branches(), {})
+
+    world, fake = released_and_in_prod(base, "open-pr")
+    world.fix("release/v0.2", "wanted")
+    fakes.open_pull(fake, world, "release/v0.2")
+    refusal("pull request #1 is still open", closing(world, fake))
+    fake.prs[1]["state"] = "closed"
+    close(world, fake)
+    check("  ...closed unmerged, the branch goes", world.branches(), {})
+
+
+def closing_released(base):
+    print("\nbranch.py --action close: after a release")
+    world, fake, tag = hotfixed(base, "released")
+    more(world, "on-main")
+    raised = refusal("v0.2.2 isn't in prod", closing(world, fake))
+    check("  ...with a prompt that waits for the Owner's word",
+          "Owner's word" in raised.prompt and "--tag v0.2.2 --stage prod" in raised.prompt)
+    move(world, fake, tag, "prod")
+    raised = refusal("release/v0.2 isn't back in main", closing(world, fake))
+    check("  ...with the merge-back prompt", all(words in raised.prompt for words in (
+        "merge main into it", "no-changelog", "version.txt above the release")))
+
+    head = world.branches()["release/v0.2"]
+    number = fakes.open_pull(fake, world, "release/v0.2")
+    raised = refusal(f"pull request #{number} isn't ready", closing(world, fake))
+    check("  ...behind main", "it is behind main" in raised.why)
+    world.merge_main("release/v0.2", "0.2.3")
+    head = world.branches()["release/v0.2"]
+    # a pull request merged earlier doesn't stop an open one from bringing the rest back
+    earlier = fakes.open_pull(fake, world, "release/v0.2")
+    fake.prs[earlier].update(state="closed", merged=True, head=world.git("rev-parse", f"{head}~1"))
+    check("  ...with an earlier one merged, the open one is still used", closing(world, fake)().merge.number, number)
+    del fake.prs[earlier]
+    for state, words in (("failed", "ci.yml failed"), ("running", "still running"), ("missing", "hasn't run")):
+        fake.checks[head] = state
+        check(f"  ...{state}", words in refusal("isn't ready to merge", closing(world, fake)).why)
+    del fake.checks[head]
+    for field, value, words in (("draft", True, "a draft"), ("mergeable", False, "conflicts"),
+                                ("merge_state", "blocked", "required check"), ("mergeable", None, "working out")):
+        kept = fake.prs[number][field]
+        fake.prs[number][field] = value
+        check(f"  ...{words}", words in refusal("isn't ready to merge", closing(world, fake)).why)
+        fake.prs[number][field] = kept
+    main = world.git("rev-parse", "origin/main")
+
+    closer = brancher(world, fake)
+    plan = closer.plan("close")
+    text = closer.preview(plan).text()
+    check("ready: the dry run would merge it and delete the branch",
+          f"Would: squash-merge #{number} into main, delete release/v0.2 at {head[:7]}" in text)
+    check("  ...changing nothing", (world.branches(), fake.prs[number]["merged"]), ({"release/v0.2": head}, False))
+    asked = []
+    merge = fake.merge_pull
+    fake.merge_pull = lambda pr, sha: (asked.append((pr, sha)), merge(pr, sha))
+    summary = closer.apply(closer.plan("close"))
+    del fake.merge_pull
+    check("close merges it with the head it checked", asked, [(number, head)])
+    check("  ...then deletes the branch", (world.branches(), f"squash-merged #{number} into main, deleted release/v0.2"
+                                           in summary.text()), ({}, True))
+    world.git("fetch", "-q", "origin")
+    check("  ...main has the merge", world.git("rev-parse", "origin/main~1"), main)
+    world.git("merge", "-q", "--ff-only", "origin/main")
+
+    # merged by hand first, and a squash leaves none of its commits on main
+    world, fake, tag = hotfixed(base, "merged")
+    move(world, fake, tag, "prod")
+    more(world, "on-main")
+    world.merge_main("release/v0.2", "0.2.3")
+    world.merge_back(fake, "release/v0.2")
+    head = world.branches()["release/v0.2"]
+    closer = brancher(world, fake)
+    plan = closer.plan("close")
+    check("a squash-merged branch is known to be back by its pull request",
+          (plan.merge, plan.why), (None, "v0.2.2 is in prod, and the branch is back in main"))
+    world.fix("release/v0.2", "late")
+    late = world.branches()["release/v0.2"]
+    raised = refusal("release/v0.2 has commits past what #1 merged", closing(world, fake))
+    check("a commit pushed after the merge isn't deleted: 1 named, with both ways out",
+          "1 of them would be deleted" in raised.why and "Open another pull request" in raised.prompt
+          and f"--force-with-lease=refs/heads/release/v0.2:{late}" in raised.prompt)
+    raised = refusal("release/v0.2 moved while closing", lambda: closer.apply(plan))
+    check("  ...nor one pushed between the check and the delete", world.branches(), {"release/v0.2": late})
+    world.git_in(world.origin, "update-ref", "refs/heads/release/v0.2", head)
+    plan = closer.plan("close")
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/v0.2")
+    check("a branch already gone is said to be",
+          "found release/v0.2 already deleted" in closer.apply(plan).text())
+
+    # a push lands after the checks and before the merge: GitHub refuses the moved head
+    world, fake, tag = hotfixed(base, "raced-merge")
+    move(world, fake, tag, "prod")
+    world.merge_main("release/v0.2", "0.2.3")
+    number = fakes.open_pull(fake, world, "release/v0.2")
+    closer = brancher(world, fake)
+    plan = closer.plan("close")
+    world.fix("release/v0.2", "raced")
+    there = world.branches()
+    refusal("couldn't be merged", lambda: closer.apply(plan))
+    check("  ...nothing merged, nothing deleted", (world.branches(), fake.prs[number]["merged"]), (there, False))
+
+    # the repo deletes a merged PR's branch itself
+    world, fake, tag = hotfixed(base, "auto-delete")
+    move(world, fake, tag, "prod")
+    world.merge_main("release/v0.2", "0.2.3")
+    number = fakes.open_pull(fake, world, "release/v0.2")
+    merge = fake.merge_pull
+    fake.merge_pull = lambda pr, sha: (merge(pr, sha),
+                                       world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/v0.2"))
+    check("GitHub deleting it on the merge is fine",
+          "found release/v0.2 already deleted" in close(world, fake).text())
+
+
+def closing_again(base):
+    print("\nbranch.py --action close: a second branch at an earlier branch's tag")
+    world, fake = pipeline_world(base, "again")
+    tag = shipped(world, fake)
+    hooks = FakeHooks(fake)
+    hooks.answers["prod"] = "submitted"
+    move(world, fake, tag, "prod", hooks)
+    more(world, "on-main")
+    open_at(world, fake, tag)
+    world.fix("release/v0.2", "rejected")
+    again = shipped(world, fake, level="build", at="release/v0.2")
+    check("the rejected release is cut again", again, "v0.2.1+2")
+    check("  ...a freshly cut +2, the branch's head, isn't closed away", world.branches()["release/v0.2"],
+          world.git("rev-parse", "v0.2.1+2^{commit}"))
+    refusal("v0.2.1+2 isn't in prod", closing(world, fake))
+    move(world, fake, again, "prod", hooks)
+    refusal("release/v0.2 isn't back in main", closing(world, fake))
+    world.merge_main("release/v0.2", "0.2.2")
+    world.merge_back(fake, "release/v0.2")
+    summary = close(world, fake)
+    check("a submitted release, merged back, closes", "open a branch at it" in summary.text())
+
+    open_at(world, fake, again)
+    closer = brancher(world, fake)
+    plan = closer.plan("close")
+    check("opened at +2 with nothing new done, it closes",
+          (plan.why, plan.merge),
+          ("nothing was cut on it since the tag it was opened at, which is already back in main", None))
+    close(world, fake)
+    check("  ...gone", world.branches(), {})
+
+    open_at(world, fake, again)
+    world.fix("release/v0.2", "second")
+    third = shipped(world, fake, level="build", at="release/v0.2")
+    check("a second rejection cuts +3", third, "v0.2.1+3")
+    move(world, fake, third, "prod", hooks)
+    refusal("release/v0.2 isn't back in main", closing(world, fake))
+    world.merge_main("release/v0.2", "0.2.2")
+    world.merge_back(fake, "release/v0.2")
+    close(world, fake)
+    check("  ...and closes once it is back", world.branches(), {})
+
+
+def branch_command_line(base):
+    print("\nbranch.py, from the command line")
+    world, fake = pipeline_world(base, "branch-cli")
+    real, here = branch.connect, Path.cwd()
+    branch.connect = lambda repo: fake
+    try:
+        os.chdir(world.root)
+        for args, code, wanted in (
+                (["--action", "open", "--dry-run"], 0, "Would open release/v0.2 at v0.2.0"),
+                (["--action", "close"], 1, "Refused to close the release branch: no release branch is open"),
+                (["--action", "open", "--tag", "nope"], 1, "Refused to open a release branch: there is no"),
+                (["--action", "open"], 0, "Opened release/v0.2 at v0.2.0"),
+                (["--action", "close", "--dry-run"], 0, "Would close release/v0.2")):
+            out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                got = branch.main(args)
+            check(f"{' '.join(args)}", (got, wanted in out.buffer.getvalue().decode()), (code, True))
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                branch.main(["--action", "close", "--tag", "v0.2.0"])
+                got = None
+            except SystemExit as stop:
+                got = stop.code
+        check("--tag with close is a bad command line", got, 2)
+    finally:
+        branch.connect = real
+        os.chdir(here)
+
+
 def scratch_repo(base, name):
     """A bare tap or bucket with one commit on main."""
     bare, work = base / f"{name}.git", base / f"{name}.work"
@@ -678,6 +981,11 @@ def main():
         forward_only(base)
         refusing(base)
         command_line(base)
+        opening(base)
+        closing_unused(base)
+        closing_released(base)
+        closing_again(base)
+        branch_command_line(base)
         deploying(base)
         github_py()
     if fakes.failures:

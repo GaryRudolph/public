@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What GitHub says, and the run summary. Copy to scripts/github.py.
 
-Imported by cut.py, release.py, promote.py and deploy.py, never run. Every call to GitHub goes
+Imported by cut.py, release.py, promote.py, branch.py and deploy.py, never run. Every call to GitHub goes
 through `gh api` here, so the tests can put a fake in its place. Needs
 build_info.py beside it, Python 3.9's standard library, and `gh` for a repo
 whose origin is on GitHub (GH_TOKEN in a workflow, `gh auth login` elsewhere).
@@ -25,6 +25,10 @@ Release = namedtuple("Release", "state url id assets upload", defaults=(None, ()
 # state is "uploaded", or "starter" for the empty asset a failed upload can leave
 Asset = namedtuple("Asset", "id name digest state", defaults=(None, "uploaded"))
 Deployment = namedtuple("Deployment", "id ref")
+# state is "open" or "closed". head and merge_sha are commits. mergeable (True, False, or None while
+# GitHub works it out) and merge_state are only in the answer for one pull request
+Pull = namedtuple("Pull", "number url state merged head merge_sha draft mergeable merge_state",
+                  defaults=(None, False, None, None))
 
 TASK = "promote"  # marks promote.py's deployments: a job that names an `environment:` records its own
 
@@ -209,6 +213,29 @@ class GitHub:
         if tag in self._drafts:
             self._api(f"releases/{self._drafts.pop(tag)}", method="DELETE")
 
+    def _pull(self, item):
+        return Pull(int(item["number"]), item["html_url"], item["state"], bool(item.get("merged_at")),
+                    item["head"]["sha"], item.get("merge_commit_sha"), bool(item.get("draft")),
+                    item.get("mergeable"), item.get("mergeable_state"))
+
+    def pulls(self, base, head=None):
+        """Every pull request into `base`, open or not, and with `head` only that
+        branch's. A fork's is left out: its branch of that name isn't this repo's."""
+        path = f"pulls?state=all&base={quote(base, safe='')}&per_page=100"
+        if head:
+            path += f"&head={quote(self.name.split('/')[0] + ':' + head, safe=':')}"
+        return [self._pull(item) for page in self._api(path) for item in page
+                if ((item["head"].get("repo") or {}).get("full_name") or "").lower() == self.name.lower()
+                and (head is None or item["head"].get("ref") == head) and item["base"]["ref"] == base]
+
+    def pull(self, number):
+        return self._pull(self._api(f"pulls/{int(number)}")[0])
+
+    def merge_pull(self, number, sha):
+        """Squash-merge a pull request whose head is still `sha`: GitHub refuses a moved one."""
+        self._api(f"pulls/{int(number)}/merge", method="PUT", body={"sha": sha, "merge_method": "squash"},
+                  what=f"pull request #{int(number)} couldn't be merged")
+
 
 class NoGitHub:
     """For an origin that is a path on disk, or none: a scratch repo or a test.
@@ -254,6 +281,21 @@ class NoGitHub:
 
     def record_deployment(self, ref, environment, description, url=None):
         return None
+
+    def pulls(self, base, head=None):
+        return None
+
+    def pull(self, number):
+        return None
+
+    def merge_pull(self, number, sha):
+        return None
+
+
+def promoted(github, environment, tag):
+    """Whether a promotion of the tag to the environment ever succeeded, a store submission included."""
+    return any(deployment.ref == tag and github.succeeded(deployment.id) is not None
+               for deployment in github.deployments(environment) or ())
 
 
 def _on_disk(url):

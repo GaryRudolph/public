@@ -2,7 +2,7 @@
 # Tests for templates/build_info.py, templates/cut.py, templates/changelog.py
 # and scripts/release_facts.py against fixture repos, the cut against the
 # versioning standard's flows (test_flows.py), what happens to a tag after its cut
-# (test_pipeline.py), the workflow templates (actionlint, where installed), and
+# and the release branches (test_pipeline.py), the workflow templates (actionlint, where installed), and
 # that the flow pictures match flows.json (scripts/flows.py).
 # templates/bump_version.py keeps its release-line tests until it is removed.
 # Needs only git and python3: no test reaches GitHub.
@@ -152,10 +152,15 @@ for bad in v2.5.0 2.5.0-rc.1 2.5; do
     expect_fail "refuses version.txt '$bad'"          python3 "$cut" --type rc
     git reset -q --hard HEAD~1
 done
-python3 "$cut" --type rc --level build >/dev/null 2>&1
+python3 "$cut" --type rc --level hotfix >/dev/null 2>&1
 expect_eq   "an unknown level is a bad command line" "$?" "2"
-python3 "$cut" --type rc --at main >/dev/null 2>&1
-expect_eq   "  ...and so is --at, for now"           "$?" "2"
+expect_fail "level=build is not for a candidate"     python3 "$cut" --type rc --level build
+expect_grep "  ...says what it cuts"                 "Refused to cut: level=build cuts a release again"
+expect_fail "  ...nor for main"                      python3 "$cut" --type release --level build
+expect_grep "  ...says where it is"                  "level=build repeats a release on its release branch"
+expect_ok   "--at main is the default"               python3 "$cut" --type rc --at main --dry-run
+expect_fail "a release branch needs an origin"       python3 "$cut" --type rc --at HEAD~1
+expect_grep "  ...says so"                           "Refused to cut: there is no origin"
 python3 "$cut" --type release --date 2026-13-01 >/dev/null 2>&1
 expect_eq   "  ...and a date that isn't one"         "$?" "2"
 expect_fail "a bump refuses patch"                   python3 "$cut" --type bump
@@ -379,7 +384,7 @@ EOF
     # this when a release knows the input.
     {
         echo 'paths:'
-        for name in cut dev promote; do
+        for name in branch cut dev promote; do
             printf '  .github/workflows/%s.yml:\n    ignore:\n' "$name"
             echo "      - 'input \"client-id\" is not defined in action \"actions/create-github-app-token@v3\"'"
             echo "      - 'missing input \"app-id\" which is required by action \"actions/create-github-app-token@v3\"'"

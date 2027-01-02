@@ -4,17 +4,19 @@
 # Names a version: folds the changelog, writes version.txt and the fields that
 # follow it, commits, tags and pushes (or, for type=bump, only raises
 # version.txt). It builds nothing; the tag push starts the repo's own jobs.
-# A dry run, the default, changes nothing and ends with the command that does
-# it for real.
+# It cuts where `at` says, and without it on the branch it was dispatched on:
+# main or a release branch. A dry run, the default, changes nothing and ends
+# with the command that does it for real.
 #
 #   gh workflow run cut.yml -f type=rc -f level=patch
 #
-# Needs a GitHub App installed on the repo with Contents read and write and
-# Actions read, and a `release` GitHub environment holding its client id
-# (variable RELEASE_APP_CLIENT_ID) and key (secret RELEASE_APP_PRIVATE_KEY).
-# A GITHUB_TOKEN push would start no workflow. The App must be allowed to push
-# to main. Limit the environment's deployment branches to main: a workflow on
-# any other branch could otherwise name it and read the key.
+# Needs a GitHub App installed on the repo with Contents read and write,
+# Actions, Deployments and Pull requests read, and a `release` GitHub
+# environment holding its client id (variable RELEASE_APP_CLIENT_ID) and key
+# (secret RELEASE_APP_PRIVATE_KEY). A GITHUB_TOKEN push would start no
+# workflow. The App must be allowed to push to main and to release/*. Limit the
+# environment's deployment branches to main and release/**, and protect both: a
+# workflow on any branch the environment allows can read the key.
 name: Cut
 
 on:
@@ -26,10 +28,14 @@ on:
         options: [rc, release, bump]
         required: true
       level:
-        description: "patch, minor or major, counted from the last published release (bump: minor or major)"
+        description: "patch, minor or major from the last published release; on a release branch patch, or build (+N)"
         type: choice
-        options: [patch, minor, major]
+        options: [patch, minor, major, build]
         default: patch
+      at:
+        description: "a branch, a tag or a commit, such as release/v0.2 or v0.2.1-rc.2; leave empty for this branch"
+        type: string
+        default: ""
       dry_run:
         description: "true shows what the cut would do and changes nothing; false does it"
         type: boolean
@@ -38,8 +44,11 @@ on:
 # Everything is done with the App's token; GITHUB_TOKEN gets nothing.
 permissions: {}
 
+# One write to the branches at a time, in one group with branch.yml, and never
+# stopped halfway. A dry run has a group of its own: GitHub keeps one run
+# waiting in a group, and a dry run must not replace it.
 concurrency:
-  group: cut
+  group: cut${{ inputs.dry_run && format('-dry-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -47,14 +56,14 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - name: Refuse a run from another branch than main
-        if: ${{ github.ref != 'refs/heads/main' }}
+      - name: Refuse a run from another branch than main or a release branch
+        if: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/') }}
         run: |
           printf '%s\n\n' \
-            'Refused to cut: this run was dispatched on another branch than main' \
-            'Why: a cut is made on main, so this run would not cut the branch you picked' \
+            'Refused to cut: this run was dispatched on a branch that is neither main nor a release branch' \
+            'Why: a cut is made on one of those, with its own copy of this workflow' \
             'Did: nothing' \
-            'Next: dispatch it again on main' | tee -a "$GITHUB_STEP_SUMMARY" >&2
+            'Next: dispatch it again on main, with at= where it should cut' | tee -a "$GITHUB_STEP_SUMMARY" >&2
           exit 1
 
       - name: Get the release App's token
@@ -65,11 +74,13 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-actions: read
           permission-contents: write
+          permission-deployments: read
+          permission-pull-requests: read
 
-      - name: Check out main with its whole history
+      - name: Check out the branch it was dispatched on, with the whole history
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           fetch-depth: 0              # the build code counts every commit
           token: ${{ steps.app.outputs.token }}
 
@@ -89,7 +100,11 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TYPE: ${{ inputs.type }}
           LEVEL: ${{ inputs.level }}
-        run: python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" --dry-run
+          AT: ${{ inputs.at }}
+        run: |
+          where=()
+          if [ -n "$AT" ]; then where=(--at "$AT"); fi
+          python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" "${where[@]}" --dry-run
 
       - name: Fold the changelog, commit, tag and push
         if: ${{ !inputs.dry_run }}
@@ -97,4 +112,8 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TYPE: ${{ inputs.type }}
           LEVEL: ${{ inputs.level }}
-        run: python3 scripts/cut.py --type "$TYPE" --level "$LEVEL"
+          AT: ${{ inputs.at }}
+        run: |
+          where=()
+          if [ -n "$AT" ]; then where=(--at "$AT"); fi
+          python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" "${where[@]}"

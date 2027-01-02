@@ -6,7 +6,7 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [branch.py](#branchpy) · [branch.yml](#branchyml) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
@@ -39,6 +39,7 @@ above it. Never by date, and never by what `main` can reach.
 | A tag's Release: draft, pre-release, published | `GET /repos/{r}/releases`, all pages. `/releases/tags/{tag}` never returns a draft |
 | Promoted to a stage | `GET /repos/{r}/deployments?environment={e}&task=promote&ref={tag}`: one that has ever had a `success` status |
 | What a stage holds | The newest `task=promote` deployment in its GitHub environment with a `success` status. For `dev`, which nothing is promoted to, the newest of any task |
+| A release branch brought back to `main` | Its tip is on `origin/main`, or in the head of a merged pull request from the branch into `main`: `GET /repos/{r}/pulls?state=all&base=main&head={owner}:{branch}` |
 
 - **`task=promote` is the filter.** An Actions job that names an
   `environment:` records a deployment of its own, for the branch it ran on
@@ -96,12 +97,24 @@ from the same branch point.
 - **99 commits is the room on a branch.** `cut.py`, and `build_info.py
   --tag`, refuse past it. A `-debug` build doesn't: a long feature branch has
   to build, and no store sees it
-- **What a branch's cut makes** (`m4.s1`) comes from the nearest candidate or
-  release tag on the branch's first-parent history. A candidate: its version.
-  A release: the next patch, or the same version with `level=build`
+- **Where `at` lands**, first match: `main`; an open release branch, by name
+  or as its head; `main`'s head. Anything else, a version tag's commit or an
+  older commit of `main`, opens `release/vX.Y` for the version cut there. A
+  commit that is neither is refused. Without `at` it is the branch `HEAD` is
+  on
+- **What a branch's cut makes** comes from the first candidate or release tag
+  on the branch's first-parent history, a withdrawn candidate passed over. A
+  candidate: its version. A release: the next patch, or the same version with
+  `level=build`, as `+N` with the next `N`. With neither, `version.txt`. A
+  target that already has a release tag is refused
+- **`level=build` is refused once the version is used up**: a release tag of
+  it has a published GitHub Release, and always with `tag_publishes`
+- **Nothing is cut after `main` went into the branch**: refused when a commit
+  of `main`'s line above the branch point is in the branch's history
 - **A release's own branch** is one whose first-parent history has the
   release's tag on it. It covers both the branch it was cut on and one opened
   at its tag
+- **One at a time.** Opening a second, by `branch.py` or by a cut, is refused
 
 ## release.json
 
@@ -180,6 +193,13 @@ that `GITHUB_TOKEN` can publish a Release an older tag's workflows differ from,
 as the fourth row reads; and `release.py`'s upload through `gh api` has only
 run against a stand-in.
 
+Also to check there, for release branches: whether the App may push a branch at
+an old tag whose workflow files differ from `main`'s, or merge a pull request
+that changes one, without the Workflows permission, which the templates don't
+ask for; what `mergeable_state` reads while `branch.yml`'s own run is on the
+head; and that `refs/pull/N/head` of a squash-merged pull request still
+fetches.
+
 ## Modules
 
 They land in the adopting repo's `scripts/`, beside `changelog.py`, and import
@@ -189,7 +209,7 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | File | Holds | Imports |
 | --- | --- | --- |
 | `build_info.py` | What git and the repo's files say: `Repo`, `Tag` and its order, `Refusal`, `release.json` | Nothing |
-| `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, and `Summary` | `build_info` |
+| `github.py` | What GitHub says: `GitHub`, `NoGitHub`, `connect(repo)`, `promoted()`, and `Summary` | `build_info` |
 | `cut.py` | `Cut` | `build_info`, `github`, `changelog` |
 | `release.py` | `Attach` | `build_info`, `github` |
 | `promote.py` | `Promote` | `build_info`, `github`, `deploy` |
@@ -216,13 +236,16 @@ class Cut:                        # Promote and Branch have the same shape
   `ci(sha)` (`passed`, `failed`, `running` or `missing`, and a URL),
   `create_draft(tag, notes)`, `delete_draft(tag)` (only the draft that run
   made). `m3`: `upload_asset`, `delete_asset`, `asset` (its bytes),
-  `dispatch`, deployments and a Release's state. `m4`: pull requests
+  `dispatch`, deployments and a Release's state. `m4`: `pulls(base, head)`,
+  `pull(number)` and `merge_pull(number, sha)`
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
 
 **`ci(sha)`** reads `GET /repos/{r}/actions/runs?head_sha={sha}`. It is
 `passed` when one completed run is a green `ci.yml`, or a `dev.yml` or
-`release.yml` whose `ci` jobs are all green. So those two name the job that
+`release.yml` whose `ci` jobs are all green. A squash merge into a release
+branch has no run of its own, so for a release branch's commit with none the
+cut reads the head of the merged pull request whose merge commit it is. So those two name the job that
 calls `ci.yml` `ci`, which GitHub lists as `ci / <job>`. A failed deploy in
 the same run doesn't count against it, and a skipped `ci` job is neither
 green nor red, so one of them has to succeed.
@@ -287,22 +310,29 @@ refused, with nothing changed; `2` a bad command line.
 ## cut.py
 
 ```text
-cut.py --type rc|release|bump [--level patch|minor|major] [--date YYYY-MM-DD] [--dry-run]
+cut.py --type rc|release|bump [--level patch|minor|major|build] [--at REF] [--date YYYY-MM-DD] [--dry-run]
 ```
 
-`--level` is `patch` by default, which `bump` refuses. `--date` is today. At
-`m2` it cuts only on `main`, and takes no `at`, `build` or component, so each is
-an error until the step that builds it.
+`--level` is `patch` by default, which `bump` refuses. `--date` is today. `--at`
+is a branch, a tag or a commit, the branch `HEAD` is on by default
+([Release branches](#release-branches-and-the-build-code)). It takes no
+component until `m5`.
+
+**Where it works.** In the checkout when `HEAD` is on the branch being cut, and
+otherwise in a temporary `git worktree` of that commit, so the caller's branch
+and files are never touched. The plan reads the target's files there, and
+`apply` makes its own.
 
 `plan`, in order:
 
 1. `git fetch --tags --force origin`: a rolling tag such as `v1` moves.
 2. Refuse, by the first row of the table below that holds.
-3. The target: the last published release bumped by the level, or
+3. The target. On `main`: the last published release bumped by the level, or
    `version.txt` if that is higher. `bump` never takes `version.txt`: it
-   refuses a target that isn't above it. A patch bump is refused outright.
+   refuses a target that isn't above it. A patch bump is refused outright. On
+   a release branch: [what the nearest tag says](#release-branches-and-the-build-code).
 4. The tag: `vX.Y.Z-rc.N`, with `N` one above the highest there is for
-   `X.Y.Z`; or `vX.Y.Z`; or none for `bump`.
+   `X.Y.Z`; or `vX.Y.Z`, or `vX.Y.Z+N` with `level=build`; or none for `bump`.
 5. The files: `version.txt`, the fields that follow it (`package.json`,
    `pyproject.toml`, `Cargo.toml`, every tracked one outside vendored and
    built folders), and the changelog's. `bump` leaves the changelog alone, and doesn't
@@ -310,14 +340,18 @@ an error until the step that builds it.
 
 | Refuses when | Built in |
 | --- | --- |
-| `HEAD` isn't `main` | `m2.s3`; `at` replaces it in `m4.s1` |
 | `git status --porcelain` isn't empty, or the clone is shallow | `m2.s3` |
-| There is an `origin`, and `main` isn't `origin/main` | `m2.s3` |
+| `at` isn't somewhere to cut, or without it `HEAD` is neither `main` nor a release branch | `m4.s1` |
+| `HEAD` is on the branch being cut and isn't where `origin` has it | `m2.s3` |
+| `level=build` on `main` or for a candidate; `bump`, `minor` or `major` on a release branch | `m4.s1` |
+| `main` was merged into the release branch | `m4.s1` |
+| A second release branch would be opened | `m4.s1` |
 | GitHub can't be read | `m2.s3` |
-| `ci(sha)` isn't `passed` | `m2.s3`; a release branch's commit, through its pull request, in `m4.s1` |
+| `ci(sha)` isn't `passed`, a release branch's commit read through its pull request | `m2.s3`, `m4.s1` |
 | `version.txt` isn't `X.Y.Z`, or a field that follows it differs | `m2.s3` |
 | There is no `CHANGELOG.md` with a `.changelog/` beside it, or a fragment is malformed | `m2.s3` |
-| The target isn't above every release tag | `m2.s3` |
+| On `main`, the target isn't above every release tag | `m2.s3` |
+| On a release branch, the target is already tagged, `level=build` repeats nothing or a used-up version, or the branch has 99 commits | `m4.s1` |
 | A release branch is open, other than the one the cut lands on | `m4.s2` |
 | A release is in flight, unless the cut lands on that release's own branch | `m4.s2` |
 | GitHub already has a Release for the tag, which doesn't exist: the cut makes that Release, and deletes it if the push fails | `m2.s3` |
@@ -331,14 +365,17 @@ an error until the step that builds it.
    build code.
 2. Tag it, annotated. The message is the tag, a blank line, and
    `Build: 0.2.1-rc.1+def5678 (146300)`.
-3. For a release, commit `bump to vX.Y.(Z+1)`.
+3. For a release on `main`, commit `bump to vX.Y.(Z+1)`.
 4. Make the draft Release, named for the tag, with the changelog section as
    its notes.
-5. `git push --atomic origin main <tag>`, with `--no-follow-tags` so no other
-   local tag goes along.
+5. `git push --atomic origin <commit>:<branch> <tag>`, with `--no-follow-tags`
+   so no other local tag goes along. A release branch is pushed with
+   `--force-with-lease` on the head the plan read, or on "no such branch" for
+   one this cut opens: a branch deleted or moved meanwhile is neither made
+   again nor pushed over, and a failed cut leaves no branch it opened.
 
 If any step fails, it deletes the draft it made (by id, so never another
-cut's) and the tag, and resets `main` to where
+cut's) and the tag, and resets the branch to where
 it started. That is safe because the tree was clean. It then exits 1. A push
 that reports failure is checked with `git ls-remote` first: if origin has the
 tag (for a bump, the commit), it landed. If origin can't be asked, the local
@@ -370,16 +407,22 @@ It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
 
 ## cut.yml
 
-- **Inputs at `m2`**: `type`, `level` and `dry_run` (a boolean, `true`)
-- **One job**, in the `release` GitHub environment, concurrency group `cut`,
-  never cancelled. It checks out `main` with `fetch-depth: 0` and the App's
-  token, and gives `cut.py` the same token as `GH_TOKEN`
+- **Inputs**: `type`, `level`, `at` (empty for the branch it was dispatched
+  on) and `dry_run` (a boolean, `true`)
+- **One job**, in the `release` GitHub environment. Concurrency group `cut`,
+  shared with `branch.yml` and never cancelled, so no branch is opened or
+  closed under a cut; a dry run has a group of its own, since GitHub keeps one
+  run waiting in a group. It checks out the dispatched branch with
+  `fetch-depth: 0` and the App's token, and gives `cut.py` the same token as
+  `GH_TOKEN`
 - **The App** is `vars.RELEASE_APP_CLIENT_ID` and
-  `secrets.RELEASE_APP_PRIVATE_KEY`. It needs Contents write and Actions read;
-  `m4` adds Deployments read and Pull requests read
+  `secrets.RELEASE_APP_PRIVATE_KEY`. It needs Contents write, and Actions,
+  Deployments and Pull requests read
+- **The `release` environment allows `main` and `release/**`**, since a
+  dispatch from a release branch runs that branch's copy of the workflow with
+  the App's key. Both are protected branches the App may push to
 - **Inputs reach the script through `env:`**, never inside `run:`
-- **Dispatched on another branch, it refuses**: it checks out `main`, which
-  isn't what was picked
+- **Dispatched anywhere else, it refuses**
 - **It commits as the App's bot user**, whose id it reads from `gh api`
 
 A step is named for what it does, never for the script it runs. So the dry run
@@ -417,6 +460,7 @@ group `deploy-dev`, never cancelled.
 | --- | --- |
 | Has `workflow_call:`, with no required input or secret | `dev.yml` and `release.yml` call it as their `ci` job |
 | Has no `push` trigger on `main` | `dev.yml` already runs it there |
+| Runs on pull requests into `release/**` too, with no `branches:` filter to `main` | A release branch's commit is tested through the pull request that made it |
 | Needs no more than `contents: read` | A called workflow can't ask for more than its caller grants |
 | Cancels a run in progress only for a pull request | Cancelled `ci` jobs on `main` or a tag read as a failed commit |
 | Calls `build.yml` only on a pull request or the merge queue, with `label: debug` | It proves the code builds there; elsewhere the caller builds beside it |
@@ -461,6 +505,57 @@ dispatch is the one event that token may raise.
    again, from rolling the stage back.
 
 It has no dry run: a pushed tag starts it, and there is nothing to confirm.
+
+## branch.py
+
+```text
+branch.py --action open|close [--tag TAG] [--dry-run]
+```
+
+**open** makes `release/vX.Y` on `origin` at the tag's commit. `--tag` is
+`latest` by default, the newest release tag whose GitHub Release is published;
+a candidate's tag works too. The push carries an empty lease, so it only ever
+creates. `Next` is the cut on the branch, with `level=build` when the tag's
+version isn't used up.
+
+**close** takes the one open release branch and refuses by the first of these:
+
+| Refuses when | So that |
+| --- | --- |
+| The branch's tip isn't back in `main`, no pull request from it is open, and the head of one that merged is below the tip | A commit pushed after the merge is never deleted unseen |
+| The newest tag cut on the branch is a candidate, not withdrawn | Its release is promoted first, or it is withdrawn |
+| The newest release cut on it isn't in `prod` | Published, or a promotion to `prod` recorded, a store submission included |
+| That release isn't back in `main`, and the branch's pull request isn't open, up to date and green | Nothing shipped is lost |
+| Nothing was cut, or all of it withdrawn, and the branch's pull request is open | Deleting the branch would close it: merge it or close it first |
+
+- **Nothing cut, or all of it withdrawn, closes with no merge.** The dry run
+  and the close list the commits `main` doesn't have
+- **"Cut on it"** is every tag on the branch's own commits, less what an earlier
+  branch shipped: in `prod`, and in the head of a merged pull request that the
+  tip doesn't hold. That is how a branch opened at an earlier one's `+2` closes
+  with nothing new done, while a fresh `+2` on its own branch doesn't
+- **Up to date** is `origin/main` in the branch. **Green** is `ci.yml` passed on
+  its head, and GitHub not calling the pull request blocked, conflicted, draft
+  or still being worked out
+- **It merges with the head it checked**, squashed, and GitHub refuses a moved
+  one. **It deletes with a lease on the same commit**, so a push that lands
+  meanwhile keeps the branch. A branch the merge already deleted is fine
+- **Every close prints the deleted head** and the command that brings it back:
+  `gh api` makes the ref again without a local copy of the commit
+
+It resolves nothing: a refusal carries the prompt for an agent. A branch opened
+where an earlier one merged with no merge of `main` can read as "commits past
+what merged" when its fix was never cut: the way out is in the prompt.
+
+## branch.yml
+
+- **Inputs**: `action` (`open` or `close`), `tag` (`latest`, for open) and
+  `dry_run` (`true`)
+- **One job**, in `cut.yml`'s `release` environment and concurrency group, from
+  `main` or a release branch
+- **The App's token does the push and the merge**: a `GITHUB_TOKEN`'s starts no
+  workflow, and `main`'s new commit has to reach `dev.yml`. It needs Contents
+  and Pull requests write, and Actions and Deployments read
 
 ## promote.py
 
@@ -693,3 +788,5 @@ without touching a tag already made.
 | A store can hold a build before `prod` too, as TestFlight's external review does | It is recorded `submitted` there, and the stage's pointers wait |
 | Tags from before adoption may have no Release | They count as published |
 | Whether `type=bump` needs green CI and no lock | It does, like any cut |
+| "On any other" branch the next patch, where `version.txt` is higher at the commit it was opened at | The next patch: the branch is a line of the release behind it |
+| A branch "with a published or submitted release still needs its merge back", and one with only a candidate | It closes once that candidate is released and in `prod`, or withdrawn |

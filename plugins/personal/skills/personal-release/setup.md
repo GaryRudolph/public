@@ -2,8 +2,8 @@
 
 Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
-These steps install the templates there are: the cut, the build, the promotion
-and the changelog check. `branch.yml` isn't ready (SKILL.md "What runs today").
+These steps install the templates there are: the cut, the release branch, the
+build, the promotion and the changelog check.
 Don't copy `templates/bump_version.py`: it is the earlier flow.
 
 Contents:
@@ -32,16 +32,21 @@ Contents:
 3. Add `CHANGELOG.md` and set up changelog fragments (next section); `cut.py`
    refuses without them. A new repo starts on fragments: its `CHANGELOG.md` is
    just the title, the preamble, and no `## [Unreleased]` heading.
-4. Copy [`templates/cut.yml`](templates/cut.yml) to
-   `.github/workflows/cut.yml`. It needs a GitHub App installed on the repo
-   (Contents read and write, Actions read, allowed to push to `main`) and a
-   `release` GitHub environment with the variable `RELEASE_APP_CLIENT_ID` and
-   the secret `RELEASE_APP_PRIVATE_KEY`. Limit the environment's deployment
-   branches to `main`, or a workflow on any branch can read the key. Creating
-   the App, the environment and the key are the Owner's.
-5. Make sure `ci.yml`, by that name, runs on `main`'s head: the cut refuses a
-   commit it didn't pass. Until there is a `dev.yml` that calls it, give it a
-   `push: {branches: [main]}` trigger.
+4. Copy [`templates/cut.yml`](templates/cut.yml) and
+   [`templates/branch.yml`](templates/branch.yml) to `.github/workflows/`, and
+   [`templates/branch.py`](templates/branch.py) to `scripts/`. They need a
+   GitHub App installed on the repo (Contents and Pull requests read and write,
+   Actions and Deployments read, allowed to push to `main` and `release/**`)
+   and a `release` GitHub environment with the variable `RELEASE_APP_CLIENT_ID`
+   and the secret `RELEASE_APP_PRIVATE_KEY`. Limit the environment's deployment
+   branches to `main` and `release/**`, and protect `release/**` like `main`,
+   against deletion too: a workflow on a branch the environment allows can read
+   the key, and "delete head branches" would otherwise drop a release branch
+   when its PR merges. Creating the App, the environment and the key are the
+   Owner's.
+5. Make sure `ci.yml`, by that name, runs on `main`'s head and on pull requests
+   into `release/**`: the cut refuses a commit it didn't pass. Until there is a
+   `dev.yml` that calls it, give it a `push: {branches: [main]}` trigger.
 6. Check every workflow a tag push starts. `v*` and `v*.*.*` match
    `v0.2.1-rc.1` too, so a publish job excludes candidates
    (`tags: ['v*.*.*', '!v*-rc.*']`), and a job that makes the tag's GitHub

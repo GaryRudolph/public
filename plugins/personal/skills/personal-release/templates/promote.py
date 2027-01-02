@@ -343,8 +343,11 @@ class Promote:
         following = self.repo.component().after(plan.stage, plan.tag.candidate)
         if following == "release":
             cut = os.path.join(os.path.dirname(self.script), "cut.py")
-            summary.add("Next", "gh workflow run cut.yml -f type=release -f level=patch -f dry_run=false"
-                        if self.actions else f"python3 {shlex.quote(cut)} --type release --level patch", code=True)
+            branch = self.repo.branch_of(tag)
+            summary.add("Next", "gh workflow run cut.yml -f type=release -f level=patch"
+                        f"{f' -f at={branch}' if branch else ''} -f dry_run=false" if self.actions else
+                        f"python3 {shlex.quote(cut)} --type release --level patch"
+                        f"{f' --at {branch}' if branch else ''}", code=True)
         elif following:
             summary.add("Next", self.command(tag, following), code=True)
         else:
