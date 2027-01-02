@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 08:20 UTC. Check-in 1 closed: PRs 1 to 3 merged, m1 and m2 folded. PR 4 (build, release and promote) in its review round; PR 8 (check-in 1's answers in the standard) starting. Next: PR 5 (release branches) once PR 4's review is done. Owner: not needed.
+Status: running, 2027-01-02 08:21 UTC. Check-in 1 closed: PRs 1 to 3 merged, m1 and m2 folded. PR 4 (build, release and promote) in its review round; PR 8 (check-in 1's answers in the standard) building. Next: PR 5 (release branches) once PR 4's review is done. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -98,7 +98,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
 | 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s3 | `[check]` | - | |
-| 8 | - | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | - | |
+| 8 | - | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | - | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
 PRs 1 and 8 are Markdown (PR 1 with the generated Cursor rule), which this
 repo's `Merge prose rules: yes` lets the root merge at `[check]`. Every other PR
@@ -200,6 +200,7 @@ artifact type; the template ships the CLI case (tap and bucket, with the
 `foo-staging` for a CLI tied to a server environment.
 
 #### ⬜ s4 - [exec] Write check-in 1's answers into the standard
+State: running session_01BNKwNXfWgGYQFJ4565KZ5C, since 2027-01-02 08:21 UTC
 
 In PR 8, off `main`, in `standards/` only. Run `personal-mvb` on the
 changes first. `versioning.md`, `versioning-platforms.md` and
