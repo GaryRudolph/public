@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 5 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 4 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -161,7 +161,7 @@ D1 to D11, D18, D20 to D24 and D26 are settled and in [the history](versioning-a
 13. **PR 8's follow-ups go to m6.s3 (PR 7).** The subtitle of flow 2 in `flows.json` still says "Nobody received 0.2.1": reword it and regenerate. `design.md`'s "Readings of the standard" and "Received is Published" are in the standard now: trim them. The comment in `build.yml` on `store-<something>` gains D25's exception. m4.s1's text said "received" and now says "used up" (D15).
 14. **PR 5's follow-ups.** m5.s1 (PR 6) makes the `prod` stage and the branch-name pattern work per component, and has `close` refuse a token that can't see drafts, which it reads as withdrawn. `migrate.md` (m6.s2, PR 7) adds three live checks to D29's: whether the App needs the Workflows permission, what `mergeable_state` reads while `branch.yml` runs on the head, and fetching `refs/pull/N/head`. Not built: `+N` from `main` for a model pack, which D26 allows and `cut.py` refuses, since `release.json` can't say that a repo is one. Trigger: the first model pack repo to adopt this.
 15. **PR 6 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it changes the tag and `release.json` contracts. Did: PR 7 waited for its review. m6.s1 (PR 7) also gives `branch.py open` the check `close` has for a token that can't see drafts. m6.s2 says that a renamed component's old tags can't be promoted, and adds two live checks: `generate-notes` refuses a read-only token, and a download URL with `%2F` in the tag works. `dev.yml` and `ci.yml`'s call of `build.yml` don't know components yet: C26.
-16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`, `monorepo.md` (a repo with one shipping unit keeps its `version.txt` at the root, as `versioning.md` says) and `setup.md` step 9 (when `release.json` is written, as D45). C26 (a) rewords the lines there and in `personal-new-project` that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
+16. **PR 7 is `[study]`, and its follow-ups.** Plan: `[check]`. Reality: it touches who may tag and how `open` reads a token. The closing PR fixes the plan's row in `specs/README.md`, `monorepo.md` (a repo with one shipping unit keeps its `version.txt` at the root, as `versioning.md` says) `setup.md` step 9 (when `release.json` is written, as D45), and `setup.md` "Several components", which gains a line: list `api/contract` under `shared` with its clients (C25). C26 (a) rewords the lines there and in `personal-new-project` that say no `dev.yml` exists for several components. `release_facts.py` has run only against fakes.
 
 ## Check-in queue
 
@@ -182,8 +182,8 @@ Note:
 ### C25 Merge PR 6, components ([#268](https://github.com/GaryRudolph/public/pull/268), `[study]` `[security]` `[concurrency]`)
 Kind: merge
 Rec: (a) merge, after PR 5 and its restack (b) change something first
-Outcome: pending
-Note:
+Outcome: decided: (a) merge, after PR 5 and its restack; the closing PR adds the contract line to `setup.md`
+Note: The Owner: you can cut `api` without cutting `web/app` if nothing changed in the interface. That holds at any time; the line says to list `api/contract` under `shared` with the clients that use it, so a contract change needs a fragment in each.
 
 ### C28 Merge PR 7, the adoption kit ([#269](https://github.com/GaryRudolph/public/pull/269), `[study]` `[security]` `[hotspot]`)
 Kind: merge
