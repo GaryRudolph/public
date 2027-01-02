@@ -353,7 +353,7 @@ Every surface that runs or is served answers one health document in one shape: a
 | Member | Meaning |
 |---|---|
 | `version` | The labelled version and short SHA: `2.4.1+def5678` for a release, `2.4.2-rc.1+…` for a candidate, `2.4.2-dev+…` from `dev.yml`, `-debug` otherwise ([Version](versioning.md#version)) |
-| `buildCode` | The commit count at the branch point × 100, plus the commits since, plus `build-offset.txt`, at build time ([Build](versioning.md#build)) |
+| `buildCode` | The commit count at the branch point × 100, plus the first-parent commits since, plus `build-offset.txt`, at build time ([Build](versioning.md#build)) |
 | `commit` | The full commit SHA |
 | `ref` | The tag or branch built: `v2.4.1`, `main` |
 | `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)), read at deploy time and not baked: a service from its configuration, a static site's deploy writing it into `health.json` and re-rendering `health.html` ([Stages](versioning.md#stages)); `local` for a developer build |
