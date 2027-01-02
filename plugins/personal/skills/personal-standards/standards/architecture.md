@@ -62,7 +62,7 @@ Anything else that ships takes the plain name of what it is (`mcp/`, `vscode/`).
 - **A marketplace that needs its own repo gets a mirror** — `<project>-action` for the [GitHub Marketplace][gh-marketplace], which wants a public repo with one `action.yml` at its root. The source stays in `action/`; the release pipeline is the mirror's only writer, and it takes no PRs
 - **A library with one component skips all this** — a narrow OSS library keeps its code at the root, one manifest, no component folders
 
-Each component's version and tags: [versioning.md](versioning.md#one-version-per-deployable).
+Each component's version and tags: [versioning.md](versioning.md#components).
 
 ## Toolchain Floor and Pin
 
@@ -97,7 +97,7 @@ Non-secret values a workflow needs (cloud project ids, workload identity provide
 - **The repo holds a copy, not the source** — Terraform outputs, or whatever created the resource, stay the source of truth. Each repo keeps its own copy and syncs it by hand in a PR; no shared action or Terraform-managed variables for values that change about once per project. A stale value fails at deploy; a valid but wrong one is what the cross-checks are for
 - **A public repo publishes it** — fine for anything already public, and for infrastructure identifiers only when the control behind them doesn't depend on their staying hidden. GCP specifics: [gcp.md](gcp.md#ci-identity)
 
-A GitHub variable is still the right call for a value that must change without a commit (a kill switch, or one set out of band like the Play `versionCode` in [versioning.md](versioning.md#android-play-caveat-for-hotfixes)), one a documented decision keeps out of git, or an org-wide value that sits beside the org secret it pairs with, like the secrets App's client id ([secrets/estate.md](secrets/estate.md#the-consumer-step)). An empty value as an off switch isn't one of them: that's the failure this rule exists to stop, so commit an explicit `true` or `false` key.
+A GitHub variable is still the right call for a value that must change without a commit (a kill switch, or one set out of band), one a documented decision keeps out of git, or an org-wide value that sits beside the org secret it pairs with, like the secrets App's client id ([secrets/estate.md](secrets/estate.md#the-consumer-step)). An empty value as an off switch isn't one of them: that's the failure this rule exists to stop, so commit an explicit `true` or `false` key.
 
 ## Layered Architecture
 
@@ -327,7 +327,7 @@ Every surface that runs or is served answers one health document in one shape: a
   "checkedAt": "2026-11-29T19:52:07Z",
   "build": {
     "version": "2.4.1+def5678",
-    "buildCode": 1470,
+    "buildCode": 147000,
     "commit": "def5678c9d2f41a7b0e3c58d1f6a2b9e7c4d0a13",
     "ref": "v2.4.1",
     "environment": "prod",
@@ -345,18 +345,18 @@ Every surface that runs or is served answers one health document in one shape: a
 | `status` | yes | always `pass` | `pass`; `warn` when any dependency check isn't `pass`; `fail` only when a self check fails, meaning this instance is broken ([HTTP status](#http-status-up-not-operating)) |
 | `service` | yes | yes | The surface's name, `<product>-<surface>` (`example-api`, `example-site`) |
 | `checkedAt` | yes | no | Server time of the response ([Timestamps](#timestamps)). Static files leave it out, so the file depends only on the build's inputs, never the clock |
-| `build` | yes | yes | The surface's own build, baked in at build time |
+| `build` | yes | yes | The surface's own build, baked in at build time, except `environment` |
 | `checks` | when it has dependencies | no | The last result of each dependency check, keyed by a lowerCamel name |
 
-`build` ([versioning.md](versioning.md#backend-service)):
+`build` ([versioning-platforms.md](versioning-platforms.md#backend-service)):
 
 | Member | Meaning |
 |---|---|
-| `version` | `<release>+<short sha>` |
-| `buildCode` | `git rev-list --count HEAD` at build time |
+| `version` | The labelled version and short SHA: `2.4.1+def5678` for a release, `2.4.2-rc.1+…` for a candidate, `2.4.2-dev+…` from `dev.yml`, `-debug` otherwise ([Version](versioning.md#version)) |
+| `buildCode` | The commit count at the branch point × 100, plus the first-parent commits since, plus `build-offset.txt`, at build time ([Build](versioning.md#build)) |
 | `commit` | The full commit SHA |
 | `ref` | The tag or branch built: `v2.4.1`, `main` |
-| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)); `local` for a developer build |
+| `environment` | `dev`, `test`, `staging` or `prod` ([Environment Domains](#environment-domains)), read at deploy time and not baked: a service from its configuration, a static site's deploy writing it into `health.json` and re-rendering `health.html` ([Stages](versioning.md#stages)); `local` for a developer build |
 | `runId` | The CI run that built it; empty outside CI |
 | `<app>Version` | Optional. The release of the product's own open-source engine that the surface bundles, without a leading `v`, named for it (`exampleVersion`): the CLI a service shells out to, the library release an app bundles, the tag a docs site was built from; `dev` when unknown. Left out where there is none |
 
@@ -445,8 +445,8 @@ The build writes `health.json` and `health.html` into the output, then fails if 
 
 Every deploy job proves its build is live before it succeeds, with a `make verify-deploy` target ([makefile.md](makefile.md#standard-target-vocabulary)):
 
-- **Service** — the live `/health.json`'s `build.commit` is the commit just built, and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
-- **Static site** — the live `/health.json` and HTML equal the files just built; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
+- **Service** — the live `/health.json`'s `build.commit` is the commit the deploy ships (the promoted tag's, or the merge `dev.yml` built), and `/health.html` answers. Ops has two builds, so two documents: the console's at `/health.json` and the API's at `/api/health.json`; the check reads the one it released
+- **Static site** — the live `/health.json` and HTML equal the files the deploy shipped; with clean URLs on, the HTML fetch follows the `301` from `/health.html` to `/health`
 - **Retry, then fail** — it retries for a few minutes while the rollout or CDN settles, then fails the job (an `::error::` annotation on GitHub Actions) if the build never appears
 - **Job summary** — on success it appends the live document to the job summary as a Key/Value table, with `build.commit` linked to the commit and `build.runId` to the run
 
@@ -655,6 +655,7 @@ Every environment (dev, test, staging, prod) is served from the same host names,
 - **The TLDs are candidates, chosen to say what the environment is for** — `.dev` is where developers work, `.works` is test, where it's checked that it works, `.show` is show and tell (staging, shown to customers or the rest of the company) and `.com` is prod. Swap one only when the name isn't available, and keep the meaning
 - **Subdomain per environment** — the fallback when a TLD isn't obtainable: one non-prod domain (`.dev`) with an environment label between the host and the domain. Dev, test and staging then share a registrable domain, so they're same-site and every [shared-domain cookie rule](security.md#shared-domain-cookies) applies between environments, not only between services
 - **Prod is alone in both** — it's the product's own domain with no environment label, and no other environment is ever hosted under it (no `staging.example.com`), so a cookie set for `example.com` can't be sent by or to a non-prod host
+- **`staging` is also a release stage**, optional, between `test` and `beta`, with its own server environment (`.show`), which may be used for demos too. `beta` has none of its own: it uses prod's ([versioning.md](versioning.md#stages))
 - **A region is a second prod** — a regional need, such as `.sa`, is another prod on its country-code TLD (`cloud.example.sa`), beside the `.com` prod. It has no dev, test or staging of its own
 - **Same host labels everywhere** — `cloud`, `api` and `ops` are identical in every environment, and config derives the full host from the environment's domain: `ops.example.com` in prod, `ops.example.dev` in dev
 - **Buy every domain when the product is named, stand up two** — register all four (both, for the subdomain approach) at the start, so a name can't be taken or squatted before it's needed. Only dev and prod are stood up initially; test and staging (`.works`, `.show`) follow when the product needs them. If a TLD can't be bought at that point, fall back to the subdomain approach for the product. The cost is one renewal per environment (four rather than two)
@@ -675,7 +676,7 @@ A person can hold several accounts (logins) and switch between them, and an acco
 "Admin" means the customer's admin, as it does at Google Workspace, Slack, Atlassian and Shopify. The vendor's own staff work in a separate **ops** plane. Words that name customer roles elsewhere ("super admin", "staff", "system") are never used to name an ops role, API or UI. The term "ops" is a house convention: vendors call this plane different things, and no standard names it.
 
 - **Tenant admin is a role** — tenant roles ([Tenancy](#tenancy), wire enums like any other: [Resource State](#resource-state)) apply to org-scoped resources in the product API (`/organizations/{org}/…`), and tenant settings live in the product app. There's no separate admin API
-- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#one-version-per-deployable))
+- **Ops is its own service** — its own console and API at `ops.<product domain>` (`ops.example.com`, with `ops.example.dev` for dev; the rest follow [Environment Domains](#environment-domains)), behind IAP. The code is `web/ops/` and `api/ops/`, one container each in that service, each with its own version ([versioning.md](versioning.md#components))
 - **One origin** — the console at `/`, the API at `/api/v1/…`. IAP authenticates with a session cookie, so a second host would add a second IAP session, CORS preflights that IAP blocks by default, and `fetch` calls that fail on IAP's sign-in redirect. The product splits `api.` from its app hosts only because its bearer tokens cross origins cleanly
 - **The host names the plane** — ops paths follow the product's convention without repeating the plane (`/api/v1/organizations/{org}`, not `/api/v1/ops/…`). The ops `v1` versions independently of the product API
 - **Roles** — one `OPS` role; split it only when a need appears. An ops role never shares a name with a tenant role

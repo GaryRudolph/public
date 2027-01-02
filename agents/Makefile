@@ -298,7 +298,7 @@ TEST_ENV = \
         install-hooks uninstall-hooks dry-run-hooks status-hooks \
         install-allowlists uninstall-allowlists dry-run-allowlists status-allowlists \
         diff-allowlists restore-allowlists clean-allowlists \
-        test-manifests test-roundtrip cursor-core-rule validate package status-modes \
+        test-manifests test-roundtrip cursor-core-rule versioning-flows validate package status-modes \
         install-local-marketplace uninstall-local-marketplace status-local-marketplace \
         status-claude-dirs
 
@@ -334,6 +334,7 @@ help:
 	@echo "  test-unattended            Run personal-unattended's offline tests: sitting_facts.py (part of test)"
 	@echo "  test-org                   Check the org managed-settings render; test its issue script (part of test)"
 	@echo "  cursor-core-rule           Regenerate plugins/personal/cursor/rules/personal-core.mdc"
+	@echo "  versioning-flows           Redraw the versioning standard's flow pictures from flows.json"
 	@echo "  install-local-marketplace  Load the plugins from this checkout in Claude Code (live edits)"
 	@echo ""
 	@echo "Sub-targets (one pass at a time): install-, uninstall-, dry-run-, status- ×"
@@ -623,6 +624,10 @@ test-manifests:
 
 cursor-core-rule:
 	@ORG="$(ORG)" python3 "$(AGENTS_DIR)/lib/cursor-core-rule.py"
+
+# test-release runs the same script with --check, so a stale picture fails it.
+versioning-flows:
+	@python3 "$(PLUGINS_DIR)/personal/skills/personal-release/scripts/flows.py"
 
 validate: test-manifests
 	@command -v claude >/dev/null || { echo "claude CLI not found"; exit 1; }

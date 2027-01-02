@@ -1,0 +1,208 @@
+# Dev workflow: copy to .github/workflows/dev.yml, with build.yml beside it and
+# dev.py, build_info.py, github.py and deploy.py in scripts/.
+#
+# Every merge to main: tests and builds side by side, and only when both pass,
+# deploys the dev stage. No tag, no promotion. Dev has one slot and it is
+# main's, so nothing here runs for another branch.
+#
+# With several components, dev.py names the ones the merge touched, and each is
+# built and deployed on its own, in the GitHub environment <component>-dev (each
+# "/" a "-"): api-dev, web-app-dev. Touched means changed, in its folder or a
+# shared one it links, since the commit it last deployed to dev, so a run that
+# failed or was replaced loses nothing. A merge that touches none still runs ci
+# and passes. Such a repo deletes the top-level `concurrency` block below, so
+# that no component's deploy waits for another run's: each has a group of its
+# own. Within a run, every deploy still starts after the last build ends.
+#
+# What your own .github/workflows/ci.yml must accept to be called from here and
+# from release.yml:
+#   - the name ci.yml, and `workflow_call:` under `on:`, beside pull_request,
+#     with no required input or secret
+#   - its pull_request trigger covers release/** as well as main: a release
+#     branch cuts only a commit that passed it
+#   - no push trigger on main: this file already runs it there
+#   - it needs no more than `contents: read`
+#   - a concurrency group, if it has one, cancels only a pull request's runs:
+#         cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+#   - it calls build.yml only on a pull request, to prove the code builds:
+#         build:
+#           if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+#           uses: ./.github/workflows/build.yml
+#           with:
+#             ref: ${{ github.sha }}
+#             label: debug
+#     With several components it builds each one the pull request touches:
+#         changed:
+#           if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+#           runs-on: ubuntu-latest
+#           outputs:
+#             matrix: ${{ steps.changed.outputs.matrix }}
+#           steps:
+#             - uses: actions/checkout@v7
+#               with:
+#                 fetch-depth: 0
+#             - name: Work out which components this changes
+#               id: changed
+#               env:
+#                 BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+#               run: python3 scripts/dev.py plan --base "$BASE" >> "$GITHUB_OUTPUT"
+#         build:
+#           name: build ${{ matrix.part.component }}
+#           needs: changed
+#           if: needs.changed.result == 'success' && needs.changed.outputs.matrix != '[]'
+#           strategy:
+#             fail-fast: false
+#             matrix:
+#               part: ${{ fromJSON(needs.changed.outputs.matrix) }}
+#           uses: ./.github/workflows/build.yml
+#           with:
+#             ref: ${{ github.sha }}
+#             label: debug
+#             component: ${{ matrix.part.component != '.' && matrix.part.component || '' }}
+#     and one job to require, since a `build <component>` check exists only on a
+#     pull request that touches the component:
+#         builds:
+#           needs: [changed, build]
+#           if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+#           runs-on: ubuntu-latest
+#           steps:
+#             - name: Fail unless every component this changes built
+#               if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+#               run: exit 1
+name: Dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time, and never stopped halfway. A repo with several components
+# deletes this block (the note at the top).
+concurrency:
+  group: deploy-dev               # not "dev": a ci.yml grouped by ${{ github.workflow }} would be "Dev"
+  cancel-in-progress: false
+
+jobs:
+  # Named ci: cut.py reads this run's `ci / <job>` jobs as main's test result.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read               # what each component's dev last had
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      several: ${{ steps.plan.outputs.several }}
+    steps:
+      - name: Check out the merge with its whole history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Work out what this merge builds
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/dev.py plan >> "$GITHUB_OUTPUT"
+
+  # "build", or "build api": dev.py finds a component's build jobs by that name.
+  build:
+    name: build${{ matrix.part.component != '.' && format(' {0}', matrix.part.component) || '' }}
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ github.sha }}
+      label: dev
+      component: ${{ matrix.part.component != '.' && matrix.part.component || '' }}
+
+  deploy:
+    name: deploy${{ matrix.part.component != '.' && format(' {0}', matrix.part.component) || '' }}
+    needs: [ci, plan, build]
+    # One component's failed build doesn't hold back another's deploy: with
+    # several, each job asks about its own build before it does anything.
+    if: >-
+      ${{ !cancelled() && needs.ci.result == 'success' && needs.plan.result == 'success'
+      && needs.plan.outputs.matrix != '[]'
+      && (needs.build.result == 'success' || needs.plan.outputs.several == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.part.environment }}   # the dev stage's secrets
+    # One deploy of a component at a time. Queued, not replaced: an older run
+    # that gets here late would otherwise cancel a newer one that is waiting.
+    concurrency:
+      group: deploy-to-${{ matrix.part.environment }}   # not the top-level group: a job can't wait for its own run
+      cancel-in-progress: false
+      queue: max
+    # A cloud login by OIDC adds id-token: write here.
+    permissions:
+      contents: read
+      deployments: write              # what this component's dev holds
+      actions: read                   # whether its build in this run passed
+    steps:
+      - name: Check out the commit being deployed
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check that its build passed, and that dev doesn't hold a newer merge
+        id: dev
+        if: matrix.part.component != '.'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ matrix.part.component }}
+        run: python3 scripts/dev.py check --component "$COMPONENT" >> "$GITHUB_OUTPUT"
+
+      # A component's store-<something> artifacts end the same way: fetch them as
+      # store-*${{ matrix.part.suffix }}, or another component's come too.
+      - name: Fetch what was built
+        if: steps.dev.outputs.deploy != 'false'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*${{ matrix.part.suffix }}
+          path: dist
+
+      # Only for a repo with a tap or bucket: a GitHub App with Contents write on
+      # them and on nothing else, its client id and key in this GitHub environment.
+      - name: Get a token for the tap and bucket
+        id: tap
+        if: ${{ vars.TAP_APP_CLIENT_ID != '' && steps.dev.outputs.deploy != 'false' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.TAP_REPOSITORIES }}
+          permission-contents: write
+
+      # The CLI case in deploy.py moves foo-dev in the non-prod tap, for a CLI
+      # tied to a server environment. A service deploys its image to dev's
+      # servers there, an app uploads its Dev flavor, a package publishes with
+      # the dev dist-tag. Each verifies what it deployed.
+      - name: Deploy the dev stage
+        if: steps.dev.outputs.deploy != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ steps.tap.outputs.token }}
+          BUILD_COMPONENT: ${{ matrix.part.component != '.' && matrix.part.component || '' }}
+        run: python3 scripts/deploy.py dev --dist dist
+
+      # Last, and only when every step before it passed: the next merge builds
+      # what changed since this commit. A verify step of your own goes above it.
+      - name: Record that dev holds this merge
+        if: steps.dev.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ matrix.part.component }}
+        run: python3 scripts/dev.py record --component "$COMPONENT"

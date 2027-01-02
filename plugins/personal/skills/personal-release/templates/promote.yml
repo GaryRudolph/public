@@ -1,0 +1,158 @@
+# Promote workflow: copy to .github/workflows/promote.yml, with promote.py,
+# deploy.py (filled in for this repo), build_info.py and github.py in scripts/.
+#
+# Moves what a tag's release built to a stage. It never builds. release.yml
+# starts it for the stage a tag reaches by itself; you start the rest:
+#
+#   gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta
+#
+# In a repo with several components the tag says which one (api/v0.2.1,
+# api/latest), and each stage's GitHub environment is <component>-<stage>,
+# with each "/" a "-": api-prod, web-app-prod.
+#
+# That is a dry run, the default: it ends with the command that does it. The
+# dispatch is the approval, so no environment needs reviewers. One job a stage,
+# in order, each in the stage's GitHub environment (test, staging, beta, prod),
+# which holds that stage's secrets: limit each one's deployment branches to
+# main. A run that stopped partway is dispatched again.
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "latest (api/latest with several components), or a tag such as v0.2.1-rc.2 or api/v0.2.1-rc.2"
+        type: string
+        default: latest
+      stage:
+        description: "the stage to reach, such as beta; the earlier ones the repo has are brought along"
+        type: choice
+        options: [test, staging, beta, prod]
+        required: true
+      dry_run:
+        description: "true shows what the promotion would do and changes nothing; false does it"
+        type: boolean
+        default: true
+      forward_only:
+        description: "leave false; release.yml sets true, so a late run never rolls a stage back"
+        type: boolean
+        default: false
+
+run-name: "Promote ${{ inputs.tag }} to ${{ inputs.stage }}${{ inputs.dry_run && ' (dry run)' || '' }}"
+
+permissions: {}
+
+# One promotion at a time, never stopped halfway. A dry run has a group of its
+# own: GitHub keeps one run waiting in a group, and a dry run must not replace
+# it. A component's tag (with a "/") has a group to itself, so that one
+# component's promotion never holds back or replaces another's; the promote
+# job's group below keeps each component to one stage at a time, and queues:
+# GitHub otherwise cancels the job already waiting in a group.
+concurrency:
+  group: >-
+    promote${{ inputs.dry_run && format('-dry-{0}', github.run_id)
+    || contains(inputs.tag, '/') && format('-{0}', inputs.tag) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                 # a draft Release is listed only to those who can write
+      deployments: read
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      stages: ${{ steps.plan.outputs.stages }}
+      prefix: ${{ steps.plan.outputs.prefix }}   # empty for the root component
+    steps:
+      - name: Refuse a run from another branch than main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          printf '%s\n\n' \
+            'Refused to promote: this run was dispatched on another branch than main' \
+            "Why: a promotion runs with main's pipeline" \
+            'Did: nothing' \
+            'Next: dispatch it again on main' | tee -a "$GITHUB_STEP_SUMMARY" >&2
+          exit 1
+
+      - name: Check out main with its whole history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Show what the promotion would do, and change nothing
+        if: ${{ inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          STAGE: ${{ inputs.stage }}
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --dry-run
+
+      - name: Work out which tag, and which stages it goes through
+        id: plan
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          STAGE: ${{ inputs.stage }}
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --plan >> "$GITHUB_OUTPUT"
+
+  promote:
+    needs: plan
+    if: ${{ !inputs.dry_run && needs.plan.outputs.stages != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1                 # in order; promote.py refuses a stage whose earlier ones aren't done
+      fail-fast: true
+      matrix:
+        stage: ${{ fromJSON(needs.plan.outputs.stages) }}
+    environment: ${{ format('{0}{1}', needs.plan.outputs.prefix, matrix.stage) }}
+    concurrency:
+      group: promote-of-${{ needs.plan.outputs.prefix }}
+      cancel-in-progress: false
+      queue: max                      # one promotion's next stage never cancels another's
+    permissions:
+      contents: write                 # the tag's Release
+      deployments: write              # what each stage holds
+    steps:
+      - name: Check out main with its whole history
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # Only for a repo with a tap or bucket: a GitHub App with Contents write on
+      # them and on nothing else, its client id and key in this GitHub environment.
+      - name: Get a token for the tap and bucket
+        id: tap
+        if: ${{ vars.TAP_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.TAP_REPOSITORIES }}
+          permission-contents: write
+
+      # A deploy that needs a cloud login or a store key gets it in a step here.
+      - name: Promote to ${{ matrix.stage }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ steps.tap.outputs.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          STAGE: ${{ inputs.stage }}
+          ONLY: ${{ matrix.stage }}
+          FORWARD: ${{ inputs.forward_only }}
+        run: |
+          how=()
+          if [ "$FORWARD" = true ]; then how=(--forward-only); fi
+          python3 scripts/promote.py --tag "$TAG" --stage "$STAGE" "${how[@]}" --only "$ONLY"

@@ -14,8 +14,8 @@ Create only the directories the product has today. An empty `web/` or
 ## Layout
 
 The folder names, nesting, `shared/`, ops and the open-core split are
-architecture.md "Repo Layout"; versions and tags are versioning.md "One
-version per deployable". A product with an API, a web app and ops planned:
+architecture.md "Repo Layout"; versions and tags are versioning.md
+"Components". A product with an API, a web app and ops planned:
 
 ```
 <product>/
@@ -32,12 +32,13 @@ version per deployable". A product with an API, a web app and ops planned:
 Each unit (a component, or each nested one) carries its own manifest, its own
 `Makefile` with the standard vocabulary (makefile.md leaf repo), its own tests
 and its own README. One that ships also has its own `version.txt`,
-`CHANGELOG.md` and `.changelog/`. The root `Makefile` follows the leaf
-contract in full, `help`, `init` and `doctor` included (`doctor` runs the one
-root `triage.yaml`, which names every toolchain). Its `build`, `lint`, `format`,
-`test`, `ci` and `clean` loop over a `UNITS` list of the units that exist,
-calling each unit's own target. This is not makefile.md's "workspace repo",
-which orchestrates several git repos; here there is one repo.
+`CHANGELOG.md` and `.changelog/`, except that a repo with one shipping unit
+keeps them at the root (its one component is `.`). The root `Makefile`
+follows the leaf contract in full, `help`, `init` and `doctor` included
+(`doctor` runs the one root `triage.yaml`, which names every toolchain). Its
+`build`, `lint`, `format`, `test`, `ci` and `clean` loop over a `UNITS` list of
+the units that exist, calling each unit's own target. This is not makefile.md's
+"workspace repo", which orchestrates several git repos; here there is one repo.
 
 ## Workspace per language
 

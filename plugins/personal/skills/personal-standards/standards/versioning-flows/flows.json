@@ -40,6 +40,19 @@
           ],
           "stages": {
             "prod": "live"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.0",
+            "built_by": "tag",
+            "build_code": 146000,
+            "section": {
+              "version": "v0.2.0",
+              "dated": true,
+              "entries": [
+                "91c3e5a"
+              ]
+            }
           }
         },
         {
@@ -58,6 +71,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.1",
+            "built_by": "dev",
+            "build_code": 146100
           }
         },
         {
@@ -75,6 +94,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "added",
+            "version": "0.2.1",
+            "built_by": "dev",
+            "build_code": 146200
           }
         },
         {
@@ -98,6 +124,24 @@
           "stages": {
             "test": "auto",
             "beta": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "rc",
+              "level": "patch",
+              "at": "main"
+            },
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146300,
+            "section": {
+              "version": "v0.2.1",
+              "dated": false,
+              "entries": [
+                "abc1234"
+              ]
+            }
           }
         },
         {
@@ -116,6 +160,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "fixed",
+            "version": "0.2.1",
+            "built_by": "dev",
+            "build_code": 146400
           }
         },
         {
@@ -139,6 +190,25 @@
           "stages": {
             "test": "auto",
             "beta": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "rc",
+              "level": "patch",
+              "at": "main"
+            },
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146500,
+            "section": {
+              "version": "v0.2.1",
+              "dated": false,
+              "entries": [
+                "abc1234",
+                "0a1b2c3"
+              ]
+            }
           }
         },
         {
@@ -163,6 +233,25 @@
             "test": "auto",
             "beta": "promote",
             "prod": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "release",
+              "level": "patch",
+              "at": "main"
+            },
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146600,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "abc1234",
+                "0a1b2c3"
+              ]
+            }
           }
         },
         {
@@ -181,6 +270,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "tail",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146700
           }
         }
       ]
@@ -189,7 +284,7 @@
       "file": "flow-2.svg",
       "title": "App Review rejects the release",
       "number": 2,
-      "subtitle": "Nobody received 0.2.1, so the fix keeps the version: a release branch from the tag, cut as v0.2.1+2, merged back and deleted.",
+      "subtitle": "0.2.1 was never published, so the fix keeps the version: a release branch from the tag, cut as v0.2.1+2, merged back and deleted.",
       "lanes": [
         "main",
         "release/v0.2"
@@ -217,7 +312,20 @@
             "beta": "promote",
             "prod": "rejected"
           },
-          "opens_branch": "release/v0.2"
+          "opens_branch": "release/v0.2",
+          "test": {
+            "do": "seed",
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146600,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "7d8e9f0"
+              ]
+            }
+          }
         },
         {
           "commit": "b2c3d4e",
@@ -235,6 +343,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146700
           }
         },
         {
@@ -252,7 +366,15 @@
             "branch.yml action=open",
             "tag=v0.2.1",
             "ci.yml"
-          ]
+          ],
+          "test": {
+            "do": "merge",
+            "open": "v0.2.1",
+            "fragment": "fixed",
+            "version": "0.2.1",
+            "built_by": "debug",
+            "build_code": 146601
+          }
         },
         {
           "commit": "4e5f6a7",
@@ -278,6 +400,25 @@
             "test": "auto",
             "beta": "promote",
             "prod": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "release",
+              "level": "build",
+              "at": "release/v0.2"
+            },
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146602,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "7d8e9f0",
+                "c4d5e6f"
+              ]
+            }
           }
         },
         {
@@ -294,7 +435,13 @@
           "ran": [
             "ci.yml"
           ],
-          "merges_in_from": "b2c3d4e"
+          "merges_in_from": "b2c3d4e",
+          "test": {
+            "do": "merge_main",
+            "version": "0.2.2",
+            "built_by": "debug",
+            "build_code": 146603
+          }
         },
         {
           "commit": "d6e7f80",
@@ -313,7 +460,13 @@
           "stages": {
             "dev": "merge"
           },
-          "merges_back": "release/v0.2"
+          "merges_back": "release/v0.2",
+          "test": {
+            "do": "merge_back",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146800
+          }
         },
         {
           "close": true,
@@ -324,7 +477,10 @@
           ],
           "ran": [
             "branch.yml action=close"
-          ]
+          ],
+          "test": {
+            "do": "close"
+          }
         }
       ]
     },
@@ -350,6 +506,19 @@
           ],
           "stages": {
             "prod": "live"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146600,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "7d8e9f0"
+              ]
+            }
           }
         },
         {
@@ -367,6 +536,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146700
           }
         },
         {
@@ -384,6 +559,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "fixed",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146800
           }
         },
         {
@@ -408,6 +590,24 @@
             "test": "auto",
             "beta": "promote",
             "prod": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "release",
+              "level": "patch",
+              "at": "main"
+            },
+            "version": "0.2.2",
+            "built_by": "tag",
+            "build_code": 146900,
+            "section": {
+              "version": "v0.2.2",
+              "dated": true,
+              "entries": [
+                "e1f2a3b"
+              ]
+            }
           }
         },
         {
@@ -426,6 +626,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "tail",
+            "version": "0.2.3",
+            "built_by": "dev",
+            "build_code": 147000
           }
         }
       ]
@@ -454,7 +660,20 @@
           "stages": {
             "prod": "live"
           },
-          "opens_branch": "release/v0.2"
+          "opens_branch": "release/v0.2",
+          "test": {
+            "do": "seed",
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146600,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "7d8e9f0"
+              ]
+            }
+          }
         },
         {
           "commit": "b2c3d4e",
@@ -471,6 +690,12 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "seed",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146700
           }
         },
         {
@@ -488,6 +713,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "added",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146800
           }
         },
         {
@@ -505,7 +737,21 @@
             "branch.yml action=open",
             "tag=v0.2.1",
             "ci.yml"
-          ]
+          ],
+          "test": {
+            "do": "merge",
+            "open": "v0.2.1",
+            "fragment": "fixed",
+            "version": "0.2.1",
+            "built_by": "debug",
+            "build_code": 146601,
+            "refuses": {
+              "type": "rc",
+              "level": "patch",
+              "at": "main",
+              "because": "release/v0.2"
+            }
+          }
         },
         {
           "commit": "6f5e4d3",
@@ -530,6 +776,24 @@
             "test": "auto",
             "beta": "promote",
             "prod": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "release",
+              "level": "patch",
+              "at": "release/v0.2"
+            },
+            "version": "0.2.2",
+            "built_by": "tag",
+            "build_code": 146602,
+            "section": {
+              "version": "v0.2.2",
+              "dated": true,
+              "entries": [
+                "9a8b7c6"
+              ]
+            }
           }
         },
         {
@@ -546,7 +810,13 @@
           "ran": [
             "ci.yml"
           ],
-          "merges_in_from": "11aa22b"
+          "merges_in_from": "11aa22b",
+          "test": {
+            "do": "merge_main",
+            "version": "0.2.3",
+            "built_by": "debug",
+            "build_code": 146603
+          }
         },
         {
           "commit": "5d4c3b2",
@@ -565,7 +835,13 @@
           "stages": {
             "dev": "merge"
           },
-          "merges_back": "release/v0.2"
+          "merges_back": "release/v0.2",
+          "test": {
+            "do": "merge_back",
+            "version": "0.2.3",
+            "built_by": "dev",
+            "build_code": 146900
+          }
         },
         {
           "close": true,
@@ -576,7 +852,10 @@
           ],
           "ran": [
             "branch.yml action=close"
-          ]
+          ],
+          "test": {
+            "do": "close"
+          }
         },
         {
           "commit": "33cc44d",
@@ -598,6 +877,24 @@
           ],
           "stages": {
             "test": "auto"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "rc",
+              "level": "minor",
+              "at": "main"
+            },
+            "version": "0.3.0",
+            "built_by": "tag",
+            "build_code": 147000,
+            "section": {
+              "version": "v0.3.0",
+              "dated": false,
+              "entries": [
+                "11aa22b"
+              ]
+            }
           }
         }
       ]
@@ -611,6 +908,7 @@
         "main",
         "release/v0.2"
       ],
+      "before": "v0.2.0",
       "events": [
         {
           "commit": "5c6d7e8",
@@ -627,7 +925,20 @@
             "test": "auto",
             "beta": "promote"
           },
-          "opens_branch": "release/v0.2"
+          "opens_branch": "release/v0.2",
+          "test": {
+            "do": "seed",
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146500,
+            "section": {
+              "version": "v0.2.1",
+              "dated": false,
+              "entries": [
+                "5c6d7e8"
+              ]
+            }
+          }
         },
         {
           "commit": "aa11bb2",
@@ -644,6 +955,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "added",
+            "version": "0.2.1",
+            "built_by": "dev",
+            "build_code": 146600
           }
         },
         {
@@ -661,6 +979,13 @@
           ],
           "stages": {
             "dev": "merge"
+          },
+          "test": {
+            "do": "merge",
+            "fragment": "added",
+            "version": "0.2.1",
+            "built_by": "dev",
+            "build_code": 146700
           }
         },
         {
@@ -686,6 +1011,24 @@
             "test": "auto",
             "beta": "promote",
             "prod": "promote"
+          },
+          "test": {
+            "do": "cut",
+            "cut": {
+              "type": "release",
+              "level": "patch",
+              "at": "v0.2.1-rc.2"
+            },
+            "version": "0.2.1",
+            "built_by": "tag",
+            "build_code": 146501,
+            "section": {
+              "version": "v0.2.1",
+              "dated": true,
+              "entries": [
+                "5c6d7e8"
+              ]
+            }
           }
         },
         {
@@ -702,7 +1045,13 @@
           "ran": [
             "ci.yml"
           ],
-          "merges_in_from": "cc33dd4"
+          "merges_in_from": "cc33dd4",
+          "test": {
+            "do": "merge_main",
+            "version": "0.2.2",
+            "built_by": "debug",
+            "build_code": 146502
+          }
         },
         {
           "commit": "6a5b4c3",
@@ -721,7 +1070,13 @@
           "stages": {
             "dev": "merge"
           },
-          "merges_back": "release/v0.2"
+          "merges_back": "release/v0.2",
+          "test": {
+            "do": "merge_back",
+            "version": "0.2.2",
+            "built_by": "dev",
+            "build_code": 146800
+          }
         },
         {
           "close": true,
@@ -732,7 +1087,10 @@
           ],
           "ran": [
             "branch.yml action=close"
-          ]
+          ],
+          "test": {
+            "do": "close"
+          }
         }
       ]
     }

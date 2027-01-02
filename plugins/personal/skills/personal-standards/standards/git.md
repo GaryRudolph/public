@@ -11,13 +11,13 @@ Contents:
 
 ## Branch Strategy
 
-We follow **GitHub Flow** — short-lived feature branches merged frequently to `main` via pull requests. For apps with scheduled release trains a stabilization branch is acceptable.
+We follow **GitHub Flow** — short-lived feature branches merged frequently to `main` via pull requests. A release branch is primarily for a hotfix, not for stabilizing a release ([versioning.md](versioning.md#release-branches)).
 
 - **`main`** — production-ready, always deployable
 - **Feature**: `feature/feature-name` or `feature/TICKET-123-feature-name`
 - **Bugfix**: `fix/issue-description` or `fix/TICKET-123-description`
 - **Run**: `claude/<handle>/plan`, the branch a plan's root keeps its milestone file on ([solo.md](solo.md#the-milestone-file)), with each PR's beside it as `claude/<handle>/pr<n>`. The first part is the harness's own prefix, or `run` where it has none. The run branch opens no PR until the run's last one
-- **Release**: `release/v2` (a major line: `2.*` patches and minors) or `release/v2.4` (a minor line: `2.4.*` patches only); with a version per component, the component's folder comes first (`release/web/app/v2.4`, [versioning.md](versioning.md#one-version-per-deployable)). For hotfixes to a released line; ideally not needed. See [versioning.md](versioning.md#hotfix-flow)
+- **Release**: `release/v0.2`, named for the component and minor; with a version per component, the component's folder comes first (`release/web/app/v0.2`, [versioning.md](versioning.md#components)). Short-lived, one per component at a time: opened at a tag, and deleted once it's done with. For a hotfix, or to release a commit `main` has moved past ([Release branches](versioning.md#release-branches))
 
 These naming conventions apply when a branch is intentionally created (by me or on request) — they are not license for an agent to auto-branch. The one exception is a task branch cut off a shared branch, a detached HEAD, or (on a runner) any branch that isn't a task branch (see [AI Agent Behavior](#ai-agent-behavior)).
 
@@ -42,13 +42,14 @@ git branch -d feat/all-your-base
 
 ## Versioning
 
-See **[versioning.md](versioning.md)** for the full standard, including BNF grammars and per-platform surface tables. Headlines:
+See **[versioning.md](versioning.md)** for the full standard, [versioning-platforms.md](versioning-platforms.md) for the BNF grammars and per-platform fields, and [versioning-flows.md](versioning-flows.md) for worked flows. Headlines:
 
-- **Contracts** (URL paths, RPC/wire formats, file/serialization formats) → integer-major (`v1`, `v2`, `v3`; `vN.x` only for hotfixes).
+- **Contracts** (URL paths, RPC/wire formats, file/serialization formats) → integer major (`v1`, `v2`, `v3`), bumped only on a break.
 - **Artifacts** (service binaries, published packages, libraries, distributed apps) → SemVer 2.0 (`MAJOR.MINOR.PATCH`).
-- **Source of truth holds the *last released* version**, not the next planned one. The release pipeline is the only thing that bumps it, at tag time, with the bump level (`patch` / `minor` / `major`) chosen then.
-- **No pre-release suffixes.** We do not ship `-rc.N`/`-beta.N`/`-alpha.N`; every tag is stable. Dev builds iterate as `<release>+<sha>` (e.g. `2.4.0+abc1234`) until the release pipeline cuts a stable tag. Build metadata (`+`) is correct here because dev builds are *post*-release; the pre-release form `<release>-<sha>` would sort *before* the released version per SemVer §11, which is reversed.
-- **Store-bound `versionCode` / `CFBundleVersion`** = `git rev-list --count HEAD` — total commit count reachable from the build's `HEAD`. Content-addressed, monotonic per branch, and uncapped in practice (Play's 2.1B ceiling translates to 2.1B commits). Requires `fetch-depth: 0` in CI. Hotfix uploads to Play override `BUILD_CODE` to clear the current production `versionCode` (see [Android Play caveat](versioning.md#android-play-caveat-for-hotfixes)).
+- **`version.txt` holds the version `main` is working toward**, and nobody edits it by hand; the level is picked at the cut, relative to the last published release ([Version](versioning.md#version), [Cut](versioning.md#cut)).
+- **Cut, build once, promote.** A candidate `vX.Y.Z-rc.N` or the release `vX.Y.Z` is cut, the tag is built once, and those bytes move through the repo's stages: `dev`, `test`, `staging`, `beta`, `prod`, of which only `dev` and `prod` are required ([Stages](versioning.md#stages)).
+- **The label says who built it**: `-debug`, `-dev`, `-rc.N`, or nothing for the real release, then `+<sha>` ([Version](versioning.md#version)).
+- **Build code** (`CFBundleVersion`, `versionCode`) = the commit count at the branch point × 100, plus the first-parent commits since, plus `build-offset.txt`. Requires `fetch-depth: 0` in CI ([Build](versioning.md#build)).
 
 ## AI Agent Behavior
 
@@ -67,7 +68,7 @@ A branch is **shared** if any row below is true, even when it's also on that lis
 | Shared if | Check |
 |---|---|
 | It's `main` or the remote's default branch | `git ls-remote --symref origin HEAD` |
-| It's a release line | the name matches `release/*` |
+| It's a release branch | the name matches `release/*` |
 | An open PR targets it | `gh api "repos/{owner}/{repo}/pulls?base={branch}&state=open" --jq length` isn't `0` |
 | Someone else's open PR comes from it | an author in `gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open" --jq '.[].user.login'` isn't `gh api user --jq .login` |
 | Its PR has merged | `gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=closed" --jq 'any(.[]; .merged_at != null)'` is `true` |

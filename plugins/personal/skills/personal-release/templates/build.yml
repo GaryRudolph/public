@@ -1,0 +1,89 @@
+# Build workflow: copy to .github/workflows/build.yml, with build_info.py in
+# scripts/, and fill in the "Build" step.
+#
+# The one place a build is written down. It is only ever called: ci.yml calls it
+# on a pull request to prove the code builds, dev.yml on a merge to main,
+# release.yml on a tag. It uploads nothing outside its run: no registry, store,
+# tap or bucket, since nothing is stored until the tests have passed too. What
+# it builds goes to the run's artifacts, named dist-<something>; release.yml
+# attaches the files in them to the tag's GitHub Release.
+#
+# In a repo with several components it builds one: the `component` a caller
+# names, or the one the tag's prefix names. Its artifacts' names end in
+# @<component>, each "/" a "-" (dist-build@web-app), so that dev.yml deploys a
+# component's own and no other's.
+#
+# A build that needs a secret (signing) declares it under
+# on.workflow_call.secrets here, and each caller passes that one by name.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "The commit to build, such as 0a1b2c3d4e5f; with no label, a release tag such as v0.2.1-rc.1"
+        type: string
+        required: true
+      label:
+        description: "dev or debug, such as dev; leave empty to build the tag named in ref"
+        type: string
+        default: ""
+      component:
+        description: "with several components, the one to build, such as api; leave empty for one, or a tag's"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out what is being built, with its whole history
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.label == '' && format('refs/tags/{0}', inputs.ref) || inputs.ref }}
+          fetch-depth: 0              # the build code counts every commit
+
+      # Every step after this one, and any Makefile it calls, sees VERSION, SHA,
+      # BUILD_CODE and BUILD_VERSION, plus BUILD_LABEL or BUILD_TAG, and in a
+      # repo with several components BUILD_COMPONENT, the one to build, and
+      # BUILD_SUFFIX, what ends its artifacts' names.
+      - name: Work out the version and build code
+        env:
+          REF: ${{ inputs.ref }}
+          LABEL: ${{ inputs.label }}
+          BUILD_COMPONENT: ${{ inputs.component }}   # empty counts as unset; build_info.py checks a name
+        run: |
+          if [ -n "$LABEL" ]; then
+            who=(--label "$LABEL")
+            echo "BUILD_LABEL=$LABEL" >> "$GITHUB_ENV"
+          else
+            who=(--tag "$REF")
+            echo "BUILD_TAG=$REF" >> "$GITHUB_ENV"
+          fi
+          python3 scripts/build_info.py "${who[@]}" --env >> "$GITHUB_ENV"
+
+      # The repo's build. Put every file people may download in dist/, named
+      # <name>-<version>-<platform>-<arch>, with $VERSION as the version: all of
+      # it is attached to the tag's Release. An image or an app build, which the
+      # caller pushes or uploads after the tests, is saved elsewhere and kept
+      # by a step of its own as store-<something>${{ env.BUILD_SUFFIX }}. One exception: an Android
+      # hotfix's bundle, when Play's internal track holds a higher code, waits on
+      # the tag's GitHub Release, so it goes in dist/ and the prod promotion
+      # uploads it.
+      - name: Build into dist/
+        run: |
+          mkdir -p dist
+          make dist
+
+      # A second build job (another runner, a matrix) runs the version step above
+      # and names its own dist-<name>, ending in BUILD_SUFFIX like this one:
+      # without it, dev.yml fetches it for no component.
+      - name: Keep what was built for the jobs after this one
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-build${{ env.BUILD_SUFFIX }}
+          path: dist/
+          if-no-files-found: error    # a repo with no files to ship removes this step
