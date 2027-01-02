@@ -1044,6 +1044,10 @@ Decided by the Owner, 2027-01-01:
 - **The label is in the artifact**: `-dev`, `-rc.N`, or nothing for the
   real release, so a person can tell them apart.
 - **`main` after a release**: `version.txt` goes to the next patch.
+- **A hand bump goes through the workflow**: `cut.yml` with `type=bump`
+  and `level=minor` or `major` raises `version.txt` on `main` with a commit
+  and no tag, so dev builds read the higher number before the cut. The
+  next cut never goes below it.
 - **Workflows**: `dev.yml`, `cut.yml`, `release.yml`, `promote.yml` and
   `branch.yml`, one trigger each. No `candidate.yml`.
 - **The cut**: a type (`rc` or `release`) and a level, on the ref it is

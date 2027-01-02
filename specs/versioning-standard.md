@@ -84,13 +84,16 @@ Pick the regime by what is being versioned. The two coexist: a service at
   changelog. Always three numbers: `0.2.0`, never `0.2` or `0.2.1.1`
 - **`version.txt` holds the version `main` is working toward**, as plain
   `X.Y.Z`. A release cut leaves it at the next patch, and a cut at a higher
-  level raises it. Only the cut rewrites it; a repo adopting this sets it
+  level raises it. Only `cut.yml` rewrites it; a repo adopting this sets it
   once by hand
 - **That version is a working target, not a promise.** The next patch is
   the default because most releases are one. What has merged decides the
   real number at the cut: `level=minor` or `level=major` raises it then,
   so builds that read `0.2.1-dev` can be followed by `0.3.0-rc.1`. Nothing
-  sorts wrong, since `0.2.1-dev` is below every `0.3.0`
+  sorts wrong, since `0.2.1-dev` is below every `0.3.0`. To have dev builds
+  read the higher number before the cut, raise it through the workflow
+  ([Raising the working version](#raising-the-working-version)), never by
+  editing the file
 - **The label comes from who built it**, never from `version.txt`:
 
   | Built by | Label | Reads |
@@ -180,7 +183,7 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | --- | --- | --- |
 | `component`, `level` | A component's folder, and `patch` (the default), `minor`, `major` or `build` | The usual cut: one component |
 | `components` | `api:minor web/app:patch` | Several components on one commit, each with its own level. Given in place of the two above |
-| `type` | `rc`, `release` | A candidate, or the real release |
+| `type` | `rc`, `release`, `bump` | A candidate, the real release, or a raise of the working version with no tag ([below](#raising-the-working-version)) |
 | `at` | A branch, a tag or a commit. The default is the branch the workflow was dispatched on | Where to cut |
 | `dry_run` | `true` (the default), `false` | Show what the cut would do, and change nothing |
 
@@ -193,7 +196,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
    open a release branch there and use it
    ([Release branches](#release-branches)).
 3. Work out the target, `X.Y.Z`. On `main`: the component's last published
-   release, bumped by the level. On a release branch: the version it was
+   release, bumped by the level, or what `version.txt` holds if that is
+   higher. On a release branch: the version it was
    opened at for a candidate's release or for `level=build`, else its next
    patch.
 4. Write the target into `version.txt` and the fields that follow it, if it
@@ -260,6 +264,25 @@ Pick the regime by what is being versioned. The two coexist: a service at
   person's access
 - **A tag that was pushed is never moved or deleted.** Clones and module
   proxies keep the old one
+
+### Raising the working version
+
+`cut.yml -f type=bump -f level=minor` (or `major`) raises `version.txt`
+without cutting anything. It is for the day a change lands that makes the
+next release more than a patch, and dev builds should say so.
+
+- It writes the last published release bumped by the level into
+  `version.txt` and the fields that follow it, commits `bump to vX.Y.Z`,
+  and pushes. No tag, no changelog change, and `release.yml` doesn't run.
+  The next merge's dev build reads `0.3.0-dev`
+- Only on `main`, and only `minor` or `major`: `patch` is where
+  `version.txt` already is. It only raises. A bump to a version at or
+  below the one `version.txt` holds is refused
+- The next cut takes the higher of its own level and `version.txt`, so a
+  default `level=patch` cut after a bump to `0.3.0` cuts `v0.3.0-rc.1`,
+  not `v0.2.1-rc.1`
+- `components` works here too, each component with its own level
+- `dry_run` is the default, as for any cut
 
 ## Release
 
