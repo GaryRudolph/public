@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 09:30 UTC. Check-in 3: m4 is built and PR 5 (release branches) waits for the Owner. PR 6 (components) starting, stacked on it. Next: PR 7 (adoption kit) once PR 6 is built. Owner: needed, 3 items to walk.
+Status: check-in, 2027-01-02 09:30 UTC. Check-in 3: m4 is built and PR 5 (release branches) waits for the Owner. PR 6 (components) building, stacked on it. Next: PR 7 (adoption kit) once PR 6 is built. Owner: needed, 3 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -96,7 +96,7 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at eaf2192, waits for the Owner (C22, C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
-| 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | |
+| 6 | - | `feature/m5-components` | `feature/m4-release-branches` | m5.s1-s2 | `[check]` | - | session_01BNKwNYMqq2acXE6q1LXHL3 |
 | 7 | - | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[check]` | - | |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 
@@ -232,12 +232,14 @@ flows 2, 4 and 5.
 A repo with several components cuts and promotes each on its own, or several in one cut.
 
 #### ⬜ s1 - [exec] Component tags and a cut of several
+State: running session_01BNKwNYMqq2acXE6q1LXHL3, since 2027-01-02 09:31 UTC
 
 `--component`, path-prefixed tags and branch names, `release.yml` reading
 the component from the tag's prefix, and `--components "api:minor
 web/app:patch"`: one commit, one tag each, tags pushed three at a time.
 
 #### ⬜ s2 - [exec] Shared-code fragments and the changelog index
+State: running session_01BNKwNYMqq2acXE6q1LXHL3, since 2027-01-02 09:31 UTC
 
 The changelog check reads a map of shared folders to the components that
 link them and fails a shared change that lacks a fragment in any of them.
