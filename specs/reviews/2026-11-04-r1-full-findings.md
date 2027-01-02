@@ -119,8 +119,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: `notion:*`, `slack:*`, `miro-mcp:*`, `firebase:*`, `figma:*`, `googledocs:*` and `googleworkspace:*` render as `mcp__slack__*` and so on in Claude Code (valid there), `Mcp(slack:*)` in Cursor CLI and Cursor IDE `mcpAllowlist`. Posting to Slack, writing Notion pages and Google Docs, and Firebase writes and deletes run without a prompt: an outbound channel for a prompt-injected session.
 - Verified: rendered the allowlist and read the entries.
 - Recommendation: options: (a) allow read and search tools by name and leave writes to a prompt (recommended); (b) keep wildcards only for servers with no write tools; (c) keep them and record the risk.
-- Status: decided
-- Resolution: e93966d (#98): option (a), the seven wildcards replaced by named tools; sends, shares, deletes and deploys prompt; the rule is in `security.md` "Agent Tool Permissions". Read by r2
+- Status: fixed
+- Resolution: #98 (e93966d); no server wildcard left in `agents/allowlists/personal.json`, T41 guards it. Read by r5
 
 ### r1.f10 - Session doctor runs code from any checkout whose origin names a trusted owner
 
@@ -131,8 +131,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: after r1.f3, trust still rests on `.git/config`, which an archive's author controls, and on origin rather than the working tree: `gh pr checkout` of a fork PR in a clone of `GaryRudolph/public` keeps a trusted origin with the contributor's Makefile, and the doctor runs it before the folder-trust prompt.
 - Verified: read the gate; follows from the same code as r1.f3.
 - Recommendation: options: (a) a direnv-style approval keyed on the repo path and a hash of the doctor's Makefile, Taskfile or triage config, re-asked when it changes (recommended); (b) skip the doctor when `HEAD` isn't an ancestor of the default branch; (c) accept the gap and say so in the docstring.
-- Status: decided
-- Resolution: be8c1f6 (#95): a new option, the doctor runs only on a runner (`CLAUDE_CODE_REMOTE`, `CI` or `GITHUB_ACTIONS` true) and a workstation gets a one-line prompt to run it through folder trust. Read by r2
+- Status: fixed
+- Resolution: #95 (be8c1f6); `session-doctor.py:145` runs the doctor only on a runner. Read by r5
 
 ## hotspots
 
@@ -181,8 +181,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: `parse_makefile_targets` keeps recipe lines and drops prerequisites, and `_classify_text` matches only tool regexes. With `check: lint publish`, `ci:` running `$(MAKE) publish`, and `publish:` running `twine upload`, `make check` and `make ci` are offered as Build & test. Only Unclassified commands get the skill's deeper look.
 - Verified: classified a scratch Makefile.
 - Recommendation: record prerequisites and `$(MAKE) [-C x] <target>` calls, classify a target as the most restrictive class it reaches, and send what can't be resolved to Unclassified.
-- Status: open
-- Resolution: No fix claim and no change: r2 reproduced it at 0dcb5e6, `check: lint publish` and `ci: $(MAKE) publish` are both proposed as Build & test (`scan.py:664-699`)
+- Status: fixed
+- Resolution: #121 (11e467e); targets are classed by everything they reach, `MakePrerequisites` passes at f7d5e24. Read by r5
 
 ### r1.f15 - `release_facts.py` finds no version files when run from a subdirectory
 
@@ -205,8 +205,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: rule 8 compares only `guard` and `guard_min` with the previous launch. The limit is `max(guard × cost.total, guard_min)` and spend is the Token log's sum, so raising the `**Total**` row (which `kickoff.md:337` allows when recomputing) or deleting Token log lines moves the trip point without `gate-guard`, which raising the multiple needs (`gates.md:85-90`).
 - Verified: read the gate and the parser.
 - Recommendation: options: (a) compare `cost.limit` with the previous launch, require `gate-guard` when it rises and deny when `cost.actual` falls (recommended); (b) freeze the Total after kickoff and treat any change as gate 0.
-- Status: decided
-- Resolution: df4d592 (#93): option (a), rule 8 compares `cost.limit` with the previous launch, and a rise, a deleted Total or a fall in `cost.actual` needs `gate-guard` (`orchestrate_gate.py:501-520`). Read by r2
+- Status: fixed
+- Resolution: #93 (df4d592), then obsolete: the orchestrate gate and its cost guard were removed with the solo operating model; a run has one budget the Owner watches. Read by r5
 
 ## architecture
 
@@ -219,8 +219,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: the installer's Claude targets default to `$(HOME)/.claude` and nothing in `agents/` reads `CLAUDE_CONFIG_DIR`. The fish `claude` function (`dotfiles/fish/conf.d/65-aliases.apps.fish:88-101`) sets `CLAUDE_CONFIG_DIR` to `~/.claude-lolay`, or `~/.claude-agerpoint` inside Agerpoint work, and the launchers do the same (`macos-launchers/apps/claude.applescript:12`). So the allowlist goes to a file the default sessions don't read, `make status` reports it installed, the shared-file design between orgs never happens, and the runbook's two ways to add the local marketplace land in different dirs. The plugin side already honors `CLAUDE_CONFIG_DIR` (`session-start.sh:20`). The installer predates the routing.
 - Verified: read both sides.
 - Recommendation: options: (a) a `CLAUDE_CONFIG_DIRS` list in `local.mk` that the Claude targets loop over, ported to the bok (recommended); (b) a per-machine `CLAUDE_DATA_HOME` override for one dir; (c) keep `~/.claude` and document that routed profiles get no allowlist. Either way, `make status` names the dirs it doesn't manage.
-- Status: decided
-- Resolution: a243767 (#97): option (a), a `CLAUDE_CONFIG_DIRS` list, and `make status` names dirs it doesn't manage. Read by r2; what that list now strips from accounts outside Lolay is r2.f10
+- Status: fixed
+- Resolution: #97 (a243767); `agents/Makefile:60-71` reads the `CLAUDE_CONFIG_DIRS` list. Read by r5
 
 ## tests
 
@@ -233,8 +233,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: the only gate is `AGENTS.md`'s "run `make -C agents validate test`", which nothing enforces; `plugins/README.md:83` says `make validate` "runs before every push", but no hook or CI does. PRs 20 to 41 were squash-merged, most with `Assisted-by`. The PreToolUse guards fail open by design, so a regression that crashes one disables it silently on every synced surface, and `main` is the live version.
 - Verified: `git ls-files` shows no workflow outside the secrets kit's template; the suite passed locally apart from the sops skip.
 - Recommendation: options: (a) `.github/workflows/test.yml` on `pull_request` running `make -C agents test` on Ubuntu with jq, node, sops and age installed, marked required, plus a macOS job for bash 3.2 (recommended); (b) stay local-only, say so in `AGENTS.md`, and carry the `make test` tail in each PR's Validation section.
-- Status: decided
-- Resolution: 5c925d7 (#52), 9507a6a (#54): option (a), `ci.yml` on Ubuntu and macOS with sops and age, failing on any `SKIP:`, required by an active ruleset. Read by r2
+- Status: fixed
+- Resolution: #52, #54; the `ci` check is required on `main` by an active ruleset. Read by r5
 
 ### r1.f19 - The secrets kit's keyless guard tests skip whenever sops is missing
 
@@ -246,7 +246,7 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Verified: `make -C agents test` here printed `SKIP: sops not installed` and exited 0.
 - Recommendation: run the keyless cases before the tool check; install sops and age wherever tests run (the cloud setup, and r1.f18's CI).
 - Status: open
-- Resolution: No fix claim; `test-kit.sh:11-16` still exits 0 before the keyless cases without sops. CI (r1.f18) installs sops and fails on `SKIP:`, so the guard is tested on every PR, but a local run still skips
+- Resolution: #52 installs sops in CI, so the guard is tested on every PR; `test-kit.sh:11-16` still exits before the keyless cases on a machine without sops (the cloud runner has none). Read by r5
 
 ## dependencies
 
@@ -283,8 +283,8 @@ Order matters for the installer fixes: r1.f11 before r1.f1, and r1.f4 with or be
 - Evidence: `makefile.md` puts `doctor` in every leaf's vocabulary; `agents/Makefile` has none, the repo root has no Makefile or `triage.yaml`, so the plugin's own session doctor never checks this repo. The only declared floors are "Python 3.8+" in two scout scripts and a Claude Code version in prose; the real Python floors are 3.9 (`removesuffix` in `session-doctor.py`) and 3.12 (r1.f20). jq, git and `claude` are hard requirements of `make validate test`.
 - Verified: read the Makefile and the scripts; compiled under 3.9.
 - Recommendation: options: (a) a `doctor` in `agents/Makefile` and a root `triage.yaml` erroring on python3, git, jq, make and claude below their floors and warning on sops, age and node (recommended); (b) record that this installer repo is exempt and list its prerequisites in `agents/README.md`.
-- Status: decided
-- Resolution: be8c1f6 (#95): option (a), a root `triage.yaml` with floors and a `doctor` target. Read by r2
+- Status: fixed
+- Resolution: #95 (be8c1f6); root `triage.yaml` and `agents/Makefile:491` `doctor`. Read by r5
 
 ## duplication
 

@@ -330,4 +330,4 @@
 - Verified: `review_log_facts.py` at 4c0c1cd
 - Recommendation: before the next check-in, an r4 incremental over 0dcb5e6..e236150 with the fix review, logged ahead of r3's row or with its range named, so the anchor holds
 - Status: decided
-- Resolution: D60 (specs/solo-operating-model.md): r3's log row records `e236150..4c0c1cd` with the gap named, added in the run's closing PR; `0dcb5e6..e236150` (#111-#193) and r2's fix review are still unreviewed, owed outside the run
+- Resolution: D60 (specs/solo-operating-model.md): r3's log row records `e236150..4c0c1cd` with the gap named. r5 did r1 and r2's fix review and deleted their claims; `0dcb5e6..e236150` (#111-#193, 80 commits) is still unreviewed
