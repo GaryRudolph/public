@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 17:58 UTC. Check-in 3 closed: PRs 1 to 5 and 8 merged, m1 to m4 folded. PR 6 (components) is restacking; PR 7 (adoption kit) merges after it, both on the Owner's word. PR 9 (`dev.yml` for several components) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
+Status: running, 2027-01-02 18:04 UTC. PRs 1 to 6 and 8 merged. PR 7 (adoption kit) is restacking and merges on the Owner's word (C28). PR 9 (`dev.yml` for several components) is being built. Next: PR 9's review, then the closing PR. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -96,8 +96,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `main` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 00cab76, on the Owner's word (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | [#265](https://github.com/GaryRudolph/public/pull/265) | `feature/m3-release-promote` | `main` | m3.s1-s3 | `[study]` `[security]` `[concurrency]` | merged, 7481434, by the Owner (C16) | session_01BNKwNbn1iVGJgh32nxZ26b |
 | 5 | [#267](https://github.com/GaryRudolph/public/pull/267) | `feature/m4-release-branches` | `main` | m4.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, f52c5cc, on the Owner's word (C23) | session_01BNKwNZD6jqMfSP2DJjBdzs |
-| 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | ready, at b330080, restacking onto `main`; the Owner said merge (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
-| 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `feature/m5-components` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | ready, at a351148, stacked on PR 6; the Owner said merge (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
+| 6 | [#268](https://github.com/GaryRudolph/public/pull/268) | `feature/m5-components` | `main` | m5.s1-s2 | `[study]` `[security]` `[concurrency]` | merged, 43ec467, on the Owner's word (C25) | session_01BNKwNYMqq2acXE6q1LXHL3 |
+| 7 | [#269](https://github.com/GaryRudolph/public/pull/269) | `feature/m6-adoption-kit` | `main` | m6.s1-s4 | `[study]` `[security]` `[hotspot]` | ready, at a351148, restacking onto `main`; the Owner said merge (C28) | session_01BNKwNXJ4bXJQEtpPSWXtdN |
 | 8 | [#266](https://github.com/GaryRudolph/public/pull/266) | `feature/m3-standard-answers` | `main` | m3.s4 | `[check]` | merged by root, 7841315, carved out: plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNXfWgGYQFJ4565KZ5C |
 | 9 | - | `feature/m7-dev-components` | `feature/m6-adoption-kit` | m7.s1-s2 | `[study]` | draft | session_01BNKwNZRHia1WQbPwFPaDdG |
 
