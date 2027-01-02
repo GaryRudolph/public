@@ -131,7 +131,10 @@ Pick the regime by what is being versioned. The two coexist: a service at
   branch since. On `main` that is the count times 100. A line's builds so
   sit above the release they fix and below `main`'s next build, and no two
   commits share a number. A line has room for 99 commits, and the build
-  fails on its 100th
+  fails on its 100th. The way out is forward: merge the branch back,
+  close it, and cut the next patch from `main`, whose build code is
+  already higher. A patch cut on the same branch wouldn't help, because
+  the build code comes from the commit count, not the version
 - **`build-offset.txt`**, when a repo has one, is added to it, so a repo can
   adopt the scheme above a number its store record already holds
 - **Full history in CI**: `fetch-depth: 0` on every checkout that computes
