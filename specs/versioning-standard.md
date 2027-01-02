@@ -481,6 +481,14 @@ bake-in table in today's `versioning.md` carry over as they are.
   `foo`, so `brew install lolay/tap/foo-beta` is something a tester asks
   for and a normal `brew upgrade` never touches. The name says the stage,
   not what is in it: `foo-beta --version` says whether it is an `rc`
+- **`foo-beta` stays on our tap and bucket, wherever `foo` lives.** If `foo`
+  moves to the official registries (homebrew-core, Scoop's main bucket),
+  the beta doesn't follow: they carry stable releases only, and their
+  maintainers decide when a version lands, not `promote.yml`. So a
+  promotion to `beta` works as before, on our tap. A promotion to `prod`
+  publishes the GitHub Release and opens or triggers the registry's
+  update, and the registry's own merge is outside the pipeline, the way a
+  store's review is
 - **A static bundle is promotable only if it learns its servers at
   runtime**: it derives the API host from its own
   ([Environment Domains](../plugins/personal/skills/personal-standards/standards/architecture.md#environment-domains)).

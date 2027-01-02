@@ -1046,6 +1046,8 @@ Decided by the Owner, 2027-01-01:
   what `dev.yml` builds for the `dev` stage; a local, IDE or pull-request
   build is `-debug`. `.dirty` stays the suffix for uncommitted changes.
 - **`main` after a release**: `version.txt` goes to the next patch.
+- **A CLI's beta stays on our tap and bucket** even if the release moves
+  to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism
   opens with a **Why:** line (why there is a bump, a candidate, a release
   branch), so a reader can judge a case the rules don't cover.
