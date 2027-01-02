@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 2 items to walk.
+Status: check-in, 2027-01-02 08:37 UTC. Check-in 2: PRs 4 and 8 merged, m3 done. PR 5 (release branches) building meanwhile. Next: PR 6 (components) once PR 5 is merge-ready. Owner: needed, 1 item to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -178,7 +178,7 @@ Note: Neither registry takes a version twice, which was the reason for D13. At `
 ### C18 The small calls in PRs 4 and 8 (D20 to D26, `release.py` and `deploy.py`)
 Kind: decision
 Rec: (a) keep them all as built (b) name the one to undo
-Outcome: pending
+Outcome: decided: keep them all
 Note:
 
 ### C19 Live check: three things only a real GitHub repo can show
