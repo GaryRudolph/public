@@ -137,9 +137,10 @@ The flow is versioning.md "Release branches"; by hand until `branch.yml`:
    - Without it: `release.yml` with `--ref release/vX.Y`, or
      `bump_version.py patch --line vX.Y`.
 4. **Bring it back**: merge `main` into the branch, open the branch's PR to
-   `main`, label it `no-changelog` and merge it. `main`'s `version.txt` is never
-   lowered. With `cut.py` it ends above the release: when `main` isn't already,
-   raise it and the fields that follow it to the next patch in that merge.
+   `main`, label it `no-changelog` (the release already folded the fragment)
+   and merge it. `main`'s `version.txt` is never lowered. With `cut.py` it ends
+   above the release: when `main` isn't already, raise it and the fields that
+   follow it to the next patch in that merge.
 5. **Delete the branch** once the release is in `prod` and that PR has
    merged.
 6. **Android Play**, while the build code is the plain commit count:
