@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: running, 2027-01-02 07:14 UTC. PR 3 merge-ready, stacked on PR 2; the gate clears PR 1 and the root merges it once its driver reports. Next: merge PR 1, restack PRs 2 and 3, start PR 4, then the m1 and m2 check-in. Owner: not needed.
+Status: running, 2027-01-02 07:15 UTC. PR 1 merged by the root; PR 2 restacking onto `main`; PR 3 merge-ready above it; PR 4 (build, release and promote) starting, stacked on PR 3. Next: the m1 and m2 check-in, once PRs 2 and 3 have taken PR 1 in. Owner: not needed.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -91,8 +91,8 @@ Chosen: personal-plan-orchestrate, Opus high (2027-01-02)
 
 | # | PR | Branch | Base | Steps | Tier, risk | State | Driver |
 |---|---|---|---|---|---|---|---|
-| 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | draft | session_01BNKwNY7DkGJ2arfavYFhJG |
-| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `feature/m1-versioning-standard` | m1.s5 | `[skim]` | ready, restacks when PR 1 merges, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
+| 1 | [#262](https://github.com/GaryRudolph/public/pull/262) | `feature/m1-versioning-standard` | `main` | m1.s1-s4 | `[check]` | merged by root, e49d1ea, carved out: plugins/personal/README.md, plugins/personal/cursor/rules/personal-core.mdc, plugins/personal/skills/personal-new-project/monorepo.md, plugins/personal/skills/personal-release/SKILL.md, plugins/personal/skills/personal-release/setup.md, plugins/personal/skills/personal-standards/core.md, plugins/personal/skills/personal-standards/standards/README.md, plugins/personal/skills/personal-standards/standards/architecture.md, plugins/personal/skills/personal-standards/standards/documentation.md, plugins/personal/skills/personal-standards/standards/gcp.md, plugins/personal/skills/personal-standards/standards/git.md, plugins/personal/skills/personal-standards/standards/go/architecture.md, plugins/personal/skills/personal-standards/standards/infrastructure.md, plugins/personal/skills/personal-standards/standards/versioning-flows.md, plugins/personal/skills/personal-standards/standards/versioning-platforms.md, plugins/personal/skills/personal-standards/standards/versioning.md | session_01BNKwNY7DkGJ2arfavYFhJG |
+| 2 | [#263](https://github.com/GaryRudolph/public/pull/263) | `feature/m1-flow-pictures` | `main` | m1.s5 | `[skim]` | ready, restacking onto `main`, waits for the Owner (C2) | session_01BNKwNb43qaATYMJZSHFteP |
 | 3 | [#264](https://github.com/GaryRudolph/public/pull/264) | `feature/m2-cut` | `feature/m1-flow-pictures` | m2.s1-s3 | `[study]` `[security]` `[concurrency]` | ready, waits for the Owner (C3) | session_01BNKwNbJ9f1ST2AyBZcQFdr |
 | 4 | - | `feature/m3-release-promote` | `feature/m2-cut` | m3.s1-s3 | `[study]` | - | |
 | 5 | - | `feature/m4-release-branches` | `feature/m3-release-promote` | m4.s1-s2 | `[study]` | - | |
@@ -125,6 +125,9 @@ Run on each PR's final head before it is merge-ready; the PR description says wh
 - **D6, reversible: how the tooling reads the standard where it is silent or says two things.** `design.md` "Readings of the standard": `prod` is reached at store submission and the Release publishes later; "received" means published; only a cut and a tag's build fail at the 100th branch commit; commits since the branch point are first-parent; a tag from before adoption counts as published; `type=bump` needs green CI. Undo: edit that table and the code it names, before PR 4 builds on it. PR 3.
 - **D7, reversible: a repo's stages, its automatic stage and `tag_publishes` live in `.github/release.json`.** A file the Shape section lacks. Workflow `env` can't be read by a script, and GitHub's environment list has no order. Undo: move the keys. PR 3.
 - **D8, reversible: cut.py's smaller calls.** Without `promote.yml` the summary names only what exists; an undated changelog section is a candidate's only when no release tag has it; `changelog.py` skips nested worktrees and submodules; `cut.yml` reads the App's `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`; `bump_version.py` and the old `release.yml` stay until later PRs, with the docs saying not to copy them. Undo: each is one function or one setup line, named in PR 3's description. PR 3.
+- **D9, reversible: the standard is three files.** `versioning.md`, `versioning-platforms.md` and `versioning-flows.md`, as m1.s2 proposed. Undo: concatenate them and retarget the links. PR 1.
+- **D10, reversible: wording edits on rules the Owner decided.** Deduplication only, but for one: a release branch can cut while its own release isn't in `prod`, which flow 2's `+2` needs and the draft's lock forbade. Undo: revert that sentence. PR 1.
+- **D11, reversible: what the rewrite kept and dropped from the old file.** Kept though the draft left them out: the crates, Maven, Linux and Windows tables, ops two versions, universal links per flavor, crash reporter fields, the build header, the health surface, and that a consumer pins the contract tag. Dropped: the Gradle and TypeScript sketches, the CI run-number fallback, GitLab `GIT_DEPTH`, the design-principles prose, and a `prod`-only-on-my-word line in `core.md` that the standard and the skill already carry. Undo: restore from `b8c7bfd`. PR 1.
 
 ## Deviations
 
@@ -160,6 +163,60 @@ Rec: (a) keep them as built (b) name the one to undo
 Outcome: pending
 Note:
 
+### C6 When is a version used up? (audit R44)
+Kind: decision
+Rec: (a) when its GitHub Release is published at `prod`, or a registry publish at `beta`; testers don't count (b) keep the wording as decided: "when somebody receives it"
+Outcome: pending
+Note: The standard mixes "received", "published" and "used up", and a pre-release in `beta` can be downloaded by anyone. The tooling already reads it as (a), D6.
+
+### C7 A store release stays a pre-release until the store approves it (audit R78)
+Kind: decision
+Rec: (a) yes, and the same promotion run again publishes it (b) keep the decided wording, where submission publishes
+Outcome: pending
+Note: Under (b) a store rejection finds the version already used up, so flow 2's `+2` is refused. The tooling already does (a), D6.
+
+### C8 An agent needs the Owner's word for any promotion past `test` (audit R82)
+Kind: decision
+Rec: (a) yes, since `staging` and `beta` now make binaries public and an npm publish is permanent (b) keep it at `prod` only, as the plan says
+Outcome: pending
+Note:
+
+### C9 An npm release skips `beta` (audit R97)
+Kind: decision
+Rec: (a) yes, only `prod` publishes `X.Y.Z` and `beta` takes candidates only (b) keep the decided wording
+Outcome: pending
+Note: npm never accepts the same version twice, so under (b) a release promoted to `beta` can't be published again at `prod`.
+
+### C10 A release branch can close with nothing in flight (audit R151)
+Kind: decision
+Rec: (a) also allow the close when nothing cut on the branch is in flight (b) keep it at "only after `prod` and the merge back"
+Outcome: pending
+Note: Under (b) a branch whose release was withdrawn or abandoned can never close, and it blocks every cut on `main`. PR 5 builds the close.
+
+### C11 Android hotfix build codes
+Kind: decision
+Rec: (a) bring back a Play-only rule that overrides the build code for a hotfix (b) accept that Play can refuse a hotfix while a newer candidate is live there
+Outcome: pending
+Note: A release branch's codes sit below `main`'s later builds, and Play takes only a higher one. The old standard had an override; the new one dropped it.
+
+### C12 Contracts lose their `vN.x` hotfix names (audit R7)
+Kind: decision
+Rec: (a) bring `vN.x` for hotfixes back, since no recorded decision removed it (b) whole numbers only
+Outcome: pending
+Note:
+
+### C13 How the standard was split and trimmed (D9 to D11)
+Kind: decision
+Rec: (a) keep it as merged (b) name what to restore
+Outcome: pending
+Note:
+
+### C14 Three contradictions the draft left in the standard
+Kind: fix
+Rec: (a) fix them in the PR that applies C4 and C6 to C12 (b) leave them
+Outcome: pending
+Note: A model pack's `+2` against "a build number only on a release branch"; "a pushed tag is never moved" against the moving `vX` and `beta` tags; closing a release branch assumes the repo has a `test` stage.
+
 ### C1 PR 2's small calls on the flow pictures (D1 to D4)
 Kind: decision
 Rec: (a) keep all four as built (b) name the one to undo
@@ -186,7 +243,7 @@ guide under `MVB`.
 Checkpoint: the verdict list, since s2 writes only what survives it.
 
 #### ✅ s2 - [exec] Write the standard (done)
-State: done `118531c`, PR 1. The standard, split in three files.
+State: done `ae111fe`, PR 1. The standard, split in three files; review fixes in `3ffb8f5` and `ae111fe`.
 
 Replace `standards/versioning.md` with the draft, applying s1's verdicts,
 and split it in three so each is one load: `versioning.md` (words, regimes,
