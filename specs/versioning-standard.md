@@ -485,31 +485,38 @@ bake-in table in today's `versioning.md` carry over as they are.
   `foo`, so `brew install lolay/tap/foo-beta` is something a tester asks
   for and a normal `brew upgrade` never touches. The name says the stage,
   not what is in it: `foo-beta --version` says whether it is an `rc`
-- **The tap and bucket carry `foo-beta` and `foo`, and nothing else.** No
-  formula for `dev`, `test` or `staging`, whatever the CLI talks to: they
-  would fill the tap with entries almost nobody installs
-- **A CLI tied to a server environment is downloaded from that
-  environment.** Each non-prod server environment serves, from its own
-  site, the CLI that matches it. Nothing goes in the tap, and a tester
-  who can reach the environment can get its CLI, behind the same gate as
-  the rest of it.
+- **The main tap and bucket carry `foo-beta` and `foo`, and nothing
+  else.** No formula for `dev`, `test` or `staging` goes there: they would
+  fill it with entries almost nobody installs
+- **A CLI tied to a server environment gets a non-prod tap and bucket.**
+  A second pair of repos, apart from the main tap, carries `foo-test` and
+  `foo-staging`. A tester installs and upgrades them the way anyone
+  installs `foo`, and the main tap never sees them.
 
-  | Environment | Serves | Put there by |
-  | --- | --- | --- |
-  | dev | The latest `dev.yml` build: one snapshot, overwritten on every merge, with no version to track | `dev.yml` |
-  | test | The tag last promoted to `test` | `promote.yml` |
-  | staging | The tag last promoted to `staging` | `promote.yml` |
+  | Formula | In | Talks to | Moved by |
+  | --- | --- | --- | --- |
+  | `foo-test` | The non-prod tap | test | A promotion to `test` |
+  | `foo-staging` | The non-prod tap | staging | A promotion to `staging` |
+  | `foo-beta` | The main tap | prod | A promotion to `beta` |
+  | `foo` | The main tap | prod | A promotion to `prod` |
 
-  Nothing is built in an environment. Test and staging get the binaries
-  built once at the tag, copied from its GitHub Release, so what a tester
-  runs is what will ship. The download knows where it came from: the
-  installer records the environment's host, and the CLI talks to those
-  servers, the way a static site talks to its own domain. The binary
-  still says what it is (`0.2.1-rc.1+def5678 (148000)`). Prod needs none
-  of this: `foo` and `foo-beta` come from the tap. A CLI that talks to no
-  servers of ours has none of it either: a local build is enough.
-  Something that embeds the CLI, such as an MCP server, builds and
-  bundles its own copy
+  - Each formula points at the binaries built once at the tag, so what a
+    tester runs is what will ship. The binary is installed under the
+    formula's name and takes its default server environment from that
+    name, so nothing is compiled in and nobody passes a flag
+  - The non-prod tap is disposable, and pruned. A formula is overwritten
+    in place, so the only thing that grows is the repo's history, and
+    nothing in it is worth keeping. It is cut back to its last 100
+    commits whenever it passes that, by force-push or by recreating the
+    repo, without touching the main tap. A fixed count is simpler to run
+    than an age check; pruning after 90 days, the way TestFlight expires
+    a build, is the alternative. It can also be private, which limits it
+    to whoever can read the repo
+  - There is no `foo-dev`. A dev build has no tag and so no GitHub Release
+    to download from; a local build installed as `foo-dev` covers it
+  - A CLI that talks to no servers of ours has no non-prod tap: `foo-beta`
+    and `foo` are all it needs. Something that embeds the CLI, such as an
+    MCP server, builds and bundles its own copy
 - **`foo-beta` stays on our tap and bucket, wherever `foo` lives.** If `foo`
   moves to the official registries (homebrew-core, Scoop's main bucket),
   the beta doesn't follow: they carry stable releases only, and their
@@ -777,9 +784,9 @@ by the script beside it.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
-| `dev` | dev | Dev flavor | `dev` dist-tag; a CLI tied to servers, downloaded from dev |
-| `test` | test | Test flavor | A CLI tied to servers, downloaded from test |
-| `staging` | staging | Staging flavor | A CLI tied to servers, downloaded from staging |
+| `dev` | dev | Dev flavor | `dev` dist-tag |
+| `test` | test | Test flavor | `foo-test` in the non-prod tap, for a CLI tied to servers |
+| `staging` | staging | Staging flavor | `foo-staging` in the non-prod tap, for a CLI tied to servers |
 | `beta` | prod | Beta flavor | `foo-beta`, the `beta` dist-tag |
 | `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
 

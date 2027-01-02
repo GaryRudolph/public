@@ -1059,10 +1059,11 @@ Decided by the Owner, 2027-01-01:
   Domains in `architecture.md` takes precedence over the versioning
   standard on server environments, domains and anything derived from them.
 - **The tap and bucket carry only `foo-beta` and `foo`.** A CLI tied to a
-  server environment is downloaded from that environment: dev serves one
-  unversioned snapshot, and test and staging serve the tag last promoted
-  to them, built once at the tag. Per-stage formulae were considered and
-  turned down.
+  server environment also gets a non-prod tap and bucket for `foo-test`
+  and `foo-staging`: disposable, and cut back to its last 100 commits
+  when it grows past that (pruning after 90 days is the alternative). No
+  `foo-dev`. Per-stage formulae in the main tap, and downloads
+  served from each environment, were considered and turned down.
 - **A CLI's beta stays on our tap and bucket** even if the release moves
   to homebrew-core or Scoop's main bucket.
 - **Each mechanism states its intent**: in the standard every mechanism
@@ -1165,6 +1166,7 @@ Open. The draft standard assumes the first answer to each.
 | --- | --- | --- | --- |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
+| k | When a release's GitHub Release stops being a draft. A draft's files can't be downloaded without signing in, so a release promoted to `beta`, `test` or `staging` can't be installed from a tap while it is one | A pre-release the first time it is promoted to a stage a formula serves, and the latest at `prod` | Stay a draft until `prod`, and have those formulae download from a bucket |
 
 ## 13. Sources
 
