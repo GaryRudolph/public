@@ -56,7 +56,8 @@ def clean(text):
     text = "".join(c for c in text if c.isprintable())
     text = re.sub(r"(://)[^/@\s]+@", r"\1***@", text)
     text = text.replace("##[", "## [")
-    return ": " + text[2:] if text.startswith("::") else text
+    rest = text.lstrip()  # the runner reads an indented command too
+    return f"{text[:len(text) - len(rest)]}: {rest[2:]}" if rest.startswith("::") else text
 
 
 def parse_version(text):
@@ -302,6 +303,8 @@ def main(argv):
     show.add_argument("--field", choices=FIELDS, metavar="NAME", help="one part: " + ", ".join(FIELDS))
     args = parser.parse_args(argv)
 
+    if args.tag == "":
+        parser.error("--tag needs a tag's name")
     label, tag = args.label, args.tag
     if label is None and tag is None:
         label, tag = os.environ.get("BUILD_LABEL") or None, os.environ.get("BUILD_TAG") or None

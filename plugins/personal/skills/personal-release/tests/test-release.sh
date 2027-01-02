@@ -259,10 +259,16 @@ export FAKE_GH=up
 expect_ok   "a cut in a workflow, on GitHub"         on_github env GITHUB_ACTIONS=true \
     GITHUB_STEP_SUMMARY="$work/summary.md" python3 "$cut" --type rc
 expect_grep "  ...hands back a workflow command"     "Next: gh workflow run cut.yml -f type=release -f level=patch -f dry_run=false"
-expect_grep "  ...says what builds it"               "Now: release.yml is building it"
+expect_grep "  ...says what builds it"               "Now: the tag push starts the repo's own build and publish jobs"
 expect_grep_file "  ...writes the run summary"       "$work/summary.md" "### Cut v2.4.1-rc.1"
 expect_grep_file "  ...made a draft first"           "$work/gh.log" '"tag_name": "v2.4.1-rc.1"'
 expect_eq   "  ...and pushed the tag"                "$(git -C "$work/r.git" tag --list 'v2.4.1*')" "v2.4.1-rc.1"
+mkdir -p .github/workflows && : > .github/workflows/promote.yml
+git add -A && git commit -qm "the pipeline" && git -C "$work/r.git" fetch -q "$PWD" main:main
+git fetch -q "$work/r.git" main && git update-ref refs/remotes/origin/main FETCH_HEAD
+expect_ok   "with promote.yml, a release dry run"    on_github env GITHUB_ACTIONS=true python3 "$cut" --type rc --dry-run
+expect_ok   "  ...and the cut"                       on_github env GITHUB_ACTIONS=true python3 "$cut" --type rc
+expect_grep "  ...says release.yml builds it"        "Now: release.yml is building it"
 unset FAKE_GH
 if python3 - "$here/../templates/cut.yml" <<'EOF'
 import re, sys
@@ -314,6 +320,11 @@ expect_eq   "  ...commits version.txt at 0.3.0"      "$(git show HEAD:version.tx
 expect_eq   "  ...with no tag"                       "$(git tag --points-at HEAD)" ""
 expect_ok   "  ...and the next rc patch"             python3 cut.py --type rc --level patch
 expect_eq   "  ...is v0.3.0-rc.1"                    "$(git tag --points-at HEAD)" "v0.3.0-rc.1"
+git -C "$work/copy.git" tag v0 main~1
+git fetch -q --tags origin
+git -C "$work/copy.git" tag -f v0 main >/dev/null
+expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
+expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
 
 printf '\nbump_version.py release lines\n'
 fixture lines
@@ -436,6 +447,7 @@ expect_eq   "a tagged commit with no flag is debug"  "$(python3 "$build")" "0.2.
 expect_eq   "--tag of a candidate"                   "$(python3 "$build" --tag v0.2.1-rc.1)" "0.2.1-rc.1+$s (200)"
 expect_eq   "BUILD_TAG does the same"                "$(BUILD_TAG=v0.2.1-rc.1 python3 "$build")" "0.2.1-rc.1+$s (200)"
 git tag v0.2.1 && git tag v0.2.1+2
+expect_fail "an empty --tag isn't a debug build"     python3 "$build" --tag ""
 expect_eq   "--tag of a release has no label"        "$(python3 "$build" --tag v0.2.1)" "0.2.1+$s (200)"
 expect_eq   "  ...nor does a +N"                     "$(python3 "$build" --tag v0.2.1+2)" "0.2.1+$s (200)"
 expect_fail "--tag refuses a tag that isn't there"   python3 "$build" --tag v0.2.1-rc.9
@@ -591,6 +603,27 @@ expect_eq   "  ...renamed and redated"               "$(grep '^## ' CHANGELOG.md
 expect_eq   "  ...old and new entries together"      "$(grep -c -e '- First candidate entry' -e '- Second candidate entry' -e '- The fix' -e '- A security entry' CHANGELOG.md)" "4"
 expect_fail "--undated with --date"                  python3 "$changelog" release 2.6.0 --undated --date 2026-10-12
 git checkout -q -- . && git clean -qfd
+git add -A && git commit -qm clean --allow-empty
+before=$(git rev-parse HEAD)
+sed -i.bak 's/^## \[v2\.5\.0\] - 2026-10-11$/## [v2.5.0]/' CHANGELOG.md && rm CHANGELOG.md.bak
+git commit -qam "a release nobody dated" && git tag v2.5.0
+fragment .changelog/fix.txt fixed 'A later fix'
+expect_ok   "an undated section with a release tag"  python3 "$changelog" release 2.5.1 --date 2026-10-13
+expect_eq   "  ...is kept, not renamed"              "$(grep -c -e '^## \[v2.5.0\]$' -e '^## \[v2.5.1\] - 2026-10-13$' CHANGELOG.md)" "2"
+git checkout -q -- . && git clean -qfd
+git tag -d v2.5.0 >/dev/null
+fragment .changelog/later.txt added 'Later entry'
+expect_ok   "preview over a candidate's section"     python3 "$changelog" preview
+expect_grep "  ...shows its entries"                 "Second candidate entry"
+expect_grep "  ...and the new fragment"              "Later entry"
+rm .changelog/later.txt
+git switch -q -c pr-candidate-edit
+awk '{print} /^## \[v2\.5\.0\]$/ {print ""; print "- Hand written"}' CHANGELOG.md > CHANGELOG.new && mv CHANGELOG.new CHANGELOG.md
+git commit -qam edit
+expect_fail "PR adding to a candidate's section"     python3 "$changelog" check --base main
+expect_grep "  ...is told to add a fragment"         "gains '- Hand written' above the latest release"
+git switch -q main && git branch -qD pr-candidate-edit
+git reset -q --hard "$before"
 
 printf '\nchangelog.py check\n'
 git switch -q -c pr-good

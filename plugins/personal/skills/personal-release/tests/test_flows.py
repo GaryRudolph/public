@@ -63,6 +63,7 @@ class FakeGitHub:
 
     def __init__(self):
         self.states, self.notes, self.checks, self.deleted = {}, {}, {}, []
+        self.drafted = set()
 
     def releases(self):
         return {tag: github.Release(state, f"https://github.com/{self.name}/releases/tag/{tag}")
@@ -73,10 +74,12 @@ class FakeGitHub:
 
     def create_draft(self, tag, notes):
         self.states[tag], self.notes[tag] = "draft", notes
+        self.drafted.add(tag)
         return self.releases()[tag].url
 
     def delete_draft(self, tag):
-        if self.states.get(tag) == "draft":
+        if tag in self.drafted and self.states.get(tag) == "draft":
+            self.drafted.discard(tag)
             del self.states[tag]
             self.deleted.append(tag)
 
@@ -323,8 +326,37 @@ def cut_against_github(base):
     # A CHANGELOG that never dated a released version isn't taken for a candidate's
     old.write("CHANGELOG.md", "# Changelog\n\n## [1.4.0]\n\n- Shipped\n")
     old.commit("undated")
-    refusal("the changelog can't be written",
-            lambda: cut.Cut(old.repo, FakeGitHub(), "2026-02-01").plan("rc", "patch"))
+    old.fragment("later")
+    old.commit("later")
+    old.cut(FakeGitHub(), "rc")
+    text = (old.root / "CHANGELOG.md").read_text()
+    check("a released section with no date is kept", "## [1.4.1]" in text and "## [1.4.0]\n\n- Shipped" in text)
+
+    # Cut off mid-push: what landed is left alone, what didn't is undone
+    for landed in (True, False):
+        world, fake = World(base, f"cut-off-{landed}"), FakeGitHub()
+        released(world, fake)
+        cutter = cut.Cut(world.repo, fake, "2026-02-01")
+        plan, before = cutter.plan("release", "patch"), world.heads(world.root)
+        push = cutter.push
+
+        def interrupted(plan, push=push, landed=landed):
+            if landed:
+                push(plan)
+            raise KeyboardInterrupt
+
+        cutter.push = interrupted
+        try:
+            cutter.apply(plan)
+            check("an interrupted cut re-raises", False)
+        except KeyboardInterrupt:
+            pass
+        if landed:
+            check("interrupted after the push landed: the draft stays", fake.states.get("v0.2.1"), "draft")
+            check("  ...and so does the tag", world.git("tag", "--list", "v0.2.1"), "v0.2.1")
+        else:
+            check("interrupted before it landed: undone", world.heads(world.root), before)
+            check("  ...the draft too", "v0.2.1" not in fake.states)
 
 
 class Answers:
@@ -396,10 +428,13 @@ def github_py():
     github.GitHub("o/r", answers).create_draft("v1.0.0", "notes @someone")
     check("create_draft posts a draft as JSON on stdin", json.loads(answers.calls[0][1]),
           {"tag_name": "v1.0.0", "name": "v1.0.0", "body": "notes @someone", "draft": True})
-    answers = Answers([("releases?", json.dumps([item("v1.0.0", draft=True, number=7), item("v1.0.0", number=8),
-                                                 item("v0.9.0", draft=True, number=9)]))])
-    github.GitHub("o/r", answers).delete_draft("v1.0.0")
-    check("delete_draft takes the tag's drafts and nothing published",
+    answers = Answers([("repos/o/r/releases", json.dumps(item("v1.0.0", draft=True, number=7)))])
+    client = github.GitHub("o/r", answers)
+    client.delete_draft("v1.0.0")
+    check("delete_draft deletes nothing this run didn't make", answers.calls, [])
+    client.create_draft("v1.0.0", "")
+    client.delete_draft("v1.0.0")
+    check("  ...and only the draft it did, by id",
           [command[-1] for command, _ in answers.calls if "DELETE" in command], ["repos/o/r/releases/7"])
 
     def missing(*args, **kwargs):
@@ -419,6 +454,7 @@ def github_py():
     check("clean() breaks runner commands and hides URL credentials",
           build_info.clean("::error::x\n##[warning] https://u:secret@h/r\x1b[31m"),
           ": error::x ## [warning] https://***@h/r[31m")
+    check("  ...indented ones too", build_info.clean("  ::add-mask::x"), "  : add-mask::x")
 
 
 def connecting(base):

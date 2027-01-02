@@ -35,9 +35,10 @@ Commands:
         fragments it used. Entries still under "## [Unreleased]" (from
         before the repo adopted fragments) are folded in and the heading
         is dropped. --undated writes a candidate's heading, with no date.
-        The newest section becomes this one, keeping its entries, when it
-        has no date or --reopen names its version (one that was withdrawn,
-        or is being cut again). cut.py does this itself.
+        The newest section becomes this one, keeping its entries, when it is
+        a candidate's (no date and no release tag) or --reopen names its
+        version (one that was withdrawn, or is being cut again). cut.py does
+        this itself.
 """
 
 import datetime
@@ -186,6 +187,22 @@ def newest_section(text):
     return Section(m.start(), m.end(), nxt.start() if nxt else len(text), m.group(1), bool(m.group(2).strip()))
 
 
+def pending_section(text, root, reopen=()):
+    """The newest section when the next release takes its place, else None.
+
+    That is one whose version `reopen` names, or a candidate's: no date, and no
+    release tag. A released version's section stays, dated or not.
+    """
+    newest = newest_section(text)
+    if not newest:
+        return None
+    if newest.version in reopen:
+        return newest
+    version = newest.version
+    released = git(root, "tag", "--list", version, f"v{version}", f"v{version}+*")
+    return None if newest.dated or (released or "").strip() else newest
+
+
 def render(changelog, root, earlier=None):
     """Return (body, used_fragments, errors) for the next release section.
 
@@ -233,8 +250,7 @@ def release(root, version, date, reopen=()):
     """Return (writes {path: text}, deletes [path], notes [str]) for every target.
 
     date=None writes an undated heading, a candidate's. The newest section
-    becomes this one, renamed and redated, when it has no date or its version
-    is in `reopen`. Raises Problem, having written nothing.
+    becomes this one, renamed and redated, when pending_section() says so. Raises Problem, having written nothing.
     """
     if not RELEASE.match(version):
         raise Problem([f"version {version!r} must be MAJOR.MINOR.PATCH"])
@@ -242,8 +258,7 @@ def release(root, version, date, reopen=()):
     for changelog in targets(root):
         text = changelog.read_text(encoding="utf-8")
         label = release_label(text, version)
-        newest = newest_section(text)
-        earlier = newest if newest and (not newest.dated or newest.version in reopen) else None
+        earlier = pending_section(text, root, reopen)
         if any(not earlier or m.start() != earlier.start
                for m in re.finditer(rf"^{re.escape(label)}", text, re.M)):
             errors.append(f"{changelog.relative_to(root)} already has {label}")
@@ -283,7 +298,10 @@ def unreleased_additions(root, base, path):
     preamble's prose, touches lines nobody else is editing, so it passes.
     """
     text = (root / path).read_text().splitlines()
-    first_release = next((i + 1 for i, line in enumerate(text) if re.match(r"^## \[v?\d", line)), len(text) + 1)
+    releases = [i + 1 for i, line in enumerate(text) if re.match(r"^## \[v?\d", line)]
+    if releases and pending_section((root / path).read_text(), root):
+        releases = releases[1:]  # a candidate's section isn't a release yet
+    first_release = releases[0] if releases else len(text) + 1
     diff = git(root, "diff", "-U0", f"{base}...HEAD", "--", path) or ""
     added, lineno = [], 0
     for line in diff.splitlines():
@@ -353,7 +371,10 @@ def main(argv):
 
     if command == "preview":
         for changelog in targets(root):
-            body, _, errors = render(changelog, root)
+            text = changelog.read_text(encoding="utf-8")
+            pending = pending_section(text, root)
+            body, _, errors = render(
+                changelog, root, section_entries(text[pending.body:pending.end]) if pending else None)
             for e in errors:
                 print(f"error: {e}", file=sys.stderr)
             print(f"== {changelog.relative_to(root)}\n## [Unreleased]\n\n{body or '(no entries)'}\n")

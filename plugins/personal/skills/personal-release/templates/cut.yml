@@ -13,7 +13,8 @@
 # Actions read, and a `release` GitHub environment holding its client id
 # (variable RELEASE_APP_CLIENT_ID) and key (secret RELEASE_APP_PRIVATE_KEY).
 # A GITHUB_TOKEN push would start no workflow. The App must be allowed to push
-# to main.
+# to main. Limit the environment's deployment branches to main: a workflow on
+# any other branch could otherwise name it and read the key.
 name: Cut
 
 on:

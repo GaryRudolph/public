@@ -187,7 +187,8 @@ class Cut:
                           next=f"{self.command('bump', 'minor')} (or level major)")
         has_origin = repo.try_git("remote", "get-url", "origin") is not None
         if has_origin:
-            fetched = repo.result("fetch", "--tags", "origin")
+            # --force: a rolling tag such as v1 moves on origin, and a release tag never does
+            fetched = repo.result("fetch", "--tags", "--force", "origin")
             if fetched.returncode != 0:
                 error = fetched.stderr.strip().splitlines()
                 raise Refusal("origin can't be fetched", clean(" / ".join(error[-3:])),
@@ -263,7 +264,6 @@ class Cut:
         if kind != "bump":
             withdrawn = {t.version for t in release_tags if states[t.name] == "withdrawn"}
             withdrawn -= {t.version for t in release_tags if states[t.name] != "withdrawn"}
-            self.require_dated_releases(release_tags, states, where, again)
             try:
                 changed, removed, _ = changelog.release(
                     repo.root, text, self.today if kind == "release" else None,
@@ -354,16 +354,6 @@ class Cut:
         if errors:
             raise self.bad_changelog(errors, where, again)
 
-    def require_dated_releases(self, release_tags, states, where, again):
-        """An undated section is a candidate's, and becomes this one. A released version's never does."""
-        released = {version_text(t.version) for t in release_tags if states[t.name] != "withdrawn"}
-        for target in changelog.targets(self.repo.root):
-            newest = changelog.newest_section(target.read_text(encoding="utf-8"))
-            if newest and not newest.dated and newest.version in released:
-                raise self.bad_changelog(
-                    [f"{clean(target.relative_to(self.repo.root))}'s [{newest.version}] has no date but is tagged, "
-                     "so the cut would take it for a candidate's; give it its date"], where, again)
-
     # the summaries
 
     def not_checked(self, plan, summary):
@@ -394,6 +384,7 @@ class Cut:
         if not plan.has_origin:
             steps[-1] = "push nothing"
         files = [clean(path) for path in plan.writes] + [f"{clean(path)} (removed)" for path in plan.deletes]
+        files += [f"{clean(path)} (bump commit)" for path in plan.bump_writes if path not in plan.writes]
         label = self.label(plan)
         summary = Summary(title)
         summary.add("Asked", plan.asked)
@@ -408,12 +399,18 @@ class Cut:
 
     def whats_next(self, plan, summary):
         auto, candidate = plan.config.auto, plan.kind == "rc"
+        # without promote.yml the repo's own jobs build a tag, and nothing promotes it
+        pipeline = (self.repo.root / ".github/workflows/promote.yml").is_file()
         if not plan.has_origin:
             now = "nothing was pushed, so nothing is building it"
         elif plan.releases is None:
             now = "origin isn't on GitHub, so nothing is building it"
         elif plan.kind == "bump":
             now = f"no tag, so release.yml doesn't run; the next dev build reads {plan.text}-dev"
+        elif not pipeline:
+            now = "the tag push starts the repo's own build and publish jobs"
+            if not candidate:
+                now += "; publish its draft Release once it has shipped"
         elif auto and not (candidate and auto == "prod"):
             now = f"release.yml is building it, then it goes to {auto} by itself"
         else:
@@ -422,6 +419,13 @@ class Cut:
 
         if plan.kind == "bump":
             summary.add("Next", self.command("rc", "patch"), code=True)
+        elif not pipeline and candidate:
+            summary.add("Next", self.command("release", plan.level), code=True)
+        elif not pipeline:
+            if plan.releases is None:
+                summary.add("Next", "nothing to run")
+            else:
+                summary.add("Next", f"gh release edit {plan.tag} --draft=false --latest", code=True)
         elif candidate:
             stages = [stage for stage in plan.config.stages if stage not in ("dev", "prod")]
             if auto in stages:
@@ -486,6 +490,7 @@ class Cut:
         """Do what the plan says, and return the run's summary. Undone if any of it fails."""
         repo = self.repo
         failing, tagged, drafted, url, detail = "the files couldn't be written", False, False, None, None
+        pushing = None  # the ref that says whether the push landed, once it has started
         verb = {"rc": f"cut {plan.tag}", "release": f"release {plan.tag}", "bump": f"bump to v{plan.text}"}
         try:
             self.write(plan.writes, plan.deletes)
@@ -507,15 +512,21 @@ class Cut:
                     failing, drafted = "the draft Release couldn't be made", True
                     url = self.github.create_draft(plan.tag, plan.notes)
                 failing = "the push failed"
+                pushing = f"refs/tags/{plan.tag}" if plan.tag else "refs/heads/main"
                 detail = self.push(plan)
                 if detail is not None:
                     # if origin can't be asked, the draft stays: a pushed tag without one reads as withdrawn
-                    unsure = self.on_origin(f"refs/tags/{plan.tag}" if plan.tag else "refs/heads/main") is None
+                    unsure = self.on_origin(pushing) is None
                     if unsure and drafted:
                         drafted = False
                         detail += f". origin can't be asked whether it landed, so the draft Release {plan.tag} stays"
                     raise Refusal(failing, detail)
         except BaseException as error:
+            if pushing and not isinstance(error, Refusal):  # cut off mid-push: ask before undoing
+                landed = self.on_origin(pushing)
+                if landed:
+                    raise  # it is out, so nothing here is taken back
+                drafted = drafted and landed is not None
             left = self.undo(plan, tagged, drafted)
             if not isinstance(error, Exception):
                 raise

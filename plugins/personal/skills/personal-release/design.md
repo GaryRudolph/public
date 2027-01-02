@@ -34,7 +34,7 @@ above it. Never by date, and never by what `main` can reach.
 
 | Fact | Read from |
 | --- | --- |
-| Releases and candidates cut | Tags, after `git fetch --tags origin` |
+| Releases and candidates cut | Tags, after `git fetch --tags --force origin` |
 | A tag's Release: draft, pre-release, published | `GET /repos/{r}/releases`, all pages. `/releases/tags/{tag}` never returns a draft |
 | Promoted to a stage | `GET /repos/{r}/deployments?environment={e}&task=promote&ref={tag}`: one that has ever had a `success` status |
 | What a stage holds | The newest `task=promote` deployment in its GitHub environment with a `success` status. For `dev`, which nothing is promoted to, the newest of any task |
@@ -185,7 +185,8 @@ class Cut:                        # Promote and Branch have the same shape
   `scripts/__pycache__/` makes the tree dirty, which the build would print
 - **`github.py` by milestone.** `m2.s3`: `releases()` (tag to state and URL),
   `ci(sha)` (`passed`, `failed`, `running` or `missing`, and a URL),
-  `create_draft(tag, notes)`, `delete_draft(tag)`. `m3`: assets, the manifest,
+  `create_draft(tag, notes)`, `delete_draft(tag)` (only the draft that run
+  made). `m3`: assets, the manifest,
   deployments, a Release's state, dispatching a workflow. `m4`: pull requests
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
@@ -266,7 +267,7 @@ an error until the step that builds it.
 
 `plan`, in order:
 
-1. `git fetch --tags origin`.
+1. `git fetch --tags --force origin`: a rolling tag such as `v1` moves.
 2. Refuse, by the first row of the table below that holds.
 3. The target: the last published release bumped by the level, or
    `version.txt` if that is higher. `bump` never takes `version.txt`: it
@@ -291,7 +292,6 @@ an error until the step that builds it.
 | A release branch is open, other than the one the cut lands on | `m4.s2` |
 | A release is in flight, unless the cut lands on that release's own branch | `m4.s2` |
 | GitHub already has a Release for the tag, which doesn't exist: the cut makes that Release, and deletes it if the push fails | `m2.s3` |
-| A changelog's newest section has no date but its version is tagged: the cut would take a released section for a candidate's | `m2.s3` |
 | A file the cut would write isn't tracked: a failed cut couldn't put it back | `m2.s3` |
 
 `apply`, in order:
@@ -308,12 +308,14 @@ an error until the step that builds it.
 5. `git push --atomic origin main <tag>`, with `--no-follow-tags` so no other
    local tag goes along.
 
-If any step fails, it deletes the draft and the tag and resets `main` to where
+If any step fails, it deletes the draft it made (by id, so never another
+cut's) and the tag, and resets `main` to where
 it started. That is safe because the tree was clean. It then exits 1. A push
 that reports failure is checked with `git ls-remote` first: if origin has the
 tag (for a bump, the commit), it landed. If origin can't be asked, the local
 work is undone and the draft stays, since a pushed tag without one reads as
-withdrawn.
+withdrawn. A cut interrupted mid-push asks the same way, and takes nothing
+back when it landed.
 
 ## changelog.py
 
@@ -321,8 +323,9 @@ withdrawn.
 return value, so `bump_version.py` is unaffected.
 
 - **`date=None` writes an undated heading**, `## [v0.2.1]`: a candidate's
-- **The newest section becomes this one** when it has no date, or its version
-  is in `reopen`. It takes the new number and date. Its entries come first
+- **The newest section becomes this one** when it is a candidate's (no date
+  and no release tag), or its version is in `reopen`. `preview` and `check`
+  treat a candidate's section the same way. It takes the new number and date. Its entries come first
   under each heading, then any left under `## [Unreleased]`, then the
   fragments. Any other existing section for the version is still an error
 
@@ -413,6 +416,10 @@ Next: gh workflow run promote.yml -f tag=v0.2.1-rc.1 -f stage=beta -f dry_run=fa
 - **`Next`** promotes a candidate to the first stage it can reach past `auto`,
   or cuts the release when there is none, and promotes a release to `prod`,
   which brings the stages before it along
+- **Without `.github/workflows/promote.yml`** (until `m3`, or a repo that
+  hasn't copied it) nothing here builds or promotes. `Now` says the tag push
+  starts the repo's own jobs, and `Next` cuts the release for a candidate, or
+  publishes a release's draft (`gh release edit`)
 - **A bump** is titled `Bumped to v0.3.0`, and its `Build` is what `dev.yml`
   makes of the commit: `0.3.0-dev+abc1234 (146300)`. Its `Next` is a candidate
   at `level=patch`

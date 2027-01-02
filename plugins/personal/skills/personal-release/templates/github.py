@@ -31,6 +31,7 @@ class GitHub:
 
     def __init__(self, name, run=subprocess.run, host="github.com"):
         self.name, self.run, self.host = name, run, host
+        self._drafts = {}  # {tag: id} of the drafts this run made
 
     def _api(self, path, method="GET", body=None, what="GitHub can't be read"):
         """Every JSON document the call prints: --paginate prints one per page."""
@@ -115,13 +116,15 @@ class GitHub:
         """An empty draft Release for a tag about to be pushed. Returns its URL."""
         body = {"tag_name": tag, "name": tag, "body": notes[:NOTES_LIMIT], "draft": True}
         made = self._api("releases", method="POST", body=body, what="the draft Release couldn't be made")
-        return made[0]["html_url"] if made else None
+        if not made:
+            return None
+        self._drafts[tag] = int(made[0]["id"])
+        return made[0]["html_url"]
 
     def delete_draft(self, tag):
-        """Delete the tag's draft Releases. A published one is never touched."""
-        for item in self._release_list():
-            if item["tag_name"] == tag and item["draft"]:
-                self._api(f"releases/{int(item['id'])}", method="DELETE")
+        """Delete the draft this run made for the tag, never another cut's."""
+        if tag in self._drafts:
+            self._api(f"releases/{self._drafts.pop(tag)}", method="DELETE")
 
 
 class NoGitHub:

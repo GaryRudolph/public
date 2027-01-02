@@ -23,7 +23,9 @@ Contents:
    `[package]` version match it: the cut writes them together and refuses if
    they differ. Other surfaces (Info.plist, Gradle, Maven, Docker tags, Windows
    resources) read `version.txt` at build time; versioning-platforms.md
-   "Per-platform surfaces" gives each projection.
+   "Per-platform surfaces" gives each projection. The cut doesn't rewrite
+   `Cargo.lock` or `uv.lock`, so CI that runs `--locked` fails on a cut's
+   commit.
 2. Copy [`templates/cut.py`](templates/cut.py),
    [`templates/build_info.py`](templates/build_info.py),
    [`templates/github.py`](templates/github.py) and
@@ -35,8 +37,9 @@ Contents:
    `.github/workflows/cut.yml`. It needs a GitHub App installed on the repo
    (Contents read and write, Actions read, allowed to push to `main`) and a
    `release` GitHub environment with the variable `RELEASE_APP_CLIENT_ID` and
-   the secret `RELEASE_APP_PRIVATE_KEY`. Creating the App, the environment and
-   the key are the Owner's.
+   the secret `RELEASE_APP_PRIVATE_KEY`. Limit the environment's deployment
+   branches to `main`, or a workflow on any branch can read the key. Creating
+   the App, the environment and the key are the Owner's.
 5. Make sure `ci.yml`, by that name, runs on `main`'s head: the cut refuses a
    commit it didn't pass. Until there is a `dev.yml` that calls it, give it a
    `push: {branches: [main]}` trigger.
@@ -47,7 +50,9 @@ Contents:
 7. Set `fetch-depth: 0` on every checkout that computes a build code.
 8. Bake the build string into the binary or app at build time, from
    `python3 scripts/build_info.py --env`, so `--version` and About screens show
-   it. versioning-platforms.md "Baked-in values" lists the mechanism per
+   it. A tag's build passes `--tag <tag>` (or sets `BUILD_TAG`) and a build of
+   a merge to `main` passes `--label dev`: with neither it reads `-debug`.
+   versioning-platforms.md "Baked-in values" lists the mechanism per
    language.
 9. Only for a repo with stages besides `dev` and `prod`, or whose tag is its
    publication (a Go module, a Swift package, an action): write
