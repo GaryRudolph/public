@@ -10,6 +10,9 @@
 #
 #   gh workflow run cut.yml -f type=rc -f level=patch
 #
+# A repo with several components names one with -f component=api, or cuts
+# several on main at once with -f components="api:minor web/app:patch".
+#
 # Needs a GitHub App installed on the repo with Contents read and write,
 # Actions, Deployments and Pull requests read, and a `release` GitHub
 # environment holding its client id (variable RELEASE_APP_CLIENT_ID) and key
@@ -28,6 +31,14 @@ on:
         type: choice
         options: [rc, release, bump]
         required: true
+      component:
+        description: "with several components, the one to cut, such as api; leave empty in a repo with one"
+        type: string
+        default: ""
+      components:
+        description: "in place of component and level: api:minor web/app:patch, one pair per component, on main only"
+        type: string
+        default: ""
       level:
         description: "patch, minor or major from the last published release; on a release branch patch, or build (+N)"
         type: choice
@@ -101,11 +112,19 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TYPE: ${{ inputs.type }}
           LEVEL: ${{ inputs.level }}
+          COMPONENT: ${{ inputs.component }}
+          COMPONENTS: ${{ inputs.components }}
           AT: ${{ inputs.at }}
         run: |
+          what=(--level "$LEVEL")
+          if [ -n "$COMPONENTS" ]; then
+            what=(--components "$COMPONENTS")
+            if [ "$LEVEL" != patch ]; then what+=(--level "$LEVEL"); fi   # cut.py refuses the two together
+          fi
+          if [ -n "$COMPONENT" ]; then what+=(--component "$COMPONENT"); fi
           where=()
           if [ -n "$AT" ]; then where=(--at "$AT"); fi
-          python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" "${where[@]}" --dry-run
+          python3 scripts/cut.py --type "$TYPE" "${what[@]}" "${where[@]}" --dry-run
 
       - name: Fold the changelog, commit, tag and push
         if: ${{ !inputs.dry_run }}
@@ -113,8 +132,16 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TYPE: ${{ inputs.type }}
           LEVEL: ${{ inputs.level }}
+          COMPONENT: ${{ inputs.component }}
+          COMPONENTS: ${{ inputs.components }}
           AT: ${{ inputs.at }}
         run: |
+          what=(--level "$LEVEL")
+          if [ -n "$COMPONENTS" ]; then
+            what=(--components "$COMPONENTS")
+            if [ "$LEVEL" != patch ]; then what+=(--level "$LEVEL"); fi   # cut.py refuses the two together
+          fi
+          if [ -n "$COMPONENT" ]; then what+=(--component "$COMPONENT"); fi
           where=()
           if [ -n "$AT" ]; then where=(--at "$AT"); fi
-          python3 scripts/cut.py --type "$TYPE" --level "$LEVEL" "${where[@]}"
+          python3 scripts/cut.py --type "$TYPE" "${what[@]}" "${where[@]}"

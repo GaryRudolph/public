@@ -4,6 +4,7 @@ Imported by test_flows.py and test_pipeline.py, never run.
 """
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -46,7 +47,8 @@ def refusal(what, call):
 
 def isolate():
     """The host's label, summary, gh settings and git config are not the tests'."""
-    for name in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GH_HOST", "BUILD_LABEL", "BUILD_TAG"):
+    for name in ("GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GH_HOST", "BUILD_LABEL", "BUILD_TAG",
+                 "BUILD_COMPONENT"):
         os.environ.pop(name, None)
     for name in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"):  # a runner's URL rewrites
         os.environ.pop(name, None)
@@ -65,6 +67,7 @@ class FakeGitHub:
         self.deployed, self.latest = [], None  # deployed: every deployment recorded, oldest first
         self.starters = set()  # ids of assets a failed upload left half-made
         self.prs = {}  # {number: dict}, made by open_pull(); a merge writes to its bare origin
+        self.reads_only = False  # a token that can't write isn't listed drafts
         self._ids = 0
 
     def _id(self):
@@ -74,12 +77,18 @@ class FakeGitHub:
     def releases(self):
         found = {}
         for tag, state in self.states.items():
+            if self.reads_only and state == "draft":
+                continue
             assets = tuple(github.Asset(number, name, None, "starter") if number in self.starters else
                            github.Asset(number, name, f"sha256:{hashlib.sha256(data).hexdigest()}")
                            for name, (number, data) in self.files.get(tag, {}).items())
             found[tag] = github.Release(state, f"https://github.com/{self.name}/releases/tag/{tag}", tag, assets,
                                         f"upload:{tag}")
         return found
+
+    def require_drafts(self, tag):
+        if self.reads_only:
+            raise build_info.Refusal("this token may not see draft Releases", "gh said 'HTTP 403'")
 
     def ci(self, sha):
         return self.checks.get(sha, "passed"), None
@@ -238,6 +247,11 @@ class World:
         if push:
             self.git("push", "-q", "origin", "main")
 
+    def start_empty(self):
+        """A first commit, for a repo whose components bring their own files."""
+        self.write("README.md", "scratch\n")
+        self.commit("start")
+
     def start(self, version, count=1):
         self.fill(count - 1) if count > 1 else None
         self.write(".gitignore", "dist/\nrelease-records.json\n")
@@ -245,23 +259,49 @@ class World:
         self.write("CHANGELOG.md", "# Changelog\n")
         self.write(".changelog/README.md", "fragments\n")
 
-    def fragment(self, name, kind="added"):
-        self.write(f".changelog/{name}.txt", f"```release-note:{kind}\nChange {name}\n```\n")
+    def fragment(self, name, kind="added", folder="."):
+        self.write(f"{folder}/.changelog/{name}.txt", f"```release-note:{kind}\nChange {name}\n```\n")
+
+    def several(self, fake, components, stages=("dev", "test", "beta", "prod"), auto="test", shared=None):
+        """A repo with several components, {folder: the version it last published},
+        each working toward the next patch with one fragment waiting."""
+        entries = {name: {"stages": list(stages), "auto": auto} for name in components}
+        config = {"components": entries, **({"shared": shared} if shared else {})}
+        self.write(".github/release.json", json.dumps(config))
+        self.write(".github/workflows/promote.yml", "name: Promote\n")
+        self.write(".gitignore", "dist/\nrelease-records.json\n")
+        self.write("CHANGELOG.md", "# Changelog\n")
+        for name, version in components.items():
+            self.write(f"{name}/version.txt", version + "\n")
+            self.write(f"{name}/package.json", f'{{ "name": "x", "version": "{version}" }}\n')
+            self.write(f"{name}/CHANGELOG.md", "# Changelog\n")
+            self.write(f"{name}/.changelog/README.md", "fragments\n")
+        self.commit("the releases")
+        for name, version in components.items():
+            self.tag(f"{name}/v{version}", built=False)
+            fake.states[f"{name}/v{version}"] = "published"
+        for name, version in components.items():
+            major, minor, patch = version.split(".")
+            following = f"{major}.{minor}.{int(patch) + 1}"
+            self.write(f"{name}/version.txt", following + "\n")
+            self.write(f"{name}/package.json", f'{{ "name": "x", "version": "{following}" }}\n')
+            self.fragment(f"{name.replace('/', '-')}-fix", "fixed", name)
+        self.commit("bumps and fixes")
 
     def tag(self, name, built=True):
         message = ["-m", name] + (["-m", "Build: seeded"] if built else [])
         self.git("tag", "-a", *message, name)
         self.git("push", "-q", "origin", name)
 
-    def cut(self, fake, kind, level="patch", at=None):
+    def cut(self, fake, kind, level="patch", at=None, component=None):
         self.tick()
-        cutter = cut.Cut(self.repo, fake, "2026-02-01")
+        cutter = cut.Cut(self.repo.pick(component), fake, "2026-02-01")
         plan = cutter.plan(kind, level, at)
         return plan, cutter.apply(plan)
 
-    def branches(self):
-        """{name: head} of origin's release branches."""
-        return self.repo.release_branches()
+    def branches(self, component="."):
+        """{name: head} of origin's release branches of a component."""
+        return build_info.Repo(self.root, name=component).release_branches()
 
     def on_branch(self, branch):
         """Check out a release branch as origin has it."""

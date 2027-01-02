@@ -6,13 +6,13 @@ before you build or change one. The rules they implement are
 holds only what that file leaves open. Step ids (`m2.s3`) are the versioning
 adoption plan's.
 
-Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [branch.py](#branchpy) · [branch.yml](#branchyml) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
+Contents: [Choices](#choices) · [State](#state) · [Release branches and the build code](#release-branches-and-the-build-code) · [release.json](#releasejson) · [Components](#components) · [The manifest](#the-manifest) · [What GitHub does](#what-github-does) · [Modules](#modules) · [build_info.py](#build_infopy) · [cut.py](#cutpy) · [changelog.py](#changelogpy) · [cut.yml](#cutyml) · [build.yml](#buildyml) · [dev.yml](#devyml-and-the-ciyml-contract) · [release.yml](#releaseyml-and-releasepy) · [branch.py](#branchpy) · [branch.yml](#branchyml) · [promote.py](#promotepy) · [deploy.py](#deploypy) · [promote.yml](#promoteyml) · [Summaries](#summaries) · [test_flows.py](#test_flowspy) · [Readings of the standard](#readings-of-the-standard)
 
 **Built when.** `m2`: `build_info.py`, `cut.py` and `cut.yml` on `main`, and
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
 the build and release workflows, the manifest, `release.py` and `deploy.py`.
 `m4`: `branch.py`, the cut's
-`at`, the locks (flows 2, 4 and 5). `m5`: components. `bump_version.py` stays
+`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components). `bump_version.py` stays
 in `templates/` until `m6.s3`; no new code calls it.
 
 ## Choices
@@ -31,7 +31,8 @@ in `templates/` until `m6.s3`; no new code calls it.
 ## State
 
 "Newest" always means highest by version: `-rc.N` below its release, `+N`
-above it. Never by date, and never by what `main` can reach.
+above it. Never by date, and never by what `main` can reach. Every fact below
+is one component's ([Components](#components)).
 
 | Fact | Read from |
 | --- | --- |
@@ -80,8 +81,7 @@ A token without write access doesn't see drafts, so a withdrawn and an
 in-flight release look alike to it. A real cut can't get past that: it makes
 the draft first, which needs the same access. `branch.py close` makes nothing
 there, so a laptop whose `gh` only reads, while its git can push, would take a
-draft for a withdrawal: run it with a token that can write, as `branch.yml`
-does.
+draft for a withdrawal: it [refuses that token](#branchpy).
 
 ## Release branches and the build code
 
@@ -142,10 +142,13 @@ writes it (`m6.s1`).
 ```json
 {
   "components": {
-    ".": {"stages": ["dev", "test", "beta", "prod"], "auto": "test"}
+    "api": {"stages": ["dev", "test", "beta", "prod"], "auto": "test"},
+    "web/app": {"stages": ["dev", "prod"], "auto": null}
   }
 }
 ```
+
+A repo with one component at its root names it `"."`.
 
 | Key | Means |
 | --- | --- |
@@ -156,6 +159,41 @@ writes it (`m6.s1`).
 
 With no file, the repo is one root component with `dev` and `prod` and
 `auto: null`. `m5.s2` adds the map of shared folders here.
+
+A name goes into paths, refs and commands, so `build_info.read_config` refuses
+the whole file for one that isn't plain:
+
+| A component's name | Because |
+| --- | --- |
+| Is `.`, or folders of letters, digits, `_`, `-` and single dots, joined by `/`: none starts with `-` or `.`, ends with `.` or `.lock` | No `..`, no leading `/` or `-`, nothing a ref or a shell reads as more than a name |
+| Is `.` only when it is the only one | With several, the root `CHANGELOG.md` is their index |
+| Isn't inside another's folder | One file would belong to both |
+| Gives GitHub environments of its own, without regard to case | `web/app` and `web-app` would both be `web-app-prod` |
+
+## Components
+
+A `Repo` is one component's view of the checkout: `repo.version()`, `tags()`,
+`release_branches()` and `component()` are that component's, while `main`, the
+build code and `build-offset.txt` are the repo's. `Cut`, `Promote`, `Attach`
+and `Branch` take the view and need nothing else, so every lock is per
+component.
+
+| What | For the root | For `web/app` |
+| --- | --- | --- |
+| Its files | `version.txt`, `CHANGELOG.md`, `.changelog/`, and every field that follows | The same under `web/app/` |
+| A tag | `v0.2.1-rc.1` | `web/app/v0.2.1-rc.1` |
+| A release branch | `release/v0.2` | `release/web/app/v0.2` |
+| A GitHub environment | `prod` | `web-app-prod` |
+| A command | As printed here | With `--component web/app`, or `-f component=web/app` |
+
+| Method | Gives |
+| --- | --- |
+| `pick(name)` | The view of a component release.json lists, refusing any other name. With no name, the only component there is |
+| `for_tag(text)` | The view and the tag's name for a tag input: `web/app/v0.2.1`, `web/app/latest`, and `latest` where only one component can be meant |
+
+Who says which component: `--component` (`cut.yml`, `branch.yml`,
+`build_info.py`, which also reads `BUILD_COMPONENT`), or the tag's prefix
+(`release.yml`, `promote.yml`, `branch.yml`'s open, `build_info.py --tag`).
 
 ## The manifest
 
@@ -218,6 +256,10 @@ ask for; what `mergeable_state` reads while `branch.yml`'s own run is on the
 head; and that `refs/pull/N/head` of a squash-merged pull request still
 fetches.
 
+And for components: that `releases/generate-notes` refuses a token with read
+access only (the docs list what it takes for an App's token), and that a
+Release download URL works for a tag with a `/` in it, written `%2F`.
+
 ## Modules
 
 They land in the adopting repo's `scripts/`, beside `changelog.py`, and import
@@ -236,7 +278,7 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 
 ```python
 class Repo:
-    def __init__(self, root, run=subprocess.run): ...
+    def __init__(self, root, run=subprocess.run, name="."): ...   # name: the component
 class GitHub:                     # NoGitHub and the tests' fake have the same methods
     def __init__(self, name, run=subprocess.run, host="github.com"): ...   # name: owner/repo from origin
 class Cut:                        # Promote and Branch have the same shape
@@ -255,7 +297,8 @@ class Cut:                        # Promote and Branch have the same shape
   `create_draft(tag, notes)`, `delete_draft(tag)` (only the draft that run
   made). `m3`: `upload_asset`, `delete_asset`, `asset` (its bytes),
   `dispatch`, deployments and a Release's state. `m4`: `pulls(base, head)`,
-  `pull(number)` and `merge_pull(number, sha)`
+  `pull(number)` and `merge_pull(number, sha)`. `m5`: `require_drafts(tag)`
+  ([branch.py](#branchpy))
 - **`NoGitHub` answers `None`**, which a script reads as "not checked". A
   `GitHub` that can't answer raises `Refusal`
 
@@ -271,7 +314,7 @@ green nor red, so one of them has to succeed.
 ## build_info.py
 
 ```text
-build_info.py [--label debug|dev | --tag TAG] [--env | --field NAME]
+build_info.py [--component NAME] [--label debug|dev | --tag TAG] [--env | --field NAME]
 ```
 
 | Who builds | Passes |
@@ -286,7 +329,10 @@ build_info.py [--label debug|dev | --tag TAG] [--env | --field NAME]
 - **It never guesses.** On a tagged commit, with no flag, it prints `-debug`:
   a laptop's build of `v0.2.1` must not read `0.2.1`
 - **`--tag` refuses** a tag that doesn't exist, isn't at `HEAD`, or whose
-  `X.Y.Z` isn't what `version.txt` holds
+  `X.Y.Z` isn't what its component's `version.txt` holds
+- **With several components** it refuses unless `--component`,
+  `BUILD_COMPONENT` or the tag says which. `--env` then ends with
+  `BUILD_COMPONENT=`, so a build step and a Makefile's own call see it
 - **Always refused**: a shallow clone (the error names `git fetch --unshallow`
   and `fetch-depth: 0`), no `main` to count from, a `version.txt` that isn't
   `X.Y.Z`, a `build-offset.txt` that isn't a whole number
@@ -328,13 +374,27 @@ refused, with nothing changed; `2` a bad command line.
 ## cut.py
 
 ```text
-cut.py --type rc|release|bump [--level patch|minor|major|build] [--at REF] [--date YYYY-MM-DD] [--dry-run]
+cut.py --type rc|release|bump [--component NAME] [--level patch|minor|major|build] [--at REF] [--date YYYY-MM-DD] [--dry-run]
+cut.py --type rc|release|bump --components "api:minor web/app:patch" [--at main] [--date YYYY-MM-DD] [--dry-run]
 ```
 
 `--level` is `patch` by default, which `bump` refuses. `--date` is today. `--at`
 is a branch, a tag or a commit, the branch `HEAD` is on by default
-([Release branches](#release-branches-and-the-build-code)). It takes no
-component until `m5`.
+([Release branches](#release-branches-and-the-build-code)).
+
+**Several at once** (`--components`, in place of `--component` and `--level`):
+
+- **Only on `main`.** A release branch is one component's
+- **All or nothing.** Every component is planned first, which only reads, and
+  the first refusal ends the run, named for its component. A failure before
+  the first push lands undoes every file, tag and draft
+- **One commit** (`cut api/v0.3.0-rc.1, web/app/v1.4.1-rc.1`), one tag each
+  with the same SHA and build code, and for a release one bump commit
+- **Pushed in threes**, since GitHub starts no workflow for tags when more
+  than three arrive in one push: `main` and the first three tags atomically,
+  then the rest, each batch atomic. `main` is out by then, and a pushed tag is
+  never taken back, so a later batch that fails stops the run with the
+  `git tag` and `git push` commands for each tag left; their drafts stay
 
 **Where it works.** In the checkout when `HEAD` is on the branch being cut, and
 otherwise in a temporary `git worktree` of that commit, so the caller's branch
@@ -403,8 +463,9 @@ back when it landed.
 
 ## changelog.py
 
-`release(root, version, date, reopen=())` changes in two ways, and keeps its
-return value, so `bump_version.py` is unaffected.
+`release(root, version, date, reopen=(), prefix="")` changes in two ways, and
+keeps its return value, so `bump_version.py` is unaffected. `root` is the repo,
+or one component's folder with `prefix` its tags' (`api/`).
 
 - **`date=None` writes an undated heading**, `## [v0.2.1]`: a candidate's
 - **The newest section becomes this one** when it is a candidate's (no date
@@ -425,8 +486,8 @@ It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
 
 ## cut.yml
 
-- **Inputs**: `type`, `level`, `at` (empty for the branch it was dispatched
-  on) and `dry_run` (a boolean, `true`)
+- **Inputs**: `type`, `level`, `component`, `components`, `at` (empty for the
+  branch it was dispatched on) and `dry_run` (a boolean, `true`)
 - **One job**, in the `release` GitHub environment. Concurrency group `cut`,
   shared with `branch.yml` and never cancelled, so no branch is opened or
   closed under a cut; a dry run has a group of its own, since GitHub keeps one
@@ -499,8 +560,9 @@ App token, in `.github/actionlint.yaml`.
 release.py --tag TAG [--dist DIR] [--records FILE]
 ```
 
-`release.yml` runs on a pushed tag matching `v*.*.*`: `ci` and `build` side by
-side, then `release`, which runs `release.py` on a checkout of the tag. The
+`release.yml` runs on a pushed tag matching `v*.*.*` or `**/v*.*.*` (`*` stops
+at `/`): `ci` and `build` side by side, then `release`, which runs `release.py`
+on a checkout of the tag. The tag's prefix is the component. The
 build job is where a tag that disagrees with `version.txt` is refused. One run
 per tag, never cancelled, in a group a `ci.yml` grouped by
 `${{ github.workflow }}` can't collide with. It needs no App: `GITHUB_TOKEN` with `contents:
@@ -528,8 +590,11 @@ It has no dry run: a pushed tag starts it, and there is nothing to confirm.
 ## branch.py
 
 ```text
-branch.py --action open|close [--tag TAG] [--dry-run]
+branch.py --action open|close [--component NAME] [--tag TAG] [--dry-run]
 ```
+
+With several components, `open` takes the component from `--component` or from
+the tag (`api/v0.2.1`, `api/latest`), and `close` from `--component`.
 
 **open** refuses while a release branch is open, and while a release is in
 flight that the tag's history doesn't hold. It makes `release/vX.Y` on `origin`
@@ -539,7 +604,12 @@ a candidate's tag works too. The push carries an empty lease, so it only ever
 creates. `Next` is the cut on the branch, with `level=build` when the tag's
 version isn't used up.
 
-**close** takes the one open release branch and refuses by the first of these:
+**close** takes the component's one open release branch. It first refuses **a
+token that may not see draft Releases**, to which a draft reads as withdrawn:
+`require_drafts` asks for a release's generated notes, which GitHub lists under
+Contents write and which saves nothing. The repo endpoint's `permissions` field
+isn't reliable for an App's token. A failure for any reason refuses. Then it
+refuses by the first of these:
 
 | Refuses when | So that |
 | --- | --- |
@@ -570,8 +640,8 @@ what merged" when its fix was never cut: the way out is in the prompt.
 
 ## branch.yml
 
-- **Inputs**: `action` (`open` or `close`), `tag` (`latest`, for open) and
-  `dry_run` (`true`)
+- **Inputs**: `action` (`open` or `close`), `component`, `tag` (`latest`, for
+  open) and `dry_run` (`true`)
 - **One job**, in `cut.yml`'s `release` environment and concurrency group, from
   `main` or a release branch
 - **The App's token does the push and the merge**: a `GITHUB_TOKEN`'s starts no
@@ -585,7 +655,8 @@ promote.py --stage STAGE [--tag TAG] [--only STAGE] [--dry-run | --plan]
 ```
 
 `--tag` is `latest` by default: the newest tag the stage allows that isn't
-withdrawn. It refuses when that one isn't built, rather than take an older one,
+withdrawn. With several components it names one, `api/v0.2.1` or `api/latest`,
+and the stages, deployments and environments are that component's. It refuses when that one isn't built, rather than take an older one,
 and `latest` doesn't pass over a tag an open release branch holds back.
 
 `plan`, which reads only, refuses in this order: a stage the repo doesn't have
@@ -627,13 +698,14 @@ Every step skips what is done, so the same promotion is run again.
 
 `--only` does one stage's part, and refuses while an earlier one it would bring
 along isn't done: `promote.yml` runs a job a stage. `--plan` prints `tag=` and
-`stages=` (a JSON list) for that workflow's matrix.
+`stages=` (a JSON list) for that workflow's matrix, and for a component that
+isn't the root `prefix=`, what goes before a stage in its GitHub environment.
 
 ## deploy.py
 
 The one file a repo edits. `Hooks` has `deploy(stage, built)`,
 `point(stage, built)` and `dev(dist)`; `built` is `promote.py`'s `Built` (tag,
-version, candidate, revision, commit, build code, artifacts, `files()`,
+component, version, candidate, revision, commit, build code, artifacts, `files()`,
 `bytes(name)`). Every method skips what is done.
 
 An npm release skips `beta`: there `deploy()` publishes a candidate under the
@@ -668,9 +740,12 @@ Scoop manifests and pushes them with git (`TAP_TOKEN`, a GitHub App's token):
 ## promote.yml
 
 Inputs `tag` (default `latest`), `stage`, `dry_run` (default `true`) and
-`forward_only` (default `false`). Dispatched on `main`, concurrency group
-`promote`, never cancelled. GitHub keeps one waiting run in a group, so a third
-promotion cancels the one waiting; a dry run has a group of its own.
+`forward_only` (default `false`). Dispatched on `main`, never cancelled. GitHub
+keeps one waiting run in a group, so a third cancels the one waiting; a dry run
+has a group of its own. The workflow's group is `promote` for a root tag. A
+component's tag, which has a `/`, gets a group per tag, so the promotions that
+a cut of several starts never cancel each other; each `promote` job then waits
+in `promote-of-<component>-`, one stage of a component at a time.
 
 - **`plan`** runs the dry run, or `--plan`. It needs `contents: write`: only
   someone who can write is listed a draft
@@ -826,3 +901,5 @@ without touching a tag already made.
 | "One release in flight": which release, when an older one never reached `prod` | Any, until a higher release that holds it is in `prod` |
 | `promote.yml` "moves only tags cut on the branch" | Tags on the branch's own commits. "Going back" is a stage the release has a recorded promotion to |
 | Nothing says a branch can't open while a release is in flight elsewhere | It isn't opened: neither could move |
+| Whether a repo with several components has one at its root too | It doesn't: the root `CHANGELOG.md` is the index |
+| A promotion marks the newest release latest, and a repo has one "latest" | Newest among its own: the last component published holds GitHub's marker |

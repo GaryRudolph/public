@@ -6,13 +6,16 @@ to the versioning standard's "Version and build". A Makefile, a CI step or an
 IDE build phase calls it; cut.py and its siblings import it. Python 3.9's
 standard library and git, nothing else.
 
-    build_info.py [--label debug|dev | --tag TAG] [--env | --field NAME]
+    build_info.py [--component NAME] [--label debug|dev | --tag TAG] [--env | --field NAME]
 
 Prints 0.2.1-debug+def5678 (146300). The label is "debug" unless the caller
 says otherwise: dev.yml passes --label dev, release.yml passes --tag with the
 tag it runs for. BUILD_LABEL and BUILD_TAG in the environment mean the same,
 and a flag wins over both. --env prints every part as NAME=value lines that
 can be appended to $GITHUB_ENV or $GITHUB_OUTPUT; --field prints one of them.
+
+A repo with several components (.github/release.json) names the one being
+built: --component, BUILD_COMPONENT, or the prefix of --tag.
 
 Exits 0, 1 when it refuses (nothing is printed on stdout), 2 on a bad
 command line.
@@ -30,8 +33,11 @@ NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"({NUMBER})\.({NUMBER})\.({NUMBER})")
 STAGES = ("dev", "test", "staging", "beta", "prod")
 BRANCH_ROOM = 99  # commits above the branch point that the build code has room for
-# a release branch of the root component: release/v0.2. m5.s1 puts a component's path before the vX.Y
-RELEASE_BRANCH = re.compile(rf"release/v{NUMBER}\.{NUMBER}")
+# A component is "." (the root) or its folder: plain names, so it is safe in a path, a ref and a command
+FOLDER = r"[A-Za-z0-9_](?:[A-Za-z0-9_-]|\.(?=[A-Za-z0-9_-]))*"
+COMPONENT_PATH = rf"{FOLDER}(?:/{FOLDER})*"
+# any component's release branch: release/v0.2, release/web/app/v0.2
+RELEASE_BRANCH = re.compile(rf"release/(?:(?P<component>{COMPONENT_PATH})/)?v{NUMBER}\.{NUMBER}")
 FIELDS = ("VERSION", "SHA", "BUILD_CODE", "BUILD_VERSION", "RELEASE", "COMMIT", "DIRTY")
 
 
@@ -86,28 +92,42 @@ def version_text(version):
     return ".".join(str(part) for part in version)
 
 
-def release_branch_name(version):
-    return f"release/v{version[0]}.{version[1]}"
+def path_prefix(component):
+    """What goes before a component's files, tags and branch version: "api/", or "" for the root."""
+    return "" if component == "." else f"{component}/"
+
+
+def release_branch_name(version, prefix=""):
+    return f"release/{prefix}v{version[0]}.{version[1]}"
 
 
 class Tag:
-    """A release (vX.Y.Z, vX.Y.Z+N) or candidate (vX.Y.Z-rc.N) tag of the root component.
+    """A release (vX.Y.Z, vX.Y.Z+N) or candidate (vX.Y.Z-rc.N) tag, with its
+    component's folder and a "/" before it where that isn't the root.
 
     Ordered by version, never by date: -rc.N below its release, +N above it.
+    Only one component's tags are compared.
     """
 
-    PATTERN = re.compile(rf"v({NUMBER}\.{NUMBER}\.{NUMBER})(?:-rc\.([1-9][0-9]*)|\+([1-9][0-9]*))?")
+    PATTERN = re.compile(rf"(?:({COMPONENT_PATH})/)?v({NUMBER}\.{NUMBER}\.{NUMBER})"
+                         rf"(?:-rc\.([1-9][0-9]*)|\+([1-9][0-9]*))?")
 
-    def __init__(self, name, version, rc, build):
-        self.name, self.version, self.rc, self.build = name, version, rc, build
+    def __init__(self, name, version, rc, build, component="."):
+        self.name, self.version, self.rc, self.build, self.component = name, version, rc, build, component
 
     @classmethod
     def parse(cls, name):
         match = cls.PATTERN.fullmatch(name)
         if not match:
             return None
-        version, rc, build = match.groups()
-        return cls(name, parse_version(version), int(rc) if rc else None, int(build) if build else None)
+        component, version, rc, build = match.groups()
+        return cls(name, parse_version(version), int(rc) if rc else None, int(build) if build else None,
+                   component or ".")
+
+    @property
+    def semver(self):
+        """The version an artifact of this tag reads: no prefix, no v, no +N."""
+        return version_text(self.version) + (f"-rc.{self.rc}" if self.candidate else "")
 
     @property
     def candidate(self):
@@ -121,10 +141,18 @@ class Tag:
 
 
 class Component:
-    """What .github/release.json says about the root component."""
+    """One component's entry in .github/release.json."""
 
-    def __init__(self, stages=("dev", "prod"), auto=None, tag_publishes=False):
-        self.stages, self.auto, self.tag_publishes = tuple(stages), auto, tag_publishes
+    def __init__(self, stages=("dev", "prod"), auto=None, tag_publishes=False, name="."):
+        self.stages, self.auto, self.tag_publishes, self.name = tuple(stages), auto, tag_publishes, name
+
+    @property
+    def environment_prefix(self):
+        """What goes before a stage in this component's GitHub environment: "web-app-", or ""."""
+        return "" if self.name == "." else self.name.replace("/", "-") + "-"
+
+    def environment(self, stage):
+        return self.environment_prefix + stage
 
     def after(self, reached, candidate):
         """What follows a tag that has reached `reached` (a stage, or None): the
@@ -137,11 +165,75 @@ class Component:
         return later[0] if later else "release"
 
 
-class Repo:
-    """What git and the repo's files say."""
+def read_config(text):
+    """({name: Component}, {}) from release.json's text, None for a repo with no
+    file: the root alone, with dev and prod."""
+    if text is None:
+        return {".": Component()}, {}
 
-    def __init__(self, root, run=subprocess.run):
-        self.root, self.run = Path(root), run
+    def bad(why):
+        return Refusal(".github/release.json can't be used", why,
+                       prompt="Fix .github/release.json to the shape personal-release's design.md gives, "
+                              "and merge it.")
+
+    def plain(name, pattern):
+        return (isinstance(name, str) and re.fullmatch(pattern, name)
+                and not any(part.endswith(".lock") for part in name.split("/")))
+
+    try:
+        data = json.loads(text)
+        entries = data["components"].items()
+        if not entries:
+            raise KeyError("components")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise bad('it needs {"components": {".": {"stages": [...], "auto": ...}}}')
+
+    components = {}
+    for name, entry in entries:
+        if name != "." and not plain(name, COMPONENT_PATH):
+            raise bad(f"component '{clean(name)}' isn't \".\" or a plain folder path such as web/app: letters, "
+                      "digits, '_', '-' and single dots, no leading '-', '.' or '/'")
+        try:
+            stages, auto = entry["stages"], entry.get("auto")
+            publishes = entry.get("tag_publishes", False)
+        except (KeyError, TypeError, AttributeError):
+            raise bad(f"component {name} needs \"stages\" and \"auto\"")
+        if not isinstance(stages, list) or not stages or stages != [s for s in STAGES if s in stages]:
+            raise bad(f"stages must be a list from {', '.join(STAGES)}, in that order")
+        allowed = ["test"] if "test" in stages else [None, "prod"] if stages == ["dev", "prod"] else [None]
+        if auto not in allowed:
+            raise bad("auto is test where stages has it, otherwise null (or prod when stages is just dev and prod)")
+        if not isinstance(publishes, bool):
+            raise bad("tag_publishes is true or false")
+        components[name] = Component(stages, auto, publishes, name)
+
+    if "." in components and len(components) > 1:
+        raise bad('"." is the root, and only a repo\'s one component: with several, the root holds their index')
+    seen = {}
+    for name, component in components.items():
+        inside = next((other for other in components if name.startswith(other + "/")), None)
+        if inside:
+            raise bad(f"{name} is inside {inside}: a component is a folder released on its own")
+        # GitHub reads an environment's name without its case
+        other = seen.setdefault(component.environment_prefix.lower(), name)
+        if other != name:
+            raise bad(f"{other} and {name} would share the GitHub environments "
+                      f"{component.environment_prefix}<stage>: rename one")
+
+    return components, {}
+
+
+class Repo:
+    """What git and the repo's files say, for one component: its version.txt,
+    tags and release branches. `name` is "." or its folder; the build code and
+    main are the whole repo's."""
+
+    def __init__(self, root, run=subprocess.run, name="."):
+        self.root, self.run, self.name = Path(root), run, name
+
+    @property
+    def prefix(self):
+        return path_prefix(self.name)
 
     @classmethod
     def here(cls, run=subprocess.run):
@@ -151,6 +243,60 @@ class Repo:
             raise Refusal("this isn't a git checkout", "versions and build codes come from git's history",
                           next="run it inside the repo")
         return cls(top.rstrip("\n"), run)
+
+    # components
+
+    def config(self):
+        """read_config() of this checkout's .github/release.json."""
+        return read_config(self.read(".github/release.json"))
+
+    def pick(self, name=None):
+        """This repo, seen as the component `name`. Without one, the only component there is.
+
+        A name comes from an input or a tag, so it is checked against
+        release.json before it goes near a path, a ref or a command.
+        """
+        components = self.config()[0]
+        listed = ", ".join(components)
+        if name is None:
+            if len(components) > 1:
+                raise Refusal("the component isn't named", "this repo releases several, each on its own",
+                              next=f"name one of {listed}: --component, or -f component= on a workflow")
+            name = next(iter(components))
+        elif name not in components:
+            raise Refusal(f"there is no component {clean(name)}", f".github/release.json lists {listed}",
+                          next=f"name one of {listed}")
+        return self if name == self.name else Repo(self.root, self.run, name)
+
+    def for_tag(self, text, component=None):
+        """(this repo as the component a tag input means, the tag's name or "latest").
+
+        The tag says which component: api/v1.2.0, api/latest. A bare "latest"
+        is `component`'s, or that of the component this is already seen as, or
+        of the only one there is.
+        """
+        components = self.config()[0]
+        head, _, last = text.rpartition("/")
+        tag = Tag.parse(text)
+        named = (head or None) if last == "latest" else tag.component if tag else None
+        name = "latest" if last == "latest" else text
+        seen = component or (self.name if self.name in components else None)
+        if named and seen and named != seen:
+            whose = "the root's" if named == "." else f"{clean(named)}'s"
+            raise Refusal(f"{clean(text)} is {whose}, not {'the root' if seen == '.' else seen}'s",
+                          "a tag names its component", next="give a tag of the component meant")
+        chosen = named or seen
+        if chosen is None and len(components) > 1:
+            if last == "latest":
+                raise Refusal("latest doesn't say which component", "this repo releases several",
+                              next="name it: " + ", ".join(f"{each}/latest" for each in components))
+            raise Refusal(f"there is no release or candidate tag {clean(text)}",
+                          "a tag here is <component>/vX.Y.Z",
+                          next="give one such as " + f"{next(iter(components))}/v0.1.0, or <component>/latest")
+        if chosen == "." and "." not in components:
+            raise Refusal(f"{clean(text)} names no component", "a tag here is <component>/vX.Y.Z",
+                          next="give one of " + ", ".join(f"{each}/{clean(text)}" for each in components))
+        return self.pick(chosen), name
 
     # git
 
@@ -200,8 +346,13 @@ class Repo:
     def has_origin(self):
         return self.try_git("remote", "get-url", "origin") is not None
 
+    def is_release_branch(self, name):
+        """Whether `name` is a release branch of this component."""
+        match = RELEASE_BRANCH.fullmatch(name)
+        return bool(match) and (match.group("component") or ".") == self.name
+
     def release_branches(self):
-        """{name: head} of the release branches on origin, which is what "open" means."""
+        """{name: head} of the component's release branches on origin, which is what "open" means."""
         if not self.has_origin():
             return {}
         result = self.result("ls-remote", "--heads", "origin", "refs/heads/release/*")
@@ -211,7 +362,7 @@ class Repo:
                           next="fix the access to origin, then run it again")
         heads = (line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
         found = {ref[len("refs/heads/"):]: sha for sha, ref in heads}
-        return {name: sha for name, sha in sorted(found.items()) if RELEASE_BRANCH.fullmatch(name)}
+        return {name: sha for name, sha in sorted(found.items()) if self.is_release_branch(name)}
 
     def have(self, commit, ref):
         """Make sure `commit` is here, fetching `ref` from origin when it isn't."""
@@ -259,17 +410,19 @@ class Repo:
     # tags
 
     def tags(self):
-        names = self.git("tag", "--list", "v*").splitlines()
-        return sorted(tag for tag in map(Tag.parse, names) if tag)
+        """The component's version tags."""
+        names = self.git("tag", "--list", f"{self.prefix}v*").splitlines()
+        return sorted(tag for tag in map(Tag.parse, names) if tag and tag.component == self.name)
 
     def tags_by_commit(self):
-        """{commit: [Tag, ...]}, the highest first."""
-        listed = self.git("for-each-ref", "--format=%(refname:lstrip=2) %(objectname) %(*objectname)", "refs/tags/v*")
+        """{commit: [Tag, ...]} of the component's tags, the highest first."""
+        listed = self.git("for-each-ref", "--format=%(refname:lstrip=2) %(objectname) %(*objectname)",
+                          f"refs/tags/{self.prefix}v*")
         found = {}
         for line in listed.splitlines():
             name, *shas = line.split()
             tag = Tag.parse(name)
-            if tag:
+            if tag and tag.component == self.name:
                 found.setdefault(shas[-1], []).append(tag)  # an annotated tag lists its commit last
         return {commit: sorted(tags, key=Tag.key, reverse=True) for commit, tags in found.items()}
 
@@ -301,15 +454,17 @@ class Repo:
             raise Refusal(f"{name} isn't UTF-8", "the release tooling reads and rewrites it")
 
     def version(self):
-        """What version.txt holds, as (major, minor, patch)."""
-        text = self.read("version.txt")
+        """What the component's version.txt holds, as (major, minor, patch)."""
+        path = f"{self.prefix}version.txt"
+        text = self.read(path)
         if text is None:
-            raise Refusal("there is no version.txt", "it holds the version main is working toward",
-                          next="create it at the repo root with that version, such as 0.1.0, and merge it")
+            where = f"in {self.name}/" if self.prefix else "at the repo root"
+            raise Refusal(f"there is no {path}", "it holds the version main is working toward",
+                          next=f"create it {where} with that version, such as 0.1.0, and merge it")
         version = parse_version(text.strip())
         if version is None:
-            raise Refusal(f"version.txt holds '{clean(text.strip())}'", "it must be plain X.Y.Z: no v, no suffix",
-                          prompt="Set version.txt to the version main is working toward, as X.Y.Z, and merge it.")
+            raise Refusal(f"{path} holds '{clean(text.strip())}'", "it must be plain X.Y.Z: no v, no suffix",
+                          prompt=f"Set {path} to the version main is working toward, as X.Y.Z, and merge it.")
         return version
 
     def offset(self):
@@ -322,31 +477,13 @@ class Repo:
         return int(text.strip())
 
     def component(self):
-        """The root component's entry in .github/release.json."""
-        text = self.read(".github/release.json")
-        if text is None:
-            return Component()
-
-        def bad(why):
-            return Refusal(".github/release.json can't be used", why,
-                           prompt="Fix .github/release.json to the shape personal-release's design.md gives, "
-                                  "and merge it.")
-
-        try:
-            entry = json.loads(text)["components"]["."]
-            stages, auto = entry["stages"], entry.get("auto")
-            publishes = entry.get("tag_publishes", False)
-        except (ValueError, KeyError, TypeError, AttributeError):
-            raise bad('it needs {"components": {".": {"stages": [...], "auto": ...}}}; other components '
-                      "aren't supported yet")
-        if not isinstance(stages, list) or not stages or stages != [s for s in STAGES if s in stages]:
-            raise bad(f"stages must be a list from {', '.join(STAGES)}, in that order")
-        allowed = ["test"] if "test" in stages else [None, "prod"] if stages == ["dev", "prod"] else [None]
-        if auto not in allowed:
-            raise bad("auto is test where stages has it, otherwise null (or prod when stages is just dev and prod)")
-        if not isinstance(publishes, bool):
-            raise bad("tag_publishes is true or false")
-        return Component(stages, auto, publishes)
+        """This component's entry in .github/release.json."""
+        components = self.config()[0]
+        if self.name not in components:
+            what = "the root" if self.name == "." else self.name
+            raise Refusal(f"{what} isn't a component here", f".github/release.json lists {', '.join(components)}",
+                          next=f"name one of {', '.join(components)}")
+        return components[self.name]
 
     # the build
 
@@ -391,7 +528,7 @@ class Repo:
     def stamp_tag(self, name):
         """stamp() for a tag's own build: the tag must be at HEAD and match version.txt."""
         tag = Tag.parse(name)
-        commit = self.rev(f"refs/tags/{name}") if tag else None
+        commit = self.rev(f"refs/tags/{name}") if tag and tag.component == self.name else None
         if not commit:
             raise Refusal(f"there is no tag {clean(name)}", "--tag names the release or candidate tag being built",
                           next="run git fetch --tags, then check the tag's name")
@@ -399,7 +536,7 @@ class Repo:
             raise Refusal(f"{name} isn't at HEAD", "a tag's build is of the tag's commit",
                           next=f"check out {name}")
         if tag.version != self.version():
-            raise Refusal(f"version.txt holds {version_text(self.version())}, not {name}'s",
+            raise Refusal(f"{self.prefix}version.txt holds {version_text(self.version())}, not {name}'s",
                           "a tag's build reads its version from version.txt", next="cut the tag again with cut.py")
         return self.stamp(label=f"rc.{tag.rc}" if tag.candidate else None)
 
@@ -407,6 +544,7 @@ class Repo:
 def main(argv):
     parser = argparse.ArgumentParser(prog="build_info.py", allow_abbrev=False,
                                      description="Print this build's version, SHA and build code.")
+    parser.add_argument("--component", help="the component being built, in a repo with several")
     who = parser.add_mutually_exclusive_group()
     who.add_argument("--label", choices=("debug", "dev"), help="debug is the default")
     who.add_argument("--tag", help="the release or candidate tag being built")
@@ -425,9 +563,15 @@ def main(argv):
         if label not in (None, "debug", "dev"):
             parser.error("BUILD_LABEL must be debug or dev")
 
+    component = args.component or os.environ.get("BUILD_COMPONENT") or None
+
     try:
-        repo = Repo.here()
-        parts = repo.stamp_tag(tag) if tag else repo.stamp(label=label or "debug")
+        if tag:
+            repo, tag = Repo.here().for_tag(tag, component)
+            parts = repo.stamp_tag(tag)
+        else:
+            repo = Repo.here().pick(component)
+            parts = repo.stamp(label=label or "debug")
     except Refusal as refusal:
         print(f"Refused to stamp the build: {refusal.what}", file=sys.stderr)
         print(f"Why: {refusal.why}", file=sys.stderr)
@@ -439,6 +583,8 @@ def main(argv):
 
     if args.env:
         print("\n".join(f"{name}={parts[name]}" for name in FIELDS))
+        if repo.name != ".":  # so a Makefile's own call, in the same build, says the same
+            print(f"BUILD_COMPONENT={repo.name}")
     elif args.field:
         print(parts[args.field])
     else:

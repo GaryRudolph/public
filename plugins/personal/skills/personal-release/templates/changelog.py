@@ -126,7 +126,9 @@ def fragments(directory):
 
 def added_at(root, directory):
     """Commit time each fragment was added, so entries list in merge order."""
-    out = git(root, "log", "--first-parent", "--diff-filter=A", "--name-only", "--format=@%ct", "--", str(directory.relative_to(root))) or ""
+    # --relative: the names come back as they are under `root`, which may be a component's folder
+    out = git(root, "log", "--first-parent", "--diff-filter=A", "--relative", "--name-only", "--format=@%ct", "--",
+              str(directory.relative_to(root))) or ""
     times, stamp = {}, None
     for line in out.splitlines():
         if line.startswith("@"):
@@ -190,11 +192,12 @@ def newest_section(text):
     return next(sections(text), None)
 
 
-def pending_section(text, root, reopen=()):
+def pending_section(text, root, reopen=(), prefix=""):
     """The newest section when the next release takes its place, else None.
 
     That is one whose version `reopen` names, or a candidate's: no date, and no
-    release tag. A released version's section stays, dated or not, unless the
+    release tag, which in a component's changelog starts with `prefix`, its
+    folder. A released version's section stays, dated or not, unless the
     release has a dated section of its own below: then the undated one is main's
     candidate, whose number a hotfix took.
     """
@@ -206,7 +209,7 @@ def pending_section(text, root, reopen=()):
     version = newest.version
     if not newest.dated and any(s.dated and s.version == version for s in sections(text)):
         return newest
-    released = git(root, "tag", "--list", version, f"v{version}", f"v{version}+*")
+    released = git(root, "tag", "--list", f"{prefix}{version}", f"{prefix}v{version}", f"{prefix}v{version}+*")
     return None if newest.dated or (released or "").strip() else newest
 
 
@@ -253,8 +256,9 @@ def release_label(text, version):
     return f"## [{prefix}{version}]"
 
 
-def release(root, version, date, reopen=()):
-    """Return (writes {path: text}, deletes [path], notes [str]) for every target.
+def release(root, version, date, reopen=(), prefix=""):
+    """Return (writes {path: text}, deletes [path], notes [str]) for every target
+    under `root`: the repo, or one component's folder with `prefix` its tags'.
 
     date=None writes an undated heading, a candidate's. The newest section
     becomes this one, renamed and redated, when pending_section() says so. Raises Problem, having written nothing.
@@ -265,7 +269,7 @@ def release(root, version, date, reopen=()):
     for changelog in targets(root):
         text = changelog.read_text(encoding="utf-8")
         label = release_label(text, version)
-        earlier = pending_section(text, root, reopen)
+        earlier = pending_section(text, root, reopen, prefix)
         own = None  # a release cut again keeps its section, and a trial candidate's on top of it joins it
         if earlier and version in reopen:
             own = next((s for s in sections(text)

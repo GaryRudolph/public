@@ -6,6 +6,8 @@
 # and only when both pass attaches the build to the tag's GitHub Release, with
 # a manifest of its digests, and starts promote.yml for the stage the tag
 # reaches by itself. The Release stays a draft, and nothing public moves here.
+# In a repo with several components the tag's prefix (api/v0.2.1) says which
+# one: build.yml finds BUILD_COMPONENT in its environment, and builds that one.
 #
 # A failed run that was a flake or an outage: re-run the failed jobs. Anything
 # else is a commit, and a commit is a new tag.
@@ -13,9 +15,10 @@ name: Release
 
 on:
   push:
-    # v0.2.1-rc.1, v0.2.1 and v0.2.1+2. A job that should skip candidates has
-    # to say so itself.
-    tags: ['v*.*.*']
+    # v0.2.1-rc.1, v0.2.1 and v0.2.1+2, and a component's api/v0.2.1 or
+    # web/app/v0.2.1: "*" stops at "/", "**" doesn't. A job that should skip
+    # candidates has to say so itself.
+    tags: ['v*.*.*', '**/v*.*.*']
 
 permissions: {}
 

@@ -102,6 +102,24 @@ class GitHub:
                                                 item.get("upload_url")), key
         return found
 
+    def require_drafts(self, tag):
+        """Refuse unless this token is shown draft Releases, which takes write access.
+
+        The repo endpoint's `permissions` field isn't reliable for an App's
+        token, so ask for the notes of a release of `tag`: GitHub lists that
+        under Contents write, and it saves nothing.
+        """
+        what = "this token may not see draft Releases"
+        why = "GitHub shows drafts only to a token that can write, and a draft that isn't listed reads as withdrawn"
+        then = "run it with a token that has Contents write, as branch.yml does"
+        try:
+            made = self._api("releases/generate-notes", method="POST",
+                             body={"tag_name": tag, "target_commitish": "main"}, what=what)
+        except Refusal as refusal:
+            raise Refusal(what, f"{why}. {refusal.why}", next=then)
+        if not (made and isinstance(made[0], dict) and "body" in made[0]):
+            raise Refusal(what, f"{why}. GitHub's answer wasn't release notes", next=then)
+
     def upload_asset(self, release, path, name):
         """Attach a file to a Release, under `name`."""
         url = f"{release.upload.split('{')[0]}?name={quote(name, safe='')}"
@@ -253,6 +271,9 @@ class NoGitHub:
     def releases(self):
         return None
 
+    def require_drafts(self, tag):
+        return None
+
     def ci(self, sha):
         return None
 
@@ -303,16 +324,17 @@ def promoted(github, environment, tag):
 
 
 def in_flight(repo, github, releases):
-    """The release tags cut and not yet in prod, the highest first. A store
+    """The component's release tags cut and not yet in prod, the highest first. A store
     submission is in prod. One stops counting once a higher release that
     descends from it is there: its fix went out under another number.
     `releases` is GitHub's {tag: Release}, or None, which counts every one as out."""
     if releases is None:
         return []
     shipped, waiting = [], []
+    prod = repo.component().environment("prod")
     for tag in sorted((tag for tag in repo.tags() if not tag.candidate), key=lambda tag: tag.key(), reverse=True):
         state = repo.release_state(tag, releases)
-        if state == "published" or state == "unpublished" and promoted(github, "prod", tag.name):
+        if state == "published" or state == "unpublished" and promoted(github, prod, tag.name):
             shipped.append(tag.name)
         elif state == "unpublished" and not any(
                 repo.is_ancestor(f"refs/tags/{tag.name}", f"refs/tags/{higher}") for higher in shipped):

@@ -28,8 +28,8 @@ stage.
 
 ## What runs today
 
-The standard is ahead of the tooling. In `templates/` now, for one root
-component: `cut.yml` with `cut.py` (a candidate, a release or a raise of the
+The standard is ahead of the tooling. In `templates/` now, for one component or
+several: `cut.yml` with `cut.py` (a candidate, a release or a raise of the
 working version, on `main` or a release branch), `build.yml`, `dev.yml`,
 `release.yml` with `release.py` (a tag built once and attached to its Release),
 `promote.yml` with `promote.py` and `deploy.py` (that build moved stage by
@@ -38,7 +38,7 @@ stage), `branch.yml` with `branch.py` (a release branch opened and closed),
 
 | Flow | Waits for | Today |
 | --- | --- | --- |
-| Several components | component tags in `cut.py` | One root component per repo |
+| Dev builds per changed component | `dev.yml` reading a path map | `dev.yml` works in a repo with one component |
 
 `templates/bump_version.py` is the earlier flow, there until it is removed:
 don't copy it into a repo.
@@ -70,6 +70,12 @@ summary, then run the command it ends with, which carries `-f dry_run=false`.
   is the default. Rolling back is promoting an earlier release. Past `test`,
   run it for real only on the Owner's word (above)
 - **Branch**, where the repo has the workflow: "Hotfix" below
+
+**Several components** (versioning.md "Components"; `.github/release.json`
+lists them): name the one on `cut.yml` and `branch.yml` with `-f
+component=api` (`--component api` on a laptop), and a promotion's in its tag,
+`-f tag=api/v0.2.1-rc.1` or `tag=api/latest`. To cut several at once, on `main`
+only: `-f components="api:minor web/app:patch"`.
 
 ## Start with the facts
 

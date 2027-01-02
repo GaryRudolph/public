@@ -9,7 +9,8 @@ The Release (a draft: the cut made it) gets every file in DIR, then
 manifest.json, which lists them with their digests and whatever FILE lists that
 isn't a file: an image's digest, a build number a store has taken. Then it
 starts promote.yml for the stage the tag reaches by itself. Run again, it skips
-what is done: once the manifest is there, nothing is attached again.
+what is done: once the manifest is there, nothing is attached again. In a repo
+with several components the tag's prefix says whose release it is: api/v0.2.1.
 
 Exits 0, 1 when it refuses, 2 on a bad command line.
 
@@ -46,7 +47,8 @@ def digest(path):
 class Attach:
     def __init__(self, repo, github, dist="dist", records=None, run_url=None):
         """`records` is a JSON list of the artifacts that aren't files; `run_url` goes in the manifest."""
-        self.repo, self.github, self.run_url = repo, github, run_url
+        self.start = self.repo = repo  # apply() sees the repo as the tag's component
+        self.github, self.run_url = github, run_url
         self.dist = repo.root / dist
         self.records = repo.root / records if records else None
 
@@ -114,12 +116,14 @@ class Attach:
         return uploaded
 
     def apply(self, name):
-        repo = self.repo
+        repo = self.start
         if self.github.name is None:
             raise Refusal("origin isn't on GitHub", "a tag's build is attached to its GitHub Release",
                           next="run it from release.yml")
         # a checkout of a tag can leave it without its message, which says whether cut.py made it
         repo.git("fetch", "-q", "--tags", "--force", "origin")
+        self.repo, name = repo.for_tag(name)  # after the fetch: the tag names the component
+        repo = self.repo
         tag = Tag.parse(name)
         stamp = repo.stamp_tag(name)
         config = repo.component()
@@ -140,8 +144,8 @@ class Attach:
             if not artifacts and not config.tag_publishes:
                 raise Refusal("there is nothing to attach", "dist/ is empty and no other artifact was recorded",
                               next="check that build.yml's artifacts are named dist-<something>")
-            manifest = {"manifest": "v1", "tag": name, "component": ".",
-                        "version": name[1:].split("+")[0], "commit": commit, "buildCode": int(code),
+            manifest = {"manifest": "v1", "tag": name, "component": tag.component,
+                        "version": tag.semver, "commit": commit, "buildCode": int(code),
                         "run": self.run_url, "artifacts": artifacts}
             count = self.attach(release, files, manifest)
             did.append(f"attached {count} of {len(files)} files and the manifest")
@@ -167,8 +171,9 @@ class Attach:
         following = config.after(auto, tag.candidate)
         if following == "release":
             branch = repo.branch_of(name)
+            which = "" if repo.name == "." else f" -f component={repo.name}"
             at = f" -f at={branch}" if branch else ""
-            summary.add("Next", f"gh workflow run cut.yml -f type=release -f level=patch{at} -f dry_run=false",
+            summary.add("Next", f"gh workflow run cut.yml -f type=release -f level=patch{which}{at} -f dry_run=false",
                         code=True)
         elif following:
             summary.add("Next", promote_command(name, following), code=True)
@@ -180,7 +185,8 @@ class Attach:
 def main(argv):
     parser = argparse.ArgumentParser(prog="release.py", allow_abbrev=False,
                                      description="Attach a tag's build to its GitHub Release.")
-    parser.add_argument("--tag", required=True, help="the candidate or release tag that was pushed, such as v0.2.1")
+    parser.add_argument("--tag", required=True,
+                        help="the candidate or release tag that was pushed, such as v0.2.1 or api/v0.2.1")
     parser.add_argument("--dist", default="dist", help="the folder of files to attach (dist)")
     parser.add_argument("--records", help="a JSON list of the artifacts that aren't files")
     args = parser.parse_args(argv)

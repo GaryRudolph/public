@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -178,6 +179,257 @@ def run_flow(base, flow):
     check(f"flow {number}: origin has main and every tag", world.heads(world.origin), world.heads(world.root))
     check(f"flow {number}: nothing left uncommitted", world.repo.changes(), [])
     check(f"flow {number}: no release branch is left", world.branches(), {})
+
+
+# Several components (m5): each on its own, or several in one cut.
+
+PAIRS = [("api", "minor"), ("web/app", "patch")]
+
+
+def two_components(base, name, **kwargs):
+    """api last published 0.2.0 and web/app 1.4.0, each with a fix waiting."""
+    world, fake = World(base, name), FakeGitHub()
+    world.start_empty()
+    world.several(fake, {"api": "0.2.0", "web/app": "1.4.0"}, **kwargs)
+    return world, fake
+
+
+def state(world, fake):
+    """Everything a cut may change: the checkout, origin and GitHub's Releases."""
+    return checkout_of(world), on_origin(world), dict(fake.states), world.repo.changes()
+
+
+def component_cut(world, fake):
+    return lambda name, kind="rc", level="patch", at=None: cut.Cut(
+        world.repo.pick(name), fake, "2026-02-01").plan(kind, level, at)
+
+
+def components(base):
+    print("\ncut.py, a component at a time")
+    world, fake = two_components(base, "components")
+    plan_of = component_cut(world, fake)
+    plan = plan_of("web/app")
+    check("the tag carries the component's path", (plan.tag, plan.branch), ("web/app/v1.4.1-rc.1", "main"))
+    check("  ...and only its own files are written", sorted([*plan.writes, *plan.deletes]),
+          ["web/app/.changelog/web-app-fix.txt", "web/app/CHANGELOG.md"])
+    check("  ...with its own commands", plan.command,
+          "python3 scripts/cut.py --type rc --level patch --component web/app")
+    check("  ...a level from its own last release", plan_of("api", level="minor").tag, "api/v0.3.0-rc.1")
+
+    for args, why in (((), "the component isn't named"), (("--component", "nope"), "there is no component nope"),
+                      (("--component", "../.."), "there is no component ../.."),
+                      (("--component", "."), "there is no component .")):
+        before = state(world, fake)
+        code, text = command_line(world, fake, "--type", "rc", *args)
+        check(f"refuses {' '.join(args) or 'no --component'}",
+              (code, why in text, state(world, fake) == before), (1, True, True))
+
+    # Every lock is per component: a branch open in api holds nothing back in web/app
+    world.git("push", "-q", "origin", "api/v0.2.0^{commit}:refs/heads/release/api/v0.2")
+    check("a component's release branch carries its path", list(world.branches("api")), ["release/api/v0.2"])
+    check("  ...and isn't another component's, or the root's", (world.branches("web/app"), world.branches()),
+          ({}, {}))
+    refusal("release/api/v0.2 is open", lambda: plan_of("api"))
+    check("  ...while web/app cuts", plan_of("web/app").tag, "web/app/v1.4.1-rc.1")
+    refusal("release/api/v0.2 is api's release branch", lambda: plan_of("web/app", at="release/api/v0.2"))
+    check("  ...and api cuts on it", plan_of("api", at="release/api/v0.2").tag, "api/v0.2.1-rc.1")
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/api/v0.2")
+
+    # ...and so does a release in flight
+    _, summary = world.cut(fake, "release", component="api")
+    check("a release commits the component's next patch", world.git("log", "-1", "--format=%s"),
+          "bump to api/v0.2.2")
+    check("  ...in its own version.txt and fields", (world.git("show", "HEAD:api/version.txt"),
+                                                     '"0.2.2"' in world.git("show", "HEAD:api/package.json"),
+                                                     world.git("show", "HEAD:web/app/version.txt")),
+          ("0.2.2", True, "1.4.1"))
+    raised = refusal("api/v0.2.1 isn't in prod yet", lambda: plan_of("api"))
+    check("  ...with commands for that component", "--tag api/v0.2.1 --stage prod" in raised.prompt
+          and "--component api" in raised.prompt)
+    check("  ...while web/app cuts", plan_of("web/app").tag, "web/app/v1.4.1-rc.1")
+    fake.record_deployment("api/v0.2.1", "web-app-prod", "live")
+    refusal("api/v0.2.1 isn't in prod yet", lambda: plan_of("api"))  # another component's environment
+    fake.record_deployment("api/v0.2.1", "api-prod", "live")
+    check("  ...until it is in api's own prod environment", plan_of("api").tag, "api/v0.2.2-rc.1")
+
+    # a cut at a commit main has moved past opens the component's branch
+    fake.states["api/v0.2.1"] = "published"
+    world.fragment("more", folder="api")
+    world.commit("more")
+    plan, _ = world.cut(fake, "rc", component="api")
+    world.fragment("later", folder="api")
+    world.commit("later")
+    old = plan.tag
+    plan, summary = world.cut(fake, "release", at=old, component="api")
+    check("a candidate main has moved past is released on release/<component>/vX.Y",
+          (plan.tag, plan.branch, sorted(world.branches("api"))), ("api/v0.2.2", "release/api/v0.2",
+                                                                  ["release/api/v0.2"]))
+    check("  ...with the build code counted as the root's is", plan.code,
+          world.repo.build_code(world.git("rev-parse", f"{old}^{{commit}}")) + 1)
+    check("  ...and the close command names the component",
+          "branch.py --action close --component api" in summary.text())
+
+
+def together(base):
+    print("\ncut.py --components")
+    world, fake = two_components(base, "together")
+    head = world.git("rev-parse", "HEAD")
+    before = state(world, fake)
+    flags = ("--type", "rc", "--components", "api:minor web/app:patch")
+    code, text = command_line(world, fake, *flags, "--dry-run")
+    check("a dry run names every tag, changing nothing",
+          (code, "Would cut api/v0.3.0-rc.1, web/app/v1.4.1-rc.1" in text, state(world, fake) == before),
+          (0, True, True))
+    check("  ...and ends with the command", "Next: python3" in text
+          and "--type rc --components 'api:minor web/app:patch'" in text)
+
+    # all or nothing: web/app is refused, so api isn't cut either
+    for setup, why in (("branch", "web/app: release/web/app/v1.4 is open"),
+                       ("flight", "web/app: web/app/v1.4.5 isn't in prod yet")):
+        if setup == "branch":
+            world.git("push", "-q", "origin", "web/app/v1.4.0^{commit}:refs/heads/release/web/app/v1.4")
+        else:
+            world.tag("web/app/v1.4.5")
+            fake.states["web/app/v1.4.5"] = "draft"
+        before = state(world, fake)
+        code, text = command_line(world, fake, *flags)
+        check(f"one component refused ({setup}): nothing is cut, pushed, drafted or written",
+              (code, why in text, state(world, fake) == before), (1, True, True))
+        if setup == "branch":
+            world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/web/app/v1.4")
+        else:
+            world.git("push", "-q", "origin", ":refs/tags/web/app/v1.4.5")
+            world.git("tag", "-d", "web/app/v1.4.5")
+            del fake.states["web/app/v1.4.5"]
+
+    for args, code, why in (
+            (("--components", "api:minor nope:patch"), 1, "there is no component nope"),
+            (("--components", "api:minor web/app:build"), 1, "web/app: level=build"),
+            (("--components", "api:minor web/app:patch", "--at", "HEAD~1"), 1, "HEAD~1 isn't main"),
+            (("--components", "api:minor api:patch"), 2, "names each component once"),
+            (("--components", "api"), 2, "component:level pairs"),
+            (("--components", "api:huge"), 2, "component:level pairs"),
+            (("--components", "api:minor", "--level", "minor"), 2, "takes the place of"),
+            (("--components", "api:minor", "--component", "api"), 2, "takes the place of")):
+        before = state(world, fake)
+        try:
+            got, text = command_line(world, fake, "--type", "rc", *args)
+        except SystemExit as stop:
+            got, text = stop.code, why  # argparse's own message went to the captured stream
+        check(f"refuses {' '.join(args)}", (got, why in text, state(world, fake) == before), (code, True, True))
+
+    # a push origin turns down takes every draft, tag and file back
+    refuse_pushes(world)
+    before = state(world, fake)
+    code, text = command_line(world, fake, *flags)
+    check("a failed push undoes the whole cut", (code, "no pushes today" in text, state(world, fake) == before),
+          (1, True, True))
+    check("  ...both drafts deleted", fake.deleted, ["api/v0.3.0-rc.1", "web/app/v1.4.1-rc.1"])
+    (world.origin / "hooks" / "pre-receive").unlink()
+
+    code, text = command_line(world, fake, *flags)
+    tags = ["api/v0.3.0-rc.1", "web/app/v1.4.1-rc.1"]
+    check("the cut goes through", (code, f"Cut {', '.join(tags)}" in text), (0, True))
+    check("  ...as one commit", world.git("rev-parse", "HEAD~1"), head)
+    check("  ...one annotated tag each on it", world.git("tag", "--points-at", "HEAD").split(), tags)
+    check("  ...all on origin", world.heads(world.origin), world.heads(world.root))
+    check("  ...each with its draft and section", [fake.states[tag] for tag in tags] + [fake.notes[tags[0]]],
+          ["draft", "draft", "### Fixed\n\n- Change api-fix"])
+    codes = {line.split()[-1] for tag in tags for line in world.repo.tag_message(tag).splitlines()
+             if line.startswith("Build: ")}
+    check("  ...the same build code", len(codes), 1)
+    check("  ...each at its own level", (world.git("show", "HEAD:api/version.txt"),
+                                         world.git("show", "HEAD:web/app/version.txt")), ("0.3.0", "1.4.1"))
+
+    world, fake = two_components(base, "together-release")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    plans = cutter.plan_together("release", PAIRS)
+    summary = cutter.apply(*plans)
+    check("a release of several commits one bump", world.git("log", "-2", "--format=%s").split("\n"),
+          ["bump to api/v0.3.1, web/app/v1.4.2", "release api/v0.3.0, web/app/v1.4.1"])
+    check("  ...and says what is next for each", "--tag api/v0.3.0 --stage prod" in summary.text()
+          and "--tag web/app/v1.4.1 --stage prod" in summary.text())
+
+    world, fake = two_components(base, "together-bump")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    summary = cutter.apply(*cutter.plan_together("bump", [("api", "minor"), ("web/app", "major")]))
+    check("a bump of several", (world.git("log", "-1", "--format=%s"), "Bumped to api/v0.3.0, web/app/v2.0.0"
+                                in summary.text()), ("bump to api/v0.3.0, web/app/v2.0.0", True))
+
+
+def batches(base):
+    print("\ncut.py --components, more than three tags")
+    names = {name: "1.0.0" for name in ("a", "b", "c", "d", "e")}
+    pairs = " ".join(f"{name}:patch" for name in names)
+    world, fake = World(base, "batches"), FakeGitHub()
+    world.start_empty()
+    world.several(fake, names)
+    hook, log = world.origin / "hooks" / "pre-receive", base / "pushes.log"
+    # each push's refs, a line a push; a push of fewer than three refs is refused while `refuse` is there
+    hook.write_text(f'#!/bin/sh\nrefs=$(cut -d" " -f3 | tr "\\n" " ")\necho "$refs" >> "{log}"\n'
+                    f'case "$refs" in *main*) exit 0;; esac\n'
+                    f'test ! -e "{base / "refuse"}" || {{ echo no more today >&2; exit 1; }}\n')
+    hook.chmod(0o755)
+    (base / "refuse").write_text("")
+
+    code, text = command_line(world, fake, "--type", "rc", "--components", pairs)
+    pushes = [line.split() for line in log.read_text().splitlines()]
+    tags = [f"refs/tags/{name}/v1.0.1-rc.1" for name in names]
+    check("main goes first, atomically, with three tags", sorted(pushes[0]), sorted(["refs/heads/main", *tags[:3]]))
+    check("  ...then the rest, three at a time", pushes[1:], [tags[3:]])
+    check("a batch that fails is said, with what is out", (code, "not every tag was pushed" in text,
+          "no more today" in text, "pushed main and a/v1.0.1-rc.1, b/v1.0.1-rc.1, c/v1.0.1-rc.1" in text),
+          (1, True, True, True))
+    check("  ...and nothing is undone: the drafts and the commit stay",
+          (len([t for t in fake.states if t.endswith("-rc.1")]), world.repo.changes(),
+           world.git_in(world.origin, "rev-parse", "main").strip()), (5, [], world.git("rev-parse", "HEAD")))
+    commands = [line.strip() for line in text.splitlines() if line.strip().startswith("git ")]
+    check("  ...with a push for each tag left", [c for c in commands if c.startswith("git push")],
+          ["git push origin refs/tags/d/v1.0.1-rc.1", "git push origin refs/tags/e/v1.0.1-rc.1"])
+    (base / "refuse").unlink()
+    world.git("tag", "-d", "d/v1.0.1-rc.1", "e/v1.0.1-rc.1")  # as on another clone
+    for command in commands:
+        world.git(*shlex.split(command)[1:])
+    check("  ...which finish it", world.heads(world.origin), world.heads(world.root))
+    check("  ...each tag with its build line", world.repo.pick("e").cut_here("e/v1.0.1-rc.1"))
+
+    log.write_text("")
+    for name in names:
+        fake.states[f"{name}/v1.0.1-rc.1"] = "draft"
+        world.fragment(f"{name}-again", folder=name)
+    world.commit("again")
+    log.write_text("")
+    code, text = command_line(world, fake, "--type", "rc", "--components", pairs)
+    check("with nothing in the way, five tags take two pushes",
+          (code, [len(line.split()) for line in log.read_text().splitlines()]), (0, [4, 2]))
+    check("  ...all of them out", world.heads(world.origin), world.heads(world.root))
+
+
+def names_in_release_json(base):
+    print("\nrelease.json's component names")
+    def config(components, **extra):
+        return json.dumps({"components": {n: {"stages": ["dev", "prod"], "auto": None} for n in components},
+                           **extra})
+
+    for name in ("../x", "a/../b", "..", "-x", "a/-x", "/x", "x/", "a//b", ".x", "a.lock", "a b", "a;b", "a$(x)",
+                 "a*", "a:b", "a@{1}", "a..b", "a.", "a\n", ""):
+        raised = refusal(".github/release.json can't be used", lambda: build_info.read_config(config([name])))
+        check(f"  ...{name!r} isn't a plain folder path", "plain folder path" in raised.why)
+    for names, why in ((["web/app", "web-app"], "would share the GitHub environments web-app-<stage>"),
+                       (["API", "api"], "would share the GitHub environments"),
+                       (["web", "web/app"], "web/app is inside web"),
+                       ([".", "api"], "only a repo's one component")):
+        raised = refusal(".github/release.json can't be used", lambda: build_info.read_config(config(names)))
+        check(f"  ...{', '.join(names)}: {why}", why in raised.why)
+    found, _ = build_info.read_config(config(["api", "web/app"]))
+    check("a good one reads", [c.environment("prod") for c in found.values()], ["api-prod", "web-app-prod"])
+
+    world, fake = two_components(base, "names")
+    for text, why in (("../v1.0.0", "no release or candidate tag"), ("nope/v1.0.0", "there is no component nope"),
+                      ("-x/latest", "there is no component -x"), ("v1.0.0", "names no component"), ("latest", "doesn't say which component")):
+        raised = refusal(why, lambda: world.repo.for_tag(text))
+    check("a tag names its component", world.repo.for_tag("web/app/v1.4.0")[0].name, "web/app")
+    refusal("is web/app's, not api's", lambda: world.repo.pick("api").for_tag("web/app/v1.4.0"))
 
 
 # The cut with a GitHub that answers: what a run on git alone can't reach.
@@ -811,6 +1063,10 @@ def main():
         locks(base)
         trial_then_repeat(base)
         older_line(base)
+        names_in_release_json(base)
+        components(base)
+        together(base)
+        batches(base)
         github_py()
         connecting(base)
     if fakes.failures:

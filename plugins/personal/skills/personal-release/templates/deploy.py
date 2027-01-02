@@ -16,8 +16,9 @@ what is already done, since a run that stopped is run again.
                           promote.py calls it only for the newest
     dev(dist)             deploy a merge to main's build to dev
 
-`built` is promote.py's Built: tag, version, candidate, revision, commit,
-build_code, artifacts, files() and bytes(name).
+`built` is promote.py's Built: tag, component ("." or its folder), version,
+candidate, revision, commit, build_code, artifacts, files() and bytes(name).
+A repo with several components tells them apart by `built.component`.
 
 What is written here is the CLI case. Set CLI: its formulae and manifests are
 then pushed to the tap and bucket (foo-dev, foo-test and foo-staging in the

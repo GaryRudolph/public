@@ -38,7 +38,8 @@ jobs:
           fetch-depth: 0              # the build code counts every commit
 
       # Every step after this one, and any Makefile it calls, sees VERSION, SHA,
-      # BUILD_CODE and BUILD_VERSION, plus BUILD_LABEL or BUILD_TAG.
+      # BUILD_CODE and BUILD_VERSION, plus BUILD_LABEL or BUILD_TAG, and in a
+      # repo with several components BUILD_COMPONENT, the one to build.
       - name: Work out the version and build code
         env:
           REF: ${{ inputs.ref }}

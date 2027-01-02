@@ -10,6 +10,7 @@ Contents:
 
 - Set up versioning in a repo
 - Build once and promote
+- Several components
 - Changelog fragments
   - Set it up
   - Adopt it in an existing repo
@@ -100,6 +101,24 @@ and deploy jobs, so move what they do first.
    Owner's.
 7. A repo that lints its workflows with actionlint ignores the two messages
    design.md "dev.yml and the ci.yml contract" names.
+
+## Several components
+
+For a repo that releases more than one (versioning.md "Components"): the steps
+above and the fragments below, with these differences.
+
+1. Write `.github/release.json` with an entry for each component's folder
+   (design.md "release.json"), and none for `"."`.
+2. Give each folder its own `version.txt` and changelog; no `version.txt` at
+   the root.
+3. Create each stage's GitHub environment for each component,
+   `<component>-<stage>` with each `/` a `-` (`api-prod`, `web-app-prod`).
+   `release` stays one.
+4. A tag pattern of the repo's own needs `**/` before it (`**/v*.*.*`).
+5. Make build.yml's "Build into dist/" step build only `$BUILD_COMPONENT`, which
+   a tag's build sets. A local build passes `build_info.py --component api`.
+6. `dev.yml` and the `build.yml` call in `ci.yml` don't yet say which component:
+   leave both out, and give `ci.yml` its `push` trigger on `main`.
 
 ## Changelog fragments
 

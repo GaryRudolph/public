@@ -25,7 +25,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 export GIT_ALLOW_PROTOCOL=file:ssh
 # The host's build label, CI summary and gh settings are not the tests'.
-unset BUILD_LABEL BUILD_TAG GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
+unset BUILD_LABEL BUILD_TAG BUILD_COMPONENT GITHUB_ACTIONS GITHUB_STEP_SUMMARY GH_HOST
 failures=0
 pass() { printf '  ok    %s\n' "$1"; }
 fail() { printf '  FAIL  %s\n' "$1" >&2; failures=$((failures + 1)); }
@@ -327,6 +327,61 @@ git fetch -q --tags origin
 git -C "$work/copy.git" tag -f v0 main >/dev/null
 expect_ok   "a rolling tag that moved doesn't block" python3 cut.py --type release --level patch --dry-run
 expect_grep "  ...lists what the bump commit writes" "version.txt (bump commit)"
+
+# PR 6's "Done when" line, the cut's half, with the scripts as a repo copies them
+printf '\ncut.py --components, in a repo with api/ and web/app/\n'
+rm -rf "$work/parts" "$work/parts.git"
+git init -q --bare "$work/parts.git" && git init -q "$work/parts" && cd "$work/parts" || exit 1
+git symbolic-ref HEAD refs/heads/main
+git config user.email t@example.com && git config user.name test
+mkdir -p scripts .github
+cp "$cut" "$build" "$changelog" "$here/../templates/github.py" scripts/
+cat > .github/release.json <<'EOF'
+{"components": {"api": {"stages": ["dev", "test", "prod"], "auto": "test"},
+                "web/app": {"stages": ["dev", "prod"], "auto": null}}}
+EOF
+for part in api:0.2.0 web/app:1.4.0; do
+    dir=${part%:*}
+    mkdir -p "$dir/.changelog" && printf 'fragments\n' > "$dir/.changelog/README.md"
+    printf '%s\n' "${part#*:}" > "$dir/version.txt"
+    printf '# Changelog\n' > "$dir/CHANGELOG.md"
+done
+git add -A && git commit -qm "the releases"
+git tag -a api/v0.2.0 -m api/v0.2.0 && git tag -a web/app/v1.4.0 -m web/app/v1.4.0
+printf '0.2.1\n' > api/version.txt && printf '1.4.1\n' > web/app/version.txt
+printf '```release-note:added\nAn endpoint\n```\n' > api/.changelog/endpoint.txt
+printf '```release-note:fixed\nA page\n```\n' > web/app/.changelog/page.txt
+git add -A && git commit -qm "bumps and fixes"
+git remote add origin "$work/parts.git" && git push -q origin main api/v0.2.0 web/app/v1.4.0
+before=$(git rev-parse HEAD)
+snapshot=$(unchanged)
+both='api:minor web/app:patch'
+expect_ok   "dry run"                                python3 scripts/cut.py --type rc --components "$both" --dry-run
+expect_grep "  ...names both tags"                   "Would cut api/v0.3.0-rc.1, web/app/v1.4.1-rc.1"
+expect_eq   "  ...changes nothing"                   "$(unchanged)" "$snapshot"
+expect_ok   "the cut"                                python3 scripts/cut.py --type rc --components "$both"
+expect_eq   "  ...one commit"                        "$(git rev-parse HEAD~1)" "$before"
+tags='api/v0.3.0-rc.1 web/app/v1.4.1-rc.1 '
+expect_eq   "  ...both tags on it"                   "$(git tag --points-at HEAD | tr '\n' ' ')" "$tags"
+expect_eq   "  ...and on origin"                     "$(git -C "$work/parts.git" tag --list '*-rc.1' | tr '\n' ' ')" "$tags"
+expect_eq   "  ...each component's changelog"        "$(grep -c '^## \[v0.3.0\]$' api/CHANGELOG.md) $(grep -c '^## \[v1.4.1\]$' web/app/CHANGELOG.md)" "1 1"
+
+short=$(git rev-parse --short=7 HEAD)
+code=$(( $(git rev-list --count HEAD) * 100 ))
+expect_eq   "build_info.py --tag names the component" "$(python3 scripts/build_info.py --tag api/v0.3.0-rc.1)" "0.3.0-rc.1+$short ($code)"
+expect_eq   "  ...--component too"                   "$(python3 scripts/build_info.py --component web/app)" "1.4.1-debug+$short ($code)"
+expect_eq   "  ...or BUILD_COMPONENT"                "$(BUILD_COMPONENT=api python3 scripts/build_info.py --label dev)" "0.3.0-dev+$short ($code)"
+expect_eq   "--env passes the component on"          "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --env | tail -1)" "BUILD_COMPONENT=web/app"
+expect_eq   "  ...and --field reads its version"     "$(python3 scripts/build_info.py --tag web/app/v1.4.1-rc.1 --field RELEASE)" "1.4.1"
+expect_fail "with no component named, refuses"       python3 scripts/build_info.py
+expect_grep "  ...listing them"                      "name one of api, web/app"
+expect_fail "  ...and an unlisted one"               python3 scripts/build_info.py --component ../api
+expect_grep "  ...by name"                           "there is no component ../api"
+expect_fail "a tag of another component than asked"  python3 scripts/build_info.py --component api --tag web/app/v1.4.1-rc.1
+expect_grep "  ...says whose it is"                  "web/app/v1.4.1-rc.1 is web/app's, not api's"
+expect_fail "--components with --level"              python3 scripts/cut.py --type rc --components api:minor --level minor
+python3 scripts/cut.py --type rc --components api >/dev/null 2>&1
+expect_eq   "  ...and a pair with no level is a bad command line" "$?" "2"
 
 printf '\nworkflow templates\n'
 if python3 - "$here"/../templates/*.yml <<'EOF'
