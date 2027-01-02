@@ -489,7 +489,8 @@ bake-in table in today's `versioning.md` carry over as they are.
   else.** No formula for `dev`, `test` or `staging` goes there: they would
   fill it with entries almost nobody installs
 - **A CLI tied to a server environment gets a non-prod tap and bucket.**
-  A second pair of repos, apart from the main tap, carries `foo-test` and
+  Provisional: penciled in on 2027-01-02, and no CLI uses one yet, so the
+  first to adopt it settles the details. A second pair of repos, apart from the main tap, carries `foo-test` and
   `foo-staging`. A tester installs and upgrades them the way anyone
   installs `foo`, and the main tap never sees them.
 
