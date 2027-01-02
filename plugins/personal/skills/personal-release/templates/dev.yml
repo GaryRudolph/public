@@ -9,6 +9,8 @@
 # from release.yml:
 #   - the name ci.yml, and `workflow_call:` under `on:`, beside pull_request,
 #     with no required input or secret
+#   - its pull_request trigger covers release/** as well as main: a release
+#     branch cuts only a commit that passed it
 #   - no push trigger on main: this file already runs it there
 #   - it needs no more than `contents: read`
 #   - a concurrency group, if it has one, cancels only a pull request's runs:

@@ -111,7 +111,13 @@ from the same branch point.
   on the branch's first-parent history, a withdrawn candidate passed over. A
   candidate: its version. A release: the next patch, or the same version with
   `level=build`, as `+N` with the next `N`. With neither, `version.txt`. A
-  target that already has a release tag is refused
+  next patch whose release was withdrawn keeps its tag, so the cut goes past
+  it; any other target that already has a release tag is refused.
+  `level=build` also passes over a candidate cut on the branch, a trial of the
+  fix, and that candidate's changelog section joins the repeated release's
+- **A hotfix can take the number `main` has a candidate out for.** After the
+  merge back, `main`'s undated section sits above the hotfix's dated one of the
+  same number; `changelog.py` counts the undated one as pending
 - **`level=build` is refused once the version is used up**: a release tag of
   it has a published GitHub Release, and always with `tag_publishes`
 - **Nothing is cut after `main` went into the branch**: refused when a commit
@@ -432,7 +438,8 @@ It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
   Deployments and Pull requests read
 - **The `release` environment allows `main` and `release/**`**, since a
   dispatch from a release branch runs that branch's copy of the workflow with
-  the App's key. Both are protected branches the App may push to
+  the App's key. Both are protected branches the App may push to, and only the
+  App and the Owner may create a `release/**` one
 - **Inputs reach the script through `env:`**, never inside `run:`
 - **Dispatched anywhere else, it refuses**
 - **It commits as the App's bot user**, whose id it reads from `gh api`
@@ -537,7 +544,7 @@ version isn't used up.
 | Refuses when | So that |
 | --- | --- |
 | The branch's tip isn't back in `main`, no pull request from it is open, and the head of one that merged is below the tip | A commit pushed after the merge is never deleted unseen |
-| The newest tag cut on the branch is a candidate, not withdrawn | Its release is promoted first, or it is withdrawn |
+| The last tag cut on the branch, by commit and not by number, is a candidate, not withdrawn | Its release is promoted first, or it is withdrawn |
 | The newest release cut on it isn't in `prod` | Published, or a promotion to `prod` recorded, a store submission included |
 | That release isn't back in `main`, and the branch's pull request isn't open, up to date and green | Nothing shipped is lost |
 | Nothing was cut, or all of it withdrawn, and the branch's pull request is open | Deleting the branch would close it: merge it or close it first |

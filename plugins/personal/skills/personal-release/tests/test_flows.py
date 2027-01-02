@@ -439,6 +439,8 @@ def cut_on_branch(base):
     fake.states["v0.2.1"] = "published"
     raised = refusal("v0.2.1 can't be cut again", lambda: cutter.plan("release", "build", "release/v0.2"))
     check("  ...because it is published", "v0.2.1's GitHub Release is published" in raised.why and bool(raised.prompt))
+    check("  ...and the command it hands back takes the next patch",
+          "--level patch --at release/v0.2" in raised.prompt and "--level build" not in raised.prompt)
     fake.states["v0.2.1"] = "draft"
     world.on_branch("release/v0.2")
     world.write(".github/release.json", json.dumps({"components": {".": {"stages": ["dev", "prod"],
@@ -499,6 +501,59 @@ def cut_on_branch(base):
     world.push_branch("release/v0.2")
     refusal("release/v0.2 has no room", lambda: cut.Cut(world.repo, fake, "2026-02-01").plan("rc", "patch",
                                                                                             "release/v0.2"))
+
+
+def trial_then_repeat(base):
+    print("\na candidate tries the fix, then the release is cut again")
+    world, fake = World(base, "trial"), FakeGitHub()
+    released(world, fake)
+    world.cut(fake, "release")
+    world.git("push", "-q", "origin", "v0.2.1^{commit}:refs/heads/release/v0.2")
+    world.fix("release/v0.2", "rejected")
+    trial, _ = world.cut(fake, "rc", "patch", "release/v0.2")
+    again, _ = world.cut(fake, "release", "build", "release/v0.2")
+    check("level=build passes over the branch's own candidate", (trial.tag, again.tag), ("v0.2.2-rc.1", "v0.2.1+2"))
+    log = world.git("show", "v0.2.1+2:CHANGELOG.md")
+    check("  ...whose notes join the repeated release's section",
+          (log.count("## [v0.2.1]"), "v0.2.2" in log, "Change rejected" in log, "Change fix" in log),
+          (1, False, True, True))
+    fake.record_deployment("v0.2.1+2", "prod", "live")
+    fake.states["v0.2.1+2"] = "published"
+    world.merge_main("release/v0.2", "0.2.2")
+    world.merge_back(fake, "release/v0.2")
+    branching(world, fake, "close")
+    check("  ...and the branch closes, the candidate left behind", world.branches(), {})
+
+
+def older_line(base):
+    print("\na hotfix behind what shipped")
+    world, fake = World(base, "older"), FakeGitHub()
+    released(world, fake)
+    world.cut(fake, "release")
+    fake.states.pop("v0.2.1")  # withdrawn: the tag stays
+    world.git("push", "-q", "origin", "v0.2.0^{commit}:refs/heads/release/v0.2")
+    world.fix("release/v0.2", "urgent")
+    cutter = cut.Cut(world.repo, fake, "2026-02-01")
+    check("a withdrawn release's number is passed by", cutter.plan("release", "patch", "release/v0.2").tag, "v0.2.2")
+
+    world.on_branch("release/v0.2")
+    fake.checks[world.git("rev-parse", "HEAD")] = "running"
+    os.environ["GITHUB_ACTIONS"] = "true"
+    raised = refusal("ci.yml is still running", lambda: cut.Cut(world.repo, fake, "2026-02-01").plan("release", "patch"))
+    del os.environ["GITHUB_ACTIONS"]
+    check("a retry dispatched on a branch with no at= still names it", "-f at=release/v0.2" in raised.next)
+    fake.checks.clear()
+    world.git("switch", "-q", "main")
+
+    world.git_in(world.origin, "update-ref", "-d", "refs/heads/release/v0.2")
+    world.fragment("feature")
+    world.commit("feature")
+    world.cut(fake, "release", "minor")
+    fake.states["v0.3.0"] = "published"
+    world.git("push", "-q", "origin", "v0.2.0^{commit}:refs/heads/release/v0.2")
+    world.fix("release/v0.2", "backport")
+    _, summary = world.cut(fake, "release", "patch", "release/v0.2")
+    check("a hotfix behind a published release is never offered as latest", "--latest=false" in summary.text())
 
 
 def command_line(world, fake, *args):
@@ -754,6 +809,8 @@ def main():
         cut_at(base)
         cut_on_branch(base)
         locks(base)
+        trial_then_repeat(base)
+        older_line(base)
         github_py()
         connecting(base)
     if fakes.failures:

@@ -697,6 +697,15 @@ expect_fail "empty block fails"                      python3 "$changelog" check
 expect_fail "release refuses bad fragments"          python3 "$changelog" release 2.4.2 --dry-run
 rm .changelog/bad-kind.txt
 
+printf '\nchangelog.py, a number main and a hotfix both used\n'
+fixture hotfix_notes
+printf '# Changelog\n\n## [v2.4.1]\n\n### Added\n\n- On main\n\n## [v2.4.1] - 2026-10-02\n\n### Fixed\n\n- The hotfix\n' > CHANGELOG.md
+git add -A && git commit -qm merged-back && git tag v2.4.1
+fragment .changelog/next.txt fixed 'Next'
+expect_ok   "main's undated section is still pending"  python3 "$changelog" release 2.4.2 --date 2026-10-12
+expect_eq   "  ...renamed, the hotfix's kept"          "$(grep '^## ' CHANGELOG.md | tr '\n' '|')" "## [v2.4.2] - 2026-10-12|## [v2.4.1] - 2026-10-02|"
+expect_eq   "  ...with main's entry"                   "$(sed -n '/2\.4\.2/,/2\.4\.1/p' CHANGELOG.md | grep -c -e '- On main')" "1"
+
 printf '\nchangelog.py, several changelogs\n'
 fixture multi
 rm CHANGELOG.md

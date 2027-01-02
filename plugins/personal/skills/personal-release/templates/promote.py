@@ -209,7 +209,7 @@ class Promote:
             else:
                 action = "deploy"
             steps.append(Step(each, action, holds, self.newer(tag, each, deployments, releases)))
-        self.require_unlocked(tag, steps, name, stage)
+        self.require_unlocked(tag, steps, name, stage, releases)
         if only and only not in [s.stage for s in steps]:
             raise Refusal(f"{only} isn't on the way to {stage}", "--only picks one stage of the promotion",
                           next="drop --only")
@@ -218,7 +218,7 @@ class Promote:
             asked += " forward only"
         return Plan(tag, release, built, steps, stage, only, forward_only, asked)
 
-    def require_unlocked(self, tag, steps, name, stage):
+    def require_unlocked(self, tag, steps, name, stage, releases):
         """While a release branch is open, only a tag cut on it moves, or a release
         goes back to a stage it has been in."""
         repo = self.repo
@@ -236,7 +236,8 @@ class Promote:
         if not fresh:
             return
         branch = next(iter(branches))
-        there = [other.name for commit, tags in repo.tags_by_commit().items() if commit in cut for other in tags]
+        there = [other.name for commit, tags in repo.tags_by_commit().items() if commit in cut for other in tags
+                 if repo.release_state(other, releases) != "withdrawn"]
         close = (f"gh workflow run branch.yml -f action=close -f dry_run=false" if self.actions else
                  f"python3 {shlex.quote(os.path.join(os.path.dirname(self.script), 'branch.py'))} --action close")
         theirs = f"One cut on it can go now: {', '.join(sorted(there))}. " if there else ""

@@ -37,6 +37,7 @@ SHOWN_COMMITS = 20
 VERBS = {"open": "open a release branch", "close": "close the release branch"}
 CI_SAYS = {"failed": "ci.yml failed on it", "running": "ci.yml is still running on it",
            "missing": "ci.yml hasn't run on it"}
+WORKING_OUT = "GitHub is still working out whether it can merge"
 
 
 class Plan:
@@ -207,7 +208,8 @@ class Branch:
         inherited = [tag for tag in cut if shipped(tag) and any(
             repo.is_ancestor(commits[tag.name], pull.head) and not repo.is_ancestor(pull.head, tip) for pull in merged)]
         cut = [tag for tag in cut if tag not in inherited]
-        merge, top = None, max(cut, default=None)
+        # the newest by commit, not by number: a +N cut after a trial candidate ends it
+        merge, top = None, cut[0] if cut else None
         if not top:
             if open_pull and not tip_is_back:
                 raise Refusal(f"pull request #{open_pull.number} is still open",
@@ -247,6 +249,7 @@ class Branch:
         # a submitted store release: a rejection opens the next branch at it
         waiting = top.name if top and repo.release_state(top, releases) != "published" else None
         return Plan(action="close", branch=branch, tip=tip, merge=merge, why=why, missing=missing, waiting=waiting,
+                    back=tip_is_back or merge is not None,
                     asked="action=close", checked=releases is not None)
 
     def not_back(self, branch, again):
@@ -276,7 +279,10 @@ class Branch:
         elif pull.merge_state == "blocked":
             wrong.append("a required check or review hasn't passed")
         elif pull.mergeable is None:
-            wrong.append("GitHub is still working out whether it can merge")
+            wrong.append(WORKING_OUT)
+        if wrong == [WORKING_OUT]:
+            raise Refusal(f"pull request #{pull.number} isn't ready to merge", WORKING_OUT,
+                          next=f"wait a minute, then {again}")
         if wrong:
             listed = ", ".join(wrong)
             raise Refusal(f"pull request #{pull.number} isn't ready to merge",
@@ -368,7 +374,7 @@ class Branch:
         summary.add("Why", plan.why)
         summary.add("Deleted", f"{branch} at {tip}")
         summary.add("Restore", self.restore_command(branch, tip), code=True)
-        if plan.missing:
+        if plan.missing and not plan.back:  # a squash-merged commit is on main in all but hash
             summary.add("Not on main", lines=plan.missing)
         self.not_checked(plan, summary)
         again = f"; if the store rejects {plan.waiting}, open a branch at it" if plan.waiting else ""

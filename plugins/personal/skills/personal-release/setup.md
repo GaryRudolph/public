@@ -39,14 +39,18 @@ Contents:
    Actions and Deployments read, allowed to push to `main` and `release/**`)
    and a `release` GitHub environment with the variable `RELEASE_APP_CLIENT_ID`
    and the secret `RELEASE_APP_PRIVATE_KEY`. Limit the environment's deployment
-   branches to `main` and `release/**`, and protect `release/**` like `main`,
-   against deletion too: a workflow on a branch the environment allows can read
-   the key, and "delete head branches" would otherwise drop a release branch
-   when its PR merges. Creating the App, the environment and the key are the
-   Owner's.
+   branches to `main` and `release/**`, and give `release/**` a ruleset that
+   restricts creations and deletions and requires a pull request, with the App
+   and the Owner on its bypass list. Creation counts: a workflow on a branch the
+   environment allows can read the key, so whoever can make a `release/x` can
+   read it. Deletion counts too: "delete head branches" would otherwise drop a
+   release branch when its PR merges, and `close` deletes it as the App.
+   Creating the App, the environment, the ruleset and the key are the Owner's.
 5. Make sure `ci.yml`, by that name, runs on `main`'s head and on pull requests
    into `release/**`: the cut refuses a commit it didn't pass. Until there is a
-   `dev.yml` that calls it, give it a `push: {branches: [main]}` trigger.
+   `dev.yml` that calls it, give it a `push: {branches: [main]}` trigger. With
+   no `release.yml` to run it on a tag, add `release/**` to that push trigger:
+   a candidate's own commit on a release branch has no pull request.
 6. Check every workflow a tag push starts. `v*` and `v*.*.*` match
    `v0.2.1-rc.1` too, so a publish job excludes candidates
    (`tags: ['v*.*.*', '!v*-rc.*']`), and a job that makes the tag's GitHub

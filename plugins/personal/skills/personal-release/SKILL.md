@@ -119,8 +119,9 @@ the next version.
      then, on the Owner's word, the command it ends with).
    - Without them: the repo's own jobs build and publish. Publish a release's
      draft once the version has shipped, on the Owner's word:
-     `gh release edit vX.Y.Z --draft=false --latest`. Until then the next cut
-     doesn't count it as the last published release.
+     `gh release edit vX.Y.Z --draft=false --latest` (`--latest=false` for a
+     hotfix older than a published release). Until then the next cut doesn't
+     count it as the last published release.
 
 Never put `+sha` into a published version field (`package.json`,
 `pyproject.toml`, `Info.plist`, the Play `versionName`).

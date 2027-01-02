@@ -195,15 +195,19 @@ class Cut:
 
     def plan(self, kind, level, at=None):
         """Refuse by the first precondition that doesn't hold, else return what apply() would do."""
-        repo, again = self.repo, self.command(kind, level, at)
+        repo = self.repo
+        # a dispatch is on main unless told otherwise, so a retry on a release branch names it
+        here = repo.branch()
+        said = at or (here if here and RELEASE_BRANCH.fullmatch(here) else None)
+        again = self.command(kind, level, said)
         where = self.github.name or repo.root.name
         if kind == "bump" and level not in ("minor", "major"):
             raise Refusal("a bump takes minor or major", "patch is where version.txt already is",
-                          next=f"{self.command('bump', 'minor', at)} (or level major)")
+                          next=f"{self.command('bump', 'minor', said)} (or level major)")
         if level == "build" and kind != "release":
             raise Refusal("level=build cuts a release again", "a candidate that failed is cut again as the next rc.N",
                           prompt=f"In {where}, cut it at level=patch, which makes the next rc.N for a candidate:\n"
-                                 f"{self.command(kind, 'patch', at)}")
+                                 f"{self.command(kind, 'patch', said)}")
         has_origin = repo.has_origin()
         if has_origin:
             # --force: a rolling tag such as v1 moves on origin, and a release tag never does
@@ -222,6 +226,8 @@ class Cut:
 
         open_branches = repo.release_branches()
         branch, head = self.where_to_cut(at, open_branches, has_origin, where, again)
+        if branch in open_branches:
+            repo.have(head, f"refs/heads/{branch}")
         if branch and repo.branch() == branch and repo.rev("HEAD") != head:
             raise Refusal(f"{branch} isn't origin/{branch}", "the cut pushes it, so it starts from what is there",
                           next=f"bring {branch} level with origin/{branch} (pull, or PR what is only local), "
@@ -378,12 +384,17 @@ class Cut:
             finally:
                 self.repo.try_git("worktree", "remove", "--force", str(path))
 
-    def nearest(self, head, releases):
+    def nearest(self, head, releases, to_repeat=False):
         """The candidate or release tag a release branch's cut counts from: the
-        first on `head`'s first-parent history. A withdrawn candidate is passed over."""
+        first on `head`'s first-parent history. A withdrawn candidate is passed
+        over, and `to_repeat`, for level=build, passes over one cut on the
+        branch too: it was a trial of the fix."""
         tagged = self.repo.tags_by_commit()
+        line = self.repo.main_line() if to_repeat else ()
         for commit in self.repo.first_parents(head):
             for tag in tagged.get(commit, ()):
+                if tag.candidate and to_repeat and commit not in line:
+                    continue
                 if not (tag.candidate and self.repo.release_state(tag, releases) == "withdrawn"):
                     return tag
         return None
@@ -425,10 +436,15 @@ class Cut:
         else:
             nearest = self.nearest(head, releases)
             if level == "build":
-                target, build = self.again(nearest, release_tags, states, config, where, again)
+                repeated = self.nearest(head, releases, to_repeat=True)
+                patch = self.command(kind, "patch", at or branch)
+                target, build = self.again(repeated, release_tags, states, config, where, again, patch)
             else:
                 target = version if not nearest else nearest.version if nearest.candidate else \
                     bump(nearest.version, "patch")
+                if not (nearest and nearest.candidate):  # a withdrawn release keeps its tag: go past it
+                    while {states[t.name] for t in release_tags if t.version == target} == {"withdrawn"}:
+                        target = bump(target, "patch")
                 taken = max((t for t in release_tags if t.version == target), default=None)
                 if taken:
                     raise Refusal(f"{taken.name} is already tagged", "a version tag is never moved or made twice",
@@ -523,13 +539,13 @@ class Cut:
                     pipeline=(tree.root / ".github/workflows/promote.yml").is_file(),
                     code=count + tree.offset())
 
-    def again(self, nearest, release_tags, states, config, where, again):
+    def again(self, nearest, release_tags, states, config, where, again, patch):
         """(version, N) of a release cut again as vX.Y.Z+N, refused once it is used up."""
         if not nearest or nearest.candidate:
             last = f"{nearest.name} was the last cut here" if nearest else "nothing was cut here"
             raise Refusal("there is no release to cut again", f"level=build repeats a release, and {last}",
                           prompt=f"In {where}, level=build repeats the last release on this branch, and {last}. "
-                                 f"Cut the next one with\n{again.replace('level=build', 'level=patch')}")
+                                 f"Cut the next one with\n{patch}")
         text = version_text(nearest.version)
         same = [t for t in release_tags if t.version == nearest.version]
         used = next((t.name for t in same if states[t.name] == "published"), None)
@@ -538,7 +554,7 @@ class Cut:
                    else f"{used}'s GitHub Release is published, so {text} is used up")
             raise Refusal(f"v{text} can't be cut again", why,
                           prompt=f"In {where}, {why}. Cut the next patch with\n"
-                                 f"{again.replace('level=build', 'level=patch')}")
+                                 f"{patch}")
         return nearest.version, max(max(t.build or 1 for t in same), 1) + 1
 
     def bad_changelog(self, errors, where, again):
@@ -642,7 +658,9 @@ class Cut:
             if plan.releases is None:
                 summary.add("Next", "nothing to run")
             else:
-                summary.add("Next", f"gh release edit {plan.tag} --draft=false --latest", code=True)
+                older = plan.published and plan.published.version > Tag.parse(plan.tag).version
+                latest = "--latest=false" if older else "--latest"
+                summary.add("Next", f"gh release edit {plan.tag} --draft=false {latest}", code=True)
         elif candidate:
             stages = [stage for stage in plan.config.stages if stage not in ("dev", "prod")]
             if auto in stages:
