@@ -1079,6 +1079,8 @@ Decided by the Owner, 2027-01-01:
   the last published release and defaults to `patch`. `build` cuts the
   same version again as `+N`, on a release branch, while nobody has
   received it.
+- **Straight to prod is a supported setup**: a repo with neither `test`
+  nor `beta` can have a release tag reach `prod` by itself.
 - **`.show` stays planned**: an optional demo server environment that is
   not a release stage. None is stood up yet.
 - **Nothing on a release branch reaches `dev`.**

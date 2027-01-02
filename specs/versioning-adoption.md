@@ -253,7 +253,8 @@ sample.
 On a release tag: check the tag against `version.txt`, call `ci.yml` and
 `build.yml`, attach the artifacts and the manifest to the tag's GitHub
 Release (a pre-release for a candidate, a draft for a release), dispatch
-`promote.yml` for `test`. Confirm by test that a `+` in a tag survives in a
+`promote.yml` for the stage the repo reaches by itself: `test`, or `prod`
+in a repo with neither `test` nor `beta`, read from one setting. Confirm by test that a `+` in a tag survives in a
 release download URL, since a Homebrew formula and a Scoop manifest would
 carry one; if it doesn't, log the deviation and keep `+N` to store apps.
 

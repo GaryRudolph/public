@@ -138,12 +138,17 @@ Pick the regime by what is being versioned. The two coexist: a service at
 | Stage | Server environment | Who reaches it | A build arrives by |
 | --- | --- | --- | --- |
 | `dev` | dev | The Owner | Every merge to `main` |
-| `test` | test | The Owner, testers | Every release tag, automatically |
+| `test` | test | The Owner, testers | Every release tag, automatically, where the repo has the stage |
 | `beta` | prod | Release-candidate testers | Promotion |
 | `prod` | prod | Everyone | Promotion of a release, never of a candidate |
 
 - **Stand up `dev` and `prod` first.** Add `test` when there is something
   to test that `dev` can't show, and `beta` when there are testers
+- **A repo says which stages it has, and which one a release tag reaches
+  by itself.** With a `test` stage that is `test`. With neither `test` nor
+  `beta` it can be `prod`: cutting a release then publishes it, with no
+  promotion to dispatch. That is a supported setup, and what most CLIs and
+  libraries will use
 - **`beta` uses prod's servers**, so only a client has one: an app flavor,
   a web preview channel, a package dist-tag. A service has no beta
 - **The stage is not in the version and not in the artifact.** A build
@@ -252,7 +257,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 2. Builds every artifact once, with the tag's label.
 3. Attaches them to a GitHub Release for the tag, with a manifest of their
    digests: a pre-release for a candidate, a draft for a release.
-4. Dispatches `promote.yml` for `test`, where the repo has that stage.
+4. Dispatches `promote.yml` for the stage the repo reaches by itself:
+   `test` where it has one, `prod` where it has neither `test` nor `beta`.
 
 - **The GitHub Release is where the binaries wait**: archives, tarballs,
   bundles and the manifest. What can't be a file waits where it lives: an
