@@ -12,8 +12,7 @@ Contents: [Choices](#choices) · [State](#state) · [Release branches and the bu
 the part of `github.py` they need (flows 1 and 3 pass). `m3`: `promote.py`,
 the build and release workflows, the manifest, `release.py` and `deploy.py`.
 `m4`: `branch.py`, the cut's
-`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components). `bump_version.py` stays
-in `templates/` until `m6.s3`; no new code calls it.
+`at`, the locks (flows 2, 4 and 5). `m5`: [components](#components).
 
 ## Choices
 
@@ -66,8 +65,6 @@ The state of a release tag, first row that matches:
   release that descends from it is Published or Submitted. So a build that
   broke and went out as the next patch stops counting, and a hotfix behind a
   higher release from `main` still counts
-- **Received** is Published. `level=build` is refused then, and always in a
-  component with `tag_publishes`
 
 **When GitHub can't be read.** `origin` decides which case it is. Every URL it
 has, fetch and push, must be on disk for the first row:
@@ -79,9 +76,10 @@ has, fetch and push, must be on disk for the first row:
 
 A token without write access doesn't see drafts, so a withdrawn and an
 in-flight release look alike to it. A real cut can't get past that: it makes
-the draft first, which needs the same access. `branch.py close` makes nothing
-there, so a laptop whose `gh` only reads, while its git can push, would take a
-draft for a withdrawal: it [refuses that token](#branchpy).
+the draft first, which needs the same access. `branch.py` makes nothing there,
+so a laptop whose `gh` only reads, while its git can push, would take a draft
+for a withdrawal, and open a branch past a release in flight or delete one that
+holds it: it [refuses that token](#branchpy).
 
 ## Release branches and the build code
 
@@ -252,23 +250,10 @@ Facts the design rests on, each with where it comes from.
 | A release download URL works for a tag with `+` in it, written as `+` or as `%2B` | Tried 2027-01-02 on a public release, `k3s-io/k3s` `v1.30.0+k3s1` |
 | Editing a Release whose target commit differs from the default branch under `.github/workflows/` needs the `workflows` permission, which `GITHUB_TOKEN` can't have. A draft made with no `target_commitish` targets the default branch, so `promote.py` can edit it | [REST releases](https://docs.github.com/en/rest/releases/releases#update-a-release) |
 
-**To check live, in the first repo that adopts this:** the docs don't say that
-saving a draft leaves the tag uncreated, which the cut's atomic push needs (a
-ref made for the draft would make that push fail, and the cut undo itself);
-that `GITHUB_TOKEN` can publish a Release an older tag's workflows differ from,
-as the fourth row reads; and `release.py`'s upload through `gh api` has only
-run against a stand-in.
-
-Also to check there, for release branches: whether the App may push a branch at
-an old tag whose workflow files differ from `main`'s, or merge a pull request
-that changes one, without the Workflows permission, which the templates don't
-ask for; what `mergeable_state` reads while `branch.yml`'s own run is on the
-head; and that `refs/pull/N/head` of a squash-merged pull request still
-fetches.
-
-And for components: that `releases/generate-notes` refuses a token with read
-access only (the docs list what it takes for an App's token), and that a
-Release download URL works for a tag with a `/` in it, written `%2F`.
+**To check live.** What the docs above don't settle, and what only ran against a
+stand-in, is listed once, in
+[migrate.md](migrate.md#the-first-repo-check-these-live), which the first repo
+to adopt this works through.
 
 ## Modules
 
@@ -285,6 +270,11 @@ each other as siblings. Python 3.9 (macOS's own) and its standard library,
 | `promote.py` | `Promote` | `build_info`, `github`, `deploy` |
 | `deploy.py` | `Hooks`, the repo's own | `build_info`, `github` |
 | `branch.py` | `Branch` | `build_info`, `github` |
+
+One script stays in the plugin, `scripts/release_facts.py`: the agent's facts
+before a cut, read through `build_info`, `github` and `Promote.holding`. It
+writes and fetches nothing, says what it couldn't read instead of guessing, and
+is the one reader of `dev`'s deployments.
 
 ```python
 class Repo:
@@ -477,7 +467,7 @@ back when it landed.
 ## changelog.py
 
 `release(root, version, date, reopen=(), prefix="")` changes in two ways, and
-keeps its return value, so `bump_version.py` is unaffected. `root` is the repo,
+keeps its return value. `root` is the repo,
 or one component's folder with `prefix` its tags' (`api/`).
 
 - **`date=None` writes an undated heading**, `## [v0.2.1]`: a candidate's
@@ -495,7 +485,7 @@ A `.changelog/` inside a nested checkout (a worktree or submodule) isn't this
 repo's, and is skipped.
 
 It raises `changelog.Problem`, a `SystemExit` that prints its lines, so
-`cut.py` can turn it into a refusal and `bump_version.py` needs no change.
+`cut.py` can turn it into a refusal.
 
 **With components** it reads release.json through `build_info.read_config`, and
 imports it only where there is a release.json:
@@ -549,7 +539,7 @@ would do, and change nothing" and "Fold the changelog, commit, tag and push".
 - **What the callers get**: run artifacts named `dist-<something>`, downloaded
   into `dist/`, a folder each, so one name in two of them is refused.
   Everything in them is attached to the Release, so what is only to be pushed
-  or uploaded goes in `store-<something>`
+  or uploaded goes in `store-<something>`, but for an Android hotfix's bundle when Play's internal track holds a higher code: it waits on the tag's GitHub Release (versioning-platforms.md)
 - **No secrets by default.** A build that signs declares each one under
   `workflow_call.secrets`, and the callers pass it by name: `secrets: inherit`
   would hand a build every secret the repo has
@@ -622,16 +612,18 @@ branch.py --action open|close [--component NAME] [--tag TAG] [--dry-run]
 With several components, `open` takes the component from `--component` or from
 the tag (`api/v0.2.1`, `api/latest`), and `close` from `--component`.
 
-**open** refuses while a release branch is open, and while a release is in
-flight that the tag's history doesn't hold. It makes `release/vX.Y` on `origin`
+**open** refuses while a release branch is open, then **a token that may not see
+draft Releases** (below), and then while a release is in flight that the tag's
+history doesn't hold. It makes `release/vX.Y` on `origin`
 at the tag's commit. `--tag` is
 `latest` by default, the newest release tag whose GitHub Release is published;
 a candidate's tag works too. The push carries an empty lease, so it only ever
 creates. `Next` is the cut on the branch, with `level=build` when the tag's
 version isn't used up.
 
-**close** takes the component's one open release branch. It first refuses **a
-token that may not see draft Releases**, to which a draft reads as withdrawn:
+**close** takes the component's one open release branch. Like `open`, it refuses
+**a token that may not see draft Releases**, to which a draft reads as
+withdrawn, before it reads any Release:
 `require_drafts` asks for a release's generated notes, which GitHub lists under
 Contents write and which saves nothing. The repo endpoint's `permissions` field
 isn't reliable for an App's token. A failure for any reason refuses. Then it
@@ -734,9 +726,9 @@ The one file a repo edits. `Hooks` has `deploy(stage, built)`,
 component, version, candidate, revision, commit, build code, artifacts, `files()`,
 `bytes(name)`). Every method skips what is done.
 
-An npm release skips `beta`: there `deploy()` publishes a candidate under the
-`beta` dist-tag and does nothing for a release, and only `prod` publishes
-`X.Y.Z`.
+On npm, PyPI and VS Code only `prod` publishes `X.Y.Z`: at `beta`, `deploy()`
+publishes a candidate and does nothing for a release. At `prod`, npm's
+`point()` also moves the `beta` dist-tag up to the release, never down.
 
 A promotion ships what the tag built, unchanged, with one exception a static
 site's `deploy(stage, built)` makes: it writes `build.environment` into
@@ -916,15 +908,8 @@ without touching a tag already made.
 
 | Where | Reading |
 | --- | --- |
-| A Release is made by `release.yml` after the build, yet withdrawing a release means deleting it | The cut makes it, empty; `release.yml` fills it, and makes one only for a tag pushed by hand |
-| `prod` publishes the Release, yet flow 2's submitted release stays a pre-release | `prod` is reached at submission. Publishing waits until the store has released the build |
-| A version is used up when somebody receives it, yet flow 2's rejected release had testers in `beta` | Received means published |
-| "The build fails on its 100th" commit | A cut and a tag's build fail; a `-debug` build doesn't |
-| "Commits on the branch since" | First-parent commits: a merge counts once, which is what flow 4's `146603` needs |
 | "Pointers only move forward", and a hotfix to an older release gets "its own release and nothing else" | A higher published release holds every stage's pointers, `foo-test` included |
 | A store can hold a build before `prod` too, as TestFlight's external review does | It is recorded `submitted` there, and the stage's pointers wait |
-| Tags from before adoption may have no Release | They count as published |
-| Whether `type=bump` needs green CI and no lock | It does, like any cut |
 | "On any other" branch the next patch, where `version.txt` is higher at the commit it was opened at | The next patch: the branch is a line of the release behind it |
 | A branch "with a published or submitted release still needs its merge back", and one with only a candidate | It closes once that candidate is released and in `prod`, or withdrawn |
 | "One release in flight": which release, when an older one never reached `prod` | Any, until a higher release that holds it is in `prod` |

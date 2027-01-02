@@ -58,7 +58,10 @@ jobs:
       # <name>-<version>-<platform>-<arch>, with $VERSION as the version: all of
       # it is attached to the tag's Release. An image or an app build, which the
       # caller pushes or uploads after the tests, is saved elsewhere and kept
-      # by a step of its own as store-<something>.
+      # by a step of its own as store-<something>. One exception: an Android
+      # hotfix's bundle, when Play's internal track holds a higher code, waits on
+      # the tag's GitHub Release, so it goes in dist/ and the prod promotion
+      # uploads it.
       - name: Build into dist/
         run: |
           mkdir -p dist

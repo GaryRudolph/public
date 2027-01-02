@@ -5,11 +5,11 @@ and how one build moves from `dev` to `prod`, for every kind of thing the
 Owner ships: store apps, web apps, services, CLIs, packages, actions,
 infrastructure and model assets. It compares what the repos do today with
 what others do, lays out four variants, and recommends one. The rules that
-follow from the recommendation are drafted in
-[versioning-standard.md](versioning-standard.md); nothing in
-`standards/versioning.md` has changed yet.
+follow from the recommendation are in force in
+`standards/versioning.md` and its two companion files
+([versioning-standard.md](versioning-standard.md) points at them).
 
-Status: draft for the Owner's decisions in §12. Repo facts were read on
+Status: decided and applied. The Owner's decisions in §12 are in the standard. Repo facts were read on
 2027-01-01 from `lolay/ghx`, `triage`, `triage-action`, `passbroker`,
 `nowline`, `nowline-action`, `nowline-commercial`, `deskhound`,
 `agent-images`, `homebrew-tap` and `scoop-bucket`, and from

@@ -61,8 +61,11 @@ released and `main` is on `0.2.1`.
   on the pre-release channel moves to a release when it is the higher
   version, which the next minor always is
 - **A pre-release on a registry always has an explicit dist-tag**, `beta`
-  for a candidate and `dev` for a dev build, never `latest`. An npm release
-  skips `beta`: only `prod` publishes `X.Y.Z`
+  for a candidate and `dev` for a dev build, never `latest`
+- **On npm, PyPI and VS Code, only `prod` publishes `X.Y.Z`.** Their
+  candidates still go to `beta`, and a release promoted to `beta` publishes
+  nothing there. On npm, `prod` also moves the `beta` dist-tag up to the
+  release, so the beta is never behind it
 - **A CLI's `beta` is a second formula and manifest, `foo-beta`**, the way
   an app's is the Beta flavor. Promoting any tag to `beta`, candidate or
   release, points `foo-beta` at that tag's binaries; promoting a release to

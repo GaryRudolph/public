@@ -18,7 +18,8 @@ platform fields in
 and worked flows in
 [`versioning-flows.md`](../personal-standards/standards/versioning-flows.md);
 core.md "Versioning" has the summary. Setting up versioning in a repo, or
-moving its changelog to fragments: read [setup.md](setup.md). How the release
+moving its changelog to fragments: read [setup.md](setup.md), and first
+[migrate.md](migrate.md) in a repo that ships already. How the release
 scripts read state, what they refuse and what they print:
 [design.md](design.md).
 
@@ -40,9 +41,6 @@ stage), `branch.yml` with `branch.py` (a release branch opened and closed),
 | --- | --- | --- |
 | Dev builds per changed component | `dev.yml` reading a path map | `dev.yml` works in a repo with one component |
 
-`templates/bump_version.py` is the earlier flow, there until it is removed:
-don't copy it into a repo.
-
 **A repo with no `scripts/cut.py`** releases with what it has, from `main` or a
 `release/vX.Y` branch, with a clean tree, CI green on HEAD, no tag for HEAD yet
 and every version field matching `version.txt`. There `version.txt` holds the
@@ -51,10 +49,10 @@ release" step 1 does, then, on the Owner's word (above):
 
 - **It has a Release workflow:** `gh workflow run release.yml -f level=<level>`
   (`--ref release/vX.Y` on a release branch), then watch it
-- **It doesn't:** `python3 scripts/bump_version.py <level>` (`--line vX.Y` on a
-  release branch), review the diff, commit `release vX.Y.Z`,
-  `git tag -a vX.Y.Z -m vX.Y.Z`, and confirm again before pushing the branch and
-  the tag
+- **It doesn't:** the repo's own `python3 scripts/bump_version.py <level>`
+  (`--line vX.Y` on a release branch; the plugin no longer ships it), review the
+  diff, commit `release vX.Y.Z`, `git tag -a vX.Y.Z -m vX.Y.Z`, and confirm again
+  before pushing the branch and the tag
 
 Moving it to `cut.py` is [setup.md](setup.md).
 
@@ -83,14 +81,17 @@ only: `-f components="api:minor web/app:patch"`.
 python3 scripts/release_facts.py            # add --next patch|minor|major to preview
 ```
 
-It reports the branch, whether the tree is clean or the clone is shallow,
-the commit count, the last v-tag and the commits since it, every version field
-and whether it matches `version.txt`, pre-release suffixes, the CHANGELOG's
-Unreleased entries, release tooling and checkout depth, the platform surfaces
-the repo appears to ship, and `/api/vN` contract paths. It makes no
-recommendation. Decide from these facts. With `cut.py`, `version.txt` is the
-version `main` is working toward, so leave `--next` off: the cut's dry run names
-the next version.
+It reports the branch, whether the tree is clean or the clone is shallow, the
+tags by version, and for each component the local build string, the last
+published release, the newest release tag and candidate, a release in flight, an
+open release branch, what each stage holds and the commits since the last
+published release. Then every version field and whether it matches the root
+`version.txt`, pre-release suffixes, the CHANGELOG's Unreleased entries, release
+tooling and checkout depth, the platform surfaces the repo appears to ship, and
+`/api/vN` contract paths. It only reads, and what it says it didn't check, it
+didn't: don't fill it in. It makes no recommendation. Decide from these facts.
+With `cut.py`, `version.txt` is the version `main` is working toward, so leave
+`--next` off: the cut's dry run names the next version.
 
 ## Cut a release
 
@@ -163,9 +164,9 @@ promoted, or a release back to a stage it has been in.
 **By hand**, in a repo with no `scripts/cut.py`: `git switch -c release/v2.4
 v2.4.1` and push, one branch at a time, and cut nothing from `main` while it is
 open. PR the fix into it, release from it as the next patch on the Owner's word
-(`release.yml` with `--ref release/vX.Y`, or `bump_version.py patch --line
-vX.Y`), bring it back as in step 5, and delete it once the release is in `prod`
-and that PR has merged.
+(`release.yml` with `--ref release/vX.Y`, or the repo's own
+`scripts/bump_version.py patch --line vX.Y`), bring it back as in step 5,
+and delete it once the release is in `prod` and that PR has merged.
 
 **Android Play**: never override the build code. The Play upload goes straight
 to production when the internal track holds a higher code; the first Android
@@ -183,7 +184,9 @@ The standard's string is `<version>+<sha>[.dirty] (<buildCode>)`, labelled by
 who built it (versioning.md "Version and build"). A repo with
 `scripts/build_info.py` ([template](templates/build_info.py)) has one answer:
 `python3 scripts/build_info.py` for a local build (`-debug`), with `--label dev`
-or `--tag <tag>` for a pipeline's. Without it, `release_facts.py` prints what
-the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if the
-tree has uncommitted changes) and `git rev-list --count HEAD`, with no label. A
-shallow clone undercounts the count; fetch the full history first.
+or `--tag <tag>` for a pipeline's. `release_facts.py` prints the `-debug` one
+in any repo with a `version.txt`, and in a repo without `build_info.py` also
+what the earlier templates build: `version.txt`, the short HEAD SHA (`.dirty` if
+the tree has uncommitted changes) and `git rev-list --count HEAD`, with no
+label. A shallow clone undercounts that count, and `build_info.py` refuses it;
+fetch the full history first.

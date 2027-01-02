@@ -4,7 +4,7 @@ Read when setting up versioning in a repo or moving its changelog to
 fragments. The cut, promote and branch flows are in [SKILL.md](SKILL.md).
 These steps install the templates there are: the cut, the release branch, the
 build, the promotion and the changelog check.
-Don't copy `templates/bump_version.py`: it is the earlier flow.
+A repo that ships already reads [migrate.md](migrate.md) first.
 
 Contents:
 
@@ -46,7 +46,13 @@ Contents:
    environment allows can read the key, so whoever can make a `release/x` can
    read it. Deletion counts too: "delete head branches" would otherwise drop a
    release branch when its PR merges, and `close` deletes it as the App.
-   Creating the App, the environment, the ruleset and the key are the Owner's.
+   Add a tag ruleset on `v*` (and `**/v*` with several components) too, that
+   restricts creating, updating and deleting tags, with the App and the Owner on
+   its bypass list: anyone with write access can otherwise tag a commit and
+   promote it. A repo whose promotion moves rolling tags such as `v0` (an
+   action) uses `v*.*.*` (and `**/v*.*.*`) instead, which still covers every tag
+   that can be promoted.
+   Creating the App, the environment, the rulesets and the key are the Owner's.
 5. Make sure `ci.yml`, by that name, runs on `main`'s head and on pull requests
    into `release/**`: the cut refuses a commit it didn't pass. Until there is a
    `dev.yml` that calls it, give it a `push: {branches: [main]}` trigger. With
@@ -67,9 +73,7 @@ Contents:
    publication (a Go module, a Swift package, an action): write
    `.github/release.json` (design.md "release.json").
 
-A repo moving from `bump_version.py` does the same, and in one PR raises
-`version.txt` to the next patch and removes that script and the workflow that
-ran it.
+A repo moving from `bump_version.py`: [migrate.md](migrate.md#a-repo-on-todays-standard).
 
 ## Build once and promote
 
