@@ -182,6 +182,33 @@ changes first. `versioning.md`, `versioning-platforms.md` and
   `main`; only version tags never move (`vX`, `vX.Y` and `beta` do); the
   steps for closing a release branch name whatever stages the repo has
 
+### ✅ m4 - Release branches (done)
+
+A hotfix, a store rejection and a release of an earlier candidate all work, on one kind of branch.
+
+#### ✅ s1 - [exec] `branch.py`, `branch.yml` and the cut's `at` (done)
+State: done `21c3de5`, PR 5. Open, close and `at`, with `+N`; review fixes in `eaf2192`.
+
+`branch.yml -f action=open|close`, from `main` or from the branch. Open
+creates `release/<component>/vX.Y` at a tag (`latest` by default) and
+refuses a second one. Close checks the release was promoted to `prod` and
+the branch's PR merged, or that nothing was cut on the branch or all of it was withdrawn
+(D14; its dry run lists the commits `main` lacks), merges that PR itself only when it is open, up to
+date and green, and deletes the branch. `cut.py --at` takes a branch, a tag
+or a commit, opens the branch itself when `main` has moved past, and on a
+release branch tags the next patch, or with `--level build` the same
+version again as `+N`, which it refuses once that version is used up
+(D15).
+
+#### ✅ s2 - [exec] The locks and the refusals (done)
+State: done `2bff11a`, PR 5. The locks in `cut.py` and `promote.py`; flows 2, 4 and 5 pass.
+
+`cut.py` refuses on `main` while the component has a release branch open,
+and while its last release isn't promoted to `prod`; `promote.py` moves
+only the branch's tags while one is open. Every refusal's summary names the
+precondition and prints a prompt to hand an agent. `test_flows.py` passes
+flows 2, 4 and 5.
+
 ## Decision log
 
 - **D1, reversible: PR 2 keeps its own paragraph on the pictures in `versioning-flows.md` at its restack.** PR 1's wording says the pictures are still to come, and PR 2 is the PR that brings them. Undo: edit the paragraph. PR 2. Confirmed at check-in 1.
@@ -202,6 +229,14 @@ changes first. `versioning.md`, `versioning-platforms.md` and
 - **D23, reversible: one promote job per stage, each in its own GitHub environment, with a tap written by an App token from that environment.** A stage's job sees only its own secrets. Undo: one job and repo secrets. PR 4. Confirmed at check-in 2 (C18).
 - **D24, reversible: `actionlint` is pinned in this repo's CI and its `client-id` messages are ignored for `cut.yml`, `dev.yml` and `promote.yml`.** 1.7.12, the newest, doesn't know the input. Undo: drop the ignores when a release does. PR 4. Confirmed at check-in 2 (C18).
 - **D26, reversible: cut steps 1, 3 and 7 let a model pack be cut again as `+N` from `main`, and never lower `version.txt`.** Undo: revert those sentences with the `build` bullet. PR 8. Confirmed at check-in 2 (C18).
+- **D30, one-way (Owner, 2027-01-02): the budget goes up to about $85, and the run finishes the plan.** From C20.
+- **D31, reversible: `cut.yml` and `branch.yml` share one concurrency group.** Neither runs under the other, and a third queued run replaces the one waiting. Undo: give `branch.yml` its own group. PR 5. Confirmed at check-in 3 (C24).
+- **D32, reversible: any release not in `prod` is in flight, not only the newest, and a branch can't open while one the tag doesn't hold is.** Undo: narrow `github.in_flight`, drop the check in `Branch.plan_open`. PR 5. Confirmed at check-in 3 (C24).
+- **D33, reversible: `close` refuses when the branch has commits past its merged PR's head, and when nothing was cut but its PR is open.** Undo: edit `Branch.plan_close`. PR 5. Confirmed at check-in 3 (C24).
+- **D34, reversible: a cut on a release branch is the next patch even where `version.txt` is higher, skips a withdrawn number, and `+N` takes in the notes of a candidate cut on the branch.** A branch opened again at an earlier branch's tag doesn't count that tag as its own. Undo: edit `Cut.plan_in`, `Cut.nearest`. PR 5. Confirmed at check-in 3 (C24).
+- **D35, reversible: `close` squash-merges a PR that passed `ci.yml` and that GitHub doesn't call blocked, conflicted, draft or unknown.** Undo: edit `Branch.ready`. PR 5. Confirmed at check-in 3 (C24).
+- **D36, reversible: a candidate cut on `main` just before a branch opens doesn't reach `test` by itself.** The standard's wording. Undo: relax `Promote.require_unlocked`. PR 5. Confirmed at check-in 3 (C24).
+- **D48, one-way (Owner, 2027-01-02): `cut.yml` and `branch.yml` run from `main` and from `release/**`.** Whoever can create such a branch can read the release App's key; the ruleset on `release/**` is what limits that. From C22. PR 5 stays as built.
 
 ## Deviations
 
@@ -317,3 +352,45 @@ Kind: decision
 Rec: (a) the first repo that adopts this checks them, as the first step of its handoff (b) check them now in a throwaway private repo
 Outcome: decided: the first repo that adopts this checks them, as the first step of its handoff
 Note: A draft Release that names a tag not pushed yet creates no ref; `GITHUB_TOKEN` can publish an older tag's Release after the workflows changed; `gh api` uploads a Release asset.
+
+### C22 Which branches may run the workflows that hold the release App's key?
+Kind: decision
+Rec: (a) `main` only: dispatch from `main` and name the branch with `at` (b) `main` and `release/**`, as built and as the standard says, with a ruleset on who may create such a branch
+Outcome: decided: (b) `main` and `release/**`, as built and as the standard says
+Note: Under (b) whoever can create a `release/x` branch can put their own workflow on it and read the key. A ruleset doesn't stop an agent that pushes as the Owner, who is on its bypass list. `cut.py --at` already cuts on a branch from `main`, and `branch.yml` runs from `main` too. (a) is rework in PR 5 before it merges: both workflows, `setup.md`, `design.md` and a line or two in `versioning.md`.
+
+### C23 Merge PR 5, release branches ([#267](https://github.com/GaryRudolph/public/pull/267), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge, once C22's answer is in it (b) change something else first
+Outcome: decided: (a) merge
+Note:
+
+### C25 Merge PR 6, components ([#268](https://github.com/GaryRudolph/public/pull/268), `[study]` `[security]` `[concurrency]`)
+Kind: merge
+Rec: (a) merge, after PR 5 and its restack (b) change something first
+Outcome: decided: (a) merge, after PR 5 and its restack; the closing PR adds the contract line to `setup.md`
+Note: The Owner: you can cut `api` without cutting `web/app` if nothing changed in the interface. That holds at any time; the line says to list `api/contract` under `shared` with the clients that use it, so a contract change needs a fragment in each.
+
+### C28 Merge PR 7, the adoption kit ([#269](https://github.com/GaryRudolph/public/pull/269), `[study]` `[security]` `[hotspot]`)
+Kind: merge
+Rec: (a) merge, after PR 6 and its restack (b) change something first
+Outcome: decided: (a) merge, after PR 6 and its restack
+Note:
+
+### C26 Build `dev.yml` for a repo with several components, and how far may the budget go?
+Kind: decision
+Rec: (a) yes, in a PR of its own, budget about $105 (b) leave it to the first repo with several components that adopts this, budget about $95
+Outcome: decided: (a) build it now in a PR of its own, budget about $105
+Note: The standard says `dev.yml` builds the components whose paths changed, from one path map that `ci.yml` reads too. The plan left that out. Until it exists, such a repo can cut, build and promote, but has no template for what a merge to `main` deploys. Spend is ~$87 of $85; the restacks and the closing PR are about $8 more either way, and this PR about $8. The same map would let the changelog check catch a change in `api/` whose only fragment is in `web/app/`, which passes today.
+
+### C24 PR 5's small calls (D31 to D36)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: decided: (a) keep them all as built
+Note:
+
+### C27 PR 6's and PR 7's small calls (D37 to D47)
+Kind: decision
+Rec: (a) keep them all as built (b) name the one to undo
+Outcome: decided: (a) keep them all as built
+Note:
