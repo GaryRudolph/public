@@ -282,8 +282,9 @@ Pick the regime by what is being versioned. The two coexist: a service at
   for that component until it has been promoted to `prod`, which for a
   store means submitted. Candidates before it can be cut as often as
   needed, and the release itself can be cut again as `+N` on its release
-  branch. A release that won't ship is withdrawn by deleting its draft
-  GitHub Release, which frees the component and leaves the version unused
+  branch. A release that won't ship is withdrawn by deleting its GitHub
+  Release while that is still a draft or a pre-release, which frees the
+  component and leaves the version unused
 - **A release needs no candidate first.** A repo with no `test`, `staging`
   or `beta` stage cuts `type=release` directly
 - **A version is used up when somebody receives it, not when it is
@@ -333,7 +334,8 @@ without cutting anything.
 1. Checks the tag's `X.Y.Z` equals `version.txt` at that commit.
 2. Builds every artifact once, with the tag's label.
 3. Attaches them to a GitHub Release for the tag, with a manifest of their
-   digests: a pre-release for a candidate, a draft for a release.
+   digests. The Release starts as a draft, for a candidate and a release
+   alike ([its state follows the stage](#promote)).
 4. Dispatches `promote.yml` for the stage the repo reaches by itself:
    `test` where it has one, `prod` where it has no stage between `dev` and
    `prod`.
@@ -382,9 +384,23 @@ without cutting anything.
 - **A promotion makes no tag and no commit.** It records a deployment for
   the tag in the stage's GitHub environment, so "what is in `beta`" is that
   GitHub environment's latest deployment
+- **A tag's GitHub Release follows the furthest stage the tag has
+  reached.** A promotion sets it, and it only moves forward.
+
+  | Furthest stage | The GitHub Release is | Who can see it and download its files |
+  | --- | --- | --- |
+  | `dev` | Nothing: a dev build has no tag, so no Release | |
+  | `test` | A draft | People with write access to the repo |
+  | `staging`, `beta` | A pre-release | Everyone. It is labelled so and is never "latest" |
+  | `prod` | Published, and marked latest if it is the newest | Everyone |
+
+  So what only the team is trying stays private, what goes to people
+  outside it can be downloaded, and only `prod` is what GitHub calls a
+  release. A candidate never gets past pre-release, since it never
+  reaches `prod`
 - **The promotion to `prod` publishes**, in order: everything that can
   refuse the release (deploy and verify, submit to a store, publish to a
-  registry); then the GitHub Release leaves draft, which is what uses up
+  registry); then the GitHub Release is published, which is what uses up
   the version; then the pointers
 - **Pointers only move forward.** `latest`, a Homebrew formula, a Scoop
   manifest, `vX` and `vX.Y`, an image's `2.5` and `2`: each moves only when
@@ -439,7 +455,7 @@ bake-in table in today's `versioning.md` carry over as they are.
 | Android app | `versionName`, `versionCode` | `0.2.1-dev+abc1234`, `147600` | `0.2.1-rc.1`, `148000` | `0.2.1`, `148500` | Promote the release to production |
 | Service | Image digest, `/health` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Deploy the digest, shift traffic |
 | Web app | Bundle, `/health.json` | `0.2.1-dev+abc1234` | `0.2.1-rc.1+def5678` | `0.2.1+7d8e9f0` | Release it to the live channel |
-| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`, on a GitHub pre-release. `beta` points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
+| CLI | `--version`, release assets, tap and bucket | `0.2.1-dev+abc1234 (147600)` | `0.2.1-rc.1+def5678 (148000)`. `beta` makes its GitHub Release a pre-release and points the `foo-beta` formula and manifest at it | `0.2.1+7d8e9f0 (148500)` | Publish the GitHub Release, then point `foo` at it |
 | npm package | `package.json`, dist-tag | `0.2.1-dev.147600` on `dev`, if published | `0.2.1-rc.1`; `beta` publishes it on the `beta` dist-tag | `0.2.1` | Publish, or move `latest` to it if `beta` already published it |
 | PyPI package | The package version | `0.2.1.dev147600` | `0.2.1rc1`; `beta` publishes it, and `pip install --pre` finds it | `0.2.1` | Publish |
 | VS Code extension | `package.json` | `0.2.147600`, installed from the file | `0.2.148000`; `beta` publishes it to the listing's pre-release channel | `0.2.1` | Publish to Marketplace and Open VSX |
@@ -503,7 +519,10 @@ bake-in table in today's `versioning.md` carry over as they are.
   | `foo` | The main tap | prod | A promotion to `prod` |
 
   - Each formula points at the binaries built once at the tag, so what a
-    tester runs is what will ship. The binary is installed under the
+    tester runs is what will ship. The non-prod tap keeps its own copy of
+    them, as the TestFlight of a CLI: a tag in `test` has only a draft
+    Release, which a tester can't download from, and a dev build has no
+    Release at all. The copies are pruned with the tap. The binary is installed under the
     formula's name and takes its default server environment from that
     name, so nothing is compiled in and nobody passes a flag
   - The non-prod tap is disposable, and pruned. A formula is overwritten
@@ -527,8 +546,7 @@ bake-in table in today's `versioning.md` carry over as they are.
 
     `foo-dev`'s is the form a dev package already takes on npm. No SHA:
     a package manager takes no `+`. A dev build makes no tag and uses up
-    no version, so it needs somewhere other than a GitHub Release to keep
-    its binaries, which the first CLI to adopt this settles. A release cut
+    no version. A release cut
     again as `v0.2.1+2` keeps `0.2.1` and raises the formula's revision,
     so an install of the first build upgrades to the second
   - A CLI that talks to no servers of ours has no non-prod tap: `foo-beta`
@@ -836,7 +854,7 @@ a new binary. Nobody received `0.2.1`, so the fix keeps the version.
 
 | Commit | Branch | What happened | What ran | A build reads | Lands in |
 | --- | --- | --- | --- | --- | --- |
-| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a draft |
+| `7d8e9f0` | `main` | The release, submitted | `promote.yml -f tag=v0.2.1 -f stage=prod` | `0.2.1+7d8e9f0 (146600)` | `beta`, then `prod`: rejected. Its GitHub Release stays a pre-release |
 | `b2c3d4e` | `main` | The same cut left `version.txt` at `0.2.2` | `dev.yml` | `0.2.2-dev+b2c3d4e (146700)` | `dev` |
 | `c4d5e6f` | `release/v0.2` | `branch.yml -f action=open -f tag=v0.2.1`, then the fix merges to the branch | `ci.yml` | Built and tested | Nowhere |
 | `4e5f6a7` | `release/v0.2` | `cut.yml -f type=release -f level=build -f at=release/v0.2`. Nobody received `0.2.1`, so it can be cut again as `v0.2.1+2` | `release.yml`, then `test` by itself | `0.2.1+4e5f6a7 (146602)` | `test` |

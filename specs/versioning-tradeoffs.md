@@ -1058,6 +1058,9 @@ Decided by the Owner, 2027-01-01:
   under `com.foo.app.*`, which was never what the apps use. Environment
   Domains in `architecture.md` takes precedence over the versioning
   standard on server environments, domains and anything derived from them.
+- **A tag's GitHub Release follows the furthest stage it has reached**: a
+  draft in `test`, a pre-release in `staging` and `beta`, published at
+  `prod`. A dev build has none. Candidates follow the same rule.
 - **The tap and bucket carry only `foo-beta` and `foo`.** A CLI tied to a
   server environment also gets a non-prod tap and bucket for `foo-dev`,
   `foo-test` and `foo-staging`: disposable, and cut back to its last 100 commits
@@ -1166,7 +1169,6 @@ Open. The draft standard assumes the first answer to each.
 | --- | --- | --- | --- |
 | h | deskhound | Adopt at 1.0: `version.txt`, commit count plus offset, merges to the Dev record, a cut for each Prod candidate | Keep the train until after launch |
 | j | Tag-derived repos (triage, infra) | Move to `version.txt` when next touched | Leave them |
-| k | When a release's GitHub Release stops being a draft. A draft's files can't be downloaded without signing in, so a release promoted to `beta`, `test` or `staging` can't be installed from a tap while it is one | A pre-release the first time it is promoted to a stage a formula serves, and the latest at `prod` | Stay a draft until `prod`, and have those formulae download from a bucket |
 
 ## 13. Sources
 

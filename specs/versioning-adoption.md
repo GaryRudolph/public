@@ -259,7 +259,7 @@ sample.
 
 On a release tag: check the tag against `version.txt`, call `ci.yml` and
 `build.yml`, attach the artifacts and the manifest to the tag's GitHub
-Release (a pre-release for a candidate, a draft for a release), dispatch
+Release (a draft, for a candidate and a release alike), dispatch
 `promote.yml` for the stage the repo reaches by itself: `test`, or `prod`
 in a repo with neither `test` nor `beta`, read from one setting. Confirm by test that a `+` in a tag survives in a
 release download URL, since a Homebrew formula and a Scoop manifest would
@@ -270,12 +270,13 @@ carry one; if it doesn't, log the deviation and keep `+N` to store apps.
 `--tag` (with `latest`), `--stage`, `--dry-run`. A candidate stops at
 `beta`. Earlier stages that are behind are brought along first, and none is
 lowered. Records a deployment per stage. At `prod`: what can refuse, then
-the GitHub Release leaves draft, then pointers, forward only. Each step
+the GitHub Release is published, then pointers, forward only. A promotion
+also sets the Release's state from the furthest stage reached: a draft in
+`test`, a pre-release in `staging` and `beta`, published at `prod` (Q4). Each step
 skips what is done. The deploy itself is a hook the repo fills in per
 artifact type; the template ships the CLI case (tap and bucket, with the
 `-beta` formula) as the worked one, with the non-prod tap's `foo-test` and
-`foo-staging` for a CLI tied to a server environment. How a formula
-downloads a release that is still a draft waits on Q4.
+`foo-staging` for a CLI tied to a server environment.
 
 ### ⬜ m4 - Release branches
 
@@ -353,4 +354,4 @@ applied. Update `specs/README.md`, the skill and plugin READMEs, and
 - **Q1. What happens to the `staging` server environment (`.show`)?** The walk settled three server environments, dev, test and prod, and `architecture.md` has a fourth for demos. (a) Keep it as an optional demo server environment that is not a release stage (Recommended): it is for showing, not for promoting through, and the domain rule already exists. (b) Drop it from the standard. Answered: (a), 2027-01-02. Plan for it; none is stood up yet. Changed by the Owner the same day: `staging` is a stage, a pre-release one between `test` and `beta`, with its own server environment. It may also be used for demos. Still optional, and none is stood up yet.
 - **Q2. A shared-code change needs a changelog fragment in every component that links it.** Proposed in the walk and not confirmed. (a) Yes, checked by CI (Recommended): today the other component ships the change with nothing in its changelog. (b) One fragment in any of them, as nowline-commercial does now. Answered: (a), 2027-01-02.
 - **Q3. The scenario file also drives the tooling's tests.** Proposed in the walk and not confirmed. (a) Yes (Recommended): the pictures and the tests can then never disagree about what a flow does. (b) Keep it for the pictures only, and write the tests' cases separately. Answered: (a), 2027-01-02.
-- **Q4. When does a release's GitHub Release stop being a draft?** The standard keeps it a draft until `prod`, and a draft's files can't be downloaded without signing in. So a release promoted to `beta` can't be installed from `foo-beta`, and the same holds for `foo-test` and `foo-staging` in the non-prod tap. Candidates are unaffected: theirs is a pre-release. Found 2027-01-02, after the plan was approved. (a) Publish it as a pre-release the first time it is promoted to a stage a formula serves, and mark it the latest at `prod` (Recommended): it matches "a version is used up when somebody receives it". The cost: withdrawing a release by deleting its draft, and cutting it again with `level=build`, work only before that first promotion. (b) Keep it a draft until `prod`, and have `promote.yml` copy the binaries to a bucket the formulae download from: the withdraw rule stays whole, at the price of a bucket per CLI.
+- **Q4. When does a release's GitHub Release stop being a draft?** The standard keeps it a draft until `prod`, and a draft's files can't be downloaded without signing in. So a release promoted to `beta` can't be installed from `foo-beta`, and the same holds for `foo-test` and `foo-staging` in the non-prod tap. Candidates are unaffected: theirs is a pre-release. Found 2027-01-02, after the plan was approved. (a) Publish it as a pre-release the first time it is promoted to a stage a formula serves, and mark it the latest at `prod` (Recommended): it matches "a version is used up when somebody receives it". The cost: withdrawing a release by deleting its draft, and cutting it again with `level=build`, work only before that first promotion. (b) Keep it a draft until `prod`, and have `promote.yml` copy the binaries to a bucket the formulae download from: the withdraw rule stays whole, at the price of a bucket per CLI. Answered 2027-01-02 with the Owner's own rule, which replaces both: the Release's state follows the furthest stage the tag has reached. A draft in `test`, a pre-release in `staging` and `beta`, published at `prod`; a dev build has no Release. It applies to candidates too, so a candidate is a draft until it reaches `staging` or `beta`.
