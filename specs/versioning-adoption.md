@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 2 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 1 item to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -200,7 +200,7 @@ Note: The standard says `dev.yml` builds the components whose paths changed, fro
 ### C24 PR 5's small calls (D31 to D36)
 Kind: decision
 Rec: (a) keep them all as built (b) name the one to undo
-Outcome: pending
+Outcome: decided: (a) keep them all as built
 Note:
 
 ### C27 PR 6's and PR 7's small calls (D37 to D47)
