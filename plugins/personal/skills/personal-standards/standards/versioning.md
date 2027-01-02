@@ -161,8 +161,8 @@ Pick the regime by what is being versioned. The two coexist: a service at
 - **The stage is not in the version and not in the artifact.** A build
   doesn't change when it moves. A service reads `build.environment` from
   its deploy-time configuration, and a static site's deploy writes it into
-  `health.json`, the one file a promotion may rewrite. The exception is an
-  app flavor, whose bundle ID and server are signed in
+  `health.json` and renders `health.html` from that again, the only two files
+  a promotion may rewrite. The exception is an app flavor, whose bundle ID and server are signed in
 - **`dev` may float, a tagged build may not.** A dev build can track an
   unreleased dependency (`@next`). A candidate or a release builds from
   the lockfile
@@ -460,8 +460,10 @@ releasable component has its own version.
   each component keeps its own changelog and fragments, and a link to each
   one. It changes only when a component is added or removed. The repo's
   GitHub Releases page is the list of releases in order
-- **Packages that are installed together are one component**: one version,
-  every package published at every release
+- **Parts that release together are one component**: packages installed
+  together, or a public repo whose CLI, contract and fake ship as one release.
+  One version, every package published at every release; a repo holding only
+  that one keeps a root `version.txt` and plain `vX.Y.Z` tags
 - **The build code is repo-wide**: every component built from a commit
   carries the same one
 - **Two halves in one service** (ops) keep two versions, one per container
@@ -507,7 +509,8 @@ Say the reason when the branch is opened.
 4. The tag's release goes to `test` by itself. Promote it to `prod`.
 5. Bring it back: merge `main` into the branch, open the branch's PR to
    `main`, and merge it. This is an agent's work or the Owner's, since the
-   merge isn't always simple.
+   merge isn't always simple. The cut already folded the fix's changelog
+   fragment, so label that PR `no-changelog`.
 6. Close it: `branch.yml -f action=close`. It checks the release has been
    promoted to `prod` and the branch's PR is merged, then deletes the
    branch.
