@@ -485,31 +485,19 @@ bake-in table in today's `versioning.md` carry over as they are.
   `foo`, so `brew install lolay/tap/foo-beta` is something a tester asks
   for and a normal `brew upgrade` never touches. The name says the stage,
   not what is in it: `foo-beta --version` says whether it is an `rc`
-- **A CLI tied to a server environment can have a formula per stage**:
-  `foo-test` and `foo-staging` beside `foo-beta` and `foo`. It
-  is the app-flavor rule for a CLI, with the same test: a formula needs a
-  reason, which is a server environment of its own to talk to. A CLI that
-  talks to no servers of ours keeps `foo-beta` and `foo` and nothing more,
-  so the tap doesn't fill with formulae nobody installs.
-
-  | Formula | Installed as | Talks to | Moved by |
-  | --- | --- | --- | --- |
-  | `foo-test` | `foo-test` | test | A promotion to `test` |
-  | `foo-staging` | `foo-staging` | staging | A promotion to `staging` |
-  | `foo-beta` | `foo-beta` | prod | A promotion to `beta` |
-  | `foo` | `foo` | prod | A promotion to `prod` |
-
-  The bytes are the same at every stage after `dev`, so the server isn't
-  compiled in: the binary takes its default server environment from the
-  name it was installed under, the way a static site takes its API host
-  from its own domain. Each formula is one file overwritten in place, so a
-  promotion is one small commit to the tap.
-
-  There is no `foo-dev` formula. It would take a commit to the tap on
-  every merge, and a dev build has no tag and so no GitHub Release to
-  download from. Dev's audience is whoever has the repo: a local build
-  installed under the name `foo-dev` talks to dev by the same name rule
-- **The pre-release formulae stay on our tap and bucket, wherever `foo` lives.** If `foo`
+- **The tap and bucket carry `foo-beta` and `foo`, and nothing else.** No
+  formula for `dev`, `test` or `staging`, whatever the CLI talks to: they
+  would fill the tap with entries almost nobody installs
+- **A CLI tied to a server environment has one dev snapshot** outside the
+  tap: the latest `dev.yml` build, kept in one fixed place and overwritten
+  on every merge. It has no version to track, the way a Maven `SNAPSHOT`
+  doesn't, though the binary still says what it is
+  (`0.2.1-dev+abc1234 (147600)`). It talks to dev by default and to test
+  or staging when told to, by a flag or an environment variable. Where it
+  is kept is the repo's call. A CLI that talks to no servers of ours has
+  no snapshot: a local build is enough. Something that embeds the CLI,
+  such as an MCP server, builds and bundles its own copy
+- **`foo-beta` stays on our tap and bucket, wherever `foo` lives.** If `foo`
   moves to the official registries (homebrew-core, Scoop's main bucket),
   the beta doesn't follow: they carry stable releases only, and their
   maintainers decide when a version lands, not `promote.yml`. So a
@@ -776,9 +764,9 @@ by the script beside it.
 
 | Stage | Servers it uses | An app | A package or CLI |
 | --- | --- | --- | --- |
-| `dev` | dev | Dev flavor | `dev` dist-tag; a CLI is built locally |
-| `test` | test | Test flavor | `foo-test` for a CLI tied to servers |
-| `staging` | staging | Staging flavor | `foo-staging` for a CLI tied to servers |
+| `dev` | dev | Dev flavor | `dev` dist-tag; a CLI's dev snapshot |
+| `test` | test | Test flavor | None |
+| `staging` | staging | Staging flavor | None |
 | `beta` | prod | Beta flavor | `foo-beta`, the `beta` dist-tag |
 | `prod` | prod | Prod flavor, then the store | `latest`, tap, bucket |
 
