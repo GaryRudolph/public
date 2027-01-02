@@ -1,6 +1,6 @@
 # Versioning adoption
 
-Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 3 items to walk.
+Status: check-in, 2027-01-02 11:22 UTC. Check-in 3: every planned PR is built; PRs 5 (release branches), 6 (components) and 7 (adoption kit) are stacked and wait for the Owner. Next: the walk, the merges in that order, then the closing PR. Owner: needed, 2 items to walk.
 Run branch: `claude/kestrel/plan`
 Root: session_01BNKwNZV1xb7utWLMtPKJxU https://claude.ai/code/session_01BNKwNZV1xb7utWLMtPKJxU
 Handle: kestrel
@@ -194,7 +194,7 @@ Note:
 ### C26 Build `dev.yml` for a repo with several components, and how far may the budget go?
 Kind: decision
 Rec: (a) yes, in a PR of its own, budget about $105 (b) leave it to the first repo with several components that adopts this, budget about $95
-Outcome: pending
+Outcome: decided: (a) build it now in a PR of its own, budget about $105
 Note: The standard says `dev.yml` builds the components whose paths changed, from one path map that `ci.yml` reads too. The plan left that out. Until it exists, such a repo can cut, build and promote, but has no template for what a merge to `main` deploys. Spend is ~$87 of $85; the restacks and the closing PR are about $8 more either way, and this PR about $8. The same map would let the changelog check catch a change in `api/` whose only fragment is in `web/app/`, which passes today.
 
 ### C24 PR 5's small calls (D31 to D36)
