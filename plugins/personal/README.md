@@ -40,9 +40,9 @@ Cuts a SemVer release or a hotfix and tags it.
 
 **You say:** "cut a release", "bump the version", "ship a hotfix", "what version is this build".
 
-**You get:** a proposed patch, minor or major level with a sentence of evidence from the commits since the last tag. I pick the level, and the skill bumps `version.txt` and every package version together, moves the changelog entries, tags `vX.Y.Z` and pushes after I confirm. Hotfixes run from a `release/vX` or `release/vX.Y` line branch. It also sets up versioning in a repo and decides when an API contract gets a new integer major.
+**You get:** a proposed patch, minor or major level with a sentence of evidence from the commits since the last tag. I pick the level, and nothing is cut or promoted to `prod` without my word. The standard it works to cuts a candidate (`vX.Y.Z-rc.N`) or the release, builds the tag once and promotes it through the repo's stages, with a dry run first. The workflows for that aren't built yet, so today the skill bumps `version.txt` and every package version together, moves the changelog entries, tags `vX.Y.Z` and pushes after I confirm. A hotfix goes on a short-lived `release/vX.Y` branch that is merged back and deleted. It also sets up versioning in a repo and decides when an API contract gets a new integer major.
 
-**Example:** `python3 scripts/release_facts.py --next minor` previews the next version. A dev build reads `X.Y.Z+<sha>`, never `X.Y.Z-<sha>`.
+**Example:** `python3 scripts/release_facts.py --next minor` previews the next version. Under the standard a dev build reads `0.2.1-dev+<sha>`, a candidate `0.2.1-rc.1+<sha>`, and only the release `0.2.1+<sha>`.
 
 **More:** [`SKILL.md`](skills/personal-release/SKILL.md), [`versioning.md`](skills/personal-standards/standards/versioning.md).
 
